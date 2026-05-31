@@ -1,0 +1,15 @@
+[package]
+name = "education-backend"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+members = [".", "migration"]
+
+[dependencies]
+sea-orm = { version = "2.0.0-rc.39", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros"] }
+# migration = { path = "migration" }
+dotenvy = "0.15.7"
+axum = "0.8.9"
+tokio = { version = "1.52.3", features = ["full"] }
+serde = { version = "1.0.228", features = ["derive"] }
