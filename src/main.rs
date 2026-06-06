@@ -1,34 +1,38 @@
-use axum::{routing::get, Router};
+use axum::{routing::{get, post}, Router};
 use dotenvy::dotenv;
-use sea_orm::{Database, DatabaseConnection, DbErr};
+use education_backend::{core::state::AppState, modules::identity::controllers};
+use sea_orm::Database;
+use std::net::SocketAddr;
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().ok();
 
-    if let Err(err) = db_connect().await {
-        eprintln!("Error al conectar a la DB: {err}");
-    }
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("info,sea_orm=warn,sqlx=warn")),
+        )
+        .init();
 
-    let app = Router::new().route("/", get(hello_world));
-
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
-        .await
-        .expect("No se pudo abrir el puerto 3000");
-
-    println!("Servidor escuchando en http://0.0.0.0:3000");
-    axum::serve(listener, app)
-        .await
-        .expect("Fallo al iniciar el servidor");
-}
-
-async fn db_connect() -> Result<DatabaseConnection, DbErr> {
-    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL must be set in .env");
     let db = Database::connect(&database_url).await?;
-    println!("Conectado a la DB con exito.");
-    Ok(db)
-}
+    tracing::info!("Conectado a la DB con éxito");
 
-async fn hello_world() -> &'static str {
-    "Hello, world!"
+    let state = AppState { db };
+    let app = Router::new()
+        .route("/", get(education_backend::hello_world))
+        .route("/auth/bootstrap", post(controllers::bootstrap))
+        .route("/auth/login", post(controllers::login))
+        .with_state(state)
+        .layer(TraceLayer::new_for_http());
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    tracing::info!("Servidor escuchando en http://{addr}");
+    axum::serve(listener, app).await?;
+    Ok(())
 }
