@@ -1,49 +1,65 @@
 use argon2::{
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
 };
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use getrandom::fill;
 use sea_orm::{
-    entity::prelude::DateTimeWithTimeZone, ActiveModelTrait, ConnectionTrait, Set, TransactionTrait,
+    ActiveModelTrait, ConnectionTrait, DatabaseTransaction, Set, TransactionTrait,
+    sea_query::{Alias, Expr, IntoTableRef, Query, TableRef, Value},
 };
-use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
+use crate::core::jwt::{Claims, encode_token};
+use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{DocumentType, EmployeeType, GenderType, UserStatus};
 use crate::entities::{employees, people};
 use crate::modules::identity::dto::*;
 use crate::modules::identity::repositories;
 
-const JWT_EXPIRATION_HOURS: i64 = 24;
+const PASSWORD_MIN_LENGTH: usize = 8;
+const PASSWORD_MAX_LENGTH: usize = 128;
+
+fn dummy_hash() -> &'static str {
+    static HASH: OnceLock<String> = OnceLock::new();
+    HASH.get_or_init(|| {
+        let salt =
+            SaltString::from_b64("ZHVtbXlzYWx0ZHVtbXlzYWx0ZHVtbXk").expect("valid base64 salt");
+        Argon2::default()
+            .hash_password(b"dummy-password-for-timing", &salt)
+            .expect("argon2 hash of constant input cannot fail")
+            .to_string()
+    })
+    .as_str()
+}
 
 pub async fn bootstrap_user(
-    db: &sea_orm::DatabaseConnection,
+    state: &AppState,
     req: BootstrapRequest,
 ) -> Result<BootstrapResponse, AppError> {
     validate_bootstrap_request(&req)?;
 
-    if repositories::any_user_exists(db).await? {
-        return Err(AppError::BootstrapDone);
-    }
-
-    if repositories::find_user_by_email(db, &req.email).await?.is_some() {
-        return Err(AppError::EmailTaken);
-    }
-
     let document_type = parse_document_type(req.document_type.as_deref())?;
     let gender = parse_gender(req.gender.as_deref())?;
-
     let password_hash = hash_password(&req.password)?;
+
     let person_id = Uuid::new_v4();
     let employee_id = Uuid::new_v4();
     let user_id = Uuid::new_v4();
     let now = Utc::now();
-    let now_dtwtz: DateTimeWithTimeZone = now.into();
+    let now_dtwtz: sea_orm::entity::prelude::DateTimeWithTimeZone = now.into();
     let today = now.date_naive();
 
-    let txn = db.begin().await?;
+    let txn = state.db.begin().await?;
+
+    if repositories::any_user_exists_in_txn(&txn).await? {
+        return Err(AppError::BootstrapDone);
+    }
+    if repositories::email_taken_in_txn(&txn, &req.email).await? {
+        return Err(AppError::EmailTaken);
+    }
 
     people::ActiveModel {
         id: Set(person_id),
@@ -78,20 +94,15 @@ pub async fn bootstrap_user(
     .insert(&txn)
     .await?;
 
-    let sql = format!(
-        r#"
-        INSERT INTO users
-            (id, employee_id, email, password_hash, status, created_at, updated_at)
-        VALUES ('{}', '{}', '{}'::citext, '{}', 'active'::user_status, '{}', '{}')
-        "#,
+    insert_user_in_txn(
+        &txn,
         user_id,
         employee_id,
-        sql_escape(&req.email),
-        sql_escape(&password_hash),
-        now.to_rfc3339(),
-        now.to_rfc3339(),
-    );
-    txn.execute_unprepared(&sql).await?;
+        &req.email,
+        &password_hash,
+        now_dtwtz,
+    )
+    .await?;
 
     txn.commit().await?;
 
@@ -103,28 +114,27 @@ pub async fn bootstrap_user(
     })
 }
 
-pub async fn login_user(
-    db: &sea_orm::DatabaseConnection,
-    req: LoginRequest,
-) -> Result<LoginResponse, AppError> {
-    let user = repositories::find_user_by_email(db, &req.email)
-        .await?
-        .ok_or(AppError::InvalidCredentials)?;
+pub async fn login_user(state: &AppState, req: LoginRequest) -> Result<LoginResponse, AppError> {
+    validate_login_request(&req)?;
 
-    let password_hash = user
-        .password_hash
-        .as_deref()
-        .ok_or(AppError::InvalidCredentials)?;
+    let user = repositories::find_user_by_email(&state.db, &req.email).await?;
 
-    if !verify_password(&req.password, password_hash)? {
-        return Err(AppError::InvalidCredentials);
-    }
+    let hash_to_verify = user
+        .as_ref()
+        .and_then(|u| u.password_hash.as_deref())
+        .unwrap_or_else(|| dummy_hash());
 
-    if user.status != UserStatus::Active {
-        return Err(AppError::InactiveUser);
-    }
+    let password_ok = verify_password(&req.password, hash_to_verify)?;
 
-    let (token, expires_at) = issue_token(user.id, &user.email)?;
+    let user = match user {
+        Some(u) if password_ok && u.status == UserStatus::Active => u,
+        _ => return Err(AppError::InvalidCredentials),
+    };
+
+    let claims = Claims::new(user.id, &user.email, state.config.jwt_expiration_hours);
+    let token = encode_token(&claims, &state.jwt)?;
+    let expires_at = chrono::DateTime::from_timestamp(claims.exp, 0).unwrap_or_else(Utc::now);
+
     Ok(LoginResponse {
         token,
         expires_at,
@@ -133,18 +143,70 @@ pub async fn login_user(
     })
 }
 
+async fn insert_user_in_txn(
+    txn: &DatabaseTransaction,
+    user_id: Uuid,
+    employee_id: Uuid,
+    email: &str,
+    password_hash: &str,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<(), AppError> {
+    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
+
+    let stmt = Query::insert()
+        .into_table(table)
+        .columns([
+            Alias::new("id"),
+            Alias::new("employee_id"),
+            Alias::new("email"),
+            Alias::new("password_hash"),
+            Alias::new("status"),
+            Alias::new("created_at"),
+            Alias::new("updated_at"),
+        ])
+        .values_panic([
+            user_id.into(),
+            employee_id.into(),
+            Expr::cust_with_values("$1::citext", vec![Value::from(email.to_string())]),
+            password_hash.to_string().into(),
+            Expr::cust_with_values("$1::user_status", vec![Value::from("active".to_string())]),
+            now.into(),
+            now.into(),
+        ])
+        .to_owned();
+
+    let result = txn.execute(&stmt).await?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::Internal("user insert affected 0 rows".into()));
+    }
+    Ok(())
+}
+
 fn validate_bootstrap_request(req: &BootstrapRequest) -> Result<(), AppError> {
     if req.email.trim().is_empty() {
         return Err(AppError::Validation("email is required".into()));
     }
-    if req.password.len() < 8 {
-        return Err(AppError::Validation(
-            "password must be at least 8 characters".into(),
-        ));
+    if !req.email.contains('@') || req.email.len() > 254 {
+        return Err(AppError::Validation("invalid email format".into()));
+    }
+    if req.password.len() < PASSWORD_MIN_LENGTH {
+        return Err(AppError::Validation(format!(
+            "password must be at least {PASSWORD_MIN_LENGTH} characters"
+        )));
+    }
+    if req.password.len() > PASSWORD_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "password must be at most {PASSWORD_MAX_LENGTH} characters"
+        )));
     }
     if req.first_names.trim().is_empty() || req.last_names.trim().is_empty() {
         return Err(AppError::Validation(
             "first_names and last_names are required".into(),
+        ));
+    }
+    if req.first_names.len() > 100 || req.last_names.len() > 100 {
+        return Err(AppError::Validation(
+            "first_names and last_names must be at most 100 characters".into(),
         ));
     }
     match (req.document_type.as_deref(), req.document_number.as_deref()) {
@@ -154,6 +216,25 @@ fn validate_bootstrap_request(req: &BootstrapRequest) -> Result<(), AppError> {
             ));
         }
         _ => {}
+    }
+    if let Some(num) = req.document_number.as_deref()
+        && num.len() > 30
+    {
+        return Err(AppError::Validation(
+            "document_number must be at most 30 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_login_request(req: &LoginRequest) -> Result<(), AppError> {
+    if req.email.trim().is_empty() {
+        return Err(AppError::Validation("email is required".into()));
+    }
+    if req.password.len() > PASSWORD_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "password must be at most {PASSWORD_MAX_LENGTH} characters"
+        )));
     }
     Ok(())
 }
@@ -192,50 +273,9 @@ fn hash_password(password: &str) -> Result<String, AppError> {
 }
 
 fn verify_password(password: &str, hash: &str) -> Result<bool, AppError> {
-    let parsed = PasswordHash::new(hash)
-        .map_err(|e| AppError::Internal(format!("argon2 parse: {e}")))?;
+    let parsed =
+        PasswordHash::new(hash).map_err(|e| AppError::Internal(format!("argon2 parse: {e}")))?;
     Ok(Argon2::default()
         .verify_password(password.as_bytes(), &parsed)
         .is_ok())
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct Claims {
-    sub: String,
-    email: String,
-    exp: i64,
-    iat: i64,
-}
-
-fn issue_token(
-    user_id: Uuid,
-    email: &str,
-) -> Result<(String, chrono::DateTime<chrono::Utc>), AppError> {
-    let secret = std::env::var("JWT_SECRET")
-        .map_err(|_| AppError::Config("JWT_SECRET not set".into()))?;
-    if secret.len() < 32 {
-        return Err(AppError::Config(
-            "JWT_SECRET must be at least 32 characters".into(),
-        ));
-    }
-
-    let now = Utc::now();
-    let exp = now + Duration::hours(JWT_EXPIRATION_HOURS);
-    let claims = Claims {
-        sub: user_id.to_string(),
-        email: email.to_string(),
-        exp: exp.timestamp(),
-        iat: now.timestamp(),
-    };
-    let token = jsonwebtoken::encode(
-        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|e| AppError::Internal(format!("jwt: {e}")))?;
-    Ok((token, exp))
-}
-
-fn sql_escape(s: &str) -> String {
-    s.replace('\'', "''")
 }

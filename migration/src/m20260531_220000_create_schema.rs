@@ -1086,7 +1086,11 @@ impl MigrationTrait for Migration {
         ];
 
         for table in tables {
-            exec(manager, &format!("DROP TABLE IF EXISTS public.{table} CASCADE")).await?;
+            exec(
+                manager,
+                &format!("DROP TABLE IF EXISTS public.{table} CASCADE"),
+            )
+            .await?;
         }
 
         // Drop enums
@@ -1109,7 +1113,11 @@ impl MigrationTrait for Migration {
         }
 
         // Drop function and extensions
-        exec(manager, "DROP FUNCTION IF EXISTS update_updated_at_column CASCADE").await?;
+        exec(
+            manager,
+            "DROP FUNCTION IF EXISTS update_updated_at_column CASCADE",
+        )
+        .await?;
         exec(manager, "DROP EXTENSION IF EXISTS btree_gist CASCADE").await?;
         exec(manager, "DROP EXTENSION IF EXISTS citext CASCADE").await?;
         exec(manager, "DROP EXTENSION IF EXISTS pgcrypto CASCADE").await?;

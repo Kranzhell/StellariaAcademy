@@ -1,19 +1,21 @@
 use axum::{extract::FromRequestParts, http::request::Parts};
 
 use crate::core::errors::AppError;
+use crate::core::jwt::decode_token;
+use crate::core::state::AppState;
 
 pub struct AuthUser {
     pub user_id: uuid::Uuid,
     pub email: String,
 }
 
-impl<S> FromRequestParts<S> for AuthUser
-where
-    S: Send + Sync,
-{
+impl FromRequestParts<AppState> for AuthUser {
     type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let auth_header = parts
             .headers
             .get(axum::http::header::AUTHORIZATION)
@@ -22,32 +24,15 @@ where
 
         let token = auth_header
             .strip_prefix("Bearer ")
-            .ok_or(AppError::InvalidCredentials)?;
+            .ok_or(AppError::InvalidCredentials)?
+            .trim();
 
-        let secret = std::env::var("JWT_SECRET")
-            .map_err(|_| AppError::Config("JWT_SECRET not set".into()))?;
-
-        let token_data = jsonwebtoken::decode::<Claims>(
-            token,
-            &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes()),
-            &jsonwebtoken::Validation::default(),
-        )
-        .map_err(|_| AppError::InvalidCredentials)?;
-
-        let user_id = uuid::Uuid::parse_str(&token_data.claims.sub)
-            .map_err(|_| AppError::InvalidCredentials)?;
+        let claims = decode_token(token, &state.jwt)?;
+        let user_id = claims.user_id()?;
 
         Ok(AuthUser {
             user_id,
-            email: token_data.claims.email,
+            email: claims.email,
         })
     }
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[allow(dead_code)]
-struct Claims {
-    sub: String,
-    email: String,
-    exp: i64,
 }
