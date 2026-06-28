@@ -1,49 +1,59 @@
 # Frontend
 
-UI de Stellaria Core.
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.4.
 
-## Estado
+## Development server
 
-Pendiente de scaffolding. Aún no se generó el proyecto.
-
-## Stack planeado
-
-- Angular 22
-- pnpm como package manager
-- Componentes standalone, SCSS, routing habilitado
-
-## Cómo generarlo
-
-Desde la raíz del repo, con Node ≥ 20 y pnpm ≥ 9 instalados:
+To start a local development server, run:
 
 ```bash
-pnpm dlx @angular/cli@22 new frontend --package-manager=pnpm --skip-git --routing --style=scss
+ng serve
 ```
 
-`--skip-git` se usa porque este directorio ya vive dentro de un repositorio git
-en la raíz.
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-## Estructura esperada
+## Code scaffolding
 
-Una vez generado, este directorio contendrá:
-
-- `package.json` y `pnpm-lock.yaml`
-- `angular.json`, `tsconfig.json`
-- `src/` con `app/`, `main.ts`, `index.html`
-- `public/` para assets estáticos
-- `node_modules/`, `dist/`, `.angular/` (gitignored)
-
-## Scripts principales (post-scaffold)
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
 
 ```bash
-pnpm install   # instalar dependencias
-pnpm start     # dev server en http://localhost:4200
-pnpm build     # build de producción → dist/
+ng generate component component-name
 ```
 
-## Integración con el backend
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
 
-El backend expone la API en `http://localhost:3000` (ver
-[`backend/doc/api.md`](../backend/doc/api.md)). Cómo conectar el frontend
-contra esa API (proxy de Angular, CORS, o servir estáticos desde el backend)
-queda por definir.
+```bash
+ng generate --help
+```
+
+## Building
+
+To build the project run:
+
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
