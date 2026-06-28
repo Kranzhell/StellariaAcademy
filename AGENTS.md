@@ -1,19 +1,44 @@
 # AGENTS.md
 
-Stellaria Core — Rust (edition 2024) backend for a school management system. Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords.
+Stellaria Core — monorepo with a Rust (edition 2024) backend and an Angular 22 frontend. Backend uses Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords.
 
-## Commands
+## Repo layout
 
-Workspace has two binary members: `stellaria-core` (root, the server) and `migration` (SeaORM migrator CLI).
+| Path        | Purpose                                                                |
+|-------------|------------------------------------------------------------------------|
+| `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
+| `frontend/` | Angular 22 app. **Pending scaffolding** (see `frontend/README.md`).    |
+| `AGENTS.md` | This file.                                                             |
+| `.agents/`  | OpenCode skills for this repo.                                         |
+| `README.md` | Top-level repo overview in Spanish.                                    |
 
-- `cargo run` → runs the **server** (`stellaria-core`). Requires a `.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
-- `cargo run -p migration -- <subcommand>` → runs the **migrator** from repo root. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `migration/README.md`.
+Each project is independent: no unified workspace manager. Cargo owns the
+backend deps, pnpm (planned) owns the frontend deps. Commands below all
+assume you've `cd`'d into `backend/`.
+
+## Backend — Commands
+
+The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-core` (the server) and `migration` (SeaORM migrator CLI).
+
+- `cargo run` → runs the **server** (`stellaria-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
+- `cargo run -p migration -- <subcommand>` → runs the **migrator** from `backend/`. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `backend/migration/README.md`.
 - `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard; no custom rustfmt/clippy config (defaults).
 - **No tests exist yet.** Do not assume a test runner or fixture layout; if asked to test, ask the user where.
 
+## Frontend
+
+- Lives in `frontend/`. **Pending scaffolding** — currently contains only a
+  `README.md` and `.gitkeep` placeholder. Run `pnpm dlx @angular/cli@22 new
+  frontend --package-manager=pnpm --skip-git --routing --style=scss` from the
+  repo root (Node ≥ 20, pnpm ≥ 9) to generate it. See `frontend/README.md`.
+- After scaffolding, expected scripts: `pnpm install`, `pnpm start` (dev
+  server on `:4200`), `pnpm build` (output in `frontend/dist/`).
+- Backend integration (proxy, CORS, or static serving from the backend) is
+  **not yet defined**.
+
 ## Environment
 
-`.env` is gitignored and loaded via `dotenvy::dotenv()` in `main.rs`. Contract (`src/config/environment.rs`):
+`backend/.env` is gitignored and loaded via `dotenvy::dotenv()` in `main.rs`. Contract (`backend/src/config/environment.rs`):
 
 - `DATABASE_URL` — required, non-empty. PostgreSQL (needs extensions `pgcrypto`, `citext`, `btree_gist`, all created by the migration).
 - `JWT_SECRET` — required, **≥ 32 chars**, and rejected if it matches known placeholders (`changeme`, `secret`, `supersecret`, `replace-this-with-a-random-secret-of-at-least-32-chars`, empty). HS256.
@@ -39,7 +64,7 @@ The app will not start without a live Postgres reachable at `DATABASE_URL`.
 ## High-signal quirks
 
 - **`users.email` is `citext` and the entity marks it `#[sea_orm(ignore, ...)]`** (`src/entities/users.rs`). You cannot use `Column::Email` in filters or set `email` on `users::ActiveModel`. Lookups use raw `Expr::cust_with_values("users.email = $1::citext", ...)` (see `src/modules/identity/repositories.rs`), and inserts use a raw `Query::insert()` with `$1::citext` and `$1::user_status` casts (see `insert_user_in_txn` in `src/modules/identity/services.rs`). Follow that pattern for any new `users` write/query.
-- **Schema source of truth is the migration**, `migration/src/m20260531_220000_create_schema.rs` (1132 lines of raw SQL, not sea-query builders). It creates the extensions, enums, and tables. `doc/educore_schema_redisenado.sql` and `doc/educore_schema_explicacion.md` document the redesign intent; `doc/api.md` is the API reference. If docs conflict with the migration, trust the migration.
+- **Schema source of truth is the migration**, `backend/migration/src/m20260531_220000_create_schema.rs` (1132 lines of raw SQL, not sea-query builders). It creates the extensions, enums, and tables. `backend/doc/educore_schema_redisenado.sql` and `backend/doc/educore_schema_explicacion.md` document the redesign intent; `backend/doc/api.md` is the API reference. If docs conflict with the migration, trust the migration.
 - **Bootstrap is one-shot**: `POST /auth/bootstrap` only succeeds when zero users exist (`any_user_exists_in_txn`), and creates person + employee (`EmployeeType::Director`) + user in a single DB transaction. After the first user it returns `409 bootstrap_done`.
 - **Login is timing-safe against user enumeration**: it verifies against a dummy Argon2 hash when the user is missing, then only succeeds if the password matches and `status == UserStatus::Active`; otherwise `401 invalid_credentials` (no distinction between "no such user" and "bad password").
 - Passwords: Argon2, min 8 / max 128 chars. Validation lives in `services.rs` per module, not in a shared validator.

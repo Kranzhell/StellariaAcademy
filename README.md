@@ -1,0 +1,40 @@
+# Stellaria Core
+
+Monorepo con el backend (Rust + Axum + SeaORM + PostgreSQL) y el frontend
+(Angular 22) del sistema de gestión escolar Stellaria.
+
+## Estructura
+
+| Carpeta      | Contenido                                                                  |
+|--------------|----------------------------------------------------------------------------|
+| `backend/`   | API REST en Rust. Referencia de la API en [`backend/doc/api.md`](backend/doc/api.md). |
+| `frontend/`  | UI en Angular 22. **Pendiente de scaffolding** (ver `frontend/README.md`). |
+| `AGENTS.md`  | Convenciones de desarrollo y comandos detallados.                          |
+| `.agents/`   | Skills de OpenCode configurados para este repo.                            |
+
+Cada proyecto es independiente: no hay workspace manager unificado. Rust
+gestiona sus dependencias con Cargo, Angular con pnpm.
+
+## Requisitos
+
+- **Backend**: Rust ≥ 1.85, PostgreSQL con extensiones `pgcrypto`, `citext`,
+  `btree_gist`.
+- **Frontend** (cuando se scaffoldee): Node.js ≥ 20, pnpm ≥ 9.
+
+## Quick start
+
+### Backend
+
+```bash
+cd backend
+# Crear .env con DATABASE_URL y JWT_SECRET (ver AGENTS.md)
+cargo run -p migration -- up   # aplicar migraciones
+cargo run                       # levantar el servidor en :3000
+```
+
+Más detalles en [`AGENTS.md`](AGENTS.md).
+
+### Frontend
+
+Pendiente de scaffolding. Ver [`frontend/README.md`](frontend/README.md) para
+instrucciones.

@@ -1,2 +1,25 @@
-/target
-.env
+# OS
+.DS_Store
+*.swp
+
+# Editors
+.idea/
+.vscode/
+*.iml
+
+# Backend (Rust)
+backend/target/
+backend/**/target/
+
+# Backend (env)
+backend/.env
+
+# Frontend (Angular + pnpm)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.env
+frontend/.env.*
+
+# Local
+*.log
