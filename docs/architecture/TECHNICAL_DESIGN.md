@@ -1,0 +1,408 @@
+# Diseño técnico de Stellaria Core
+
+| Campo | Valor |
+|---|---|
+| Estado | Borrador vigente |
+| Fecha | 2026-06-28 |
+| Última revisión manual | 2026-06-28 |
+| Audiencia | Desarrollo, revisión técnica y asistentes de IA |
+
+## Alcance
+
+Este documento describe por separado la arquitectura implementada y el diseño
+objetivo de Stellaria Core. Define límites, responsabilidades, flujos e
+invariantes técnicas sin convertir elementos futuros en funcionalidad actual.
+
+No sustituye:
+
+- el inventario de código de [`MAP.md`](MAP.md);
+- el detalle del esquema en
+  [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md);
+- el futuro contrato completo de endpoints en `API.md`;
+- los ADR que justificarán decisiones arquitectónicas duraderas.
+
+## Objetivos
+
+- Mantener un monorepo con backend y frontend independientes.
+- Desplegar una instancia aislada por institución.
+- Evolucionar el backend como monolito modular.
+- Versionar la API pública desde `/api/v1`.
+- Mantener reglas de negocio en servicios e integridad estructural y de
+  concurrencia en PostgreSQL.
+- Permitir acceso futuro a personal, docentes, estudiantes y representantes.
+- Conservar trazabilidad en operaciones académicas sensibles.
+
+## Fuera de alcance
+
+- Multi-tenancy dentro de una instancia.
+- Trabajo offline o sincronización eventual.
+- Alta disponibilidad y escalado horizontal en la primera etapa.
+- Diseño visual y experiencia de usuario.
+- Elección definitiva del servidor de archivos frontend.
+
+## Contexto de ejecución
+
+Cada instalación representa una institución y usa una base de datos PostgreSQL
+propia. Backend y frontend pertenecen al mismo repositorio, pero mantienen
+ciclos de dependencias y builds independientes.
+
+La primera topología objetivo es de un solo nodo. Docker Compose es el mecanismo
+de empaquetado previsto, pero aún no existe. La decisión entre servir Angular
+desde Axum o desde un servidor dedicado queda abierta.
+
+## Arquitectura actual
+
+### Backend
+
+El servidor Axum usa una arquitectura por capas:
+
+1. `main.rs` carga configuración, conecta dependencias, crea `AppState` y
+   registra rutas.
+2. Los controladores extraen estado y JSON y delegan en servicios.
+3. Los servicios validan y orquestan reglas de negocio y transacciones.
+4. Los repositorios encapsulan consultas.
+5. SeaORM representa el esquema PostgreSQL.
+6. `core` concentra errores HTTP, JWT, estado y autenticación.
+
+Solo `identity` tiene comportamiento implementado. El router expone
+`POST /auth/bootstrap` y `POST /auth/login`. Existe un extractor `AuthUser`,
+pero ninguna ruta registrada lo consume.
+
+El bootstrap crea el primer usuario en una transacción. El login verifica un
+hash dummy cuando el correo no existe para reducir diferencias temporales y
+solo emite JWT para usuarios activos.
+
+### Frontend
+
+Angular está configurado como aplicación standalone con Router y SCSS. Solo
+existen el componente raíz, la plantilla de Angular CLI, un arreglo de rutas
+vacío y dos pruebas generadas. No hay cliente HTTP, estado de sesión, guards,
+interceptores ni componentes funcionales.
+
+### Persistencia
+
+PostgreSQL contiene el modelo de los dominios previstos. Las migraciones son la
+fuente ejecutable del esquema. Restricciones, claves compuestas, rangos y
+exclusiones protegen invariantes que deben mantenerse incluso bajo
+concurrencia.
+
+## Diseño objetivo del backend
+
+### Monolito modular
+
+El backend seguirá siendo una sola unidad de despliegue y una sola base de
+datos. Los dominios serán `identity`, `academic_calendar`, `enrollments`,
+`grading` y `scheduling`.
+
+Cada módulo mantendrá cuatro responsabilidades:
+
+- `controllers.rs`: handlers HTTP delgados;
+- `dto.rs`: contratos serializables de entrada y salida;
+- `services.rs`: reglas de negocio, autorización y transacciones;
+- `repositories.rs`: consultas y persistencia del dominio.
+
+`mod.rs` de cada dominio compondrá y expondrá su `Router<AppState>`. No debe
+contener reglas de negocio.
+
+### Composition root y versionado
+
+`main.rs` será el composition root: inicializará infraestructura y montará el
+router raíz, pero no enumerará cada endpoint.
+
+El router raíz anidará un router de API bajo `/api/v1`. El router v1 combinará
+los routers de dominio, manteniendo los prefijos dentro de cada módulo. Axum
+permite dividir una aplicación con `Router::nest` y exige que los routers
+combinados compartan el mismo tipo de estado.
+
+Rutas objetivo iniciales:
+
+- `/api/v1/auth/bootstrap`;
+- `/api/v1/auth/login`.
+
+La compatibilidad temporal de `/auth/*` queda abierta. Hasta resolverla, el
+cambio a `/api/v1` debe considerarse incompatible.
+
+Referencias oficiales:
+
+- [Axum `Router`](https://docs.rs/axum/0.8.9/axum/struct.Router.html)
+- [Axum `State`](https://docs.rs/axum/0.8.9/axum/extract/struct.State.html)
+- [Repositorio oficial de Axum](https://github.com/tokio-rs/axum/tree/axum-v0.8.9)
+
+### Estado compartido
+
+`AppState` seguirá conteniendo únicamente dependencias compartidas y clonables:
+conexión SeaORM, claves JWT y configuración. Los módulos recibirán el estado
+mediante el extractor `State`.
+
+No se añadirá mutabilidad global por defecto. Cualquier recurso mutable futuro
+debe justificar su sincronización y usar primitivas `Send + Sync` adecuadas al
+runtime multihilo.
+
+### Controladores
+
+Los handlers deben:
+
+- usar extractores tipados;
+- mantener los extractores que consumen el body al final;
+- delegar lógica y transacciones en servicios;
+- devolver `Result<_, AppError>`;
+- aplicar `AuthUser` en operaciones autenticadas.
+
+No deben contener consultas, reglas de dominio ni decisiones de autorización.
+
+### Servicios
+
+Los servicios son responsables de:
+
+- validar reglas que requieren contexto de negocio;
+- verificar autorización;
+- coordinar repositorios;
+- delimitar transacciones;
+- traducir conflictos esperables a errores de aplicación.
+
+Las validaciones duplicadas por dominio podrán extraerse solo cuando exista una
+abstracción estable; no se anticipará una capa genérica.
+
+### Repositorios
+
+Los repositorios encapsularán consultas SeaORM y SQL específico. No decidirán
+permisos ni reglas de negocio. Las operaciones que deban compartir atomicidad
+aceptarán una transacción proporcionada por el servicio.
+
+El uso de SQL explícito seguirá permitido cuando SeaORM no represente
+correctamente tipos o expresiones de PostgreSQL. El motivo debe quedar
+documentado junto al código.
+
+### Errores
+
+`AppError` seguirá siendo la frontera común de errores HTTP. Cada variante debe
+tener código estable, estado HTTP coherente y mensaje seguro.
+
+- Los detalles internos se registran con `tracing`, no se exponen al cliente.
+- Las operaciones falibles devuelven `Result` y propagan errores con `?`.
+- No se usarán `unwrap` ni `expect` en rutas de producción.
+- Los conflictos de restricciones conocidos se traducirán a errores de
+  dominio; los desconocidos responderán como error interno.
+
+### Middleware e infraestructura HTTP
+
+El router utilizará middleware Tower/Tower HTTP con orden explícito:
+
+- trazas HTTP;
+- CORS;
+- límites o timeout cuando se definan;
+- rate limiting cuando exista una política.
+
+CORS será configurable por entorno. Producción permitirá únicamente orígenes,
+métodos y headers necesarios; no se usará una política global permisiva.
+
+La terminación TLS se delegará inicialmente al componente de entrada del
+despliegue. Ese componente todavía no está decidido.
+
+### Autenticación y autorización
+
+La autenticación actual usa JWT HS256 y Argon2. `AuthUser` será el extractor
+común de rutas protegidas. El diseño objetivo fija contraseña mínima de 15,
+access token en memoria, expiración predeterminada de 8 horas y máxima de 24,
+además de claims `iss`, `aud`, `nbf` y `jti`. No habrá refresh ni revocación en
+la primera etapa.
+
+La autorización objetivo combinará roles y permisos, pero el modelo exacto
+sigue abierto. No debe inferirse autorización únicamente desde un texto
+enviado por el cliente.
+
+El acceso de estudiantes y representantes requiere una decisión de modelo. La
+tabla `users` permite que `employee_id` sea nulo, pero actualmente no enlaza una
+cuenta directamente con `students`, `guardians` o `people`. Esta decisión debe
+resolverse antes de diseñar sus rutas autenticadas.
+
+El bootstrap objetivo requerirá `X-Bootstrap-Token` cuando
+`BOOTSTRAP_TOKEN` esté configurado; sin configuración quedará deshabilitado.
+Token ausente o inválido y sistema ya inicializado devolverán la misma respuesta
+`404`. Login y bootstrap estarán sujetos a los límites definidos en
+[`../security/hardening.md`](../security/hardening.md).
+
+## Diseño objetivo del frontend
+
+### Organización
+
+Angular continuará con componentes standalone y routing. La estructura objetivo
+será orientada a funcionalidades:
+
+- `core`: configuración HTTP, sesión, autenticación, guards e interceptores;
+- `shared`: componentes y utilidades reutilizables sin reglas de dominio;
+- `features/identity`;
+- `features/academic-calendar`;
+- `features/enrollments`;
+- `features/grading`;
+- `features/scheduling`.
+
+Las rutas funcionales se cargarán de forma diferida cuando aporten una frontera
+real. Los servicios de presentación no duplicarán reglas autoritativas del
+backend.
+
+### Integración HTTP
+
+El frontend consumirá `/api/v1` mediante una URL base configurable por
+entorno. Un interceptor añadirá el Bearer token cuando corresponda y un guard
+controlará navegación, sin considerarse una frontera de seguridad.
+
+El backend será siempre responsable de autenticación, autorización y
+validación. CORS permitirá el origen del frontend en cada entorno.
+
+### UI pendiente
+
+Angular Material y CDK son objetivos pendientes. No deben importarse ni
+documentarse como instalados hasta que aparezcan en el manifiesto.
+
+## Diseño de datos e integridad
+
+PostgreSQL es la autoridad para:
+
+- claves y relaciones;
+- unicidad;
+- coherencia referencial;
+- rangos académicos sin solapamiento;
+- horarios sin conflictos bajo concurrencia;
+- una sola nota vigente por evaluación y matrícula.
+
+Los servicios deben validar anticipadamente para producir mensajes útiles, pero
+siempre deben manejar el conflicto final devuelto por PostgreSQL.
+
+Las calificaciones se corrigen de forma append-only: se anula la fila vigente y
+se crea otra enlazada. Los registros académicos sensibles deben producir
+auditoría dentro de la misma transacción cuando se implemente ese flujo.
+
+## Dependencias entre dominios
+
+El orden técnico recomendado es:
+
+1. `identity`;
+2. `academic_calendar`;
+3. `enrollments`;
+4. `grading` y `scheduling` en paralelo.
+
+Calendario define años, lapsos, niveles y materias. Matrícula depende de
+calendario e identidad para crear cursos, asignaciones y matrículas.
+Calificaciones depende de matrículas y lapsos. Horarios depende de cursos,
+asignaciones, aulas y restricciones de concurrencia, pero no de calificaciones.
+
+## Requisitos no funcionales
+
+### Escala
+
+Se diseña para una institución por despliegue y carga modesta. El pool actual
+usa 20 conexiones máximas y 2 mínimas por defecto. No se diseñará escalado
+horizontal hasta disponer de métricas y requisitos.
+
+### Disponibilidad
+
+No hay alta disponibilidad. La API requiere PostgreSQL y falla rápido al
+arrancar si no puede conectarse. Reinicios y despliegues pueden producir
+indisponibilidad.
+
+### Respaldo y recuperación
+
+No existe procedimiento definido. El respaldo, restauración y eventual PITR
+serán operados sobre PostgreSQL. El procedimiento, objetivos RPO/RTO y pruebas
+de restauración quedan pendientes.
+
+### Offline
+
+No se soporta. El frontend no será PWA en esta etapa y no mantendrá una réplica
+local de datos académicos.
+
+### Observabilidad
+
+Se conservarán logs estructurados con `tracing` y trazas HTTP. No existen
+todavía métricas, alertas, correlación de solicitudes ni health/readiness
+checks; se consideran pendientes operativos.
+
+## Prácticas de implementación
+
+### Rust
+
+- Preferir préstamos (`&T`, `&str`, `&[T]`) a clones innecesarios.
+- Mantener errores tipados con `thiserror`.
+- Ejecutar `cargo fmt`, `cargo check` y
+  `cargo clippy --all-targets --all-features --locked -- -D warnings`.
+- Documentar APIs públicas y explicar errores, panics e invariantes.
+- Sustituir comentarios `TODO` permanentes por issues referenciados.
+- Perfilar antes de optimizar; no introducir abstracciones por rendimiento sin
+  medición.
+
+### Axum
+
+- Mantener handlers delgados y extractores tipados.
+- Componer routers de dominio con estado uniforme.
+- Aplicar middleware en la frontera mínima necesaria.
+- Mantener explícito el orden de layers.
+- Probar routers a través de su interfaz HTTP.
+
+### Trazabilidad con pruebas
+
+Las funcionalidades nuevas deben partir de criterios de aceptación numerados.
+Las pruebas deben verificar comportamiento mediante interfaces públicas. La
+estrategia, herramientas y umbrales se definirán en `TESTING.md`; este
+documento no fija una cobertura porcentual.
+
+## Evolución y compatibilidad
+
+- Los cambios incompatibles se introducen en una nueva versión de API.
+- Las versiones anteriores solo se conservarán si existe una política explícita
+  de soporte.
+- Los DTO de API no deben exponerse como modelos de persistencia.
+- Los cambios de esquema se realizan mediante migraciones reversibles cuando
+  sea técnicamente seguro.
+- `MAP.md`, este documento y los contratos afectados se actualizan en el mismo
+  cambio.
+
+## Decisiones confirmadas
+
+- Monolito modular y una base de datos por institución.
+- API REST versionada bajo `/api/v1`.
+- Routers compuestos por módulo con `main.rs` como composition root.
+- CORS configurable para la integración web.
+- Componentes Angular standalone organizados por funcionalidad.
+- PostgreSQL como autoridad final de integridad.
+- Angular Material/CDK y Docker Compose como objetivos, no estado actual.
+- Sin diagramas embebidos; la arquitectura se expresa en texto y tablas.
+- Token frontend solo en memoria, sin refresh ni revocación inicialmente.
+- TLS obligatorio mediante reverse proxy y CORS mediante allowlist.
+
+## Suposiciones confirmadas
+
+- La escala inicial es modesta y single-node.
+- No existe requisito de alta disponibilidad.
+- No habrá soporte offline.
+- `grading` y `scheduling` pueden avanzar en paralelo después de
+  `enrollments`.
+
+## Decisiones abiertas
+
+- Modelo de cuenta para estudiantes y representantes.
+- Modelo combinado de roles y permisos.
+- Compatibilidad o redirección de `/auth/*` hacia `/api/v1/auth/*`.
+- Servir Angular con Axum o con un servidor dedicado.
+- Política de rate limiting y timeouts.
+- Health checks, métricas y correlación de solicitudes.
+- RPO, RTO, frecuencia de respaldo y proceso de restauración.
+- Almacenamiento de auditoría de seguridad.
+
+## Pendientes
+
+- Crear ADR para versionado y composición modular de routers.
+- Crear `API.md`, `ENVIRONMENT.md`,
+  `TESTING.md` y `DEPLOYMENT.md`.
+- Resolver identidad no-empleado antes de implementar acceso de estudiantes y
+  representantes.
+- Definir la topología de producción antes de crear Dockerfiles.
+
+## Riesgos y deuda técnica
+
+- La API actual no está versionada.
+- Las cuentas no tienen un vínculo definido con estudiantes o representantes.
+- Los módulos pendientes solo expresan intención mediante comentarios `TODO`.
+- No existen pruebas backend.
+- No hay CORS, rate limiting, health checks ni estrategia de respaldo.
+- La documentación histórica puede divergir del código ejecutable.

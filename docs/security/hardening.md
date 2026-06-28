@@ -1,0 +1,255 @@
+# Guía de seguridad y hardening de Stellaria Core
+
+| Campo | Valor |
+|---|---|
+| Estado | Borrador vigente |
+| Fecha | 2026-06-28 |
+| Última revisión manual | 2026-06-28 |
+| Clasificación | Documentación interna |
+
+## Alcance
+
+Esta guía separa controles implementados, objetivos aprobados y decisiones
+abiertas. Complementa la política pública
+[`../SECURITY.md`](../SECURITY.md).
+
+## Principios
+
+- Denegar por defecto.
+- Autorizar cada operación protegida en el backend.
+- Mantener secretos y credenciales fuera del código y los logs.
+- Aplicar defensa en profundidad entre navegador, proxy, API y PostgreSQL.
+- Registrar eventos relevantes sin conservar datos sensibles innecesarios.
+- No presentar controles objetivo como implementados.
+
+## Estado actual
+
+### Implementado
+
+- Hash Argon2 con sal aleatoria.
+- Contraseñas entre 8 y 128 caracteres.
+- Hash dummy y respuesta uniforme para credenciales inválidas.
+- JWT HS256 con algoritmo fijado explícitamente.
+- Validación de firma, `sub` y `exp`, con 30 segundos de tolerancia.
+- `JWT_SECRET` obligatorio, mínimo 32 caracteres y sin placeholders conocidos.
+- `.env` ignorado por Git.
+- Bootstrap transaccional y de un solo uso lógico.
+- Errores de base de datos con mensaje público genérico.
+
+### No implementado
+
+- Autorización RBAC/ABAC y rutas de negocio protegidas.
+- CORS, TLS, headers de seguridad, timeouts y rate limiting.
+- Refresh tokens, revocación y logout en servidor.
+- Claims `iss`, `aud`, `nbf` y `jti`.
+- Auditoría de seguridad, recuperación de contraseña y MFA.
+- Rotación de secretos y análisis automatizado de seguridad.
+
+## Contraseñas
+
+Política objetivo mientras no exista MFA:
+
+- mínimo 15 y máximo 128 caracteres;
+- sin truncamiento silencioso;
+- permitir frases y caracteres imprimibles;
+- no imponer composición ni rotación periódica arbitrarias;
+- forzar cambio ante exposición o compromiso.
+
+El backend todavía aplica un mínimo de 8. Deben actualizarse constante,
+validaciones, mensajes, contratos y pruebas antes de declarar implementada esta
+política.
+
+Argon2 se configurará explícitamente como Argon2id. Como base mínima, OWASP
+recomienda 19 MiB, 2 iteraciones y paralelismo 1. Los parámetros se validarán
+con benchmarks en el hardware de despliegue y no dependerán indefinidamente de
+defaults de la biblioteca.
+
+## Login
+
+Se mantendrá la respuesta uniforme contra enumeración. Rate limit objetivo:
+
+- 5 intentos por 15 minutos;
+- clave compuesta por IP normalizada y correo normalizado;
+- valores finales configurables por el operador;
+- defensa adicional en el reverse proxy contra abuso distribuido.
+
+Bloqueo temporal y recuperación de acceso siguen abiertos.
+
+## Bootstrap
+
+Diseño objetivo:
+
+- `BOOTSTRAP_TOKEN` es opcional; si falta, el bootstrap remoto queda
+  deshabilitado.
+- La solicitud exige `X-Bootstrap-Token`.
+- La comparación debe ser resistente a diferencias temporales.
+- Token ausente o inválido, bootstrap deshabilitado o sistema inicializado
+  responden el mismo `404`.
+- No se devolverá `409 bootstrap_done`.
+- Límite predeterminado: 3 intentos por hora e IP.
+- El secreto se elimina o rota inmediatamente después de inicializar.
+
+La restricción por red o una CLI local pueden reforzar el despliegue.
+
+## JWT y sesión
+
+### Estado actual
+
+- Bearer HS256.
+- Duración predeterminada 24 horas y máxima 720.
+- Claims: `sub`, `email`, `iat`, `exp`.
+- Sin refresh, revocación, `iss`, `aud`, `nbf` o `jti`.
+
+### Objetivo
+
+- Access token únicamente en memoria del frontend.
+- Recargar o cerrar la aplicación elimina la sesión local.
+- Duración predeterminada 8 horas y máxima 24.
+- Sin refresh ni revocación en esta etapa.
+- Claims obligatorios: `sub`, `iss`, `aud`, `iat`, `nbf`, `exp` y `jti`.
+- `nbf` será igual a `iat`; `jti` será único por token.
+- El backend no elegirá algoritmo desde el header recibido.
+- La clave HMAC tendrá entropía suficiente, almacenamiento externo y
+  procedimiento de rotación.
+
+Si se persiste la sesión en el futuro, se usarán access tokens de 15–30 minutos
+y refresh tokens rotatorios con detección de reutilización. El almacenamiento
+en memoria reduce persistencia frente a XSS, pero no impide acciones desde un
+contexto ya comprometido; requiere prevención de XSS y CSP.
+
+## Autorización
+
+El modelo combinado RBAC/ABAC es un requisito bloqueante abierto.
+
+- `AuthUser` autentica, pero no concede permisos.
+- Cada endpoint no público autoriza en el backend.
+- Guards Angular no son una frontera de seguridad.
+- No se publican rutas de negocio antes de definir permisos.
+- Los permisos provienen de datos confiables del servidor.
+- Los cambios de rol o permiso se auditan.
+
+Debe resolverse el vínculo entre cuentas, estudiantes y representantes.
+
+## CORS
+
+El backend incorporará `CorsLayer` con:
+
+- `CORS_ALLOWED_ORIGINS`, lista separada por comas;
+- `http://localhost:4200` permitido en desarrollo;
+- rechazo de `*` en producción;
+- métodos y headers mínimos, incluido `Authorization`;
+- credenciales de navegador deshabilitadas mientras se use Bearer en memoria.
+
+CORS no sustituye autenticación.
+
+## Transporte y proxy
+
+- Axum escucha HTTP plano dentro de la red del despliegue.
+- Un reverse proxy obligatorio termina TLS.
+- Nginx, Traefik y Caddy siguen como alternativas.
+- El proxy redirige HTTP a HTTPS y emite HSTS después de verificar HTTPS.
+- También limita requests, aplica timeouts y solo confía headers reenviados por
+  proxies conocidos.
+- El puerto interno de Axum no se expone directamente a Internet.
+
+## Logs y auditoría
+
+Nunca registrar contraseñas, hashes, JWT, cookies, `Authorization`,
+`JWT_SECRET`, `BOOTSTRAP_TOKEN`, `DATABASE_URL` ni payloads personales
+completos.
+
+Usar UUID, acción, resultado, timestamp, componente y correlación como datos
+mínimos. Sanitizar entradas para evitar inyección de logs.
+
+Eventos mínimos:
+
+- intentos y finalización de bootstrap;
+- login exitoso o fallido, bloqueos y recuperación;
+- cambios de contraseña, roles y permisos;
+- emisión, corrección y anulación de notas;
+- acceso a datos sensibles;
+- cambios de configuración de seguridad.
+
+Debe decidirse si extender `academic_audit_logs` o crear
+`security_audit_logs`. Auditoría y mutación deben compartir transacción cuando
+formen una sola operación.
+
+## Errores
+
+`AppError::Internal(String)` actualmente devuelve su texto al cliente y puede
+revelar detalles internos. El objetivo es:
+
+- mensaje público constante;
+- causa completa solo en logs seguros;
+- identificador de correlación;
+- errores de configuración nunca expuestos al cliente;
+- respuestas de autenticación indistinguibles cuando corresponda.
+
+## Datos, respaldos y dependencias
+
+- Consultas parametrizadas y cuenta PostgreSQL con privilegios mínimos.
+- Respaldos cifrados y acceso restringido.
+- RPO, RTO, retención y pruebas de restauración aún por definir.
+- `Cargo.lock` y `pnpm-lock.yaml` versionados.
+- Auditoría de dependencias Rust y pnpm en CI.
+- Dependabot, secret scanning y alertas habilitados cuando estén disponibles.
+- Acciones y scripts de terceros fijados a versiones revisadas.
+
+## Matriz de riesgos
+
+| Riesgo | Severidad | Estado | Componente | Tratamiento |
+|---|---|---|---|---|
+| Ausencia de autorización | Crítica | Abierto | Backend | Definir RBAC/ABAC antes de rutas protegidas. |
+| Bootstrap público sin secreto | Alta | Abierto | Identidad | Secreto, 404 uniforme y rate limit. |
+| Detalles internos en respuestas | Alta | Abierto | Errores | Separar mensaje público y causa. |
+| JWT hasta 720 h sin revocación | Alta | Abierto | JWT | Máximo 24 h y claims reforzados. |
+| Sin rate limiting | Alta | Abierto | Auth/proxy | Aplicar límites acordados. |
+| Sin TLS | Alta | Abierto | Despliegue | Reverse proxy obligatorio. |
+| Sin auditoría de seguridad | Alta | Abierto | Auditoría | Definir almacenamiento y eventos. |
+| Contraseña mínima 8 sin MFA | Media | Abierto | Identidad | Elevar a 15 y fijar Argon2id. |
+| CORS ausente | Media | Abierto | HTTP | Allowlist por entorno. |
+| Token frontend sin estrategia implementada | Media | Mitigación definida | Frontend | Mantener en memoria. |
+| Sin recuperación segura | Media | Abierto | Identidad | Diseñar antes de implementar. |
+| Sin backups/RPO/RTO | Media | Abierto | Operación | Crear runbook y probar restauración. |
+
+## Verificación mínima
+
+- Pruebas de éxito, rechazo y límites.
+- Logs y respuestas sin secretos.
+- CORS probado con orígenes permitidos y rechazados.
+- Tokens expirados, prematuros, con emisor/audiencia incorrectos y firma
+  inválida.
+- Rate limiting sin bypass trivial.
+- Restauración de respaldo validada.
+- Dependencias y código analizados con herramientas disponibles.
+
+## Decisiones confirmadas
+
+- Política pública y hardening interno separados.
+- Reportes mediante GitHub Private Vulnerability Reporting.
+- Contraseña objetivo 15–128 sin MFA.
+- Token frontend solo en memoria.
+- JWT sin refresh/revocación, default 8 h y máximo 24 h.
+- Claims objetivo `iss`, `aud`, `nbf` y `jti`.
+- Bootstrap con secreto y respuesta 404 indistinguible.
+- CORS por allowlist; wildcard prohibido en producción.
+- TLS y HSTS en reverse proxy.
+- Auditoría para identidad, permisos y registros académicos sensibles.
+
+## Decisiones abiertas
+
+- Modelo RBAC/ABAC.
+- Vínculo de cuentas de estudiantes y representantes.
+- Almacenamiento de auditoría de seguridad.
+- Tecnología del reverse proxy.
+- Bloqueo y recuperación de cuentas.
+- RPO, RTO y retención.
+- Política futura de refresh y revocación.
+
+## Referencias
+
+- [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [OWASP REST Security](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)
+- [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- [Tower HTTP `CorsLayer`](https://docs.rs/tower-http/0.7.0/tower_http/cors/struct.CorsLayer.html)

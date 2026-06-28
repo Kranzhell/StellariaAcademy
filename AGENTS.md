@@ -7,13 +7,20 @@ Stellaria Core — monorepo with a Rust (edition 2024) backend and an Angular 22
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 app. **Pending scaffolding** (see `frontend/README.md`).    |
+| `frontend/` | Angular 22 standalone app with the initial CLI scaffolding.            |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
+| [`docs/architecture/MAP.md`](docs/architecture/MAP.md) | Maintained technical map for developers and AI assistants. |
+| [`CONTEXT.md`](CONTEXT.md) | Stable product scope, current state, and confirmed operational assumptions. |
+| [`docs/architecture/TECHNICAL_DESIGN.md`](docs/architecture/TECHNICAL_DESIGN.md) | Current and target technical design, including open decisions. |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Public vulnerability reporting policy. |
+| [`docs/security/hardening.md`](docs/security/hardening.md) | Internal security architecture, risks, and hardening targets. |
+| [`docs/decisions/0001-documentation-structure-and-sources-of-truth.md`](docs/decisions/0001-documentation-structure-and-sources-of-truth.md) | Accepted documentation structure and source-of-truth boundaries. |
+| [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md) | Maintained database design index, invariants, and migration policy. |
 
 Each project is independent: no unified workspace manager. Cargo owns the
-backend deps, pnpm (planned) owns the frontend deps. Commands below all
+backend deps, pnpm owns the frontend deps. Commands below all
 assume you've `cd`'d into `backend/`.
 
 ## Backend — Commands
@@ -23,16 +30,19 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 - `cargo run` → runs the **server** (`stellaria-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
 - `cargo run -p migration -- <subcommand>` → runs the **migrator** from `backend/`. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `backend/migration/README.md`.
 - `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard; no custom rustfmt/clippy config (defaults).
-- **No tests exist yet.** Do not assume a test runner or fixture layout; if asked to test, ask the user where.
+- **Backend tests do not exist yet.** The frontend only has the generated
+  Vitest checks in `src/app/app.spec.ts`; no project-specific fixture or
+  integration-test layout exists.
 
 ## Frontend
 
-- Lives in `frontend/`. **Pending scaffolding** — currently contains only a
-  `README.md` and `.gitkeep` placeholder. Run `pnpm dlx @angular/cli@22 new
-  frontend --package-manager=pnpm --skip-git --routing --style=scss` from the
-  repo root (Node ≥ 20, pnpm ≥ 9) to generate it. See `frontend/README.md`.
-- After scaffolding, expected scripts: `pnpm install`, `pnpm start` (dev
-  server on `:4200`), `pnpm build` (output in `frontend/dist/`).
+- Lives in `frontend/` and was generated with Angular CLI 22 as a standalone
+  application using SCSS, Angular Router, pnpm, and Vitest.
+- It currently contains only the CLI starter component and tests. There are no
+  functional routes, services, forms, guards, interceptors, or backend
+  integration.
+- Available scripts include `pnpm start`, `pnpm build`, and `pnpm test`.
+- Angular Material and Angular CDK are not currently installed.
 - Backend integration (proxy, CORS, or static serving from the backend) is
   **not yet defined**.
 
@@ -50,6 +60,23 @@ The app will not start without a live Postgres reachable at `DATABASE_URL`.
 
 ## Architecture
 
+- [`docs/architecture/MAP.md`](docs/architecture/MAP.md) — maintained navigation map for source structure,
+  routes, controllers, services, repositories, DTOs, and frontend artifacts.
+  Update it in the same change whenever those elements or their responsibilities
+  change. Entities, schema, and migrations belong in `DATABASE.md`, not the map.
+- [`CONTEXT.md`](CONTEXT.md) — stable product and operational context. Keep implementation
+  details in the map or technical design instead of duplicating them here.
+- [`docs/architecture/TECHNICAL_DESIGN.md`](docs/architecture/TECHNICAL_DESIGN.md) — separates implemented architecture
+  from target design and records unresolved technical decisions.
+- [`docs/SECURITY.md`](docs/SECURITY.md) — public reporting policy. Never
+  disclose a vulnerability through a public issue.
+- [`docs/security/hardening.md`](docs/security/hardening.md) — current controls,
+  approved security targets, risk matrix, and unresolved decisions.
+- [`docs/decisions/0001-documentation-structure-and-sources-of-truth.md`](docs/decisions/0001-documentation-structure-and-sources-of-truth.md)
+  — accepted ownership boundaries for project documentation.
+- [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md) — maintained index for
+  database domains, invariants, SeaORM conventions, migration policy, and
+  database risks. The migrations remain the executable source of truth.
 - `src/main.rs` — axum entrypoint. Loads env, connects DB, builds `AppState`, wires routes, serves with graceful shutdown. **Routes are wired here manually** — no per-module router aggregation. Currently only `identity` routes are exposed: `POST /auth/bootstrap`, `POST /auth/login`.
 - `src/lib.rs` — re-exports `config`, `core`, `entities`, `modules`.
 - `src/config/` — `environment.rs` (`AppConfig::from_env`) and `database.rs` (SeaORM `ConnectOptions` with pool settings + sqlx logging).
@@ -61,8 +88,30 @@ The app will not start without a live Postgres reachable at `DATABASE_URL`.
 - `src/entities/` — **generated by `sea-orm-codegen 2.0`** (see the `@generated` header). Do not hand-edit; regenerate from the schema. `sea_orm_active_enums.rs` holds the `DeriveActiveEnum` types (`AcademicStage`, `DocumentType`, `EmployeeType`, `GenderType`, `UserStatus`, etc.).
 - `src/modules/<domain>/` — every module uses the **same 4-file split**: `controllers.rs` (axum handlers), `services.rs` (business logic + validation), `repositories.rs` (DB access), `dto.rs` (serde req/resp). Follow this split when extending a module. Only `identity` is implemented; `academic_calendar`, `enrollments`, `grading`, `scheduling` are stubs (`controllers.rs` contains a `// TODO`).
 
+## Documentation discipline
+
+- Before changing architecture or public behavior, review
+  [`docs/architecture/TECHNICAL_DESIGN.md`](docs/architecture/TECHNICAL_DESIGN.md)
+  and keep implemented behavior separate from target design.
+- When work reveals material technical debt, create or update a Markdown
+  document under `docs/` that records the evidence, impact, affected area,
+  recommended remediation, priority, and current status.
+- When proposing a material change that is not yet approved, create a Markdown
+  proposal under `docs/` with context, motivation, alternatives, trade-offs,
+  compatibility impact, and open decisions. Label it explicitly as a proposal;
+  do not present it as implemented or approved.
+- Promote accepted architectural decisions to an ADR under `docs/decisions/`.
+  Link related debt and proposal documents instead of duplicating their
+  rationale.
+
 ## High-signal quirks
 
+- **Avoid N+1 queries.** Repositories must not execute one database query per
+  item while iterating over a collection. Load required relations with an
+  appropriate SeaORM eager-loading/join strategy or fetch related rows in one
+  batched query and assemble the result in memory. For list endpoints, review
+  the generated SQL/query count and add a regression test when query behavior
+  is significant.
 - **`users.email` is `citext` and the entity marks it `#[sea_orm(ignore, ...)]`** (`src/entities/users.rs`). You cannot use `Column::Email` in filters or set `email` on `users::ActiveModel`. Lookups use raw `Expr::cust_with_values("users.email = $1::citext", ...)` (see `src/modules/identity/repositories.rs`), and inserts use a raw `Query::insert()` with `$1::citext` and `$1::user_status` casts (see `insert_user_in_txn` in `src/modules/identity/services.rs`). Follow that pattern for any new `users` write/query.
 - **Schema source of truth is the migration**, `backend/migration/src/m20260531_220000_create_schema.rs` (1132 lines of raw SQL, not sea-query builders). It creates the extensions, enums, and tables. `backend/doc/educore_schema_redisenado.sql` and `backend/doc/educore_schema_explicacion.md` document the redesign intent; `backend/doc/api.md` is the API reference. If docs conflict with the migration, trust the migration.
 - **Bootstrap is one-shot**: `POST /auth/bootstrap` only succeeds when zero users exist (`any_user_exists_in_txn`), and creates person + employee (`EmployeeType::Director`) + user in a single DB transaction. After the first user it returns `409 bootstrap_done`.

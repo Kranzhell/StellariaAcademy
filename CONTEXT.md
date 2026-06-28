@@ -1,0 +1,120 @@
+# Contexto de Stellaria Core
+
+| Campo | Valor |
+|---|---|
+| Estado | Vigente |
+| Fecha | 2026-06-28 |
+| Última revisión manual | 2026-06-28 |
+
+## Propósito
+
+Stellaria Core es un sistema de gestión académica para una institución
+educativa. Cubre identidad de personas, calendario académico, oferta
+académica, matrícula, evaluaciones, calificaciones, horarios y auditoría.
+
+El producto se distribuirá para que distintas instituciones puedan instalarlo,
+pero cada despliegue atenderá una sola institución y tendrá su propia base de
+datos. No es una plataforma multi-tenant.
+
+## Audiencia
+
+Este documento ofrece contexto estable a desarrolladores, colaboradores
+externos y asistentes de IA. No sustituye el diseño técnico, el mapa del
+repositorio ni los documentos especializados.
+
+## Alcance funcional
+
+- Personas, empleados, estudiantes y representantes.
+- Años escolares, lapsos, niveles y materias.
+- Cursos o secciones, asignaciones docentes y matrículas.
+- Evaluaciones, calificaciones trazables y cierre de lapsos.
+- Aulas y horarios sin solapes.
+- Auditoría de operaciones académicas.
+
+El acceso futuro contempla personal directivo y administrativo, docentes,
+estudiantes y representantes. La relación exacta entre cuentas, personas y
+perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
+
+## Estado actual
+
+- El backend Rust implementa bootstrap y login.
+- Calendario académico, matrículas, calificaciones y horarios son módulos stub.
+- El frontend Angular está generado, pero solo contiene el scaffolding inicial.
+- El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
+- No existe todavía integración frontend/backend.
+- CORS, rate limiting y rutas protegidas de negocio no están implementados.
+- El repositorio no contiene todavía Dockerfiles ni Docker Compose.
+
+Para el inventario actualizado del código, consultar
+[`docs/architecture/MAP.md`](docs/architecture/MAP.md).
+
+## Arquitectura y stack confirmados
+
+| Área | Estado |
+|---|---|
+| Backend | Rust 2024, Axum 0.8.9, SeaORM 2.0.0-rc.41 y Tokio |
+| Autenticación | Argon2 para contraseñas y JWT HS256 |
+| Persistencia | PostgreSQL, una base de datos por institución |
+| Frontend | Angular 22 standalone, SCSS, pnpm y Vitest |
+| API | REST; versionado `/api/v1` definido como diseño objetivo |
+
+Angular Material/CDK, Docker Compose y la topología de producción son objetivos
+pendientes de implementación, no componentes actuales.
+
+## Restricciones y supuestos operativos
+
+- Escala prevista modesta: una institución por despliegue.
+- No hay alta disponibilidad; backend y PostgreSQL operarán inicialmente en un
+  despliegue de un solo nodo.
+- El backend falla al iniciar si no puede alcanzar PostgreSQL.
+- Respaldo, restauración y recuperación a un punto en el tiempo serán
+  responsabilidades operativas de PostgreSQL; aún no tienen procedimiento.
+- No se soporta trabajo offline: no hay PWA, caché local ni sincronización.
+- La aplicación requiere PostgreSQL disponible para autenticarse y operar.
+
+## Secuencia funcional objetivo
+
+1. Identidad.
+2. Calendario académico.
+3. Matrículas y asignaciones docentes.
+4. Evaluación y horarios, que pueden avanzar en paralelo después de matrícula.
+
+Esta secuencia se deriva de las dependencias actuales del dominio y sirve como
+orientación técnica, no como cronograma.
+
+## Fuentes de verdad
+
+- [`AGENTS.md`](AGENTS.md): stack, comandos y convenciones.
+- [`docs/architecture/MAP.md`](docs/architecture/MAP.md): estructura y estado
+  del código.
+- [`docs/architecture/TECHNICAL_DESIGN.md`](docs/architecture/TECHNICAL_DESIGN.md):
+  diseño actual, diseño objetivo y decisiones abiertas.
+- [`docs/SECURITY.md`](docs/SECURITY.md): política pública de reporte.
+- [`docs/security/hardening.md`](docs/security/hardening.md): controles,
+  riesgos y objetivos de seguridad.
+- [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md): índice del diseño,
+  invariantes y política de migraciones.
+- [`backend/migration/`](backend/migration): esquema ejecutable.
+
+Los archivos de [`backend/doc/`](backend/doc/) son documentación histórica
+hasta que cada uno sea validado y sustituido.
+
+## Decisiones confirmadas
+
+- Un despliegue representa una institución.
+- Cada institución usa su propia base de datos.
+- La API objetivo estará versionada.
+- La integración desde navegador usará CORS configurable.
+- PostgreSQL protege integridad estructural y concurrencia; los servicios
+  aplican reglas de negocio y producen errores comprensibles.
+- El token frontend se mantendrá solo en memoria.
+- TLS será terminado por un reverse proxy obligatorio.
+
+## Decisiones abiertas
+
+- Modelo de cuentas para estudiantes y representantes.
+- Combinación de roles y permisos.
+- Topología para servir el frontend en producción.
+- Objetivos formales de disponibilidad, respaldo y recuperación.
+- Política de compatibilidad al migrar rutas actuales a `/api/v1`.
+- Modelo RBAC/ABAC y almacenamiento de auditoría de seguridad.

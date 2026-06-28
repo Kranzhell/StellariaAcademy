@@ -34,6 +34,12 @@ cargo run                       # levantar el servidor en :3000
 
 Más detalles en [`AGENTS.md`](AGENTS.md).
 
+## Seguridad
+
+Reporta vulnerabilidades de forma privada siguiendo
+[`docs/SECURITY.md`](docs/SECURITY.md). No publiques detalles sensibles en un
+issue.
+
 ### Frontend
 
 Pendiente de scaffolding. Ver [`frontend/README.md`](frontend/README.md) para

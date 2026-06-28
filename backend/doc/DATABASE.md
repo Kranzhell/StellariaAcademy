@@ -1,0 +1,330 @@
+# Base de datos de Stellaria Core
+
+| Campo | Valor |
+|---|---|
+| Estado | Vigente |
+| Fecha | 2026-06-28 |
+| Última revisión manual | 2026-06-28 |
+| Motor | PostgreSQL |
+| Modelo de despliegue | Una base de datos por institución |
+
+## Alcance
+
+Este documento es el índice mantenido del diseño de datos. Resume dominios,
+tipos, relaciones, invariantes y reglas de evolución sin reproducir el DDL.
+
+Fuentes de verdad, en orden:
+
+1. [`migration/src/`](../migration/src/): esquema ejecutable.
+2. [`src/entities/`](../src/entities/): representación SeaORM generada desde el
+   esquema aplicado.
+3. Este documento: índice y convenciones.
+4. [`educore_schema_explicacion.md`](educore_schema_explicacion.md) y
+   [`educore_schema_redisenado.sql`](educore_schema_redisenado.sql): intención
+   histórica pendiente de una decisión sobre su conservación.
+
+Si existe contradicción, prevalecen las migraciones. El inventario siguiente no
+debe usarse para reconstruir el esquema.
+
+## Decisiones actuales
+
+- PostgreSQL es la autoridad final para integridad referencial, unicidad,
+  rangos y conflictos bajo concurrencia.
+- Cada instalación atiende una institución y utiliza una base independiente.
+- Las entidades de negocio usan UUIDv4 generados con `gen_random_uuid()`.
+- Los estados estables usan enums nativos de PostgreSQL.
+- Los timestamps de sistema usan `timestamptz`; las fechas académicas usan
+  `date`.
+- El borrado lógico usa `deleted_at` donde el historial debe preservarse.
+- Las notas se corrigen de forma append-only.
+- No se usan triggers para reglas de negocio. Sí existe un trigger técnico
+  compartido que mantiene `updated_at`.
+
+Cambiar UUIDv4 por UUIDv7 o sustituir enums por tablas catálogo/columnas con
+`CHECK` requiere un ADR. Las skills genéricas no sustituyen esa decisión.
+
+## Extensiones
+
+| Extensión | Uso |
+|---|---|
+| `pgcrypto` | Proporciona `gen_random_uuid()` para identificadores. |
+| `citext` | Comparación y unicidad de correos sin distinguir mayúsculas. |
+| `btree_gist` | Permite combinar igualdad y solapamiento en restricciones GiST. |
+
+Las extensiones se crean en la migración inicial. El entorno PostgreSQL debe
+permitir instalarlas antes del arranque funcional.
+
+## Enums
+
+El archivo generado
+[`sea_orm_active_enums.rs`](../src/entities/sea_orm_active_enums.rs) representa
+los 11 enums actuales.
+
+| Tipo Rust / PostgreSQL | Valores |
+|---|---|
+| `AcademicStage` / `academic_stage` | `primary`, `middle_general`, `high_school`, `other` |
+| `DocumentType` / `document_type` | `V`, `E`, `P` |
+| `EmployeeType` / `employee_type` | `teacher`, `administrative`, `director`, `coordinator` |
+| `EnrollmentStatus` / `enrollment_status` | `active`, `withdrawn`, `transferred`, `promoted`, `repeating`, `graduated`, `cancelled` |
+| `EvaluationStatus` / `evaluation_status` | `draft`, `published`, `closed`, `cancelled` |
+| `GenderType` / `gender_type` | `male`, `female`, `other`, `unspecified` |
+| `GradingScaleType` / `grading_scale_type` | `quantitative_0_20`, `qualitative_letters` |
+| `QualitativeGradeType` / `qualitative_grade_type` | `E`, `B`, `R`, `A`, `C`, `D` |
+| `TeacherAssignmentRole` / `teacher_assignment_role` | `primary`, `co_teacher`, `assistant`, `substitute` |
+| `TeacherAssignmentStatus` / `teacher_assignment_status` | `active`, `inactive` |
+| `UserStatus` / `user_status` | `active`, `inactive`, `blocked` |
+
+Agregar, retirar o renombrar un valor exige una migración y regeneración de
+entidades. Debe revisarse su compatibilidad con datos existentes y DTOs.
+
+## Catálogo por dominio
+
+### Identidad
+
+| Tabla | Responsabilidad | Relaciones e invariantes principales |
+|---|---|---|
+| `people` | Identidad personal compartida. | Documento opcional como par tipo/número; unicidad parcial entre registros activos. |
+| `employees` | Perfil laboral de una persona. | Relación uno a uno con `people`; código único entre activos; fechas laborales coherentes. |
+| `users` | Credenciales y estado de cuenta. | Asociación opcional y única con empleado; correo `citext` único; exige password hash o sujeto externo. |
+| `students` | Perfil estudiantil de una persona. | Relación uno a uno con `people`; código único entre activos; fechas de ingreso/egreso coherentes. |
+| `guardians` | Perfil de representante. | Relación uno a uno con `people`. |
+| `student_guardians` | Relación estudiante–representante. | Par único; como máximo un representante principal por estudiante. |
+
+El modelo todavía no vincula una cuenta directamente con `students`,
+`guardians` o `people`. Es una decisión bloqueante para acceso de estudiantes y
+representantes.
+
+### Calendario académico
+
+| Tabla | Responsabilidad | Relaciones e invariantes principales |
+|---|---|---|
+| `school_years` | Periodos escolares. | Fechas válidas, rangos sin solapamiento y un solo año actual; actual y archivado son excluyentes. |
+| `academic_terms` | Lapsos dentro de un año. | Número 1–6, unicidad por año y rangos sin solapamiento dentro del mismo año. |
+| `academic_levels` | Niveles o grados académicos. | Número positivo; referencia de cursos. |
+
+### Oferta académica y matrícula
+
+| Tabla | Responsabilidad | Relaciones e invariantes principales |
+|---|---|---|
+| `subjects` | Catálogo global de materias. | Código y nombre únicos entre activos; orden de reporte no negativo. |
+| `courses` | Curso o sección para un año y nivel. | Consistencia con año escolar; capacidad positiva; sección única por año/nivel. |
+| `course_subjects` | Materia impartida en un curso. | Une curso y materia; una asignación activa por par; horas y orden no negativos. |
+| `teacher_assignments` | Asignación docente a una materia de curso. | Consistencia empleado/materia; carga 0–100; un docente principal activo. |
+| `enrollments` | Matrícula anual de estudiante en curso. | FK compuesta curso/año; retiro exige fecha; una matrícula vigente por estudiante/año. |
+| `classrooms` | Espacios físicos usados en horarios. | Código único; capacidad positiva cuando existe. |
+
+### Evaluación, horarios y auditoría
+
+| Tabla | Responsabilidad | Relaciones e invariantes principales |
+|---|---|---|
+| `evaluations` | Evaluaciones de una materia y lapso. | Consistencia con asignación docente; número único por materia/lapso; peso individual 0–100. |
+| `student_evaluation_grades` | Historial inmutable de notas. | Una nota vigente por matrícula/evaluación; nota cuantitativa o cualitativa; anulación completa y cadena de reemplazo. |
+| `term_subject_results` | Resultado final de materia por lapso. | Un resultado por matrícula/materia/lapso; valor cuantitativo o cualitativo. |
+| `schedule_slots` | Bloques horarios. | Consistencia curso/materia/docente/lapso; día y horas válidos; sin solapes. |
+| `academic_audit_logs` | Trazabilidad de cambios académicos. | Actor opcional, entidad y acción obligatorias, datos anterior/posterior en JSONB. |
+
+## Invariantes de alto valor
+
+### Consistencia compuesta
+
+Las FK compuestas impiden asociaciones válidas por separado pero incoherentes
+en conjunto:
+
+- matrícula con curso de otro año escolar;
+- evaluación con asignación de otra materia de curso;
+- nota con evaluación de otra materia;
+- horario con materia, asignación o lapso ajenos al curso/año.
+
+No deben reemplazarse por validación exclusiva en servicios.
+
+### Rangos y horarios
+
+`school_years` y `academic_terms` usan columnas `daterange` generadas y
+restricciones GiST para impedir solapamientos.
+
+`schedule_slots` genera un `int4range` de minutos y aplica tres restricciones
+`EXCLUDE USING gist` para evitar solapes simultáneos de:
+
+- curso o sección;
+- docente;
+- aula.
+
+Estas restricciones son la protección final bajo concurrencia. Los servicios
+pueden validar antes para mejorar el mensaje, pero deben traducir el conflicto
+devuelto por PostgreSQL.
+
+### Evaluaciones y notas
+
+- `weight_percentage` acepta `NULL` o un valor entre 0 y 100.
+- La suma de pesos por materia/lapso no está garantizada por una restricción
+  declarativa; corresponde al servicio o a una decisión futura.
+- Solo puede existir una nota no anulada por matrícula/evaluación.
+- Corregir una nota anula la vigente y crea una nueva fila con
+  `supersedes_grade_id`; no se sobrescribe el historial.
+
+### Borrado lógico
+
+Los índices parciales ignoran filas con `deleted_at` cuando la unicidad aplica
+solo a registros activos. Los repositorios deben filtrar registros eliminados
+de forma explícita y consistente.
+
+## Índices relevantes
+
+La migración inicial define índices de unicidad y acceso por dominio. La
+migración `m20260628_100000_add_integrity_and_index_constraints.rs` añade o
+refuerza:
+
+| Grupo | Índices |
+|---|---|
+| FK faltantes | Representante, asignación/creador de evaluación, materia y calificadores de nota, cierre de resultados, lapso/materia/asignación de horario. |
+| Covering | Nota vigente incluye valores y fecha; matrícula vigente incluye curso y fecha; búsqueda de personas incluye documento y correo. |
+| Unicidad parcial | Una nota vigente; una matrícula actual por estudiante/año. |
+| JSONB | GIN sobre `before_data`; la migración inicial ya incluye GIN sobre `after_data`. |
+
+Un índice nuevo requiere un patrón de consulta demostrado. Revisar el plan con
+`EXPLAIN`; usar `EXPLAIN ANALYZE` solo sabiendo que ejecuta la consulta. Para
+sentencias con efectos, envolver el análisis en una transacción y revertirla.
+No eliminar índices únicamente porque las estadísticas recientes indiquen poco
+uso.
+
+## Triggers
+
+No existen triggers para reglas de negocio. La migración inicial sí crea
+`update_updated_at_column()` y un trigger `BEFORE UPDATE` para mantener
+`updated_at` en las tablas que poseen esa columna.
+
+Una nueva regla de negocio debe preferir, en orden:
+
+1. constraint declarativa;
+2. transacción y validación de servicio;
+3. trigger únicamente mediante decisión documentada cuando las anteriores no
+   puedan garantizar la invariante.
+
+## SeaORM
+
+- `src/entities/` es código generado: no editar manualmente.
+- Todo cambio inicia con una nueva migración.
+- Después de aplicar el esquema actualizado, regenerar entidades y revisar el
+  diff antes de confirmar.
+- El procedimiento exacto y versión del generador deben quedar fijados antes
+  de automatizar la regeneración.
+- Los tipos PostgreSQL no representados correctamente por SeaORM pueden exigir
+  SQL o expresiones explícitas, con el motivo documentado.
+
+### Particularidad de `users.email`
+
+La entidad marca `email` como ignorado por su tipo `citext`. No se puede usar
+`Column::Email` ni asignarlo mediante `users::ActiveModel`. Las consultas e
+inserciones deben seguir el patrón SQL parametrizado de identidad.
+
+## Convenciones de consulta
+
+### Evitar N+1
+
+No ejecutar una consulta por elemento de una colección. Usar eager loading
+según la cardinalidad:
+
+- `find_also_related` para una relación uno a uno;
+- `find_with_related` o Entity Loader para colecciones;
+- carga por lotes cuando un join no sea adecuado.
+
+Revisar el número de consultas y añadir una prueba de regresión en caminos
+relevantes.
+
+### Paginación
+
+Usar cursor estable, con desempate único, para colecciones grandes como
+matrículas, notas y auditoría. Evitar `OFFSET` profundo. El cursor debe fijar un
+orden determinista, por ejemplo timestamp más UUID.
+
+### Proyección
+
+Evitar `SELECT *` en caminos calientes. Seleccionar solo columnas necesarias o
+usar partial models cuando reduzca transferencia y permita índices covering.
+
+### Análisis
+
+Usar `EXPLAIN (ANALYZE, BUFFERS)` ante consultas lentas o antes de justificar un
+índice. Ejecutarlo con datos representativos y considerar estadísticas
+actualizadas.
+
+Referencias:
+
+- [SeaORM: selección, eager loading y cursor](https://www.sea-ql.org/SeaORM/docs/basic-crud/select/)
+- [SeaORM: Entity Loader](https://www.sea-ql.org/SeaORM/docs/relation/entity-loader/)
+- [PostgreSQL: `EXPLAIN`](https://www.postgresql.org/docs/current/using-explain.html)
+
+## Evolución y migraciones
+
+- La migración es la fuente de verdad.
+- Cada cambio usa un archivo nuevo; no se reescribe una migración aplicada.
+- Las entidades generadas se actualizan después del esquema.
+- Toda migración se prueba desde una base vacía y desde la versión anterior.
+- Los cambios con datos separan alteración, backfill y restricción cuando sea
+  necesario.
+- Las migraciones deben documentar precondiciones, impacto de locks y plan de
+  recuperación cuando exista riesgo.
+
+Antes del primer release se permiten `down`, `fresh` y `reset` en entornos de
+desarrollo. Después del primer release:
+
+- los `down` destructivos quedan prohibidos por defecto;
+- `down`, `fresh` o `reset` requieren aprobación explícita;
+- debe existir backup previo y restauración probada;
+- el procedimiento de recuperación debe estar documentado.
+
+El mecanismo de enforcement —CI, flag del migrador o runbook— sigue abierto.
+Los comandos permanecen documentados únicamente en
+[`migration/README.md`](../migration/README.md) y
+[`../../AGENTS.md`](../../AGENTS.md).
+
+## Respaldo y recuperación
+
+La aplicación no realiza backups. El operador de PostgreSQL es responsable de:
+
+- respaldo coherente;
+- cifrado y control de acceso;
+- supervisión del último backup válido;
+- definición de RPO, RTO y retención;
+- pruebas periódicas de restauración;
+- PITR si los objetivos lo requieren.
+
+Comandos, herramientas, retención y procedimientos pertenecerán a
+`DEPLOYMENT.md` o a un runbook específico.
+
+## Riesgos
+
+| Riesgo | Severidad | Estado | Acción |
+|---|---|---|---|
+| Rollback destructivo sin backup | Alta | Abierto | Aplicar aprobación y recuperación obligatorias después del release. |
+| Restauración nunca probada | Alta | Abierto | Definir runbook y ejecutar pruebas periódicas. |
+| Migraciones sin pruebas automatizadas | Alta | Abierto | Probar base vacía, upgrade y restricciones críticas. |
+| Crecimiento append-only de notas y auditoría | Media | Abierto | Medir volumen y definir retención/archivo sin destruir trazabilidad requerida. |
+| Índices sin carga representativa | Media | Abierto | Validar con métricas y `EXPLAIN ANALYZE`. |
+| Fragmentación por UUIDv4 | Baja | Aceptado | Medir; evaluar UUIDv7 solo mediante ADR. |
+
+## Decisiones confirmadas
+
+- Este documento es un índice; no duplica el DDL.
+- PostgreSQL y las migraciones son la fuente de verdad.
+- UUIDv4 y enums nativos se mantienen hasta un ADR contrario.
+- No se editan entidades generadas.
+- Sin triggers de negocio; el trigger técnico de `updated_at` se conserva.
+- Paginación por cursor, proyección explícita y prevención de N+1.
+- Los procedimientos de backup/restore se documentarán fuera de este archivo.
+- Tras el primer release se restringen operaciones destructivas.
+
+## Decisiones abiertas
+
+- Destino final de los documentos históricos de esquema.
+- Enforcement de la política de migraciones destructivas.
+- Procedimiento y versión fijada para regenerar entidades.
+- RPO, RTO, retención, PITR y herramientas de respaldo.
+- Política de archivo para tablas append-only.
+
+## Pendientes
+
+- Crear pruebas de migración.
+- Crear runbook de backup y restauración.
+- Validar índices con carga representativa.
+- Resolver el vínculo de cuentas con estudiantes y representantes.
