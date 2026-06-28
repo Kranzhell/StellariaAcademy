@@ -35,4 +35,5 @@ pub struct LoginResponse {
     pub expires_at: chrono::DateTime<chrono::Utc>,
     pub user_id: Uuid,
     pub email: String,
+    pub role: String,
 }

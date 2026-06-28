@@ -11,6 +11,7 @@ use sea_orm::{
 use std::sync::OnceLock;
 use uuid::Uuid;
 
+use crate::core::authz::Role;
 use crate::core::errors::AppError;
 use crate::core::jwt::{Claims, encode_token};
 use crate::core::state::AppState;
@@ -19,7 +20,7 @@ use crate::entities::{employees, people};
 use crate::modules::identity::dto::*;
 use crate::modules::identity::repositories;
 
-const PASSWORD_MIN_LENGTH: usize = 8;
+const PASSWORD_MIN_LENGTH: usize = 15;
 const PASSWORD_MAX_LENGTH: usize = 128;
 
 fn dummy_hash() -> &'static str {
@@ -38,7 +39,19 @@ fn dummy_hash() -> &'static str {
 pub async fn bootstrap_user(
     state: &AppState,
     req: BootstrapRequest,
+    provided_token: Option<&str>,
 ) -> Result<BootstrapResponse, AppError> {
+    // Si hay BOOTSTRAP_TOKEN configurado, exigir coincidencia resistente a diferencias
+    // temporales. Si no coincide (ausente o distinto), responder igual que si el
+    // bootstrap ya estuviera hecho o deshabilitado: 404 not_found.
+    if let Some(expected) = state.config.bootstrap_token.as_deref() {
+        match provided_token {
+            Some(given)
+                if constant_time_eq::constant_time_eq(given.as_bytes(), expected.as_bytes()) => {}
+            _ => return Err(AppError::NotFound),
+        }
+    }
+
     validate_bootstrap_request(&req)?;
 
     let document_type = parse_document_type(req.document_type.as_deref())?;
@@ -117,29 +130,44 @@ pub async fn bootstrap_user(
 pub async fn login_user(state: &AppState, req: LoginRequest) -> Result<LoginResponse, AppError> {
     validate_login_request(&req)?;
 
-    let user = repositories::find_user_by_email(&state.db, &req.email).await?;
+    let found = repositories::find_user_with_role_by_email(&state.db, &req.email).await?;
 
-    let hash_to_verify = user
+    let hash_to_verify = found
         .as_ref()
-        .and_then(|u| u.password_hash.as_deref())
+        .and_then(|f| f.user.password_hash.as_deref())
         .unwrap_or_else(|| dummy_hash());
 
     let password_ok = verify_password(&req.password, hash_to_verify)?;
 
-    let user = match user {
-        Some(u) if password_ok && u.status == UserStatus::Active => u,
+    let found = match found {
+        Some(f) if password_ok && f.user.status == UserStatus::Active => f,
         _ => return Err(AppError::InvalidCredentials),
     };
 
-    let claims = Claims::new(user.id, &user.email, state.config.jwt_expiration_hours);
+    let role = Role::from_claim(match found.employee_type {
+        EmployeeType::Teacher => "teacher",
+        EmployeeType::Administrative => "administrative",
+        EmployeeType::Director => "director",
+        EmployeeType::Coordinator => "coordinator",
+    })?;
+
+    let claims = Claims::new(
+        found.user.id,
+        &found.user.email,
+        role.as_claim(),
+        &state.config.jwt_issuer,
+        &state.config.jwt_audience,
+        state.config.jwt_expiration_hours,
+    );
     let token = encode_token(&claims, &state.jwt)?;
     let expires_at = chrono::DateTime::from_timestamp(claims.exp, 0).unwrap_or_else(Utc::now);
 
     Ok(LoginResponse {
         token,
         expires_at,
-        user_id: user.id,
-        email: user.email,
+        user_id: found.user.id,
+        email: found.user.email,
+        role: role.as_claim().to_string(),
     })
 }
 

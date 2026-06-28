@@ -14,13 +14,17 @@ pub struct AppState {
 pub struct JwtKeys {
     encoding: EncodingKey,
     decoding: DecodingKey,
+    issuer: String,
+    audience: String,
 }
 
 impl JwtKeys {
-    pub fn new(secret: &str) -> Self {
+    pub fn new(secret: &str, issuer: &str, audience: &str) -> Self {
         Self {
             encoding: EncodingKey::from_secret(secret.as_bytes()),
             decoding: DecodingKey::from_secret(secret.as_bytes()),
+            issuer: issuer.to_string(),
+            audience: audience.to_string(),
         }
     }
 
@@ -30,5 +34,13 @@ impl JwtKeys {
 
     pub fn decoding(&self) -> &DecodingKey {
         &self.decoding
+    }
+
+    pub fn issuer(&self) -> &str {
+        &self.issuer
+    }
+
+    pub fn audience(&self) -> &str {
+        &self.audience
     }
 }
