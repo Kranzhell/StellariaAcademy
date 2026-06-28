@@ -1,4 +1,4 @@
-# Educore API Reference
+# Stellaria Core API Reference
 
 **Base URL:** `http://0.0.0.0:3000`
 

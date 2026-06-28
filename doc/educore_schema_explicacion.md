@@ -1,4 +1,4 @@
-# Rediseño del esquema académico EduCore
+# Rediseño del esquema académico Stellaria Core
 
 ## 1. Análisis y rediseño del esquema académico
 

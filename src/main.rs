@@ -1,6 +1,6 @@
 use axum::{Router, routing::post};
 use dotenvy::dotenv;
-use education_backend::{
+use stellaria_core::{
     config::{database, environment::AppConfig},
     core::state::{AppState, JwtKeys},
     modules::identity::controllers,

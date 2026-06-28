@@ -1,5 +1,5 @@
 -- -----------------------------------------------------------------------------
--- EDUCORE - PostgreSQL redesigned academic schema
+-- STELLARIA CORE - PostgreSQL redesigned academic schema
 -- Compatible with Rust + Axum + SeaORM 2.0
 -- Structure only: extensions, enums, tables, indexes and constraints.
 -- -----------------------------------------------------------------------------
