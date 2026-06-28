@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use sea_orm::DbErr;
+use sea_orm::{DbErr, RuntimeErr};
 use serde_json::json;
 
 #[derive(thiserror::Error, Debug)]
@@ -20,10 +20,19 @@ pub enum AppError {
     #[error("User is not active")]
     InactiveUser,
 
+    #[error("Insufficient permissions")]
+    Forbidden,
+
+    #[error("Resource not found")]
+    NotFound,
+
     #[error("Validation error: {0}")]
     Validation(String),
 
-    #[error("Database error")]
+    #[error("Conflict ({code}): {message}")]
+    Conflict { code: &'static str, message: String },
+
+    #[error("Database error: {0}")]
     Db(#[from] DbErr),
 
     #[error("Configuration error: {0}")]
@@ -35,23 +44,102 @@ pub enum AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code) = match &self {
-            AppError::BootstrapDone => (StatusCode::CONFLICT, "bootstrap_done"),
-            AppError::EmailTaken => (StatusCode::CONFLICT, "email_taken"),
-            AppError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
-            AppError::InactiveUser => (StatusCode::FORBIDDEN, "inactive_user"),
-            AppError::Validation(_) => (StatusCode::BAD_REQUEST, "validation_error"),
-            AppError::Db(_) | AppError::Internal(_) => {
-                tracing::error!(error = %self, "internal error");
-                (StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
+        let (status, code, public_message): (StatusCode, &'static str, String) = match &self {
+            AppError::BootstrapDone => (
+                StatusCode::CONFLICT,
+                "bootstrap_done",
+                "Bootstrap is no longer available.".into(),
+            ),
+            AppError::EmailTaken => (
+                StatusCode::CONFLICT,
+                "email_taken",
+                "Email already registered.".into(),
+            ),
+            AppError::InvalidCredentials => (
+                StatusCode::UNAUTHORIZED,
+                "invalid_credentials",
+                "Invalid credentials.".into(),
+            ),
+            AppError::InactiveUser => (
+                StatusCode::FORBIDDEN,
+                "inactive_user",
+                "User is not active.".into(),
+            ),
+            AppError::Forbidden => (
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "Insufficient permissions.".into(),
+            ),
+            AppError::NotFound => (
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "Resource not found.".into(),
+            ),
+            AppError::Validation(msg) => (StatusCode::BAD_REQUEST, "validation_error", msg.clone()),
+            AppError::Conflict { code, message } => (StatusCode::CONFLICT, code, message.clone()),
+            AppError::Db(e) => {
+                tracing::error!(error = %e, "database error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "Internal error.".into(),
+                )
             }
-            AppError::Config(_) => (StatusCode::INTERNAL_SERVER_ERROR, "config_error"),
+            AppError::Config(msg) => {
+                tracing::error!(error = %msg, "configuration error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "config_error",
+                    "Configuration error.".into(),
+                )
+            }
+            AppError::Internal(msg) => {
+                tracing::error!(error = %msg, "internal error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "Internal error.".into(),
+                )
+            }
         };
 
         let body = Json(json!({
             "error": code,
-            "message": self.to_string(),
+            "message": public_message,
         }));
         (status, body).into_response()
     }
+}
+
+/// Detecta si un `DbErr` corresponde a una violación de unicidad (SQLSTATE 23505).
+pub fn is_unique_violation(err: &DbErr) -> bool {
+    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
+        return false;
+    };
+    if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
+        return db_err.is_unique_violation();
+    }
+    false
+}
+
+/// Detecta si un `DbErr` corresponde a una violación de exclusión GiST (SQLSTATE 23P01).
+pub fn is_exclusion_violation(err: &DbErr) -> bool {
+    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
+        return false;
+    };
+    if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
+        return db_err.code().as_deref() == Some("23P01");
+    }
+    false
+}
+
+/// Extrae el nombre de la constraint violada desde un `DbErr`, si está disponible.
+pub fn constraint_name(err: &DbErr) -> Option<&str> {
+    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
+        return None;
+    };
+    if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
+        return db_err.constraint();
+    }
+    None
 }
