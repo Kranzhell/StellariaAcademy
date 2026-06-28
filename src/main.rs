@@ -1,11 +1,11 @@
 use axum::{Router, routing::post};
 use dotenvy::dotenv;
+use std::net::SocketAddr;
 use stellaria_core::{
     config::{database, environment::AppConfig},
     core::state::{AppState, JwtKeys},
     modules::identity::controllers,
 };
-use std::net::SocketAddr;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
