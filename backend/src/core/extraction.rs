@@ -7,6 +7,7 @@ use crate::core::state::AppState;
 pub struct AuthUser {
     pub user_id: uuid::Uuid,
     pub email: String,
+    pub role: String,
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -33,6 +34,7 @@ impl FromRequestParts<AppState> for AuthUser {
         Ok(AuthUser {
             user_id,
             email: claims.email,
+            role: claims.role,
         })
     }
 }

@@ -1,12 +1,18 @@
-use axum::{Router, routing::post};
+use axum::{Router, routing::get};
 use dotenvy::dotenv;
 use std::net::SocketAddr;
 use stellaria_core::{
     config::{database, environment::AppConfig},
-    core::state::{AppState, JwtKeys},
-    modules::identity::controllers,
+    core::{
+        health,
+        state::{AppState, JwtKeys},
+    },
+    modules::identity,
 };
-use tower_http::trace::TraceLayer;
+use tower_http::{
+    cors::{AllowHeaders, AllowMethods, CorsLayer},
+    trace::TraceLayer,
+};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -27,14 +33,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let state = AppState {
         db,
-        jwt: JwtKeys::new(&config.jwt_secret),
+        jwt: JwtKeys::new(&config.jwt_secret, &config.jwt_issuer, &config.jwt_audience),
         config: config.clone(),
     };
 
+    let api = Router::new().merge(identity::router());
+
+    let cors = build_cors_layer(&config);
+
     let app = Router::new()
-        .route("/auth/bootstrap", post(controllers::bootstrap))
-        .route("/auth/login", post(controllers::login))
+        .route("/healthz", get(health::healthz))
+        .route("/readyz", get(health::readyz))
+        .nest("/api/v1", api)
         .with_state(state)
+        .layer(cors)
         .layer(TraceLayer::new_for_http());
 
     let ip: std::net::IpAddr = config
@@ -49,6 +61,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     Ok(())
+}
+
+fn build_cors_layer(config: &AppConfig) -> CorsLayer {
+    use tower_http::cors::AllowOrigin;
+
+    let origins: Vec<_> = config
+        .cors_allowed_origins
+        .iter()
+        .filter_map(|o| o.parse().ok())
+        .collect();
+
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods(AllowMethods::list([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+        ]))
+        .allow_headers(AllowHeaders::list([
+            axum::http::header::CONTENT_TYPE,
+            axum::http::header::AUTHORIZATION,
+        ]))
 }
 
 async fn shutdown_signal() {
