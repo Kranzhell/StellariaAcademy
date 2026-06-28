@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Stellaria Core — monorepo with a Rust (edition 2024) backend and an Angular 22 frontend. Backend uses Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords.
+Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular 22 frontend. Backend uses Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords. Frontend package is `stellaria-web`.
 
 ## Repo layout
 
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app with the initial CLI scaffolding.            |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`) with the initial CLI scaffolding. |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -36,8 +36,10 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 
 ## Frontend
 
-- Lives in `frontend/` and was generated with Angular CLI 22 as a standalone
-  application using SCSS, Angular Router, pnpm, and Vitest.
+- Lives in `frontend/` (npm package name `stellaria-web`, Angular project
+  name `stellaria-web` in `angular.json`) and was generated with Angular CLI
+  22 as a standalone application using SCSS, Angular Router, pnpm, and
+  Vitest.
 - It currently contains only the CLI starter component and tests. There are no
   functional routes, services, forms, guards, interceptors, or backend
   integration.
@@ -118,3 +120,13 @@ The app will not start without a live Postgres reachable at `DATABASE_URL`.
 - **Login is timing-safe against user enumeration**: it verifies against a dummy Argon2 hash when the user is missing, then only succeeds if the password matches and `status == UserStatus::Active`; otherwise `401 invalid_credentials` (no distinction between "no such user" and "bad password").
 - Passwords: Argon2, min 8 / max 128 chars. Validation lives in `services.rs` per module, not in a shared validator.
 - Comments and log strings are in Spanish (e.g. `"Configuración cargada correctamente"`); user-facing error `message`s are in English. Match the surrounding file when adding either.
+
+## Project and repo naming
+
+- The project name is **Stellaria Academy**. The frontend package (npm and
+  Angular project) is `stellaria-web`; the local folder remains `frontend/`.
+- The Rust crate is intentionally `stellaria-core` and stays that way.
+- The current Git remote is `git@github.com:Kranzhell/stellaria-core.git`. The
+  target remote after the GitHub repo is renamed is
+  `git@github.com:Kranzhell/stellaria-academy.git`. The remote is not changed
+  automatically; do it manually when the repo on GitHub is migrated.

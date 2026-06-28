@@ -1,4 +1,4 @@
-# Base de datos de Stellaria Core
+# Base de datos de Stellaria Academy
 
 | Campo | Valor |
 |---|---|

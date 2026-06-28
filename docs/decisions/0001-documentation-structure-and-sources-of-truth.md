@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Stellaria Core es un monorepo con backend Rust y frontend Angular. El proyecto
+Stellaria Academy es un monorepo con backend Rust y frontend Angular. El proyecto
 necesita contexto útil tanto para desarrollo humano como para asistentes de IA,
 pero una única guía acumularía información con ritmos de cambio y audiencias
 distintas.

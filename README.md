@@ -1,14 +1,15 @@
-# Stellaria Core
+# Stellaria Academy
 
 Monorepo con el backend (Rust + Axum + SeaORM + PostgreSQL) y el frontend
-(Angular 22) del sistema de gestión escolar Stellaria.
+(Angular 22, paquete npm `stellaria-web`) del sistema de gestión escolar
+Stellaria Academy.
 
 ## Estructura
 
 | Carpeta      | Contenido                                                                  |
 |--------------|----------------------------------------------------------------------------|
 | `backend/`   | API REST en Rust. Referencia de la API en [`backend/doc/api.md`](backend/doc/api.md). |
-| `frontend/`  | UI en Angular 22. **Pendiente de scaffolding** (ver `frontend/README.md`). |
+| `frontend/`  | UI en Angular 22 (paquete npm `stellaria-web`). **Pendiente de scaffolding** (ver `frontend/README.md`). |
 | `AGENTS.md`  | Convenciones de desarrollo y comandos detallados.                          |
 | `.agents/`   | Skills de OpenCode configurados para este repo.                            |
 

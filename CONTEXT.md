@@ -1,4 +1,4 @@
-# Contexto de Stellaria Core
+# Contexto de Stellaria Academy
 
 | Campo | Valor |
 |---|---|
@@ -8,7 +8,7 @@
 
 ## Propósito
 
-Stellaria Core es un sistema de gestión académica para una institución
+Stellaria Academy es un sistema de gestión académica para una institución
 educativa. Cubre identidad de personas, calendario académico, oferta
 académica, matrícula, evaluaciones, calificaciones, horarios y auditoría.
 
@@ -39,7 +39,8 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
 
 - El backend Rust implementa bootstrap y login.
 - Calendario académico, matrículas, calificaciones y horarios son módulos stub.
-- El frontend Angular está generado, pero solo contiene el scaffolding inicial.
+- El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
+  contiene el scaffolding inicial.
 - El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
 - No existe todavía integración frontend/backend.
 - CORS, rate limiting y rutas protegidas de negocio no están implementados.
@@ -55,7 +56,7 @@ Para el inventario actualizado del código, consultar
 | Backend | Rust 2024, Axum 0.8.9, SeaORM 2.0.0-rc.41 y Tokio |
 | Autenticación | Argon2 para contraseñas y JWT HS256 |
 | Persistencia | PostgreSQL, una base de datos por institución |
-| Frontend | Angular 22 standalone, SCSS, pnpm y Vitest |
+| Frontend | Angular 22 standalone (paquete npm `stellaria-web`), SCSS, pnpm y Vitest |
 | API | REST; versionado `/api/v1` definido como diseño objetivo |
 
 Angular Material/CDK, Docker Compose y la topología de producción son objetivos
@@ -98,6 +99,18 @@ orientación técnica, no como cronograma.
 
 Los archivos de [`backend/doc/`](backend/doc/) son documentación histórica
 hasta que cada uno sea validado y sustituido.
+
+## Nombre del proyecto y repositorio
+
+- El nombre lógico del proyecto es **Stellaria Academy**.
+- El frontend se publica como paquete npm `stellaria-web` y como proyecto
+  Angular del mismo nombre (carpeta local `frontend/`).
+- El crate de Rust del backend se llama `stellaria-core` y se conserva
+  intencionalmente; no se renombra.
+- El remote de Git apunta actualmente a `git@github.com:Kranzhell/stellaria-core.git`.
+  Al migrar el repositorio en GitHub, el remote objetivo será
+  `git@github.com:Kranzhell/stellaria-academy.git`. Hasta que se haga la
+  migración, el remote real queda sin cambios.
 
 ## Decisiones confirmadas
 

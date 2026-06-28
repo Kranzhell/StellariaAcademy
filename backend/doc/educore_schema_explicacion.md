@@ -1,4 +1,4 @@
-# Rediseño del esquema académico Stellaria Core
+# Rediseño del esquema académico Stellaria Academy
 
 ## 1. Análisis y rediseño del esquema académico
 

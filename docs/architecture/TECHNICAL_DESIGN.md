@@ -1,4 +1,4 @@
-# Diseño técnico de Stellaria Core
+# Diseño técnico de Stellaria Academy
 
 | Campo | Valor |
 |---|---|
@@ -10,7 +10,7 @@
 ## Alcance
 
 Este documento describe por separado la arquitectura implementada y el diseño
-objetivo de Stellaria Core. Define límites, responsabilidades, flujos e
+objetivo de Stellaria Academy. Define límites, responsabilidades, flujos e
 invariantes técnicas sin convertir elementos futuros en funcionalidad actual.
 
 No sustituye:
