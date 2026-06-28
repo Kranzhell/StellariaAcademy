@@ -37,13 +37,17 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
 
 ## Estado actual
 
-- El backend Rust implementa bootstrap y login.
-- Calendario académico, matrículas, calificaciones y horarios son módulos stub.
+- El backend Rust implementa bootstrap, login y calendario académico (años
+  escolares, lapsos y niveles).
+- La API está versionada bajo `/api/v1` con composición modular de routers.
+- RBAC mínimo operativo: los endpoints de calendario académico requieren
+  autenticación y permisos por rol.
+- Matrículas, calificaciones y horarios son módulos stub.
 - El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
   contiene el scaffolding inicial.
 - El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
 - No existe todavía integración frontend/backend.
-- CORS, rate limiting y rutas protegidas de negocio no están implementados.
+- CORS está configurado en el backend; rate limiting y TLS siguen pendientes.
 - El repositorio no contiene todavía Dockerfiles ni Docker Compose.
 
 Para el inventario actualizado del código, consultar

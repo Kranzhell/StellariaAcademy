@@ -27,23 +27,33 @@ abiertas. Complementa la política pública
 ### Implementado
 
 - Hash Argon2 con sal aleatoria.
-- Contraseñas entre 8 y 128 caracteres.
+- Contraseñas entre 15 y 128 caracteres.
 - Hash dummy y respuesta uniforme para credenciales inválidas.
 - JWT HS256 con algoritmo fijado explícitamente.
-- Validación de firma, `sub` y `exp`, con 30 segundos de tolerancia.
+- Claims `sub`, `email`, `role`, `iss`, `aud`, `iat`, `nbf`, `exp` y `jti`.
+- Validación de firma, `sub`, `iss`, `aud`, `nbf` y `exp`, con 30 s de tolerancia.
 - `JWT_SECRET` obligatorio, mínimo 32 caracteres y sin placeholders conocidos.
+- Expiración predeterminada 8 h y máxima 24 h.
 - `.env` ignorado por Git.
-- Bootstrap transaccional y de un solo uso lógico.
-- Errores de base de datos con mensaje público genérico.
+- Bootstrap transaccional, de un solo uso lógico y con `BOOTSTRAP_TOKEN` opcional.
+- Respuesta 404 uniforme para bootstrap deshabilitado, token ausente/inválido o
+  sistema ya inicializado.
+- Errores de base de datos con mensaje público genérico; `AppError::Internal`
+  no expone detalles al cliente.
+- RBAC mínimo con `RequirePermission` sobre `employee_type` (ADR-0003).
+- Rutas de calendario académico protegidas por autenticación y permisos.
+- CORS configurable por entorno con allowlist (`CORS_ALLOWED_ORIGINS`).
+- Health checks `/healthz` y `/readyz`.
+- Pruebas de integración con testcontainers y PostgreSQL real (ADR-0004).
 
 ### No implementado
 
-- Autorización RBAC/ABAC y rutas de negocio protegidas.
-- CORS, TLS, headers de seguridad, timeouts y rate limiting.
+- ABAC completo y vínculo de cuentas de estudiantes y representantes.
+- TLS, headers de seguridad, timeouts y rate limiting.
 - Refresh tokens, revocación y logout en servidor.
-- Claims `iss`, `aud`, `nbf` y `jti`.
 - Auditoría de seguridad, recuperación de contraseña y MFA.
 - Rotación de secretos y análisis automatizado de seguridad.
+- Métricas, alertas y correlación de solicitudes.
 
 ## Contraseñas
 
@@ -55,9 +65,8 @@ Política objetivo mientras no exista MFA:
 - no imponer composición ni rotación periódica arbitrarias;
 - forzar cambio ante exposición o compromiso.
 
-El backend todavía aplica un mínimo de 8. Deben actualizarse constante,
-validaciones, mensajes, contratos y pruebas antes de declarar implementada esta
-política.
+El backend aplica un mínimo de 15 y máximo de 128. Esta política ya está
+implementada.
 
 Argon2 se configurará explícitamente como Argon2id. Como base mínima, OWASP
 recomienda 19 MiB, 2 iteraciones y paralelismo 1. Los parámetros se validarán
@@ -199,15 +208,15 @@ revelar detalles internos. El objetivo es:
 
 | Riesgo | Severidad | Estado | Componente | Tratamiento |
 |---|---|---|---|---|
-| Ausencia de autorización | Crítica | Abierto | Backend | Definir RBAC/ABAC antes de rutas protegidas. |
-| Bootstrap público sin secreto | Alta | Abierto | Identidad | Secreto, 404 uniforme y rate limit. |
-| Detalles internos en respuestas | Alta | Abierto | Errores | Separar mensaje público y causa. |
-| JWT hasta 720 h sin revocación | Alta | Abierto | JWT | Máximo 24 h y claims reforzados. |
-| Sin rate limiting | Alta | Abierto | Auth/proxy | Aplicar límites acordados. |
+| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC completo pendiente. |
+| Bootstrap público sin secreto | Alta | Mitigado | Identidad | `BOOTSTRAP_TOKEN` opcional, 404 uniforme y comparación constant-time. |
+| Detalles internos en respuestas | Alta | Mitigado | Errores | `AppError` separa mensaje público de causa interna en logs. |
+| JWT hasta 720 h sin revocación | Alta | Mitigado | JWT | Máximo 24 h, claims `iss/aud/nbf/jti` implementados. |
+| Sin rate limiting | Alta | Abierto | Auth/proxy | Aplicar límites en reverse proxy. |
 | Sin TLS | Alta | Abierto | Despliegue | Reverse proxy obligatorio. |
 | Sin auditoría de seguridad | Alta | Abierto | Auditoría | Definir almacenamiento y eventos. |
-| Contraseña mínima 8 sin MFA | Media | Abierto | Identidad | Elevar a 15 y fijar Argon2id. |
-| CORS ausente | Media | Abierto | HTTP | Allowlist por entorno. |
+| Contraseña mínima 8 sin MFA | Media | Mitigado | Identidad | Mínimo 15 implementado. |
+| CORS ausente | Media | Mitigado | HTTP | Allowlist por entorno implementada. |
 | Token frontend sin estrategia implementada | Media | Mitigación definida | Frontend | Mantener en memoria. |
 | Sin recuperación segura | Media | Abierto | Identidad | Diseñar antes de implementar. |
 | Sin backups/RPO/RTO | Media | Abierto | Operación | Crear runbook y probar restauración. |

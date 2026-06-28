@@ -21,10 +21,11 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 
 | Área | Estado | Descripción |
 |---|---|---|
-| Backend | Parcialmente implementado | Identidad está operativa; los demás dominios son stubs. |
+| Backend | Parcialmente implementado | Identidad y calendario académico están operativos; matrículas, calificaciones y horarios son stubs. |
 | Frontend | Scaffolding | Aplicación Angular standalone sin funcionalidad de negocio. |
-| Integración frontend/backend | No implementada | No hay cliente HTTP, proxy, CORS ni consumo de la API. |
-| Rutas protegidas | Preparadas, no aplicadas | Existe `AuthUser`, pero ninguna ruta registrada lo utiliza. |
+| Integración frontend/backend | No implementada | No hay cliente HTTP ni consumo de la API. CORS ya está configurado en el backend. |
+| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los endpoints de calendario académico. |
+| Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
 
 El servicio de identidad también accede directamente a persistencia para
 realizar el bootstrap dentro de una sola transacción. Los datos involucrados no
@@ -37,7 +38,7 @@ se detallan aquí.
 | [`backend/src/main.rs`](../../backend/src/main.rs) | Implementado | Arranque, composición manual del router y cierre ordenado. |
 | [`backend/src/lib.rs`](../../backend/src/lib.rs) | Implementado | Expone los módulos públicos del backend. |
 | [`backend/src/config/`](../../backend/src/config/) | Implementado | Carga y valida configuración de ejecución. |
-| [`backend/src/core/`](../../backend/src/core/) | Implementado | Errores, estado, JWT y extracción de autenticación. |
+| [`backend/src/core/`](../../backend/src/core/) | Implementado | Errores, estado, JWT, autenticación, autorización (RBAC) y health checks. |
 | [`backend/src/modules/`](../../backend/src/modules/) | Parcial | Dominios organizados por controlador, servicio, repositorio y DTO. |
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
@@ -87,35 +88,58 @@ Archivo: [`backend/src/core/errors.rs`](../../backend/src/core/errors.rs)
 
 | Elemento | Responsabilidad |
 |---|---|
-| `AppError` | Unifica errores de aplicación, validación, configuración y persistencia. |
-| `AppError::into_response` | Traduce cada variante a un estado HTTP y cuerpo JSON uniforme. |
+| `AppError` | Unifica errores de aplicación, validación, autorización, conflicto y persistencia. |
+| `AppError::into_response` | Traduce cada variante a estado HTTP y cuerpo JSON con mensaje público constante; detalles internos van a logs. |
+| `is_unique_violation` | Detecta SQLSTATE 23505 en un `DbErr`. |
+| `is_exclusion_violation` | Detecta SQLSTATE 23P01 (GiST) en un `DbErr`. |
+| `constraint_name` | Extrae el nombre de la constraint violada desde un `DbErr`. |
 
 Archivo: [`backend/src/core/state.rs`](../../backend/src/core/state.rs)
 
 | Elemento | Responsabilidad |
 |---|---|
 | `AppState` | Comparte conexión, claves JWT y configuración con Axum. |
-| `JwtKeys::new` | Deriva las claves desde el secreto. |
+| `JwtKeys::new` | Deriva las claves desde el secreto, emisor y audiencia. |
 | `JwtKeys::encoding` | Expone la clave para firmar tokens. |
 | `JwtKeys::decoding` | Expone la clave para validar tokens. |
+| `JwtKeys::issuer` | Expone el emisor para validar `iss`. |
+| `JwtKeys::audience` | Expone la audiencia para validar `aud`. |
 
 Archivo: [`backend/src/core/jwt.rs`](../../backend/src/core/jwt.rs)
 
 | Elemento | Responsabilidad |
 |---|---|
-| `Claims` | Representa sujeto, correo, emisión y expiración. |
+| `Claims` | Representa sujeto, correo, rol, emisor, audiencia, emisión, nbf, expiración y jti. |
 | `Claims::new` | Construye claims y calcula la expiración. |
 | `Claims::user_id` | Convierte `sub` a UUID. |
 | `encode_token` | Firma claims con HS256. |
-| `decode_token` | Valida firma, algoritmo, claims requeridos y expiración. |
+| `decode_token` | Valida firma, algoritmo, claims requeridos (`exp`, `sub`, `iss`, `aud`, `nbf`), emisor y audiencia. |
 
 Archivo:
 [`backend/src/core/extraction.rs`](../../backend/src/core/extraction.rs)
 
 | Elemento | Responsabilidad |
 |---|---|
-| `AuthUser` | Transporta UUID y correo extraídos de un JWT. |
+| `AuthUser` | Transporta UUID, correo y rol extraídos de un JWT. |
 | `AuthUser::from_request_parts` | Extrae el Bearer token, lo valida y construye `AuthUser`. |
+
+Archivo:
+[`backend/src/core/authz.rs`](../../backend/src/core/authz.rs)
+
+| Elemento | Responsabilidad |
+|---|---|
+| `Role` | Rol derivado de `employees.employee_type`; mapea a permisos. |
+| `Permission` | Permisos de aplicación (p. ej. `AcademicCalendarManage`, `AcademicCalendarRead`). |
+| `PermissionMarker` | Trait marcador para permisos concretos usados por `RequirePermission`. |
+| `RequirePermission<P>` | Extractor que exige autenticación y permiso; rechaza con 403 si no corresponde. |
+
+Archivo:
+[`backend/src/core/health.rs`](../../backend/src/core/health.rs)
+
+| Elemento | Responsabilidad |
+|---|---|
+| `healthz` | Liveness: responde 200 sin depender de la base de datos. |
+| `readyz` | Readiness: responde 200 si la base de datos responde; 503 si no. |
 
 ### Módulos funcionales
 
@@ -125,12 +149,13 @@ La declaración central está en
 | Módulo | Estado | Responsabilidad actual o prevista |
 |---|---|---|
 | `identity` | Implementado | Bootstrap inicial y autenticación. |
-| `academic_calendar` | Stub | Años escolares, lapsos y materias globales. |
+| `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
 | `enrollments` | Stub | Inscripciones y asignaciones docentes. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Stub | Aulas y bloques horarios. |
 
-Los módulos pendientes conservan `controllers.rs`, `services.rs`,
+Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
+`mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
 `repositories.rs` y `dto.rs`, pero solo contienen comentarios `TODO`.
 
 ### Identidad: rutas y DTOs
@@ -140,8 +165,8 @@ Archivo:
 
 | Método y ruta | Función | Protección | Responsabilidad |
 |---|---|---|---|
-| `POST /auth/bootstrap` | `bootstrap` | Pública | Crea el primer usuario y responde `201`. |
-| `POST /auth/login` | `login` | Pública | Autentica y devuelve un JWT. |
+| `POST /api/v1/auth/bootstrap` | `bootstrap` | Pública (header `X-Bootstrap-Token` si `BOOTSTRAP_TOKEN` configurado) | Crea el primer usuario y responde `201`. |
+| `POST /api/v1/auth/login` | `login` | Pública | Autentica y devuelve un JWT con rol. |
 
 Archivo:
 [`backend/src/modules/identity/dto.rs`](../../backend/src/modules/identity/dto.rs)
@@ -151,7 +176,7 @@ Archivo:
 | `BootstrapRequest` | Entrada | Datos personales, laborales y credenciales iniciales. |
 | `BootstrapResponse` | Salida | Identificadores creados y correo. |
 | `LoginRequest` | Entrada | Correo y contraseña. |
-| `LoginResponse` | Salida | Token, expiración e identidad básica. |
+| `LoginResponse` | Salida | Token, expiración, identidad básica y rol. |
 
 Los campos y restricciones completos corresponden a `API.md`.
 
@@ -181,12 +206,80 @@ Archivo:
 | Función | Responsabilidad |
 |---|---|
 | `find_user_by_email` | Busca un usuario por correo sin distinguir mayúsculas y minúsculas. |
+| `find_user_with_role_by_email` | Busca el usuario con su `employee_type` (join `users → employees`) para derivar el rol. |
 | `any_user_exists` | Comprueba si existe algún usuario usando la conexión normal. |
 | `any_user_exists_in_txn` | Ejecuta la comprobación dentro de una transacción. |
 | `email_taken_in_txn` | Comprueba dentro de una transacción si el correo ya está registrado. |
 
 `any_user_exists` está disponible, pero el flujo actual utiliza la variante
 transaccional.
+
+### Calendario académico: rutas y DTOs
+
+Archivo:
+[`backend/src/modules/academic_calendar/controllers.rs`](../../backend/src/modules/academic_calendar/controllers.rs)
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/school-years` | `create_school_year` | `AcademicCalendarManage` | Crea un año escolar. |
+| `GET /api/v1/school-years` | `list_school_years` | `AcademicCalendarRead` | Lista años escolares. |
+| `POST /api/v1/school-years/{id}/terms` | `create_academic_term` | `AcademicCalendarManage` | Crea un lapso dentro de un año. |
+| `GET /api/v1/school-years/{id}/terms` | `list_academic_terms` | `AcademicCalendarRead` | Lista lapsos de un año. |
+| `POST /api/v1/academic-levels` | `create_academic_level` | `AcademicCalendarManage` | Crea un nivel académico. |
+| `GET /api/v1/academic-levels` | `list_academic_levels` | `AcademicCalendarRead` | Lista niveles académicos. |
+
+Archivo:
+[`backend/src/modules/academic_calendar/dto.rs`](../../backend/src/modules/academic_calendar/dto.rs)
+
+| Tipo | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateSchoolYearRequest` | Entrada | Código, nombre, fechas y `is_current`. |
+| `SchoolYearResponse` | Salida | Año escolar con estado actual y archivado. |
+| `CreateAcademicTermRequest` | Entrada | Número (1–6), nombre opcional, fechas y banderas de apertura. |
+| `AcademicTermResponse` | Salida | Lapso con identificador y referencia al año. |
+| `CreateAcademicLevelRequest` | Entrada | Número, nombre, etapa y escala de calificación. |
+| `AcademicLevelResponse` | Salida | Nivel académico. |
+
+### Calendario académico: servicios
+
+Archivo:
+[`backend/src/modules/academic_calendar/services.rs`](../../backend/src/modules/academic_calendar/services.rs)
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_school_year` | Pública | Valida, desmarca el año actual previo en transacción y traduce conflictos GiST/unique. |
+| `list_school_years` | Pública | Lista años escolares ordenados por fecha de inicio descendente. |
+| `create_academic_term` | Pública | Valida, verifica existencia del año y traduce conflictos de solapamiento/unicidad. |
+| `list_academic_terms` | Pública | Lista lapsos de un año; 404 si el año no existe. |
+| `create_academic_level` | Pública | Valida y traduce conflictos de `level_number` único. |
+| `list_academic_levels` | Pública | Lista niveles ordenados por número ascendente. |
+| `validate_school_year_request` | Privada | Valida código, nombre y coherencia de fechas. |
+| `validate_academic_term_request` | Privada | Valida `term_number` 1–6, fechas y longitud del nombre. |
+| `parse_academic_stage` | Privada | Convierte el texto al enum `AcademicStage`. |
+| `parse_grading_scale` | Privada | Convierte el texto al enum `GradingScaleType`. |
+| `translate_school_year_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
+| `translate_academic_term_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
+| `translate_academic_level_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
+
+### Calendario académico: repositorios
+
+Archivo:
+[`backend/src/modules/academic_calendar/repositories.rs`](../../backend/src/modules/academic_calendar/repositories.rs)
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_school_year` | Inserta un año escolar. |
+| `find_school_year_by_id` | Busca un año por id. |
+| `find_current_school_year` | Busca el año marcado como actual. |
+| `clear_current_school_year` | Desmarca el año actual previo (uso transaccional). |
+| `list_school_years` | Lista todos los años escolares. |
+| `insert_academic_term` | Inserta un lapso. |
+| `list_terms_by_school_year` | Lista lapsos de un año. |
+| `insert_academic_level` | Inserta un nivel académico. |
+| `list_academic_levels` | Lista todos los niveles. |
+
+Las funciones de inserción y búsqueda aceptan `impl ConnectionTrait` para operar
+tanto con `DatabaseConnection` como con `DatabaseTransaction`.
 
 ## Frontend
 
@@ -219,18 +312,19 @@ integración con el backend.
 
 | Necesidad | Punto de entrada |
 |---|---|
-| Modificar rutas HTTP | [`backend/src/main.rs`](../../backend/src/main.rs) y el controlador del dominio |
+| Modificar rutas HTTP | `mod.rs` del dominio y [`backend/src/main.rs`](../../backend/src/main.rs) |
 | Cambiar autenticación | [`identity/services.rs`](../../backend/src/modules/identity/services.rs) |
+| Cambiar autorización | [`core/authz.rs`](../../backend/src/core/authz.rs) |
 | Cambiar consultas de identidad | [`identity/repositories.rs`](../../backend/src/modules/identity/repositories.rs) |
 | Cambiar payloads de identidad | [`identity/dto.rs`](../../backend/src/modules/identity/dto.rs) |
 | Agregar un error | [`core/errors.rs`](../../backend/src/core/errors.rs) |
-| Proteger un handler | [`core/extraction.rs`](../../backend/src/core/extraction.rs) |
+| Proteger un handler | [`core/authz.rs`](../../backend/src/core/authz.rs) (`RequirePermission`) |
 | Cambiar JWT | [`core/jwt.rs`](../../backend/src/core/jwt.rs) |
 | Cambiar configuración | [`config/environment.rs`](../../backend/src/config/environment.rs) |
 | Agregar una ruta Angular | [`app.routes.ts`](../../frontend/src/app/app.routes.ts) |
 | Cambiar proveedores Angular | [`app.config.ts`](../../frontend/src/app/app.config.ts) |
 | Consultar entidades o esquema | [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md) |
-| Consultar contratos HTTP | Futuro `docs/reference/API.md` |
+| Consultar contratos HTTP | [`docs/reference/API.md`](../reference/API.md) |
 
 ## Mantenimiento
 
@@ -264,9 +358,8 @@ el mapa y su fecha de última revisión manual.
 
 ## Pendientes
 
-- Crear `API.md` para contratos HTTP completos.
-- Actualizar el mapa cuando el frontend tenga funcionalidad.
-- Validar y migrar, archivar o retirar la documentación histórica.
+ - Actualizar el mapa cuando el frontend tenga funcionalidad.
+ - Validar y migrar, archivar o retirar la documentación histórica.
 
 ## Riesgos y deuda técnica
 

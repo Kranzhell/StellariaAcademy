@@ -64,13 +64,17 @@ El servidor Axum usa una arquitectura por capas:
 5. SeaORM representa el esquema PostgreSQL.
 6. `core` concentra errores HTTP, JWT, estado y autenticación.
 
-Solo `identity` tiene comportamiento implementado. El router expone
-`POST /auth/bootstrap` y `POST /auth/login`. Existe un extractor `AuthUser`,
-pero ninguna ruta registrada lo consume.
+Los dominios `identity` y `academic_calendar` están implementados. El router
+expone `POST /api/v1/auth/bootstrap`, `POST /api/v1/auth/login` y los endpoints
+de calendario académico bajo `/api/v1/school-years`,
+`/api/v1/school-years/{id}/terms` y `/api/v1/academic-levels`. `AuthUser` y
+`RequirePermission` autentican y autorizan las rutas protegidas de calendario.
 
-El bootstrap crea el primer usuario en una transacción. El login verifica un
-hash dummy cuando el correo no existe para reducir diferencias temporales y
-solo emite JWT para usuarios activos.
+El bootstrap crea el primer usuario en una transacción y exige
+`X-Bootstrap-Token` cuando `BOOTSTRAP_TOKEN` está configurado. El login verifica
+un hash dummy cuando el correo no existe para reducir diferencias temporales,
+solo emite JWT para usuarios activos e incrusta el rol derivado de
+`employees.employee_type`.
 
 ### Frontend
 
@@ -360,15 +364,21 @@ documento no fija una cobertura porcentual.
 ## Decisiones confirmadas
 
 - Monolito modular y una base de datos por institución.
-- API REST versionada bajo `/api/v1`.
-- Routers compuestos por módulo con `main.rs` como composition root.
-- CORS configurable para la integración web.
+- API REST versionada bajo `/api/v1` (ADR-0002).
+- Routers compuestos por módulo con `main.rs` como composition root (ADR-0002).
+- CORS configurable para la integración web (implementado con allowlist).
+- RBAC mínimo basado en `employee_type` con `RequirePermission` (ADR-0003).
+- Pruebas de integración con testcontainers y PostgreSQL real (ADR-0004).
 - Componentes Angular standalone organizados por funcionalidad.
 - PostgreSQL como autoridad final de integridad.
 - Angular Material/CDK y Docker Compose como objetivos, no estado actual.
 - Sin diagramas embebidos; la arquitectura se expresa en texto y tablas.
 - Token frontend solo en memoria, sin refresh ni revocación inicialmente.
 - TLS obligatorio mediante reverse proxy y CORS mediante allowlist.
+- JWT con claims `iss`, `aud`, `nbf`, `jti`; expiración default 8 h, máximo 24 h.
+- Bootstrap con `BOOTSTRAP_TOKEN` opcional y respuesta 404 uniforme.
+- Contraseña mínima 15 caracteres.
+- Health checks `/healthz` y `/readyz` implementados.
 
 ## Suposiciones confirmadas
 
@@ -381,28 +391,28 @@ documento no fija una cobertura porcentual.
 ## Decisiones abiertas
 
 - Modelo de cuenta para estudiantes y representantes.
-- Modelo combinado de roles y permisos.
-- Compatibilidad o redirección de `/auth/*` hacia `/api/v1/auth/*`.
+- Modelo combinado de roles y permisos completo (ABAC); el RBAC mínimo actual
+  cubre solo `academic_calendar` (ADR-0003).
 - Servir Angular con Axum o con un servidor dedicado.
 - Política de rate limiting y timeouts.
-- Health checks, métricas y correlación de solicitudes.
+- Métricas y correlación de solicitudes.
 - RPO, RTO, frecuencia de respaldo y proceso de restauración.
 - Almacenamiento de auditoría de seguridad.
 
 ## Pendientes
 
-- Crear ADR para versionado y composición modular de routers.
-- Crear `API.md`, `ENVIRONMENT.md`,
-  `TESTING.md` y `DEPLOYMENT.md`.
 - Resolver identidad no-empleado antes de implementar acceso de estudiantes y
   representantes.
 - Definir la topología de producción antes de crear Dockerfiles.
+- Implementar `enrollments` (siguiente dominio en la secuencia).
+- Crear `DEPLOYMENT.md`.
 
 ## Riesgos y deuda técnica
 
-- La API actual no está versionada.
 - Las cuentas no tienen un vínculo definido con estudiantes o representantes.
 - Los módulos pendientes solo expresan intención mediante comentarios `TODO`.
+- El cambio de rol no surte efecto hasta el próximo login (sin revocación).
+- Rate limiting no implementado; depende del reverse proxy.
 - No existen pruebas backend.
 - No hay CORS, rate limiting, health checks ni estrategia de respaldo.
 - La documentación histórica puede divergir del código ejecutable.
