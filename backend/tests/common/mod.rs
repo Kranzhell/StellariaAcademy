@@ -1,0 +1,145 @@
+use axum::Router;
+use migration::MigratorTrait;
+use sea_orm::{ConnectOptions, Database};
+use stellaria_core::{
+    config::environment::AppConfig,
+    core::state::{AppState, JwtKeys},
+};
+use testcontainers_modules::postgres::Postgres;
+
+/// Configuración de prueba: router, estado y opcionalmente token y rol.
+#[allow(dead_code)]
+pub struct TestApp {
+    pub router: Router,
+    pub state: AppState,
+}
+
+/// Levanta un contenedor PostgreSQL, aplica las migraciones y construye
+/// un `Router` listo para probar con `tower::ServiceExt::oneshot`.
+pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
+    let container = testcontainers::runners::AsyncRunner::start(Postgres::default())
+        .await
+        .expect("postgres container");
+
+    let host_port = container.get_host_port_ipv4(5432).await.expect("host port");
+    let database_url = format!("postgres://postgres:postgres@127.0.0.1:{host_port}/postgres");
+
+    let mut options = ConnectOptions::new(&database_url);
+    options.max_connections(5).min_connections(1);
+    let db = Database::connect(options)
+        .await
+        .expect("connect to test db");
+
+    migration::Migrator::up(&db, None)
+        .await
+        .expect("apply migrations");
+    let _ = container; // mantener el contenedor vivo
+
+    let config = build_config(&database_url, config_overrides);
+
+    let state = AppState {
+        db: db.clone(),
+        jwt: JwtKeys::new(&config.jwt_secret, &config.jwt_issuer, &config.jwt_audience),
+        config: config.clone(),
+    };
+
+    let api = Router::new().merge(stellaria_core::modules::identity::router());
+    let router = Router::new().nest("/api/v1", api).with_state(state.clone());
+
+    TestApp { router, state }
+}
+
+#[derive(Default)]
+pub struct ConfigOverrides {
+    pub bootstrap_token: Option<String>,
+}
+
+fn build_config(database_url: &str, overrides: ConfigOverrides) -> AppConfig {
+    AppConfig {
+        database_url: database_url.to_string(),
+        jwt_secret: "test-secret-of-at-least-32-characters-for-testing".to_string(),
+        jwt_issuer: "stellaria-academy-test".to_string(),
+        jwt_audience: "stellaria-web-test".to_string(),
+        jwt_expiration_hours: 8,
+        bootstrap_token: overrides.bootstrap_token,
+        server_host: "0.0.0.0".to_string(),
+        server_port: 0,
+        db_max_connections: 5,
+        db_min_connections: 1,
+        db_connect_timeout_secs: 10,
+        db_idle_timeout_secs: 600,
+        cors_allowed_origins: vec!["http://localhost:4200".to_string()],
+        app_env: stellaria_core::config::environment::AppEnv::Development,
+    }
+}
+
+/// Bootstrap helper: crea el primer usuario y retorna el token de login.
+pub async fn bootstrap_and_login(router: &Router, email: &str, password: &str) -> String {
+    use axum::body::Body;
+    use axum::http::{Method, Request};
+    use tower::ServiceExt;
+
+    let bootstrap_body = serde_json::json!({
+        "first_names": "Maria",
+        "last_names": "Gonzalez",
+        "email": email,
+        "password": password,
+        "position": "Director"
+    });
+
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/bootstrap")
+                .header("content-type", "application/json")
+                .body(Body::from(bootstrap_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), axum::http::StatusCode::CREATED);
+
+    let login_body = serde_json::json!({
+        "email": email,
+        "password": password
+    });
+
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(login_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), axum::http::StatusCode::OK);
+
+    let body = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .unwrap()
+        .to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    json["token"].as_str().unwrap().to_string()
+}
+
+/// Emite un token JWT válido para un usuario existente, usando el estado compartido.
+#[allow(dead_code)]
+pub fn mint_token(state: &AppState, user_id: uuid::Uuid, email: &str, role: &str) -> String {
+    use stellaria_core::core::jwt::{Claims, encode_token};
+
+    let claims = Claims::new(
+        user_id,
+        email,
+        role,
+        &state.config.jwt_issuer,
+        &state.config.jwt_audience,
+        state.config.jwt_expiration_hours,
+    );
+    encode_token(&claims, &state.jwt).expect("encode token")
+}
