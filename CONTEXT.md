@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha | 2026-06-28 |
-| Última revisión manual | 2026-06-28 |
+| Última revisión manual | 2026-06-29 |
 
 ## Propósito
 
@@ -37,18 +37,26 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
 
 ## Estado actual
 
-- El backend Rust implementa bootstrap, login y calendario académico (años
-  escolares, lapsos y niveles).
-- La API está versionada bajo `/api/v1` con composición modular de routers.
-- RBAC mínimo operativo: los endpoints de calendario académico requieren
-  autenticación y permisos por rol.
+- El backend Rust implementa bootstrap, login, calendario académico (años
+  escolares, lapsos y niveles) y el directorio de personas, empleados,
+  estudiantes y representantes.
+- La API está versionada bajo `/api/v1` con composición modular de routers
+  (`identity`, `academic_calendar`, `directory`).
+- RBAC mínimo operativo: los endpoints de calendario académico y directorio
+  requieren autenticación y permisos por rol
+  (`AcademicCalendar*`, `Person*`, `Employee*`, `Student*`, `Guardian*`).
 - Matrículas, calificaciones y horarios son módulos stub.
+- Pruebas de integración del backend con testcontainers y PostgreSQL real
+  para `identity`, `academic_calendar` y `directory`.
 - El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
   contiene el scaffolding inicial.
 - El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
 - No existe todavía integración frontend/backend.
+- Health checks `GET /healthz` y `GET /readyz` operativos.
 - CORS está configurado en el backend; rate limiting y TLS siguen pendientes.
-- El repositorio no contiene todavía Dockerfiles ni Docker Compose.
+- El repositorio incluye un `docker-compose.yml` de desarrollo con PostgreSQL
+  persistente y `backend/.env.example` con valores listos para copiar.
+- No existen todavía Dockerfiles de producción.
 
 Para el inventario actualizado del código, consultar
 [`docs/architecture/MAP.md`](docs/architecture/MAP.md).
