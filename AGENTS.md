@@ -30,9 +30,14 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 - `cargo run` → runs the **server** (`stellaria-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
 - `cargo run -p migration -- <subcommand>` → runs the **migrator** from `backend/`. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `backend/migration/README.md`.
 - `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard; no custom rustfmt/clippy config (defaults).
-- **Backend tests do not exist yet.** The frontend only has the generated
-  Vitest checks in `src/app/app.spec.ts`; no project-specific fixture or
-  integration-test layout exists.
+- **Backend tests live in `backend/tests/`** as integration tests against a
+  real PostgreSQL container via `testcontainers` (see
+  [`docs/reference/TESTING.md`](docs/reference/TESTING.md) and
+  [ADR-0004](docs/decisions/0004-backend-test-strategy.md)). Today they cover
+  `identity`, `academic_calendar` and `directory`. Run them with `cargo test`
+  from `backend/`. The frontend only has the generated Vitest checks in
+  `src/app/app.spec.ts`; no project-specific fixture or integration-test
+  layout exists.
 
 ## Frontend
 
