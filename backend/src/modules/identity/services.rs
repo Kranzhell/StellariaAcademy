@@ -197,7 +197,7 @@ async fn insert_user_in_txn(
             employee_id.into(),
             Expr::cust_with_values("$1::citext", vec![Value::from(email.to_string())]),
             password_hash.to_string().into(),
-            Expr::cust_with_values("$1::user_status", vec![Value::from("active".to_string())]),
+            UserStatus::Active.into(),
             now.into(),
             now.into(),
         ])
