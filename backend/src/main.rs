@@ -7,7 +7,7 @@ use stellaria_core::{
         health,
         state::{AppState, JwtKeys},
     },
-    modules::{academic_calendar, directory, enrollments, identity, scheduling},
+    modules::{academic_calendar, directory, enrollments, grading, identity, scheduling},
 };
 use tower_http::{
     cors::{AllowHeaders, AllowMethods, CorsLayer},
@@ -42,7 +42,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(academic_calendar::router())
         .merge(directory::router())
         .merge(enrollments::router())
-        .merge(scheduling::router());
+        .merge(scheduling::router())
+        .merge(grading::router());
 
     let cors = build_cors_layer(&config);
 

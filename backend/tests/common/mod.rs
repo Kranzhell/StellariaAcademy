@@ -59,7 +59,8 @@ pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
         .merge(stellaria_core::modules::academic_calendar::router())
         .merge(stellaria_core::modules::directory::router())
         .merge(stellaria_core::modules::enrollments::router())
-        .merge(stellaria_core::modules::scheduling::router());
+        .merge(stellaria_core::modules::scheduling::router())
+        .merge(stellaria_core::modules::grading::router());
     let router = Router::new().nest("/api/v1", api).with_state(state.clone());
 
     TestApp {
