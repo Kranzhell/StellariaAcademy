@@ -55,6 +55,10 @@ código.
 | 409 | `enrollment_already_exists` | El estudiante ya tiene una matrícula activa o promovida en el mismo año o curso |
 | 409 | `enrollment_invalid_status_transition` | Transición de estado no permitida (origen terminal o inválida) |
 | 409 | `classroom_code_taken` | Ya existe un aula activa con ese código |
+| 409 | `schedule_course_overlap` | Solapamiento con otro bloque del mismo curso (mismo día y hora) |
+| 409 | `schedule_teacher_overlap` | El docente ya tiene otro bloque solapado |
+| 409 | `schedule_classroom_overlap` | El aula ya está reservada en ese horario |
+| 409 | `schedule_fk_inconsistent` | `course_subject_id` o `teacher_assignment_id` no son coherentes entre sí o con el resto del payload |
 
 ## Autenticación y autorización
 
@@ -698,6 +702,71 @@ existe.
 
 **`ClassroomResponse`:** `id`, `code`, `name?`, `capacity?`, `created_at`,
 `updated_at`.
+
+## Scheduling — Schedule slots
+
+### `POST /api/v1/schedule-slots`
+
+Crea un bloque horario. Requiere `ScheduleManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `school_year_id` | uuid | Sí | Año escolar activo. |
+| `term_id` | uuid? | No | Si se da, debe pertenecer al `school_year_id`. |
+| `course_id` | uuid | Sí | Curso del `school_year_id` dado. |
+| `course_subject_id` | uuid | Sí | `course_subject` activo del `course_id` dado. |
+| `teacher_assignment_id` | uuid | Sí | Asignación activa del `course_subject_id` dado. |
+| `classroom_id` | uuid? | No | Aula activa. |
+| `day_of_week` | smallint | Sí | 1 (lunes) – 7 (domingo). |
+| `starts_at` | time | Sí | `HH:MM:SS`. |
+| `ends_at` | time | Sí | Mayor que `starts_at`. |
+
+**Errores anticipados:**
+
+- `400 validation_error` si `day_of_week` está fuera de `[1,7]`, si
+  `ends_at <= starts_at`, si `term_id` no pertenece al `school_year_id`,
+  si `course_id` no es del `school_year_id`, o si `teacher_assignment_id`
+  no existe.
+- `409 schedule_fk_inconsistent` si `teacher_assignment_id` no corresponde
+  al `course_subject_id`.
+- `409 schedule_course_overlap` / `schedule_teacher_overlap` /
+  `schedule_classroom_overlap` si el `EXCLUDE USING gist` correspondiente
+  rechaza la fila (ver tests de concurrencia en `TESTING.md`).
+
+### `GET /api/v1/schedule-slots`
+
+Lista bloques activos con paginación cursor. Filtros opcionales:
+`school_year_id`, `term_id`, `course_id`, `teacher_employee_id`,
+`classroom_id`, `day_of_week`. Requiere `ScheduleRead`.
+
+### `GET /api/v1/schedule-slots/{id}`
+
+Devuelve un bloque por id con `school_year`, `term`, `course`,
+`course_subject`, `teacher_assignment` y `classroom` anidados. Las seis
+relaciones se cargan con un query batch cada una (no N+1).
+`ScheduleRead`. `404` si no existe o está soft-deleted.
+
+### `DELETE /api/v1/schedule-slots/{id}`
+
+Borrado lógico. `ScheduleManage`. `204` en éxito; `404` si no existe.
+
+**`ScheduleSlotResponse`:** `id`, `school_year_id`, `term_id?`,
+`course_id`, `course_subject_id`, `teacher_assignment_id`, `classroom_id?`,
+`day_of_week`, `starts_at`, `ends_at`, `created_at`, `updated_at`,
+`school_year: SchoolYearSlotSummary?`, `term: TermSlotSummary?`,
+`course: CourseSlotSummary?`, `course_subject: CourseSubjectSlotSummary?`,
+`teacher_assignment: TeacherAssignmentSlotSummary?`,
+`classroom: ClassroomSlotSummary?`.
+
+**Restricciones declarativas (`EXCLUDE USING gist`):**
+
+- `ex_schedule_no_course_overlap`: impide que el mismo curso tenga dos
+  bloques solapados en el mismo `school_year` y día.
+- `ex_schedule_no_teacher_overlap`: lo mismo sobre `teacher_employee_id`.
+- `ex_schedule_no_classroom_overlap`: lo mismo sobre `classroom_id`
+  (cuando no es `NULL`).
 
 ## Referencias
 

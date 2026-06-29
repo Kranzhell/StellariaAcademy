@@ -243,6 +243,32 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 11. Un token con `role=teacher` recibe `200` en `GET`, `403` en `POST`
     y `403` en `DELETE`.
 
+### Schedule slots (`scheduling`)
+
+1. `POST /api/v1/schedule-slots` con `school_year_id`, `term_id`,
+   `course_id`, `course_subject_id`, `teacher_assignment_id`,
+   `classroom_id`, `day_of_week`, `starts_at` y `ends_at` válidos
+   responde `201` con las seis relaciones anidadas.
+2. `term_id` que no pertenece al `school_year_id` responde `400
+   validation_error`.
+3. `teacher_assignment_id` cuyo `course_subject_id` no coincide con
+   el del payload responde `409 schedule_fk_inconsistent`.
+4. `day_of_week` fuera de `[1, 7]` responde `400 validation_error`.
+5. `ends_at <= starts_at` responde `400 validation_error`.
+6. `GET /api/v1/schedule-slots?day_of_week=…` filtra correctamente.
+7. `GET /api/v1/schedule-slots/{id}` responde `200` con las seis
+   relaciones pobladas.
+8. `DELETE /api/v1/schedule-slots/{id}` responde `204`.
+9. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+10. **Concurrencia (course):** dos inserciones simultáneas con el mismo
+    `(school_year_id, course_id, day_of_week, time_minutes)` resuelven
+    en exactamente una respuesta `201 Created` y una `409
+    schedule_course_overlap`.
+11. **Concurrencia (teacher):** análogo a (10) sobre
+    `teacher_employee_id`, esperando `409 schedule_teacher_overlap`.
+12. **Concurrencia (classroom):** análogo a (10) sobre `classroom_id`,
+    esperando `409 schedule_classroom_overlap`.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)

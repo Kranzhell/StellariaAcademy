@@ -153,7 +153,7 @@ La declaración central está en
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
-| `scheduling` | Parcial | Classrooms implementados. schedule_slots pendiente. |
+| `scheduling` | Implementado | Classrooms y schedule_slots. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
@@ -697,6 +697,48 @@ Archivo:
 | `find_classroom_by_id` | Busca activa por id. |
 | `list_classrooms_paginated` | Lista con cursor `(created_at, id)`. |
 | `soft_delete_classroom` | Soft delete por id. |
+
+### Scheduling: schedule_slots — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/schedule-slots` | `create_schedule_slot` | `ScheduleManage` | Crea un bloque horario. |
+| `GET /api/v1/schedule-slots` | `list_schedule_slots` | `ScheduleRead` | Lista con paginación y filtros. |
+| `GET /api/v1/schedule-slots/{id}` | `get_schedule_slot` | `ScheduleRead` | Devuelve con seis relaciones anidadas. |
+| `DELETE /api/v1/schedule-slots/{id}` | `delete_schedule_slot` | `ScheduleManage` | Soft delete. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateScheduleSlotRequest` | Entrada | `school_year_id`, `term_id?`, `course_id`, `course_subject_id`, `teacher_assignment_id`, `classroom_id?`, `day_of_week`, `starts_at`, `ends_at`. |
+| `ScheduleSlotResponse` | Salida | Bloque con seis resúmenes anidados (school_year, term, course, course_subject, teacher_assignment, classroom). |
+
+### Scheduling: schedule_slots — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_schedule_slot` | Pública | Valida `day_of_week ∈ [1,7]`, `ends_at > starts_at`, y verifica las cinco FKs (school_year, term, course, course_subject, teacher_assignment) y opcionalmente classroom. Deriva `teacher_employee_id` desde la asignación. Traduce violaciones de los tres `EXCLUDE USING gist` a códigos estables. |
+| `list_schedule_slots` | Pública | Lista paginada con hasta seis filtros; carga las seis relaciones con queries batch. |
+| `get_schedule_slot` | Pública | Devuelve con relaciones. |
+| `delete_schedule_slot` | Pública | Soft delete. |
+| `validate_schedule_slot_request` | Privada | Valida `day_of_week` y orden de tiempos. |
+| `translate_schedule_slot_db_err` | Privada | Mapea SQLSTATE `23P01` con cada constraint a `schedule_course_overlap` / `schedule_teacher_overlap` / `schedule_classroom_overlap`. |
+| `to_schedule_slot_response` | Privada | Compone la respuesta con los seis resúmenes. |
+
+### Scheduling: schedule_slots — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_schedule_slot` | Inserta un bloque. |
+| `find_schedule_slot_by_id` | Busca activo por id. |
+| `find_school_year_active` | Busca año escolar no archivado. |
+| `find_course_with_school_year` | Verifica la FK compuesta `(course_id, school_year_id)`. |
+| `find_term_belonging_to_school_year` | Verifica la FK compuesta `(term_id, school_year_id)`. |
+| `find_course_subject_in_course` | Verifica la FK compuesta `(course_subject_id, course_id)`. |
+| `find_teacher_assignment` | Busca asignación activa por id. |
+| `find_course_by_id` / `find_course_subject` | Cargas en `assemble_schedule_slot_response`. |
+| `list_schedule_slots_paginated` | Lista con cursor y hasta seis filtros. |
+| `list_school_years_by_ids` / `list_terms_by_ids` / `list_courses_by_ids` / `list_course_subjects_by_ids` / `list_teacher_assignments_by_ids` / `list_classrooms_by_ids` | Batch fetches para evitar N+1. |
+| `soft_delete_schedule_slot` | Soft delete por id. |
 
 ## Frontend
 
