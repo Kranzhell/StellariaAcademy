@@ -153,6 +153,22 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 11. `POST` con `homeroom_teacher_id` válido persiste el campo en la
     respuesta.
 
+### Course subjects (`enrollments`, sub-recurso de courses)
+
+1. `POST /api/v1/courses/{id}/subjects` con `subject_id` válido responde
+   `201` con `subject` anidado.
+2. `POST` con `subject_id` inexistente o borrado responde `400
+   validation_error`.
+3. Repetir `POST` con la misma pareja `(course_id, subject_id)` responde
+   `409 course_subject_already_in_course`.
+4. `POST` sobre un curso inexistente responde `404 not_found`.
+5. `GET /api/v1/courses/{id}/subjects` devuelve solo las materias
+   asignadas a ese curso, con `subject` anidado.
+6. `DELETE /api/v1/courses/{id}/subjects/{subject_id}` responde `204`;
+   `GET` posterior no incluye esa materia.
+7. `DELETE` con pareja inexistente responde `404 not_found`.
+8. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)

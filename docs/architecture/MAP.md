@@ -512,6 +512,45 @@ siguientes commits de Fase 1.
 | `list_academic_levels_by_ids` | Batch fetch de niveles académicos por id. |
 | `soft_delete_course` | Soft delete de un curso. |
 
+### Matrícula (enrollments): course_subjects — rutas y DTOs
+
+Sub-recurso de `/courses/{id}/subjects`.
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/courses/{course_id}/subjects` | `create_course_subject` | `CourseSubjectManage` | Agrega una materia al curso. |
+| `GET /api/v1/courses/{course_id}/subjects` | `list_course_subjects` | `CourseSubjectRead` | Lista materias del curso con paginación. |
+| `DELETE /api/v1/courses/{course_id}/subjects/{subject_id}` | `delete_course_subject` | `CourseSubjectManage` | Borrado lógico. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateCourseSubjectRequest` | Entrada | `subject_id`, `grading_scale?`, `weekly_hours?`, `report_card_order?`. |
+| `CourseSubjectResponse` | Salida | `id`, `course_id`, `subject_id`, `grading_scale` (string), `weekly_hours`, `report_card_order?`, `subject: SubjectSummary?`. |
+| `SubjectSummary` | Salida | `id`, `code?`, `name`. |
+| `ListCourseSubjectsQuery` | Entrada | Embebe `PaginationParams`. |
+
+### Matrícula (enrollments): course_subjects — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_course_subject` | Pública | Valida, verifica curso y materia activos, inserta y traduce conflictos únicos. |
+| `list_course_subjects` | Pública | Lista paginada; carga `subjects` con query batch para evitar N+1. |
+| `delete_course_subject` | Pública | Soft delete; 404 si el par no existe. |
+| `validate_course_subject_request` | Privada | Valida `weekly_hours >= 0` y `report_card_order > 0`. |
+| `translate_course_subject_db_err` | Privada | Traduce `23505` con `ux_course_subjects_course_subject_active` a `AppError::Conflict`. |
+| `to_course_subject_response` | Privada | Compone `CourseSubjectResponse` con `subject` anidado. |
+
+### Matrícula (enrollments): course_subjects — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_course_subject` | Inserta un `course_subjects`. |
+| `find_course_subject` | Busca `course_subject` activo por id. |
+| `find_course_subject_by_pair` | Busca por `(course_id, subject_id)`. |
+| `list_course_subjects_paginated` | Lista paginada por `course_id` con cursor. |
+| `list_subjects_by_ids` | Batch fetch de materias por id. |
+| `soft_delete_course_subject` | Soft delete por id. |
+
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta

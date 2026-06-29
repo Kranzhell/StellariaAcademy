@@ -49,6 +49,7 @@ código.
 | 409 | `subject_code_taken` | Ya existe una materia activa con ese código |
 | 409 | `subject_name_taken` | Ya existe una materia activa con ese nombre |
 | 409 | `course_year_level_section_taken` | Ya existe un curso activo con esa sección en el mismo año y nivel |
+| 409 | `course_subject_already_in_course` | La materia ya está agregada al curso |
 
 ## Autenticación y autorización
 
@@ -512,6 +513,40 @@ Borrado lógico. Requiere `CourseManage`. `204` en éxito; `404` si no existe.
 `academic_level: AcademicLevelSummary?` (id, level_number, name). Las dos
 relaciones se cargan en dos queries batch (`WHERE id = ANY($1)`), no con
 N+1.
+
+## Matrícula (enrollments) — Course subjects (sub-recurso de courses)
+
+### `POST /api/v1/courses/{course_id}/subjects`
+
+Agrega una materia a un curso. Requiere `CourseSubjectManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `subject_id` | uuid | Sí | Materia activa. |
+| `grading_scale` | string? | No | Default del curso. |
+| `weekly_hours` | smallint? | No | Default 0, debe ser ≥ 0. |
+| `report_card_order` | int? | No | Mayor que 0 si se da. |
+
+**Respuestas:** `201 Created` con `CourseSubjectResponse`. `409
+course_subject_already_in_course` ante duplicado. `400 validation_error`
+ante `subject_id` inválido. `404 not_found` si el curso no existe.
+
+### `GET /api/v1/courses/{course_id}/subjects`
+
+Lista las materias del curso con paginación cursor. Requiere
+`CourseSubjectRead`. `404` si el curso no existe.
+
+### `DELETE /api/v1/courses/{course_id}/subjects/{subject_id}`
+
+Borrado lógico. Requiere `CourseSubjectManage`. `204` en éxito; `404` si
+la materia no está asignada al curso.
+
+**`CourseSubjectResponse`:** `id`, `course_id`, `subject_id`,
+`grading_scale` (string), `weekly_hours`, `report_card_order?`,
+`created_at`, `updated_at` y `subject: SubjectSummary?` (id, code, name).
+El `subject` se carga con un query batch (no N+1).
 
 ## Referencias
 
