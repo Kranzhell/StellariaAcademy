@@ -551,6 +551,48 @@ Sub-recurso de `/courses/{id}/subjects`.
 | `list_subjects_by_ids` | Batch fetch de materias por id. |
 | `soft_delete_course_subject` | Soft delete por id. |
 
+### Matrícula (enrollments): teacher_assignments — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/teacher-assignments` | `create_teacher_assignment` | `TeacherAssignmentManage` | Crea una asignación docente. |
+| `GET /api/v1/teacher-assignments` | `list_teacher_assignments` | `TeacherAssignmentRead` | Lista con paginación y filtros `?course_subject_id=&employee_id=`. |
+| `GET /api/v1/teacher-assignments/{id}` | `get_teacher_assignment` | `TeacherAssignmentRead` | Devuelve con `course_subject` y `employee` anidados. |
+| `DELETE /api/v1/teacher-assignments/{id}` | `delete_teacher_assignment` | `TeacherAssignmentManage` | Borrado lógico. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateTeacherAssignmentRequest` | Entrada | `course_subject_id`, `employee_id`, `role?`, `status?`, `valid_from?`, `valid_until?`, `workload_percentage?`. |
+| `TeacherAssignmentResponse` | Salida | Asignación con `role`/`status` como string, `workload_percentage` como string decimal, `course_subject: CourseSubjectSummary?` y `employee: EmployeeSummary?`. |
+| `CourseSubjectSummary` | Salida | `id`, `course_id`, `subject_id`. |
+| `EmployeeSummary` | Salida | `id`, `employee_code?`, `employee_type` (string). |
+| `ListTeacherAssignmentsQuery` | Entrada | Embebe `PaginationParams` más `course_subject_id?` y `employee_id?`. |
+
+### Matrícula (enrollments): teacher_assignments — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_teacher_assignment` | Pública | Valida enums, fechas y workload; verifica `course_subject` y `employee` activos; inserta; traduce `23505` con índices únicos. |
+| `list_teacher_assignments` | Pública | Lista paginada; carga `course_subjects` y `employees` con queries batch. |
+| `get_teacher_assignment` | Pública | Devuelve con relaciones. |
+| `delete_teacher_assignment` | Pública | Soft delete. |
+| `parse_teacher_role` / `parse_teacher_status` | Privada | Texto → enum; default a `primary` / `active`. |
+| `parse_workload` | Privada | `f64` → `Decimal(5,2)`; valida rango. |
+| `validate_teacher_assignment_dates` | Privada | `valid_until >= valid_from`. |
+| `translate_teacher_assignment_db_err` | Privada | Mapea `ux_teacher_assignments_one_primary_active` y `ux_teacher_assignments_no_duplicate_active` a códigos estables. |
+| `to_teacher_assignment_response` | Privada | Compone respuesta con relaciones. |
+
+### Matrícula (enrollments): teacher_assignments — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_teacher_assignment` | Inserta una asignación. |
+| `find_teacher_assignment` | Busca activa por id. |
+| `list_teacher_assignments_paginated` | Lista con cursor y filtros. |
+| `list_course_subjects_by_ids` | Batch fetch de course_subjects. |
+| `list_employees_by_ids` | Batch fetch de empleados. |
+| `soft_delete_teacher_assignment` | Soft delete por id. |
+
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta

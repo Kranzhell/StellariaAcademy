@@ -50,6 +50,8 @@ código.
 | 409 | `subject_name_taken` | Ya existe una materia activa con ese nombre |
 | 409 | `course_year_level_section_taken` | Ya existe un curso activo con esa sección en el mismo año y nivel |
 | 409 | `course_subject_already_in_course` | La materia ya está agregada al curso |
+| 409 | `teacher_assignment_multiple_primary` | Ya existe un docente `primary` activo para esa materia del curso |
+| 409 | `teacher_assignment_duplicate` | Ya existe una asignación activa con el mismo `(course_subject, employee, role)` |
 
 ## Autenticación y autorización
 
@@ -547,6 +549,52 @@ la materia no está asignada al curso.
 `grading_scale` (string), `weekly_hours`, `report_card_order?`,
 `created_at`, `updated_at` y `subject: SubjectSummary?` (id, code, name).
 El `subject` se carga con un query batch (no N+1).
+
+## Matrícula (enrollments) — Teacher assignments
+
+### `POST /api/v1/teacher-assignments`
+
+Crea una asignación docente a una materia de curso. Requiere
+`TeacherAssignmentManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `course_subject_id` | uuid | Sí | `course_subject` activo. |
+| `employee_id` | uuid | Sí | Empleado activo. |
+| `role` | string? | No | `"primary"`, `"co_teacher"`, `"assistant"` o `"substitute"`. Default `primary`. |
+| `status` | string? | No | `"active"` o `"inactive"`. Default `active`. |
+| `valid_from` | date? | No | |
+| `valid_until` | date? | No | Si se da junto con `valid_from`, debe ser ≥ `valid_from`. |
+| `workload_percentage` | number? | No | 0–100, dos decimales. Default 100.00. |
+
+**Respuestas:** `201 Created` con `TeacherAssignmentResponse`. `409
+teacher_assignment_multiple_primary` o `teacher_assignment_duplicate`
+según el índice violado. `400 validation_error` ante FK inválido,
+workload fuera de rango o fechas invertidas.
+
+### `GET /api/v1/teacher-assignments`
+
+Lista asignaciones activas con paginación cursor. Filtros
+`?course_subject_id=&employee_id=`. Requiere `TeacherAssignmentRead`.
+
+### `GET /api/v1/teacher-assignments/{id}`
+
+Devuelve la asignación con `course_subject` y `employee` anidados.
+Requiere `TeacherAssignmentRead`. `404` si no existe o está borrada.
+
+### `DELETE /api/v1/teacher-assignments/{id}`
+
+Borrado lógico. Requiere `TeacherAssignmentManage`. `204` en éxito;
+`404` si no existe.
+
+**`TeacherAssignmentResponse`:** `id`, `course_subject_id`, `employee_id`,
+`role` (string), `status` (string), `valid_from?`, `valid_until?`,
+`workload_percentage` (string, dos decimales), `created_at`,
+`updated_at`, `course_subject: CourseSubjectSummary?` y
+`employee: EmployeeSummary?`. Las dos relaciones se cargan con dos
+queries batch.
 
 ## Referencias
 

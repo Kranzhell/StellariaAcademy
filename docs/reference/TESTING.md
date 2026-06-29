@@ -169,6 +169,27 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 7. `DELETE` con pareja inexistente responde `404 not_found`.
 8. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
 
+### Teacher assignments (`enrollments`)
+
+1. `POST /api/v1/teacher-assignments` con `course_subject_id`,
+   `employee_id` y `role` válidos responde `201` con
+   `course_subject` y `employee` anidados.
+2. Crear un segundo `primary` activo sobre el mismo
+   `course_subject_id` responde `409
+   teacher_assignment_multiple_primary`.
+3. Repetir `(course_subject_id, employee_id, role)` activo responde
+   `409 teacher_assignment_duplicate`.
+4. `workload_percentage` fuera de `[0, 100]` responde `400
+   validation_error`.
+5. `valid_until < valid_from` responde `400 validation_error`.
+6. `GET /api/v1/teacher-assignments?employee_id=…` filtra
+   correctamente.
+7. `GET /api/v1/teacher-assignments/{id}` responde `200` con las
+   relaciones pobladas.
+8. `DELETE /api/v1/teacher-assignments/{id}` responde `204`.
+9. Un token con `role=teacher` recibe `200` en `GET` y `403` en
+   `POST`.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)
