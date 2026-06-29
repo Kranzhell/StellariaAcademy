@@ -40,11 +40,34 @@ impl Role {
         match self {
             Self::Director | Self::Coordinator => matches!(
                 perm,
-                Permission::AcademicCalendarManage | Permission::AcademicCalendarRead
+                Permission::AcademicCalendarManage
+                    | Permission::AcademicCalendarRead
+                    | Permission::PersonManage
+                    | Permission::PersonRead
+                    | Permission::EmployeeManage
+                    | Permission::EmployeeRead
+                    | Permission::StudentManage
+                    | Permission::StudentRead
+                    | Permission::GuardianManage
+                    | Permission::GuardianRead
             ),
-            Self::Administrative | Self::Teacher => {
-                matches!(perm, Permission::AcademicCalendarRead)
-            }
+            Self::Administrative => matches!(
+                perm,
+                Permission::AcademicCalendarRead
+                    | Permission::PersonRead
+                    | Permission::EmployeeRead
+                    | Permission::StudentManage
+                    | Permission::StudentRead
+                    | Permission::GuardianManage
+                    | Permission::GuardianRead
+            ),
+            Self::Teacher => matches!(
+                perm,
+                Permission::AcademicCalendarRead
+                    | Permission::PersonRead
+                    | Permission::StudentRead
+                    | Permission::GuardianRead
+            ),
         }
     }
 }
@@ -54,6 +77,14 @@ impl Role {
 pub enum Permission {
     AcademicCalendarManage,
     AcademicCalendarRead,
+    PersonManage,
+    PersonRead,
+    EmployeeManage,
+    EmployeeRead,
+    StudentManage,
+    StudentRead,
+    GuardianManage,
+    GuardianRead,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -69,6 +100,46 @@ impl PermissionMarker for AcademicCalendarManage {
 pub struct AcademicCalendarRead;
 impl PermissionMarker for AcademicCalendarRead {
     const PERMISSION: Permission = Permission::AcademicCalendarRead;
+}
+
+pub struct PersonManage;
+impl PermissionMarker for PersonManage {
+    const PERMISSION: Permission = Permission::PersonManage;
+}
+
+pub struct PersonRead;
+impl PermissionMarker for PersonRead {
+    const PERMISSION: Permission = Permission::PersonRead;
+}
+
+pub struct EmployeeManage;
+impl PermissionMarker for EmployeeManage {
+    const PERMISSION: Permission = Permission::EmployeeManage;
+}
+
+pub struct EmployeeRead;
+impl PermissionMarker for EmployeeRead {
+    const PERMISSION: Permission = Permission::EmployeeRead;
+}
+
+pub struct StudentManage;
+impl PermissionMarker for StudentManage {
+    const PERMISSION: Permission = Permission::StudentManage;
+}
+
+pub struct StudentRead;
+impl PermissionMarker for StudentRead {
+    const PERMISSION: Permission = Permission::StudentRead;
+}
+
+pub struct GuardianManage;
+impl PermissionMarker for GuardianManage {
+    const PERMISSION: Permission = Permission::GuardianManage;
+}
+
+pub struct GuardianRead;
+impl PermissionMarker for GuardianRead {
+    const PERMISSION: Permission = Permission::GuardianRead;
 }
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.
