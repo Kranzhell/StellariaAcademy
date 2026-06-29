@@ -18,6 +18,7 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | [`docs/security/hardening.md`](docs/security/hardening.md) | Internal security architecture, risks, and hardening targets. |
 | [`docs/decisions/0001-documentation-structure-and-sources-of-truth.md`](docs/decisions/0001-documentation-structure-and-sources-of-truth.md) | Accepted documentation structure and source-of-truth boundaries. |
 | [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md) | Maintained database design index, invariants, and migration policy. |
+| [`docs/architecture/ROADMAP.md`](docs/architecture/ROADMAP.md) | Phased plan that sequences the open work; updated as phases close. |
 
 Each project is independent: no unified workspace manager. Cargo owns the
 backend deps, pnpm owns the frontend deps. Commands below all

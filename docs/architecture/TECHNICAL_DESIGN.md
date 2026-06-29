@@ -408,6 +408,12 @@ documento no fija una cobertura porcentual.
 
 ## Pendientes
 
+El orden, la agrupación y los criterios de salida de los pendientes abiertos
+viven en [`ROADMAP.md`](ROADMAP.md). Este documento se centra en el estado
+y el diseño técnico; el roadmap fija la secuencia de trabajo.
+
+Recordatorio de los pendientes relevantes para este documento:
+
 - Resolver identidad no-empleado antes de implementar acceso de estudiantes y
   representantes.
 - Definir la topología de producción antes de crear Dockerfiles.
