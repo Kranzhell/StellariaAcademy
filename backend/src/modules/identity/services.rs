@@ -4,10 +4,7 @@ use argon2::{
 };
 use chrono::Utc;
 use getrandom::fill;
-use sea_orm::{
-    ActiveModelTrait, ConnectionTrait, DatabaseTransaction, Set, TransactionTrait,
-    sea_query::{Alias, Expr, IntoTableRef, Query, TableRef, Value},
-};
+use sea_orm::{ActiveModelTrait, DatabaseTransaction, Set, TransactionTrait};
 use std::sync::OnceLock;
 use uuid::Uuid;
 
@@ -110,10 +107,10 @@ pub async fn bootstrap_user(
     insert_user_in_txn(
         &txn,
         user_id,
-        employee_id,
+        Some(employee_id),
         &req.email,
         &password_hash,
-        now_dtwtz,
+        UserStatus::Active,
     )
     .await?;
 
@@ -174,40 +171,13 @@ pub async fn login_user(state: &AppState, req: LoginRequest) -> Result<LoginResp
 async fn insert_user_in_txn(
     txn: &DatabaseTransaction,
     user_id: Uuid,
-    employee_id: Uuid,
+    employee_id: Option<Uuid>,
     email: &str,
     password_hash: &str,
-    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+    status: UserStatus,
 ) -> Result<(), AppError> {
-    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
-
-    let stmt = Query::insert()
-        .into_table(table)
-        .columns([
-            Alias::new("id"),
-            Alias::new("employee_id"),
-            Alias::new("email"),
-            Alias::new("password_hash"),
-            Alias::new("status"),
-            Alias::new("created_at"),
-            Alias::new("updated_at"),
-        ])
-        .values_panic([
-            user_id.into(),
-            employee_id.into(),
-            Expr::cust_with_values("$1::citext", vec![Value::from(email.to_string())]),
-            password_hash.to_string().into(),
-            UserStatus::Active.into(),
-            now.into(),
-            now.into(),
-        ])
-        .to_owned();
-
-    let result = txn.execute(&stmt).await?;
-    if result.rows_affected() == 0 {
-        return Err(AppError::Internal("user insert affected 0 rows".into()));
-    }
-    Ok(())
+    repositories::insert_user_with_password(txn, user_id, employee_id, email, password_hash, status)
+        .await
 }
 
 fn validate_bootstrap_request(req: &BootstrapRequest) -> Result<(), AppError> {
@@ -306,4 +276,406 @@ fn verify_password(password: &str, hash: &str) -> Result<bool, AppError> {
     Ok(Argon2::default()
         .verify_password(password.as_bytes(), &parsed)
         .is_ok())
+}
+
+// ── Gestión de usuarios (backfill mini) ───────────────────────────────
+
+use crate::core::audit::{AuditEntry, insert_audit_log};
+use crate::core::pagination::{Page, build_page};
+use crate::entities::users as users_entity;
+use crate::modules::identity::dto::{
+    AdminResetPasswordRequest, CreateUserRequest, ListUsersQuery, UpdateUserRequest, UserResponse,
+};
+use std::collections::HashMap;
+
+pub async fn create_user(
+    state: &AppState,
+    actor_user_id: Uuid,
+    actor_employee_id: Option<Uuid>,
+    req: CreateUserRequest,
+) -> Result<UserResponse, AppError> {
+    validate_create_user(&req)?;
+    let status = match req.status.as_deref() {
+        Some(s) => parse_user_status(s)?,
+        None => UserStatus::Active,
+    };
+    let status_str = user_status_to_str(status.clone());
+    let password_hash = hash_password(&req.password)?;
+
+    let employee = repositories::find_employee_active(&state.db, req.employee_id)
+        .await?
+        .ok_or_else(|| AppError::Validation("employee_id not found or deleted".into()))?;
+
+    let txn = state.db.begin().await?;
+    if repositories::email_taken_in_txn(&txn, &req.email).await? {
+        return Err(AppError::Conflict {
+            code: "user_email_taken",
+            message: "A user with this email already exists.".into(),
+        });
+    }
+
+    let user_id = Uuid::new_v4();
+    repositories::insert_user_with_password(
+        &txn,
+        user_id,
+        Some(req.employee_id),
+        &req.email,
+        &password_hash,
+        status,
+    )
+    .await
+    .map_err(translate_user_db_err)?;
+
+    let after_value = serde_json::json!({
+        "id": user_id,
+        "employee_id": req.employee_id,
+        "email": req.email,
+        "status": status_str,
+    });
+    let entry = AuditEntry {
+        actor_user_id: Some(actor_user_id),
+        actor_employee_id,
+        entity_table: "user",
+        entity_id: user_id,
+        action: "create",
+        before_data: None,
+        after_data: Some(after_value),
+        reason: None,
+    };
+    insert_audit_log(&txn, &entry).await?;
+
+    txn.commit().await?;
+
+    let user = repositories::find_user_by_id(&state.db, user_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("user not found after insert".into()))?;
+    Ok(to_user_response(&user, Some(&employee)))
+}
+
+pub async fn list_users(
+    state: &AppState,
+    query: ListUsersQuery,
+) -> Result<Page<UserResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let fetch_limit = (limit as u64).saturating_add(1);
+
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
+        None => None,
+    };
+    let status = match query.status.as_deref() {
+        Some(s) => Some(parse_user_status(s)?),
+        None => None,
+    };
+
+    let rows = repositories::list_users_paginated(
+        &state.db,
+        cursor,
+        fetch_limit,
+        status,
+        query.email.clone(),
+        query.employee_id,
+    )
+    .await?;
+
+    let emp_ids: Vec<Uuid> = rows.iter().filter_map(|r| r.employee_id).collect();
+    let emps = repositories::list_employees_by_ids(&state.db, emp_ids).await?;
+    let emp_map: HashMap<Uuid, employees::Model> = emps.into_iter().map(|m| (m.id, m)).collect();
+
+    let responses: Vec<UserResponse> = rows
+        .iter()
+        .map(|u| {
+            let emp = u.employee_id.and_then(|eid| emp_map.get(&eid));
+            to_user_response(u, emp)
+        })
+        .collect();
+
+    Ok(build_page(responses, limit, |r| (r.created_at, r.id)))
+}
+
+pub async fn get_user(state: &AppState, id: Uuid) -> Result<UserResponse, AppError> {
+    let user = repositories::find_user_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let employee = match user.employee_id {
+        Some(eid) => repositories::find_employee_by_id(&state.db, eid).await?,
+        None => None,
+    };
+    Ok(to_user_response(&user, employee.as_ref()))
+}
+
+pub async fn update_user(
+    state: &AppState,
+    actor_user_id: Uuid,
+    actor_employee_id: Option<Uuid>,
+    id: Uuid,
+    req: UpdateUserRequest,
+) -> Result<UserResponse, AppError> {
+    validate_update_user(&req)?;
+
+    let current = repositories::find_user_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let new_email_changed = req
+        .email
+        .as_deref()
+        .map(|e| e.trim().to_lowercase() != current.email.to_lowercase())
+        .unwrap_or(false);
+    let new_status = req.status.as_deref().map(parse_user_status).transpose()?;
+    let new_status_changed = match (&new_status, &current.status) {
+        (Some(n), c) => n != c,
+        _ => false,
+    };
+
+    if !new_email_changed && !new_status_changed {
+        // Nada que cambiar.
+        let employee = match current.employee_id {
+            Some(eid) => repositories::find_employee_by_id(&state.db, eid).await?,
+            None => None,
+        };
+        return Ok(to_user_response(&current, employee.as_ref()));
+    }
+
+    if new_email_changed
+        && repositories::email_taken_excluding(&state.db, req.email.as_deref().unwrap(), id).await?
+    {
+        return Err(AppError::Conflict {
+            code: "user_email_taken",
+            message: "A user with this email already exists.".into(),
+        });
+    }
+
+    let txn = state.db.begin().await?;
+    if new_email_changed {
+        repositories::update_user_email(&txn, id, req.email.as_deref().unwrap()).await?;
+    }
+    if let Some(s) = new_status.clone() {
+        repositories::update_user_status(&txn, id, s).await?;
+    }
+
+    let before_value = serde_json::json!({
+        "id": current.id,
+        "email": current.email,
+        "status": user_status_to_str(current.status.clone()),
+    });
+    let after_user = repositories::find_user_by_id(&txn, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("user not found after update".into()))?;
+    let after_value = serde_json::json!({
+        "id": after_user.id,
+        "email": after_user.email,
+        "status": user_status_to_str(after_user.status.clone()),
+    });
+    let entry = AuditEntry {
+        actor_user_id: Some(actor_user_id),
+        actor_employee_id,
+        entity_table: "user",
+        entity_id: id,
+        action: "update",
+        before_data: Some(before_value),
+        after_data: Some(after_value),
+        reason: None,
+    };
+    insert_audit_log(&txn, &entry).await?;
+    txn.commit().await?;
+
+    let updated = repositories::find_user_by_id(&state.db, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("user not found after update".into()))?;
+    let employee = match updated.employee_id {
+        Some(eid) => repositories::find_employee_by_id(&state.db, eid).await?,
+        None => None,
+    };
+    Ok(to_user_response(&updated, employee.as_ref()))
+}
+
+/// Soft delete: cambia el status a `blocked`. Mantiene trazabilidad
+/// (la fila sigue existiendo, no se elimina físicamente).
+pub async fn delete_user(
+    state: &AppState,
+    actor_user_id: Uuid,
+    actor_employee_id: Option<Uuid>,
+    actor_role: &str,
+    id: Uuid,
+) -> Result<(), AppError> {
+    if actor_role == "director" && actor_user_id == id {
+        return Err(AppError::Conflict {
+            code: "user_cannot_remove_self",
+            message: "A user cannot block themselves.".into(),
+        });
+    }
+
+    let current = repositories::find_user_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if current.status == UserStatus::Blocked {
+        return Err(AppError::Conflict {
+            code: "user_already_blocked",
+            message: "User is already blocked.".into(),
+        });
+    }
+
+    let txn = state.db.begin().await?;
+    repositories::update_user_status(&txn, id, UserStatus::Blocked).await?;
+
+    let before_value = serde_json::json!({
+        "id": current.id,
+        "email": current.email,
+        "status": user_status_to_str(current.status.clone()),
+    });
+    let entry = AuditEntry {
+        actor_user_id: Some(actor_user_id),
+        actor_employee_id,
+        entity_table: "user",
+        entity_id: id,
+        action: "block",
+        before_data: Some(before_value),
+        after_data: None,
+        reason: None,
+    };
+    insert_audit_log(&txn, &entry).await?;
+    txn.commit().await?;
+    Ok(())
+}
+
+pub async fn admin_reset_password(
+    state: &AppState,
+    actor_user_id: Uuid,
+    actor_employee_id: Option<Uuid>,
+    id: Uuid,
+    req: AdminResetPasswordRequest,
+) -> Result<(), AppError> {
+    if req.new_password.len() < PASSWORD_MIN_LENGTH {
+        return Err(AppError::Validation(format!(
+            "new_password must be at least {PASSWORD_MIN_LENGTH} characters"
+        )));
+    }
+    if req.new_password.len() > PASSWORD_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "new_password must be at most {PASSWORD_MAX_LENGTH} characters"
+        )));
+    }
+    let password_hash = hash_password(&req.new_password)?;
+
+    let _current = repositories::find_user_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let txn = state.db.begin().await?;
+    repositories::update_user_password(&txn, id, &password_hash).await?;
+    let entry = AuditEntry {
+        actor_user_id: Some(actor_user_id),
+        actor_employee_id,
+        entity_table: "user",
+        entity_id: id,
+        action: "password_reset",
+        before_data: None,
+        after_data: None,
+        reason: Some("admin reset"),
+    };
+    insert_audit_log(&txn, &entry).await?;
+    txn.commit().await?;
+    Ok(())
+}
+
+// ── Gestión de usuarios: helpers ──────────────────────────────────────
+
+fn validate_create_user(req: &CreateUserRequest) -> Result<(), AppError> {
+    if req.email.trim().is_empty() || !req.email.contains('@') || req.email.len() > 254 {
+        return Err(AppError::Validation("invalid email format".into()));
+    }
+    if req.password.len() < PASSWORD_MIN_LENGTH {
+        return Err(AppError::Validation(format!(
+            "password must be at least {PASSWORD_MIN_LENGTH} characters"
+        )));
+    }
+    if req.password.len() > PASSWORD_MAX_LENGTH {
+        return Err(AppError::Validation(format!(
+            "password must be at most {PASSWORD_MAX_LENGTH} characters"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_update_user(req: &UpdateUserRequest) -> Result<(), AppError> {
+    if req.email.is_none() && req.status.is_none() {
+        return Err(AppError::Validation(
+            "at least one of email or status must be provided".into(),
+        ));
+    }
+    if let Some(email) = req.email.as_deref()
+        && (email.trim().is_empty() || !email.contains('@') || email.len() > 254)
+    {
+        return Err(AppError::Validation("invalid email format".into()));
+    }
+    Ok(())
+}
+
+fn parse_user_status(s: &str) -> Result<UserStatus, AppError> {
+    match s {
+        "active" => Ok(UserStatus::Active),
+        "inactive" => Ok(UserStatus::Inactive),
+        "blocked" => Ok(UserStatus::Blocked),
+        other => Err(AppError::Validation(format!(
+            "invalid user status '{other}'"
+        ))),
+    }
+}
+
+fn user_status_to_str(s: UserStatus) -> String {
+    match s {
+        UserStatus::Active => "active".to_string(),
+        UserStatus::Inactive => "inactive".to_string(),
+        UserStatus::Blocked => "blocked".to_string(),
+    }
+}
+
+fn employee_type_to_str(t: EmployeeType) -> String {
+    match t {
+        EmployeeType::Teacher => "teacher".to_string(),
+        EmployeeType::Administrative => "administrative".to_string(),
+        EmployeeType::Director => "director".to_string(),
+        EmployeeType::Coordinator => "coordinator".to_string(),
+    }
+}
+
+fn to_user_response(u: &users_entity::Model, employee: Option<&employees::Model>) -> UserResponse {
+    UserResponse {
+        id: u.id,
+        employee_id: u.employee_id,
+        email: u.email.clone(),
+        status: user_status_to_str(u.status.clone()),
+        created_at: u.created_at.into(),
+        updated_at: u.updated_at.into(),
+        employee: employee.map(|e| crate::modules::identity::dto::UserEmployeeSummary {
+            id: e.id,
+            employee_code: e.employee_code.clone(),
+            employee_type: employee_type_to_str(e.employee_type.clone()),
+        }),
+    }
+}
+
+fn translate_user_db_err(e: AppError) -> AppError {
+    use crate::core::errors::is_unique_violation;
+    if !is_unique_violation(e.db_ref()) {
+        return e;
+    }
+    AppError::Conflict {
+        code: "user_employee_already_linked",
+        message: "This employee already has a user account.".into(),
+    }
+}
+
+trait DbErrExtForUser {
+    fn db_ref(&self) -> &sea_orm::DbErr;
+}
+
+impl DbErrExtForUser for AppError {
+    fn db_ref(&self) -> &sea_orm::DbErr {
+        match self {
+            AppError::Db(e) => e,
+            _ => panic!("translate_user_db_err called on non-Db error"),
+        }
+    }
 }

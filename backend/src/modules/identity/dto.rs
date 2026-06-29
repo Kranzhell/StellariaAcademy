@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::core::pagination::PaginationParams;
+
 #[derive(Debug, Deserialize)]
 pub struct BootstrapRequest {
     pub first_names: String,
@@ -36,4 +38,53 @@ pub struct LoginResponse {
     pub user_id: Uuid,
     pub email: String,
     pub role: String,
+}
+
+// ── Gestión de usuarios (backfill mini) ───────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreateUserRequest {
+    pub employee_id: Uuid,
+    pub email: String,
+    pub password: String,
+    /// `"active"`, `"inactive"` o `"blocked"`. Default `"active"`.
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateUserRequest {
+    pub email: Option<String>,
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AdminResetPasswordRequest {
+    pub new_password: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserResponse {
+    pub id: Uuid,
+    pub employee_id: Option<Uuid>,
+    pub email: String,
+    pub status: String,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+    pub employee: Option<UserEmployeeSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserEmployeeSummary {
+    pub id: Uuid,
+    pub employee_code: Option<String>,
+    pub employee_type: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListUsersQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+    pub status: Option<String>,
+    pub email: Option<String>,
+    pub employee_id: Option<Uuid>,
 }
