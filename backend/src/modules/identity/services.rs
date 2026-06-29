@@ -417,11 +417,11 @@ pub async fn update_user(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let new_email_changed = req
-        .email
-        .as_deref()
-        .map(|e| e.trim().to_lowercase() != current.email.to_lowercase())
-        .unwrap_or(false);
+    let normalized_new_email = req.email.as_deref().map(|e| e.trim().to_lowercase());
+    let new_email_changed = match &normalized_new_email {
+        Some(e) => *e != current.email.to_lowercase(),
+        None => false,
+    };
     let new_status = req.status.as_deref().map(parse_user_status).transpose()?;
     let new_status_changed = match (&new_status, &current.status) {
         (Some(n), c) => n != c,
@@ -437,18 +437,24 @@ pub async fn update_user(
         return Ok(to_user_response(&current, employee.as_ref()));
     }
 
-    if new_email_changed
-        && repositories::email_taken_excluding(&state.db, req.email.as_deref().unwrap(), id).await?
-    {
-        return Err(AppError::Conflict {
-            code: "user_email_taken",
-            message: "A user with this email already exists.".into(),
-        });
+    if new_email_changed {
+        let email = normalized_new_email
+            .as_deref()
+            .expect("new_email_changed implies normalized_new_email is Some");
+        if repositories::email_taken_excluding(&state.db, email, id).await? {
+            return Err(AppError::Conflict {
+                code: "user_email_taken",
+                message: "A user with this email already exists.".into(),
+            });
+        }
     }
 
     let txn = state.db.begin().await?;
     if new_email_changed {
-        repositories::update_user_email(&txn, id, req.email.as_deref().unwrap()).await?;
+        let email = normalized_new_email
+            .as_deref()
+            .expect("new_email_changed implies normalized_new_email is Some");
+        repositories::update_user_email(&txn, id, email).await?;
     }
     if let Some(s) = new_status.clone() {
         repositories::update_user_status(&txn, id, s).await?;

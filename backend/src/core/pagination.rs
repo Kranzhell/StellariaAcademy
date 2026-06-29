@@ -129,11 +129,12 @@ mod tests {
     #[test]
     fn cursor_roundtrip() {
         let ts = DateTime::parse_from_rfc3339("2026-06-29T12:00:00Z")
-            .unwrap()
+            .expect("hardcoded RFC3339 timestamp must parse")
             .with_timezone(&Utc);
         let id = Uuid::new_v4();
         let cursor = encode_cursor(ts, id);
-        let (decoded_ts, decoded_id) = decode_cursor(&cursor).unwrap();
+        let (decoded_ts, decoded_id) =
+            decode_cursor(&cursor).expect("roundtrip: encode_cursor output must decode");
         assert_eq!(decoded_ts, ts);
         assert_eq!(decoded_id, id);
     }
