@@ -63,6 +63,7 @@ código.
 | 409 | `grade_already_exists` | Ya existe una nota activa para la misma matrícula y evaluación |
 | 409 | `grade_already_voided` | Se intentó supersede/void sobre una nota ya anulada |
 | 409 | `grade_concurrent_modification` | Otra operación modificó la nota durante la transacción |
+| 409 | `term_result_already_exists` | Ya existe un resultado de materia para esa matrícula, materia y lapso |
 
 ## Autenticación y autorización
 
@@ -893,6 +894,67 @@ inserta una fila en `academic_audit_logs` con
 `after_data` con la representación JSON de la fila afectada.
 Justificación y referencias en
 [`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
+
+## Grading — Term subject results
+
+### `POST /api/v1/term-results`
+
+Crea un resultado de materia por lapso. Requiere `GradeManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `enrollment_id` | uuid | Sí | Matrícula activa. |
+| `course_subject_id` | uuid | Sí | `course_subject` activo. |
+| `term_id` | uuid | Sí | Lapso existente. |
+| `quantitative_final` | number? | No | 0–20. Exacto uno de los dos. |
+| `qualitative_final` | string? | No | Mismas letras que en `student_evaluation_grades`. |
+| `closed_by_employee_id` | uuid? | No | Empleado activo (opcional, si se quiere registrar quién cierra). |
+
+**Respuestas:** `201 Created` con `TermResultResponse`. `409
+term_result_already_exists` si ya existe un resultado para la misma
+triple `(enrollment_id, course_subject_id, term_id)`.
+
+### `GET /api/v1/term-results`
+
+Lista resultados abiertos con paginación cursor. Filtros: `enrollment_id`,
+`course_subject_id`, `term_id`. Requiere `GradeRead`.
+
+### `GET /api/v1/term-results/{id}`
+
+Devuelve un resultado con `enrollment`, `course_subject` y `term` anidados.
+Requiere `GradeRead`. `404` si no existe.
+
+**`TermResultResponse`:** `id`, `enrollment_id`, `course_subject_id`,
+`term_id`, `quantitative_final?` (string), `qualitative_final?` (string),
+`calculated_at`, `closed_at?`, `closed_by_employee_id?`,
+`enrollment: EnrollmentSummaryForResult?` (id, student_id),
+`course_subject: CourseSubjectEvalSummary?`, `term: TermEvalSummary?`.
+
+**Auditoría:** cada `create` en `term_subject_results` inserta una fila
+en `academic_audit_logs` con `entity_table = "term_subject_result"` y
+`action = "create"`. La decisión de extender `academic_audit_logs` (vs.
+una tabla nueva) está justificada en
+[`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
+
+## Auditoría académica (`academic_audit_logs`)
+
+`academic_audit_logs` se alimenta desde los servicios de `grading` (y
+futuros módulos académicos). Para cada mutación sensible, el servicio
+inserta una fila dentro de la misma transacción que la mutación, de modo
+que un fallo de constraint entre ambos pasos hace rollback completo.
+
+| `entity_table` | `action` | Cuándo |
+|---|---|---|
+| `evaluation` | `create` / `update` / `soft_delete` | CRUD de `evaluations`. |
+| `student_evaluation_grade` | `create` | `POST /api/v1/grades`. |
+| `student_evaluation_grade` | `supersede` | `PATCH /api/v1/grades/{id}`. Incluye `before_data` (nota anulada) y `after_data` (nueva fila). |
+| `student_evaluation_grade` | `void` | `DELETE /api/v1/grades/{id}`. |
+| `term_subject_result` | `create` | `POST /api/v1/term-results`. |
+
+El campo `entity_table` es `varchar(100)` libre, lo que permite
+extender el catálogo sin migración.
 
 ## Referencias
 

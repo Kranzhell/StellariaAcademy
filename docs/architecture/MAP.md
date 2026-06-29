@@ -154,7 +154,7 @@ La declaración central está en
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
-| `grading` | Parcial | Evaluations y student_evaluation_grades implementadas. term_subject_results pendiente. |
+| `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
@@ -841,6 +841,51 @@ ni fila mutada sin su evento).
 | `list_evaluations_by_ids` | Batch fetch de evaluaciones. |
 | `void_grade` | Anula una nota. |
 | `insert_audit_log` | Inserta en `academic_audit_logs` dentro de la transacción dada. |
+
+### Grading: term_subject_results — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/term-results` | `create_term_result` | `GradeManage` | Crea un resultado de materia por lapso. |
+| `GET /api/v1/term-results` | `list_term_results` | `GradeRead` | Lista resultados abiertos con paginación y filtros. |
+| `GET /api/v1/term-results/{id}` | `get_term_result` | `GradeRead` | Devuelve con `enrollment`, `course_subject` y `term` anidados. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateTermResultRequest` | Entrada | `enrollment_id`, `course_subject_id`, `term_id`, `quantitative_final?` o `qualitative_final?`, `closed_by_employee_id?`. |
+| `TermResultResponse` | Salida | Con `quantitative_final?`/`qualitative_final?` como string, `enrollment: EnrollmentSummaryForResult?`, `course_subject: CourseSubjectEvalSummary?`, `term: TermEvalSummary?`. |
+| `EnrollmentSummaryForResult` | Salida | `id`, `student_id`. |
+| `ListTermResultsQuery` | Entrada | Embebe `PaginationParams` más `enrollment_id?`, `course_subject_id?`, `term_id?`. |
+
+### Grading: term_subject_results — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_term_result` | Pública | Valida tipo (cuantitativo o cualitativo, no ambos), FKs, e inserta. Emite `audit action="create"`. |
+| `list_term_results` | Pública | Lista paginada con hasta tres filtros; carga `enrollments`, `course_subjects` y `terms` con queries batch. |
+| `get_term_result` | Pública | Devuelve con las tres relaciones. |
+| `translate_term_result_db_err` | Privada | `23505` con `ux_term_subject_results` → `term_result_already_exists`. |
+| `to_term_result_response` / `term_result_to_audit_json` | Privada | Conversión a respuesta y a JSON de auditoría. |
+
+### Grading: term_subject_results — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_term_result` | Inserta un resultado. |
+| `find_term_result_by_id` | Busca por id. |
+| `find_term_result_by_triple` | Verifica unicidad de `(enrollment_id, course_subject_id, term_id)`. |
+| `list_term_results_paginated` | Lista con cursor y filtros. |
+| `list_enrollments_by_ids` | Batch fetch de matrículas. |
+
+### Auditoría académica (`academic_audit_logs`)
+
+Tabla ya existente en el esquema inicial; los servicios de `grading`
+la alimentan con `entity_table` ∈ {`evaluation`, `student_evaluation_grade`,
+`term_subject_result`} y `action` ∈ {`create`, `update`, `soft_delete`,
+`supersede`, `void`}. Inserción transaccional propagando
+`DatabaseTransaction` desde el servicio hasta el repositorio
+`insert_audit_log`. Decisión de diseño en
+[`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
 
 ## Frontend
 
