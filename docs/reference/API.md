@@ -38,6 +38,11 @@ código, prevalece el código.
 | 409 | `bootstrap_done` | Ya existe un usuario; bootstrap no disponible |
 | 409 | `email_taken` | El correo ya está registrado |
 | 409 | `conflict` | Conflicto de invariante de base de datos (ver `message`) |
+| 409 | `document_taken` | El documento ya está registrado |
+| 409 | `employee_code_taken` | El código de empleado ya existe |
+| 409 | `student_code_taken` | El código de estudiante ya existe |
+| 409 | `primary_guardian_exists` | El estudiante ya tiene un representante principal |
+| 409 | `guardian_link_exists` | El representante ya está vinculado a ese estudiante |
 | 500 | `internal_error` | Error inesperado del servidor |
 | 500 | `config_error` | Error de configuración en el servidor |
 
@@ -55,7 +60,9 @@ predeterminada de 8 horas (máximo 24, configurable con `JWT_EXPIRATION_HOURS`).
 
 El claim `role` se deriva de `employees.employee_type` en el login y no puede ser
 fijado por el cliente. El extractor `RequirePermission` verifica el permiso
-asociado a cada endpoint.
+asociado a cada endpoint. Para `directory`, los permisos son `PersonManage`,
+`PersonRead`, `EmployeeManage`, `EmployeeRead`, `StudentManage`, `StudentRead`,
+`GuardianManage` y `GuardianRead`.
 
 ## Endpoints operacionales
 
@@ -189,6 +196,98 @@ Crea un nivel académico. Requiere `AcademicCalendarManage`.
 ### `GET /api/v1/academic-levels`
 
 Lista niveles. Requiere `AcademicCalendarRead`.
+
+## Directorio
+
+### `POST /api/v1/people`
+
+Crea una persona sin perfil específico. Requiere `PersonManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `document_type` | string | Sí | `V`, `E`, `P` |
+| `document` | string | Sí | Máx 20, único |
+| `first_name` | string | Sí | Máx 80 |
+| `last_name` | string | Sí | Máx 80 |
+| `email` | string | Sí | email válido |
+| `gender` | string | Sí | `male`, `female`, `non_binary`, `unspecified` |
+| `birth_date` | date | No | ISO 8601 |
+| `phone` | string | No | Máx 20 |
+| `address` | string | No | Máx 255 |
+
+### `GET /api/v1/people`
+
+Lista personas activas. Requiere `PersonRead`.
+
+### `POST /api/v1/employees`
+
+Crea una persona y su perfil de empleado. Requiere `EmployeeManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
+| `employee_code` | string | Sí | Máx 30, único |
+| `employee_type` | string | Sí | `teacher`, `director`, `admin`, `coordinator`, `staff`, `other` |
+| `hire_date` | date | Sí | ISO 8601 |
+| `termination_date` | date | No | ISO 8601, posterior a `hire_date` |
+
+### `GET /api/v1/employees`
+
+Lista empleados activos con persona. Requiere `EmployeeRead`.
+
+### `POST /api/v1/students`
+
+Crea una persona y su perfil de estudiante. Requiere `StudentManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
+| `student_code` | string | Sí | Máx 30, único |
+| `academic_level_id` | integer | Sí | Debe existir |
+| `entry_date` | date | Sí | ISO 8601 |
+
+### `GET /api/v1/students`
+
+Lista estudiantes activos con persona. Requiere `StudentRead`.
+
+### `POST /api/v1/guardians`
+
+Crea una persona y su perfil de representante. Requiere `GuardianManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
+| `relationship` | string | Sí | Máx 30 |
+| `is_primary` | bool | Sí | — |
+| `is_authorized_pickup` | bool | Sí | — |
+| `is_emergency_contact` | bool | Sí | — |
+
+### `GET /api/v1/guardians`
+
+Lista representantes activos con persona. Requiere `GuardianRead`.
+
+### `POST /api/v1/students/{id}/guardians`
+
+Asocia un representante existente a un estudiante. Requiere `StudentManage` y
+`GuardianRead`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `guardian_id` | integer | Sí | Debe existir |
+| `relationship` | string | Sí | Máx 30 |
+| `is_primary` | bool | Sí | Un estudiante solo puede tener un representante principal |
+| `is_authorized_pickup` | bool | Sí | — |
+| `is_emergency_contact` | bool | Sí | — |
 
 ## Referencias
 

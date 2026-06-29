@@ -64,11 +64,13 @@ El servidor Axum usa una arquitectura por capas:
 5. SeaORM representa el esquema PostgreSQL.
 6. `core` concentra errores HTTP, JWT, estado y autenticación.
 
-Los dominios `identity` y `academic_calendar` están implementados. El router
-expone `POST /api/v1/auth/bootstrap`, `POST /api/v1/auth/login` y los endpoints
-de calendario académico bajo `/api/v1/school-years`,
-`/api/v1/school-years/{id}/terms` y `/api/v1/academic-levels`. `AuthUser` y
-`RequirePermission` autentican y autorizan las rutas protegidas de calendario.
+Los dominios `identity`, `academic_calendar` y `directory` están implementados.
+El router expone `POST /api/v1/auth/bootstrap`, `POST /api/v1/auth/login`, los
+endpoints de calendario académico bajo `/api/v1/school-years`,
+`/api/v1/school-years/{id}/terms` y `/api/v1/academic-levels`, y los endpoints
+de directorio bajo `/api/v1/people`, `/api/v1/employees`, `/api/v1/students`,
+`/api/v1/guardians` y `/api/v1/students/{id}/guardians`. `AuthUser` y
+`RequirePermission` autentican y autorizan las rutas protegidas.
 
 El bootstrap crea el primer usuario en una transacción y exige
 `X-Bootstrap-Token` cuando `BOOTSTRAP_TOKEN` está configurado. El login verifica
@@ -95,8 +97,8 @@ concurrencia.
 ### Monolito modular
 
 El backend seguirá siendo una sola unidad de despliegue y una sola base de
-datos. Los dominios serán `identity`, `academic_calendar`, `enrollments`,
-`grading` y `scheduling`.
+datos. Los dominios serán `identity`, `academic_calendar`, `directory`,
+`enrollments`, `grading` y `scheduling`.
 
 Cada módulo mantendrá cuatro responsabilidades:
 
@@ -213,7 +215,9 @@ la primera etapa.
 
 La autorización objetivo combinará roles y permisos, pero el modelo exacto
 sigue abierto. No debe inferirse autorización únicamente desde un texto
-enviado por el cliente.
+enviado por el cliente. El módulo `directory` implementa permisos separados
+para personas, empleados, estudiantes y representantes (`PersonManage`,
+`EmployeeRead`, etc.) como primer paso del modelo RBAC.
 
 El acceso de estudiantes y representantes requiere una decisión de modelo. La
 tabla `users` permite que `employee_id` sea nulo, pero actualmente no enlaza una
@@ -237,6 +241,7 @@ será orientada a funcionalidades:
 - `shared`: componentes y utilidades reutilizables sin reglas de dominio;
 - `features/identity`;
 - `features/academic-calendar`;
+- `features/directory`;
 - `features/enrollments`;
 - `features/grading`;
 - `features/scheduling`.

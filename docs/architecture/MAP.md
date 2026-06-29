@@ -21,10 +21,10 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 
 | Área | Estado | Descripción |
 |---|---|---|
-| Backend | Parcialmente implementado | Identidad y calendario académico están operativos; matrículas, calificaciones y horarios son stubs. |
+| Backend | Parcialmente implementado | Identidad, calendario académico y directorio de personas están operativos; matrículas, calificaciones y horarios son stubs. |
 | Frontend | Scaffolding | Aplicación Angular standalone sin funcionalidad de negocio. |
 | Integración frontend/backend | No implementada | No hay cliente HTTP ni consumo de la API. CORS ya está configurado en el backend. |
-| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los endpoints de calendario académico. |
+| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los endpoints de calendario académico y directorio. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
 
 El servicio de identidad también accede directamente a persistencia para
@@ -129,7 +129,7 @@ Archivo:
 | Elemento | Responsabilidad |
 |---|---|
 | `Role` | Rol derivado de `employees.employee_type`; mapea a permisos. |
-| `Permission` | Permisos de aplicación (p. ej. `AcademicCalendarManage`, `AcademicCalendarRead`). |
+| `Permission` | Permisos de aplicación (`AcademicCalendar*`, `Person*`, `Employee*`, `Student*`, `Guardian*`, etc.). |
 | `PermissionMarker` | Trait marcador para permisos concretos usados por `RequirePermission`. |
 | `RequirePermission<P>` | Extractor que exige autenticación y permiso; rechaza con 403 si no corresponde. |
 
@@ -150,6 +150,7 @@ La declaración central está en
 |---|---|---|
 | `identity` | Implementado | Bootstrap inicial y autenticación. |
 | `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
+| `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Stub | Inscripciones y asignaciones docentes. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Stub | Aulas y bloques horarios. |
@@ -281,6 +282,86 @@ Archivo:
 Las funciones de inserción y búsqueda aceptan `impl ConnectionTrait` para operar
 tanto con `DatabaseConnection` como con `DatabaseTransaction`.
 
+### Directorio: rutas y DTOs
+
+Archivo:
+[`backend/src/modules/directory/controllers.rs`](../../backend/src/modules/directory/controllers.rs)
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/people` | `create_person` | `PersonManage` | Crea una persona sin perfil específico. |
+| `GET /api/v1/people` | `list_people` | `PersonRead` | Lista personas activas. |
+| `POST /api/v1/employees` | `create_employee` | `EmployeeManage` | Crea persona + empleado. |
+| `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos. |
+| `POST /api/v1/students` | `create_student` | `StudentManage` | Crea persona + estudiante. |
+| `GET /api/v1/students` | `list_students` | `StudentRead` | Lista estudiantes activos. |
+| `POST /api/v1/guardians` | `create_guardian` | `GuardianManage` | Crea persona + representante. |
+| `GET /api/v1/guardians` | `list_guardians` | `GuardianRead` | Lista representantes activos. |
+| `POST /api/v1/students/{id}/guardians` | `link_guardian` | `StudentManage` + `GuardianRead` | Asocia un representante a un estudiante. |
+
+Archivo:
+[`backend/src/modules/directory/dto.rs`](../../backend/src/modules/directory/dto.rs)
+
+| Tipo | Dirección | Responsabilidad |
+|---|---|---|
+| `PersonInput` | Entrada | Campos comunes de persona (documento, nombre, apellido, email, etc.). |
+| `CreateEmployeeRequest` | Entrada | Datos del empleado (código, tipo, etc.). |
+| `CreateStudentRequest` | Entrada | Datos del estudiante (código, nivel, etc.). |
+| `CreateGuardianRequest` | Entrada | Datos del representante (relación, etc.). |
+| `LinkGuardianRequest` | Entrada | Asocia un representante a un estudiante. |
+| `PersonResponse` | Salida | Persona serializada. El campo `email` se devuelve como `None` por limitaciones de SeaORM con `citext`/`#[sea_orm(ignore)]`. |
+| `EmployeeResponse` | Salida | Empleado con persona anidada. |
+| `StudentResponse` | Salida | Estudiante con persona anidada. |
+| `GuardianResponse` | Salida | Representante con persona anidada. |
+
+### Directorio: servicios
+
+Archivo:
+[`backend/src/modules/directory/services.rs`](../../backend/src/modules/directory/services.rs)
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_person` | Pública | Crea persona validando duplicados de documento. |
+| `list_people` | Pública | Lista personas no eliminadas lógicamente. |
+| `create_employee` | Pública | Crea persona + empleado en transacción. |
+| `list_employees` | Pública | Lista empleados activos con persona. |
+| `create_student` | Pública | Crea persona + estudiante en transacción. |
+| `list_students` | Pública | Lista estudiantes activos con persona. |
+| `create_guardian` | Pública | Crea persona + representante en transacción. |
+| `list_guardians` | Pública | Lista representantes activos con persona. |
+| `link_guardian_to_student` | Pública | Asocia representante a estudiante validando duplicados. |
+| `validate_person_input` | Privada | Valida documento, nombres, email y género. |
+| `translate_*_db_err` | Privada | Traduce violaciones de unicidad/exclusión a `AppError::Conflict`. |
+
+### Directorio: repositorios
+
+Archivo:
+[`backend/src/modules/directory/repositories.rs`](../../backend/src/modules/directory/repositories.rs)
+
+| Función | Responsabilidad |
+|---|---|
+| `find_person_by_document` | Busca persona por documento (sin importar eliminación lógica). |
+| `find_active_person_by_id` | Busca persona activa por id. |
+| `insert_person` | Inserta persona y luego actualiza el email usando `Expr::cust_with_values("$1::citext", ...)` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `list_people` | Lista personas no eliminadas lógicamente. |
+| `soft_delete_person` | Borrado lógico de persona por id. |
+| `find_employee_by_code` | Busca empleado por código. |
+| `insert_employee` | Inserta empleado. |
+| `list_employees` | Lista empleados no eliminados lógicamente con persona. |
+| `soft_delete_employee` | Borrado lógico de empleado por id. |
+| `find_student_by_code` | Busca estudiante por código. |
+| `insert_student` | Inserta estudiante. |
+| `list_students` | Lista estudiantes no eliminados lógicamente con persona. |
+| `soft_delete_student` | Borrado lógico de estudiante por id. |
+| `find_guardian_by_person_id` | Busca representante por persona. |
+| `insert_guardian` | Inserta representante. |
+| `list_guardians` | Lista representantes no eliminados lógicamente con persona. |
+| `soft_delete_guardian` | Borrado lógico de representante por id. |
+| `link_guardian_to_student` | Inserta relación `student_guardians`. |
+| `guardian_link_exists` | Verifica si ya existe la relación estudiante-representante. |
+
+Los repositorios usan exclusivamente SeaORM (`EntityTrait`, `QuerySelect`, `find_also_related`, `update_many`, etc.). No usan SQL crudo; el único `Expr::cust_with_values` es el cast a `citext` del email.
+
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta
@@ -317,6 +398,8 @@ integración con el backend.
 | Cambiar autorización | [`core/authz.rs`](../../backend/src/core/authz.rs) |
 | Cambiar consultas de identidad | [`identity/repositories.rs`](../../backend/src/modules/identity/repositories.rs) |
 | Cambiar payloads de identidad | [`identity/dto.rs`](../../backend/src/modules/identity/dto.rs) |
+| Cambiar directorio (personas/empleados/estudiantes/representantes) | [`directory/services.rs`](../../backend/src/modules/directory/services.rs) |
+| Cambiar consultas de directorio | [`directory/repositories.rs`](../../backend/src/modules/directory/repositories.rs) |
 | Agregar un error | [`core/errors.rs`](../../backend/src/core/errors.rs) |
 | Proteger un handler | [`core/authz.rs`](../../backend/src/core/authz.rs) (`RequirePermission`) |
 | Cambiar JWT | [`core/jwt.rs`](../../backend/src/core/jwt.rs) |

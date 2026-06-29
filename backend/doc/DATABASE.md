@@ -64,7 +64,7 @@ los 11 enums actuales.
 |---|---|
 | `AcademicStage` / `academic_stage` | `primary`, `middle_general`, `high_school`, `other` |
 | `DocumentType` / `document_type` | `V`, `E`, `P` |
-| `EmployeeType` / `employee_type` | `teacher`, `administrative`, `director`, `coordinator` |
+| `EmployeeType` / `employee_type` | `teacher`, `administrative`, `director`, `coordinator`, `staff`, `other` |
 | `EnrollmentStatus` / `enrollment_status` | `active`, `withdrawn`, `transferred`, `promoted`, `repeating`, `graduated`, `cancelled` |
 | `EvaluationStatus` / `evaluation_status` | `draft`, `published`, `closed`, `cancelled` |
 | `GenderType` / `gender_type` | `male`, `female`, `other`, `unspecified` |
@@ -83,8 +83,8 @@ entidades. Debe revisarse su compatibilidad con datos existentes y DTOs.
 
 | Tabla | Responsabilidad | Relaciones e invariantes principales |
 |---|---|---|
-| `people` | Identidad personal compartida. | Documento opcional como par tipo/número; unicidad parcial entre registros activos. |
-| `employees` | Perfil laboral de una persona. | Relación uno a uno con `people`; código único entre activos; fechas laborales coherentes. |
+| `people` | Identidad personal compartida. | Documento opcional como par tipo/número; unicidad parcial entre registros activos; email `citext` ignorado por SeaORM, se actualiza por SQL con cast explícito. |
+| `employees` | Perfil laboral de una persona. | Relación uno a uno con `people`; código único entre activos; fechas laborales coherentes; `employee_type` incluye `staff` y `other`. |
 | `users` | Credenciales y estado de cuenta. | Asociación opcional y única con empleado; correo `citext` único; exige password hash o sujeto externo. |
 | `students` | Perfil estudiantil de una persona. | Relación uno a uno con `people`; código único entre activos; fechas de ingreso/egreso coherentes. |
 | `guardians` | Perfil de representante. | Relación uno a uno con `people`. |
@@ -93,6 +93,14 @@ entidades. Debe revisarse su compatibilidad con datos existentes y DTOs.
 El modelo todavía no vincula una cuenta directamente con `students`,
 `guardians` o `people`. Es una decisión bloqueante para acceso de estudiantes y
 representantes.
+
+### Directorio
+
+El módulo `directory` opera sobre las tablas compartidas de identidad
+(`people`, `employees`, `students`, `guardians`, `student_guardians`). No añade
+tablas propias, pero centraliza su creación y consulta. El borrado lógico usa
+`deleted_at` en todas las tablas de perfil; `student_guardians` se elimina
+físicamente.
 
 ### Calendario académico
 
