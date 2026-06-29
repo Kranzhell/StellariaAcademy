@@ -59,6 +59,13 @@ async fn bootstrap(app: &common::TestApp) -> String {
     .await
 }
 
+/// Genera un código de aula con prefijo + 8 hex chars del UUID.
+/// Resultado: 10 chars (prefijo 1-3 + guion + 8), dentro del límite
+/// `varchar(30)` del schema `classrooms.code`.
+fn short_code(prefix: &str) -> String {
+    format!("{}-{}", prefix, &Uuid::new_v4().to_string()[..8])
+}
+
 // AC-1: POST con code + name + capacity válidos → 201.
 #[tokio::test]
 async fn create_classroom_should_return_201_when_valid() {
@@ -71,7 +78,7 @@ async fn create_classroom_should_return_201_when_valid() {
         "/api/v1/classrooms",
         &token,
         Some(json!({
-            "code": format!("A-{}", Uuid::new_v4()),
+            "code": short_code("A"),
             "name": "Aula 101",
             "capacity": 30
         })),
@@ -90,7 +97,7 @@ async fn create_classroom_should_return_409_when_code_taken() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let token = bootstrap(&app).await;
 
-    let code = format!("DUP-{}", Uuid::new_v4());
+    let code = short_code("DUP");
     let (status, _) = request_json(
         &app,
         Method::POST,
@@ -128,7 +135,7 @@ async fn create_classroom_should_return_400_when_capacity_zero() {
         "/api/v1/classrooms",
         &token,
         Some(json!({
-            "code": format!("Z-{}", Uuid::new_v4()),
+            "code": short_code("Z"),
             "capacity": 0
         })),
     )
@@ -181,7 +188,7 @@ async fn list_classrooms_should_return_200_with_page_structure() {
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": format!("C-{}", Uuid::new_v4())})),
+        Some(json!({"code": short_code("C")})),
     )
     .await;
 
@@ -203,7 +210,7 @@ async fn list_classrooms_should_paginate_with_cursor() {
             Method::POST,
             "/api/v1/classrooms",
             &token,
-            Some(json!({"code": format!("P-{}", Uuid::new_v4())})),
+            Some(json!({"code": short_code("P")})),
         )
         .await;
     }
@@ -244,7 +251,7 @@ async fn get_classroom_should_return_200_when_exists() {
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": format!("G-{}", Uuid::new_v4())})),
+        Some(json!({"code": short_code("G")})),
     )
     .await;
     let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
@@ -284,7 +291,7 @@ async fn delete_classroom_should_return_204_and_free_code() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let token = bootstrap(&app).await;
 
-    let code = format!("F-{}", Uuid::new_v4());
+    let code = short_code("F");
     let (_, created) = request_json(
         &app,
         Method::POST,
@@ -352,7 +359,7 @@ async fn teacher_can_read_but_not_write_classrooms() {
         Method::POST,
         "/api/v1/classrooms",
         &teacher_token,
-        Some(json!({"code": format!("T-{}", Uuid::new_v4())})),
+        Some(json!({"code": short_code("T")})),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
