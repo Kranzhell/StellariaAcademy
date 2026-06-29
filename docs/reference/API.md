@@ -46,6 +46,8 @@ código.
 | 409 | `student_guardian_exists` | El representante ya está vinculado a ese estudiante |
 | 500 | `internal_error` | Error inesperado del servidor |
 | 500 | `config_error` | Error de configuración en el servidor |
+| 409 | `subject_code_taken` | Ya existe una materia activa con ese código |
+| 409 | `subject_name_taken` | Ya existe una materia activa con ese nombre |
 
 ## Autenticación y autorización
 
@@ -413,6 +415,60 @@ existe.
 
 **`StudentGuardianResponse`:** `id`, `student_id`, `guardian_id`,
 `relationship`, `is_primary`, `can_pick_up`, `receives_notifications`.
+
+## Matrícula (enrollments) — Subjects
+
+### `POST /api/v1/subjects`
+
+Crea una materia del catálogo académico. Requiere permiso `SubjectManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `code` | string? | No | Hasta 30 caracteres; único entre materias activas. |
+| `name` | string | Sí | 1–100 caracteres; único entre materias activas. |
+| `is_specialty` | bool | No | Default `false`. |
+| `report_card_order` | int? | No | Mayor que 0 si está presente. |
+| `default_grading_scale` | string? | No | `"quantitative_0_20"` o `"qualitative_letters"`. Default `quantitative_0_20`. |
+
+**Respuestas:** `201 Created` con `SubjectResponse`. `409 subject_code_taken`
+o `subject_name_taken` ante duplicado.
+
+### `GET /api/v1/subjects`
+
+Lista materias con paginación cursor. Requiere `SubjectRead`.
+
+**Query:**
+
+| Parámetro | Tipo | Notas |
+|---|---|---|
+| `cursor` | string? | Cursor opaco devuelto por una página anterior. |
+| `limit` | int? | 1–100, default 20. |
+| `is_specialty` | bool? | Filtra por especialidad. |
+
+**Respuesta `200 OK`:**
+
+```json
+{
+  "items": [SubjectResponse, ...],
+  "next_cursor": "base64..." | null
+}
+```
+
+### `GET /api/v1/subjects/{id}`
+
+Devuelve una materia activa por id. Requiere `SubjectRead`. `404` si no
+existe o está borrada lógicamente.
+
+### `DELETE /api/v1/subjects/{id}`
+
+Borrado lógico. Requiere `SubjectManage`. `204 No Content` en éxito; `404`
+si la materia no existe o ya estaba borrada.
+
+**`SubjectResponse`:** `id`, `code?`, `name`, `is_specialty`, `report_card_order?`,
+`default_grading_scale` (`"quantitative_0_20"` o `"qualitative_letters"`),
+`created_at`, `updated_at`.
 
 ## Referencias
 

@@ -102,6 +102,34 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 6. `level_number` duplicado responde `409 level_number_taken`.
 7. Un `teacher` autenticado puede listar pero no crear (`403 forbidden`).
 
+### Subjects (`enrollments`)
+
+1. `POST /api/v1/subjects` con `code` + `name` + `default_grading_scale` válidos
+   responde `201` con `id`, `name` y `default_grading_scale` correctos.
+2. `POST` con `code` ya usado por otra materia activa responde
+   `409 subject_code_taken`.
+3. `POST` con `name` ya usado por otra materia activa responde
+   `409 subject_name_taken`.
+4. `POST` con `report_card_order = 0` responde `400 validation_error`.
+5. `POST` con `name` vacío o solo espacios responde `400 validation_error`.
+6. `GET /api/v1/subjects` devuelve estructura `Page<T>` con `items` y
+   `next_cursor`.
+7. `GET /api/v1/subjects?limit=2` con 3 materias devuelve 2 elementos y un
+   `next_cursor`; la página siguiente con ese cursor devuelve el resto.
+8. `GET /api/v1/subjects/{id}` con id existente responde `200` con la materia.
+9. `GET /api/v1/subjects/{id}` con id inexistente responde `404 not_found`.
+10. `GET /api/v1/subjects/{id}` con id soft-deleted responde `404 not_found`.
+11. `DELETE /api/v1/subjects/{id}` responde `204`; `GET` posterior responde
+    `404`.
+12. `DELETE /api/v1/subjects/{id}` con id inexistente responde `404`.
+13. Un token con `role=teacher` recibe `200` en `GET`, `403` en `POST` y
+    `403` en `DELETE`.
+14. Un token con `role=director` recibe `201` en `POST`.
+15. Tras un `DELETE`, se puede volver a crear una materia con el mismo
+    `code` (la unicidad es parcial sobre filas activas).
+16. `GET /api/v1/subjects?is_specialty=true` devuelve solo las materias
+    marcadas como especialidad.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)

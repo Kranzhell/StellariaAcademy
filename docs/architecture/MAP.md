@@ -151,7 +151,7 @@ La declaración central está en
 | `identity` | Implementado | Bootstrap inicial y autenticación. |
 | `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
-| `enrollments` | Stub | Inscripciones y asignaciones docentes. |
+| `enrollments` | Parcial | Subjects implementados. Cursos, course_subjects, teacher_assignments y enrollments pendientes. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Stub | Aulas y bloques horarios. |
 
@@ -410,6 +410,65 @@ Los repositorios usan exclusivamente SeaORM (`EntityTrait`, `QuerySelect`,
 único `Expr::cust_with_values` es el cast a `citext` del email en
 `set_person_email`, documentado en línea.
 
+### Matrícula (enrollments): subjects — rutas y DTOs
+
+Archivo:
+[`backend/src/modules/enrollments/controllers.rs`](../../backend/src/modules/enrollments/controllers.rs)
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/subjects` | `create_subject` | `SubjectManage` | Crea una materia. |
+| `GET /api/v1/subjects` | `list_subjects` | `SubjectRead` | Lista materias con paginación cursor y filtro `?is_specialty=`. |
+| `GET /api/v1/subjects/{id}` | `get_subject` | `SubjectRead` | Devuelve una materia activa por id. |
+| `DELETE /api/v1/subjects/{id}` | `delete_subject` | `SubjectManage` | Borrado lógico de una materia. |
+
+Archivo:
+[`backend/src/modules/enrollments/dto.rs`](../../backend/src/modules/enrollments/dto.rs)
+
+| Tipo | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateSubjectRequest` | Entrada | `code` opcional, `name`, `is_specialty`, `report_card_order`, `default_grading_scale`. |
+| `SubjectResponse` | Salida | Materia con `id`, `code`, `name`, `is_specialty`, `report_card_order`, `default_grading_scale` (string), `created_at`, `updated_at`. |
+| `ListSubjectsQuery` | Entrada | Embebe `PaginationParams` (`cursor`, `limit`) más `is_specialty`. |
+
+Las respuestas paginadas usan `Page<T> { items, next_cursor }` definida en
+[`backend/src/core/pagination.rs`](../../backend/src/core/pagination.rs). El cursor
+es opaco (base64 URL-safe de `<RFC3339>|<uuid>`) y se consume con el mismo
+`limit` que lo generó.
+
+### Matrícula (enrollments): subjects — servicios
+
+Archivo:
+[`backend/src/modules/enrollments/services.rs`](../../backend/src/modules/enrollments/services.rs)
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_subject` | Pública | Valida, inserta y traduce conflictos únicos a `subject_code_taken` / `subject_name_taken`. |
+| `list_subjects` | Pública | Lista paginada con cursor; solicita `limit + 1` y delega en `build_page`. |
+| `get_subject` | Pública | Devuelve una materia activa por id; 404 si no existe. |
+| `delete_subject` | Pública | Soft delete por id; 404 si ya estaba borrada. |
+| `validate_subject_request` | Privada | Valida `name` 1–100 chars, `code` ≤ 30 chars, `report_card_order > 0`. |
+| `parse_grading_scale` | Privada | Convierte `"quantitative_0_20"` / `"qualitative_letters"` al enum; default a `quantitative_0_20`. |
+| `translate_subject_db_err` | Privada | Traduce `23505` con `ux_subjects_code_active` / `ux_subjects_name_active` a `AppError::Conflict`. |
+| `to_subject_response` | Privada | Convierte `subjects::Model` a `SubjectResponse`. |
+
+### Matrícula (enrollments): subjects — repositorios
+
+Archivo:
+[`backend/src/modules/enrollments/repositories.rs`](../../backend/src/modules/enrollments/repositories.rs)
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_subject` | Inserta una materia. |
+| `find_subject_by_id` | Busca materia activa por id (filtra `deleted_at IS NULL`). |
+| `list_subjects_paginated` | Lista materias activas con cursor `(created_at, id)`, filtro opcional `is_specialty`, orden DESC. |
+| `soft_delete_subject` | Soft delete por id; devuelve `false` si no había fila activa. |
+
+La paginación cursor usa
+`Expr::cust_with_values("(subjects.created_at, subjects.id) < ($1::timestamptz, $2::uuid)", …)`
+sobre las columnas `created_at` y `id`. El mismo helper se reutiliza en los
+siguientes commits de Fase 1.
+
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta
@@ -447,6 +506,7 @@ integración con el backend.
 | Cambiar consultas de identidad | [`identity/repositories.rs`](../../backend/src/modules/identity/repositories.rs) |
 | Cambiar payloads de identidad | [`identity/dto.rs`](../../backend/src/modules/identity/dto.rs) |
 | Cambiar directorio (personas/empleados/estudiantes/representantes) | [`directory/services.rs`](../../backend/src/modules/directory/services.rs) |
+| Cambiar subjects, courses, course_subjects, teacher_assignments o enrollments | [`enrollments/services.rs`](../../backend/src/modules/enrollments/services.rs) |
 | Cambiar consultas de directorio | [`directory/repositories.rs`](../../backend/src/modules/directory/repositories.rs) |
 | Agregar un error | [`core/errors.rs`](../../backend/src/core/errors.rs) |
 | Proteger un handler | [`core/authz.rs`](../../backend/src/core/authz.rs) (`RequirePermission`) |
