@@ -1,6 +1,6 @@
 use base64::Engine;
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
@@ -10,10 +10,29 @@ pub const DEFAULT_LIMIT: u32 = 20;
 /// Límite máximo aceptado por el backend.
 pub const MAX_LIMIT: u32 = 100;
 
+/// Deserializa un valor opcional de query string como `Option<u32>`.
+///
+/// `serde_urlencoded` con `Option<u32>` dentro de un `#[serde(flatten)]`
+/// falla con `"invalid type: string \"...\", expected u32"` cuando el
+/// query string contiene otros campos además de `limit`. Este
+/// deserializador primero lee el valor como `Option<String>` (que
+/// `serde_urlencoded` maneja correctamente) y luego lo parsea a `u32`.
+fn deserialize_optional_u32<'de, D>(deserializer: D) -> Result<Option<u32>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    use serde::de::Error as _;
+    let value: Option<String> = Option::deserialize(deserializer)?;
+    value
+        .map(|s| s.parse::<u32>().map_err(D::Error::custom))
+        .transpose()
+}
+
 /// Parámetros de paginación recibidos en query string.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PaginationParams {
     pub cursor: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_u32")]
     pub limit: Option<u32>,
 }
 
