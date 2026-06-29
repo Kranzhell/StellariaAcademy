@@ -103,6 +103,7 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentRead
                     | Permission::ScheduleRead
+                    | Permission::ClassroomRead
                     | Permission::EvaluationRead
                     | Permission::GradeRead
             ),
