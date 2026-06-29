@@ -49,9 +49,16 @@ dependencias técnicas del dominio, no estimaciones de calendario.
 
 ### Fase 0 — Higiene documental, CI base y preparación
 
-**Estado:** cerrada (2026-06-29). 14 commits: 1 pre-work, 1 helper de
-paginación, 1 RBAC, 5 sub-fases de `enrollments` con sus tests y docs,
-1 cierre documental.
+**Estado:** cerrada (2026-06-29). 10 commits:
+
+- 7 commits de la sesión anterior: `ROADMAP.md`, sincronización de
+  `AGENTS.md` con el estado real de los tests, propuesta 0001 de modelo
+  de cuenta para estudiantes y representantes, deuda 0001 de cobertura
+  y CI, workflows de backend y frontend, enlace cruzado del ROADMAP.
+- 3 commits de pre-work compartidos con la sesión de Fase 1: incluir el
+  router de `academic_calendar` en el helper de tests, helper de
+  paginación cursor-based en `core/pagination.rs`, permisos
+  `SubjectManage/Read`.
 
 **Objetivo:** cimientos de calidad y tooling antes de seguir construyendo, y
 alinear la documentación con el estado real del código.
@@ -83,13 +90,26 @@ alinear la documentación con el estado real del código.
 
 ### Fase 1 — Módulo `enrollments`
 
-**Estado:** cerrada (2026-06-29). 14 commits en la rama: pre-work del
-helper de tests, helper de paginación cursor-based, permisos
-`SubjectManage/Read` y `Course*` y `CourseSubject*` y
-`TeacherAssignment*` y `Enrollment*`, las 5 sub-fases
-(`subjects`, `courses`, `course_subjects`, `teacher_assignments`,
-`enrollments`) con sus tests de integración y documentación en
-`MAP.md`, `API.md` y `TESTING.md`, y un cierre de Fase 1.
+**Estado:** cerrada (2026-06-29). 11 commits propios de Fase 1 sobre
+los 3 commits de pre-work ya contabilizados en Fase 0:
+
+- 10 commits en ciclos verticales (feat + docs) por entidad: `subjects`,
+  `courses`, `course_subjects` (sub-recurso de `courses`),
+  `teacher_assignments`, `enrollments`. Cada feat incluye CRUD,
+  paginación cursor-based, validaciones, eager loading sin N+1 y
+  pruebas de integración con testcontainers; cada docs actualiza
+  `MAP.md`, `API.md` y `TESTING.md` con la entidad correspondiente.
+- 1 commit de cierre: actualiza `ROADMAP.md` y limpia los pendientes de
+  `TECHNICAL_DESIGN.md` referidos a `enrollments`.
+
+Permisos añadidos a `core/authz.rs`: `SubjectManage/Read`,
+`CourseManage/Read`, `CourseSubjectManage/Read`,
+`TeacherAssignmentManage/Read`, `EnrollmentManage/Read` (10
+marcadores, 5 pares Manage/Read). Eager loading implementado con
+queries batch en `WHERE id = ANY($1)`, no con N+1. Máquina de
+estados en `enrollments` con `withdrawn`, `transferred`,
+`graduated` y `cancelled` como terminales (transición desde un
+terminal responde `409 enrollment_invalid_status_transition`).
 
 **Objetivo:** implementar el siguiente dominio de la secuencia técnica.
 Cubre cursos, secciones, materias, asignaciones docentes y matrículas.
