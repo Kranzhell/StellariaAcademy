@@ -1,0 +1,327 @@
+use sea_orm::sea_query::{Alias, Expr, IntoTableRef, Query, TableRef, Value};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, Order,
+    PaginatorTrait, QueryFilter, QueryOrder,
+};
+use uuid::Uuid;
+
+use crate::core::errors::AppError;
+use crate::entities::sea_orm_active_enums::{DocumentType, EmployeeType};
+use crate::entities::{employees, guardians, people, student_guardians, students};
+
+// ── Personas ──────────────────────────────────────────────────────────
+
+pub async fn insert_person<C: ConnectionTrait>(
+    db: &C,
+    model: people::ActiveModel,
+) -> Result<people::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+/// Setea el email de una persona. El email es `citext` y la entidad lo marca
+/// `#[sea_orm(ignore)]`, por lo que se usa `Expr::cust_with_values` con cast
+/// `$1::citext` (parámetro parametrizado, mismo patrón que `identity` para
+/// `users.email`).
+pub async fn set_person_email<C: ConnectionTrait>(
+    db: &C,
+    person_id: Uuid,
+    email: Option<&str>,
+) -> Result<(), AppError> {
+    let table: TableRef = (Alias::new("public"), Alias::new("people")).into_table_ref();
+    let id_expr = Expr::value(person_id);
+
+    let stmt = if let Some(em) = email {
+        Query::update()
+            .table(table)
+            .value(
+                Alias::new("email"),
+                Expr::cust_with_values("$1::citext", vec![Value::from(em.to_string())]),
+            )
+            .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
+            .to_owned()
+    } else {
+        Query::update()
+            .table(table)
+            .value(Alias::new("email"), Expr::value(Option::<String>::None))
+            .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
+            .to_owned()
+    };
+    db.execute(&stmt).await?;
+    Ok(())
+}
+pub async fn find_person_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<people::Model>, AppError> {
+    Ok(people::Entity::find_by_id(id)
+        .filter(people::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_people(db: &DatabaseConnection) -> Result<Vec<people::Model>, AppError> {
+    Ok(people::Entity::find()
+        .filter(people::Column::DeletedAt.is_null())
+        .order_by(people::Column::LastNames, Order::Asc)
+        .order_by(people::Column::FirstNames, Order::Asc)
+        .all(db)
+        .await?)
+}
+
+pub async fn soft_delete_person<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = people::Entity::update_many()
+        .col_expr(people::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(people::Column::Id.eq(id))
+        .filter(people::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+pub async fn count_people_by_document<C: ConnectionTrait>(
+    db: &C,
+    document_type: DocumentType,
+    document_number: &str,
+) -> Result<u64, AppError> {
+    let count = people::Entity::find()
+        .filter(people::Column::DocumentType.eq(document_type))
+        .filter(people::Column::DocumentNumber.eq(document_number))
+        .filter(people::Column::DeletedAt.is_null())
+        .count(db)
+        .await?;
+    Ok(count)
+}
+
+// ── Empleados ─────────────────────────────────────────────────────────
+
+pub async fn insert_employee<C: ConnectionTrait>(
+    db: &C,
+    model: employees::ActiveModel,
+) -> Result<employees::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+/// Lista empleados con su persona usando `find_also_related` (eager loading
+/// nativo de SeaORM, sin SQL crudo ni N+1).
+pub async fn list_employees_with_person(
+    db: &DatabaseConnection,
+    employee_type: Option<EmployeeType>,
+) -> Result<Vec<(employees::Model, Option<people::Model>)>, AppError> {
+    let mut query = employees::Entity::find()
+        .filter(employees::Column::DeletedAt.is_null())
+        .order_by(people::Column::LastNames, Order::Asc)
+        .find_also_related(people::Entity);
+
+    if let Some(et) = employee_type {
+        query = query.filter(employees::Column::EmployeeType.eq(et));
+    }
+
+    Ok(query.all(db).await?)
+}
+
+pub async fn find_employee_with_person_by_id(
+    db: &DatabaseConnection,
+    id: Uuid,
+) -> Result<Option<(employees::Model, Option<people::Model>)>, AppError> {
+    Ok(employees::Entity::find_by_id(id)
+        .filter(employees::Column::DeletedAt.is_null())
+        .find_also_related(people::Entity)
+        .one(db)
+        .await?)
+}
+
+pub async fn soft_delete_employee<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = employees::Entity::update_many()
+        .col_expr(employees::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(employees::Column::Id.eq(id))
+        .filter(employees::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+pub async fn count_employees_by_code<C: ConnectionTrait>(
+    db: &C,
+    code: &str,
+) -> Result<u64, AppError> {
+    let count = employees::Entity::find()
+        .filter(employees::Column::EmployeeCode.eq(code))
+        .filter(employees::Column::DeletedAt.is_null())
+        .count(db)
+        .await?;
+    Ok(count)
+}
+
+// ── Estudiantes ───────────────────────────────────────────────────────
+
+pub async fn insert_student<C: ConnectionTrait>(
+    db: &C,
+    model: students::ActiveModel,
+) -> Result<students::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn list_students_with_person(
+    db: &DatabaseConnection,
+) -> Result<Vec<(students::Model, Option<people::Model>)>, AppError> {
+    Ok(students::Entity::find()
+        .filter(students::Column::DeletedAt.is_null())
+        .order_by(people::Column::LastNames, Order::Asc)
+        .find_also_related(people::Entity)
+        .all(db)
+        .await?)
+}
+
+pub async fn find_student_with_person_by_id(
+    db: &DatabaseConnection,
+    id: Uuid,
+) -> Result<Option<(students::Model, Option<people::Model>)>, AppError> {
+    Ok(students::Entity::find_by_id(id)
+        .filter(students::Column::DeletedAt.is_null())
+        .find_also_related(people::Entity)
+        .one(db)
+        .await?)
+}
+
+pub async fn find_student_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<students::Model>, AppError> {
+    Ok(students::Entity::find_by_id(id)
+        .filter(students::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn soft_delete_student<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = students::Entity::update_many()
+        .col_expr(students::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(students::Column::Id.eq(id))
+        .filter(students::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+pub async fn count_students_by_code<C: ConnectionTrait>(
+    db: &C,
+    code: &str,
+) -> Result<u64, AppError> {
+    let count = students::Entity::find()
+        .filter(students::Column::StudentCode.eq(code))
+        .filter(students::Column::DeletedAt.is_null())
+        .count(db)
+        .await?;
+    Ok(count)
+}
+
+// ── Representantes ────────────────────────────────────────────────────
+
+pub async fn insert_guardian<C: ConnectionTrait>(
+    db: &C,
+    model: guardians::ActiveModel,
+) -> Result<guardians::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn list_guardians_with_person(
+    db: &DatabaseConnection,
+) -> Result<Vec<(guardians::Model, Option<people::Model>)>, AppError> {
+    Ok(guardians::Entity::find()
+        .filter(guardians::Column::DeletedAt.is_null())
+        .order_by(people::Column::LastNames, Order::Asc)
+        .find_also_related(people::Entity)
+        .all(db)
+        .await?)
+}
+
+pub async fn find_guardian_with_person_by_id(
+    db: &DatabaseConnection,
+    id: Uuid,
+) -> Result<Option<(guardians::Model, Option<people::Model>)>, AppError> {
+    Ok(guardians::Entity::find_by_id(id)
+        .filter(guardians::Column::DeletedAt.is_null())
+        .find_also_related(people::Entity)
+        .one(db)
+        .await?)
+}
+
+pub async fn find_guardian_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<guardians::Model>, AppError> {
+    Ok(guardians::Entity::find_by_id(id)
+        .filter(guardians::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn soft_delete_guardian<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = guardians::Entity::update_many()
+        .col_expr(guardians::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(guardians::Column::Id.eq(id))
+        .filter(guardians::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+// ── Relación estudiante-representante ─────────────────────────────────
+
+pub async fn link_guardian<C: ConnectionTrait>(
+    db: &C,
+    model: student_guardians::ActiveModel,
+) -> Result<student_guardians::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn list_guardians_for_student(
+    db: &DatabaseConnection,
+    student_id: Uuid,
+) -> Result<Vec<student_guardians::Model>, AppError> {
+    Ok(student_guardians::Entity::find()
+        .filter(student_guardians::Column::StudentId.eq(student_id))
+        .all(db)
+        .await?)
+}
+
+pub async fn unlink_guardian<C: ConnectionTrait>(
+    db: &C,
+    student_id: Uuid,
+    guardian_id: Uuid,
+) -> Result<bool, AppError> {
+    let result = student_guardians::Entity::delete_many()
+        .filter(student_guardians::Column::StudentId.eq(student_id))
+        .filter(student_guardians::Column::GuardianId.eq(guardian_id))
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+pub async fn count_primary_guardians_for_student<C: ConnectionTrait>(
+    db: &C,
+    student_id: Uuid,
+) -> Result<u64, AppError> {
+    let count = student_guardians::Entity::find()
+        .filter(student_guardians::Column::StudentId.eq(student_id))
+        .filter(student_guardians::Column::IsPrimary.eq(true))
+        .count(db)
+        .await?;
+    Ok(count)
+}
