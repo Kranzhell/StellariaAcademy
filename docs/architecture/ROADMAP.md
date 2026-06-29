@@ -1,0 +1,360 @@
+# Roadmap de Stellaria Academy
+
+| Campo | Valor |
+|---|---|
+| Estado | Vigente |
+| Fecha | 2026-06-29 |
+| Última revisión manual | 2026-06-29 |
+| Audiencia | Desarrolladores y asistentes de IA |
+
+## Alcance
+
+Este documento fija el orden de trabajo para cerrar los pendientes abiertos en
+[`CONTEXT.md`](../../CONTEXT.md), [`MAP.md`](MAP.md),
+[`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md), [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md)
+y [`docs/security/hardening.md`](../security/hardening.md). El orden refleja
+dependencias técnicas del dominio, no estimaciones de calendario.
+
+## Principios
+
+- Backend antes que frontend: la API se valida primero, el frontend la consume
+  cuando los contratos están estables.
+- PostgreSQL es la autoridad final de invariantes; los servicios validan antes
+  para producir mensajes útiles, pero traducen el conflicto devuelto por la
+  base.
+- Cada fase cierra con criterios de salida verificables.
+- Los módulos nuevos del backend se construyen en ciclos verticales TDD
+  (test → implementación → repetir) con testcontainers y PostgreSQL real,
+  según [ADR-0004](../decisions/0004-backend-test-strategy.md).
+- El token de sesión del frontend vive solo en memoria. TLS se termina en un
+  reverse proxy obligatorio.
+- Sin multi-tenancy, sin alta disponibilidad y sin soporte offline en esta
+  etapa.
+
+## Estado al inicio del roadmap
+
+| Área | Estado | Notas |
+|---|---|---|
+| Backend — `identity` | Implementado con tests | Bootstrap, login, JWT HS256, Argon2, `BOOTSTRAP_TOKEN` opcional. |
+| Backend — `academic_calendar` | Implementado con tests | Años escolares, lapsos, niveles académicos. |
+| Backend — `directory` | Implementado con tests | Personas, empleados, estudiantes, representantes y sus relaciones. |
+| Backend — `enrollments` | Stub con esquema | Tablas en la migración; `controllers.rs` con `// TODO`. |
+| Backend — `scheduling` | Stub con esquema | Tablas y restricciones GiST en la migración; `controllers.rs` con `// TODO`. |
+| Backend — `grading` | Stub con esquema | Tablas en la migración; `controllers.rs` con `// TODO`. |
+| Frontend | Scaffolding | Angular 22 standalone, sin cliente HTTP, sin rutas funcionales, sin guards ni interceptores. |
+| Migraciones | 2 archivos | `m20260531_220000_create_schema` + `m20260628_100000_add_integrity_and_index_constraints`. |
+| ADRs | 4 aceptados | Estructura documental, versionado de API, RBAC mínimo, estrategia de tests. |
+| Documentación | Buena base | `CONTEXT.md`, `MAP.md`, `TECHNICAL_DESIGN.md`, `DATABASE.md`, `hardening.md`, `API.md`, `TESTING.md`. |
+| Infra / operación | Incipiente | `docker-compose.yml` solo para Postgres de desarrollo. Sin CI, sin rate limiting, sin reverse proxy, sin runbooks, sin métricas. |
+
+## Fases
+
+### Fase 0 — Higiene documental, CI base y preparación
+
+**Objetivo:** cimientos de calidad y tooling antes de seguir construyendo, y
+alinear la documentación con el estado real del código.
+
+**Track Documentación**
+- Corregir la inconsistencia de `AGENTS.md` sobre las pruebas del backend
+  (los tests de `identity`, `academic_calendar` y `directory` ya existen).
+- Crear `docs/proposals/0001-student-guardian-account-model.md` con
+  alternativas (cuenta propia, sin cuenta, magic link, etc.) y trade-offs.
+- Crear `docs/debt/0001-rust-test-coverage-and-ci.md` mientras no haya
+  cobertura medida ni CI obligatorio.
+- Enlazar este roadmap desde `TECHNICAL_DESIGN.md` y desde `AGENTS.md`.
+
+**Track Tooling / CI**
+- Workflow de GitHub Actions para backend: `cargo fmt --check`,
+  `cargo clippy --all-targets --all-features --locked -- -D warnings`,
+  `cargo test` con servicio Postgres disponible.
+- Workflow para frontend: `pnpm install --frozen-lockfile`, `pnpm test`,
+  `pnpm build`.
+- Activar Dependabot para Rust y pnpm, y secret scanning.
+- Política de CI fallando con `-D warnings` en clippy.
+
+**Criterios de salida**
+- `AGENTS.md` sincronizado con el estado real del código.
+- Propuesta de cuentas de estudiantes y representantes lista para revisión.
+- CI verde en `main` ejecutando formato, clippy, tests y build.
+
+---
+
+### Fase 1 — Módulo `enrollments`
+
+**Objetivo:** implementar el siguiente dominio de la secuencia técnica.
+Cubre cursos, secciones, materias, asignaciones docentes y matrículas.
+
+**Track Backend (TDD vertical)**
+1. `subjects` (catálogo global): CRUD con unicidad activa por código y
+   nombre; permisos `SubjectManage`, `SubjectRead`.
+2. `courses` (curso o sección para un año y nivel): unicidad de sección por
+   año y nivel, capacidad positiva, coherencia con `school_years`; permisos
+   `CourseManage`, `CourseRead`.
+3. `course_subjects` (materia impartida en un curso): una activa por par
+   curso/materia; permisos derivados.
+4. `teacher_assignments` (docente a materia de curso): carga 0–100 %, un
+   principal activo por materia; permisos `TeacherAssignmentManage`,
+   `TeacherAssignmentRead`.
+5. `enrollments` (matrícula anual de estudiante en curso): una vigente por
+   estudiante y año, retiro con fecha, FK compuesta curso/año; permisos
+   `EnrollmentManage`, `EnrollmentRead`.
+
+**Track Calidad**
+- Pruebas de integración con testcontainers para cada entidad.
+- Traducción de violaciones únicas y de FK compuestas a
+  `AppError::Conflict` con códigos estables nuevos.
+- Criterios de aceptación numerados en [`docs/reference/TESTING.md`](../reference/TESTING.md).
+- Sin N+1: eager loading con `find_also_related` o `find_with_related`.
+- Proyección explícita y paginación por cursor en listados grandes.
+
+**Track Documentación**
+- Actualizar `MAP.md` con el nuevo módulo.
+- Actualizar `DATABASE.md` si cambian invariantes documentadas.
+- Extender `API.md` con los nuevos endpoints.
+
+**Criterios de salida**
+- Criterios de aceptación numerados cumplidos.
+- Tests de integración verdes y clippy sin warnings.
+- Permisos añadidos a `core/authz.rs` con cobertura.
+- `MAP.md`, `DATABASE.md` y `API.md` actualizados en el mismo cambio.
+
+---
+
+### Fase 2 — Módulo `scheduling` (paralelo a Fase 3)
+
+**Objetivo:** aulas y bloques horarios sin solapes bajo concurrencia.
+
+**Track Backend**
+1. `classrooms` (código único, capacidad positiva opcional); permisos
+   `ClassroomManage`, `ClassroomRead`.
+2. `schedule_slots` con FK compuesta curso/materia/docente/lapso, día y
+   minutos válidos, e `int4range` generado.
+3. Tres restricciones `EXCLUDE USING gist` para evitar solapes de curso,
+   docente y aula.
+4. Los servicios validan antes; PostgreSQL traduce el solapamiento final a
+   `AppError::Conflict` con códigos estables
+   (`schedule_course_overlap`, `schedule_teacher_overlap`,
+   `schedule_classroom_overlap`).
+5. Pruebas de regresión de concurrencia: dos inserciones simultáneas, una
+   debe fallar con código estable.
+
+**Track Documentación**
+- Extender `MAP.md`, `DATABASE.md`, `API.md`.
+- Añadir criterios de aceptación numerados en `TESTING.md`.
+
+**Criterios de salida**
+- Solapamientos detectados por PostgreSQL y traducidos a errores HTTP con
+  códigos estables.
+- Tests de regresión de concurrencia verdes.
+
+---
+
+### Fase 3 — Módulo `grading` (paralelo a Fase 2)
+
+**Objetivo:** evaluaciones y notas con corrección append-only y auditoría
+transaccional.
+
+**Track Backend**
+1. `evaluations` (consistencia con asignación docente, número único por
+   materia/lapso, peso 0–100); permisos `EvaluationManage`, `EvaluationRead`.
+2. `student_evaluation_grades` (una nota vigente por matrícula/evaluación,
+   append-only, corrección con `supersedes_grade_id`); permisos `GradeManage`,
+   `GradeRead`.
+3. `term_subject_results` (un resultado por matrícula/materia/lapso).
+4. Decidir antes de empezar el destino de la auditoría: extender
+   `academic_audit_logs` o crear una tabla nueva, y justificarlo en
+   `docs/proposals/`.
+5. Resolver si la suma de pesos por materia/lapso es restricción declarativa
+   o validación de servicio; si requiere ADR, documentar en
+   `docs/decisions/`.
+6. Pruebas de regresión para append-only y para la regla "una sola nota
+   vigente".
+
+**Track Documentación**
+- Extender `MAP.md`, `DATABASE.md`, `API.md`.
+- Añadir criterios de aceptación numerados en `TESTING.md`.
+
+**Criterios de salida**
+- Las notas se crean, se anulan y se reemplazan sin pérdida de trazabilidad.
+- La auditoría se emite en la misma transacción que la mutación.
+- Tests de invariantes verdes.
+
+---
+
+### Fase 4 — Frontend funcional
+
+**Objetivo:** llevar el frontend de scaffolding a una aplicación Angular que
+consuma la API completa y cubra los seis dominios.
+
+**Track Core Angular**
+- Cliente HTTP con `provideHttpClient` y base URL configurable por entorno.
+- `AuthInterceptor` que añade el Bearer en memoria (no en `localStorage`).
+- `SessionService` con token en memoria (signals o `BehaviorSubject`).
+- `AuthGuard` y `RoleGuard`, con la advertencia explícita de que no son
+  frontera de seguridad.
+- Manejo centralizado de errores (`AppError` → notificaciones/toasts).
+- `proxy.conf.json` para desarrollo contra `http://localhost:3000`.
+
+**Track Features (lazy loading)**
+- `features/identity`: login.
+- `features/academic-calendar`: años, lapsos, niveles.
+- `features/directory`: personas, empleados, estudiantes, representantes.
+- `features/enrollments`: cursos, asignaciones, matrículas.
+- `features/scheduling`: aulas, horarios.
+- `features/grading`: evaluaciones, notas, corrección.
+
+**Track UI**
+- Decidir e instalar Angular Material/CDK, ya marcado como objetivo en
+  `TECHNICAL_DESIGN.md`.
+- Componentes `shared`: layout shell, tablas con paginación por cursor,
+  formularios reactivos base, selectores.
+- Decisión de topología de producción (Axum sirve `dist/` o servidor
+  dedicado); documentar como propuesta en `docs/proposals/`.
+
+**Track Calidad**
+- Pruebas Vitest: cliente HTTP mockeado, guards, servicios de sesión, al
+  menos un componente crítico por feature.
+- Lint con ESLint o Prettier en CI (Prettier ya está declarado en
+  `package.json`).
+
+**Track Documentación**
+- Actualizar `MAP.md` con la nueva estructura de carpetas.
+- Documentar el contrato de errores en una guía rápida para el frontend.
+
+**Criterios de salida**
+- Login funcional y sesión persistida solo en memoria.
+- Las seis features consumen la API y muestran listados y formularios de
+  creación.
+- Tests Vitest verdes y build de producción limpio.
+
+---
+
+### Fase 5 — Hardening de seguridad y operacional
+
+**Objetivo:** cerrar pendientes abiertos en `hardening.md` y `DATABASE.md`
+antes del primer release.
+
+**Track Seguridad**
+- Rate limiting en reverse proxy: 5 intentos cada 15 minutos en login,
+  3 cada hora en bootstrap; defensa adicional contra abuso distribuido.
+- Reverse proxy obligatorio con TLS, HSTS, timeouts y límites de payload.
+- Decidir el destino de la auditoría de seguridad (ADR + propuesta).
+- Aislar `AppError::Internal` para que el mensaje público sea constante
+  (sin filtrar detalles) y añadir un identificador de correlación.
+- Política de rate limiting configurable por el operador.
+- Política futura de refresh y revocación (evaluación, no implementación
+  en esta etapa).
+
+**Track Operación**
+- Definir RPO, RTO, retención y procedimiento de backup y restauración en
+  `docs/runbooks/backup-restore.md`.
+- Pruebas periódicas de restauración, al menos una vez por release.
+- Política de archivo y rotación para tablas append-only
+  (`student_evaluation_grades`, `academic_audit_logs`).
+- Política formal de migraciones destructivas después del primer release,
+  con enforcement en CI o runbook.
+- Procedimiento fijado y automatizado para regenerar entidades SeaORM.
+- Métricas (Prometheus o equivalente), correlación de solicitudes y
+  health checks enriquecidos.
+- Alertas operativas.
+
+**Track Dependencias y código**
+- Auditoría de dependencias Rust (`cargo audit`) y pnpm en CI.
+- Versiones fijadas de las acciones de GitHub.
+- Secret scanning, Dependabot y análisis estático.
+
+**Criterios de salida**
+- Reverse proxy en frente de Axum con TLS, HSTS y rate limiting.
+- `AppError::Internal` sin filtrar detalles al cliente.
+- Runbook de backup/restore probado al menos una vez.
+- CI con auditoría de dependencias y secret scanning.
+
+---
+
+### Fase 6 — Release y operación
+
+**Objetivo:** empaquetar y desplegar la primera versión.
+
+**Track Empaquetado**
+- Dockerfiles multi-stage para backend y frontend (no-root, `HEALTHCHECK`).
+- `docker-compose.yml` de producción: Postgres + backend + reverse proxy +
+  frontend estático.
+- `DEPLOYMENT.md` con topología, requisitos, procedimiento de upgrade y
+  smoke tests.
+- Política de compatibilidad al migrar `/auth/*` a `/api/v1/auth/*`
+  (decisión abierta a cerrar aquí).
+- Etiquetado de versiones y notas del primer release.
+
+**Criterios de salida**
+- Build reproducible y deploy documentado.
+- Smoke tests de los seis módulos en verde.
+- Release etiquetado y notas publicadas.
+
+---
+
+## Dependencias entre fases
+
+```
+Fase 0
+  └── Fase 1 (enrollments)
+        ├── Fase 2 (scheduling)  ── paralelo ──  Fase 3 (grading)
+        └── Fase 4 (frontend) puede arrancar tras Fase 1 si se desea
+            exposición temprana del frontend para módulos estables.
+              └── Fase 5 (hardening)
+                    └── Fase 6 (release)
+```
+
+Fase 2 y Fase 3 son paralelas entre sí, pero ambas requieren que Fase 1 haya
+definido cursos, asignaciones docentes y matrículas. Fase 4 puede solaparse
+con Fase 2 y Fase 3 para los módulos ya operativos. Fase 5 se apoya en los
+módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
+
+## Decisiones pendientes a resolver durante el roadmap
+
+| Decisión | Fase | Documento de soporte |
+|---|---|---|
+| Modelo de cuenta para estudiantes y representantes | Fase 0 | `docs/proposals/0001-student-guardian-account-model.md` |
+| Destino de la auditoría de seguridad | Fase 5 | `docs/proposals/` + posible ADR |
+| Topología de producción del frontend | Fase 4 | `docs/proposals/` |
+| Rate limiting y timeouts | Fase 5 | `docs/proposals/` + endurecimiento |
+| RPO, RTO y retención | Fase 5 | `docs/runbooks/backup-restore.md` |
+| Política futura de refresh y revocación | Fase 6 o posterior | `docs/proposals/` |
+| Enforcement de migraciones destructivas tras release | Fase 5 | `docs/proposals/` + CI |
+| Procedimiento de regeneración de entidades | Fase 5 | Automatización con skill `sea-orm-cli` |
+
+## Riesgos del roadmap
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| El contrato HTTP cambia después de que el frontend se haya construido | Medio | Frontend arranca tras Fase 1, sobre módulos ya estables; cambios incompatibles se introducen en una nueva versión de API. |
+| Sobrecarga de trabajo en Fases 1–3 sin CI | Medio | La Fase 0 establece CI obligatorio y TDD vertical. |
+| Deuda de tests si se pospone la cobertura | Medio | `TESTING.md` exige criterios de aceptación numerados por módulo nuevo. |
+| Rate limiting insuficiente si se delega solo al proxy | Medio | Defensa adicional desde el backend cuando esté disponible. |
+| Decisión de cuentas de estudiantes y representantes se retrasa | Medio | Resolver en Fase 0 como propuesta; matrículas pueden operarse por directivos mientras tanto. |
+
+## Mantenimiento
+
+- Actualizar este roadmap en el mismo cambio que cierre una fase, cambie el
+  orden o añada un pendiente relevante.
+- Mantenerlo sincronizado con `CONTEXT.md` (estado actual), `MAP.md`
+  (módulos), `DATABASE.md` (esquema) y `hardening.md` (seguridad).
+- No asignar responsable nominal: quien cambie el alcance actualiza este
+  documento y su fecha de última revisión manual.
+
+## Suposiciones
+
+- Una sola persona o un equipo pequeño mantiene el proyecto.
+- No se introduce multi-tenancy ni alta disponibilidad en esta etapa.
+- El orden refleja dependencias técnicas, no presión de calendario.
+- Las fases se cierran por completo antes de empezar la siguiente, salvo
+  los paralelismos explícitos entre Fase 2 y Fase 3, y entre Fase 4 y
+  Fases 2–3.
+
+## Decisiones confirmadas
+
+- El roadmap se publica como `docs/architecture/ROADMAP.md` y se mantiene
+  junto al `MAP.md` y al `TECHNICAL_DESIGN.md`.
+- Refleja el orden de dependencias técnicas, no estimaciones de tiempo.
+- Su estado pasa a histórico cuando se cierre cada fase, sin reescribir
+  el archivo: se actualiza la sección correspondiente y la fecha de
+  última revisión.
