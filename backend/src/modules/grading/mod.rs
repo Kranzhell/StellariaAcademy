@@ -25,4 +25,15 @@ pub fn router() -> Router<AppState> {
             "/evaluations/{id}",
             axum::routing::delete(controllers::delete_evaluation),
         )
+        .route("/grades", post(controllers::create_grade))
+        .route("/grades", get(controllers::list_grades))
+        .route("/grades/{id}", get(controllers::get_grade))
+        .route(
+            "/grades/{id}",
+            axum::routing::patch(controllers::supersede_grade),
+        )
+        .route(
+            "/grades/{id}",
+            axum::routing::delete(controllers::void_grade),
+        )
 }

@@ -3,12 +3,18 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
+use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::core::authz::{EvaluationManage, EvaluationRead, RequirePermission};
+use crate::core::authz::{
+    EvaluationManage, EvaluationRead, GradeManage, GradeRead, RequirePermission,
+};
 use crate::core::errors::AppError;
 use crate::core::state::AppState;
-use crate::modules::grading::dto::{CreateEvaluationRequest, EvaluationResponse};
+use crate::modules::grading::dto::{
+    CreateEvaluationRequest, CreateGradeRequest, EvaluationResponse, GradeResponse,
+    ListGradesQuery, SupersedeGradeRequest,
+};
 use crate::modules::grading::services;
 
 // ── Evaluations ────────────────────────────────────────────────────────
@@ -48,5 +54,59 @@ pub async fn delete_evaluation(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
     services::delete_evaluation(&state, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Student evaluation grades ──────────────────────────────────────────
+
+pub async fn create_grade(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<CreateGradeRequest>,
+) -> Result<(StatusCode, Json<GradeResponse>), AppError> {
+    let response = services::create_grade(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_grades(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeRead>,
+    axum::extract::Query(query): axum::extract::Query<ListGradesQuery>,
+) -> Result<Json<crate::core::pagination::Page<GradeResponse>>, AppError> {
+    let response = services::list_grades(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_grade(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<GradeResponse>, AppError> {
+    let response = services::get_grade(&state, id).await?;
+    Ok(Json(response))
+}
+
+pub async fn supersede_grade(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<SupersedeGradeRequest>,
+) -> Result<Json<GradeResponse>, AppError> {
+    let response = services::supersede_grade(&state, id, req).await?;
+    Ok(Json(response))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VoidGradeBody {
+    pub reason: String,
+}
+
+pub async fn void_grade(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeManage>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<VoidGradeBody>,
+) -> Result<StatusCode, AppError> {
+    services::void_grade_endpoint(&state, id, &body.reason).await?;
     Ok(StatusCode::NO_CONTENT)
 }

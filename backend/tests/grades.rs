@@ -1,0 +1,553 @@
+mod common;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use common::{ConfigOverrides, spawn_app};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+fn extract_error_code(body_bytes: &[u8]) -> String {
+    let json: Value = serde_json::from_slice(body_bytes).unwrap();
+    json["error"].as_str().unwrap().to_string()
+}
+
+fn auth_header(token: &str) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {token}"))
+}
+
+async fn request_json(
+    app: &common::TestApp,
+    method: Method,
+    uri: &str,
+    token: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let (hk, hv) = auth_header(token);
+    let builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .header(hk, hv);
+    let body = match body {
+        Some(b) => Body::from(b.to_string()),
+        None => Body::empty(),
+    };
+    let resp = app
+        .router
+        .clone()
+        .oneshot(builder.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, json)
+}
+
+#[allow(dead_code)]
+struct Fixture {
+    token: String,
+    enrollment_id: Uuid,
+    course_subject_id: Uuid,
+    evaluation_id: Uuid,
+}
+
+async fn bootstrap(app: &common::TestApp) -> String {
+    common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await
+}
+
+async fn make_fixture(app: &common::TestApp) -> Fixture {
+    let token = bootstrap(app).await;
+
+    // school_year + term
+    let (_, sy) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/school-years",
+        &token,
+        Some(json!({
+            "code": format!("SY-{}", Uuid::new_v4()),
+            "name": "Año",
+            "start_date": "2026-09-15",
+            "end_date": "2027-07-15"
+        })),
+    )
+    .await;
+    let sy_id: Uuid = sy["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, term) = request_json(
+        app,
+        Method::POST,
+        &format!("/api/v1/school-years/{sy_id}/terms"),
+        &token,
+        Some(json!({
+            "term_number": 1,
+            "name": "Lapso",
+            "start_date": "2026-09-15",
+            "end_date": "2026-12-15"
+        })),
+    )
+    .await;
+    let term_id: Uuid = term["id"].as_str().unwrap().parse().unwrap();
+
+    // academic_level + course
+    let (_, al) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/academic-levels",
+        &token,
+        Some(json!({
+            "level_number": 1,
+            "name": format!("Nivel {}", Uuid::new_v4()),
+            "stage": "primary",
+            "default_grading_scale": "quantitative_0_20"
+        })),
+    )
+    .await;
+    let al_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+    let (_, course) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().unwrap().parse().unwrap();
+
+    // subject + course_subject
+    let (_, subject) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/subjects",
+        &token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().unwrap().parse().unwrap();
+    let (_, cs) = request_json(
+        app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let course_subject_id: Uuid = cs["id"].as_str().unwrap().parse().unwrap();
+
+    // student
+    let (_, student) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/students",
+        &token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "T"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().unwrap().parse().unwrap();
+
+    // enrollment
+    let (_, enr) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().unwrap().parse().unwrap();
+
+    // evaluation
+    let (_, ev) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/evaluations",
+        &token,
+        Some(json!({
+            "course_subject_id": course_subject_id,
+            "term_id": term_id,
+            "evaluation_number": 1,
+            "title": "Examen 1",
+            "weight_percentage": 30.0
+        })),
+    )
+    .await;
+    let evaluation_id: Uuid = ev["id"].as_str().unwrap().parse().unwrap();
+
+    Fixture {
+        token,
+        enrollment_id,
+        course_subject_id,
+        evaluation_id,
+    }
+}
+
+fn grade_body(f: &Fixture, quantitative: Option<f64>, qualitative: Option<&str>) -> Value {
+    json!({
+        "enrollment_id": f.enrollment_id,
+        "course_subject_id": f.course_subject_id,
+        "evaluation_id": f.evaluation_id,
+        "quantitative_grade": quantitative,
+        "qualitative_grade": qualitative
+    })
+}
+
+// AC-1: POST con quantitative_grade válido → 201.
+#[tokio::test]
+async fn create_grade_should_return_201_when_quantitative() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.5), None)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(json["quantitative_grade"], "15.50");
+    assert!(json["supersedes_grade_id"].is_null());
+}
+
+// AC-2: POST con qualitative_grade válido → 201.
+#[tokio::test]
+async fn create_grade_should_return_201_when_qualitative() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, None, Some("A"))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(json["qualitative_grade"], "A");
+}
+
+// AC-3: POST sin ninguno → 400.
+#[tokio::test]
+async fn create_grade_should_return_400_when_no_grade_provided() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, None, None)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-4: POST con ambos → 400.
+#[tokio::test]
+async fn create_grade_should_return_400_when_both_grades_provided() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), Some("A"))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-5: POST duplicado activo (mismo enrollment + evaluation) → 409 grade_already_exists.
+#[tokio::test]
+async fn create_grade_should_return_409_when_active_grade_already_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let (status, json) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(18.0), None)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        "grade_already_exists"
+    );
+}
+
+// AC-6: PATCH (supersede) → 200 con la nueva fila apuntando a la anterior.
+#[tokio::test]
+async fn supersede_grade_should_create_new_grade_with_supersedes_id() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, original) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    let original_id: Uuid = original["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, new) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/grades/{original_id}"),
+        &f.token,
+        Some(json!({
+            "quantitative_grade": 18.0,
+            "reason": "Re-calificación por revisión"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(new["quantitative_grade"], "18.00");
+    assert_eq!(new["supersedes_grade_id"], original_id.to_string());
+    assert!(new["voided_at"].is_null());
+
+    // La nota original ahora está anulada
+    let (status, original_after) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/grades/{original_id}"),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(original_after["voided_at"].is_string());
+    assert_eq!(
+        original_after["void_reason"],
+        "Re-calificación por revisión"
+    );
+}
+
+// AC-7: PATCH sin reason → 400.
+#[tokio::test]
+async fn supersede_grade_should_return_400_when_no_reason() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        Some(json!({"quantitative_grade": 18.0, "reason": "  "})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-8: PATCH sobre nota ya anulada → 409 grade_already_voided.
+#[tokio::test]
+async fn supersede_grade_should_return_409_when_already_voided() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    // Supersede una vez
+    let _ = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        Some(json!({"quantitative_grade": 18.0, "reason": "r"})),
+    )
+    .await;
+
+    // Supersede la original (que ahora está anulada)
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        Some(json!({"quantitative_grade": 19.0, "reason": "r2"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        "grade_already_voided"
+    );
+}
+
+// AC-9: GET con filtros funciona.
+#[tokio::test]
+async fn list_grades_should_filter_by_evaluation() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/grades?evaluation_id={}", f.evaluation_id),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let items = json["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["evaluation_id"], f.evaluation_id.to_string());
+}
+
+// AC-10: DELETE (void) → 204; anula la nota.
+#[tokio::test]
+async fn delete_grade_should_void_it() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, _) = request_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        Some(json!({"reason": "Error de transcripción"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["void_reason"], "Error de transcripción");
+}
+
+// AC-11: GET /grades/{id} → 200 con evaluación anidada.
+#[tokio::test]
+async fn get_grade_should_return_200_with_evaluation() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &f.token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/grades/{id}"),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(json["evaluation"].is_object());
+    assert_eq!(json["evaluation"]["id"], f.evaluation_id.to_string());
+}
+
+// AC-12: Teacher puede GET (200) pero no POST (403).
+#[tokio::test]
+async fn teacher_can_read_but_not_create_grades() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+    let teacher_token =
+        common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
+
+    let (status, _) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &teacher_token,
+        Some(grade_body(&f, Some(15.0), None)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}

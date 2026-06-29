@@ -8,7 +8,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
-use crate::entities::{academic_audit_logs, evaluations};
+use crate::entities::{academic_audit_logs, enrollments, evaluations, student_evaluation_grades};
 
 // ── Evaluations ────────────────────────────────────────────────────────
 
@@ -218,4 +218,137 @@ pub async fn insert_audit_log<C: ConnectionTrait>(
     };
     model.insert(db).await?;
     Ok(())
+}
+
+// ── Student evaluation grades ──────────────────────────────────────────
+
+pub async fn insert_grade<C: ConnectionTrait>(
+    db: &C,
+    model: student_evaluation_grades::ActiveModel,
+) -> Result<student_evaluation_grades::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_grade_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<student_evaluation_grades::Model>, AppError> {
+    Ok(student_evaluation_grades::Entity::find_by_id(id)
+        .one(db)
+        .await?)
+}
+
+pub async fn find_active_grade_for_pair<C: ConnectionTrait>(
+    db: &C,
+    enrollment_id: Uuid,
+    evaluation_id: Uuid,
+) -> Result<Option<student_evaluation_grades::Model>, AppError> {
+    Ok(student_evaluation_grades::Entity::find()
+        .filter(student_evaluation_grades::Column::EnrollmentId.eq(enrollment_id))
+        .filter(student_evaluation_grades::Column::EvaluationId.eq(evaluation_id))
+        .filter(student_evaluation_grades::Column::VoidedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_enrollment_active<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<enrollments::Model>, AppError> {
+    Ok(enrollments::Entity::find_by_id(id)
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_employee_active<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<crate::entities::employees::Model>, AppError> {
+    Ok(crate::entities::employees::Entity::find_by_id(id)
+        .filter(crate::entities::employees::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_grades_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+    enrollment_id: Option<Uuid>,
+    evaluation_id: Option<Uuid>,
+    course_subject_id: Option<Uuid>,
+) -> Result<Vec<student_evaluation_grades::Model>, AppError> {
+    let mut condition = student_evaluation_grades::Column::VoidedAt
+        .is_null()
+        .into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(student_evaluation_grades.graded_at, student_evaluation_grades.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+    if let Some(e) = enrollment_id {
+        condition = condition.add(student_evaluation_grades::Column::EnrollmentId.eq(e));
+    }
+    if let Some(ev) = evaluation_id {
+        condition = condition.add(student_evaluation_grades::Column::EvaluationId.eq(ev));
+    }
+    if let Some(cs) = course_subject_id {
+        condition = condition.add(student_evaluation_grades::Column::CourseSubjectId.eq(cs));
+    }
+
+    let rows = student_evaluation_grades::Entity::find()
+        .filter(condition)
+        .order_by_desc(student_evaluation_grades::Column::GradedAt)
+        .order_by_desc(student_evaluation_grades::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn list_evaluations_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<evaluations::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(evaluations::Entity::find()
+        .filter(evaluations::Column::Id.is_in(ids))
+        .filter(evaluations::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn void_grade<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    voided_by_employee_id: Option<Uuid>,
+    void_reason: &str,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = student_evaluation_grades::Entity::update_many()
+        .col_expr(
+            student_evaluation_grades::Column::VoidedAt,
+            Expr::value(Some(now)),
+        )
+        .col_expr(
+            student_evaluation_grades::Column::VoidedByEmployeeId,
+            Expr::value(voided_by_employee_id),
+        )
+        .col_expr(
+            student_evaluation_grades::Column::VoidReason,
+            Expr::value(Some(void_reason.to_string())),
+        )
+        .filter(student_evaluation_grades::Column::Id.eq(id))
+        .filter(student_evaluation_grades::Column::VoidedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
 }

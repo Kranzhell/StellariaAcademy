@@ -1,5 +1,6 @@
 use chrono::Utc;
 use sea_orm::Set;
+use sea_orm::TransactionTrait;
 use sea_orm::prelude::Decimal;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -8,8 +9,8 @@ use uuid::Uuid;
 use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::state::AppState;
-use crate::entities::sea_orm_active_enums::EvaluationStatus;
-use crate::entities::{academic_terms, course_subjects, evaluations};
+use crate::entities::sea_orm_active_enums::{EvaluationStatus, QualitativeGradeType};
+use crate::entities::{academic_terms, course_subjects, evaluations, student_evaluation_grades};
 use crate::modules::grading::dto::*;
 use crate::modules::grading::repositories;
 
@@ -298,5 +299,427 @@ fn evaluation_status_to_str(s: EvaluationStatus) -> String {
         EvaluationStatus::Published => "published".to_string(),
         EvaluationStatus::Closed => "closed".to_string(),
         EvaluationStatus::Cancelled => "cancelled".to_string(),
+    }
+}
+
+// ── Student evaluation grades ──────────────────────────────────────────
+
+pub async fn create_grade(
+    state: &AppState,
+    req: CreateGradeRequest,
+) -> Result<GradeResponse, AppError> {
+    let quantitative = parse_grade_value(req.quantitative_grade, "quantitative_grade")?;
+    let qualitative = match req.qualitative_grade.as_deref() {
+        Some(s) => Some(parse_qualitative_grade(s)?),
+        None => None,
+    };
+    if quantitative.is_none() && qualitative.is_none() {
+        return Err(AppError::Validation(
+            "either quantitative_grade or qualitative_grade is required".into(),
+        ));
+    }
+    if quantitative.is_some() && qualitative.is_some() {
+        return Err(AppError::Validation(
+            "only one of quantitative_grade or qualitative_grade is allowed".into(),
+        ));
+    }
+
+    if repositories::find_enrollment_active(&state.db, req.enrollment_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "enrollment_id not found or deleted".into(),
+        ));
+    }
+    let evaluation = repositories::find_evaluation_by_id(&state.db, req.evaluation_id)
+        .await?
+        .ok_or_else(|| AppError::Validation("evaluation_id not found".into()))?;
+    if evaluation.course_subject_id != req.course_subject_id {
+        return Err(AppError::Validation(
+            "course_subject_id does not match the evaluation's course_subject".into(),
+        ));
+    }
+
+    if let Some(emp_id) = req.graded_by_employee_id
+        && repositories::find_employee_active(&state.db, emp_id)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::Validation(
+            "graded_by_employee_id is not an active employee".into(),
+        ));
+    }
+
+    if repositories::find_active_grade_for_pair(&state.db, req.enrollment_id, req.evaluation_id)
+        .await?
+        .is_some()
+    {
+        return Err(AppError::Conflict {
+            code: "grade_already_exists",
+            message: "An active grade already exists for this enrollment and evaluation; use PATCH to supersede."
+                .into(),
+        });
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let model = student_evaluation_grades::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        enrollment_id: Set(req.enrollment_id),
+        course_subject_id: Set(req.course_subject_id),
+        evaluation_id: Set(req.evaluation_id),
+        graded_by_employee_id: Set(req.graded_by_employee_id),
+        quantitative_grade: Set(quantitative),
+        qualitative_grade: Set(qualitative),
+        observation: Set(req.observation.clone()),
+        graded_at: Set(now),
+        voided_at: Set(None),
+        voided_by_employee_id: Set(None),
+        void_reason: Set(None),
+        supersedes_grade_id: Set(None),
+    };
+
+    let inserted = repositories::insert_grade(&state.db, model)
+        .await
+        .map_err(translate_grade_db_err)?;
+
+    // Auditoría: insertar en academic_audit_logs.
+    let after_value = serde_json::to_value(grade_to_audit_json(&inserted))
+        .map_err(|e| AppError::Internal(format!("audit json: {e}")))?;
+    let entry = AuditEntry {
+        actor_user_id: None,
+        actor_employee_id: req.graded_by_employee_id,
+        entity_table: "student_evaluation_grade",
+        entity_id: inserted.id,
+        action: "create",
+        before_data: None,
+        after_data: Some(after_value),
+        reason: None,
+    };
+    repositories::insert_audit_log(&state.db, &entry).await?;
+
+    let grade = repositories::find_grade_by_id(&state.db, inserted.id)
+        .await?
+        .ok_or_else(|| AppError::Internal("grade not found after insert".into()))?;
+    Ok(assemble_grade_response(&state.db, &grade, None).await)
+}
+
+pub async fn list_grades(
+    state: &AppState,
+    query: ListGradesQuery,
+) -> Result<Page<GradeResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let fetch_limit = (limit as u64).saturating_add(1);
+
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
+        None => None,
+    };
+
+    let rows = repositories::list_grades_paginated(
+        &state.db,
+        cursor,
+        fetch_limit,
+        query.enrollment_id,
+        query.evaluation_id,
+        query.course_subject_id,
+    )
+    .await?;
+
+    let eval_ids: Vec<Uuid> = rows.iter().map(|r| r.evaluation_id).collect();
+    let evals = repositories::list_evaluations_by_ids(&state.db, eval_ids).await?;
+    let eval_map: HashMap<Uuid, evaluations::Model> =
+        evals.into_iter().map(|m| (m.id, m)).collect();
+
+    let responses: Vec<GradeResponse> = rows
+        .iter()
+        .map(|r| {
+            let e = eval_map.get(&r.evaluation_id);
+            to_grade_response(r, e)
+        })
+        .collect();
+
+    Ok(build_page(responses, limit, |r| (r.graded_at.into(), r.id)))
+}
+
+pub async fn get_grade(state: &AppState, id: Uuid) -> Result<GradeResponse, AppError> {
+    let grade = repositories::find_grade_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(assemble_grade_response(&state.db, &grade, None).await)
+}
+
+/// PATCH de corrección: anula la nota vigente y crea una nueva fila
+/// con `supersedes_grade_id = old_id`. La operación es transaccional y
+/// emite un evento de auditoría `supersede`.
+pub async fn supersede_grade(
+    state: &AppState,
+    id: Uuid,
+    req: SupersedeGradeRequest,
+) -> Result<GradeResponse, AppError> {
+    if req.reason.trim().is_empty() {
+        return Err(AppError::Validation("reason is required".into()));
+    }
+    let quantitative = parse_grade_value(req.quantitative_grade, "quantitative_grade")?;
+    let qualitative = match req.qualitative_grade.as_deref() {
+        Some(s) => Some(parse_qualitative_grade(s)?),
+        None => None,
+    };
+    if quantitative.is_none() && qualitative.is_none() {
+        return Err(AppError::Validation(
+            "either quantitative_grade or qualitative_grade is required".into(),
+        ));
+    }
+    if quantitative.is_some() && qualitative.is_some() {
+        return Err(AppError::Validation(
+            "only one of quantitative_grade or qualitative_grade is allowed".into(),
+        ));
+    }
+    if quantitative.is_none() && qualitative.is_none() {
+        return Err(AppError::Validation(
+            "either quantitative_grade or qualitative_grade is required".into(),
+        ));
+    }
+
+    let current = repositories::find_grade_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if current.voided_at.is_some() {
+        return Err(AppError::Conflict {
+            code: "grade_already_voided",
+            message: "Cannot supersede a voided grade.".into(),
+        });
+    }
+
+    if let Some(emp_id) = req.graded_by_employee_id
+        && repositories::find_employee_active(&state.db, emp_id)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::Validation(
+            "graded_by_employee_id is not an active employee".into(),
+        ));
+    }
+
+    let txn = state.db.begin().await?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    // 1. Anular la nota vigente
+    let voided = repositories::void_grade(
+        &txn,
+        current.id,
+        req.graded_by_employee_id,
+        &req.reason,
+        now,
+    )
+    .await?;
+    if !voided {
+        return Err(AppError::Conflict {
+            code: "grade_concurrent_modification",
+            message: "Grade was modified concurrently.".into(),
+        });
+    }
+
+    // 2. Crear la nueva fila con supersedes_grade_id
+    let new_grade_id = Uuid::new_v4();
+    let new_model = student_evaluation_grades::ActiveModel {
+        id: Set(new_grade_id),
+        enrollment_id: Set(current.enrollment_id),
+        course_subject_id: Set(current.course_subject_id),
+        evaluation_id: Set(current.evaluation_id),
+        graded_by_employee_id: Set(req.graded_by_employee_id),
+        quantitative_grade: Set(quantitative),
+        qualitative_grade: Set(qualitative),
+        observation: Set(req.observation.clone()),
+        graded_at: Set(now),
+        voided_at: Set(None),
+        voided_by_employee_id: Set(None),
+        void_reason: Set(None),
+        supersedes_grade_id: Set(Some(current.id)),
+    };
+    let inserted = repositories::insert_grade(&txn, new_model)
+        .await
+        .map_err(translate_grade_db_err)?;
+
+    // 3. Auditoría: action = 'supersede' con before_data y after_data
+    let before_value = serde_json::to_value(grade_to_audit_json(&current))
+        .map_err(|e| AppError::Internal(format!("audit json: {e}")))?;
+    let after_value = serde_json::to_value(grade_to_audit_json(&inserted))
+        .map_err(|e| AppError::Internal(format!("audit json: {e}")))?;
+    let entry = AuditEntry {
+        actor_user_id: None,
+        actor_employee_id: req.graded_by_employee_id,
+        entity_table: "student_evaluation_grade",
+        entity_id: inserted.id,
+        action: "supersede",
+        before_data: Some(before_value),
+        after_data: Some(after_value),
+        reason: Some(&req.reason),
+    };
+    repositories::insert_audit_log(&txn, &entry).await?;
+
+    txn.commit().await?;
+
+    let new_grade = repositories::find_grade_by_id(&state.db, inserted.id)
+        .await?
+        .ok_or_else(|| AppError::Internal("grade not found after supersede".into()))?;
+    Ok(assemble_grade_response(&state.db, &new_grade, None).await)
+}
+
+/// DELETE: anula una nota activa. Emite `audit` con action = 'void'.
+pub async fn void_grade_endpoint(state: &AppState, id: Uuid, reason: &str) -> Result<(), AppError> {
+    if reason.trim().is_empty() {
+        return Err(AppError::Validation("reason is required".into()));
+    }
+    let current = repositories::find_grade_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if current.voided_at.is_some() {
+        return Err(AppError::Conflict {
+            code: "grade_already_voided",
+            message: "Grade is already voided.".into(),
+        });
+    }
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let txn = state.db.begin().await?;
+    let voided = repositories::void_grade(&txn, id, None, reason, now).await?;
+    if !voided {
+        return Err(AppError::Conflict {
+            code: "grade_concurrent_modification",
+            message: "Grade was modified concurrently.".into(),
+        });
+    }
+    let before_value = serde_json::to_value(grade_to_audit_json(&current))
+        .map_err(|e| AppError::Internal(format!("audit json: {e}")))?;
+    let entry = AuditEntry {
+        actor_user_id: None,
+        actor_employee_id: None,
+        entity_table: "student_evaluation_grade",
+        entity_id: id,
+        action: "void",
+        before_data: Some(before_value),
+        after_data: None,
+        reason: Some(reason),
+    };
+    repositories::insert_audit_log(&txn, &entry).await?;
+    txn.commit().await?;
+    Ok(())
+}
+
+async fn assemble_grade_response(
+    db: &sea_orm::DatabaseConnection,
+    grade: &student_evaluation_grades::Model,
+    eval: Option<&evaluations::Model>,
+) -> GradeResponse {
+    let eval = match eval {
+        Some(e) => Some(e.clone()),
+        None => repositories::find_evaluation_by_id(db, grade.evaluation_id)
+            .await
+            .ok()
+            .flatten(),
+    };
+    to_grade_response(grade, eval.as_ref())
+}
+
+fn to_grade_response(
+    m: &student_evaluation_grades::Model,
+    eval: Option<&evaluations::Model>,
+) -> GradeResponse {
+    GradeResponse {
+        id: m.id,
+        enrollment_id: m.enrollment_id,
+        course_subject_id: m.course_subject_id,
+        evaluation_id: m.evaluation_id,
+        graded_by_employee_id: m.graded_by_employee_id,
+        quantitative_grade: m.quantitative_grade.as_ref().map(|d| d.to_string()),
+        qualitative_grade: m.qualitative_grade.as_ref().map(qualitative_grade_to_str),
+        observation: m.observation.clone(),
+        graded_at: m.graded_at,
+        voided_at: m.voided_at,
+        voided_by_employee_id: m.voided_by_employee_id,
+        void_reason: m.void_reason.clone(),
+        supersedes_grade_id: m.supersedes_grade_id,
+        evaluation: eval.map(|e| EvaluationSummaryForGrade {
+            id: e.id,
+            title: e.title.clone(),
+            evaluation_number: e.evaluation_number,
+        }),
+    }
+}
+
+fn grade_to_audit_json(m: &student_evaluation_grades::Model) -> serde_json::Value {
+    serde_json::json!({
+        "id": m.id,
+        "enrollment_id": m.enrollment_id,
+        "course_subject_id": m.course_subject_id,
+        "evaluation_id": m.evaluation_id,
+        "graded_by_employee_id": m.graded_by_employee_id,
+        "quantitative_grade": m.quantitative_grade.as_ref().map(|d| d.to_string()),
+        "qualitative_grade": m.qualitative_grade.as_ref().map(qualitative_grade_to_str),
+        "observation": m.observation,
+        "graded_at": m.graded_at,
+        "voided_at": m.voided_at,
+        "voided_by_employee_id": m.voided_by_employee_id,
+        "void_reason": m.void_reason,
+        "supersedes_grade_id": m.supersedes_grade_id,
+    })
+}
+
+fn parse_grade_value(value: Option<f64>, field: &str) -> Result<Option<Decimal>, AppError> {
+    match value {
+        None => Ok(None),
+        Some(v) if !(0.0..=20.0).contains(&v) => Err(AppError::Validation(format!(
+            "{field} must be between 0 and 20"
+        ))),
+        Some(v) => Decimal::from_str(&format!("{v:.2}"))
+            .map(Some)
+            .map_err(|e| AppError::Internal(format!("decimal parse: {e}"))),
+    }
+}
+
+fn parse_qualitative_grade(s: &str) -> Result<QualitativeGradeType, AppError> {
+    match s {
+        "E" => Ok(QualitativeGradeType::E),
+        "B" => Ok(QualitativeGradeType::B),
+        "R" => Ok(QualitativeGradeType::R),
+        "A" => Ok(QualitativeGradeType::A),
+        "C" => Ok(QualitativeGradeType::C),
+        "D" => Ok(QualitativeGradeType::D),
+        other => Err(AppError::Validation(format!(
+            "invalid qualitative_grade '{other}'"
+        ))),
+    }
+}
+
+fn qualitative_grade_to_str(g: &QualitativeGradeType) -> String {
+    match g {
+        QualitativeGradeType::E => "E".to_string(),
+        QualitativeGradeType::B => "B".to_string(),
+        QualitativeGradeType::R => "R".to_string(),
+        QualitativeGradeType::A => "A".to_string(),
+        QualitativeGradeType::C => "C".to_string(),
+        QualitativeGradeType::D => "D".to_string(),
+    }
+}
+
+fn translate_grade_db_err(e: AppError) -> AppError {
+    if !is_unique_violation(e.db_ref()) {
+        return e;
+    }
+    let name = constraint_name(e.db_ref()).unwrap_or("");
+    let code = match name {
+        "ux_grades_current_per_enrollment_evaluation" => "grade_already_exists",
+        _ => "grade_conflict",
+    };
+    AppError::Conflict {
+        code,
+        message: match code {
+            "grade_already_exists" => {
+                "An active grade already exists for this enrollment and evaluation.".into()
+            }
+            _ => "Grade conflict.".into(),
+        },
     }
 }
