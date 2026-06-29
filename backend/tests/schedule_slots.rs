@@ -1,0 +1,608 @@
+mod common;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use common::{ConfigOverrides, spawn_app};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+fn extract_error_code(body_bytes: &[u8]) -> String {
+    let json: Value = serde_json::from_slice(body_bytes).unwrap();
+    json["error"].as_str().unwrap().to_string()
+}
+
+fn auth_header(token: &str) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {token}"))
+}
+
+async fn request_json(
+    app: &common::TestApp,
+    method: Method,
+    uri: &str,
+    token: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let (hk, hv) = auth_header(token);
+    let builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .header(hk, hv);
+    let body = match body {
+        Some(b) => Body::from(b.to_string()),
+        None => Body::empty(),
+    };
+    let resp = app
+        .router
+        .clone()
+        .oneshot(builder.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, json)
+}
+
+#[allow(dead_code)]
+struct Fixture {
+    token: String,
+    school_year_id: Uuid,
+    term_id: Uuid,
+    course_id: Uuid,
+    course_subject_id: Uuid,
+    teacher_assignment_id: Uuid,
+    classroom_id: Uuid,
+}
+
+async fn bootstrap(app: &common::TestApp) -> String {
+    common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await
+}
+
+async fn make_full_fixture(app: &common::TestApp) -> Fixture {
+    let token = bootstrap(app).await;
+
+    let (_, sy) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/school-years",
+        &token,
+        Some(json!({
+            "code": format!("SY-{}", Uuid::new_v4()),
+            "name": "Año",
+            "start_date": "2026-09-15",
+            "end_date": "2027-07-15"
+        })),
+    )
+    .await;
+    let school_year_id: Uuid = sy["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, term) = request_json(
+        app,
+        Method::POST,
+        &format!("/api/v1/school-years/{school_year_id}/terms"),
+        &token,
+        Some(json!({
+            "term_number": 1,
+            "name": "Lapso 1",
+            "start_date": "2026-09-15",
+            "end_date": "2026-12-15"
+        })),
+    )
+    .await;
+    let term_id: Uuid = term["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, al) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/academic-levels",
+        &token,
+        Some(json!({
+            "level_number": 1,
+            "name": format!("Nivel {}", Uuid::new_v4()),
+            "stage": "primary",
+            "default_grading_scale": "quantitative_0_20"
+        })),
+    )
+    .await;
+    let al_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, course) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": school_year_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, subject) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/subjects",
+        &token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, cs) = request_json(
+        app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let course_subject_id: Uuid = cs["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, employee) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/employees",
+        &token,
+        Some(json!({
+            "person": {"first_names": "P", "last_names": "E"},
+            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_type": "teacher"
+        })),
+    )
+    .await;
+    let employee_id: Uuid = employee["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, ta) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &token,
+        Some(json!({
+            "course_subject_id": course_subject_id,
+            "employee_id": employee_id
+        })),
+    )
+    .await;
+    let teacher_assignment_id: Uuid = ta["id"].as_str().unwrap().parse().unwrap();
+
+    let (_, classroom) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/classrooms",
+        &token,
+        Some(json!({"code": format!("A-{}", Uuid::new_v4())})),
+    )
+    .await;
+    let classroom_id: Uuid = classroom["id"].as_str().unwrap().parse().unwrap();
+
+    Fixture {
+        token,
+        school_year_id,
+        term_id,
+        course_id,
+        course_subject_id,
+        teacher_assignment_id,
+        classroom_id,
+    }
+}
+
+fn slot_body(f: &Fixture, day: i16, start: &str, end: &str) -> Value {
+    json!({
+        "school_year_id": f.school_year_id,
+        "term_id": f.term_id,
+        "course_id": f.course_id,
+        "course_subject_id": f.course_subject_id,
+        "teacher_assignment_id": f.teacher_assignment_id,
+        "classroom_id": f.classroom_id,
+        "day_of_week": day,
+        "starts_at": start,
+        "ends_at": end
+    })
+}
+
+// AC-1: POST válido → 201 con todas las relaciones anidadas.
+#[tokio::test]
+async fn create_schedule_slot_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(json["day_of_week"], 1);
+    assert_eq!(json["starts_at"], "08:00:00");
+    assert_eq!(json["school_year"]["id"], f.school_year_id.to_string());
+    assert!(json["term"].is_object());
+    assert!(json["course"].is_object());
+    assert!(json["course_subject"].is_object());
+    assert!(json["teacher_assignment"].is_object());
+    assert!(json["classroom"].is_object());
+}
+
+// AC-2: term_id que no pertenece al school_year → 400.
+#[tokio::test]
+async fn create_schedule_slot_should_return_400_when_term_belongs_to_other_year() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    // Crear otro año y término
+    let (_, other_sy) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/school-years",
+        &f.token,
+        Some(json!({
+            "code": format!("SY2-{}", Uuid::new_v4()),
+            "name": "Año 2",
+            "start_date": "2027-09-15",
+            "end_date": "2028-07-15"
+        })),
+    )
+    .await;
+    let other_sy_id: Uuid = other_sy["id"].as_str().unwrap().parse().unwrap();
+    let (_, other_term) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/school-years/{other_sy_id}/terms"),
+        &f.token,
+        Some(json!({
+            "term_number": 1,
+            "name": "Otro",
+            "start_date": "2027-09-15",
+            "end_date": "2027-12-15"
+        })),
+    )
+    .await;
+    let other_term_id: Uuid = other_term["id"].as_str().unwrap().parse().unwrap();
+
+    let body = json!({
+        "school_year_id": f.school_year_id,
+        "term_id": other_term_id,
+        "course_id": f.course_id,
+        "course_subject_id": f.course_subject_id,
+        "teacher_assignment_id": f.teacher_assignment_id,
+        "classroom_id": f.classroom_id,
+        "day_of_week": 1,
+        "starts_at": "08:00:00",
+        "ends_at": "09:00:00"
+    });
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-3: teacher_assignment que no corresponde al course_subject → 409 schedule_fk_inconsistent.
+#[tokio::test]
+async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatches() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    // Crear un segundo course_subject (mismo course, distinta subject) con su propio
+    // teacher_assignment. Usar el teacher_assignment con el course_subject_id
+    // incorrecto debe fallar.
+    let (_, subject2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &f.token,
+        Some(json!({"name": format!("M2-{}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject2_id: Uuid = subject2["id"].as_str().unwrap().parse().unwrap();
+    let (_, cs2) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{}/subjects", f.course_id),
+        &f.token,
+        Some(json!({"subject_id": subject2_id})),
+    )
+    .await;
+    let cs2_id: Uuid = cs2["id"].as_str().unwrap().parse().unwrap();
+    let (_, emp2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/employees",
+        &f.token,
+        Some(json!({
+            "person": {"first_names": "P2", "last_names": "E2"},
+            "employee_code": format!("EMP2-{}", Uuid::new_v4()),
+            "employee_type": "teacher"
+        })),
+    )
+    .await;
+    let emp2_id: Uuid = emp2["id"].as_str().unwrap().parse().unwrap();
+    let (_, ta2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &f.token,
+        Some(json!({
+            "course_subject_id": cs2_id,
+            "employee_id": emp2_id
+        })),
+    )
+    .await;
+    let ta2_id: Uuid = ta2["id"].as_str().unwrap().parse().unwrap();
+
+    // Intentar usar ta2 con course_subject_id = cs (de f) → debe fallar.
+    let body = json!({
+        "school_year_id": f.school_year_id,
+        "term_id": f.term_id,
+        "course_id": f.course_id,
+        "course_subject_id": f.course_subject_id,
+        "teacher_assignment_id": ta2_id,
+        "classroom_id": f.classroom_id,
+        "day_of_week": 1,
+        "starts_at": "08:00:00",
+        "ends_at": "09:00:00"
+    });
+    let (status, json) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        "schedule_fk_inconsistent"
+    );
+}
+
+// AC-4: day_of_week fuera de rango → 400.
+#[tokio::test]
+async fn create_schedule_slot_should_return_400_when_day_out_of_range() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 8, "08:00:00", "09:00:00")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-5: ends_at <= starts_at → 400.
+#[tokio::test]
+async fn create_schedule_slot_should_return_400_when_end_before_start() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "09:00:00", "09:00:00")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-6: GET /schedule-slots con filtros funciona.
+#[tokio::test]
+async fn list_schedule_slots_should_filter_by_day_of_week() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 2, "08:00:00", "09:00:00")),
+    )
+    .await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots?day_of_week=1",
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let items = json["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["day_of_week"], 1);
+}
+
+// AC-7: GET /schedule-slots/{id} → 200 con relaciones.
+#[tokio::test]
+async fn get_schedule_slot_should_return_200_with_relations() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/schedule-slots/{id}"),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["course"]["id"], f.course_id.to_string());
+    assert_eq!(json["classroom"]["id"], f.classroom_id.to_string());
+}
+
+// AC-8: DELETE → 204.
+#[tokio::test]
+async fn delete_schedule_slot_should_return_204() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    let (status, _) = request_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/v1/schedule-slots/{id}"),
+        &f.token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+// AC-9: Teacher puede GET (200) pero no POST (403).
+#[tokio::test]
+async fn teacher_can_read_but_not_write_schedule_slots() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let _ = bootstrap(&app).await;
+    let teacher_token =
+        common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
+
+    let (status, _) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &teacher_token,
+        Some(json!({
+            "school_year_id": Uuid::new_v4(),
+            "course_id": Uuid::new_v4(),
+            "course_subject_id": Uuid::new_v4(),
+            "teacher_assignment_id": Uuid::new_v4(),
+            "day_of_week": 1,
+            "starts_at": "08:00:00",
+            "ends_at": "09:00:00"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+// AC-10 (concurrencia): dos inserciones con el mismo course/day/time
+// ejecutadas en paralelo → exactamente una falla con schedule_course_overlap.
+#[tokio::test]
+async fn concurrent_inserts_with_same_course_should_one_fail_with_course_overlap() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+    let body = slot_body(&f, 3, "10:00:00", "11:00:00");
+
+    let router1 = app.router.clone();
+    let router2 = app.router.clone();
+    let token = f.token.clone();
+    let body_str = body.to_string();
+
+    let (hk, hv) = auth_header(&token);
+    let (status1, status2) = tokio::join!(
+        async {
+            let resp = router1
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/api/v1/schedule-slots")
+                        .header("content-type", "application/json")
+                        .header(hk, hv.clone())
+                        .body(Body::from(body_str.clone()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            resp.status()
+        },
+        async {
+            let resp = router2
+                .oneshot(
+                    Request::builder()
+                        .method(Method::POST)
+                        .uri("/api/v1/schedule-slots")
+                        .header("content-type", "application/json")
+                        .header(hk, hv.clone())
+                        .body(Body::from(body_str.clone()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            resp.status()
+        }
+    );
+
+    let outcomes = [status1, status2];
+    let successes = outcomes
+        .iter()
+        .filter(|s| **s == StatusCode::CREATED)
+        .count();
+    let conflicts = outcomes
+        .iter()
+        .filter(|s| **s == StatusCode::CONFLICT)
+        .count();
+    assert_eq!(
+        successes, 1,
+        "expected exactly one success, got {outcomes:?}"
+    );
+    assert_eq!(
+        conflicts, 1,
+        "expected exactly one conflict, got {outcomes:?}"
+    );
+}

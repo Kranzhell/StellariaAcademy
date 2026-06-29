@@ -5,12 +5,15 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::core::authz::{ClassroomManage, ClassroomRead, RequirePermission};
+use crate::core::authz::{
+    ClassroomManage, ClassroomRead, RequirePermission, ScheduleManage, ScheduleRead,
+};
 use crate::core::errors::AppError;
 use crate::core::pagination::Page;
 use crate::core::state::AppState;
 use crate::modules::scheduling::dto::{
-    ClassroomResponse, CreateClassroomRequest, ListClassroomsQuery,
+    ClassroomResponse, CreateClassroomRequest, CreateScheduleSlotRequest, ListClassroomsQuery,
+    ListScheduleSlotsQuery, ScheduleSlotResponse,
 };
 use crate::modules::scheduling::services;
 
@@ -49,5 +52,43 @@ pub async fn delete_classroom(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
     services::delete_classroom(&state, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Schedule slots ─────────────────────────────────────────────────────
+
+pub async fn create_schedule_slot(
+    State(state): State<AppState>,
+    _: RequirePermission<ScheduleManage>,
+    Json(req): Json<CreateScheduleSlotRequest>,
+) -> Result<(StatusCode, Json<ScheduleSlotResponse>), AppError> {
+    let response = services::create_schedule_slot(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_schedule_slots(
+    State(state): State<AppState>,
+    _: RequirePermission<ScheduleRead>,
+    Query(query): Query<ListScheduleSlotsQuery>,
+) -> Result<Json<Page<ScheduleSlotResponse>>, AppError> {
+    let response = services::list_schedule_slots(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_schedule_slot(
+    State(state): State<AppState>,
+    _: RequirePermission<ScheduleRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ScheduleSlotResponse>, AppError> {
+    let response = services::get_schedule_slot(&state, id).await?;
+    Ok(Json(response))
+}
+
+pub async fn delete_schedule_slot(
+    State(state): State<AppState>,
+    _: RequirePermission<ScheduleManage>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    services::delete_schedule_slot(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
