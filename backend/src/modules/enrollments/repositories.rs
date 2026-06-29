@@ -7,7 +7,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
-use crate::entities::subjects;
+use crate::entities::{academic_levels, courses, employees, school_years, subjects};
 
 // ── Subjects ───────────────────────────────────────────────────────────
 
@@ -72,6 +72,128 @@ pub async fn soft_delete_subject<C: ConnectionTrait>(
         .col_expr(subjects::Column::DeletedAt, Expr::value(Some(now)))
         .filter(subjects::Column::Id.eq(id))
         .filter(subjects::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+// ── Courses ────────────────────────────────────────────────────────────
+
+pub async fn insert_course<C: ConnectionTrait>(
+    db: &C,
+    model: courses::ActiveModel,
+) -> Result<courses::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_course_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<courses::Model>, AppError> {
+    Ok(courses::Entity::find_by_id(id)
+        .filter(courses::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_school_year_active<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<school_years::Model>, AppError> {
+    Ok(school_years::Entity::find_by_id(id)
+        .filter(school_years::Column::IsArchived.eq(false))
+        .one(db)
+        .await?)
+}
+
+pub async fn find_academic_level<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<academic_levels::Model>, AppError> {
+    Ok(academic_levels::Entity::find_by_id(id).one(db).await?)
+}
+
+pub async fn find_employee_active<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<employees::Model>, AppError> {
+    Ok(employees::Entity::find_by_id(id)
+        .filter(employees::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_courses_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+    school_year_id: Option<Uuid>,
+    academic_level_id: Option<Uuid>,
+) -> Result<Vec<courses::Model>, AppError> {
+    let mut condition = courses::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(courses.created_at, courses.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    if let Some(sy) = school_year_id {
+        condition = condition.add(courses::Column::SchoolYearId.eq(sy));
+    }
+    if let Some(al) = academic_level_id {
+        condition = condition.add(courses::Column::AcademicLevelId.eq(al));
+    }
+
+    let rows = courses::Entity::find()
+        .filter(condition)
+        .order_by_desc(courses::Column::CreatedAt)
+        .order_by_desc(courses::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn list_school_years_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<school_years::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(school_years::Entity::find()
+        .filter(school_years::Column::Id.is_in(ids))
+        .all(db)
+        .await?)
+}
+
+pub async fn list_academic_levels_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<academic_levels::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(academic_levels::Entity::find()
+        .filter(academic_levels::Column::Id.is_in(ids))
+        .all(db)
+        .await?)
+}
+
+pub async fn soft_delete_course<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = courses::Entity::update_many()
+        .col_expr(courses::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(courses::Column::Id.eq(id))
+        .filter(courses::Column::DeletedAt.is_null())
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)

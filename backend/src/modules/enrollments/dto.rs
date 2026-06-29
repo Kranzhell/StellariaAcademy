@@ -37,3 +37,55 @@ pub struct ListSubjectsQuery {
     pub pagination: PaginationParams,
     pub is_specialty: Option<bool>,
 }
+
+// ── Courses ────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreateCourseRequest {
+    pub school_year_id: Uuid,
+    pub academic_level_id: Uuid,
+    pub section: String,
+    pub homeroom_teacher_id: Option<Uuid>,
+    #[serde(default = "default_capacity")]
+    pub max_capacity: i32,
+}
+
+fn default_capacity() -> i32 {
+    30
+}
+
+#[derive(Debug, Serialize)]
+pub struct CourseResponse {
+    pub id: Uuid,
+    pub school_year_id: Uuid,
+    pub academic_level_id: Uuid,
+    pub section: String,
+    pub homeroom_teacher_id: Option<Uuid>,
+    pub max_capacity: i32,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
+    pub school_year: Option<SchoolYearSummary>,
+    pub academic_level: Option<AcademicLevelSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SchoolYearSummary {
+    pub id: Uuid,
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AcademicLevelSummary {
+    pub id: Uuid,
+    pub level_number: i16,
+    pub name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListCoursesQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+    pub school_year_id: Option<Uuid>,
+    pub academic_level_id: Option<Uuid>,
+}
