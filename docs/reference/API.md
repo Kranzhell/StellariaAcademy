@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha | 2026-06-28 |
-| Última revisión manual | 2026-06-28 |
+| Última revisión manual | 2026-06-29 |
 | Audiencia | Desarrolladores y asistentes de IA |
 
 ## Alcance
@@ -38,11 +38,11 @@ código, prevalece el código.
 | 409 | `bootstrap_done` | Ya existe un usuario; bootstrap no disponible |
 | 409 | `email_taken` | El correo ya está registrado |
 | 409 | `conflict` | Conflicto de invariante de base de datos (ver `message`) |
-| 409 | `document_taken` | El documento ya está registrado |
+| 409 | `person_document_taken` | El documento ya está registrado en otra persona activa |
 | 409 | `employee_code_taken` | El código de empleado ya existe |
 | 409 | `student_code_taken` | El código de estudiante ya existe |
-| 409 | `primary_guardian_exists` | El estudiante ya tiene un representante principal |
-| 409 | `guardian_link_exists` | El representante ya está vinculado a ese estudiante |
+| 409 | `duplicate_primary_guardian` | El estudiante ya tiene un representante principal |
+| 409 | `student_guardian_exists` | El representante ya está vinculado a ese estudiante |
 | 500 | `internal_error` | Error inesperado del servidor |
 | 500 | `config_error` | Error de configuración en el servidor |
 
@@ -199,6 +199,10 @@ Lista niveles. Requiere `AcademicCalendarRead`.
 
 ## Directorio
 
+> El campo `email` de `PersonInput` y de `PersonResponse` es `citext` en
+> PostgreSQL y la entidad `people` lo marca `#[sea_orm(ignore)]`; la respuesta
+> siempre devuelve `email: null` aunque el cliente lo haya enviado.
+
 ### `POST /api/v1/people`
 
 Crea una persona sin perfil específico. Requiere `PersonManage`.
@@ -207,91 +211,211 @@ Crea una persona sin perfil específico. Requiere `PersonManage`.
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `document_type` | string | Sí | `V`, `E`, `P` |
-| `document` | string | Sí | Máx 20, único |
-| `first_name` | string | Sí | Máx 80 |
-| `last_name` | string | Sí | Máx 80 |
-| `email` | string | Sí | email válido |
-| `gender` | string | Sí | `male`, `female`, `non_binary`, `unspecified` |
-| `birth_date` | date | No | ISO 8601 |
-| `phone` | string | No | Máx 20 |
-| `address` | string | No | Máx 255 |
+| `first_names` | string | Sí | 1–100 caracteres |
+| `last_names` | string | Sí | 1–100 caracteres |
+| `document_type` | string? | No | `V`, `E`, `P` (junto con `document_number`) |
+| `document_number` | string? | No | Máx 30 (junto con `document_type`) |
+| `email` | string? | No | Contiene `@`, máx 254; case-insensitive |
+| `gender` | string? | No | `male`, `female`, `other`. Default: `unspecified` |
+| `birth_date` | date? | No | ISO 8601 |
+| `phone` | string? | No | Libre |
+| `address` | string? | No | Libre |
+
+`document_type` y `document_number` deben proporcionarse juntos o ninguno.
+
+**Respuesta `201`:** objeto `PersonResponse` (ver esquema más abajo).
 
 ### `GET /api/v1/people`
 
 Lista personas activas. Requiere `PersonRead`.
 
+**Respuesta `200`:** `PersonResponse[]`.
+
+### `GET /api/v1/people/{id}`
+
+Devuelve una persona activa por id. Requiere `PersonRead`. Responde `404
+not_found` si el id no existe o la persona está borrada lógicamente.
+
+### `DELETE /api/v1/people/{id}`
+
+Borrado lógico de la persona. Requiere `PersonManage`. Responde `204` en éxito
+y `404 not_found` si el id no existe o ya estaba borrada.
+
 ### `POST /api/v1/employees`
 
-Crea una persona y su perfil de empleado. Requiere `EmployeeManage`.
+Crea un empleado. Requiere `EmployeeManage`. Acepta una persona existente
+mediante `person_id` o los datos para crear una nueva mediante `person`.
 
 **Body:**
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
-| `employee_code` | string | Sí | Máx 30, único |
-| `employee_type` | string | Sí | `teacher`, `director`, `admin`, `coordinator`, `staff`, `other` |
-| `hire_date` | date | Sí | ISO 8601 |
-| `termination_date` | date | No | ISO 8601, posterior a `hire_date` |
+| `person_id` | uuid? | No | Alternativa a `person`. Debe existir y estar activa. |
+| `person` | `PersonInput`? | No | Alternativa a `person_id`. |
+| `employee_code` | string? | No | Máx 30, único entre empleados activos |
+| `employee_type` | string | Sí | `teacher`, `administrative`, `director`, `coordinator` |
+| `position` | string? | No | Máx 100 |
+| `specialty` | string? | No | Máx 150 |
+| `hired_on` | date? | No | ISO 8601 |
+
+Debe proporcionarse `person_id` o `person`.
+
+**Respuesta `201`:** `EmployeeResponse` con `person` anidado.
 
 ### `GET /api/v1/employees`
 
-Lista empleados activos con persona. Requiere `EmployeeRead`.
+Lista empleados activos con su persona. Requiere `EmployeeRead`.
+
+**Query string:**
+
+| Parámetro | Tipo | Validaciones |
+|---|---|---|
+| `employee_type` | string? | `teacher`, `administrative`, `director`, `coordinator` |
+
+**Respuesta `200`:** `EmployeeResponse[]`. Filtro inválido responde `400
+validation_error`.
+
+### `GET /api/v1/employees/{id}`
+
+Devuelve un empleado activo con su persona. Requiere `EmployeeRead`. Responde
+`404 not_found` si no existe.
+
+### `DELETE /api/v1/employees/{id}`
+
+Borrado lógico del empleado. Requiere `EmployeeManage`. Responde `204` en éxito
+y `404 not_found` si no existe.
 
 ### `POST /api/v1/students`
 
-Crea una persona y su perfil de estudiante. Requiere `StudentManage`.
+Crea un estudiante. Requiere `StudentManage`. Acepta `person_id` o `person`.
 
 **Body:**
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
-| `student_code` | string | Sí | Máx 30, único |
-| `academic_level_id` | integer | Sí | Debe existir |
-| `entry_date` | date | Sí | ISO 8601 |
+| `person_id` | uuid? | No | Alternativa a `person`. |
+| `person` | `PersonInput`? | No | Alternativa a `person_id`. |
+| `student_code` | string? | No | Máx 50, único entre estudiantes activos |
+| `admission_date` | date? | No | ISO 8601 |
+
+Debe proporcionarse `person_id` o `person`.
+
+**Respuesta `201`:** `StudentResponse` con `person` anidado.
 
 ### `GET /api/v1/students`
 
-Lista estudiantes activos con persona. Requiere `StudentRead`.
+Lista estudiantes activos con su persona. Requiere `StudentRead`.
+
+**Respuesta `200`:** `StudentResponse[]`.
+
+### `GET /api/v1/students/{id}`
+
+Devuelve un estudiante activo con su persona. Requiere `StudentRead`. Responde
+`404 not_found` si no existe.
+
+### `DELETE /api/v1/students/{id}`
+
+Borrado lógico del estudiante. Requiere `StudentManage`. Responde `204` en
+éxito y `404 not_found` si no existe.
 
 ### `POST /api/v1/guardians`
 
-Crea una persona y su perfil de representante. Requiere `GuardianManage`.
+Crea un representante. Requiere `GuardianManage`. Acepta `person_id` o
+`person`.
 
 **Body:**
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `person` | `PersonInput` | Sí | Ver `POST /api/v1/people` |
-| `relationship` | string | Sí | Máx 30 |
-| `is_primary` | bool | Sí | — |
-| `is_authorized_pickup` | bool | Sí | — |
-| `is_emergency_contact` | bool | Sí | — |
+| `person_id` | uuid? | No | Alternativa a `person`. |
+| `person` | `PersonInput`? | No | Alternativa a `person_id`. |
+| `occupation` | string? | No | Libre |
+
+Debe proporcionarse `person_id` o `person`.
+
+**Respuesta `201`:** `GuardianResponse` con `person` anidado.
 
 ### `GET /api/v1/guardians`
 
-Lista representantes activos con persona. Requiere `GuardianRead`.
+Lista representantes activos con su persona. Requiere `GuardianRead`.
+
+**Respuesta `200`:** `GuardianResponse[]`.
+
+### `GET /api/v1/guardians/{id}`
+
+Devuelve un representante activo con su persona. Requiere `GuardianRead`.
+Responde `404 not_found` si no existe.
+
+### `DELETE /api/v1/guardians/{id}`
+
+Borrado lógico del representante. Requiere `GuardianManage`. Responde `204` en
+éxito y `404 not_found` si no existe.
 
 ### `POST /api/v1/students/{id}/guardians`
 
-Asocia un representante existente a un estudiante. Requiere `StudentManage` y
-`GuardianRead`.
+Asocia un representante existente a un estudiante. Requiere `GuardianManage`.
 
 **Body:**
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `guardian_id` | integer | Sí | Debe existir |
-| `relationship` | string | Sí | Máx 30 |
-| `is_primary` | bool | Sí | Un estudiante solo puede tener un representante principal |
-| `is_authorized_pickup` | bool | Sí | — |
-| `is_emergency_contact` | bool | Sí | — |
+| `guardian_id` | uuid | Sí | Debe existir y estar activo |
+| `relationship` | string | Sí | 1–50 caracteres |
+| `is_primary` | bool | No | Default `false`. El estudiante solo puede tener un representante principal activo. |
+| `can_pick_up` | bool | No | Default `false` |
+| `receives_notifications` | bool | No | Default `true` |
+
+`is_primary = true` cuando ya existe un representante principal activo
+responde `409 duplicate_primary_guardian`. Una relación duplicada responde
+`409 student_guardian_exists`.
+
+**Respuesta `201`:** `StudentGuardianResponse`.
+
+### `GET /api/v1/students/{id}/guardians`
+
+Lista los representantes vinculados a un estudiante. Requiere `GuardianRead`.
+Responde `404 not_found` si el estudiante no existe.
+
+**Respuesta `200`:** `StudentGuardianResponse[]`.
+
+### `DELETE /api/v1/students/{student_id}/guardians/{guardian_id}`
+
+Elimina la relación entre un estudiante y un representante. Requiere
+`GuardianManage`. Responde `204` en éxito y `404 not_found` si la relación no
+existe.
+
+### Esquemas
+
+**`PersonResponse`:**
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | — |
+| `first_names` | string | — |
+| `last_names` | string | — |
+| `document_type` | string? | `V`, `E`, `P` |
+| `document_number` | string? | — |
+| `birth_date` | date? | — |
+| `gender` | string | `male`, `female`, `other`, `unspecified` |
+| `address` | string? | — |
+| `phone` | string? | — |
+| `email` | string? | Siempre `null` (citext no expuesto en el modelo) |
+
+**`EmployeeResponse`:** `id`, `person_id`, `employee_code?`, `employee_type`,
+`position?`, `specialty?`, `hired_on?`, `ended_on?` y `person: PersonResponse`.
+
+**`StudentResponse`:** `id`, `person_id`, `student_code?`, `admission_date?`,
+`exit_date?` y `person: PersonResponse`.
+
+**`GuardianResponse`:** `id`, `person_id`, `occupation?` y
+`person: PersonResponse`.
+
+**`StudentGuardianResponse`:** `id`, `student_id`, `guardian_id`,
+`relationship`, `is_primary`, `can_pick_up`, `receives_notifications`.
 
 ## Referencias
 
-- [`backend/doc/api.md`](../../backend/doc/api.md) (histórico, sustituido)
+- [`docs/legacy/eduapi.md`](../legacy/eduapi.md) (histórico, sustituido)
 - [`docs/reference/ENVIRONMENT.md`](ENVIRONMENT.md)
 - [`docs/decisions/0002-api-versioning-and-modular-router-composition.md`](../decisions/0002-api-versioning-and-modular-router-composition.md)
 - [`docs/decisions/0003-minimal-rbac-model.md`](../decisions/0003-minimal-rbac-model.md)
