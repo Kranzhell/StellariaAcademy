@@ -36,4 +36,7 @@ pub fn router() -> Router<AppState> {
             "/grades/{id}",
             axum::routing::delete(controllers::void_grade),
         )
+        .route("/term-results", post(controllers::create_term_result))
+        .route("/term-results", get(controllers::list_term_results))
+        .route("/term-results/{id}", get(controllers::get_term_result))
 }

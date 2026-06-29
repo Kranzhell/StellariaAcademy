@@ -12,8 +12,9 @@ use crate::core::authz::{
 use crate::core::errors::AppError;
 use crate::core::state::AppState;
 use crate::modules::grading::dto::{
-    CreateEvaluationRequest, CreateGradeRequest, EvaluationResponse, GradeResponse,
-    ListGradesQuery, SupersedeGradeRequest,
+    CreateEvaluationRequest, CreateGradeRequest, CreateTermResultRequest, EvaluationResponse,
+    GradeResponse, ListGradesQuery, ListTermResultsQuery, SupersedeGradeRequest,
+    TermResultResponse,
 };
 use crate::modules::grading::services;
 
@@ -109,4 +110,33 @@ pub async fn void_grade(
 ) -> Result<StatusCode, AppError> {
     services::void_grade_endpoint(&state, id, &body.reason).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Term subject results ──────────────────────────────────────────────
+
+pub async fn create_term_result(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<CreateTermResultRequest>,
+) -> Result<(StatusCode, Json<TermResultResponse>), AppError> {
+    let response = services::create_term_result(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_term_results(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeRead>,
+    axum::extract::Query(query): axum::extract::Query<ListTermResultsQuery>,
+) -> Result<Json<crate::core::pagination::Page<TermResultResponse>>, AppError> {
+    let response = services::list_term_results(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_term_result(
+    State(state): State<AppState>,
+    _: RequirePermission<GradeRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<TermResultResponse>, AppError> {
+    let response = services::get_term_result(&state, id).await?;
+    Ok(Json(response))
 }

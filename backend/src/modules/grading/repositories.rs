@@ -8,7 +8,9 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
-use crate::entities::{academic_audit_logs, enrollments, evaluations, student_evaluation_grades};
+use crate::entities::{
+    academic_audit_logs, enrollments, evaluations, student_evaluation_grades, term_subject_results,
+};
 
 // ── Evaluations ────────────────────────────────────────────────────────
 
@@ -351,4 +353,89 @@ pub async fn void_grade<C: ConnectionTrait>(
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)
+}
+
+// ── Term subject results ──────────────────────────────────────────────
+
+pub async fn insert_term_result<C: ConnectionTrait>(
+    db: &C,
+    model: term_subject_results::ActiveModel,
+) -> Result<term_subject_results::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_term_result_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<term_subject_results::Model>, AppError> {
+    Ok(term_subject_results::Entity::find_by_id(id).one(db).await?)
+}
+
+pub async fn find_term_result_by_triple<C: ConnectionTrait>(
+    db: &C,
+    enrollment_id: Uuid,
+    course_subject_id: Uuid,
+    term_id: Uuid,
+) -> Result<Option<term_subject_results::Model>, AppError> {
+    Ok(term_subject_results::Entity::find()
+        .filter(term_subject_results::Column::EnrollmentId.eq(enrollment_id))
+        .filter(term_subject_results::Column::CourseSubjectId.eq(course_subject_id))
+        .filter(term_subject_results::Column::TermId.eq(term_id))
+        .one(db)
+        .await?)
+}
+
+pub async fn list_term_results_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+    enrollment_id: Option<Uuid>,
+    course_subject_id: Option<Uuid>,
+    term_id: Option<Uuid>,
+) -> Result<Vec<term_subject_results::Model>, AppError> {
+    let mut condition = term_subject_results::Column::ClosedAt
+        .is_null()
+        .into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(term_subject_results.calculated_at, term_subject_results.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+    if let Some(e) = enrollment_id {
+        condition = condition.add(term_subject_results::Column::EnrollmentId.eq(e));
+    }
+    if let Some(cs) = course_subject_id {
+        condition = condition.add(term_subject_results::Column::CourseSubjectId.eq(cs));
+    }
+    if let Some(t) = term_id {
+        condition = condition.add(term_subject_results::Column::TermId.eq(t));
+    }
+
+    let rows = term_subject_results::Entity::find()
+        .filter(condition)
+        .order_by_desc(term_subject_results::Column::CalculatedAt)
+        .order_by_desc(term_subject_results::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn list_enrollments_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<enrollments::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(enrollments::Entity::find()
+        .filter(enrollments::Column::Id.is_in(ids))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
 }

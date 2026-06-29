@@ -64,6 +64,8 @@ pub struct ListEvaluationsQuery {
     pub status: Option<String>,
 }
 
+// ── Term subject results ──────────────────────────────────────────────
+
 // ── Student evaluation grades ──────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]

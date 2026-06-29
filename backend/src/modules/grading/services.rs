@@ -10,7 +10,10 @@ use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{EvaluationStatus, QualitativeGradeType};
-use crate::entities::{academic_terms, course_subjects, evaluations, student_evaluation_grades};
+use crate::entities::{
+    academic_terms, course_subjects, enrollments, evaluations, student_evaluation_grades,
+    term_subject_results,
+};
 use crate::modules::grading::dto::*;
 use crate::modules::grading::repositories;
 
@@ -720,6 +723,279 @@ fn translate_grade_db_err(e: AppError) -> AppError {
                 "An active grade already exists for this enrollment and evaluation.".into()
             }
             _ => "Grade conflict.".into(),
+        },
+    }
+}
+
+// ── Term subject results ──────────────────────────────────────────────
+
+pub async fn create_term_result(
+    state: &AppState,
+    req: CreateTermResultRequest,
+) -> Result<TermResultResponse, AppError> {
+    let quantitative = match req.quantitative_final {
+        Some(v) if !(0.0..=20.0).contains(&v) => {
+            return Err(AppError::Validation(
+                "quantitative_final must be between 0 and 20".into(),
+            ));
+        }
+        Some(v) => Some(
+            Decimal::from_str(&format!("{v:.2}"))
+                .map_err(|e| AppError::Internal(format!("decimal parse: {e}")))?,
+        ),
+        None => None,
+    };
+    let qualitative = match req.qualitative_final.as_deref() {
+        Some(s) => Some(parse_qualitative_grade(s)?),
+        None => None,
+    };
+    if quantitative.is_none() && qualitative.is_none() {
+        return Err(AppError::Validation(
+            "either quantitative_final or qualitative_final is required".into(),
+        ));
+    }
+    if quantitative.is_some() && qualitative.is_some() {
+        return Err(AppError::Validation(
+            "only one of quantitative_final or qualitative_final is allowed".into(),
+        ));
+    }
+
+    if repositories::find_enrollment_active(&state.db, req.enrollment_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "enrollment_id not found or deleted".into(),
+        ));
+    }
+    if repositories::find_course_subject_active(&state.db, req.course_subject_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "course_subject_id not found or deleted".into(),
+        ));
+    }
+    if repositories::find_term_by_id(&state.db, req.term_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation("term_id not found".into()));
+    }
+    if let Some(emp_id) = req.closed_by_employee_id
+        && repositories::find_employee_active(&state.db, emp_id)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::Validation(
+            "closed_by_employee_id is not an active employee".into(),
+        ));
+    }
+
+    if repositories::find_term_result_by_triple(
+        &state.db,
+        req.enrollment_id,
+        req.course_subject_id,
+        req.term_id,
+    )
+    .await?
+    .is_some()
+    {
+        return Err(AppError::Conflict {
+            code: "term_result_already_exists",
+            message:
+                "A term subject result already exists for this enrollment, course subject, and term."
+                    .into(),
+        });
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let model = term_subject_results::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        enrollment_id: Set(req.enrollment_id),
+        course_subject_id: Set(req.course_subject_id),
+        term_id: Set(req.term_id),
+        quantitative_final: Set(quantitative),
+        qualitative_final: Set(qualitative),
+        calculated_at: Set(now),
+        closed_at: Set(None),
+        closed_by_employee_id: Set(req.closed_by_employee_id),
+    };
+
+    let inserted = repositories::insert_term_result(&state.db, model)
+        .await
+        .map_err(translate_term_result_db_err)?;
+
+    let after_value = serde_json::to_value(term_result_to_audit_json(&inserted))
+        .map_err(|e| AppError::Internal(format!("audit json: {e}")))?;
+    let entry = AuditEntry {
+        actor_user_id: None,
+        actor_employee_id: req.closed_by_employee_id,
+        entity_table: "term_subject_result",
+        entity_id: inserted.id,
+        action: "create",
+        before_data: None,
+        after_data: Some(after_value),
+        reason: None,
+    };
+    repositories::insert_audit_log(&state.db, &entry).await?;
+
+    let result = repositories::find_term_result_by_id(&state.db, inserted.id)
+        .await?
+        .ok_or_else(|| AppError::Internal("term_result not found after insert".into()))?;
+    Ok(assemble_term_result_response(&state.db, &result, None, None, None).await)
+}
+
+pub async fn list_term_results(
+    state: &AppState,
+    query: ListTermResultsQuery,
+) -> Result<Page<TermResultResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let fetch_limit = (limit as u64).saturating_add(1);
+
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
+        None => None,
+    };
+
+    let rows = repositories::list_term_results_paginated(
+        &state.db,
+        cursor,
+        fetch_limit,
+        query.enrollment_id,
+        query.course_subject_id,
+        query.term_id,
+    )
+    .await?;
+
+    let enr_ids: Vec<Uuid> = rows.iter().map(|r| r.enrollment_id).collect();
+    let cs_ids: Vec<Uuid> = rows.iter().map(|r| r.course_subject_id).collect();
+    let t_ids: Vec<Uuid> = rows.iter().map(|r| r.term_id).collect();
+    let enrs = repositories::list_enrollments_by_ids(&state.db, enr_ids).await?;
+    let css = repositories::list_course_subjects_by_ids(&state.db, cs_ids).await?;
+    let ts = repositories::list_terms_by_ids(&state.db, t_ids).await?;
+    let enr_map: HashMap<Uuid, enrollments::Model> = enrs.into_iter().map(|m| (m.id, m)).collect();
+    let cs_map: HashMap<Uuid, course_subjects::Model> =
+        css.into_iter().map(|m| (m.id, m)).collect();
+    let t_map: HashMap<Uuid, academic_terms::Model> = ts.into_iter().map(|m| (m.id, m)).collect();
+
+    let responses: Vec<TermResultResponse> = rows
+        .iter()
+        .map(|r| {
+            let e = enr_map.get(&r.enrollment_id);
+            let c = cs_map.get(&r.course_subject_id);
+            let t = t_map.get(&r.term_id);
+            to_term_result_response(r, e, c, t)
+        })
+        .collect();
+
+    Ok(build_page(responses, limit, |r| {
+        (r.calculated_at.into(), r.id)
+    }))
+}
+
+pub async fn get_term_result(state: &AppState, id: Uuid) -> Result<TermResultResponse, AppError> {
+    let result = repositories::find_term_result_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(assemble_term_result_response(&state.db, &result, None, None, None).await)
+}
+
+async fn assemble_term_result_response(
+    db: &sea_orm::DatabaseConnection,
+    r: &term_subject_results::Model,
+    enr: Option<&enrollments::Model>,
+    cs: Option<&course_subjects::Model>,
+    t: Option<&academic_terms::Model>,
+) -> TermResultResponse {
+    let enr = match enr {
+        Some(v) => Some(v.clone()),
+        None => repositories::find_enrollment_active(db, r.enrollment_id)
+            .await
+            .ok()
+            .flatten(),
+    };
+    let cs = match cs {
+        Some(v) => Some(v.clone()),
+        None => repositories::find_course_subject_active(db, r.course_subject_id)
+            .await
+            .ok()
+            .flatten(),
+    };
+    let t = match t {
+        Some(v) => Some(v.clone()),
+        None => repositories::find_term_by_id(db, r.term_id)
+            .await
+            .ok()
+            .flatten(),
+    };
+    to_term_result_response(r, enr.as_ref(), cs.as_ref(), t.as_ref())
+}
+
+fn to_term_result_response(
+    m: &term_subject_results::Model,
+    enr: Option<&enrollments::Model>,
+    cs: Option<&course_subjects::Model>,
+    t: Option<&academic_terms::Model>,
+) -> TermResultResponse {
+    TermResultResponse {
+        id: m.id,
+        enrollment_id: m.enrollment_id,
+        course_subject_id: m.course_subject_id,
+        term_id: m.term_id,
+        quantitative_final: m.quantitative_final.as_ref().map(|d| d.to_string()),
+        qualitative_final: m.qualitative_final.as_ref().map(qualitative_grade_to_str),
+        calculated_at: m.calculated_at,
+        closed_at: m.closed_at,
+        closed_by_employee_id: m.closed_by_employee_id,
+        enrollment: enr.map(|e| EnrollmentSummaryForResult {
+            id: e.id,
+            student_id: e.student_id,
+        }),
+        course_subject: cs.map(|c| CourseSubjectEvalSummary {
+            id: c.id,
+            course_id: c.course_id,
+            subject_id: c.subject_id,
+        }),
+        term: t.map(|t| TermEvalSummary {
+            id: t.id,
+            term_number: t.term_number,
+            name: t.name.clone(),
+        }),
+    }
+}
+
+fn term_result_to_audit_json(m: &term_subject_results::Model) -> serde_json::Value {
+    serde_json::json!({
+        "id": m.id,
+        "enrollment_id": m.enrollment_id,
+        "course_subject_id": m.course_subject_id,
+        "term_id": m.term_id,
+        "quantitative_final": m.quantitative_final.as_ref().map(|d| d.to_string()),
+        "qualitative_final": m.qualitative_final.as_ref().map(qualitative_grade_to_str),
+        "calculated_at": m.calculated_at,
+        "closed_at": m.closed_at,
+        "closed_by_employee_id": m.closed_by_employee_id,
+    })
+}
+
+fn translate_term_result_db_err(e: AppError) -> AppError {
+    if !is_unique_violation(e.db_ref()) {
+        return e;
+    }
+    let name = constraint_name(e.db_ref()).unwrap_or("");
+    let code = match name {
+        "ux_term_subject_results" => "term_result_already_exists",
+        _ => "term_result_conflict",
+    };
+    AppError::Conflict {
+        code,
+        message: match code {
+            "term_result_already_exists" => {
+                "A term subject result already exists for this triple.".into()
+            }
+            _ => "Term subject result conflict.".into(),
         },
     }
 }
