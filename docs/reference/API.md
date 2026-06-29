@@ -64,6 +64,10 @@ código.
 | 409 | `grade_already_voided` | Se intentó supersede/void sobre una nota ya anulada |
 | 409 | `grade_concurrent_modification` | Otra operación modificó la nota durante la transacción |
 | 409 | `term_result_already_exists` | Ya existe un resultado de materia para esa matrícula, materia y lapso |
+| 409 | `user_email_taken` | Ya existe un usuario con ese email |
+| 409 | `user_employee_already_linked` | El empleado ya tiene un usuario asociado |
+| 409 | `user_cannot_remove_self` | Un director no puede bloquearse a sí mismo |
+| 409 | `user_already_blocked` | El usuario ya está bloqueado |
 
 ## Autenticación y autorización
 
@@ -938,6 +942,64 @@ en `academic_audit_logs` con `entity_table = "term_subject_result"` y
 una tabla nueva) está justificada en
 [`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
 
+## Identity — Users (gestión administrativa)
+
+CRUD sobre la tabla `users` que ya existía. Pensado para uso
+administrativo: crear cuentas para empleados existentes, listar,
+cambiar status o email, y resetear contraseñas. La auto-gestión
+(self change password, `/me`) queda fuera de este backfill y se reabre
+en Fase 4/5 si el frontend lo requiere.
+
+### `POST /api/v1/users`
+
+Crea un usuario para un empleado existente. Requiere `UserManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `employee_id` | uuid | Sí | Empleado activo y sin usuario asociado. |
+| `email` | string | Sí | Formato válido, único. |
+| `password` | string | Sí | 15–128 caracteres (mismo mínimo que el bootstrap). |
+| `status` | string? | No | `active` (default), `inactive` o `blocked`. |
+
+**Respuestas:** `201 Created` con `UserResponse`. `409 user_email_taken` o
+`409 user_employee_already_linked`. `400 validation_error` ante email
+inválido, contraseña fuera de rango o empleado inexistente.
+
+### `GET /api/v1/users`
+
+Lista usuarios con paginación cursor. Filtros: `status`, `email`,
+`employee_id`. Requiere `UserRead`.
+
+### `GET /api/v1/users/{id}`
+
+Devuelve un usuario con el `employee` anidado (id, employee_code,
+employee_type). Requiere `UserRead`. `404` si no existe.
+
+### `PATCH /api/v1/users/{id}`
+
+Cambia `email` y/o `status`. Requiere `UserManage`. Al menos uno de los
+dos campos debe estar presente. `409 user_email_taken` si el nuevo
+email ya existe para otro usuario.
+
+### `DELETE /api/v1/users/{id}`
+
+Soft delete: cambia `status` a `blocked`. Requiere `UserManage`. Un
+director no puede bloquearse a sí mismo (`409
+user_cannot_remove_self`). `404` si no existe.
+
+### `POST /api/v1/users/{id}/password`
+
+Reset administrativo de contraseña. Requiere `UserManage`. Body:
+`{"new_password": "..."}`. Audita `action = "password_reset"` en
+`academic_audit_logs`. `204` en éxito.
+
+**`UserResponse`:** `id`, `employee_id?`, `email` (string), `status`
+(string), `created_at`, `updated_at`, `employee:
+UserEmployeeSummary?` (id, employee_code?, employee_type como
+string).
+
 ## Auditoría académica (`academic_audit_logs`)
 
 `academic_audit_logs` se alimenta desde los servicios de `grading` (y
@@ -952,6 +1014,10 @@ que un fallo de constraint entre ambos pasos hace rollback completo.
 | `student_evaluation_grade` | `supersede` | `PATCH /api/v1/grades/{id}`. Incluye `before_data` (nota anulada) y `after_data` (nueva fila). |
 | `student_evaluation_grade` | `void` | `DELETE /api/v1/grades/{id}`. |
 | `term_subject_result` | `create` | `POST /api/v1/term-results`. |
+| `user` | `create` | `POST /api/v1/users`. |
+| `user` | `update` | `PATCH /api/v1/users/{id}`. |
+| `user` | `block` | `DELETE /api/v1/users/{id}` (soft block). |
+| `user` | `password_reset` | `POST /api/v1/users/{id}/password`. |
 
 El campo `entity_table` es `varchar(100)` libre, lo que permite
 extender el catálogo sin migración.

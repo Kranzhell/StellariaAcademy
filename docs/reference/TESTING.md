@@ -167,7 +167,28 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 6. `DELETE /api/v1/courses/{id}/subjects/{subject_id}` responde `204`;
    `GET` posterior no incluye esa materia.
 7. `DELETE` con pareja inexistente responde `404 not_found`.
-8. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+8. Un token con `role=teacher` recibe `200` en `GET` y `403` en
+    `POST`.
+
+### Users (`identity`)
+
+1. `POST /api/v1/users` con `employee_id`, `email` y `password`
+   válidos responde `201` con `status = "active"` y `employee` anidado.
+2. Repetir `email` con otro empleado responde `409 user_email_taken`.
+3. Repetir `employee_id` con otro email responde `409
+   user_employee_already_linked`.
+4. `GET /api/v1/users?limit=N` pagina con `next_cursor` cuando hay más
+   resultados.
+5. `GET /api/v1/users/{id}` responde `200` con el `employee` anidado.
+6. `PATCH /api/v1/users/{id}` con `{"status": "inactive"}` responde
+   `200` con el nuevo status.
+7. `DELETE /api/v1/users/{id}` sobre el propio director responde
+   `409 user_cannot_remove_self`.
+8. `DELETE /api/v1/users/{id}` sobre otro usuario responde `204`;
+   `GET` posterior muestra `status = "blocked"`.
+9. `POST /api/v1/users/{id}/password` con `new_password` válido
+   responde `204`.
+10. Un token con `role=teacher` recibe `403` en `POST /api/v1/users`.
 
 ### Teacher assignments (`enrollments`)
 

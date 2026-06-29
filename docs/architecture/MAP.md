@@ -148,7 +148,7 @@ La declaración central está en
 
 | Módulo | Estado | Responsabilidad actual o prevista |
 |---|---|---|
-| `identity` | Implementado | Bootstrap inicial y autenticación. |
+| `identity` | Implementado | Bootstrap, autenticación y CRUD administrativo de usuarios. |
 | `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
@@ -880,12 +880,58 @@ ni fila mutada sin su evento).
 ### Auditoría académica (`academic_audit_logs`)
 
 Tabla ya existente en el esquema inicial; los servicios de `grading`
-la alimentan con `entity_table` ∈ {`evaluation`, `student_evaluation_grade`,
-`term_subject_result`} y `action` ∈ {`create`, `update`, `soft_delete`,
-`supersede`, `void`}. Inserción transaccional propagando
+y `identity` la alimentan con `entity_table` ∈ {`evaluation`,
+`student_evaluation_grade`, `term_subject_result`, `user`} y `action` ∈
+{`create`, `update`, `soft_delete`, `supersede`, `void`, `block`,
+`password_reset`}. Inserción transaccional propagando
 `DatabaseTransaction` desde el servicio hasta el repositorio
-`insert_audit_log`. Decisión de diseño en
+`insert_audit_log` (definido en [`core/audit.rs`](../../backend/src/core/audit.rs)).
+Decisión de diseño para `grading` en
 [`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
+Decisión para `user` (extender la misma tabla vs. `security_audit_logs`
+separada) queda pendiente para Fase 5.
+
+### Identity: users — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/users` | `create_user` | `UserManage` | Crea un usuario para un empleado existente. |
+| `GET /api/v1/users` | `list_users` | `UserRead` | Lista con paginación y filtros. |
+| `GET /api/v1/users/{id}` | `get_user` | `UserRead` | Devuelve con `employee` anidado. |
+| `PATCH /api/v1/users/{id}` | `update_user` | `UserManage` | Cambia `email` y/o `status`. |
+| `DELETE /api/v1/users/{id}` | `delete_user` | `UserManage` | Soft delete: `status = 'blocked'`. |
+| `POST /api/v1/users/{id}/password` | `admin_reset_password` | `UserManage` | Reset de contraseña con auditoría. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateUserRequest` | Entrada | `employee_id`, `email`, `password`, `status?`. |
+| `UpdateUserRequest` | Entrada | `email?` y/o `status?` (al menos uno). |
+| `AdminResetPasswordRequest` | Entrada | `new_password`. |
+| `UserResponse` | Salida | Con `status` como string, `employee: UserEmployeeSummary?`. |
+| `ListUsersQuery` | Entrada | Embebe `PaginationParams` más `status?`, `email?`, `employee_id?`. |
+
+### Identity: users — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_user` | Pública | Valida email y contraseña, valida `employee_id` activo, inserta con `citext` para email, emite `audit action="create"`. |
+| `list_users` | Pública | Lista paginada con hasta tres filtros; carga `employees` con query batch. |
+| `get_user` | Pública | Devuelve con `employee` anidado. |
+| `update_user` | Pública | PATCH: dentro de una transacción, actualiza `email` o `status` y emite `audit action="update"` con `before_data` y `after_data`. |
+| `delete_user` | Pública | Soft block: dentro de una transacción, marca `status = blocked` y emite `audit action="block"`. Impide auto-bloqueo del director. |
+| `admin_reset_password` | Pública | Reset: dentro de una transacción, actualiza `password_hash` y emite `audit action="password_reset"`. |
+
+### Identity: users — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_user_with_password` | Inserta con `citext` para email. Reutilizada por `bootstrap_user` y `create_user`. |
+| `find_user_by_id` | Busca por id. |
+| `email_taken_excluding` | Verifica unicidad de email excluyendo un id (para PATCH). |
+| `find_employee_active` | Valida FK. |
+| `list_users_paginated` | Lista con cursor y filtros. |
+| `list_employees_by_ids` | Batch fetch. |
+| `update_user_email` / `update_user_status` / `update_user_password` | Updates transaccionales. |
 
 ## Frontend
 

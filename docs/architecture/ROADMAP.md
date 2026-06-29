@@ -260,6 +260,16 @@ transaccional.
 
 ### Fase 4 — Frontend funcional
 
+> **Nota:** el módulo de reportes
+> ([`docs/proposals/0003-reports-module.md`](../proposals/0003-reports-module.md))
+> queda diferido a **después de la Fase 4**, por la misma razón
+> que el frontend es prerrequisito para una UI usable de selección de
+> parámetros. No se aborda en el roadmap hasta entonces.
+> ([`docs/proposals/0003-reports-module.md`](../proposals/0003-reports-module.md))
+> queda diferido a **después de la Fase 4**, por la misma razón
+> que el frontend es prerrequisito para una UI usable de selección de
+> parámetros. No se aborda en el roadmap hasta entonces.
+
 **Objetivo:** llevar el frontend de scaffolding a una aplicación Angular que
 consuma la API completa y cubra los seis dominios.
 
