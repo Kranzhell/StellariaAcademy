@@ -200,6 +200,34 @@ cuando el job de CI ejecute `cargo test --locked` con testcontainers.
 
 ### Fase 3 — Módulo `grading` (paralelo a Fase 2)
 
+**Estado:** cerrada (2026-06-29). 9 commits:
+
+1. `docs: proponer decisiones de Fase 3 (auditoría y suma de pesos)`.
+2. `feat: añadir permisos EvaluationManage/Read y GradeManage/Read al
+   RBAC`.
+3. `feat(grading): añadir evaluations con CRUD, paginación, validación
+   de suma de pesos y tests`.
+4. `docs: documentar evaluations en MAP.md, API.md y TESTING.md`.
+5. `feat(grading): añadir student_evaluation_grades con CRUD, PATCH
+   supersede, auditoría transaccional y tests`.
+6. `docs: documentar student_evaluation_grades en MAP.md, API.md y
+   TESTING.md`.
+7. `feat(grading): añadir term_subject_results con CRUD, paginación,
+   auditoría y tests`.
+8. `docs: documentar term_subject_results y academic_audit_logs`.
+9. `docs: cerrar Fase 3 en ROADMAP.md y limpiar pendientes en
+   TECHNICAL_DESIGN.md`.
+
+Decisiones de la propuesta 0002 (ambas aceptadas): extender
+`academic_audit_logs` con nuevos `entity_table` (sin tabla nueva) y
+validación de suma de pesos en servicio (best-effort, sin constraint
+declarativa). Justificación completa en
+[`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
+
+Las pruebas de corrección append-only y de atomicidad de la auditoría
+son testables localmente con testcontainers; la verificación final
+queda para el job `backend / test` de CI.
+
 **Objetivo:** evaluaciones y notas con corrección append-only y auditoría
 transaccional.
 

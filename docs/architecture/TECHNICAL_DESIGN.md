@@ -420,7 +420,8 @@ Recordatorio de los pendientes relevantes para este documento:
 - Crear `DEPLOYMENT.md`.
 
 `enrollments` (sujeto, curso, course_subject, teacher_assignment,
-enrollment) y `scheduling` (classroom, schedule_slot) ya están
+enrollment), `scheduling` (classroom, schedule_slot) y `grading`
+(evaluation, student_evaluation_grade, term_subject_result) ya están
 implementados y cubiertos por pruebas de integración; su estado vive
 ahora en `MAP.md` y `ROADMAP.md`.
 
