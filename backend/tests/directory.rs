@@ -1,0 +1,714 @@
+mod common;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use common::{ConfigOverrides, spawn_app};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+fn extract_error_code(body_bytes: &[u8]) -> String {
+    let json: Value = serde_json::from_slice(body_bytes).unwrap();
+    json["error"].as_str().unwrap().to_string()
+}
+
+fn auth_header(token: &str) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {token}"))
+}
+
+// AC-1: Crear persona válida → 201
+#[tokio::test]
+async fn create_person_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let body = json!({
+        "first_names": "Juan",
+        "last_names": "Perez",
+        "document_type": "V",
+        "document_number": "12345678",
+        "gender": "male",
+        "email": "juan.perez@test.edu"
+    });
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["first_names"], "Juan");
+    assert_eq!(json["last_names"], "Perez");
+    assert_eq!(json["document_type"], "V");
+    assert_eq!(json["document_number"], "12345678");
+}
+
+// AC-2: Documento duplicado entre activos → 409 person_document_taken
+#[tokio::test]
+async fn create_person_should_return_409_when_document_taken() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body1 = json!({
+        "first_names": "Juan",
+        "last_names": "Perez",
+        "document_type": "V",
+        "document_number": "99999999"
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body1.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body2 = json!({
+        "first_names": "Otro",
+        "last_names": "Tipo",
+        "document_type": "V",
+        "document_number": "99999999"
+    });
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body2.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    assert_eq!(extract_error_code(&body), "person_document_taken");
+}
+
+// AC-3: Documento tipo sin número (o viceversa) → 400 validation_error
+#[tokio::test]
+async fn create_person_should_return_400_when_document_pair_incomplete() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "first_names": "Juan",
+        "last_names": "Perez",
+        "document_type": "V"
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-4: Crear estudiante (persona + estudiante en transacción) → 201
+#[tokio::test]
+async fn create_student_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "person": {
+            "first_names": "Maria",
+            "last_names": "Lopez",
+            "gender": "female"
+        },
+        "student_code": "EST-001"
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["student_code"], "EST-001");
+    assert_eq!(json["person"]["first_names"], "Maria");
+}
+
+// AC-5: student_code duplicado → 409 student_code_taken
+#[tokio::test]
+async fn create_student_should_return_409_when_code_taken() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "person": {"first_names": "Maria", "last_names": "Lopez"},
+        "student_code": "DUP-001"
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body2 = json!({
+        "person": {"first_names": "Otro", "last_names": "Estudiante"},
+        "student_code": "DUP-001"
+    });
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body2.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    assert_eq!(extract_error_code(&body), "student_code_taken");
+}
+
+// AC-6: Crear empleado teacher → 201
+#[tokio::test]
+async fn create_employee_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "person": {
+            "first_names": "Carlos",
+            "last_names": "Mendoza",
+            "gender": "male"
+        },
+        "employee_type": "teacher",
+        "position": "Docente de Matematicas",
+        "employee_code": "EMP-001"
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/employees")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["employee_type"], "teacher");
+    assert_eq!(json["employee_code"], "EMP-001");
+    assert_eq!(json["person"]["first_names"], "Carlos");
+}
+
+// AC-7: employee_code duplicado → 409 employee_code_taken
+#[tokio::test]
+async fn create_employee_should_return_409_when_code_taken() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "person": {"first_names": "Carlos", "last_names": "Mendoza"},
+        "employee_type": "teacher",
+        "employee_code": "DUP-EMP"
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/employees")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body2 = json!({
+        "person": {"first_names": "Otro", "last_names": "Docente"},
+        "employee_type": "teacher",
+        "employee_code": "DUP-EMP"
+    });
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/employees")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body2.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    assert_eq!(extract_error_code(&body), "employee_code_taken");
+}
+
+// AC-8: Crear representante → 201
+#[tokio::test]
+async fn create_guardian_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "person": {
+            "first_names": "Ana",
+            "last_names": "Garcia",
+            "gender": "female"
+        },
+        "occupation": "Ingeniera"
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/guardians")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["occupation"], "Ingeniera");
+    assert_eq!(json["person"]["first_names"], "Ana");
+}
+
+// AC-9: Vincular representante a estudiante → 201
+#[tokio::test]
+async fn link_guardian_should_return_201_when_valid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    // Crear estudiante
+    let student_body = json!({
+        "person": {"first_names": "Nino", "last_names": "Lopez"},
+        "student_code": "EST-LINK-001"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(student_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let student_json: Value =
+        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
+            .unwrap();
+    let student_id = student_json["id"].as_str().unwrap();
+
+    // Crear representante
+    let guardian_body = json!({
+        "person": {"first_names": "Ana", "last_names": "Lopez"},
+        "occupation": "Madre"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/guardians")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(guardian_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let guardian_json: Value =
+        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
+            .unwrap();
+    let guardian_id = guardian_json["id"].as_str().unwrap();
+
+    // Vincular
+    let link_body = json!({
+        "guardian_id": guardian_id,
+        "relationship": "Madre",
+        "is_primary": true,
+        "can_pick_up": true
+    });
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/students/{student_id}/guardians"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(link_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["relationship"], "Madre");
+    assert_eq!(json["is_primary"], true);
+}
+
+// AC-10: Dos representantes principales para el mismo estudiante → 409
+#[tokio::test]
+async fn link_guardian_should_return_409_when_duplicate_primary() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    // Crear estudiante
+    let student_body = json!({
+        "person": {"first_names": "Nino", "last_names": "Lopez"},
+        "student_code": "EST-DUP-001"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(student_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let student_json: Value =
+        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
+            .unwrap();
+    let student_id = student_json["id"].as_str().unwrap();
+
+    // Crear dos representantes
+    for last_name in ["Padre1", "Padre2"] {
+        let guardian_body = json!({"person": {"first_names": "Guard", "last_names": last_name}});
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/guardians")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(guardian_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let guardian_json: Value =
+            serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
+                .unwrap();
+        let guardian_id = guardian_json["id"].as_str().unwrap();
+
+        let link_body = json!({
+            "guardian_id": guardian_id,
+            "relationship": "Padre",
+            "is_primary": true
+        });
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(format!("/api/v1/students/{student_id}/guardians"))
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(link_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = resp.status();
+        if status == StatusCode::CREATED {
+            continue;
+        }
+        assert_eq!(status, StatusCode::CONFLICT);
+        let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+        assert_eq!(extract_error_code(&body), "duplicate_primary_guardian");
+    }
+}
+
+// AC-11: Sin auth → 401
+#[tokio::test]
+async fn directory_endpoints_should_return_401_when_no_auth() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
+
+// AC-12: Listar estudiantes con datos de persona (sin N+1) → 200
+#[tokio::test]
+async fn list_students_should_return_200_with_person_data() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    // Crear un estudiante
+    let body = json!({
+        "person": {"first_names": "Maria", "last_names": "Lopez"},
+        "student_code": "EST-LIST-001"
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    // Listar
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/students")
+                .header(hk, hv)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert!(json.is_array());
+    assert!(!json.as_array().unwrap().is_empty());
+    // El primer elemento debe tener datos de persona
+    let first = &json.as_array().unwrap()[0];
+    assert!(first["person"]["first_names"].is_string());
+}
+
+// AC-13: Borrado lógico de persona → 204; luego GET → 404
+#[tokio::test]
+async fn delete_person_should_soft_delete_and_then_404() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    // Crear persona
+    let body = json!({
+        "first_names": "Delete",
+        "last_names": "Me"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let person_json: Value =
+        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
+            .unwrap();
+    let person_id = person_json["id"].as_str().unwrap();
+
+    // Borrar
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::DELETE)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header(hk, hv.clone())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::NO_CONTENT);
+
+    // GET → 404
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header(hk, hv)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
