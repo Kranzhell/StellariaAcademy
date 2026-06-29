@@ -60,6 +60,9 @@ código.
 | 409 | `schedule_classroom_overlap` | El aula ya está reservada en ese horario |
 | 409 | `schedule_fk_inconsistent` | `course_subject_id` o `teacher_assignment_id` no son coherentes entre sí o con el resto del payload |
 | 409 | `evaluation_number_taken` | Ya existe una evaluación con ese número para la misma materia y lapso |
+| 409 | `grade_already_exists` | Ya existe una nota activa para la misma matrícula y evaluación |
+| 409 | `grade_already_voided` | Se intentó supersede/void sobre una nota ya anulada |
+| 409 | `grade_concurrent_modification` | Otra operación modificó la nota durante la transacción |
 
 ## Autenticación y autorización
 
@@ -815,6 +818,81 @@ existe.
 `published_at?`, `closed_at?`, `created_at`, `updated_at`,
 `course_subject: CourseSubjectEvalSummary?` (id, course_id, subject_id),
 `term: TermEvalSummary?` (id, term_number, name).
+
+## Grading — Student evaluation grades
+
+### `POST /api/v1/grades`
+
+Crea una nota activa. Requiere `GradeManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `enrollment_id` | uuid | Sí | Matrícula activa. |
+| `course_subject_id` | uuid | Sí | Debe coincidir con el `course_subject_id` de la evaluación. |
+| `evaluation_id` | uuid | Sí | Evaluación existente. |
+| `graded_by_employee_id` | uuid? | No | Empleado activo. |
+| `quantitative_grade` | number? | No | 0–20. Exacto uno de `quantitative_grade` o `qualitative_grade`. |
+| `qualitative_grade` | string? | No | `"E"`, `"B"`, `"R"`, `"A"`, `"C"` o `"D"`. |
+| `observation` | string? | No | |
+
+**Respuestas:** `201 Created` con `GradeResponse`. `409 grade_already_exists`
+si ya hay nota activa para la misma pareja (usar PATCH para supersede).
+
+### `GET /api/v1/grades`
+
+Lista notas activas con paginación cursor. Filtros: `enrollment_id`,
+`evaluation_id`, `course_subject_id`. Requiere `GradeRead`.
+
+### `GET /api/v1/grades/{id}`
+
+Devuelve una nota por id con la evaluación anidada. Requiere `GradeRead`.
+
+### `PATCH /api/v1/grades/{id}`
+
+**Corrección append-only.** Anula la nota vigente (`voided_at`,
+`voided_by_employee_id`, `void_reason`) y crea una nueva fila
+enlazada por `supersedes_grade_id`. Operación transaccional con
+auditoría `action = "supersede"`. Requiere `GradeManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `quantitative_grade` | number? | No | 0–20. Exacto uno de los dos. |
+| `qualitative_grade` | string? | No | Mismas letras que en POST. |
+| `observation` | string? | No | |
+| `graded_by_employee_id` | uuid? | No | |
+| `reason` | string | Sí | Motivo no vacío. Se registra en `void_reason` y en `academic_audit_logs.reason`. |
+
+**Errores:** `400 validation_error` si falta `reason` o si el payload no
+incluye un valor cuantitativo o cualitativo. `409 grade_already_voided`
+si la nota ya está anulada. `409 grade_concurrent_modification` si otra
+operación la modificó.
+
+### `DELETE /api/v1/grades/{id}`
+
+**Anulación (void).** Marca la nota como anulada. No crea una nueva fila.
+Operación transaccional con auditoría `action = "void"`. Requiere
+`GradeManage`.
+
+**Body:** `{"reason": "..."}`. `reason` es obligatorio.
+
+**`GradeResponse`:** `id`, `enrollment_id`, `course_subject_id`,
+`evaluation_id`, `graded_by_employee_id?`, `quantitative_grade?`
+(string), `qualitative_grade?` (string), `observation?`, `graded_at`,
+`voided_at?`, `voided_by_employee_id?`, `void_reason?`,
+`supersedes_grade_id?`, `evaluation: EvaluationSummaryForGrade?` (id,
+title, evaluation_number).
+
+**Auditoría (transaccional):** cada `create`, `supersede` y `void`
+inserta una fila en `academic_audit_logs` con
+`entity_table = "student_evaluation_grade"`,
+`action ∈ {"create", "supersede", "void"}`, `before_data` y
+`after_data` con la representación JSON de la fila afectada.
+Justificación y referencias en
+[`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
 
 ## Referencias
 

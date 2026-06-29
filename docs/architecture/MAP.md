@@ -154,7 +154,7 @@ La declaración central está en
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
-| `grading` | Parcial | Evaluations implementadas. student_evaluation_grades y term_subject_results pendientes. |
+| `grading` | Parcial | Evaluations y student_evaluation_grades implementadas. term_subject_results pendiente. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
@@ -783,6 +783,64 @@ constraint declarativa (ver `docs/proposals/0002-grading-pre-work.md`).
 | `list_evaluations_paginated` | Lista con cursor y filtros. |
 | `list_course_subjects_by_ids` / `list_terms_by_ids` | Batch fetches para evitar N+1. |
 | `soft_delete_evaluation` | Soft delete por id. |
+
+### Grading: student_evaluation_grades — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/grades` | `create_grade` | `GradeManage` | Crea una nota activa. |
+| `GET /api/v1/grades` | `list_grades` | `GradeRead` | Lista notas activas con paginación y filtros. |
+| `GET /api/v1/grades/{id}` | `get_grade` | `GradeRead` | Devuelve con la evaluación anidada. |
+| `PATCH /api/v1/grades/{id}` | `supersede_grade` | `GradeManage` | Corrección append-only: anula y crea nueva fila. |
+| `DELETE /api/v1/grades/{id}` | `void_grade` | `GradeManage` | Anulación. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateGradeRequest` | Entrada | `enrollment_id`, `course_subject_id`, `evaluation_id`, `quantitative_grade?` o `qualitative_grade?` (exacto uno). |
+| `SupersedeGradeRequest` | Entrada | Igual + `reason` obligatorio. |
+| `GradeResponse` | Salida | Con `quantitative_grade?`/`qualitative_grade?` como string, `supersedes_grade_id?`, `evaluation: EvaluationSummaryForGrade?`. |
+| `EvaluationSummaryForGrade` | Salida | `id`, `title`, `evaluation_number`. |
+| `ListGradesQuery` | Entrada | Embebe `PaginationParams` más `enrollment_id?`, `evaluation_id?`, `course_subject_id?`. |
+| `AuditEntry` | Helper | Estructura para insertar en `academic_audit_logs` dentro de la misma transacción. |
+
+### Grading: student_evaluation_grades — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_grade` | Pública | Valida tipo de nota (cuantitativo o cualitativo, no ambos), FKs, e inserta. Emite `audit action="create"`. |
+| `list_grades` | Pública | Lista paginada con hasta tres filtros; carga `evaluations` con query batch. |
+| `get_grade` | Pública | Devuelve con la evaluación anidada. |
+| `supersede_grade` | Pública | PATCH: dentro de una transacción, anula la nota vigente, crea la nueva con `supersedes_grade_id` y emite `audit action="supersede"` con `before_data` y `after_data`. |
+| `void_grade_endpoint` | Pública | DELETE: dentro de una transacción, marca `voided_at`, `voided_by_employee_id`, `void_reason` y emite `audit action="void"`. |
+| `parse_grade_value` / `parse_qualitative_grade` | Privada | Parseo y validación de rango. |
+| `translate_grade_db_err` | Privada | `23505` con `ux_grades_current_per_enrollment_evaluation` → `grade_already_exists`. |
+| `to_grade_response` / `grade_to_audit_json` | Privada | Conversión a respuesta y a JSON de auditoría. |
+
+**Patrón append-only:** una corrección nunca modifica la fila vigente;
+la nueva nota se enlaza por `supersedes_grade_id`. La regla de unicidad
+parcial `ux_grades_current_per_enrollment_evaluation WHERE voided_at IS NULL`
+permite crear la nueva fila con el mismo `(enrollment_id,
+evaluation_id)` porque la anterior queda anulada dentro de la misma
+transacción.
+
+**Auditoría transaccional:** el servicio propaga `DatabaseTransaction`
+hasta el repositorio de auditoría (`insert_audit_log`), garantizando
+que un fallo de constraint entre la mutación y el insert de auditoría
+hace rollback completo (no hay fila huérfana en `academic_audit_logs`
+ni fila mutada sin su evento).
+
+### Grading: student_evaluation_grades — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_grade` | Inserta una nota. |
+| `find_grade_by_id` | Busca por id (incluso anuladas). |
+| `find_active_grade_for_pair` | Busca la nota activa (no anulada) para `(enrollment, evaluation)`. |
+| `find_enrollment_active` / `find_evaluation_by_id` / `find_employee_active` | Validaciones de FK. |
+| `list_grades_paginated` | Lista con cursor y filtros. |
+| `list_evaluations_by_ids` | Batch fetch de evaluaciones. |
+| `void_grade` | Anula una nota. |
+| `insert_audit_log` | Inserta en `academic_audit_logs` dentro de la transacción dada. |
 
 ## Frontend
 
