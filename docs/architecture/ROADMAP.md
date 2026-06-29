@@ -152,6 +152,25 @@ Cubre cursos, secciones, materias, asignaciones docentes y matrículas.
 
 ### Fase 2 — Módulo `scheduling` (paralelo a Fase 3)
 
+**Estado:** cerrada (2026-06-29). 6 commits:
+
+1. `feat: añadir permisos ClassroomManage/Read y ScheduleManage/Read al
+   RBAC`.
+2. `feat(scheduling): añadir classrooms con CRUD, paginación y tests de
+   integración`.
+3. `docs: documentar classrooms en MAP.md, API.md y TESTING.md`.
+4. `feat(scheduling): añadir schedule_slots con CRUD, validación de FK
+   compuesta, paginación, pruebas de concurrencia y tests`.
+5. `docs: documentar schedule_slots en MAP.md, API.md y TESTING.md`.
+6. `docs: cerrar Fase 2 en ROADMAP.md y limpiar pendientes en
+   TECHNICAL_DESIGN.md`.
+
+Las pruebas de concurrencia del ROADMAP (`tokio::join!` con dos
+inserciones simultáneas sobre `schedule_slots`) están implementadas y
+verificarán los tres `EXCLUDE USING gist` (`ex_schedule_no_course_overlap`,
+`ex_schedule_no_teacher_overlap`, `ex_schedule_no_classroom_overlap`)
+cuando el job de CI ejecute `cargo test --locked` con testcontainers.
+
 **Objetivo:** aulas y bloques horarios sin solapes bajo concurrencia.
 
 **Track Backend**

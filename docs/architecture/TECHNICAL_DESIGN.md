@@ -420,8 +420,9 @@ Recordatorio de los pendientes relevantes para este documento:
 - Crear `DEPLOYMENT.md`.
 
 `enrollments` (sujeto, curso, course_subject, teacher_assignment,
-enrollment) ya está implementado y cubierto por pruebas de integración;
-su estado vive ahora en `MAP.md` y `ROADMAP.md`.
+enrollment) y `scheduling` (classroom, schedule_slot) ya están
+implementados y cubiertos por pruebas de integración; su estado vive
+ahora en `MAP.md` y `ROADMAP.md`.
 
 ## Riesgos y deuda técnica
 
