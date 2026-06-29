@@ -130,6 +130,29 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 16. `GET /api/v1/subjects?is_specialty=true` devuelve solo las materias
     marcadas como especialidad.
 
+### Courses (`enrollments`)
+
+1. `POST /api/v1/courses` con `school_year_id`, `academic_level_id`,
+   `section` y `max_capacity` válidos responde `201` con `school_year` y
+   `academic_level` anidados.
+2. Repetir el POST con la misma `(school_year_id, academic_level_id,
+   section)` responde `409 course_year_level_section_taken`.
+3. `POST` con `school_year_id` inexistente o archivado responde `400
+   validation_error`.
+4. `POST` con `homeroom_teacher_id` que no es empleado activo responde
+   `400 validation_error`.
+5. `POST` con `max_capacity = 0` o negativo responde `400
+   validation_error`.
+6. `GET /api/v1/courses?school_year_id=…` filtra correctamente.
+7. `GET /api/v1/courses?academic_level_id=…` filtra correctamente.
+8. `GET /api/v1/courses/{id}` con id existente responde `200` con
+   `school_year` y `academic_level` poblados.
+9. `DELETE /api/v1/courses/{id}` responde `204`; `GET` posterior
+   responde `404`.
+10. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+11. `POST` con `homeroom_teacher_id` válido persiste el campo en la
+    respuesta.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)

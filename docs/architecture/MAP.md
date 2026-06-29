@@ -469,6 +469,49 @@ La paginación cursor usa
 sobre las columnas `created_at` y `id`. El mismo helper se reutiliza en los
 siguientes commits de Fase 1.
 
+### Matrícula (enrollments): courses — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/courses` | `create_course` | `CourseManage` | Crea un curso (sección) para año y nivel. |
+| `GET /api/v1/courses` | `list_courses` | `CourseRead` | Lista cursos con paginación cursor y filtros `?school_year_id=&academic_level_id=`. |
+| `GET /api/v1/courses/{id}` | `get_course` | `CourseRead` | Devuelve un curso activo con `school_year` y `academic_level` anidados. |
+| `DELETE /api/v1/courses/{id}` | `delete_course` | `CourseManage` | Borrado lógico. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateCourseRequest` | Entrada | `school_year_id`, `academic_level_id`, `section`, `homeroom_teacher_id?`, `max_capacity` (default 30). |
+| `CourseResponse` | Salida | Curso con `school_year: SchoolYearSummary?` y `academic_level: AcademicLevelSummary?` anidados. |
+| `SchoolYearSummary` | Salida | `id`, `code`, `name`. |
+| `AcademicLevelSummary` | Salida | `id`, `level_number`, `name`. |
+| `ListCoursesQuery` | Entrada | Embebe `PaginationParams` más `school_year_id?` y `academic_level_id?`. |
+
+### Matrícula (enrollments): courses — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_course` | Pública | Valida, verifica existencia de `school_year` (no archivado), `academic_level` y `homeroom_teacher` (si se da), inserta y devuelve con relaciones cargadas. |
+| `list_courses` | Pública | Lista paginada; carga `school_years` y `academic_levels` con dos queries batch para evitar N+1. |
+| `get_course` | Pública | Devuelve un curso con relaciones cargadas. |
+| `delete_course` | Pública | Soft delete; 404 si no existe. |
+| `validate_course_request` | Privada | Valida `section` 1–10 chars y `max_capacity > 0`. |
+| `translate_course_db_err` | Privada | Traduce `23505` con `ux_courses_year_level_section_active` a `AppError::Conflict`. |
+| `to_course_response` | Privada | Compone `CourseResponse` con `school_year` y `academic_level` anidados. |
+
+### Matrícula (enrollments): courses — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_course` | Inserta un curso. |
+| `find_course_by_id` | Busca curso activo por id. |
+| `find_school_year_active` | Busca año escolar no archivado. |
+| `find_academic_level` | Busca nivel académico por id. |
+| `find_employee_active` | Busca empleado activo por id. |
+| `list_courses_paginated` | Lista cursos activos con cursor y filtros opcionales. |
+| `list_school_years_by_ids` | Batch fetch de años escolares por id. |
+| `list_academic_levels_by_ids` | Batch fetch de niveles académicos por id. |
+| `soft_delete_course` | Soft delete de un curso. |
+
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta

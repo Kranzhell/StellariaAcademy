@@ -48,6 +48,7 @@ código.
 | 500 | `config_error` | Error de configuración en el servidor |
 | 409 | `subject_code_taken` | Ya existe una materia activa con ese código |
 | 409 | `subject_name_taken` | Ya existe una materia activa con ese nombre |
+| 409 | `course_year_level_section_taken` | Ya existe un curso activo con esa sección en el mismo año y nivel |
 
 ## Autenticación y autorización
 
@@ -469,6 +470,48 @@ si la materia no existe o ya estaba borrada.
 **`SubjectResponse`:** `id`, `code?`, `name`, `is_specialty`, `report_card_order?`,
 `default_grading_scale` (`"quantitative_0_20"` o `"qualitative_letters"`),
 `created_at`, `updated_at`.
+
+## Matrícula (enrollments) — Courses
+
+### `POST /api/v1/courses`
+
+Crea un curso (sección) para un año escolar y nivel. Requiere `CourseManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `school_year_id` | uuid | Sí | Año escolar activo (no archivado). |
+| `academic_level_id` | uuid | Sí | Nivel académico existente. |
+| `section` | string | Sí | 1–10 caracteres. Único por `(school_year_id, academic_level_id, section)`. |
+| `homeroom_teacher_id` | uuid? | No | Empleado activo si se da. |
+| `max_capacity` | int | No | Default 30, debe ser > 0. |
+
+**Respuestas:** `201 Created` con `CourseResponse`. `409 course_year_level_section_taken`
+ante duplicado. `400 validation_error` ante FK inválido, `max_capacity <= 0` o
+`homeroom_teacher_id` no activo.
+
+### `GET /api/v1/courses`
+
+Lista cursos activos con paginación cursor. Requiere `CourseRead`.
+
+**Query:** `cursor`, `limit`, `school_year_id?`, `academic_level_id?`.
+
+### `GET /api/v1/courses/{id}`
+
+Devuelve un curso activo por id. Requiere `CourseRead`. `404` si no existe o
+está soft-deleted.
+
+### `DELETE /api/v1/courses/{id}`
+
+Borrado lógico. Requiere `CourseManage`. `204` en éxito; `404` si no existe.
+
+**`CourseResponse`:** `id`, `school_year_id`, `academic_level_id`, `section`,
+`homeroom_teacher_id?`, `max_capacity`, `created_at`, `updated_at`,
+`school_year: SchoolYearSummary?` (id, code, name) y
+`academic_level: AcademicLevelSummary?` (id, level_number, name). Las dos
+relaciones se cargan en dos queries batch (`WHERE id = ANY($1)`), no con
+N+1.
 
 ## Referencias
 
