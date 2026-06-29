@@ -68,6 +68,8 @@ impl Role {
                     | Permission::EvaluationRead
                     | Permission::GradeManage
                     | Permission::GradeRead
+                    | Permission::UserManage
+                    | Permission::UserRead
             ),
             Self::Administrative => matches!(
                 perm,
@@ -139,6 +141,8 @@ pub enum Permission {
     EvaluationRead,
     GradeManage,
     GradeRead,
+    UserManage,
+    UserRead,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -284,6 +288,16 @@ impl PermissionMarker for GradeManage {
 pub struct GradeRead;
 impl PermissionMarker for GradeRead {
     const PERMISSION: Permission = Permission::GradeRead;
+}
+
+pub struct UserManage;
+impl PermissionMarker for UserManage {
+    const PERMISSION: Permission = Permission::UserManage;
+}
+
+pub struct UserRead;
+impl PermissionMarker for UserRead {
+    const PERMISSION: Permission = Permission::UserRead;
 }
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.
