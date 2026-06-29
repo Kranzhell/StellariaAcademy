@@ -29,7 +29,50 @@ contradicción, prevalece `environment.rs`.
 
 El servidor falla al arrancar si no puede alcanzar PostgreSQL.
 
-## JWT y autenticación
+## Base de datos de desarrollo con Docker Compose
+
+El repositorio incluye un [`docker-compose.yml`](../../docker-compose.yml) que
+levanta PostgreSQL 16 con un volumen persistente. Las credenciales por defecto
+son:
+
+| Variable | Valor |
+|---|---|
+| `POSTGRES_USER` | `stellaria` |
+| `POSTGRES_PASSWORD` | `stellaria` |
+| `POSTGRES_DB` | `stellaria_academy` |
+| Puerto expuesto | `5432` |
+
+Comandos:
+
+```bash
+# Levantar la base de datos (en segundo plano)
+docker compose up -d
+
+# Verificar que responde
+docker compose exec postgres pg_isready -U stellaria -d stellaria_academy
+
+# Ejecutar migraciones
+cd backend
+cargo run -p migration -- up
+
+# Detener (los datos se conservan en el volumen)
+docker compose stop
+
+# Destruir contenedor y volumen (¡pierdes datos!)
+docker compose down -v
+```
+
+El archivo [`backend/.env.example`](../../backend/.env.example) contiene los
+valores de desarrollo que apuntan a este contenedor. Cópialo a
+`backend/.env` antes de arrancar el servidor:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+> **Seguridad:** las credenciales del ejemplo son solo para desarrollo local.
+> En producción usa contraseñas generadas, un `JWT_SECRET` aleatorio de al menos
+> 32 caracteres y rota o elimina `BOOTSTRAP_TOKEN` después del primer uso.
 
 | Variable | Requerido | Default | Descripción |
 |---|---|---|---|
@@ -76,16 +119,16 @@ deshabilitadas porque el token se mantiene en memoria.
 ## Ejemplo de `.env`
 
 ```env
-DATABASE_URL=postgres://stellaria:stellaria@localhost:5432/stellaria
-JWT_SECRET=una-clave-secreta-de-al-menos-32-caracteres-aleatoria
-JWT_ISSUER=stellaria-academy
-JWT_AUDIENCE=stellaria-web
+DATABASE_URL=postgres://stellaria:stellaria@localhost:5432/stellaria_academy
+JWT_SECRET=dev-secret-replace-this-in-production-32chars
+JWT_ISSUER=stellaria-dev
+JWT_AUDIENCE=stellaria-web-dev
 JWT_EXPIRATION_HOURS=8
 SERVER_HOST=0.0.0.0
 SERVER_PORT=3000
 CORS_ALLOWED_ORIGINS=http://localhost:4200
 APP_ENV=development
-# BOOTSTRAP_TOKEN=token-aleatorio-para-inicializar
+BOOTSTRAP_TOKEN=dev-bootstrap-token
 ```
 
 ## Referencias

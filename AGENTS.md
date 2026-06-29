@@ -66,6 +66,8 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 Full variable reference: [`docs/reference/ENVIRONMENT.md`](docs/reference/ENVIRONMENT.md).
 
 The app will not start without a live Postgres reachable at `DATABASE_URL`.
+For local development use the provided [`docker-compose.yml`](docker-compose.yml)
+and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 
 ## Architecture
 
