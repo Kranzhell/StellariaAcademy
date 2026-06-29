@@ -198,3 +198,99 @@ pub async fn soft_delete_course<C: ConnectionTrait>(
         .await?;
     Ok(result.rows_affected > 0)
 }
+
+// ── Course subjects ────────────────────────────────────────────────────
+
+pub async fn insert_course_subject<C: ConnectionTrait>(
+    db: &C,
+    model: crate::entities::course_subjects::ActiveModel,
+) -> Result<crate::entities::course_subjects::Model, AppError> {
+    use sea_orm::ActiveModelTrait;
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_course_subject<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<crate::entities::course_subjects::Model>, AppError> {
+    use crate::entities::course_subjects;
+    Ok(course_subjects::Entity::find_by_id(id)
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_course_subject_by_pair<C: ConnectionTrait>(
+    db: &C,
+    course_id: Uuid,
+    subject_id: Uuid,
+) -> Result<Option<crate::entities::course_subjects::Model>, AppError> {
+    use crate::entities::course_subjects;
+    Ok(course_subjects::Entity::find()
+        .filter(course_subjects::Column::CourseId.eq(course_id))
+        .filter(course_subjects::Column::SubjectId.eq(subject_id))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_course_subjects_paginated<C: ConnectionTrait>(
+    db: &C,
+    course_id: Uuid,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+) -> Result<Vec<crate::entities::course_subjects::Model>, AppError> {
+    use crate::entities::course_subjects;
+    let mut condition = course_subjects::Column::DeletedAt
+        .is_null()
+        .into_condition()
+        .add(course_subjects::Column::CourseId.eq(course_id));
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(course_subjects.created_at, course_subjects.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    let rows = course_subjects::Entity::find()
+        .filter(condition)
+        .order_by_desc(course_subjects::Column::CreatedAt)
+        .order_by_desc(course_subjects::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn list_subjects_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<subjects::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(subjects::Entity::find()
+        .filter(subjects::Column::Id.is_in(ids))
+        .filter(subjects::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn soft_delete_course_subject<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    use crate::entities::course_subjects;
+    let result = course_subjects::Entity::update_many()
+        .col_expr(course_subjects::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(course_subjects::Column::Id.eq(id))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}

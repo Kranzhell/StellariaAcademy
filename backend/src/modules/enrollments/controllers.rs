@@ -5,11 +5,18 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::core::authz::{RequirePermission, SubjectManage, SubjectRead};
+use crate::core::authz::{
+    CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, RequirePermission,
+    SubjectManage, SubjectRead,
+};
 use crate::core::errors::AppError;
 use crate::core::pagination::Page;
 use crate::core::state::AppState;
-use crate::modules::enrollments::dto::{CreateSubjectRequest, ListSubjectsQuery, SubjectResponse};
+use crate::modules::enrollments::dto::{
+    CourseResponse, CourseSubjectResponse, CreateCourseRequest, CreateCourseSubjectRequest,
+    CreateSubjectRequest, ListCourseSubjectsQuery, ListCoursesQuery, ListSubjectsQuery,
+    SubjectResponse,
+};
 use crate::modules::enrollments::services;
 
 // ── Subjects ───────────────────────────────────────────────────────────
@@ -47,5 +54,74 @@ pub async fn delete_subject(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
     services::delete_subject(&state, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Courses ────────────────────────────────────────────────────────────
+
+pub async fn create_course(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseManage>,
+    Json(req): Json<CreateCourseRequest>,
+) -> Result<(StatusCode, Json<CourseResponse>), AppError> {
+    let response = services::create_course(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_courses(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseRead>,
+    Query(query): Query<ListCoursesQuery>,
+) -> Result<Json<Page<CourseResponse>>, AppError> {
+    let response = services::list_courses(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_course(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<CourseResponse>, AppError> {
+    let response = services::get_course(&state, id).await?;
+    Ok(Json(response))
+}
+
+pub async fn delete_course(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseManage>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    services::delete_course(&state, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Course subjects (sub-recurso de /courses/{id}/subjects) ──────────
+
+pub async fn create_course_subject(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseSubjectManage>,
+    Path(course_id): Path<Uuid>,
+    Json(req): Json<CreateCourseSubjectRequest>,
+) -> Result<(StatusCode, Json<CourseSubjectResponse>), AppError> {
+    let response = services::create_course_subject(&state, course_id, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_course_subjects(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseSubjectRead>,
+    Path(course_id): Path<Uuid>,
+    Query(query): Query<ListCourseSubjectsQuery>,
+) -> Result<Json<Page<CourseSubjectResponse>>, AppError> {
+    let response = services::list_course_subjects(&state, course_id, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn delete_course_subject(
+    State(state): State<AppState>,
+    _: RequirePermission<CourseSubjectManage>,
+    Path((course_id, subject_id)): Path<(Uuid, Uuid)>,
+) -> Result<StatusCode, AppError> {
+    services::delete_course_subject(&state, course_id, subject_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

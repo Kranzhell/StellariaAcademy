@@ -89,3 +89,39 @@ pub struct ListCoursesQuery {
     pub school_year_id: Option<Uuid>,
     pub academic_level_id: Option<Uuid>,
 }
+
+// ── Course subjects (sub-recurso de courses) ──────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreateCourseSubjectRequest {
+    pub subject_id: Uuid,
+    pub grading_scale: Option<String>,
+    pub weekly_hours: Option<i16>,
+    pub report_card_order: Option<i32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CourseSubjectResponse {
+    pub id: Uuid,
+    pub course_id: Uuid,
+    pub subject_id: Uuid,
+    pub grading_scale: String,
+    pub weekly_hours: i16,
+    pub report_card_order: Option<i32>,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
+    pub subject: Option<SubjectSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SubjectSummary {
+    pub id: Uuid,
+    pub code: Option<String>,
+    pub name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListCourseSubjectsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
