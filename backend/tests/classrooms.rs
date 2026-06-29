@@ -45,7 +45,19 @@ async fn request_json(
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        match serde_json::from_slice(&bytes) {
+            Ok(v) => v,
+            Err(e) => {
+                let raw = String::from_utf8_lossy(&bytes);
+                panic!(
+                    "failed to parse JSON response (status={}, len={}): {}\n  raw body: {:?}",
+                    status,
+                    bytes.len(),
+                    e,
+                    raw
+                );
+            }
+        }
     };
     (status, json)
 }
