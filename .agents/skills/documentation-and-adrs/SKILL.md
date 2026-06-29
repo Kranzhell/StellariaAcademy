@@ -16,9 +16,9 @@ Use these ownership boundaries:
 - `docs/decisions/`: numbered architecture decision records.
 - `docs/architecture/MAP.md`: current navigation map and component responsibilities.
 - `docs/architecture/TECHNICAL_DESIGN.md`: current cross-cutting technical design.
-- `backend/doc/api.md`: public HTTP API contract.
+- `docs/reference/API.md`: public HTTP API contract (sustituye a `docs/legacy/eduapi.md`).
 - `backend/migration/src/m20260531_220000_create_schema.rs`: database schema source of truth.
-- `backend/doc/educore_schema_redisenado.sql` and `backend/doc/educore_schema_explicacion.md`: database redesign intent, subordinate to the migration.
+- `docs/legacy/educore_schema_redisenado.sql` and `docs/legacy/educore_schema_explicacion.md`: database redesign intent, subordinate to the migration and conservados como histórico.
 - `AGENTS.md`: operational rules and high-signal repository conventions for humans and agents.
 
 Do not put entity, table, enum, constraint, or migration inventories in `MAP.md`.
