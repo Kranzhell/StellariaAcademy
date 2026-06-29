@@ -5,6 +5,7 @@ use stellaria_core::{
     config::environment::AppConfig,
     core::state::{AppState, JwtKeys},
 };
+use testcontainers::ImageExt;
 use testcontainers_modules::postgres::Postgres;
 
 /// Configuración de prueba: router, estado y opcionalmente token y rol.
@@ -17,9 +18,11 @@ pub struct TestApp {
 /// Levanta un contenedor PostgreSQL, aplica las migraciones y construye
 /// un `Router` listo para probar con `tower::ServiceExt::oneshot`.
 pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
-    let container = testcontainers::runners::AsyncRunner::start(Postgres::default())
-        .await
-        .expect("postgres container");
+    let container = testcontainers::runners::AsyncRunner::start(
+        Postgres::default().with_tag("18-alpine"),
+    )
+    .await
+    .expect("postgres container");
 
     let host_port = container.get_host_port_ipv4(5432).await.expect("host port");
     let database_url = format!("postgres://postgres:postgres@127.0.0.1:{host_port}/postgres");
