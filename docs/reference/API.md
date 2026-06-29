@@ -10,8 +10,9 @@
 ## Alcance
 
 Contrato mantenido de los endpoints HTTP públicos del backend. Sustituye a
-`backend/doc/api.md`, que se considera histórico. Si hay contradicción con el
-código, prevalece el código.
+[`docs/legacy/api.md`](../legacy/api.md) (antes `backend/doc/api.md`), que
+se considera histórico. Si hay contradicción con el código, prevalece el
+código.
 
 ## General
 

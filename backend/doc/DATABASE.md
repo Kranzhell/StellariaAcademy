@@ -19,9 +19,9 @@ Fuentes de verdad, en orden:
 2. [`src/entities/`](../src/entities/): representación SeaORM generada desde el
    esquema aplicado.
 3. Este documento: índice y convenciones.
-4. [`educore_schema_explicacion.md`](educore_schema_explicacion.md) y
-   [`educore_schema_redisenado.sql`](educore_schema_redisenado.sql): intención
-   histórica pendiente de una decisión sobre su conservación.
+4. [`docs/legacy/educore_schema_explicacion.md`](../../docs/legacy/educore_schema_explicacion.md) y
+   [`docs/legacy/educore_schema_redisenado.sql`](../../docs/legacy/educore_schema_redisenado.sql):
+   intención histórica, conservada solo como referencia de auditoría.
 
 Si existe contradicción, prevalecen las migraciones. El inventario siguiente no
 debe usarse para reconstruir el esquema.

@@ -109,8 +109,8 @@ orientación técnica, no como cronograma.
   invariantes y política de migraciones.
 - [`backend/migration/`](backend/migration): esquema ejecutable.
 
-Los archivos de [`backend/doc/`](backend/doc/) son documentación histórica
-hasta que cada uno sea validado y sustituido.
+Los archivos históricos previos viven ahora en [`docs/legacy/`](docs/legacy/).
+Se conservan solo como referencia de auditoría.
 
 ## Nombre del proyecto y repositorio
 

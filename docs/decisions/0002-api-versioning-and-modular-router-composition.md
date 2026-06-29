@@ -85,8 +85,9 @@ que los routers combinados compartan el mismo tipo de estado (`AppState`).
 
 - `/auth/*` desaparece; cualquier script o documentación externa que apunte a esa
   ruta debe actualizarse.
-- `backend/doc/api.md` (histórico) queda desactualizado respecto a las rutas y
-  debe sustituirse por `docs/reference/API.md`.
+- `docs/legacy/api.md` (histórico, antes `backend/doc/api.md`) queda
+  desactualizado respecto a las rutas y debe sustituirse por
+  `docs/reference/API.md`.
 
 ### Risks and mitigations
 
@@ -103,8 +104,8 @@ que los routers combinados compartan el mismo tipo de estado (`AppState`).
 - `main.rs` construye `api = Router::new().merge(identity::router())` y luego
   `Router::new().nest("/api/v1", api)`.
 - `academic_calendar::router()` se añade a `api` al implementar ese dominio.
-- `docs/reference/API.md` sustituye a `backend/doc/api.md` como contrato
-  mantenido.
+- `docs/reference/API.md` sustituye a `docs/legacy/api.md` (antes
+  `backend/doc/api.md`) como contrato mantenido.
 
 ## References
 

@@ -8,7 +8,7 @@ Stellaria Academy.
 
 | Carpeta      | Contenido                                                                  |
 |--------------|----------------------------------------------------------------------------|
-| `backend/`   | API REST en Rust. Referencia de la API en [`backend/doc/api.md`](backend/doc/api.md). |
+| `backend/`   | API REST en Rust. Referencia de la API en [`docs/reference/API.md`](docs/reference/API.md). |
 | `frontend/`  | UI en Angular 22 (paquete npm `stellaria-web`). **Pendiente de scaffolding** (ver `frontend/README.md`). |
 | `AGENTS.md`  | Convenciones de desarrollo y comandos detallados.                          |
 | `.agents/`   | Skills de OpenCode configurados para este repo.                            |

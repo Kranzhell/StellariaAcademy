@@ -127,7 +127,7 @@ Keep the decision concise. Put implementation detail in code, API documentation,
 When the documented decision changes the current system or its planned responsibilities:
 
 1. Update `docs/architecture/MAP.md` in the same change when source structure, routes, controllers, services, repositories, DTOs, frontend artifacts, or their responsibilities change.
-2. Update `backend/doc/api.md` when request/response contracts, routes, authentication requirements, status codes, or error codes change.
+2. Update `docs/reference/API.md` when request/response contracts, routes, authentication requirements, status codes, or error codes change.
 3. Update the appropriate database documentation when schema intent changes; keep the migration as the schema source of truth.
 4. Update `docs/architecture/TECHNICAL_DESIGN.md` when a cross-cutting design description becomes stale.
 5. Update `AGENTS.md` only for durable operational rules or repository conventions.

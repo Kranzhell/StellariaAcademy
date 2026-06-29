@@ -43,7 +43,7 @@ se detallan aquí.
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
 | [`frontend/src/`](../../frontend/src/) | Scaffolding | Entrada, componente, configuración, rutas y pruebas iniciales. |
-| [`backend/doc/`](../../backend/doc/) | Histórico | Referencias previas pendientes de validación. |
+| [`docs/legacy/`](../legacy/) | Histórico | Documentos previos a la reorganización documental; ver `docs/legacy/README.md`. |
 | [`docs/architecture/`](./) | En construcción | Documentación arquitectónica mantenida. |
 | [`docs/decisions/`](../decisions/) | Vigente | ADR numerados; comienza con la estructura documental aceptada. |
 | [`docs/SECURITY.md`](../SECURITY.md) | Vigente | Política pública de reporte de vulnerabilidades. |
@@ -478,7 +478,7 @@ el mapa y su fecha de última revisión manual.
 - Registra nombre, responsabilidad y enlace, sin copiar firmas.
 - Incluye funciones privadas relevantes.
 - Excluye entidades, migraciones, esquema y paquetes.
-- Considera histórica la documentación de `backend/doc/` hasta validarla.
+- Considera histórica la documentación de `docs/legacy/` hasta validarla.
 - No incorpora diagramas; los flujos se describen en los documentos de diseño.
 
 ## Suposiciones

@@ -16,9 +16,10 @@ pero una única guía acumularía información con ritmos de cambio y audiencias
 distintas.
 
 Antes de esta decisión, la documentación estaba repartida entre `README.md`,
-`AGENTS.md` y archivos históricos en `backend/doc/`. Parte de ese contenido
-quedó desactualizado respecto al repositorio, como el estado del frontend y sus
-pruebas. También era necesario distinguir:
+`AGENTS.md` y archivos históricos en `backend/doc/`. Tras una reorganización
+posterior, los archivos históricos viven en `docs/legacy/`. Parte de ese
+contenido quedó desactualizado respecto al repositorio, como el estado del
+frontend y sus pruebas. También era necesario distinguir:
 
 - instrucciones operativas para agentes y colaboradores;
 - contexto estable del producto;
@@ -75,8 +76,10 @@ Las fuentes ejecutables prevalecen:
 - código y manifiestos sobre resúmenes documentales;
 - ADR aceptado sobre una propuesta anterior.
 
-Salvo `backend/doc/DATABASE.md`, los archivos previos de `backend/doc/` se
-consideran históricos hasta decidir si se validan, sustituyen o retiran.
+Salvo `backend/doc/DATABASE.md` (que sigue siendo el índice vigente del
+esquema), los archivos previos de `backend/doc/` se migraron a `docs/legacy/`
+y se consideran históricos hasta decidir si se validan, sustituyen o
+retiran.
 
 Cuando un cambio afecta una fuente vigente, su documentación se actualiza en el
 mismo cambio. La deuda técnica y las propuestas materiales se registran en
