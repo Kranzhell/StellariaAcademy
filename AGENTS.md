@@ -108,12 +108,12 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
   [`docs/architecture/TECHNICAL_DESIGN.md`](docs/architecture/TECHNICAL_DESIGN.md)
   and keep implemented behavior separate from target design.
 - When work reveals material technical debt, create or update a Markdown
-  document under `docs/` that records the evidence, impact, affected area,
+  document under `docs/debt/` that records the evidence, impact, affected area,
   recommended remediation, priority, and current status.
 - When proposing a material change that is not yet approved, create a Markdown
-  proposal under `docs/` with context, motivation, alternatives, trade-offs,
-  compatibility impact, and open decisions. Label it explicitly as a proposal;
-  do not present it as implemented or approved.
+  proposal under `docs/proposals/` with context, motivation, alternatives,
+  trade-offs, compatibility impact, and open decisions. Label it explicitly as
+  a proposal; do not present it as implemented or approved.
 - Promote accepted architectural decisions to an ADR under `docs/decisions/`.
   Link related debt and proposal documents instead of duplicating their
   rationale.
