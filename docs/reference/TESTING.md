@@ -222,6 +222,27 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 14. Un token con `role=teacher` recibe `200` en `GET` y `403` en
     `POST`.
 
+### Classrooms (`scheduling`)
+
+1. `POST /api/v1/classrooms` con `code` y opcionalmente `name` y
+   `capacity` válidos responde `201` con `id`.
+2. Repetir el `code` responde `409 classroom_code_taken`.
+3. `capacity <= 0` responde `400 validation_error`.
+4. `code` de más de 30 caracteres responde `400 validation_error`.
+5. `code` vacío o solo espacios responde `400 validation_error`.
+6. `GET /api/v1/classrooms` devuelve estructura `Page<T>` con
+   `items` y `next_cursor`.
+7. `GET /api/v1/classrooms?limit=2` con 3 aulas devuelve 2 elementos y
+   un `next_cursor`; la página siguiente con ese cursor devuelve el
+   resto.
+8. `GET /api/v1/classrooms/{id}` con id existente responde `200`.
+9. `GET /api/v1/classrooms/{id}` con id inexistente responde `404`.
+10. `DELETE /api/v1/classrooms/{id}` responde `204`; `GET` posterior
+    responde `404`. Crear con el mismo `code` después del delete
+    responde `409` (la unicidad de `code` es global, no parcial).
+11. Un token con `role=teacher` recibe `200` en `GET`, `403` en `POST`
+    y `403` en `DELETE`.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)

@@ -54,6 +54,7 @@ código.
 | 409 | `teacher_assignment_duplicate` | Ya existe una asignación activa con el mismo `(course_subject, employee, role)` |
 | 409 | `enrollment_already_exists` | El estudiante ya tiene una matrícula activa o promovida en el mismo año o curso |
 | 409 | `enrollment_invalid_status_transition` | Transición de estado no permitida (origen terminal o inválida) |
+| 409 | `classroom_code_taken` | Ya existe un aula activa con ese código |
 
 ## Autenticación y autorización
 
@@ -663,6 +664,40 @@ estudiante/curso) para nuevas matrículas.
 student_code) y `course: EnrollmentCourseSummary?` (id, section,
 school_year_id, academic_level_id). Las dos relaciones se cargan con
 queries batch.
+
+## Scheduling — Classrooms
+
+### `POST /api/v1/classrooms`
+
+Crea un aula. Requiere `ClassroomManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `code` | string | Sí | 1–30 caracteres; único en la tabla (no admite reutilización tras soft delete). |
+| `name` | string? | No | Hasta 100 caracteres. |
+| `capacity` | int? | No | Mayor que 0 si se da. |
+
+**Respuestas:** `201 Created` con `ClassroomResponse`. `409
+classroom_code_taken` si el código ya existe.
+
+### `GET /api/v1/classrooms`
+
+Lista aulas con paginación cursor. Requiere `ClassroomRead`.
+
+### `GET /api/v1/classrooms/{id}`
+
+Devuelve un aula activa por id. Requiere `ClassroomRead`. `404` si no
+existe o está soft-deleted.
+
+### `DELETE /api/v1/classrooms/{id}`
+
+Borrado lógico. Requiere `ClassroomManage`. `204` en éxito; `404` si no
+existe.
+
+**`ClassroomResponse`:** `id`, `code`, `name?`, `capacity?`, `created_at`,
+`updated_at`.
 
 ## Referencias
 

@@ -153,7 +153,7 @@ La declaración central está en
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
-| `scheduling` | Stub | Aulas y bloques horarios. |
+| `scheduling` | Parcial | Classrooms implementados. schedule_slots pendiente. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
@@ -649,6 +649,54 @@ Sub-recurso de `/courses/{id}/subjects`.
 | `list_students_by_ids` | Batch fetch de estudiantes. |
 | `list_courses_by_ids` | Batch fetch de cursos. |
 | `soft_delete_enrollment` | Soft delete por id. |
+
+### Scheduling: classrooms — rutas y DTOs
+
+Archivo:
+[`backend/src/modules/scheduling/controllers.rs`](../../backend/src/modules/scheduling/controllers.rs)
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/classrooms` | `create_classroom` | `ClassroomManage` | Crea un aula. |
+| `GET /api/v1/classrooms` | `list_classrooms` | `ClassroomRead` | Lista aulas con paginación cursor. |
+| `GET /api/v1/classrooms/{id}` | `get_classroom` | `ClassroomRead` | Devuelve un aula activa por id. |
+| `DELETE /api/v1/classrooms/{id}` | `delete_classroom` | `ClassroomManage` | Borrado lógico. |
+
+Archivo:
+[`backend/src/modules/scheduling/dto.rs`](../../backend/src/modules/scheduling/dto.rs)
+
+| Tipo | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateClassroomRequest` | Entrada | `code` (1–30), `name?` (≤ 100), `capacity?` (> 0). |
+| `ClassroomResponse` | Salida | `id`, `code`, `name?`, `capacity?`, `created_at`, `updated_at`. |
+| `ListClassroomsQuery` | Entrada | Embebe `PaginationParams`. |
+
+### Scheduling: classrooms — servicios
+
+Archivo:
+[`backend/src/modules/scheduling/services.rs`](../../backend/src/modules/scheduling/services.rs)
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_classroom` | Pública | Valida, inserta y traduce `classrooms_code_key` a `classroom_code_taken`. |
+| `list_classrooms` | Pública | Lista paginada. |
+| `get_classroom` | Pública | Devuelve por id; 404 si no existe. |
+| `delete_classroom` | Pública | Soft delete; 404 si no existía. |
+| `validate_classroom_request` | Privada | Valida `code` 1–30, `name` ≤ 100, `capacity > 0`. |
+| `translate_classroom_db_err` | Privada | `23505` con `classrooms_code_key` → `AppError::Conflict`. |
+| `to_classroom_response` | Privada | Convierte `classrooms::Model` a `ClassroomResponse`. |
+
+### Scheduling: classrooms — repositorios
+
+Archivo:
+[`backend/src/modules/scheduling/repositories.rs`](../../backend/src/modules/scheduling/repositories.rs)
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_classroom` | Inserta un aula. |
+| `find_classroom_by_id` | Busca activa por id. |
+| `list_classrooms_paginated` | Lista con cursor `(created_at, id)`. |
+| `soft_delete_classroom` | Soft delete por id. |
 
 ## Frontend
 
