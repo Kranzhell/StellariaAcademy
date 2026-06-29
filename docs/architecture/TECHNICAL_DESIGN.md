@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Borrador vigente |
 | Fecha | 2026-06-28 |
-| Última revisión manual | 2026-06-28 |
+| Última revisión manual | 2026-06-29 |
 | Audiencia | Desarrollo, revisión técnica y asistentes de IA |
 
 ## Alcance
@@ -68,8 +68,10 @@ Los dominios `identity`, `academic_calendar` y `directory` están implementados.
 El router expone `POST /api/v1/auth/bootstrap`, `POST /api/v1/auth/login`, los
 endpoints de calendario académico bajo `/api/v1/school-years`,
 `/api/v1/school-years/{id}/terms` y `/api/v1/academic-levels`, y los endpoints
-de directorio bajo `/api/v1/people`, `/api/v1/employees`, `/api/v1/students`,
-`/api/v1/guardians` y `/api/v1/students/{id}/guardians`. `AuthUser` y
+de directorio bajo `/api/v1/people`, `/api/v1/people/{id}`,
+`/api/v1/employees`, `/api/v1/employees/{id}`, `/api/v1/students`,
+`/api/v1/students/{id}`, `/api/v1/guardians`, `/api/v1/guardians/{id}`,
+`/api/v1/students/{id}/guardians` (POST, GET, DELETE). `AuthUser` y
 `RequirePermission` autentican y autorizan las rutas protegidas.
 
 El bootstrap crea el primer usuario en una transacción y exige
