@@ -151,7 +151,7 @@ La declaración central está en
 | `identity` | Implementado | Bootstrap inicial y autenticación. |
 | `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
-| `enrollments` | Parcial | Subjects implementados. Cursos, course_subjects, teacher_assignments y enrollments pendientes. |
+| `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Stub | Aulas y bloques horarios. |
 
@@ -592,6 +592,63 @@ Sub-recurso de `/courses/{id}/subjects`.
 | `list_course_subjects_by_ids` | Batch fetch de course_subjects. |
 | `list_employees_by_ids` | Batch fetch de empleados. |
 | `soft_delete_teacher_assignment` | Soft delete por id. |
+
+### Matrícula (enrollments): enrollments — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/enrollments` | `create_enrollment` | `EnrollmentManage` | Crea una matrícula anual activa. |
+| `GET /api/v1/enrollments` | `list_enrollments` | `EnrollmentRead` | Lista con paginación y filtros. |
+| `GET /api/v1/enrollments/{id}` | `get_enrollment` | `EnrollmentRead` | Devuelve con `student` y `course` anidados. |
+| `PATCH /api/v1/enrollments/{id}` | `patch_enrollment` | `EnrollmentManage` | Cambia el estado (máquina de transiciones). |
+| `DELETE /api/v1/enrollments/{id}` | `delete_enrollment` | `EnrollmentManage` | Borrado lógico; libera slots únicos parciales. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateEnrollmentRequest` | Entrada | `student_id`, `school_year_id`, `course_id`, `enrollment_date?`. |
+| `UpdateEnrollmentStatusRequest` | Entrada | `status` (string), `withdrawal_date?`. |
+| `EnrollmentResponse` | Salida | Matrícula con `status` como string, `enrollment_date`, `withdrawal_date?`, `student: EnrollmentStudentSummary?` y `course: EnrollmentCourseSummary?`. |
+| `EnrollmentStudentSummary` | Salida | `id`, `student_code?`. |
+| `EnrollmentCourseSummary` | Salida | `id`, `section`, `school_year_id`, `academic_level_id`. |
+| `ListEnrollmentsQuery` | Entrada | Embebe `PaginationParams` más `student_id?`, `school_year_id?`, `course_id?`, `status?`. |
+
+### Matrícula (enrollments): enrollments — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_enrollment` | Pública | Valida `student`, `(course, school_year)` y traduce `23505` con índices únicos parciales. |
+| `list_enrollments` | Pública | Lista paginada con filtros; carga `students` y `courses` con queries batch. |
+| `get_enrollment` | Pública | Devuelve con relaciones. |
+| `patch_enrollment` | Pública | Valida transición de la máquina de estados y aplica el cambio. |
+| `delete_enrollment` | Pública | Soft delete. |
+| `parse_enrollment_status` | Privada | Texto → enum. |
+| `is_terminal_status` | Privada | `withdrawn`, `transferred`, `graduated`, `cancelled` son terminales. |
+| `validate_enrollment_transition` | Privada | Aplica la máquina de estados; rechaza origen terminal y valida `withdrawal_date`. |
+| `translate_enrollment_db_err` | Privada | Mapea `ux_enrollments_one_current_per_student_year` y `ux_enrollments_student_course_active` a `enrollment_already_exists`. |
+| `to_enrollment_response` | Privada | Compone la respuesta con `student` y `course` anidados. |
+
+**Máquina de estados:**
+
+- Origen `active` o `repeating` → cualquier destino.
+- Origen terminal (`withdrawn`, `transferred`, `graduated`,
+  `cancelled`) → rechazado con `409
+  enrollment_invalid_status_transition`.
+- Mismo estado → `400 validation_error`.
+- `withdrawn` requiere `withdrawal_date ≥ enrollment_date`.
+
+### Matrícula (enrollments): enrollments — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_enrollment` | Inserta una matrícula. |
+| `find_enrollment_by_id` | Busca activa por id. |
+| `find_student_active` | Busca estudiante activo. |
+| `find_course_with_school_year` | Verifica la FK compuesta `(course_id, school_year_id)`. |
+| `list_enrollments_paginated` | Lista con cursor y filtros. |
+| `update_enrollment_status` | Cambia `status` y opcionalmente `withdrawal_date`. |
+| `list_students_by_ids` | Batch fetch de estudiantes. |
+| `list_courses_by_ids` | Batch fetch de cursos. |
+| `soft_delete_enrollment` | Soft delete por id. |
 
 ## Frontend
 

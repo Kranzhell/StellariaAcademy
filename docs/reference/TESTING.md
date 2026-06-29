@@ -188,7 +188,39 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
    relaciones pobladas.
 8. `DELETE /api/v1/teacher-assignments/{id}` responde `204`.
 9. Un token con `role=teacher` recibe `200` en `GET` y `403` en
-   `POST`.
+    `POST`.
+
+### Enrollments (`enrollments`)
+
+1. `POST /api/v1/enrollments` con `student_id`, `school_year_id` y
+   `course_id` válidos responde `201` con `status = "active"`,
+   `student` y `course` anidados.
+2. `POST` con `student_id` inexistente responde `400
+   validation_error`.
+3. `POST` con `(course_id, school_year_id)` que no se corresponden
+   responde `400 validation_error`.
+4. Repetir `POST` con un estudiante que ya tiene matrícula activa o
+   promovida en el mismo año o curso responde `409
+   enrollment_already_exists`.
+5. `GET /api/v1/enrollments?student_id=…` filtra correctamente.
+6. `GET /api/v1/enrollments?status=…` filtra por estado.
+7. `GET /api/v1/enrollments/{id}` responde `200` con relaciones
+   pobladas.
+8. `PATCH` a `withdrawn` con `withdrawal_date ≥ enrollment_date`
+   responde `200` y actualiza el estado.
+9. `PATCH` a `withdrawn` sin `withdrawal_date` responde `400
+   validation_error`.
+10. `PATCH` a `withdrawn` con `withdrawal_date < enrollment_date`
+    responde `400 validation_error`.
+11. `PATCH` desde un estado terminal (e.g. `withdrawn`) hacia
+    cualquier estado responde `409
+    enrollment_invalid_status_transition`.
+12. `PATCH` de `active` a `promoted` responde `200` y libera el slot
+    único del año.
+13. `DELETE` responde `204`; un `POST` posterior para la misma
+    pareja responde `201` (soft delete libera el slot único).
+14. Un token con `role=teacher` recibe `200` en `GET` y `403` en
+    `POST`.
 
 ## Referencias
 

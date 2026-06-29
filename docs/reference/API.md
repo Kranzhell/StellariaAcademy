@@ -52,6 +52,8 @@ código.
 | 409 | `course_subject_already_in_course` | La materia ya está agregada al curso |
 | 409 | `teacher_assignment_multiple_primary` | Ya existe un docente `primary` activo para esa materia del curso |
 | 409 | `teacher_assignment_duplicate` | Ya existe una asignación activa con el mismo `(course_subject, employee, role)` |
+| 409 | `enrollment_already_exists` | El estudiante ya tiene una matrícula activa o promovida en el mismo año o curso |
+| 409 | `enrollment_invalid_status_transition` | Transición de estado no permitida (origen terminal o inválida) |
 
 ## Autenticación y autorización
 
@@ -594,6 +596,72 @@ Borrado lógico. Requiere `TeacherAssignmentManage`. `204` en éxito;
 `workload_percentage` (string, dos decimales), `created_at`,
 `updated_at`, `course_subject: CourseSubjectSummary?` y
 `employee: EmployeeSummary?`. Las dos relaciones se cargan con dos
+queries batch.
+
+## Matrícula (enrollments) — Enrollments
+
+### `POST /api/v1/enrollments`
+
+Crea una matrícula anual. Requiere `EnrollmentManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `student_id` | uuid | Sí | Estudiante activo. |
+| `school_year_id` | uuid | Sí | Año escolar activo. |
+| `course_id` | uuid | Sí | Curso del año escolar indicado (FK compuesta). |
+| `enrollment_date` | date? | No | Default: hoy. |
+
+**Respuestas:** `201 Created` con `EnrollmentResponse` y
+`status = "active"`. `409 enrollment_already_exists` si el estudiante ya
+tiene una matrícula activa o promovida en el mismo año o curso. `400
+validation_error` ante FK inválido.
+
+### `GET /api/v1/enrollments`
+
+Lista matrículas activas con paginación cursor. Filtros
+`?student_id=&school_year_id=&course_id=&status=`. Requiere
+`EnrollmentRead`.
+
+### `GET /api/v1/enrollments/{id}`
+
+Devuelve la matrícula con `student` y `course` anidados. Requiere
+`EnrollmentRead`. `404` si no existe o está soft-deleted.
+
+### `PATCH /api/v1/enrollments/{id}`
+
+Cambia el estado de la matrícula. Requiere `EnrollmentManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `status` | string | Sí | Nuevo estado (ver máquina de estados). |
+| `withdrawal_date` | date? | Condicional | Obligatorio si `status = "withdrawn"`. Debe ser ≥ `enrollment_date`. |
+
+**Máquina de estados:**
+
+- Origen: `active`, `repeating`. Destinos válidos: `withdrawn`,
+  `transferred`, `promoted`, `repeating`, `graduated`, `cancelled`.
+- Estados terminales: `withdrawn`, `transferred`, `graduated`,
+  `cancelled`. Cualquier transición desde un estado terminal responde
+  `409 enrollment_invalid_status_transition`.
+- Mismo estado al actual responde `400 validation_error`.
+
+**Respuestas:** `200 OK` con la matrícula actualizada.
+
+### `DELETE /api/v1/enrollments/{id}`
+
+Borrado lógico. Requiere `EnrollmentManage`. Libera los slots de los
+índices únicos parciales (mismo estudiante/año o mismo
+estudiante/curso) para nuevas matrículas.
+
+**`EnrollmentResponse`:** `id`, `student_id`, `school_year_id`,
+`course_id`, `status` (string), `enrollment_date`, `withdrawal_date?`,
+`created_at`, `updated_at`, `student: EnrollmentStudentSummary?` (id,
+student_code) y `course: EnrollmentCourseSummary?` (id, section,
+school_year_id, academic_level_id). Las dos relaciones se cargan con
 queries batch.
 
 ## Referencias
