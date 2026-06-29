@@ -181,3 +181,58 @@ pub struct ListTeacherAssignmentsQuery {
     pub course_subject_id: Option<Uuid>,
     pub employee_id: Option<Uuid>,
 }
+
+// ── Enrollments ────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreateEnrollmentRequest {
+    pub student_id: Uuid,
+    pub school_year_id: Uuid,
+    pub course_id: Uuid,
+    pub enrollment_date: Option<NaiveDate>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateEnrollmentStatusRequest {
+    pub status: String,
+    pub withdrawal_date: Option<NaiveDate>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentResponse {
+    pub id: Uuid,
+    pub student_id: Uuid,
+    pub school_year_id: Uuid,
+    pub course_id: Uuid,
+    pub status: String,
+    pub enrollment_date: NaiveDate,
+    pub withdrawal_date: Option<NaiveDate>,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
+    pub student: Option<EnrollmentStudentSummary>,
+    pub course: Option<EnrollmentCourseSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentStudentSummary {
+    pub id: Uuid,
+    pub student_code: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentCourseSummary {
+    pub id: Uuid,
+    pub section: String,
+    pub school_year_id: Uuid,
+    pub academic_level_id: Uuid,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListEnrollmentsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+    pub student_id: Option<Uuid>,
+    pub school_year_id: Option<Uuid>,
+    pub course_id: Option<Uuid>,
+    pub status: Option<String>,
+}

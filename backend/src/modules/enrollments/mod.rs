@@ -1,7 +1,6 @@
 // Inscripciones de alumnos, asignaciones de profesores a secciones.
-// Esta fase implementa subjects. Las demás entidades (courses,
-// course_subjects, teacher_assignments, enrollments) se añaden en commits
-// posteriores del PR de Fase 1.
+// Fase 1 implementa los 5 dominios: subjects, courses,
+// course_subjects, teacher_assignments y enrollments.
 
 pub mod controllers;
 pub mod dto;
@@ -10,7 +9,7 @@ pub mod services;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
 use crate::core::state::AppState;
@@ -60,5 +59,13 @@ pub fn router() -> Router<AppState> {
         .route(
             "/teacher-assignments/{id}",
             axum::routing::delete(controllers::delete_teacher_assignment),
+        )
+        .route("/enrollments", post(controllers::create_enrollment))
+        .route("/enrollments", get(controllers::list_enrollments))
+        .route("/enrollments/{id}", get(controllers::get_enrollment))
+        .route("/enrollments/{id}", patch(controllers::patch_enrollment))
+        .route(
+            "/enrollments/{id}",
+            axum::routing::delete(controllers::delete_enrollment),
         )
 }

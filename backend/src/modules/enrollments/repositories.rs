@@ -2,14 +2,14 @@ use chrono::{DateTime, Utc};
 use sea_orm::sea_query::{Expr, IntoCondition, Value};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
-    QuerySelect,
+    QuerySelect, Set,
 };
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
 use crate::entities::{
-    academic_levels, course_subjects, courses, employees, school_years, subjects,
-    teacher_assignments,
+    academic_levels, course_subjects, courses, employees, enrollments, school_years, students,
+    subjects, teacher_assignments,
 };
 
 // ── Subjects ───────────────────────────────────────────────────────────
@@ -395,6 +395,156 @@ pub async fn soft_delete_teacher_assignment<C: ConnectionTrait>(
         )
         .filter(teacher_assignments::Column::Id.eq(id))
         .filter(teacher_assignments::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+// ── Enrollments ────────────────────────────────────────────────────────
+
+pub async fn insert_enrollment<C: ConnectionTrait>(
+    db: &C,
+    model: enrollments::ActiveModel,
+) -> Result<enrollments::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_enrollment_by_id<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<enrollments::Model>, AppError> {
+    Ok(enrollments::Entity::find_by_id(id)
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_student_active<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<students::Model>, AppError> {
+    Ok(students::Entity::find_by_id(id)
+        .filter(students::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn find_course_with_school_year<C: ConnectionTrait>(
+    db: &C,
+    course_id: Uuid,
+    school_year_id: Uuid,
+) -> Result<Option<courses::Model>, AppError> {
+    Ok(courses::Entity::find_by_id(course_id)
+        .filter(courses::Column::SchoolYearId.eq(school_year_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_enrollments_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+    student_id: Option<Uuid>,
+    school_year_id: Option<Uuid>,
+    course_id: Option<Uuid>,
+    status: Option<crate::entities::sea_orm_active_enums::EnrollmentStatus>,
+) -> Result<Vec<enrollments::Model>, AppError> {
+    let mut condition = enrollments::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(enrollments.created_at, enrollments.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+    if let Some(s) = student_id {
+        condition = condition.add(enrollments::Column::StudentId.eq(s));
+    }
+    if let Some(sy) = school_year_id {
+        condition = condition.add(enrollments::Column::SchoolYearId.eq(sy));
+    }
+    if let Some(c) = course_id {
+        condition = condition.add(enrollments::Column::CourseId.eq(c));
+    }
+    if let Some(st) = status {
+        condition = condition.add(enrollments::Column::Status.eq(st));
+    }
+
+    let rows = enrollments::Entity::find()
+        .filter(condition)
+        .order_by_desc(enrollments::Column::CreatedAt)
+        .order_by_desc(enrollments::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn update_enrollment_status<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    new_status: crate::entities::sea_orm_active_enums::EnrollmentStatus,
+    withdrawal_date: Option<chrono::NaiveDate>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut active = enrollments::ActiveModel {
+        status: Set(new_status),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(wd) = withdrawal_date {
+        active.withdrawal_date = Set(Some(wd));
+    }
+    let result = enrollments::Entity::update_many()
+        .set(active)
+        .filter(enrollments::Column::Id.eq(id))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+pub async fn list_students_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<students::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(students::Entity::find()
+        .filter(students::Column::Id.is_in(ids))
+        .filter(students::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn list_courses_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<courses::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(courses::Entity::find()
+        .filter(courses::Column::Id.is_in(ids))
+        .filter(courses::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn soft_delete_enrollment<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = enrollments::Entity::update_many()
+        .col_expr(enrollments::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(enrollments::Column::Id.eq(id))
+        .filter(enrollments::Column::DeletedAt.is_null())
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)

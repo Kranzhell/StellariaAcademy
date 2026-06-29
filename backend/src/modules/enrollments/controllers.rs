@@ -6,17 +6,19 @@ use axum::{
 use uuid::Uuid;
 
 use crate::core::authz::{
-    CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, RequirePermission,
-    SubjectManage, SubjectRead, TeacherAssignmentManage, TeacherAssignmentRead,
+    CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EnrollmentManage,
+    EnrollmentRead, RequirePermission, SubjectManage, SubjectRead, TeacherAssignmentManage,
+    TeacherAssignmentRead,
 };
 use crate::core::errors::AppError;
 use crate::core::pagination::Page;
 use crate::core::state::AppState;
 use crate::modules::enrollments::dto::{
     CourseResponse, CourseSubjectResponse, CreateCourseRequest, CreateCourseSubjectRequest,
-    CreateSubjectRequest, CreateTeacherAssignmentRequest, ListCourseSubjectsQuery,
-    ListCoursesQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery, SubjectResponse,
-    TeacherAssignmentResponse,
+    CreateEnrollmentRequest, CreateSubjectRequest, CreateTeacherAssignmentRequest,
+    EnrollmentResponse, ListCourseSubjectsQuery, ListCoursesQuery, ListEnrollmentsQuery,
+    ListSubjectsQuery, ListTeacherAssignmentsQuery, SubjectResponse, TeacherAssignmentResponse,
+    UpdateEnrollmentStatusRequest,
 };
 use crate::modules::enrollments::services;
 
@@ -162,5 +164,53 @@ pub async fn delete_teacher_assignment(
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
     services::delete_teacher_assignment(&state, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Enrollments ────────────────────────────────────────────────────────
+
+pub async fn create_enrollment(
+    State(state): State<AppState>,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<CreateEnrollmentRequest>,
+) -> Result<(StatusCode, Json<EnrollmentResponse>), AppError> {
+    let response = services::create_enrollment(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_enrollments(
+    State(state): State<AppState>,
+    _: RequirePermission<EnrollmentRead>,
+    Query(query): Query<ListEnrollmentsQuery>,
+) -> Result<Json<Page<EnrollmentResponse>>, AppError> {
+    let response = services::list_enrollments(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_enrollment(
+    State(state): State<AppState>,
+    _: RequirePermission<EnrollmentRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<EnrollmentResponse>, AppError> {
+    let response = services::get_enrollment(&state, id).await?;
+    Ok(Json(response))
+}
+
+pub async fn patch_enrollment(
+    State(state): State<AppState>,
+    _: RequirePermission<EnrollmentManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateEnrollmentStatusRequest>,
+) -> Result<Json<EnrollmentResponse>, AppError> {
+    let response = services::patch_enrollment(&state, id, req).await?;
+    Ok(Json(response))
+}
+
+pub async fn delete_enrollment(
+    State(state): State<AppState>,
+    _: RequirePermission<EnrollmentManage>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    services::delete_enrollment(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

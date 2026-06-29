@@ -9,10 +9,12 @@ use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{
-    EmployeeType, GradingScaleType, TeacherAssignmentRole, TeacherAssignmentStatus,
+    EmployeeType, EnrollmentStatus, GradingScaleType, TeacherAssignmentRole,
+    TeacherAssignmentStatus,
 };
 use crate::entities::{
-    course_subjects, courses, employees, school_years, subjects, teacher_assignments,
+    course_subjects, courses, employees, enrollments, school_years, students, subjects,
+    teacher_assignments,
 };
 use crate::modules::enrollments::dto::*;
 use crate::modules::enrollments::repositories;
@@ -795,5 +797,282 @@ fn employee_type_to_str(t: EmployeeType) -> String {
         EmployeeType::Administrative => "administrative".to_string(),
         EmployeeType::Director => "director".to_string(),
         EmployeeType::Coordinator => "coordinator".to_string(),
+    }
+}
+
+// ── Enrollments ────────────────────────────────────────────────────────
+
+pub async fn create_enrollment(
+    state: &AppState,
+    req: CreateEnrollmentRequest,
+) -> Result<EnrollmentResponse, AppError> {
+    if repositories::find_student_active(&state.db, req.student_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "student_id does not exist or is deleted".into(),
+        ));
+    }
+    if repositories::find_course_with_school_year(&state.db, req.course_id, req.school_year_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "course_id does not exist for the given school_year_id".into(),
+        ));
+    }
+
+    let enrollment_date = req
+        .enrollment_date
+        .unwrap_or_else(|| chrono::Utc::now().date_naive());
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let model = enrollments::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        student_id: Set(req.student_id),
+        school_year_id: Set(req.school_year_id),
+        course_id: Set(req.course_id),
+        status: Set(EnrollmentStatus::Active),
+        enrollment_date: Set(enrollment_date),
+        withdrawal_date: Set(None),
+        created_at: Set(now),
+        updated_at: Set(now),
+        deleted_at: Set(None),
+    };
+
+    let inserted = repositories::insert_enrollment(&state.db, model)
+        .await
+        .map_err(translate_enrollment_db_err)?;
+
+    let enr = repositories::find_enrollment_by_id(&state.db, inserted.id)
+        .await?
+        .ok_or_else(|| AppError::Internal("enrollment not found after insert".into()))?;
+    assemble_enrollment_response(&state.db, &enr).await
+}
+
+pub async fn list_enrollments(
+    state: &AppState,
+    query: ListEnrollmentsQuery,
+) -> Result<Page<EnrollmentResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let fetch_limit = (limit as u64).saturating_add(1);
+
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
+        None => None,
+    };
+    let status = query
+        .status
+        .as_deref()
+        .map(parse_enrollment_status)
+        .transpose()?;
+
+    let rows = repositories::list_enrollments_paginated(
+        &state.db,
+        cursor,
+        fetch_limit,
+        query.student_id,
+        query.school_year_id,
+        query.course_id,
+        status,
+    )
+    .await?;
+
+    let student_ids: Vec<Uuid> = rows.iter().map(|r| r.student_id).collect();
+    let course_ids: Vec<Uuid> = rows.iter().map(|r| r.course_id).collect();
+    let sts = repositories::list_students_by_ids(&state.db, student_ids).await?;
+    let crs = repositories::list_courses_by_ids(&state.db, course_ids).await?;
+    let st_map: HashMap<Uuid, students::Model> = sts.into_iter().map(|s| (s.id, s)).collect();
+    let c_map: HashMap<Uuid, courses::Model> = crs.into_iter().map(|c| (c.id, c)).collect();
+
+    let responses: Vec<EnrollmentResponse> = rows
+        .iter()
+        .map(|r| {
+            let s = st_map.get(&r.student_id);
+            let c = c_map.get(&r.course_id);
+            to_enrollment_response(r, s, c)
+        })
+        .collect();
+
+    Ok(build_page(responses, limit, |r| {
+        (r.created_at.into(), r.id)
+    }))
+}
+
+pub async fn get_enrollment(state: &AppState, id: Uuid) -> Result<EnrollmentResponse, AppError> {
+    let enr = repositories::find_enrollment_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    assemble_enrollment_response(&state.db, &enr).await
+}
+
+pub async fn patch_enrollment(
+    state: &AppState,
+    id: Uuid,
+    req: UpdateEnrollmentStatusRequest,
+) -> Result<EnrollmentResponse, AppError> {
+    let current = repositories::find_enrollment_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let new_status = parse_enrollment_status(&req.status)?;
+    validate_enrollment_transition(
+        current.status.clone(),
+        new_status.clone(),
+        req.withdrawal_date,
+        current.enrollment_date,
+    )?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated =
+        repositories::update_enrollment_status(&state.db, id, new_status, req.withdrawal_date, now)
+            .await
+            .map_err(translate_enrollment_db_err)?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+    let enr = repositories::find_enrollment_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    assemble_enrollment_response(&state.db, &enr).await
+}
+
+pub async fn delete_enrollment(state: &AppState, id: Uuid) -> Result<(), AppError> {
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let deleted = repositories::soft_delete_enrollment(&state.db, id, now).await?;
+    if !deleted {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+async fn assemble_enrollment_response(
+    db: &sea_orm::DatabaseConnection,
+    enr: &enrollments::Model,
+) -> Result<EnrollmentResponse, AppError> {
+    let s = repositories::find_student_active(db, enr.student_id).await?;
+    let c = repositories::find_course_by_id(db, enr.course_id).await?;
+    Ok(to_enrollment_response(enr, s.as_ref(), c.as_ref()))
+}
+
+// ── Enrollments helpers ────────────────────────────────────────────────
+
+fn parse_enrollment_status(s: &str) -> Result<EnrollmentStatus, AppError> {
+    match s {
+        "active" => Ok(EnrollmentStatus::Active),
+        "withdrawn" => Ok(EnrollmentStatus::Withdrawn),
+        "transferred" => Ok(EnrollmentStatus::Transferred),
+        "promoted" => Ok(EnrollmentStatus::Promoted),
+        "repeating" => Ok(EnrollmentStatus::Repeating),
+        "graduated" => Ok(EnrollmentStatus::Graduated),
+        "cancelled" => Ok(EnrollmentStatus::Cancelled),
+        other => Err(AppError::Validation(format!(
+            "invalid enrollment status '{other}'"
+        ))),
+    }
+}
+
+fn is_terminal_status(s: &EnrollmentStatus) -> bool {
+    matches!(
+        s,
+        EnrollmentStatus::Withdrawn
+            | EnrollmentStatus::Transferred
+            | EnrollmentStatus::Graduated
+            | EnrollmentStatus::Cancelled
+    )
+}
+
+fn validate_enrollment_transition(
+    current: EnrollmentStatus,
+    new: EnrollmentStatus,
+    withdrawal_date: Option<chrono::NaiveDate>,
+    enrollment_date: chrono::NaiveDate,
+) -> Result<(), AppError> {
+    if is_terminal_status(&current) {
+        return Err(AppError::Conflict {
+            code: "enrollment_invalid_status_transition",
+            message: format!(
+                "Cannot transition from terminal status '{}' to '{}'.",
+                enrollment_status_to_str(current),
+                enrollment_status_to_str(new.clone())
+            ),
+        });
+    }
+    if current == new {
+        return Err(AppError::Validation(format!(
+            "enrollment is already in status '{}'",
+            enrollment_status_to_str(current)
+        )));
+    }
+    if new == EnrollmentStatus::Withdrawn {
+        let wd = withdrawal_date.ok_or_else(|| {
+            AppError::Validation(
+                "withdrawal_date is required when transitioning to 'withdrawn'".into(),
+            )
+        })?;
+        if wd < enrollment_date {
+            return Err(AppError::Validation(
+                "withdrawal_date must be greater than or equal to enrollment_date".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn translate_enrollment_db_err(e: AppError) -> AppError {
+    if !is_unique_violation(e.db_ref()) {
+        return e;
+    }
+    let name = constraint_name(e.db_ref()).unwrap_or("");
+    let code = match name {
+        "ux_enrollments_one_current_per_student_year" => "enrollment_already_exists",
+        "ux_enrollments_student_course_active" => "enrollment_already_exists",
+        _ => "enrollment_conflict",
+    };
+    AppError::Conflict {
+        code,
+        message: "The student already has an active enrollment for this school year or course."
+            .into(),
+    }
+}
+
+fn to_enrollment_response(
+    m: &enrollments::Model,
+    s: Option<&students::Model>,
+    c: Option<&courses::Model>,
+) -> EnrollmentResponse {
+    EnrollmentResponse {
+        id: m.id,
+        student_id: m.student_id,
+        school_year_id: m.school_year_id,
+        course_id: m.course_id,
+        status: enrollment_status_to_str(m.status.clone()),
+        enrollment_date: m.enrollment_date,
+        withdrawal_date: m.withdrawal_date,
+        created_at: m.created_at,
+        updated_at: m.updated_at,
+        student: s.map(|st| EnrollmentStudentSummary {
+            id: st.id,
+            student_code: st.student_code.clone(),
+        }),
+        course: c.map(|co| EnrollmentCourseSummary {
+            id: co.id,
+            section: co.section.clone(),
+            school_year_id: co.school_year_id,
+            academic_level_id: co.academic_level_id,
+        }),
+    }
+}
+
+fn enrollment_status_to_str(s: EnrollmentStatus) -> String {
+    match s {
+        EnrollmentStatus::Active => "active".to_string(),
+        EnrollmentStatus::Withdrawn => "withdrawn".to_string(),
+        EnrollmentStatus::Transferred => "transferred".to_string(),
+        EnrollmentStatus::Promoted => "promoted".to_string(),
+        EnrollmentStatus::Repeating => "repeating".to_string(),
+        EnrollmentStatus::Graduated => "graduated".to_string(),
+        EnrollmentStatus::Cancelled => "cancelled".to_string(),
     }
 }
