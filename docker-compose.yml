@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: stellaria-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stellaria
+      POSTGRES_PASSWORD: stellaria
+      POSTGRES_DB: stellaria_academy
+    ports:
+      - "5432:5432"
+    volumes:
+      - stellaria-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stellaria -d stellaria_academy"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  stellaria-postgres-data:
+    name: stellaria-postgres-data
