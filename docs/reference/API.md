@@ -59,6 +59,7 @@ código.
 | 409 | `schedule_teacher_overlap` | El docente ya tiene otro bloque solapado |
 | 409 | `schedule_classroom_overlap` | El aula ya está reservada en ese horario |
 | 409 | `schedule_fk_inconsistent` | `course_subject_id` o `teacher_assignment_id` no son coherentes entre sí o con el resto del payload |
+| 409 | `evaluation_number_taken` | Ya existe una evaluación con ese número para la misma materia y lapso |
 
 ## Autenticación y autorización
 
@@ -767,6 +768,53 @@ Borrado lógico. `ScheduleManage`. `204` en éxito; `404` si no existe.
 - `ex_schedule_no_teacher_overlap`: lo mismo sobre `teacher_employee_id`.
 - `ex_schedule_no_classroom_overlap`: lo mismo sobre `classroom_id`
   (cuando no es `NULL`).
+
+## Grading — Evaluations
+
+### `POST /api/v1/evaluations`
+
+Crea una evaluación. Requiere `EvaluationManage`.
+
+**Body:**
+
+| Campo | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `course_subject_id` | uuid | Sí | `course_subject` activo. |
+| `term_id` | uuid | Sí | Lapso existente. |
+| `teacher_assignment_id` | uuid? | No | Asignación activa. |
+| `evaluation_number` | int | Sí | Mayor que 0; único por `(course_subject_id, term_id)`. |
+| `title` | string | Sí | 1–150 caracteres. |
+| `description` | string? | No | |
+| `weight_percentage` | number? | No | 0–100. Suma por `(course_subject_id, term_id)` ≤ 100 (validación de servicio, best-effort; ver `docs/proposals/0002-grading-pre-work.md`). |
+| `due_on` | date? | No | |
+| `status` | string? | No | `draft` (default), `published`, `closed`, `cancelled`. |
+
+**Respuestas:** `201 Created` con `EvaluationResponse`. `409
+evaluation_number_taken` si el número ya está usado en el mismo
+`(course_subject_id, term_id)`. `400 validation_error` ante FK inválida
+o suma de pesos excedida.
+
+### `GET /api/v1/evaluations`
+
+Lista evaluaciones activas con paginación cursor. Filtros opcionales:
+`course_subject_id`, `term_id`, `status`. Requiere `EvaluationRead`.
+
+### `GET /api/v1/evaluations/{id}`
+
+Devuelve una evaluación con `course_subject` y `term` anidados. Requiere
+`EvaluationRead`. `404` si no existe o está soft-deleted.
+
+### `DELETE /api/v1/evaluations/{id}`
+
+Borrado lógico. Requiere `EvaluationManage`. `204` en éxito; `404` si no
+existe.
+
+**`EvaluationResponse`:** `id`, `course_subject_id`, `term_id`,
+`teacher_assignment_id?`, `evaluation_number`, `title`, `description?`,
+`status` (string), `weight_percentage?` (string, dos decimales), `due_on?`,
+`published_at?`, `closed_at?`, `created_at`, `updated_at`,
+`course_subject: CourseSubjectEvalSummary?` (id, course_id, subject_id),
+`term: TermEvalSummary?` (id, term_number, name).
 
 ## Referencias
 

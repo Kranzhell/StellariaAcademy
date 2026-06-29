@@ -154,6 +154,7 @@ La declaración central está en
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
+| `grading` | Parcial | Evaluations implementadas. student_evaluation_grades y term_subject_results pendientes. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
@@ -739,6 +740,49 @@ Archivo:
 | `list_schedule_slots_paginated` | Lista con cursor y hasta seis filtros. |
 | `list_school_years_by_ids` / `list_terms_by_ids` / `list_courses_by_ids` / `list_course_subjects_by_ids` / `list_teacher_assignments_by_ids` / `list_classrooms_by_ids` | Batch fetches para evitar N+1. |
 | `soft_delete_schedule_slot` | Soft delete por id. |
+
+### Grading: evaluations — rutas y DTOs
+
+| Método y ruta | Función | Protección | Responsabilidad |
+|---|---|---|---|
+| `POST /api/v1/evaluations` | `create_evaluation` | `EvaluationManage` | Crea una evaluación. |
+| `GET /api/v1/evaluations` | `list_evaluations` | `EvaluationRead` | Lista con paginación y filtros. |
+| `GET /api/v1/evaluations/{id}` | `get_evaluation` | `EvaluationRead` | Devuelve con `course_subject` y `term` anidados. |
+| `DELETE /api/v1/evaluations/{id}` | `delete_evaluation` | `EvaluationManage` | Soft delete. |
+
+| Tipo DTO | Dirección | Responsabilidad |
+|---|---|---|
+| `CreateEvaluationRequest` | Entrada | `course_subject_id`, `term_id`, `teacher_assignment_id?`, `evaluation_number`, `title`, `description?`, `weight_percentage?`, `due_on?`, `status?`. |
+| `EvaluationResponse` | Salida | Con `status` (string), `weight_percentage?` (string), `course_subject: CourseSubjectEvalSummary?`, `term: TermEvalSummary?`. |
+| `ListEvaluationsQuery` | Entrada | Embebe `PaginationParams` más `course_subject_id?`, `term_id?`, `status?`. |
+
+### Grading: evaluations — servicios
+
+| Función | Visibilidad | Responsabilidad |
+|---|---|---|
+| `create_evaluation` | Pública | Valida título, número, `weight_percentage`, FKs y suma de pesos (best-effort). Inserta. |
+| `list_evaluations` | Pública | Lista paginada con filtros; carga `course_subjects` y `terms` con queries batch. |
+| `get_evaluation` | Pública | Devuelve con relaciones. |
+| `delete_evaluation` | Pública | Soft delete. |
+| `validate_evaluation_request` / `parse_evaluation_status` / `parse_evaluation_weight` | Privada | Validaciones y parseo. |
+| `translate_evaluation_db_err` | Privada | `23505` con `ux_evaluations_course_subject_term_number_active` → `evaluation_number_taken`. |
+| `to_evaluation_response` | Privada | Compone la respuesta. |
+
+**Validación de suma de pesos (best-effort):** `sum_active_weights` consulta
+las evaluaciones activas del mismo `(course_subject_id, term_id)` y
+rechaza con `400 validation_error` si la nueva suma supera 100. Sin
+constraint declarativa (ver `docs/proposals/0002-grading-pre-work.md`).
+
+### Grading: evaluations — repositorios
+
+| Función | Responsabilidad |
+|---|---|
+| `insert_evaluation` / `find_evaluation_by_id` | CRUD básico. |
+| `find_course_subject_active` / `find_term_by_id` / `find_teacher_assignment_active` | Validaciones de FK. |
+| `sum_active_weights` | Suma los `weight_percentage` activos para un par `(course_subject, term)`. Una sola query + agregación en memoria. |
+| `list_evaluations_paginated` | Lista con cursor y filtros. |
+| `list_course_subjects_by_ids` / `list_terms_by_ids` | Batch fetches para evitar N+1. |
+| `soft_delete_evaluation` | Soft delete por id. |
 
 ## Frontend
 

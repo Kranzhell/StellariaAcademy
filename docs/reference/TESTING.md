@@ -269,6 +269,29 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 12. **Concurrencia (classroom):** análogo a (10) sobre `classroom_id`,
     esperando `409 schedule_classroom_overlap`.
 
+### Evaluations (`grading`)
+
+1. `POST /api/v1/evaluations` con `course_subject_id`, `term_id`,
+   `evaluation_number`, `title` y opcionalmente `weight_percentage`
+   válidos responde `201` con `course_subject` y `term` anidados.
+2. Repetir `(course_subject_id, term_id, evaluation_number)` activo
+   responde `409 evaluation_number_taken`.
+3. `weight_percentage` fuera de `[0, 100]` responde `400
+   validation_error`.
+4. Suma de `weight_percentage` para el mismo `(course_subject_id,
+   term_id)` que supera 100 responde `400 validation_error`.
+5. `course_subject_id` inexistente o borrado responde `400
+   validation_error`.
+6. `GET /api/v1/evaluations?course_subject_id=…` filtra
+   correctamente.
+7. `GET /api/v1/evaluations/{id}` responde `200` con `course_subject`
+   y `term` poblados.
+8. `DELETE /api/v1/evaluations/{id}` responde `204`; un `POST`
+   posterior con el mismo `(course_subject_id, term_id,
+   evaluation_number)` responde `201` (soft delete libera el slot
+   único parcial).
+9. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+
 ## Referencias
 
 - [ADR-0004](../decisions/0004-backend-test-strategy.md)
