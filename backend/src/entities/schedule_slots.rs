@@ -34,12 +34,20 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(
         belongs_to = "super::academic_terms::Entity",
+        from = "(Column::TermId, Column::SchoolYearId)",
+        to = "(super::academic_terms::Column::Id, super::academic_terms::Column::SchoolYearId)",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    AcademicTerms2,
+    #[sea_orm(
+        belongs_to = "super::academic_terms::Entity",
         from = "Column::TermId",
         to = "super::academic_terms::Column::Id",
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    AcademicTerms,
+    AcademicTerms1,
     #[sea_orm(
         belongs_to = "super::classrooms::Entity",
         from = "Column::ClassroomId",
@@ -80,12 +88,6 @@ pub enum Relation {
         on_delete = "Restrict"
     )]
     TeacherAssignments,
-}
-
-impl Related<super::academic_terms::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::AcademicTerms.def()
-    }
 }
 
 impl Related<super::classrooms::Entity> for Entity {

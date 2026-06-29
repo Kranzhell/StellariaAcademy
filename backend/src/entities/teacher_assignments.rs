@@ -11,7 +11,7 @@ pub struct Model {
     #[sea_orm(
         primary_key,
         auto_increment = false,
-        unique_key = "ux_teacher_assignments_id_employee_course_subject"
+        unique_key = "ux_teacher_assignments_id_course_subject"
     )]
     pub id: Uuid,
     #[sea_orm(unique)]
@@ -48,8 +48,6 @@ pub enum Relation {
         on_delete = "Restrict"
     )]
     Employees,
-    #[sea_orm(has_many = "super::evaluations::Entity")]
-    Evaluations,
     #[sea_orm(has_many = "super::schedule_slots::Entity")]
     ScheduleSlots,
 }
@@ -63,12 +61,6 @@ impl Related<super::course_subjects::Entity> for Entity {
 impl Related<super::employees::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Employees.def()
-    }
-}
-
-impl Related<super::evaluations::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Evaluations.def()
     }
 }
 

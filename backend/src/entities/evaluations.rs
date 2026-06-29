@@ -70,7 +70,15 @@ pub enum Relation {
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    TeacherAssignments,
+    TeacherAssignments2,
+    #[sea_orm(
+        belongs_to = "super::teacher_assignments::Entity",
+        from = "(Column::TeacherAssignmentId, Column::CourseSubjectId)",
+        to = "(super::teacher_assignments::Column::Id, super::teacher_assignments::Column::CourseSubjectId)",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    TeacherAssignments1,
 }
 
 impl Related<super::academic_terms::Entity> for Entity {
@@ -94,12 +102,6 @@ impl Related<super::employees::Entity> for Entity {
 impl Related<super::student_evaluation_grades::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::StudentEvaluationGrades.def()
-    }
-}
-
-impl Related<super::teacher_assignments::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::TeacherAssignments.def()
     }
 }
 

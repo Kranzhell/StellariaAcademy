@@ -15,11 +15,17 @@ pub struct Model {
     #[sea_orm(unique_key = "ux_grades_current_per_enrollment_evaluation")]
     pub evaluation_id: Uuid,
     pub graded_by_employee_id: Option<Uuid>,
-    #[sea_orm(column_type = "Decimal(Some((5, 2)))", nullable)]
+    #[sea_orm(
+        column_type = "Decimal(Some((5, 2)))",
+        nullable,
+        unique_key = "ux_grades_current_per_enrollment_evaluation"
+    )]
     pub quantitative_grade: Option<Decimal>,
+    #[sea_orm(unique_key = "ux_grades_current_per_enrollment_evaluation")]
     pub qualitative_grade: Option<QualitativeGradeType>,
     #[sea_orm(column_type = "Text", nullable)]
     pub observation: Option<String>,
+    #[sea_orm(unique_key = "ux_grades_current_per_enrollment_evaluation")]
     pub graded_at: DateTimeWithTimeZone,
     pub voided_at: Option<DateTimeWithTimeZone>,
     pub voided_by_employee_id: Option<Uuid>,

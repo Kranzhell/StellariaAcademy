@@ -13,13 +13,14 @@ pub struct Model {
         unique_key = "ux_enrollments_id_student"
     )]
     pub id: Uuid,
-    #[sea_orm(unique_key = "ux_enrollments_student_course_active")]
+    #[sea_orm(unique_key = "ux_enrollments_one_current_per_student_year")]
     pub student_id: Uuid,
     #[sea_orm(unique_key = "ux_enrollments_one_current_per_student_year")]
     pub school_year_id: Uuid,
-    #[sea_orm(unique_key = "ux_enrollments_student_course_active")]
+    #[sea_orm(unique_key = "ux_enrollments_one_current_per_student_year")]
     pub course_id: Uuid,
     pub status: EnrollmentStatus,
+    #[sea_orm(unique_key = "ux_enrollments_one_current_per_student_year")]
     pub enrollment_date: Date,
     pub withdrawal_date: Option<Date>,
     pub created_at: DateTimeWithTimeZone,
