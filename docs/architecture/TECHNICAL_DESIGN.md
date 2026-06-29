@@ -417,8 +417,11 @@ Recordatorio de los pendientes relevantes para este documento:
 - Resolver identidad no-empleado antes de implementar acceso de estudiantes y
   representantes.
 - Definir la topología de producción antes de crear Dockerfiles.
-- Implementar `enrollments` (siguiente dominio en la secuencia).
 - Crear `DEPLOYMENT.md`.
+
+`enrollments` (sujeto, curso, course_subject, teacher_assignment,
+enrollment) ya está implementado y cubierto por pruebas de integración;
+su estado vive ahora en `MAP.md` y `ROADMAP.md`.
 
 ## Riesgos y deuda técnica
 

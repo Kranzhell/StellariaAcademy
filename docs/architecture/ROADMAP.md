@@ -31,25 +31,27 @@ dependencias técnicas del dominio, no estimaciones de calendario.
 - Sin multi-tenancy, sin alta disponibilidad y sin soporte offline en esta
   etapa.
 
-## Estado al inicio del roadmap
+## Estado al cierre de Fase 0 y Fase 1
 
 | Área | Estado | Notas |
 |---|---|---|
 | Backend — `identity` | Implementado con tests | Bootstrap, login, JWT HS256, Argon2, `BOOTSTRAP_TOKEN` opcional. |
 | Backend — `academic_calendar` | Implementado con tests | Años escolares, lapsos, niveles académicos. |
 | Backend — `directory` | Implementado con tests | Personas, empleados, estudiantes, representantes y sus relaciones. |
-| Backend — `enrollments` | Stub con esquema | Tablas en la migración; `controllers.rs` con `// TODO`. |
-| Backend — `scheduling` | Stub con esquema | Tablas y restricciones GiST en la migración; `controllers.rs` con `// TODO`. |
-| Backend — `grading` | Stub con esquema | Tablas en la migración; `controllers.rs` con `// TODO`. |
-| Frontend | Scaffolding | Angular 22 standalone, sin cliente HTTP, sin rutas funcionales, sin guards ni interceptores. |
-| Migraciones | 2 archivos | `m20260531_220000_create_schema` + `m20260628_100000_add_integrity_and_index_constraints`. |
-| ADRs | 4 aceptados | Estructura documental, versionado de API, RBAC mínimo, estrategia de tests. |
-| Documentación | Buena base | `CONTEXT.md`, `MAP.md`, `TECHNICAL_DESIGN.md`, `DATABASE.md`, `hardening.md`, `API.md`, `TESTING.md`. |
-| Infra / operación | Incipiente | `docker-compose.yml` solo para Postgres de desarrollo. Sin CI, sin rate limiting, sin reverse proxy, sin runbooks, sin métricas. |
+| Backend — `enrollments` | **Implementado con tests (Fase 1 cerrada)** | Subjects, courses, course_subjects, teacher_assignments y enrollments. Paginación cursor-based. Máquina de estados en enrollments. |
+| Backend — `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
+| Backend — `scheduling` | Stub | Aulas y bloques horarios. |
+| Frontend | Scaffolding | Angular 22 standalone, sin cliente HTTP, sin rutas funcionales. |
+| CI | Operativo | `fmt`, `clippy -D warnings`, `cargo test` (testcontainers), `pnpm install/test/build`. |
+| Documentación | `ROADMAP.md`, `CONTEXT.md`, `MAP.md`, `TECHNICAL_DESIGN.md`, `DATABASE.md`, `hardening.md`, `API.md`, `TESTING.md`. | |
 
 ## Fases
 
 ### Fase 0 — Higiene documental, CI base y preparación
+
+**Estado:** cerrada (2026-06-29). 14 commits: 1 pre-work, 1 helper de
+paginación, 1 RBAC, 5 sub-fases de `enrollments` con sus tests y docs,
+1 cierre documental.
 
 **Objetivo:** cimientos de calidad y tooling antes de seguir construyendo, y
 alinear la documentación con el estado real del código.
@@ -80,6 +82,14 @@ alinear la documentación con el estado real del código.
 ---
 
 ### Fase 1 — Módulo `enrollments`
+
+**Estado:** cerrada (2026-06-29). 14 commits en la rama: pre-work del
+helper de tests, helper de paginación cursor-based, permisos
+`SubjectManage/Read` y `Course*` y `CourseSubject*` y
+`TeacherAssignment*` y `Enrollment*`, las 5 sub-fases
+(`subjects`, `courses`, `course_subjects`, `teacher_assignments`,
+`enrollments`) con sus tests de integración y documentación en
+`MAP.md`, `API.md` y `TESTING.md`, y un cierre de Fase 1.
 
 **Objetivo:** implementar el siguiente dominio de la secuencia técnica.
 Cubre cursos, secciones, materias, asignaciones docentes y matrículas.
