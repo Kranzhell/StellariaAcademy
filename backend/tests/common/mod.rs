@@ -5,7 +5,7 @@ use stellaria_core::{
     config::environment::AppConfig,
     core::state::{AppState, JwtKeys},
 };
-use testcontainers::ImageExt;
+use testcontainers::{ContainerAsync, ImageExt};
 use testcontainers_modules::postgres::Postgres;
 
 /// Configuración de prueba: router, estado y opcionalmente token y rol.
@@ -13,13 +13,17 @@ use testcontainers_modules::postgres::Postgres;
 pub struct TestApp {
     pub router: Router,
     pub state: AppState,
+    #[allow(dead_code)]
+    container: ContainerAsync<Postgres>,
 }
 
 /// Levanta un contenedor PostgreSQL, aplica las migraciones y construye
 /// un `Router` listo para probar con `tower::ServiceExt::oneshot`.
 pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
     let container = testcontainers::runners::AsyncRunner::start(
-        Postgres::default().with_tag("18-alpine"),
+        Postgres::default()
+            .with_tag("18")
+            .with_shm_size(256 * 1024 * 1024),
     )
     .await
     .expect("postgres container");
@@ -28,7 +32,12 @@ pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
     let database_url = format!("postgres://postgres:postgres@127.0.0.1:{host_port}/postgres");
 
     let mut options = ConnectOptions::new(&database_url);
-    options.max_connections(5).min_connections(1);
+    options
+        .max_connections(10)
+        .min_connections(1)
+        .connect_timeout(std::time::Duration::from_secs(30))
+        .acquire_timeout(std::time::Duration::from_secs(30))
+        .idle_timeout(std::time::Duration::from_secs(300));
     let db = Database::connect(options)
         .await
         .expect("connect to test db");
@@ -36,7 +45,6 @@ pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
     migration::Migrator::up(&db, None)
         .await
         .expect("apply migrations");
-    let _ = container; // mantener el contenedor vivo
 
     let config = build_config(&database_url, config_overrides);
 
@@ -46,10 +54,16 @@ pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
         config: config.clone(),
     };
 
-    let api = Router::new().merge(stellaria_core::modules::identity::router());
+    let api = Router::new()
+        .merge(stellaria_core::modules::identity::router())
+        .merge(stellaria_core::modules::directory::router());
     let router = Router::new().nest("/api/v1", api).with_state(state.clone());
 
-    TestApp { router, state }
+    TestApp {
+        router,
+        state,
+        container,
+    }
 }
 
 #[derive(Default)]
