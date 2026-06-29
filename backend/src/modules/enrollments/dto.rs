@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -124,4 +125,59 @@ pub struct SubjectSummary {
 pub struct ListCourseSubjectsQuery {
     #[serde(flatten)]
     pub pagination: PaginationParams,
+}
+
+// ── Teacher assignments ────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreateTeacherAssignmentRequest {
+    pub course_subject_id: Uuid,
+    pub employee_id: Uuid,
+    /// `"primary"`, `"co_teacher"`, `"assistant"` o `"substitute"`. Default
+    /// `"primary"`.
+    pub role: Option<String>,
+    /// `"active"` o `"inactive"`. Default `"active"`.
+    pub status: Option<String>,
+    pub valid_from: Option<NaiveDate>,
+    pub valid_until: Option<NaiveDate>,
+    /// 0–100 con dos decimales. Default 100.00.
+    pub workload_percentage: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TeacherAssignmentResponse {
+    pub id: Uuid,
+    pub course_subject_id: Uuid,
+    pub employee_id: Uuid,
+    pub role: String,
+    pub status: String,
+    pub valid_from: Option<NaiveDate>,
+    pub valid_until: Option<NaiveDate>,
+    pub workload_percentage: String,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
+    pub course_subject: Option<CourseSubjectSummary>,
+    pub employee: Option<EmployeeSummary>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CourseSubjectSummary {
+    pub id: Uuid,
+    pub course_id: Uuid,
+    pub subject_id: Uuid,
+}
+
+#[derive(Debug, Serialize)]
+pub struct EmployeeSummary {
+    pub id: Uuid,
+    pub employee_code: Option<String>,
+    pub employee_type: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListTeacherAssignmentsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+    pub course_subject_id: Option<Uuid>,
+    pub employee_id: Option<Uuid>,
 }

@@ -7,7 +7,10 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
-use crate::entities::{academic_levels, courses, employees, school_years, subjects};
+use crate::entities::{
+    academic_levels, course_subjects, courses, employees, school_years, subjects,
+    teacher_assignments,
+};
 
 // ── Subjects ───────────────────────────────────────────────────────────
 
@@ -290,6 +293,108 @@ pub async fn soft_delete_course_subject<C: ConnectionTrait>(
         .col_expr(course_subjects::Column::DeletedAt, Expr::value(Some(now)))
         .filter(course_subjects::Column::Id.eq(id))
         .filter(course_subjects::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+// ── Teacher assignments ────────────────────────────────────────────────
+
+pub async fn insert_teacher_assignment<C: ConnectionTrait>(
+    db: &C,
+    model: teacher_assignments::ActiveModel,
+) -> Result<teacher_assignments::Model, AppError> {
+    Ok(model.insert(db).await?)
+}
+
+pub async fn find_teacher_assignment<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+) -> Result<Option<teacher_assignments::Model>, AppError> {
+    Ok(teacher_assignments::Entity::find_by_id(id)
+        .filter(teacher_assignments::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_teacher_assignments_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+    course_subject_id: Option<Uuid>,
+    employee_id: Option<Uuid>,
+) -> Result<Vec<teacher_assignments::Model>, AppError> {
+    let mut condition = teacher_assignments::Column::DeletedAt
+        .is_null()
+        .into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(teacher_assignments.created_at, teacher_assignments.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    if let Some(cs) = course_subject_id {
+        condition = condition.add(teacher_assignments::Column::CourseSubjectId.eq(cs));
+    }
+    if let Some(emp) = employee_id {
+        condition = condition.add(teacher_assignments::Column::EmployeeId.eq(emp));
+    }
+
+    let rows = teacher_assignments::Entity::find()
+        .filter(condition)
+        .order_by_desc(teacher_assignments::Column::CreatedAt)
+        .order_by_desc(teacher_assignments::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
+pub async fn list_course_subjects_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<course_subjects::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(course_subjects::Entity::find()
+        .filter(course_subjects::Column::Id.is_in(ids))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn list_employees_by_ids<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<Uuid>,
+) -> Result<Vec<employees::Model>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(employees::Entity::find()
+        .filter(employees::Column::Id.is_in(ids))
+        .filter(employees::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn soft_delete_teacher_assignment<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let result = teacher_assignments::Entity::update_many()
+        .col_expr(
+            teacher_assignments::Column::DeletedAt,
+            Expr::value(Some(now)),
+        )
+        .filter(teacher_assignments::Column::Id.eq(id))
+        .filter(teacher_assignments::Column::DeletedAt.is_null())
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)

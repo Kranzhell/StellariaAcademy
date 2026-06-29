@@ -56,6 +56,8 @@ impl Role {
                     | Permission::CourseRead
                     | Permission::CourseSubjectManage
                     | Permission::CourseSubjectRead
+                    | Permission::TeacherAssignmentManage
+                    | Permission::TeacherAssignmentRead
             ),
             Self::Administrative => matches!(
                 perm,
@@ -69,6 +71,7 @@ impl Role {
                     | Permission::SubjectRead
                     | Permission::CourseRead
                     | Permission::CourseSubjectRead
+                    | Permission::TeacherAssignmentRead
             ),
             Self::Teacher => matches!(
                 perm,
@@ -79,6 +82,7 @@ impl Role {
                     | Permission::SubjectRead
                     | Permission::CourseRead
                     | Permission::CourseSubjectRead
+                    | Permission::TeacherAssignmentRead
             ),
         }
     }
@@ -103,6 +107,8 @@ pub enum Permission {
     CourseRead,
     CourseSubjectManage,
     CourseSubjectRead,
+    TeacherAssignmentManage,
+    TeacherAssignmentRead,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -188,6 +194,16 @@ impl PermissionMarker for CourseSubjectManage {
 pub struct CourseSubjectRead;
 impl PermissionMarker for CourseSubjectRead {
     const PERMISSION: Permission = Permission::CourseSubjectRead;
+}
+
+pub struct TeacherAssignmentManage;
+impl PermissionMarker for TeacherAssignmentManage {
+    const PERMISSION: Permission = Permission::TeacherAssignmentManage;
+}
+
+pub struct TeacherAssignmentRead;
+impl PermissionMarker for TeacherAssignmentRead {
+    const PERMISSION: Permission = Permission::TeacherAssignmentRead;
 }
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.

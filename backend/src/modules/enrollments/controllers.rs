@@ -7,15 +7,16 @@ use uuid::Uuid;
 
 use crate::core::authz::{
     CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, RequirePermission,
-    SubjectManage, SubjectRead,
+    SubjectManage, SubjectRead, TeacherAssignmentManage, TeacherAssignmentRead,
 };
 use crate::core::errors::AppError;
 use crate::core::pagination::Page;
 use crate::core::state::AppState;
 use crate::modules::enrollments::dto::{
     CourseResponse, CourseSubjectResponse, CreateCourseRequest, CreateCourseSubjectRequest,
-    CreateSubjectRequest, ListCourseSubjectsQuery, ListCoursesQuery, ListSubjectsQuery,
-    SubjectResponse,
+    CreateSubjectRequest, CreateTeacherAssignmentRequest, ListCourseSubjectsQuery,
+    ListCoursesQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery, SubjectResponse,
+    TeacherAssignmentResponse,
 };
 use crate::modules::enrollments::services;
 
@@ -123,5 +124,43 @@ pub async fn delete_course_subject(
     Path((course_id, subject_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, AppError> {
     services::delete_course_subject(&state, course_id, subject_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ── Teacher assignments ────────────────────────────────────────────────
+
+pub async fn create_teacher_assignment(
+    State(state): State<AppState>,
+    _: RequirePermission<TeacherAssignmentManage>,
+    Json(req): Json<CreateTeacherAssignmentRequest>,
+) -> Result<(StatusCode, Json<TeacherAssignmentResponse>), AppError> {
+    let response = services::create_teacher_assignment(&state, req).await?;
+    Ok((StatusCode::CREATED, Json(response)))
+}
+
+pub async fn list_teacher_assignments(
+    State(state): State<AppState>,
+    _: RequirePermission<TeacherAssignmentRead>,
+    Query(query): Query<ListTeacherAssignmentsQuery>,
+) -> Result<Json<Page<TeacherAssignmentResponse>>, AppError> {
+    let response = services::list_teacher_assignments(&state, query).await?;
+    Ok(Json(response))
+}
+
+pub async fn get_teacher_assignment(
+    State(state): State<AppState>,
+    _: RequirePermission<TeacherAssignmentRead>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<TeacherAssignmentResponse>, AppError> {
+    let response = services::get_teacher_assignment(&state, id).await?;
+    Ok(Json(response))
+}
+
+pub async fn delete_teacher_assignment(
+    State(state): State<AppState>,
+    _: RequirePermission<TeacherAssignmentManage>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    services::delete_teacher_assignment(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

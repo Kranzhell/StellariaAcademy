@@ -1,13 +1,19 @@
 use chrono::Utc;
 use sea_orm::Set;
+use sea_orm::prelude::Decimal;
 use std::collections::HashMap;
+use std::str::FromStr;
 use uuid::Uuid;
 
 use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::state::AppState;
-use crate::entities::sea_orm_active_enums::GradingScaleType;
-use crate::entities::{course_subjects, courses, school_years, subjects};
+use crate::entities::sea_orm_active_enums::{
+    EmployeeType, GradingScaleType, TeacherAssignmentRole, TeacherAssignmentStatus,
+};
+use crate::entities::{
+    course_subjects, courses, employees, school_years, subjects, teacher_assignments,
+};
 use crate::modules::enrollments::dto::*;
 use crate::modules::enrollments::repositories;
 
@@ -536,5 +542,258 @@ fn to_course_subject_response(
             code: s.code.clone(),
             name: s.name.clone(),
         }),
+    }
+}
+
+// ── Teacher assignments ────────────────────────────────────────────────
+
+pub async fn create_teacher_assignment(
+    state: &AppState,
+    req: CreateTeacherAssignmentRequest,
+) -> Result<TeacherAssignmentResponse, AppError> {
+    let role = parse_teacher_role(req.role.as_deref())?;
+    let status = parse_teacher_status(req.status.as_deref())?;
+    let workload = parse_workload(req.workload_percentage)?;
+    validate_teacher_assignment_dates(req.valid_from, req.valid_until)?;
+
+    if repositories::find_course_subject(&state.db, req.course_subject_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "course_subject_id does not exist or is deleted".into(),
+        ));
+    }
+    if repositories::find_employee_active(&state.db, req.employee_id)
+        .await?
+        .is_none()
+    {
+        return Err(AppError::Validation(
+            "employee_id is not an active employee".into(),
+        ));
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let model = teacher_assignments::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        course_subject_id: Set(req.course_subject_id),
+        employee_id: Set(req.employee_id),
+        role: Set(role),
+        status: Set(status),
+        valid_from: Set(req.valid_from),
+        valid_until: Set(req.valid_until),
+        workload_percentage: Set(workload),
+        created_at: Set(now),
+        updated_at: Set(now),
+        deleted_at: Set(None),
+    };
+
+    let inserted = repositories::insert_teacher_assignment(&state.db, model)
+        .await
+        .map_err(translate_teacher_assignment_db_err)?;
+
+    let ta = repositories::find_teacher_assignment(&state.db, inserted.id)
+        .await?
+        .ok_or_else(|| AppError::Internal("teacher_assignment not found after insert".into()))?;
+    assemble_teacher_assignment_response(&state.db, &ta).await
+}
+
+pub async fn list_teacher_assignments(
+    state: &AppState,
+    query: ListTeacherAssignmentsQuery,
+) -> Result<Page<TeacherAssignmentResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let fetch_limit = (limit as u64).saturating_add(1);
+
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
+        None => None,
+    };
+
+    let rows = repositories::list_teacher_assignments_paginated(
+        &state.db,
+        cursor,
+        fetch_limit,
+        query.course_subject_id,
+        query.employee_id,
+    )
+    .await?;
+
+    let cs_ids: Vec<Uuid> = rows.iter().map(|r| r.course_subject_id).collect();
+    let emp_ids: Vec<Uuid> = rows.iter().map(|r| r.employee_id).collect();
+    let cs = repositories::list_course_subjects_by_ids(&state.db, cs_ids).await?;
+    let emps = repositories::list_employees_by_ids(&state.db, emp_ids).await?;
+    let cs_map: HashMap<Uuid, course_subjects::Model> = cs.into_iter().map(|m| (m.id, m)).collect();
+    let emp_map: HashMap<Uuid, employees::Model> = emps.into_iter().map(|m| (m.id, m)).collect();
+
+    let responses: Vec<TeacherAssignmentResponse> = rows
+        .iter()
+        .map(|r| {
+            let cs = cs_map.get(&r.course_subject_id);
+            let emp = emp_map.get(&r.employee_id);
+            to_teacher_assignment_response(r, cs, emp)
+        })
+        .collect();
+
+    Ok(build_page(responses, limit, |r| {
+        (r.created_at.into(), r.id)
+    }))
+}
+
+pub async fn get_teacher_assignment(
+    state: &AppState,
+    id: Uuid,
+) -> Result<TeacherAssignmentResponse, AppError> {
+    let ta = repositories::find_teacher_assignment(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    assemble_teacher_assignment_response(&state.db, &ta).await
+}
+
+pub async fn delete_teacher_assignment(state: &AppState, id: Uuid) -> Result<(), AppError> {
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let deleted = repositories::soft_delete_teacher_assignment(&state.db, id, now).await?;
+    if !deleted {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}
+
+async fn assemble_teacher_assignment_response(
+    db: &sea_orm::DatabaseConnection,
+    ta: &teacher_assignments::Model,
+) -> Result<TeacherAssignmentResponse, AppError> {
+    let cs = repositories::find_course_subject(db, ta.course_subject_id).await?;
+    let emp = repositories::find_employee_active(db, ta.employee_id).await?;
+    Ok(to_teacher_assignment_response(
+        ta,
+        cs.as_ref(),
+        emp.as_ref(),
+    ))
+}
+
+// ── Teacher assignments helpers ────────────────────────────────────────
+
+fn parse_teacher_role(s: Option<&str>) -> Result<TeacherAssignmentRole, AppError> {
+    match s {
+        None => Ok(TeacherAssignmentRole::Primary),
+        Some("primary") => Ok(TeacherAssignmentRole::Primary),
+        Some("co_teacher") => Ok(TeacherAssignmentRole::CoTeacher),
+        Some("assistant") => Ok(TeacherAssignmentRole::Assistant),
+        Some("substitute") => Ok(TeacherAssignmentRole::Substitute),
+        Some(other) => Err(AppError::Validation(format!("invalid role '{other}'"))),
+    }
+}
+
+fn parse_teacher_status(s: Option<&str>) -> Result<TeacherAssignmentStatus, AppError> {
+    match s {
+        None => Ok(TeacherAssignmentStatus::Active),
+        Some("active") => Ok(TeacherAssignmentStatus::Active),
+        Some("inactive") => Ok(TeacherAssignmentStatus::Inactive),
+        Some(other) => Err(AppError::Validation(format!("invalid status '{other}'"))),
+    }
+}
+
+fn parse_workload(value: Option<f64>) -> Result<Decimal, AppError> {
+    let v = value.unwrap_or(100.0);
+    if !(0.0..=100.0).contains(&v) {
+        return Err(AppError::Validation(
+            "workload_percentage must be between 0 and 100".into(),
+        ));
+    }
+    Decimal::from_str(&format!("{v:.2}"))
+        .map_err(|e| AppError::Internal(format!("decimal parse: {e}")))
+}
+
+fn validate_teacher_assignment_dates(
+    valid_from: Option<chrono::NaiveDate>,
+    valid_until: Option<chrono::NaiveDate>,
+) -> Result<(), AppError> {
+    if let (Some(from), Some(until)) = (valid_from, valid_until)
+        && until < from
+    {
+        return Err(AppError::Validation(
+            "valid_until must be greater than or equal to valid_from".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn translate_teacher_assignment_db_err(e: AppError) -> AppError {
+    if !is_unique_violation(e.db_ref()) {
+        return e;
+    }
+    let name = constraint_name(e.db_ref()).unwrap_or("");
+    let code = match name {
+        "ux_teacher_assignments_one_primary_active" => "teacher_assignment_multiple_primary",
+        "ux_teacher_assignments_no_duplicate_active" => "teacher_assignment_duplicate",
+        _ => "teacher_assignment_conflict",
+    };
+    AppError::Conflict {
+        code,
+        message: match code {
+            "teacher_assignment_multiple_primary" => {
+                "There is already a primary teacher for this course subject.".into()
+            }
+            "teacher_assignment_duplicate" => {
+                "This employee already has an active assignment with the same role for this course subject.".into()
+            }
+            _ => "Teacher assignment conflict.".into(),
+        },
+    }
+}
+
+fn to_teacher_assignment_response(
+    m: &teacher_assignments::Model,
+    cs: Option<&course_subjects::Model>,
+    emp: Option<&employees::Model>,
+) -> TeacherAssignmentResponse {
+    TeacherAssignmentResponse {
+        id: m.id,
+        course_subject_id: m.course_subject_id,
+        employee_id: m.employee_id,
+        role: teacher_role_to_str(m.role.clone()),
+        status: teacher_status_to_str(m.status.clone()),
+        valid_from: m.valid_from,
+        valid_until: m.valid_until,
+        workload_percentage: m.workload_percentage.to_string(),
+        created_at: m.created_at,
+        updated_at: m.updated_at,
+        course_subject: cs.map(|c| CourseSubjectSummary {
+            id: c.id,
+            course_id: c.course_id,
+            subject_id: c.subject_id,
+        }),
+        employee: emp.map(|e| EmployeeSummary {
+            id: e.id,
+            employee_code: e.employee_code.clone(),
+            employee_type: employee_type_to_str(e.employee_type.clone()),
+        }),
+    }
+}
+
+fn teacher_role_to_str(r: TeacherAssignmentRole) -> String {
+    match r {
+        TeacherAssignmentRole::Primary => "primary".to_string(),
+        TeacherAssignmentRole::CoTeacher => "co_teacher".to_string(),
+        TeacherAssignmentRole::Assistant => "assistant".to_string(),
+        TeacherAssignmentRole::Substitute => "substitute".to_string(),
+    }
+}
+
+fn teacher_status_to_str(s: TeacherAssignmentStatus) -> String {
+    match s {
+        TeacherAssignmentStatus::Active => "active".to_string(),
+        TeacherAssignmentStatus::Inactive => "inactive".to_string(),
+    }
+}
+
+fn employee_type_to_str(t: EmployeeType) -> String {
+    match t {
+        EmployeeType::Teacher => "teacher".to_string(),
+        EmployeeType::Administrative => "administrative".to_string(),
+        EmployeeType::Director => "director".to_string(),
+        EmployeeType::Coordinator => "coordinator".to_string(),
     }
 }
