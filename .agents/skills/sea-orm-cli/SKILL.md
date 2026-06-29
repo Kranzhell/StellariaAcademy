@@ -162,6 +162,31 @@ automatically; they are part of the post-codegen hand-tuning that
 Stellaria maintains in-tree. Do not let the CLI overwrite them: review
 the diff and re-apply the annotation if necessary.
 
+**Always pass `--compact-format`.** The 2.0 default
+(`--entity-format dense`) emits `#[sea_orm::model]` and uses
+`DeriveModelEx`, which in `sea-orm` 2.0.0-rc.x does not honor
+`#[sea_orm(ignore, ...)]` and fails to compile with:
+
+```text
+error[E0599]: no variant, associated function, or constant named
+`Email` found for enum `users::Column` in the current scope
+```
+
+`--compact-format` uses the legacy `DeriveEntityModel` derive, which
+preserves the `#[sea_orm(ignore, ...)]` annotations on `users.email`
+and `people.email` and keeps the project's existing style
+(separate `Relation` enum and `impl Related<...>` blocks). The
+invocation that matches what is currently committed in the
+repository is:
+
+```bash
+sea-orm-cli generate entity \
+    -u "$DATABASE_URL" \
+    -o src/entities \
+    --with-serde both \
+    --compact-format
+```
+
 ## Examples
 
 Generate entities of database `bakery` into `./src/entity`:
