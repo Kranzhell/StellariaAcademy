@@ -30,22 +30,17 @@ pub async fn set_person_email<C: ConnectionTrait>(
     let table: TableRef = (Alias::new("public"), Alias::new("people")).into_table_ref();
     let id_expr = Expr::value(person_id);
 
-    let stmt = if let Some(em) = email {
-        Query::update()
-            .table(table)
-            .value(
-                Alias::new("email"),
-                Expr::cust_with_values("$1::citext", vec![Value::from(em.to_string())]),
-            )
-            .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
-            .to_owned()
+    let email_value = if let Some(em) = email {
+        Expr::cust_with_values("$1::citext", vec![Value::from(em.to_string())])
     } else {
-        Query::update()
-            .table(table)
-            .value(Alias::new("email"), Expr::value(Option::<String>::None))
-            .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
-            .to_owned()
+        Expr::value(Option::<String>::None)
     };
+
+    let stmt = Query::update()
+        .table(table)
+        .value(Alias::new("email"), email_value)
+        .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
+        .to_owned();
     db.execute(&stmt).await?;
     Ok(())
 }
