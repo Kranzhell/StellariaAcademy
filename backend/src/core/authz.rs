@@ -64,6 +64,10 @@ impl Role {
                     | Permission::ClassroomRead
                     | Permission::ScheduleManage
                     | Permission::ScheduleRead
+                    | Permission::EvaluationManage
+                    | Permission::EvaluationRead
+                    | Permission::GradeManage
+                    | Permission::GradeRead
             ),
             Self::Administrative => matches!(
                 perm,
@@ -82,6 +86,8 @@ impl Role {
                     | Permission::EnrollmentRead
                     | Permission::ClassroomRead
                     | Permission::ScheduleRead
+                    | Permission::EvaluationRead
+                    | Permission::GradeRead
             ),
             Self::Teacher => matches!(
                 perm,
@@ -95,6 +101,8 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentRead
                     | Permission::ScheduleRead
+                    | Permission::EvaluationRead
+                    | Permission::GradeRead
             ),
         }
     }
@@ -127,6 +135,10 @@ pub enum Permission {
     ClassroomRead,
     ScheduleManage,
     ScheduleRead,
+    EvaluationManage,
+    EvaluationRead,
+    GradeManage,
+    GradeRead,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -252,6 +264,26 @@ impl PermissionMarker for ScheduleManage {
 pub struct ScheduleRead;
 impl PermissionMarker for ScheduleRead {
     const PERMISSION: Permission = Permission::ScheduleRead;
+}
+
+pub struct EvaluationManage;
+impl PermissionMarker for EvaluationManage {
+    const PERMISSION: Permission = Permission::EvaluationManage;
+}
+
+pub struct EvaluationRead;
+impl PermissionMarker for EvaluationRead {
+    const PERMISSION: Permission = Permission::EvaluationRead;
+}
+
+pub struct GradeManage;
+impl PermissionMarker for GradeManage {
+    const PERMISSION: Permission = Permission::GradeManage;
+}
+
+pub struct GradeRead;
+impl PermissionMarker for GradeRead {
+    const PERMISSION: Permission = Permission::GradeRead;
 }
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.
