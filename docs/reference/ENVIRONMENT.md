@@ -32,8 +32,9 @@ El servidor falla al arrancar si no puede alcanzar PostgreSQL.
 ## Base de datos de desarrollo con Docker Compose
 
 El repositorio incluye un [`docker-compose.yml`](../../docker-compose.yml) que
-levanta PostgreSQL 18 con un volumen persistente. Las credenciales por defecto
-son:
+levanta PostgreSQL 18 con un volumen persistente montado en
+`/var/lib/postgresql` (formato requerido por las imágenes oficiales de
+PostgreSQL 18+). Las credenciales por defecto son:
 
 | Variable | Valor |
 |---|---|

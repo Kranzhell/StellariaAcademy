@@ -10,7 +10,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - stellaria-postgres-data:/var/lib/postgresql/data
+      - stellaria-postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U stellaria -d stellaria_academy"]
       interval: 5s
