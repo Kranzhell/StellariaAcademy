@@ -60,6 +60,10 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentManage
                     | Permission::EnrollmentRead
+                    | Permission::ClassroomManage
+                    | Permission::ClassroomRead
+                    | Permission::ScheduleManage
+                    | Permission::ScheduleRead
             ),
             Self::Administrative => matches!(
                 perm,
@@ -76,6 +80,8 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentManage
                     | Permission::EnrollmentRead
+                    | Permission::ClassroomRead
+                    | Permission::ScheduleRead
             ),
             Self::Teacher => matches!(
                 perm,
@@ -88,6 +94,7 @@ impl Role {
                     | Permission::CourseSubjectRead
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentRead
+                    | Permission::ScheduleRead
             ),
         }
     }
@@ -116,6 +123,10 @@ pub enum Permission {
     TeacherAssignmentRead,
     EnrollmentManage,
     EnrollmentRead,
+    ClassroomManage,
+    ClassroomRead,
+    ScheduleManage,
+    ScheduleRead,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -221,6 +232,26 @@ impl PermissionMarker for EnrollmentManage {
 pub struct EnrollmentRead;
 impl PermissionMarker for EnrollmentRead {
     const PERMISSION: Permission = Permission::EnrollmentRead;
+}
+
+pub struct ClassroomManage;
+impl PermissionMarker for ClassroomManage {
+    const PERMISSION: Permission = Permission::ClassroomManage;
+}
+
+pub struct ClassroomRead;
+impl PermissionMarker for ClassroomRead {
+    const PERMISSION: Permission = Permission::ClassroomRead;
+}
+
+pub struct ScheduleManage;
+impl PermissionMarker for ScheduleManage {
+    const PERMISSION: Permission = Permission::ScheduleManage;
+}
+
+pub struct ScheduleRead;
+impl PermissionMarker for ScheduleRead {
+    const PERMISSION: Permission = Permission::ScheduleRead;
 }
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.
