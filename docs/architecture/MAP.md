@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha de creación | 2026-06-28 |
-| Última revisión manual | 2026-06-28 |
+| Última revisión manual | 2026-06-29 |
 | Audiencia | Desarrolladores y asistentes de IA |
 
 ## Alcance
@@ -291,13 +291,27 @@ Archivo:
 |---|---|---|---|
 | `POST /api/v1/people` | `create_person` | `PersonManage` | Crea una persona sin perfil específico. |
 | `GET /api/v1/people` | `list_people` | `PersonRead` | Lista personas activas. |
+| `GET /api/v1/people/{id}` | `get_person` | `PersonRead` | Devuelve una persona activa por id. |
+| `DELETE /api/v1/people/{id}` | `delete_person` | `PersonManage` | Borrado lógico de una persona. |
 | `POST /api/v1/employees` | `create_employee` | `EmployeeManage` | Crea persona + empleado. |
-| `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos. |
+| `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos, opcionalmente filtrados por `?employee_type=`. |
+| `GET /api/v1/employees/{id}` | `get_employee` | `EmployeeRead` | Devuelve un empleado activo con su persona. |
+| `DELETE /api/v1/employees/{id}` | `delete_employee` | `EmployeeManage` | Borrado lógico de un empleado. |
 | `POST /api/v1/students` | `create_student` | `StudentManage` | Crea persona + estudiante. |
 | `GET /api/v1/students` | `list_students` | `StudentRead` | Lista estudiantes activos. |
+| `GET /api/v1/students/{id}` | `get_student` | `StudentRead` | Devuelve un estudiante activo con su persona. |
+| `DELETE /api/v1/students/{id}` | `delete_student` | `StudentManage` | Borrado lógico de un estudiante. |
 | `POST /api/v1/guardians` | `create_guardian` | `GuardianManage` | Crea persona + representante. |
 | `GET /api/v1/guardians` | `list_guardians` | `GuardianRead` | Lista representantes activos. |
-| `POST /api/v1/students/{id}/guardians` | `link_guardian` | `StudentManage` + `GuardianRead` | Asocia un representante a un estudiante. |
+| `GET /api/v1/guardians/{id}` | `get_guardian` | `GuardianRead` | Devuelve un representante activo con su persona. |
+| `DELETE /api/v1/guardians/{id}` | `delete_guardian` | `GuardianManage` | Borrado lógico de un representante. |
+| `POST /api/v1/students/{id}/guardians` | `link_guardian` | `GuardianManage` | Asocia un representante existente a un estudiante. |
+| `GET /api/v1/students/{id}/guardians` | `list_student_guardians` | `GuardianRead` | Lista los representantes vinculados a un estudiante. |
+| `DELETE /api/v1/students/{student_id}/guardians/{guardian_id}` | `unlink_guardian` | `GuardianManage` | Elimina la relación estudiante-representante. |
+
+El filtro `?employee_type=` de `GET /api/v1/employees` acepta `teacher`,
+`administrative`, `director` y `coordinator` (definido en
+`controllers.rs:55-58`). El resto de listados no acepta filtros.
 
 Archivo:
 [`backend/src/modules/directory/dto.rs`](../../backend/src/modules/directory/dto.rs)
@@ -323,15 +337,39 @@ Archivo:
 |---|---|---|
 | `create_person` | Pública | Crea persona validando duplicados de documento. |
 | `list_people` | Pública | Lista personas no eliminadas lógicamente. |
+| `get_person` | Pública | Devuelve una persona activa por id. |
+| `delete_person` | Pública | Borrado lógico de persona por id. |
 | `create_employee` | Pública | Crea persona + empleado en transacción. |
-| `list_employees` | Pública | Lista empleados activos con persona. |
+| `list_employees` | Pública | Lista empleados activos con persona, filtrando opcionalmente por `employee_type`. |
+| `get_employee` | Pública | Devuelve un empleado activo con su persona. |
+| `delete_employee` | Pública | Borrado lógico de empleado por id. |
 | `create_student` | Pública | Crea persona + estudiante en transacción. |
 | `list_students` | Pública | Lista estudiantes activos con persona. |
+| `get_student` | Pública | Devuelve un estudiante activo con su persona. |
+| `delete_student` | Pública | Borrado lógico de estudiante por id. |
 | `create_guardian` | Pública | Crea persona + representante en transacción. |
 | `list_guardians` | Pública | Lista representantes activos con persona. |
-| `link_guardian_to_student` | Pública | Asocia representante a estudiante validando duplicados. |
+| `get_guardian` | Pública | Devuelve un representante activo con su persona. |
+| `delete_guardian` | Pública | Borrado lógico de representante por id. |
+| `link_guardian_to_student` | Pública | Asocia representante a estudiante validando duplicados y representante principal único. |
+| `list_guardians_for_student` | Pública | Lista las relaciones estudiante-representante de un estudiante. |
+| `unlink_guardian_from_student` | Pública | Elimina la relación estudiante-representante. |
+| `resolve_or_create_person` | Privada | Resuelve `person_id` o crea una persona nueva dentro de una transacción. |
 | `validate_person_input` | Privada | Valida documento, nombres, email y género. |
-| `translate_*_db_err` | Privada | Traduce violaciones de unicidad/exclusión a `AppError::Conflict`. |
+| `validate_employee_request` | Privada | Valida el DTO de creación de empleado. |
+| `validate_student_request` | Privada | Valida el DTO de creación de estudiante. |
+| `parse_document_type` | Privada | Convierte `"V"`, `"E"`, `"P"` al enum `DocumentType`. |
+| `parse_gender` | Privada | Convierte el texto a `GenderType`; default `unspecified`. |
+| `parse_employee_type` | Privada | Convierte el texto a `EmployeeType`. |
+| `translate_person_db_err` | Privada | Traduce violaciones únicas a `person_document_taken`. |
+| `translate_employee_db_err` | Privada | Traduce violaciones únicas a `employee_code_taken`. |
+| `translate_student_db_err` | Privada | Traduce violaciones únicas a `student_code_taken`. |
+| `translate_student_guardian_db_err` | Privada | Traduce violaciones únicas a `student_guardian_exists`. |
+| `to_person_response` | Privada | Convierte `people::Model` a `PersonResponse`; el email queda `None` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `to_employee_response` | Privada | Compone `EmployeeResponse` con la persona anidada. |
+| `to_student_response` | Privada | Compone `StudentResponse` con la persona anidada. |
+| `to_guardian_response` | Privada | Compone `GuardianResponse` con la persona anidada. |
+| `to_student_guardian_response` | Privada | Convierte `student_guardians::Model` a `StudentGuardianResponse`. |
 
 ### Directorio: repositorios
 
@@ -340,27 +378,37 @@ Archivo:
 
 | Función | Responsabilidad |
 |---|---|
-| `find_person_by_document` | Busca persona por documento (sin importar eliminación lógica). |
-| `find_active_person_by_id` | Busca persona activa por id. |
-| `insert_person` | Inserta persona y luego actualiza el email usando `Expr::cust_with_values("$1::citext", ...)` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `insert_person` | Inserta persona. |
+| `set_person_email` | Actualiza el email usando `Expr::cust_with_values("$1::citext", ...)` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `find_person_by_id` | Busca persona activa por id. |
 | `list_people` | Lista personas no eliminadas lógicamente. |
 | `soft_delete_person` | Borrado lógico de persona por id. |
-| `find_employee_by_code` | Busca empleado por código. |
+| `count_people_by_document` | Cuenta personas activas con un par tipo/número de documento. |
 | `insert_employee` | Inserta empleado. |
-| `list_employees` | Lista empleados no eliminados lógicamente con persona. |
+| `list_employees_with_person` | Lista empleados activos con persona usando `find_also_related`, opcionalmente filtrando por `employee_type`. |
+| `find_employee_with_person_by_id` | Busca empleado activo con persona por id. |
 | `soft_delete_employee` | Borrado lógico de empleado por id. |
-| `find_student_by_code` | Busca estudiante por código. |
+| `count_employees_by_code` | Cuenta empleados activos con un código dado. |
 | `insert_student` | Inserta estudiante. |
-| `list_students` | Lista estudiantes no eliminados lógicamente con persona. |
+| `list_students_with_person` | Lista estudiantes activos con persona usando `find_also_related`. |
+| `find_student_with_person_by_id` | Busca estudiante activo con persona por id. |
+| `find_student_by_id` | Busca estudiante activo por id (sin persona). |
 | `soft_delete_student` | Borrado lógico de estudiante por id. |
-| `find_guardian_by_person_id` | Busca representante por persona. |
+| `count_students_by_code` | Cuenta estudiantes activos con un código dado. |
 | `insert_guardian` | Inserta representante. |
-| `list_guardians` | Lista representantes no eliminados lógicamente con persona. |
+| `list_guardians_with_person` | Lista representantes activos con persona usando `find_also_related`. |
+| `find_guardian_with_person_by_id` | Busca representante activo con persona por id. |
+| `find_guardian_by_id` | Busca representante activo por id (sin persona). |
 | `soft_delete_guardian` | Borrado lógico de representante por id. |
-| `link_guardian_to_student` | Inserta relación `student_guardians`. |
-| `guardian_link_exists` | Verifica si ya existe la relación estudiante-representante. |
+| `link_guardian` | Inserta relación `student_guardians`. |
+| `list_guardians_for_student` | Lista las relaciones de un estudiante. |
+| `unlink_guardian` | Elimina la relación estudiante-representante. |
+| `count_primary_guardians_for_student` | Cuenta los representantes principales activos de un estudiante. |
 
-Los repositorios usan exclusivamente SeaORM (`EntityTrait`, `QuerySelect`, `find_also_related`, `update_many`, etc.). No usan SQL crudo; el único `Expr::cust_with_values` es el cast a `citext` del email.
+Los repositorios usan exclusivamente SeaORM (`EntityTrait`, `QuerySelect`,
+`find_also_related`, `update_many`, `delete_many`, `PaginatorTrait`, etc.). El
+único `Expr::cust_with_values` es el cast a `citext` del email en
+`set_person_email`, documentado en línea.
 
 ## Frontend
 
