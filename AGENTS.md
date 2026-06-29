@@ -118,6 +118,20 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
   Link related debt and proposal documents instead of duplicating their
   rationale.
 
+## Commit discipline
+
+- Commits must be **atomic**: one logical change per commit, with a clear
+  Spanish message and a conventional prefix (`feat:`, `fix:`, `refactor:`,
+  `test:`, `docs:`, `chore:`, etc.).
+- Inspect `git status` and `git diff` before committing. Split unrelated
+  changes into separate commits.
+- Do not mix code, tests, docs and formatting in the same commit unless they
+  are tiny and directly tied to the same feature.
+- Never commit secrets, `.env` files or build artifacts.
+- Do not run `git push`, `git rebase`, `git reset --hard` or any destructive
+  remote mutation unless the user explicitly asks for it.
+- See the `atomic-commits` skill for the full rule, examples and checklist.
+
 ## High-signal quirks
 
 - **Avoid N+1 queries.** Repositories must not execute one database query per
