@@ -113,8 +113,9 @@ impl IntoResponse for AppError {
 
 /// Detecta si un `DbErr` corresponde a una violación de unicidad (SQLSTATE 23505).
 pub fn is_unique_violation(err: &DbErr) -> bool {
-    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
-        return false;
+    let sqlx_err = match err {
+        DbErr::Query(RuntimeErr::SqlxError(e)) | DbErr::Exec(RuntimeErr::SqlxError(e)) => e,
+        _ => return false,
     };
     if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
         return db_err.is_unique_violation();
@@ -124,8 +125,9 @@ pub fn is_unique_violation(err: &DbErr) -> bool {
 
 /// Detecta si un `DbErr` corresponde a una violación de exclusión GiST (SQLSTATE 23P01).
 pub fn is_exclusion_violation(err: &DbErr) -> bool {
-    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
-        return false;
+    let sqlx_err = match err {
+        DbErr::Query(RuntimeErr::SqlxError(e)) | DbErr::Exec(RuntimeErr::SqlxError(e)) => e,
+        _ => return false,
     };
     if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
         return db_err.code().as_deref() == Some("23P01");
@@ -135,8 +137,9 @@ pub fn is_exclusion_violation(err: &DbErr) -> bool {
 
 /// Extrae el nombre de la constraint violada desde un `DbErr`, si está disponible.
 pub fn constraint_name(err: &DbErr) -> Option<&str> {
-    let DbErr::Query(RuntimeErr::SqlxError(sqlx_err)) = err else {
-        return None;
+    let sqlx_err = match err {
+        DbErr::Query(RuntimeErr::SqlxError(e)) | DbErr::Exec(RuntimeErr::SqlxError(e)) => e,
+        _ => return None,
     };
     if let sqlx::Error::Database(db_err) = sqlx_err.as_ref() {
         return db_err.constraint();

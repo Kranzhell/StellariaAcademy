@@ -663,13 +663,23 @@ fn to_user_response(u: &users_entity::Model, employee: Option<&employees::Model>
 }
 
 fn translate_user_db_err(e: AppError) -> AppError {
-    use crate::core::errors::is_unique_violation;
+    use crate::core::errors::{constraint_name, is_unique_violation};
     if !is_unique_violation(e.db_ref()) {
         return e;
     }
-    AppError::Conflict {
-        code: "user_employee_already_linked",
-        message: "This employee already has a user account.".into(),
+    match constraint_name(e.db_ref()) {
+        Some("users_employee_id_key") => AppError::Conflict {
+            code: "user_employee_already_linked",
+            message: "This employee already has a user account.".into(),
+        },
+        Some("users_email_key") => AppError::Conflict {
+            code: "user_email_taken",
+            message: "A user with this email already exists.".into(),
+        },
+        _ => AppError::Conflict {
+            code: "user_employee_already_linked",
+            message: "This employee already has a user account.".into(),
+        },
     }
 }
 
