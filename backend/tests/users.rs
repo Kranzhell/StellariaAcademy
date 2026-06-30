@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -69,14 +72,14 @@ async fn bootstrap(app: &common::TestApp) -> (String, Uuid, Uuid) {
     let (_, users_list) = request_json(app, Method::GET, "/api/v1/users", &token, None).await;
     let user_id: Uuid = users_list["items"][0]["id"]
         .as_str()
-        .unwrap()
+        .expect("test assertion")
         .parse()
-        .unwrap();
+        .expect("test assertion");
     let director_employee_id: Uuid = users_list["items"][0]["employee_id"]
         .as_str()
-        .unwrap()
+        .expect("test assertion")
         .parse()
-        .unwrap();
+        .expect("test assertion");
     (token, user_id, director_employee_id)
 }
 
@@ -96,7 +99,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let employee_id: Uuid = employee["id"].as_str().unwrap().parse().unwrap();
+    let employee_id: Uuid = employee["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     Fixture {
         token,
@@ -167,7 +174,11 @@ async fn create_user_should_return_409_when_email_taken() {
         })),
     )
     .await;
-    let emp2_id: Uuid = employee2["id"].as_str().unwrap().parse().unwrap();
+    let emp2_id: Uuid = employee2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -179,7 +190,7 @@ async fn create_user_should_return_409_when_email_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_email_taken"
     );
 }
@@ -212,7 +223,7 @@ async fn create_user_should_return_409_when_employee_already_linked() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_employee_already_linked"
     );
 }
@@ -226,7 +237,7 @@ async fn list_users_should_paginate() {
     let (status, json) =
         request_json(&app, Method::GET, "/api/v1/users?limit=1", &f.token, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(json["items"].as_array().unwrap().len(), 1);
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 1);
     let cursor = json["next_cursor"].as_str();
     if let Some(c) = cursor {
         let (status, _) = request_json(
@@ -256,7 +267,11 @@ async fn get_user_should_return_200_with_employee() {
         Some(create_user_body(f.employee_id, &email)),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -285,7 +300,11 @@ async fn update_user_should_return_200_when_status_changes() {
         Some(create_user_body(f.employee_id, &email)),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -315,7 +334,7 @@ async fn delete_user_should_return_409_when_self_block_for_director() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_cannot_remove_self"
     );
 }
@@ -335,7 +354,11 @@ async fn delete_user_should_return_204_when_blocking_other() {
         Some(create_user_body(f.employee_id, &email)),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -373,7 +396,11 @@ async fn admin_reset_password_should_return_204() {
         Some(create_user_body(f.employee_id, &email)),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,

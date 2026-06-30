@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -45,14 +45,17 @@ async fn create_school_year_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["code"], "2026-2027");
     assert_eq!(json["is_current"], true);
 }
@@ -87,10 +90,10 @@ async fn create_school_year_should_return_409_when_dates_overlap() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body1.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::CREATED);
 
     // Crear año solapado
@@ -109,13 +112,16 @@ async fn create_school_year_should_return_409_when_dates_overlap() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body2.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "school_year_overlap");
 }
 
@@ -148,10 +154,10 @@ async fn create_school_year_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body1.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::CREATED);
 
     let body2 = json!({
@@ -169,13 +175,16 @@ async fn create_school_year_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body2.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "school_year_code_taken");
 }
 
@@ -209,14 +218,18 @@ async fn create_academic_term_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(year_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let year_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let year_id = year_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
 
     // Crear lapso
     let term_body = json!({
@@ -234,14 +247,17 @@ async fn create_academic_term_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(term_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["term_number"], 1);
 }
 
@@ -274,14 +290,18 @@ async fn create_academic_term_should_return_400_when_term_number_out_of_range() 
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(year_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let year_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let year_id = year_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
 
     let term_body = json!({
         "term_number": 7,
@@ -297,13 +317,16 @@ async fn create_academic_term_should_return_400_when_term_number_out_of_range() 
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(term_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
@@ -336,10 +359,10 @@ async fn create_academic_level_should_return_409_when_level_number_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(level_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::CREATED);
 
     let resp = app
@@ -351,13 +374,16 @@ async fn create_academic_level_should_return_409_when_level_number_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(level_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "level_number_taken");
 }
 
@@ -381,10 +407,10 @@ async fn create_school_year_should_return_401_when_no_auth() {
                 .uri("/api/v1/school-years")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
@@ -409,10 +435,10 @@ async fn list_school_years_should_return_200_when_authenticated() {
                 .uri("/api/v1/school-years")
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::OK);
 }
@@ -449,10 +475,10 @@ async fn teacher_can_read_but_not_write_academic_calendar() {
                 .uri("/api/v1/school-years")
                 .header(hk, hv.clone())
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::OK);
 
     // POST → 403
@@ -471,11 +497,14 @@ async fn teacher_can_read_but_not_write_academic_calendar() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "forbidden");
 }

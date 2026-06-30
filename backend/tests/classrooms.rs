@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -118,7 +121,7 @@ async fn create_classroom_should_return_409_when_code_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "classroom_code_taken"
     );
 }
@@ -224,8 +227,8 @@ async fn list_classrooms_should_paginate_with_cursor() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(page1["items"].as_array().unwrap().len(), 2);
-    let cursor = page1["next_cursor"].as_str().unwrap();
+    assert_eq!(page1["items"].as_array().expect("test assertion").len(), 2);
+    let cursor = page1["next_cursor"].as_str().expect("test assertion");
 
     let (status, page2) = request_json(
         &app,
@@ -236,7 +239,7 @@ async fn list_classrooms_should_paginate_with_cursor() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(page2["items"].as_array().unwrap().len(), 1);
+    assert_eq!(page2["items"].as_array().expect("test assertion").len(), 1);
     assert!(page2["next_cursor"].is_null());
 }
 
@@ -254,7 +257,11 @@ async fn get_classroom_should_return_200_when_exists() {
         Some(json!({"code": short_code("G")})),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -300,7 +307,11 @@ async fn delete_classroom_should_return_204_and_free_code() {
         Some(json!({"code": code})),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,

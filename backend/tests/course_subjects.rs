@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -83,7 +86,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let school_year_id: Uuid = sy["id"].as_str().unwrap().parse().unwrap();
+    let school_year_id: Uuid = sy["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, al) = request_json(
         app,
@@ -98,7 +105,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let academic_level_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+    let academic_level_id: Uuid = al["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, course) = request_json(
         app,
@@ -112,7 +123,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().unwrap().parse().unwrap();
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject) = request_json(
         app,
@@ -122,7 +137,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         Some(json!({"name": format!("Materia {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().unwrap().parse().unwrap();
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     Fixture {
         token,
@@ -202,7 +221,7 @@ async fn create_course_subject_should_return_409_when_already_in_course() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "course_subject_already_in_course"
     );
 }
@@ -239,7 +258,11 @@ async fn list_course_subjects_should_return_only_course_subjects() {
         Some(json!({"name": format!("M2-{}", Uuid::new_v4())})),
     )
     .await;
-    let subject2_id: Uuid = subject2["id"].as_str().unwrap().parse().unwrap();
+    let subject2_id: Uuid = subject2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let _ = request_json(
         &app,
@@ -267,7 +290,7 @@ async fn list_course_subjects_should_return_only_course_subjects() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 2);
     for item in items {
         assert_eq!(item["course_id"], f.course_id.to_string());
@@ -308,7 +331,7 @@ async fn delete_course_subject_should_return_204_and_soft_delete() {
         None,
     )
     .await;
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert!(items.is_empty());
 }
 

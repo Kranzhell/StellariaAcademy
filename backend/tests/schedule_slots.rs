@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -86,7 +89,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let school_year_id: Uuid = sy["id"].as_str().unwrap().parse().unwrap();
+    let school_year_id: Uuid = sy["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, term) = request_json(
         app,
@@ -101,7 +108,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let term_id: Uuid = term["id"].as_str().unwrap().parse().unwrap();
+    let term_id: Uuid = term["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, al) = request_json(
         app,
@@ -116,7 +127,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let al_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+    let al_id: Uuid = al["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, course) = request_json(
         app,
@@ -130,7 +145,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().unwrap().parse().unwrap();
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject) = request_json(
         app,
@@ -140,7 +159,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().unwrap().parse().unwrap();
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs) = request_json(
         app,
@@ -150,7 +173,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let course_subject_id: Uuid = cs["id"].as_str().unwrap().parse().unwrap();
+    let course_subject_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, employee) = request_json(
         app,
@@ -164,7 +191,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let employee_id: Uuid = employee["id"].as_str().unwrap().parse().unwrap();
+    let employee_id: Uuid = employee["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, ta) = request_json(
         app,
@@ -177,7 +208,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let teacher_assignment_id: Uuid = ta["id"].as_str().unwrap().parse().unwrap();
+    let teacher_assignment_id: Uuid = ta["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, classroom) = request_json(
         app,
@@ -187,7 +222,11 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         Some(json!({"code": format!("A-{}", Uuid::new_v4())})),
     )
     .await;
-    let classroom_id: Uuid = classroom["id"].as_str().unwrap().parse().unwrap();
+    let classroom_id: Uuid = classroom["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     Fixture {
         token,
@@ -259,7 +298,11 @@ async fn create_schedule_slot_should_return_400_when_term_belongs_to_other_year(
         })),
     )
     .await;
-    let other_sy_id: Uuid = other_sy["id"].as_str().unwrap().parse().unwrap();
+    let other_sy_id: Uuid = other_sy["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, other_term) = request_json(
         &app,
         Method::POST,
@@ -273,7 +316,11 @@ async fn create_schedule_slot_should_return_400_when_term_belongs_to_other_year(
         })),
     )
     .await;
-    let other_term_id: Uuid = other_term["id"].as_str().unwrap().parse().unwrap();
+    let other_term_id: Uuid = other_term["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let body = json!({
         "school_year_id": f.school_year_id,
@@ -314,7 +361,11 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
         Some(json!({"name": format!("M2-{}", Uuid::new_v4())})),
     )
     .await;
-    let subject2_id: Uuid = subject2["id"].as_str().unwrap().parse().unwrap();
+    let subject2_id: Uuid = subject2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs2) = request_json(
         &app,
         Method::POST,
@@ -323,7 +374,11 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
         Some(json!({"subject_id": subject2_id})),
     )
     .await;
-    let cs2_id: Uuid = cs2["id"].as_str().unwrap().parse().unwrap();
+    let cs2_id: Uuid = cs2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, emp2) = request_json(
         &app,
         Method::POST,
@@ -336,7 +391,11 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
         })),
     )
     .await;
-    let emp2_id: Uuid = emp2["id"].as_str().unwrap().parse().unwrap();
+    let emp2_id: Uuid = emp2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, ta2) = request_json(
         &app,
         Method::POST,
@@ -348,7 +407,11 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
         })),
     )
     .await;
-    let ta2_id: Uuid = ta2["id"].as_str().unwrap().parse().unwrap();
+    let ta2_id: Uuid = ta2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Intentar usar ta2 con course_subject_id = cs (de f) → debe fallar.
     let body = json!({
@@ -372,7 +435,7 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "schedule_fk_inconsistent"
     );
 }
@@ -443,7 +506,7 @@ async fn list_schedule_slots_should_filter_by_day_of_week() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["day_of_week"], 1);
 }
@@ -462,7 +525,11 @@ async fn get_schedule_slot_should_return_200_with_relations() {
         Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -491,7 +558,11 @@ async fn delete_schedule_slot_should_return_204() {
         Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -565,10 +636,10 @@ async fn concurrent_inserts_with_same_course_should_one_fail_with_course_overlap
                         .header("content-type", "application/json")
                         .header(hk, hv.clone())
                         .body(Body::from(body_str.clone()))
-                        .unwrap(),
+                        .expect("test assertion"),
                 )
                 .await
-                .unwrap();
+                .expect("test assertion");
             resp.status()
         },
         async {
@@ -580,10 +651,10 @@ async fn concurrent_inserts_with_same_course_should_one_fail_with_course_overlap
                         .header("content-type", "application/json")
                         .header(hk, hv.clone())
                         .body(Body::from(body_str.clone()))
-                        .unwrap(),
+                        .expect("test assertion"),
                 )
                 .await
-                .unwrap();
+                .expect("test assertion");
             resp.status()
         }
     );

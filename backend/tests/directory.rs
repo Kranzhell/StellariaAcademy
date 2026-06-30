@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -46,14 +46,17 @@ async fn create_person_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["first_names"], "Juan");
     assert_eq!(json["last_names"], "Perez");
     assert_eq!(json["document_type"], "V");
@@ -88,10 +91,10 @@ async fn create_person_should_return_409_when_document_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body1.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     let body2 = json!({
         "first_names": "Otro",
@@ -108,13 +111,16 @@ async fn create_person_should_return_409_when_document_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body2.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "person_document_taken");
 }
 
@@ -145,13 +151,16 @@ async fn create_person_should_return_400_when_document_pair_incomplete() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
@@ -185,14 +194,17 @@ async fn create_student_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["student_code"], "EST-001");
     assert_eq!(json["person"]["first_names"], "Maria");
 }
@@ -223,10 +235,10 @@ async fn create_student_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     let body2 = json!({
         "person": {"first_names": "Otro", "last_names": "Estudiante"},
@@ -241,13 +253,16 @@ async fn create_student_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body2.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "student_code_taken");
 }
 
@@ -283,14 +298,17 @@ async fn create_employee_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["employee_type"], "teacher");
     assert_eq!(json["employee_code"], "EMP-001");
     assert_eq!(json["person"]["first_names"], "Carlos");
@@ -323,10 +341,10 @@ async fn create_employee_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     let body2 = json!({
         "person": {"first_names": "Otro", "last_names": "Docente"},
@@ -342,13 +360,16 @@ async fn create_employee_should_return_409_when_code_taken() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body2.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "employee_code_taken");
 }
 
@@ -382,14 +403,17 @@ async fn create_guardian_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["occupation"], "Ingeniera");
     assert_eq!(json["person"]["first_names"], "Ana");
 }
@@ -421,14 +445,18 @@ async fn link_guardian_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(student_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let student_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let student_id = student_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let student_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let student_id = student_json["id"].as_str().expect("test assertion");
 
     // Crear representante
     let guardian_body = json!({
@@ -445,14 +473,18 @@ async fn link_guardian_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(guardian_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let guardian_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let guardian_id = guardian_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let guardian_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let guardian_id = guardian_json["id"].as_str().expect("test assertion");
 
     // Vincular
     let link_body = json!({
@@ -470,14 +502,17 @@ async fn link_guardian_should_return_201_when_valid() {
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(link_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert_eq!(json["relationship"], "Madre");
     assert_eq!(json["is_primary"], true);
 }
@@ -509,14 +544,18 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(student_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let student_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let student_id = student_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let student_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let student_id = student_json["id"].as_str().expect("test assertion");
 
     // Crear dos representantes
     for last_name in ["Padre1", "Padre2"] {
@@ -531,14 +570,18 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
                     .header("content-type", "application/json")
                     .header(hk, hv.clone())
                     .body(Body::from(guardian_body.to_string()))
-                    .unwrap(),
+                    .expect("test assertion"),
             )
             .await
-            .unwrap();
-        let guardian_json: Value =
-            serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-                .unwrap();
-        let guardian_id = guardian_json["id"].as_str().unwrap();
+            .expect("test assertion");
+        let guardian_json: Value = serde_json::from_slice(
+            &BodyExt::collect(resp.into_body())
+                .await
+                .expect("test assertion")
+                .to_bytes(),
+        )
+        .expect("test assertion");
+        let guardian_id = guardian_json["id"].as_str().expect("test assertion");
 
         let link_body = json!({
             "guardian_id": guardian_id,
@@ -555,16 +598,19 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
                     .header("content-type", "application/json")
                     .header(hk, hv.clone())
                     .body(Body::from(link_body.to_string()))
-                    .unwrap(),
+                    .expect("test assertion"),
             )
             .await
-            .unwrap();
+            .expect("test assertion");
         let status = resp.status();
         if status == StatusCode::CREATED {
             continue;
         }
         assert_eq!(status, StatusCode::CONFLICT);
-        let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+        let body = BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes();
         assert_eq!(extract_error_code(&body), "duplicate_primary_guardian");
     }
 }
@@ -581,10 +627,10 @@ async fn directory_endpoints_should_return_401_when_no_auth() {
                 .method(Method::GET)
                 .uri("/api/v1/people")
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
@@ -616,10 +662,10 @@ async fn list_students_should_return_200_with_person_data() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     // Listar
     let resp = app
@@ -630,18 +676,21 @@ async fn list_students_should_return_200_with_person_data() {
                 .uri("/api/v1/students")
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::OK);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert!(json.is_array());
-    assert!(!json.as_array().unwrap().is_empty());
+    assert!(!json.as_array().expect("test assertion").is_empty());
     // El primer elemento debe tener datos de persona
-    let first = &json.as_array().unwrap()[0];
+    let first = &json.as_array().expect("test assertion")[0];
     assert!(first["person"]["first_names"].is_string());
 }
 
@@ -672,14 +721,18 @@ async fn delete_person_should_soft_delete_and_then_404() {
                 .header("content-type", "application/json")
                 .header(hk, hv.clone())
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
-    let person_json: Value =
-        serde_json::from_slice(&BodyExt::collect(resp.into_body()).await.unwrap().to_bytes())
-            .unwrap();
-    let person_id = person_json["id"].as_str().unwrap();
+        .expect("test assertion");
+    let person_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let person_id = person_json["id"].as_str().expect("test assertion");
 
     // Borrar
     let resp = app
@@ -691,10 +744,10 @@ async fn delete_person_should_soft_delete_and_then_404() {
                 .uri(format!("/api/v1/people/{person_id}"))
                 .header(hk, hv.clone())
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::NO_CONTENT);
 
     // GET → 404
@@ -706,9 +759,9 @@ async fn delete_person_should_soft_delete_and_then_404() {
                 .uri(format!("/api/v1/people/{person_id}"))
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }

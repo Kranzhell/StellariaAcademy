@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -29,16 +29,19 @@ async fn create_subject(app: &common::TestApp, token: &str, body: Value) -> (Sta
                 .header("content-type", "application/json")
                 .header(hk, hv)
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -59,16 +62,19 @@ async fn list_subjects(app: &common::TestApp, token: &str, query: &str) -> (Stat
                 .uri(uri)
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -84,16 +90,19 @@ async fn get_subject(app: &common::TestApp, token: &str, id: Uuid) -> (StatusCod
                 .uri(format!("/api/v1/subjects/{id}"))
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -109,10 +118,10 @@ async fn delete_subject(app: &common::TestApp, token: &str, id: Uuid) -> StatusC
                 .uri(format!("/api/v1/subjects/{id}"))
                 .header(hk, hv)
                 .body(Body::empty())
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     resp.status()
 }
 
@@ -168,7 +177,7 @@ async fn create_subject_should_return_409_when_code_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "subject_code_taken"
     );
 }
@@ -191,7 +200,7 @@ async fn create_subject_should_return_409_when_name_taken() {
         create_subject(&app, &token, json!({"code": "HIST", "name": "Historia"})).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "subject_name_taken"
     );
 }
@@ -215,7 +224,7 @@ async fn create_subject_should_return_400_when_report_order_zero() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "validation_error"
     );
 }
@@ -252,7 +261,7 @@ async fn list_subjects_should_return_200_with_page_structure() {
     let (status, json) = list_subjects(&app, &token, "").await;
     assert_eq!(status, StatusCode::OK);
     assert!(json["items"].is_array());
-    assert_eq!(json["items"].as_array().unwrap().len(), 2);
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 2);
     assert!(json["next_cursor"].is_null());
 }
 
@@ -273,13 +282,13 @@ async fn list_subjects_should_paginate_with_cursor() {
 
     let (status, page1) = list_subjects(&app, &token, "limit=2").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(page1["items"].as_array().unwrap().len(), 2);
-    let cursor = page1["next_cursor"].as_str().unwrap();
+    assert_eq!(page1["items"].as_array().expect("test assertion").len(), 2);
+    let cursor = page1["next_cursor"].as_str().expect("test assertion");
     assert!(!cursor.is_empty());
 
     let (status, page2) = list_subjects(&app, &token, &format!("limit=2&cursor={cursor}")).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(page2["items"].as_array().unwrap().len(), 1);
+    assert_eq!(page2["items"].as_array().expect("test assertion").len(), 1);
     assert!(page2["next_cursor"].is_null());
 }
 
@@ -295,7 +304,11 @@ async fn get_subject_should_return_200_when_exists() {
     .await;
 
     let (_, created) = create_subject(&app, &token, json!({"name": "Química"})).await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = get_subject(&app, &token, id).await;
     assert_eq!(status, StatusCode::OK);
@@ -329,7 +342,11 @@ async fn get_subject_should_return_404_after_soft_delete() {
     .await;
 
     let (_, created) = create_subject(&app, &token, json!({"name": "Biología"})).await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let status = delete_subject(&app, &token, id).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -350,7 +367,11 @@ async fn delete_subject_should_return_204_and_soft_delete() {
     .await;
 
     let (_, created) = create_subject(&app, &token, json!({"name": "Geografía"})).await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let status = delete_subject(&app, &token, id).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -436,7 +457,11 @@ async fn soft_deleted_subject_frees_unique_code() {
         json!({"code": "MAT2", "name": "Matemáticas II"}),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let status = delete_subject(&app, &token, id).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
@@ -472,7 +497,7 @@ async fn list_subjects_should_filter_by_is_specialty() {
 
     let (status, json) = list_subjects(&app, &token, "is_specialty=true").await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["name"], "Especial");
 }

@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -82,7 +85,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let school_year_id: Uuid = sy["id"].as_str().unwrap().parse().unwrap();
+    let school_year_id: Uuid = sy["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, al) = request_json(
         app,
@@ -97,7 +104,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let al_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+    let al_id: Uuid = al["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, course) = request_json(
         app,
@@ -111,7 +122,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().unwrap().parse().unwrap();
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, student) = request_json(
         app,
@@ -124,7 +139,11 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().unwrap().parse().unwrap();
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     Fixture {
         token,
@@ -199,7 +218,11 @@ async fn create_enrollment_should_return_400_when_course_year_mismatch() {
         })),
     )
     .await;
-    let sy2_id: Uuid = sy2["id"].as_str().unwrap().parse().unwrap();
+    let sy2_id: Uuid = sy2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // course_id de f, school_year_id de sy2 → mismatch
     let (status, _) = request_json(
@@ -251,7 +274,11 @@ async fn create_enrollment_should_return_409_when_already_active_in_year() {
         })),
     )
     .await;
-    let al_id: Uuid = al["id"].as_str().unwrap().parse().unwrap();
+    let al_id: Uuid = al["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, course2) = request_json(
         &app,
         Method::POST,
@@ -264,7 +291,11 @@ async fn create_enrollment_should_return_409_when_already_active_in_year() {
         })),
     )
     .await;
-    let course2_id: Uuid = course2["id"].as_str().unwrap().parse().unwrap();
+    let course2_id: Uuid = course2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -280,7 +311,7 @@ async fn create_enrollment_should_return_409_when_already_active_in_year() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "enrollment_already_exists"
     );
 }
@@ -313,7 +344,7 @@ async fn list_enrollments_should_filter_by_student() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["student_id"], f.student_id.to_string());
 }
@@ -336,7 +367,11 @@ async fn list_enrollments_should_filter_by_status() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Hacer patch a withdrawn
     let _ = request_json(
@@ -360,7 +395,7 @@ async fn list_enrollments_should_filter_by_status() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["status"], "withdrawn");
 }
@@ -383,7 +418,11 @@ async fn get_enrollment_should_return_200_with_relations() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -416,7 +455,11 @@ async fn patch_enrollment_to_withdrawn_should_return_200_when_valid() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -452,7 +495,11 @@ async fn patch_enrollment_to_withdrawn_should_return_400_when_no_date() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -484,7 +531,11 @@ async fn patch_enrollment_to_withdrawn_should_return_400_when_date_before_enroll
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -518,7 +569,11 @@ async fn patch_enrollment_should_return_409_when_from_terminal() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // withdrawn
     let _ = request_json(
@@ -544,7 +599,7 @@ async fn patch_enrollment_should_return_409_when_from_terminal() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "enrollment_invalid_status_transition"
     );
 }
@@ -567,7 +622,11 @@ async fn patch_enrollment_to_promoted_should_return_200() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -599,7 +658,11 @@ async fn delete_enrollment_should_return_204_and_free_slot() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,

@@ -9,8 +9,8 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 fn auth_header(token: &str) -> (&'static str, String) {
@@ -37,15 +37,18 @@ async fn request_json(
     let resp = app
         .router
         .clone()
-        .oneshot(builder.body(body).unwrap())
+        .oneshot(builder.body(body).expect("test assertion"))
         .await
-        .unwrap();
+        .expect("test assertion");
     let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     let json: Value = if bytes.is_empty() {
         Value::Null
     } else {
-        serde_json::from_slice(&bytes).unwrap()
+        serde_json::from_slice(&bytes).expect("test assertion")
     };
     (status, json)
 }
@@ -73,7 +76,11 @@ async fn create_school_year(app: &common::TestApp, token: &str) -> Uuid {
         StatusCode::CREATED,
         "create school_year failed: {json}"
     );
-    json["id"].as_str().unwrap().parse().unwrap()
+    json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion")
 }
 
 async fn create_academic_level(app: &common::TestApp, token: &str) -> Uuid {
@@ -96,7 +103,11 @@ async fn create_academic_level(app: &common::TestApp, token: &str) -> Uuid {
         StatusCode::CREATED,
         "create academic_level failed: {json}"
     );
-    json["id"].as_str().unwrap().parse().unwrap()
+    json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion")
 }
 
 async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
@@ -116,7 +127,11 @@ async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
         StatusCode::CREATED,
         "create employee failed: {json}"
     );
-    json["id"].as_str().unwrap().parse().unwrap()
+    json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion")
 }
 
 // AC-1: POST válido → 201 con school_year y academic_level anidados.
@@ -184,7 +199,7 @@ async fn create_course_should_return_409_when_section_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).unwrap()),
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "course_year_level_section_taken"
     );
 }
@@ -273,9 +288,24 @@ async fn list_courses_should_filter_by_school_year() {
             "start_date": "2027-09-15",
             "end_date": "2028-07-15"
         });
-        let (status, json) = request_json(&app, Method::POST, "/api/v1/school-years", &token, Some(body)).await;
-        assert_eq!(status, StatusCode::CREATED, "create school_year failed: {json}");
-        json["id"].as_str().unwrap().parse().unwrap()
+        let (status, json) = request_json(
+            &app,
+            Method::POST,
+            "/api/v1/school-years",
+            &token,
+            Some(body),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::CREATED,
+            "create school_year failed: {json}"
+        );
+        json["id"]
+            .as_str()
+            .expect("test assertion")
+            .parse::<Uuid>()
+            .expect("test assertion")
     };
     let al = create_academic_level(&app, &token).await;
 
@@ -313,7 +343,7 @@ async fn list_courses_should_filter_by_school_year() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["school_year_id"], sy1.to_string());
 }
@@ -333,9 +363,24 @@ async fn list_courses_should_filter_by_academic_level() {
             "stage": "primary",
             "default_grading_scale": "quantitative_0_20"
         });
-        let (status, json) = request_json(&app, Method::POST, "/api/v1/academic-levels", &token, Some(body)).await;
-        assert_eq!(status, StatusCode::CREATED, "create academic_level failed: {json}");
-        json["id"].as_str().unwrap().parse().unwrap()
+        let (status, json) = request_json(
+            &app,
+            Method::POST,
+            "/api/v1/academic-levels",
+            &token,
+            Some(body),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::CREATED,
+            "create academic_level failed: {json}"
+        );
+        json["id"]
+            .as_str()
+            .expect("test assertion")
+            .parse::<Uuid>()
+            .expect("test assertion")
     };
 
     let _ = request_json(
@@ -372,7 +417,7 @@ async fn list_courses_should_filter_by_academic_level() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    let items = json["items"].as_array().unwrap();
+    let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["academic_level_id"], al1.to_string());
 }
@@ -398,7 +443,11 @@ async fn get_course_should_return_200_with_relations() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, json) = request_json(
         &app,
@@ -433,7 +482,11 @@ async fn delete_course_should_return_204_and_soft_delete() {
         })),
     )
     .await;
-    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,

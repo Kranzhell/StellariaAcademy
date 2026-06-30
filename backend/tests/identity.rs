@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).unwrap();
-    json["error"].as_str().unwrap().to_string()
+    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 // AC-1: bootstrap crea el primer usuario y responde 201.
@@ -36,14 +36,17 @@ async fn bootstrap_should_return_201_when_no_users_exist() {
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert!(json["user_id"].is_string());
     assert!(json["employee_id"].is_string());
     assert!(json["person_id"].is_string());
@@ -71,13 +74,16 @@ async fn bootstrap_should_return_409_when_user_already_exists() {
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CONFLICT);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "bootstrap_done");
 }
 
@@ -105,14 +111,17 @@ async fn login_should_return_token_and_role_when_credentials_valid() {
                 .uri("/api/v1/auth/login")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::OK);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
-    let json: Value = serde_json::from_slice(&body).unwrap();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert!(json["token"].is_string());
     assert!(json["expires_at"].is_string());
     assert_eq!(json["role"], "director");
@@ -138,13 +147,16 @@ async fn login_should_return_401_when_password_wrong() {
                 .uri("/api/v1/auth/login")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "invalid_credentials");
 }
 
@@ -165,13 +177,16 @@ async fn login_should_return_401_when_user_not_found() {
                 .uri("/api/v1/auth/login")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "invalid_credentials");
 }
 
@@ -195,13 +210,16 @@ async fn bootstrap_should_return_400_when_password_too_short() {
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
@@ -228,13 +246,16 @@ async fn bootstrap_should_return_404_when_token_configured_but_missing() {
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
-    let body = BodyExt::collect(resp.into_body()).await.unwrap().to_bytes();
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
     assert_eq!(extract_error_code(&body), "not_found");
 }
 
@@ -262,10 +283,10 @@ async fn bootstrap_should_return_201_when_token_matches() {
                 .header("content-type", "application/json")
                 .header("X-Bootstrap-Token", "secret-bootstrap-token")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
 }
@@ -291,10 +312,10 @@ async fn bootstrap_should_return_201_when_no_token_configured() {
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
 
     assert_eq!(resp.status(), StatusCode::CREATED);
 }

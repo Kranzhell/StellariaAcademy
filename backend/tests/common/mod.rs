@@ -116,10 +116,10 @@ pub async fn bootstrap_and_login(router: &Router, email: &str, password: &str) -
                 .uri("/api/v1/auth/bootstrap")
                 .header("content-type", "application/json")
                 .body(Body::from(bootstrap_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), axum::http::StatusCode::CREATED);
 
     let login_body = serde_json::json!({
@@ -135,18 +135,18 @@ pub async fn bootstrap_and_login(router: &Router, email: &str, password: &str) -
                 .uri("/api/v1/auth/login")
                 .header("content-type", "application/json")
                 .body(Body::from(login_body.to_string()))
-                .unwrap(),
+                .expect("test assertion"),
         )
         .await
-        .unwrap();
+        .expect("test assertion");
     assert_eq!(resp.status(), axum::http::StatusCode::OK);
 
     let body = http_body_util::BodyExt::collect(resp.into_body())
         .await
-        .unwrap()
+        .expect("test assertion")
         .to_bytes();
-    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    json["token"].as_str().unwrap().to_string()
+    let json: serde_json::Value = serde_json::from_slice(&body).expect("test assertion");
+    json["token"].as_str().expect("test assertion").to_string()
 }
 
 /// Genera un código único con prefijo + 8 hex chars del UUID.
