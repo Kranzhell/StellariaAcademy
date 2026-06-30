@@ -8,9 +8,11 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20260531_220000_create_schema::Migration),
             Box::new(m20260628_100000_add_integrity_and_index_constraints::Migration),
+            Box::new(m20260630_120000_relax_grades_void_constraint::Migration),
         ]
     }
 }
 
 mod m20260531_220000_create_schema;
 mod m20260628_100000_add_integrity_and_index_constraints;
+mod m20260630_120000_relax_grades_void_constraint;

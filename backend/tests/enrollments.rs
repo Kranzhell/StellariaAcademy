@@ -267,7 +267,7 @@ async fn create_enrollment_should_return_409_when_already_active_in_year() {
         "/api/v1/academic-levels",
         &f.token,
         Some(json!({
-            "level_number": 1,
+            "level_number": 2,
             "name": format!("Nivel2-{}", Uuid::new_v4()),
             "stage": "primary",
             "default_grading_scale": "quantitative_0_20"
