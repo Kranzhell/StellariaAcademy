@@ -265,7 +265,18 @@ async fn list_courses_should_filter_by_school_year() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let token = bootstrap(&app).await;
     let sy1 = create_school_year(&app, &token).await;
-    let sy2 = create_school_year(&app, &token).await;
+    // Crear segundo school_year con fechas distintas para evitar overlap
+    let sy2 = {
+        let body = json!({
+            "code": common::short_code("SY"),
+            "name": "Año de prueba",
+            "start_date": "2027-09-15",
+            "end_date": "2028-07-15"
+        });
+        let (status, json) = request_json(&app, Method::POST, "/api/v1/school-years", &token, Some(body)).await;
+        assert_eq!(status, StatusCode::CREATED, "create school_year failed: {json}");
+        json["id"].as_str().unwrap().parse().unwrap()
+    };
     let al = create_academic_level(&app, &token).await;
 
     let _ = request_json(
@@ -314,7 +325,18 @@ async fn list_courses_should_filter_by_academic_level() {
     let token = bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al1 = create_academic_level(&app, &token).await;
-    let al2 = create_academic_level(&app, &token).await;
+    // Crear segundo academic_level con level_number distinto para evitar duplicate
+    let al2 = {
+        let body = json!({
+            "level_number": 2,
+            "name": format!("Nivel {}", Uuid::new_v4()),
+            "stage": "primary",
+            "default_grading_scale": "quantitative_0_20"
+        });
+        let (status, json) = request_json(&app, Method::POST, "/api/v1/academic-levels", &token, Some(body)).await;
+        assert_eq!(status, StatusCode::CREATED, "create academic_level failed: {json}");
+        json["id"].as_str().unwrap().parse().unwrap()
+    };
 
     let _ = request_json(
         &app,
