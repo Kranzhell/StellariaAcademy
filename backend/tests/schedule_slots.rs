@@ -219,7 +219,7 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": format!("A-{}", Uuid::new_v4())})),
+        Some(json!({"code": common::short_code("A")})),
     )
     .await;
     let classroom_id: Uuid = classroom["id"]
@@ -291,7 +291,7 @@ async fn create_schedule_slot_should_return_400_when_term_belongs_to_other_year(
         "/api/v1/school-years",
         &f.token,
         Some(json!({
-            "code": format!("SY2-{}", Uuid::new_v4()),
+            "code": common::short_code("SY2"),
             "name": "Año 2",
             "start_date": "2027-09-15",
             "end_date": "2028-07-15"
@@ -386,7 +386,7 @@ async fn create_schedule_slot_should_return_409_when_teacher_assignment_mismatch
         &f.token,
         Some(json!({
             "person": {"first_names": "P2", "last_names": "E2"},
-            "employee_code": format!("EMP2-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP2"),
             "employee_type": "teacher"
         })),
     )
