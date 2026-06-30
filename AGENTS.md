@@ -30,15 +30,19 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 
 - `cargo run` → runs the **server** (`stellaria-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
 - `cargo run -p migration -- <subcommand>` → runs the **migrator** from `backend/`. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `backend/migration/README.md`.
-- `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard; no custom rustfmt/clippy config (defaults).
+- `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard. The
+  workspace also pins lint severities in `backend/Cargo.toml` under
+  `[lints.clippy]`: `unwrap_used = "deny"`. New `unwrap()` in `src/` is rejected
+  by `cargo clippy`; use `expect("…")` with a message instead. Tests use
+  `.expect("test assertion")` in place of `.unwrap()`.
 - **Backend tests live in `backend/tests/`** as integration tests against a
   real PostgreSQL container via `testcontainers` (see
   [`docs/reference/TESTING.md`](docs/reference/TESTING.md) and
-  [ADR-0004](docs/decisions/0004-backend-test-strategy.md)). Today they cover
-  `identity`, `academic_calendar` and `directory`. Run them with `cargo test`
-  from `backend/`. The frontend only has the generated Vitest checks in
-  `src/app/app.spec.ts`; no project-specific fixture or integration-test
-  layout exists.
+  [ADR-0004](docs/decisions/0004-backend-test-strategy.md)). They cover
+  `identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`,
+  `grading` and `users`. Run them with `cargo test` from `backend/`. The
+  frontend only has the generated Vitest checks in `src/app/app.spec.ts`; no
+  project-specific fixture or integration-test layout exists.
 
 ## Frontend
 
@@ -98,14 +102,14 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 - `src/lib.rs` — re-exports `config`, `core`, `entities`, `modules`.
 - `src/config/` — `environment.rs` (`AppConfig::from_env`) and `database.rs` (SeaORM `ConnectOptions` with pool settings + sqlx logging).
 - `src/core/` — shared infra:
-  - `errors.rs` — `AppError` (thiserror enum) with a manual `IntoResponse` impl. Error JSON is always `{"error": "<code>", "message": "<human readable>"}`. **Adding a variant requires adding the matching `(StatusCode, code)` arm** in `into_response`. Internal errors log the full cause but return a generic public message. Helpers `is_unique_violation`, `is_exclusion_violation`, and `constraint_name` translate `DbErr` into domain-specific `Conflict` errors.
+  - `errors.rs` — `AppError` (thiserror enum) with a manual `IntoResponse` impl. Error JSON is always `{"error": "<code>", "message": "<human readable>"}`. **Adding a variant requires adding the matching `(StatusCode, code)` arm** in `into_response`. Internal errors log the full cause but return a generic public message. Helpers `is_unique_violation`, `is_exclusion_violation`, and `constraint_name` translate `DbErr` into domain-specific `Conflict` errors. They inspect both `DbErr::Query(RuntimeErr::SqlxError)` and `DbErr::Exec(RuntimeErr::SqlxError)` so unique/exclusion violations raised by `sea_query::Query` inserts (e.g. `insert_user_with_password`) are translated correctly instead of leaking as 500.
   - `state.rs` — `AppState { db, jwt: JwtKeys, config }`, the axum shared state. `JwtKeys` holds secret, issuer, and audience.
   - `jwt.rs` — HS256 `Claims` (`sub`, `email`, `role`, `iss`, `aud`, `iat`, `nbf`, `exp`, `jti`), encode/decode with leeway 30s. Validates `iss`, `aud`, `nbf`, and `exp`.
   - `extraction.rs` — `AuthUser` extractor: reads `Authorization: Bearer <token>`, decodes via `state.jwt`, exposes `user_id`, `email`, `role`. Use it as an axum extractor on protected handlers.
-  - `authz.rs` — RBAC: `Role` (from `employee_type`), `Permission`, `PermissionMarker` trait, and `RequirePermission<P>` extractor. Use `RequirePermission<AcademicCalendarManage>` / `RequirePermission<AcademicCalendarRead>` on protected handlers. `directory` adds `PersonManage/Read`, `EmployeeManage/Read`, `StudentManage/Read`, and `GuardianManage/Read`.
+  - `authz.rs` — RBAC: `Role` (from `employee_type`), `Permission`, `PermissionMarker` trait, and `RequirePermission<P>` extractor. Use `RequirePermission<AcademicCalendarManage>` / `RequirePermission<AcademicCalendarRead>` on protected handlers. `directory` adds `PersonManage/Read`, `EmployeeManage/Read`, `StudentManage/Read`, and `GuardianManage/Read`. `enrollments` adds `SubjectManage/Read`, `CourseManage/Read`, `CourseSubjectManage/Read`, `TeacherAssignmentManage/Read`, `EnrollmentManage/Read`. `scheduling` adds `ClassroomManage/Read`, `ScheduleManage/Read`, and a `ClassroomRead` for teachers. `grading` adds `EvaluationManage/Read`, `GradeManage/Read`, `TermResultManage/Read`. `identity` adds `UserManage/Read` for the user-management endpoints added in mini backfill.
   - `health.rs` — `GET /healthz` (liveness) and `GET /readyz` (readiness with DB ping).
 - `src/entities/` — **generated by `sea-orm-codegen 2.0`** (see the `@generated` header). Do not hand-edit; regenerate from the schema using the `sea-orm-cli` skill (`sea-orm-cli generate entity -o src/entities`). The hand-tuned `#[sea_orm(ignore, ...)]` annotations on `users.email` and `people.email` must be re-applied if the CLI overwrites them. `sea_orm_active_enums.rs` holds the `DeriveActiveEnum` types (`AcademicStage`, `DocumentType`, `EmployeeType`, `GenderType`, `UserStatus`, etc.).
-- `src/modules/<domain>/` — every module uses the **same 4-file split**: `controllers.rs` (axum handlers), `services.rs` (business logic + validation), `repositories.rs` (DB access), `dto.rs` (serde req/resp), plus `mod.rs` exposing `pub fn router() -> Router<AppState>`. Follow this split when extending a module. `identity`, `academic_calendar` and `directory` are implemented; `enrollments`, `grading`, `scheduling` are stubs (`controllers.rs` contains a `// TODO`).
+- `src/modules/<domain>/` — every module uses the **same 4-file split**: `controllers.rs` (axum handlers), `services.rs` (business logic + validation), `repositories.rs` (DB access), `dto.rs` (serde req/resp), plus `mod.rs` exposing `pub fn router() -> Router<AppState>`. Follow this split when extending a module. Implemented: `identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`. Each has full CRUD, paginación cursor-based where aplica, auditoría transaccional en `grading`, validaciones anticipadas y traducción de constraints.
 - `src/main.rs` — axum entrypoint and **composition root**: loads env, connects DB, builds `AppState`, mounts `Router::nest("/api/v1", api)` merging domain routers, adds CORS + trace layers, serves with graceful shutdown. Routes are no longer enumerated manually per endpoint.
 
 ## Documentation discipline

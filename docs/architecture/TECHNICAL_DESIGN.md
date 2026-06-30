@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador vigente |
-| Fecha | 2026-06-28 |
+| Fecha | 2026-06-29 |
 | Última revisión manual | 2026-06-29 |
 | Audiencia | Desarrollo, revisión técnica y asistentes de IA |
 
@@ -64,21 +64,28 @@ El servidor Axum usa una arquitectura por capas:
 5. SeaORM representa el esquema PostgreSQL.
 6. `core` concentra errores HTTP, JWT, estado y autenticación.
 
-Los dominios `identity`, `academic_calendar` y `directory` están implementados.
-El router expone `POST /api/v1/auth/bootstrap`, `POST /api/v1/auth/login`, los
-endpoints de calendario académico bajo `/api/v1/school-years`,
-`/api/v1/school-years/{id}/terms` y `/api/v1/academic-levels`, y los endpoints
-de directorio bajo `/api/v1/people`, `/api/v1/people/{id}`,
-`/api/v1/employees`, `/api/v1/employees/{id}`, `/api/v1/students`,
-`/api/v1/students/{id}`, `/api/v1/guardians`, `/api/v1/guardians/{id}`,
-`/api/v1/students/{id}/guardians` (POST, GET, DELETE). `AuthUser` y
-`RequirePermission` autentican y autorizan las rutas protegidas.
+Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`,
+`scheduling`, `grading`) están implementados y exponen su `pub fn router()`
+desde `mod.rs`. El router agrega los seis bajo `/api/v1` en `main.rs`. El
+contrato completo está en [`docs/reference/API.md`](../reference/API.md); el
+resumen de permisos RBAC por módulo está en
+[`docs/architecture/MAP.md`](MAP.md). `AuthUser` y `RequirePermission`
+autentican y autorizan las 77 rutas protegidas.
 
 El bootstrap crea el primer usuario en una transacción y exige
 `X-Bootstrap-Token` cuando `BOOTSTRAP_TOKEN` está configurado. El login verifica
 un hash dummy cuando el correo no existe para reducir diferencias temporales,
 solo emite JWT para usuarios activos e incrusta el rol derivado de
 `employees.employee_type`.
+
+La calidad se enforce desde el manifiesto: `backend/Cargo.toml` declara
+`[lints.clippy] unwrap_used = "deny"`, lo que rechaza `unwrap()` en `src/`.
+Las pruebas de integración usan `.expect("test assertion")` porque esperan
+panic como señal de fallo, no devuelven `Result`. Los detectores de
+`DbErr` (`is_unique_violation`, `is_exclusion_violation`, `constraint_name`)
+inspeccionan tanto `DbErr::Query` como `DbErr::Exec` para que las
+violaciones lanzadas por `sea_query::Query` (como `insert_user_with_password`)
+se traduzcan al `Conflict` con código estable en lugar de un 500.
 
 ### Frontend
 

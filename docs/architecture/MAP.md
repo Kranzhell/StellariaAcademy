@@ -21,10 +21,10 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 
 | Área | Estado | Descripción |
 |---|---|---|
-| Backend | Parcialmente implementado | Identidad, calendario académico y directorio de personas están operativos; matrículas, calificaciones y horarios son stubs. |
+| Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
 | Frontend | Scaffolding | Aplicación Angular standalone sin funcionalidad de negocio. |
 | Integración frontend/backend | No implementada | No hay cliente HTTP ni consumo de la API. CORS ya está configurado en el backend. |
-| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los endpoints de calendario académico y directorio. |
+| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 77 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
 
 El servicio de identidad también accede directamente a persistencia para
@@ -152,13 +152,12 @@ La declaración central está en
 | `academic_calendar` | Implementado | Años escolares, lapsos y niveles académicos. |
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
-| `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
 | `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
-`mod.rs`. Los pendientes conservan `controllers.rs`, `services.rs`,
-`repositories.rs` y `dto.rs`, pero solo contienen comentarios `TODO`.
+`mod.rs`. No queda ningún módulo como stub; la fase 3 cerró `grading` y los
+tests de integración cubren los seis módulos.
 
 ### Identidad: rutas y DTOs
 
