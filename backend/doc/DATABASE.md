@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Estado | Vigente |
-| Fecha | 2026-06-28 |
-| Última revisión manual | 2026-06-28 |
+| Fecha | 2026-06-29 |
+| Última revisión manual | 2026-06-29 |
 | Motor | PostgreSQL |
 | Modelo de despliegue | Una base de datos por institución |
 
@@ -169,12 +169,29 @@ devuelto por PostgreSQL.
 - Solo puede existir una nota no anulada por matrícula/evaluación.
 - Corregir una nota anula la vigente y crea una nueva fila con
   `supersedes_grade_id`; no se sobrescribe el historial.
+- El constraint `chk_grades_void_data` exige que `voided_at` y `void_reason`
+  sean ambos `NOT NULL` o ambos `NULL`. `voided_by_employee_id` es opcional y
+  se completa con el actor del JWT en una fase posterior. Esta relajación se
+  introdujo en la migración D15 para que la anulación via `DELETE` (que
+  recibe solo `reason` del cliente) no falle con 500.
 
 ### Borrado lógico
 
 Los índices parciales ignoran filas con `deleted_at` cuando la unicidad aplica
 solo a registros activos. Los repositorios deben filtrar registros eliminados
 de forma explícita y consistente.
+
+## Migraciones aplicadas
+
+| Migración | Código | Resumen |
+|---|---|---|
+| `m20260531_220000_create_schema` | — | Esquema inicial: extensiones, enums, todas las tablas, FKs, restricciones de unicidad y GiST, trigger de `updated_at`. |
+| `m20260628_100000_add_integrity_and_index_constraints` | D11–D14 | Cierra las decisiones D11 (FK compuestas y parciales), D12 (coherencia `enrollments` ↔ `school_years` y `academic_terms`), D13 (índices covering y unicidad parcial) y D14 (GIN sobre `before_data` de auditoría). |
+| `m20260630_120000_relax_grades_void_constraint` | D15 | Relaja `chk_grades_void_data` para que `voided_by_employee_id` pueda ser `NULL`; exige solo que `voided_at` y `void_reason` vayan juntos. Habilita la anulación via `DELETE` con cuerpo `{reason}` del cliente. |
+
+Cada nueva migración se nombra con la fecha UTC de creación
+(`YYYYMMDD_HHMMSS`) y un slug descriptivo. Las entidades generadas se
+regeneran después de aplicar el esquema actualizado.
 
 ## Índices relevantes
 

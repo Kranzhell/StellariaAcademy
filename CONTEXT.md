@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Vigente |
-| Fecha | 2026-06-28 |
+| Fecha | 2026-06-29 |
 | Última revisión manual | 2026-06-29 |
 
 ## Propósito
@@ -37,17 +37,27 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
 
 ## Estado actual
 
-- El backend Rust implementa bootstrap, login, calendario académico (años
-  escolares, lapsos y niveles) y el directorio de personas, empleados,
-  estudiantes y representantes.
-- La API está versionada bajo `/api/v1` con composición modular de routers
-  (`identity`, `academic_calendar`, `directory`).
-- RBAC mínimo operativo: los endpoints de calendario académico y directorio
-  requieren autenticación y permisos por rol
-  (`AcademicCalendar*`, `Person*`, `Employee*`, `Student*`, `Guardian*`).
-- Matrículas, calificaciones y horarios son módulos stub.
+- El backend Rust implementa los seis módulos de negocio: `identity`
+  (bootstrap, login, CRUD de usuarios), `academic_calendar` (años
+  escolares, lapsos y niveles), `directory` (personas, empleados,
+  estudiantes y representantes), `enrollments` (materias, cursos,
+  asignaciones, matrículas), `scheduling` (aulas y bloques horarios) y
+  `grading` (evaluaciones, notas append-only y cierre de lapsos).
+- La API está versionada bajo `/api/v1` con composición modular de routers.
+  77 endpoints documentados en [`docs/reference/API.md`](docs/reference/API.md).
+- RBAC por permiso con 21 marcadores: `AcademicCalendar*`, `Person*`,
+  `Employee*`, `Student*`, `Guardian*`, `Subject*`, `Course*`,
+  `CourseSubject*`, `TeacherAssignment*`, `Enrollment*`, `Classroom*`,
+  `Schedule*`, `Evaluation*`, `Grade*`, `TermResult*`, `User*`. Los docentes
+  tienen un `ClassroomRead` adicional.
 - Pruebas de integración del backend con testcontainers y PostgreSQL real
-  para `identity`, `academic_calendar` y `directory`.
+  para los seis módulos (156 tests verdes).
+- `backend/Cargo.toml` declara `[lints.clippy] unwrap_used = "deny"`; el
+  `unwrap()` está prohibido en `src/`.
+- El backend entra en pausa temporal mientras se arranca el frontend (Fase 4
+  del roadmap). Los pendientes se documentan en
+  [`docs/architecture/ROADMAP.md`](docs/architecture/ROADMAP.md) y la deuda
+  abierta en [`docs/debt/`](docs/debt/).
 - El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
   contiene el scaffolding inicial.
 - El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.

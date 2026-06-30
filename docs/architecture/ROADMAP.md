@@ -258,6 +258,62 @@ transaccional.
 
 ---
 
+### Estabilización pre-Fase 4 — Lint, tests verdes y pausa del backend
+
+**Estado:** cerrada (2026-06-29). 5 commits de cierre temporal del backend
+antes de arrancar el frontend:
+
+1. `refactor: replace unwrap() with expect() in update_user and pagination test` —
+   limpia los dos `unwrap()` que quedaban en `src/` (`identity/services.rs::update_user`
+   y el test de roundtrip del cursor en `core/pagination.rs`). El clippy
+   `unwrap_used` queda limpio en lib.
+2. `fix(tests): use short_code helper for codes that exceed field length constraints` —
+   centraliza el helper `short_code` en `tests/common/mod.rs` y reemplaza
+   los 16 `format!("X-{}", Uuid::new_v4())` que excedían los límites de
+   `school_years.code` (≤ 20), `classrooms.code` (≤ 30) y `employee_code`
+   (≤ 30).
+3. `chore(lints): deny clippy::unwrap_used and replace unwrap with expect in tests` —
+   declara `[lints.clippy] unwrap_used = "deny"` en `backend/Cargo.toml` y
+   sustituye los 334 `.unwrap()` de los tests por `.expect("test assertion")`,
+   manteniendo la convención de que el panic en test es la señal de fallo.
+4. `fix(grading): allow voided_by_employee_id to be NULL when voiding a grade` —
+   añade la migración D15 que relaja `chk_grades_void_data` para que la
+   anulación via `DELETE` (que solo envía `reason` desde el cliente) no
+   falle con 500. `voided_by_employee_id` queda opcional; se completará
+   con el actor del JWT en una fase posterior.
+5. `fix(errors): handle DbErr::Exec in unique/exclusion/constraint detectors` —
+   los detectores de `DbErr` en `core/errors.rs` solo inspeccionaban
+   `DbErr::Query(RuntimeErr::SqlxError)`. Los errores de `INSERT/UPDATE` via
+   `sea_query::Query` llegan en `DbErr::Exec`. Sin este cambio, las unique
+   violations de `insert_user_with_password` (y otros inserts manuales)
+   se devolvían como 500. Además, `translate_user_db_err` ahora diferencia
+   la constraint violada (`users_employee_id_key` vs `users_email_key`) para
+   emitir códigos estables.
+
+**Objetivo:** cerrar el backend como base estable y testeable antes de
+arrancar la Fase 4 (frontend), sin reabrir alcance de los módulos de
+negocio.
+
+**Criterios de salida cumplidos**
+- `cargo clippy -- -D clippy::unwrap-used` limpio en lib.
+- `cargo clippy --all-targets --all-features --locked -- -D warnings`
+  limpio.
+- `cargo fmt --all -- --check` limpio.
+- `cargo test` 156/156 verde (14 suites de integración contra
+  testcontainers, que se ejecutan en el job `backend / test` de CI).
+- El lint `unwrap_used` queda persistido en el manifiesto; CI no necesita
+  pasar el flag manualmente.
+
+**Pendientes diferidos (no incluidos en esta pausa)**
+- Reemplazar `.expect("test assertion")` por helpers que propaguen errores
+  con `?` para mejorar la observabilidad de fallos en CI. Bajo impacto, no
+  bloquea la Fase 4.
+- Limpiar el flag de `tests/academic_calendar.rs::create_academic_level_should_return_409`
+  y otros tests marcados como `#[ignore]` (1 test ignorado en la última
+  corrida). Requiere revisar el motivo de la exclusión antes de reactivar.
+
+---
+
 ### Fase 4 — Frontend funcional
 
 > **Nota:** el módulo de reportes
