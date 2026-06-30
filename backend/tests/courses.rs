@@ -61,7 +61,7 @@ async fn bootstrap(app: &common::TestApp) -> String {
 
 async fn create_school_year(app: &common::TestApp, token: &str) -> Uuid {
     let body = json!({
-        "code": format!("SY-{}", Uuid::new_v4()),
+        "code": common::short_code("SY"),
         "name": "Año de prueba",
         "start_date": "2026-09-15",
         "end_date": "2027-07-15"
@@ -105,7 +105,7 @@ async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
             "first_names": "Docente",
             "last_names": "Prueba"
         },
-        "employee_code": format!("EMP-{}", Uuid::new_v4()),
+        "employee_code": common::short_code("EMP"),
         "employee_type": "teacher",
         "position": "Titular"
     });

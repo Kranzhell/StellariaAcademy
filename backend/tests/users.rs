@@ -91,7 +91,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         &token,
         Some(json!({
             "person": {"first_names": "Otro", "last_names": "Docente"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )
@@ -162,7 +162,7 @@ async fn create_user_should_return_409_when_email_taken() {
         &f.token,
         Some(json!({
             "person": {"first_names": "X", "last_names": "Y"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )

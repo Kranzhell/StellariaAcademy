@@ -75,7 +75,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         "/api/v1/school-years",
         &token,
         Some(json!({
-            "code": format!("SY-{}", Uuid::new_v4()),
+            "code": common::short_code("SY"),
             "name": "Año",
             "start_date": "2026-09-15",
             "end_date": "2027-07-15"
@@ -192,7 +192,7 @@ async fn create_enrollment_should_return_400_when_course_year_mismatch() {
         "/api/v1/school-years",
         &f.token,
         Some(json!({
-            "code": format!("SY2-{}", Uuid::new_v4()),
+            "code": common::short_code("SY2"),
             "name": "Año 2",
             "start_date": "2027-09-15",
             "end_date": "2028-07-15"

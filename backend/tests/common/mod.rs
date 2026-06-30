@@ -149,6 +149,15 @@ pub async fn bootstrap_and_login(router: &Router, email: &str, password: &str) -
     json["token"].as_str().unwrap().to_string()
 }
 
+/// Genera un código único con prefijo + 8 hex chars del UUID.
+/// Resultado: prefijo (1-3 chars) + "-" + 8 chars = 10-12 chars.
+/// Suficientemente corto para `school_years.code` (≤ 20),
+/// `classrooms.code` (≤ 30) y `employee_code` (≤ 30).
+#[allow(dead_code)]
+pub fn short_code(prefix: &str) -> String {
+    format!("{}-{}", prefix, &uuid::Uuid::new_v4().to_string()[..8])
+}
+
 /// Emite un token JWT válido para un usuario existente, usando el estado compartido.
 #[allow(dead_code)]
 pub fn mint_token(state: &AppState, user_id: uuid::Uuid, email: &str, role: &str) -> String {

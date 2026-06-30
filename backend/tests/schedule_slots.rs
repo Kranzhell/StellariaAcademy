@@ -79,7 +79,7 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         "/api/v1/school-years",
         &token,
         Some(json!({
-            "code": format!("SY-{}", Uuid::new_v4()),
+            "code": common::short_code("SY"),
             "name": "Año",
             "start_date": "2026-09-15",
             "end_date": "2027-07-15"
@@ -159,7 +159,7 @@ async fn make_full_fixture(app: &common::TestApp) -> Fixture {
         &token,
         Some(json!({
             "person": {"first_names": "P", "last_names": "E"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )

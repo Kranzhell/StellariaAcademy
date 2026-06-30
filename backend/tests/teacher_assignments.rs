@@ -74,7 +74,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         "/api/v1/school-years",
         &token,
         Some(json!({
-            "code": format!("SY-{}", Uuid::new_v4()),
+            "code": common::short_code("SY"),
             "name": "Año",
             "start_date": "2026-09-15",
             "end_date": "2027-07-15"
@@ -139,7 +139,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         &token,
         Some(json!({
             "person": {"first_names": "P", "last_names": "E"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )
@@ -193,7 +193,7 @@ async fn create_teacher_assignment_should_return_409_when_multiple_primary() {
         &f.token,
         Some(json!({
             "person": {"first_names": "P2", "last_names": "E2"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )
@@ -328,7 +328,7 @@ async fn list_teacher_assignments_should_filter_by_employee() {
         &f.token,
         Some(json!({
             "person": {"first_names": "P2", "last_names": "E2"},
-            "employee_code": format!("EMP-{}", Uuid::new_v4()),
+            "employee_code": common::short_code("EMP"),
             "employee_type": "teacher"
         })),
     )

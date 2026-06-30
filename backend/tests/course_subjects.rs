@@ -76,7 +76,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         "/api/v1/school-years",
         &token,
         Some(json!({
-            "code": format!("SY-{}", Uuid::new_v4()),
+            "code": common::short_code("SY"),
             "name": "Año de prueba",
             "start_date": "2026-09-15",
             "end_date": "2027-07-15"
