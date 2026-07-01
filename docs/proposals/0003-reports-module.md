@@ -9,7 +9,7 @@
 
 ## Contexto
 
-Stellaria Academy cubre el ciclo completo de captura de datos académicos
+Lyrisa Academy cubre el ciclo completo de captura de datos académicos
 (años, lapsos, materias, cursos, inscripciones, evaluaciones, notas,
 resultados por lapso) pero **no expone ninguna API de generación de
 reportes**. En producción se necesitan, como mínimo:

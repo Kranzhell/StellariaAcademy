@@ -1,4 +1,4 @@
-# Guía de seguridad y hardening de Stellaria Academy
+# Guía de seguridad y hardening de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|

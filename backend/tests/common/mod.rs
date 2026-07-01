@@ -1,7 +1,7 @@
 use axum::Router;
 use migration::MigratorTrait;
 use sea_orm::{ConnectOptions, Database};
-use stellaria_core::{
+use lyrisa_core::{
     config::environment::AppConfig,
     core::state::{AppState, JwtKeys},
 };
@@ -55,12 +55,12 @@ pub async fn spawn_app(config_overrides: ConfigOverrides) -> TestApp {
     };
 
     let api = Router::new()
-        .merge(stellaria_core::modules::identity::router())
-        .merge(stellaria_core::modules::academic_calendar::router())
-        .merge(stellaria_core::modules::directory::router())
-        .merge(stellaria_core::modules::enrollments::router())
-        .merge(stellaria_core::modules::scheduling::router())
-        .merge(stellaria_core::modules::grading::router());
+        .merge(lyrisa_core::modules::identity::router())
+        .merge(lyrisa_core::modules::academic_calendar::router())
+        .merge(lyrisa_core::modules::directory::router())
+        .merge(lyrisa_core::modules::enrollments::router())
+        .merge(lyrisa_core::modules::scheduling::router())
+        .merge(lyrisa_core::modules::grading::router());
     let router = Router::new().nest("/api/v1", api).with_state(state.clone());
 
     TestApp {
@@ -79,8 +79,8 @@ fn build_config(database_url: &str, overrides: ConfigOverrides) -> AppConfig {
     AppConfig {
         database_url: database_url.to_string(),
         jwt_secret: "test-secret-of-at-least-32-characters-for-testing".to_string(),
-        jwt_issuer: "stellaria-academy-test".to_string(),
-        jwt_audience: "stellaria-web-test".to_string(),
+        jwt_issuer: "lyrisa-academy-test".to_string(),
+        jwt_audience: "lyrisa-web-test".to_string(),
         jwt_expiration_hours: 8,
         bootstrap_token: overrides.bootstrap_token,
         server_host: "0.0.0.0".to_string(),
@@ -90,7 +90,7 @@ fn build_config(database_url: &str, overrides: ConfigOverrides) -> AppConfig {
         db_connect_timeout_secs: 10,
         db_idle_timeout_secs: 600,
         cors_allowed_origins: vec!["http://localhost:4200".to_string()],
-        app_env: stellaria_core::config::environment::AppEnv::Development,
+        app_env: lyrisa_core::config::environment::AppEnv::Development,
     }
 }
 
@@ -161,7 +161,7 @@ pub fn short_code(prefix: &str) -> String {
 /// Emite un token JWT válido para un usuario existente, usando el estado compartido.
 #[allow(dead_code)]
 pub fn mint_token(state: &AppState, user_id: uuid::Uuid, email: &str, role: &str) -> String {
-    use stellaria_core::core::jwt::{Claims, encode_token};
+    use lyrisa_core::core::jwt::{Claims, encode_token};
 
     let claims = Claims::new(
         user_id,

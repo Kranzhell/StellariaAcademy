@@ -1,4 +1,4 @@
-# Stellaria Academy API Reference
+# Lyrisa Academy API Reference
 
 **Base URL:** `http://0.0.0.0:3000`
 

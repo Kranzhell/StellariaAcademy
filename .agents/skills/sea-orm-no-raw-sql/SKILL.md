@@ -1,14 +1,14 @@
 ---
 name: sea-orm-no-raw-sql
 description: >
-  Rule set for Stellaria Academy backend repositories and services.
+  Rule set for Lyrisa Academy backend repositories and services.
   Enforces using SeaORM/sea-query builders instead of raw SQL strings.
   Use this skill whenever writing, reviewing or refactoring Rust code
   that queries or mutates PostgreSQL data through SeaORM.
 license: MIT
 compatibility: Rust 1.85+, SeaORM 2.0+
 metadata:
-  author: stellaria-academy
+  author: lyrisa-academy
   version: "1.0.0"
 allowed-tools: Bash(cargo:*) Bash(rustfmt:*) Bash(clippy:*) Read Write Edit Glob Grep
 ---
@@ -16,7 +16,7 @@ allowed-tools: Bash(cargo:*) Bash(rustfmt:*) Bash(clippy:*) Read Write Edit Glob
 # SeaORM: No Raw SQL
 
 This skill defines the boundary between acceptable SeaORM/sea-query usage
-and forbidden raw SQL in the Stellaria Academy backend.
+and forbidden raw SQL in the Lyrisa Academy backend.
 
 ## Core rule
 

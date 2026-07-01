@@ -1,4 +1,4 @@
-# Variables de entorno de Stellaria Academy
+# Variables de entorno de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|
@@ -9,7 +9,7 @@
 
 ## Alcance
 
-Describe las variables de entorno que el backend (`stellaria-core`) lee al
+Describe las variables de entorno que el backend (`lyrisa-core`) lee al
 arrancar mediante `AppConfig::from_env` en
 [`backend/src/config/environment.rs`](../../backend/src/config/environment.rs).
 El archivo `.env` es gitignored y se carga con `dotenvy::dotenv()`.
@@ -38,9 +38,9 @@ PostgreSQL 18+). Las credenciales por defecto son:
 
 | Variable | Valor |
 |---|---|
-| `POSTGRES_USER` | `stellaria` |
-| `POSTGRES_PASSWORD` | `stellaria` |
-| `POSTGRES_DB` | `stellaria_academy` |
+| `POSTGRES_USER` | `lyrisa` |
+| `POSTGRES_PASSWORD` | `lyrisa` |
+| `POSTGRES_DB` | `lyrisa_academy` |
 | Puerto expuesto | `5432` |
 
 Comandos:
@@ -50,7 +50,7 @@ Comandos:
 docker compose up -d
 
 # Verificar que responde
-docker compose exec postgres pg_isready -U stellaria -d stellaria_academy
+docker compose exec postgres pg_isready -U lyrisa -d lyrisa_academy
 
 # Ejecutar migraciones
 cd backend
@@ -105,7 +105,7 @@ proxy obligatorio; el puerto interno no debe exponerse directamente a Internet.
 
 | Variable | Requerido | Default | Descripción |
 |---|---|---|---|
-| `CORS_ALLOWED_ORIGINS` | No | `http://localhost:4200` | Lista de orígenes permitidos separada por comas. El wildcard `*` se rechaza en producción. Ejemplo: `https://app.stellaria.edu,https://admin.stellaria.edu`. |
+| `CORS_ALLOWED_ORIGINS` | No | `http://localhost:4200` | Lista de orígenes permitidos separada por comas. El wildcard `*` se rechaza en producción. Ejemplo: `https://app.lyrisa.edu,https://admin.lyrisa.edu`. |
 
 Métodos permitidos: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`. Headers permitidos:
 `Content-Type`, `Authorization`. Las credenciales de navegador están
@@ -120,10 +120,10 @@ deshabilitadas porque el token se mantiene en memoria.
 ## Ejemplo de `.env`
 
 ```env
-DATABASE_URL=postgres://stellaria:stellaria@localhost:5432/stellaria_academy
+DATABASE_URL=postgres://lyrisa:lyrisa@localhost:5432/lyrisa_academy
 JWT_SECRET=dev-secret-replace-this-in-production-32chars
-JWT_ISSUER=stellaria-dev
-JWT_AUDIENCE=stellaria-web-dev
+JWT_ISSUER=lyrisa-dev
+JWT_AUDIENCE=lyrisa-web-dev
 JWT_EXPIRATION_HOURS=8
 SERVER_HOST=0.0.0.0
 SERVER_PORT=3000

@@ -1,7 +1,7 @@
 use axum::{Router, routing::get};
 use dotenvy::dotenv;
 use std::net::SocketAddr;
-use stellaria_core::{
+use lyrisa_core::{
     config::{database, environment::AppConfig},
     core::{
         health,

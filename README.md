@@ -1,15 +1,15 @@
-# Stellaria Academy
+# Lyrisa Academy
 
 Monorepo con el backend (Rust + Axum + SeaORM + PostgreSQL) y el frontend
-(Angular 22, paquete npm `stellaria-web`) del sistema de gestión escolar
-Stellaria Academy.
+(Angular 22, paquete npm `lyrisa-web`) del sistema de gestión escolar
+Lyrisa Academy.
 
 ## Estructura
 
 | Carpeta      | Contenido                                                                  |
 |--------------|----------------------------------------------------------------------------|
 | `backend/`   | API REST en Rust. Referencia de la API en [`docs/reference/API.md`](docs/reference/API.md). |
-| `frontend/`  | UI en Angular 22 (paquete npm `stellaria-web`). **Pendiente de scaffolding** (ver `frontend/README.md`). |
+| `frontend/`  | UI en Angular 22 (paquete npm `lyrisa-web`). **Pendiente de scaffolding** (ver `frontend/README.md`). |
 | `AGENTS.md`  | Convenciones de desarrollo y comandos detallados.                          |
 | `.agents/`   | Skills de OpenCode configurados para este repo.                            |
 

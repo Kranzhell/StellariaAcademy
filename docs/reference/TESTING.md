@@ -1,4 +1,4 @@
-# Estrategia de pruebas de Stellaria Academy
+# Estrategia de pruebas de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|
@@ -9,7 +9,7 @@
 
 ## Alcance
 
-Define cómo se prueban el backend y el frontend de Stellaria Academy. La
+Define cómo se prueban el backend y el frontend de Lyrisa Academy. La
 decisión de fondo está en
 [ADR-0004](../decisions/0004-backend-test-strategy.md); este documento fija
 convenciones operativas.

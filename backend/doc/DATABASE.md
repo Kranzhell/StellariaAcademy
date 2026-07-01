@@ -1,4 +1,4 @@
-# Base de datos de Stellaria Academy
+# Base de datos de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|

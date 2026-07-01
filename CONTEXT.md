@@ -1,4 +1,4 @@
-# Contexto de Stellaria Academy
+# Contexto de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|
@@ -8,7 +8,7 @@
 
 ## Propósito
 
-Stellaria Academy es un sistema de gestión académica para una institución
+Lyrisa Academy es un sistema de gestión académica para una institución
 educativa. Cubre identidad de personas, calendario académico, oferta
 académica, matrícula, evaluaciones, calificaciones, horarios y auditoría.
 
@@ -58,7 +58,7 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
   del roadmap). Los pendientes se documentan en
   [`docs/architecture/ROADMAP.md`](docs/architecture/ROADMAP.md) y la deuda
   abierta en [`docs/debt/`](docs/debt/).
-- El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
+- El frontend Angular (paquete npm `lyrisa-web`) está generado, pero solo
   contiene el scaffolding inicial.
 - El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
 - No existe todavía integración frontend/backend.
@@ -78,7 +78,7 @@ Para el inventario actualizado del código, consultar
 | Backend | Rust 2024, Axum 0.8.9, SeaORM 2.0.0-rc.41 y Tokio |
 | Autenticación | Argon2 para contraseñas y JWT HS256 |
 | Persistencia | PostgreSQL, una base de datos por institución |
-| Frontend | Angular 22 standalone (paquete npm `stellaria-web`), SCSS, pnpm y Vitest |
+| Frontend | Angular 22 standalone (paquete npm `lyrisa-web`), SCSS, pnpm y Vitest |
 | API | REST; versionado `/api/v1` definido como diseño objetivo |
 
 Angular Material/CDK, Docker Compose y la topología de producción son objetivos
@@ -124,14 +124,14 @@ Se conservan solo como referencia de auditoría.
 
 ## Nombre del proyecto y repositorio
 
-- El nombre lógico del proyecto es **Stellaria Academy**.
-- El frontend se publica como paquete npm `stellaria-web` y como proyecto
+- El nombre lógico del proyecto es **Lyrisa Academy**.
+- El frontend se publica como paquete npm `lyrisa-web` y como proyecto
   Angular del mismo nombre (carpeta local `frontend/`).
-- El crate de Rust del backend se llama `stellaria-core` y se conserva
+- El crate de Rust del backend se llama `lyrisa-core` y se conserva
   intencionalmente; no se renombra.
-- El remote de Git apunta actualmente a `git@github.com:Kranzhell/stellaria-core.git`.
+- El remote de Git apunta actualmente a `git@github.com:Kranzhell/lyrisa-core.git`.
   Al migrar el repositorio en GitHub, el remote objetivo será
-  `git@github.com:Kranzhell/stellaria-academy.git`. Hasta que se haga la
+  `git@github.com:Kranzhell/lyrisa-academy.git`. Hasta que se haga la
   migración, el remote real queda sin cambios.
 
 ## Decisiones confirmadas

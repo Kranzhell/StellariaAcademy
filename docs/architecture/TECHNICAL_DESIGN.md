@@ -1,4 +1,4 @@
-# Diseño técnico de Stellaria Academy
+# Diseño técnico de Lyrisa Academy
 
 | Campo | Valor |
 |---|---|
@@ -10,7 +10,7 @@
 ## Alcance
 
 Este documento describe por separado la arquitectura implementada y el diseño
-objetivo de Stellaria Academy. Define límites, responsabilidades, flujos e
+objetivo de Lyrisa Academy. Define límites, responsabilidades, flujos e
 invariantes técnicas sin convertir elementos futuros en funcionalidad actual.
 
 No sustituye:

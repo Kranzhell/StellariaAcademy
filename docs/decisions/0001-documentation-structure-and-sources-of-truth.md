@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Stellaria Academy es un monorepo con backend Rust y frontend Angular. El proyecto
+Lyrisa Academy es un monorepo con backend Rust y frontend Angular. El proyecto
 necesita contexto útil tanto para desarrollo humano como para asistentes de IA,
 pero una única guía acumularía información con ritmos de cambio y audiencias
 distintas.
@@ -123,7 +123,7 @@ decisiones aceptadas se promueven a ADR.
   - Contiene material histórico que puede contradecir el código.
   - No ofrece una estructura para ADR, seguridad o runbooks.
 - Reason not chosen:
-  - Stellaria se documenta como monorepo full-stack y necesita fuentes
+  - Lyrisa se documenta como monorepo full-stack y necesita fuentes
     mantenidas a nivel raíz.
 
 ## Consequences
