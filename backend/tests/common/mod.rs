@@ -1,10 +1,10 @@
 use axum::Router;
-use migration::MigratorTrait;
-use sea_orm::{ConnectOptions, Database};
 use lyrisa_core::{
     config::environment::AppConfig,
     core::state::{AppState, JwtKeys},
 };
+use migration::MigratorTrait;
+use sea_orm::{ConnectOptions, Database};
 use testcontainers::{ContainerAsync, ImageExt};
 use testcontainers_modules::postgres::Postgres;
 
