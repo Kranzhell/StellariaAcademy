@@ -949,7 +949,8 @@ separada) queda pendiente para Fase 5.
 | [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors(...))`, manejo global de errores. |
 | [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 6 `loadChildren` (uno por dominio) y redirect inicial a `/identity`. |
 | [`App`](../../frontend/src/app/app.ts) | Componente standalone raíz con `<router-outlet />`. |
-| [`styles.scss`](../../frontend/src/styles.scss) | Estilos globales. |
+| [`index.html`](../../frontend/src/index.html) | Shell HTML. Incluye `<meta name="color-scheme" content="light dark">` para que el navegador pinte el canvas en el tema correcto antes de cargar CSS. |
+| [`styles.scss`](../../frontend/src/styles.scss) | Estilos globales (entry point; importa los partials de `src/styles/`). |
 
 ### `core/` — infraestructura de presentación (sin reglas de dominio)
 
@@ -1011,9 +1012,60 @@ filtro `?employee_type=teacher`).
 `angular.json` activa el reemplazo de archivos en la configuración
 `development` (fileReplacements); no se usa `proxy.conf.json`.
 
+### Path aliases
+
+Configurados en `frontend/tsconfig.json` (`compilerOptions.paths`, sin
+`baseUrl` —deprecado en TS 6.0; los paths se resuelven relativo al
+`tsconfig.json`):
+
+| Alias | Resuelve a |
+|---|---|
+| `@app/*` | `src/app/*` |
+| `@core/*` | `src/app/core/*` |
+| `@features/*` | `src/app/features/*` |
+| `@layout/*` | `src/app/layout/*` |
+| `@env/*` | `src/environments/*` |
+
+El builder `@angular/build:application` (esbuild) los lee
+nativamente. `@shared/*` no existe: AGENTS.md retrasa la creación de
+`shared/` hasta que exista el primer caso real de reuso entre
+features. Los `loadComponent`/`loadChildren` de `app.routes.ts` y de
+los `*.routes.ts` de cada feature siguen usando paths relativos
+cortos a la carpeta del feature.
+
+### Arquitectura SCSS
+
+`angular.json` declara `stylePreprocessorOptions.includePaths =
+["src/styles"]`, de modo que los componentes y partials pueden
+escribir `@use 'tokens'` o `@use 'mixins'` sin rutas largas. No hay
+ninguna librería de CSS externa (sin Tailwind, sin Material, sin
+CDK); todos los estilos son SCSS puro.
+
+Partials en `frontend/src/styles/`, importados en orden desde
+`styles.scss`:
+
+| Archivo | Responsabilidad |
+|---|---|
+| `_tokens.scss` | Design tokens en 3 tiers: Tier 1 paleta literal (brand/neutral/status) en `oklch`; Tier 2 semánticos (`--color-text`, `--color-surface`, `--color-accent`...) resueltos con `light-dark()` y fallback `@media (prefers-color-scheme: dark)` para navegadores sin `light-dark()`; Tier 3 UI (spacing, radius, shadow, tipografía, z-index). También expone el map SCSS `$breakpoints` para los mixins. |
+| `_layers.scss` | Declaración blockless `@layer reset, base, theme, components, utilities` que fija el orden de prioridad de las cascade layers. |
+| `_reset.scss` | Reset moderno **element-specific** (sin `*`), con selectores `:where()` para especificidad 0. Box-sizing, márgenes a 0, role="list", font/color inheritance, etc. |
+| `_typography.scss` | `font-family` del sistema, `line-height` unitless, `font-size` en `rem`, `text-wrap: balance` en headings, `clamp()` para h1/h2 responsivos, `text-wrap: pretty` en párrafos. |
+| `_base.scss` | `color-scheme: light dark`, `accent-color` y `scrollbar-color` con `light-dark()`, `::selection` tematizado, `:focus-visible` con `outline + offset` y fallback a `Highlight` en `forced-colors`. |
+| `_mixins.scss` | Mixins SCSS consumibles desde componentes: `breakpoint-up($size)` mobile-first, `focus-ring($offset)`, `touch-target($size)` (WCAG 2.5.8 AA: 24px mínimo, 44px en `pointer: coarse`), `visually-hidden`, `motion-ok`. |
+
+Las cascade layers se nombran igual que en el CSS guía moderno de
+referencia; los componentes pueden declarar sus reglas dentro de
+`@layer components { ... }` para vivir en el nivel correcto. No hay
+todavía un toggle manual de tema: la adaptación es automática a
+`prefers-color-scheme` vía `light-dark()`. Cuando exista el shell de
+preferencias, se añadirá un toggle de dos estados (sistema / opuesto)
+con persistencia en `localStorage` y un inline script anti-FOUC en
+`index.html`.
+
 ### Convenciones de nomenclatura
 
-Configuradas en `angular.json` (`schematics`):
+Configuradas en `angular.json` (`schematics` + `prefix`):
+- `prefix: "stl"` — el prefijo del selector de cada componente generado es `stl-` (`stl-root`, `stl-shell`, `stl-home`).
 - `type: "component"` para `@schematics/angular:component` (con `style: scss`).
 - `type: "service"` para `@schematics/angular:service`.
 
