@@ -1,1 +1,30 @@
-<p>home works!</p>
+<section class="identity-home">
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Sesión iniciada</mat-card-title>
+      <mat-card-subtitle>
+        Bienvenido, {{ session.user()?.email }} —
+        rol: <strong>{{ session.user()?.role }}</strong>
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <p>
+        Esta es la página de identidad. Desde aquí se gestionan los usuarios
+        del sistema (pendiente de implementar en una iteración posterior).
+      </p>
+      <p>
+        Usa la navegación superior para acceder a los demás módulos. El shell
+        filtra los enlaces según los permisos de tu rol.
+      </p>
+    </mat-card-content>
+
+    <mat-card-actions>
+      <a mat-button routerLink="/academic-calendar">Ir al calendario</a>
+      <button mat-stroked-button color="warn" (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        Cerrar sesión
+      </button>
+    </mat-card-actions>
+  </mat-card>
+</section>
