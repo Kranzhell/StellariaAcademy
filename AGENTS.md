@@ -49,14 +49,50 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 - Lives in `frontend/` (npm package name `stellaria-web`, Angular project
   name `stellaria-web` in `angular.json`) and was generated with Angular CLI
   22 as a standalone application using SCSS, Angular Router, pnpm, and
-  Vitest.
-- It currently contains only the CLI starter component and tests. There are no
-  functional routes, services, forms, guards, interceptors, or backend
-  integration.
-- Available scripts include `pnpm start`, `pnpm build`, and `pnpm test`.
-- Angular Material and Angular CDK are not currently installed.
-- Backend integration (proxy, CORS, or static serving from the backend) is
-  **not yet defined**.
+  Vitest. Angular CLI 22.0.4, Angular 22.0.4, Node 24, pnpm 11.
+- Layout orientado a features con lazy loading, siguiendo los
+  principios **LIFT** (Locate, Identify, Flat, T-DRY) de John Papa.
+  `core/` contiene la infraestructura de presentación (auth
+  guards/interceptor, session service, HTTP interceptors, errores);
+  `features/<domain>/` agrupa un dominio por carpeta, con estructura
+  plana: `<domain>.routes.ts`, `<domain>.service.ts` y
+  `home/home.component.*` conviven en la misma carpeta. Las
+  subcarpetas se crean solo cuando el feature crece más allá de ~7
+  archivos (regla "flat as long as we can"). Sin `shared/` hasta que
+  exista el primer caso real de reutilización.
+  Dominios activos: `identity`, `teacher`, `academic-calendar`, `directory`,
+  `enrollment`, `scheduling`, `grading`. `layout/` aloja el shell con
+  navegación y `<router-outlet />`. Detalle completo en
+  [`docs/architecture/MAP.md`](docs/architecture/MAP.md) (sección Frontend).
+- HTTP: `provideHttpClient(withInterceptors([baseUrlInterceptor, authInterceptor, errorInterceptor]))`.
+  `baseUrlInterceptor` toma `environment.apiBaseUrl` y respeta URLs absolutas.
+  `errorInterceptor` mapea el body de error a `AppError { error, message }`
+  (espejo del contrato del backend, ver `docs/reference/API.md`).
+- Sin `proxy.conf.json` de desarrollo: el frontend habla directo a
+  `http://localhost:3000` (configurado en `environment.development.ts`) y
+  CORS lo permite vía `CORS_ALLOWED_ORIGINS`. En producción el reverse proxy
+  sirve frontend y API bajo el mismo origen y `environment.apiBaseUrl` es
+  `/api/v1`.
+- `angular.json` configura el schematic de componentes con `type: "component"`
+  y `style: "scss"`, y el schematic de servicios con `type: "service"`, de
+  modo que `ng generate component foo` produce `foo.component.ts` (clase
+  `FooComponent`) y `ng generate service foo` produce `foo.service.ts` (clase
+  `FooService`). Los schematics de `guard`, `interceptor`, `directive`,
+  `pipe` y `resolver` no aceptan `type` globalmente, por lo que sus archivos
+  se generan con el kebab-case simple del schematic (p. ej. `auth.guard.ts`,
+  `error.interceptor.ts`) y se renombran manualmente cuando hace falta
+  mantener la simetría con el resto. Por convención, los clientes HTTP de
+  cada dominio se nombran `service/<domain>.service.ts` (clase
+  `<Domain>Service`), sin el sufijo `-api` redundante.
+- `auth.guard.ts` y `role.guard.ts` son `CanActivateFn` que por ahora
+  devuelven `true`; `auth.interceptor.ts` y `session.service.ts` son
+  placeholders que se cablean con sesión real en una iteración posterior
+  (token en memoria, signals). Ningún guard o interceptor del frontend es
+  frontera de seguridad.
+- Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
+  `pnpm test` (Vitest, `app.spec.ts` actualmente).
+- Angular Material y Angular CDK siguen sin instalarse. `TECHNICAL_DESIGN.md`
+  los marca como objetivo del Track UI.
 
 ## Environment
 

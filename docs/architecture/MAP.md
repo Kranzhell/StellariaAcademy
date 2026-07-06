@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha de creación | 2026-06-28 |
-| Última revisión manual | 2026-06-29 |
+| Última revisión manual | 2026-07-05 |
 | Audiencia | Desarrolladores y asistentes de IA |
 
 ## Alcance
@@ -935,29 +935,119 @@ separada) queda pendiente para Fase 5.
 ## Frontend
 
 > Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta
-> local `frontend/`).
+> local `frontend/`). Angular CLI 22 con componentes standalone, lazy
+> loading por dominio y `provideHttpClient` + interceptores funcionales.
+> El frontend consume el backend en `http://localhost:3000` (dev) o
+> `/api/v1` (prod) sin proxy de desarrollo; CORS está configurado en
+> backend (`CORS_ALLOWED_ORIGINS`).
 
-| Archivo o símbolo | Estado | Responsabilidad |
-|---|---|---|
-| [`frontend/src/main.ts`](../../frontend/src/main.ts) | Scaffolding | Ejecuta `bootstrapApplication`. |
-| [`appConfig`](../../frontend/src/app/app.config.ts) | Scaffolding | Registra manejo global de errores y Router. |
-| [`routes`](../../frontend/src/app/app.routes.ts) | Vacío | Arreglo de rutas sin entradas. |
-| [`App`](../../frontend/src/app/app.ts) | Scaffolding | Componente standalone raíz y título provisional (`stellaria-web`). |
-| [`app.html`](../../frontend/src/app/app.html) | Placeholder | Plantilla de Angular CLI y `router-outlet`. |
-| [`app.scss`](../../frontend/src/app/app.scss) | Vacío | Estilos del componente raíz. |
-| [`styles.scss`](../../frontend/src/styles.scss) | Vacío | Estilos globales. |
+### Composición raíz
 
-Pruebas en
+| Archivo | Responsabilidad |
+|---|---|
+| [`frontend/src/main.ts`](../../frontend/src/main.ts) | `bootstrapApplication` con `appConfig`. |
+| [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors(...))`, manejo global de errores. |
+| [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 6 `loadChildren` (uno por dominio) y redirect inicial a `/identity`. |
+| [`App`](../../frontend/src/app/app.ts) | Componente standalone raíz con `<router-outlet />`. |
+| [`styles.scss`](../../frontend/src/styles.scss) | Estilos globales. |
+
+### `core/` — infraestructura de presentación (sin reglas de dominio)
+
+| Carpeta / archivo | Responsabilidad |
+|---|---|
+| `core/auth/auth.guard.ts` | `CanActivateFn` que protege navegación (no es frontera de seguridad). |
+| `core/auth/role.guard.ts` | `CanActivateFn` para RBAC de UI. |
+| `core/auth/auth.interceptor.ts` | `HttpInterceptorFn` que añade el Bearer token (placeholder; se cablea con `SessionService` en una iteración posterior). |
+| `core/session/session.service.ts` | `SessionService` (`@Service()`) — token e identidad en memoria, signals cuando se implemente. |
+| `core/http/base-url.interceptor.ts` | Prefija `environment.apiBaseUrl` a las requests relativas; respeta URLs absolutas. |
+| `core/http/error.interceptor.ts` | Traduce el body de error a `AppError` (`{ error, message }`). |
+| `core/errors/app-error.ts` | Interfaz `AppError` espejo del contrato de error del backend. |
+
+### `layout/`
+
+| Archivo | Responsabilidad |
+|---|---|
+| `layout/shell/shell.component.ts` | `ShellComponent` standalone con navegación a los 6 dominios y `<router-outlet />`. |
+
+### `features/<domain>/` — una carpeta por dominio backend
+
+Cada dominio expone su propio `Routes` y se carga en lazy. La
+estructura sigue los principios **LIFT** (Locate, Identify, Flat,
+T-DRY) de John Papa: una carpeta por dominio, contenido plano, sin
+subcarpetas por tipo (`pages/`, `components/`, `service/`). Las
+subcarpetas se crean solo cuando el feature crece más allá de ~7
+archivos, según la regla "flat as long as we can" de Papa.
+
+Plantilla por dominio (estado actual, un solo placeholder):
+
+| Archivo / carpeta | Responsabilidad |
+|---|---|
+| `features/<domain>/<domain>.routes.ts` | `default export` de `Routes` con `loadComponent` al `HomeComponent`. |
+| `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Un método por endpoint; pendiente de implementar. |
+| `features/<domain>/home/home.component.{ts,html,scss}` | Página placeholder del dominio (`HomeComponent`). |
+
+Reglas de crecimiento (LIFT):
+
+- **Sub-componentes del dominio** van como `features/<domain>/<sub-name>/<sub-name>.component.{ts,html,scss}` (carpeta por sub-componente, no `components/`).
+- **Más páginas** siguen el mismo patrón (`<page-name>/<page-name>.component.*`).
+- **DTOs/tipos del dominio** van en `features/<domain>/<domain>.model.ts` (un solo archivo plano) hasta que crezca a +7 tipos, momento en que se crea `features/<domain>/models/`.
+- **Código reutilizado entre features** sube a `core/` (infra singleton) o `shared/` (componentes dumb); `shared/` no se crea hasta que exista el primer caso real.
+
+Dominios activos: `identity`, `teacher`, `academic-calendar`, `directory`,
+`enrollment`, `scheduling`, `grading`. El nombre de carpeta y de path
+Angular es singular; la URL del backend (`/api/v1/<recurso>`) puede ir
+en plural según el recurso (ver [`API.md`](../reference/API.md)). El
+service de cada dominio mapea internamente al path plural del backend
+cuando difiera (p. ej. `TeacherService` apunta a `/api/v1/teachers`,
+filtro `?employee_type=teacher`).
+
+### Environments
+
+| Archivo | `apiBaseUrl` |
+|---|---|
+| `src/environments/environment.ts` | `/api/v1` (producción, mismo origen vía reverse proxy). |
+| `src/environments/environment.development.ts` | `http://localhost:3000/api/v1` (desarrollo, CORS lo permite). |
+
+`angular.json` activa el reemplazo de archivos en la configuración
+`development` (fileReplacements); no se usa `proxy.conf.json`.
+
+### Convenciones de nomenclatura
+
+Configuradas en `angular.json` (`schematics`):
+- `type: "component"` para `@schematics/angular:component` (con `style: scss`).
+- `type: "service"` para `@schematics/angular:service`.
+
+Convención resultante: `hola.component.ts` con clase `HolaComponent`,
+`hola.service.ts` con clase `HolaService`. Los schematics de `guard`,
+`interceptor`, `directive`, `pipe` y `resolver` no aceptan la opción
+`type` globalmente: sus archivos se generan con el kebab-case simple
+del schematic (p. ej. `auth.guard.ts`, `error.interceptor.ts`) y se
+renombran manualmente cuando hace falta mantener simetría.
+
+La raíz `app.ts` se mantiene sin sufijo por excepción deliberada del
+scaffolding de Angular CLI 22 (no se renombra a `app.component.ts`).
+
+### Pruebas
+
 [`frontend/src/app/app.spec.ts`](../../frontend/src/app/app.spec.ts):
 
 | Prueba | Responsabilidad |
 |---|---|
 | `should create the app` | Comprueba que el componente raíz se instancia. |
-| `should render title` | Comprueba el título provisional del scaffolding. |
+| `should render a router outlet` | Comprueba que el template raíz contiene `<router-outlet />`. |
 
-No existen aún pantallas funcionales, servicios, formularios, guards,
-interceptores, cliente HTTP, rutas de negocio, Angular Material/CDK ni
-integración con el backend.
+No hay specs por feature todavía; la fase de calidad del ROADMAP los
+añadirá cuando exista comportamiento real (cliente HTTP mockeado, guards
+con sesión, al menos un componente crítico por feature).
+
+### Pendiente de implementación
+
+- `SessionService` con token en memoria (signals) y persistencia
+  transaccional del login.
+- `auth.interceptor.ts` que lea el token de `SessionService`.
+- Guards reales (hoy devuelven `true`).
+- DTOs espejo de [`API.md`](../reference/API.md) por feature.
+- Angular Material/CDK (decisión del Track UI en el ROADMAP).
 
 ## Guía rápida de navegación
 
@@ -975,8 +1065,9 @@ integración con el backend.
 | Proteger un handler | [`core/authz.rs`](../../backend/src/core/authz.rs) (`RequirePermission`) |
 | Cambiar JWT | [`core/jwt.rs`](../../backend/src/core/jwt.rs) |
 | Cambiar configuración | [`config/environment.rs`](../../backend/src/config/environment.rs) |
-| Agregar una ruta Angular | [`app.routes.ts`](../../frontend/src/app/app.routes.ts) |
+| Agregar una ruta Angular | [`app.routes.ts`](../../frontend/src/app/app.routes.ts) y `features/<domain>/<domain>.routes.ts` |
 | Cambiar proveedores Angular | [`app.config.ts`](../../frontend/src/app/app.config.ts) |
+| Cambiar el cliente HTTP (base URL, interceptores) | `core/http/*.interceptor.ts` y `src/environments/environment*.ts` |
 | Consultar entidades o esquema | [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md) |
 | Consultar contratos HTTP | [`docs/reference/API.md`](../reference/API.md) |
 
@@ -1012,7 +1103,8 @@ el mapa y su fecha de última revisión manual.
 
 ## Pendientes
 
- - Actualizar el mapa cuando el frontend tenga funcionalidad.
+ - Completar la funcionalidad de las 6 features (clientes HTTP,
+   páginas, formularios, navegación interna).
  - Validar y migrar, archivar o retirar la documentación histórica.
 
 ## Riesgos y deuda técnica
