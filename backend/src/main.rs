@@ -90,6 +90,7 @@ fn build_cors_layer(config: &AppConfig) -> CorsLayer {
         .allow_headers(AllowHeaders::list([
             axum::http::header::CONTENT_TYPE,
             axum::http::header::AUTHORIZATION,
+            axum::http::HeaderName::from_static("x-bootstrap-token"),
         ]))
 }
 
