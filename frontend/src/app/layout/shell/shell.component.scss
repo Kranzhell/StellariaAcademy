@@ -1,0 +1,115 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  background-color: var(--color-surface);
+}
+
+.shell-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-4);
+  background-color: var(--color-surface-raised);
+  border-block-end: 1px solid var(--color-border);
+  box-shadow: var(--shadow-1);
+
+  &__brand {
+    font-weight: 600;
+    font-size: var(--text-lg);
+    color: var(--color-text);
+  }
+
+  &__nav {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    transition: background-color 0.15s, color 0.15s;
+
+    mat-icon {
+      font-size: 1.125rem;
+      block-size: 1.125rem;
+      inline-size: 1.125rem;
+    }
+
+    &:hover {
+      background-color: var(--color-surface-sunken);
+      color: var(--color-text);
+    }
+
+    &--active {
+      color: var(--color-accent);
+      background-color: var(--color-surface-sunken);
+    }
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__user {
+    color: var(--color-text);
+  }
+
+  &__user-email {
+    margin-inline-start: var(--space-2);
+    font-size: var(--text-sm);
+  }
+}
+
+.shell-user-info {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--leading-tight);
+
+  &__email {
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  &__role {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+}
+
+.shell-main {
+  flex: 1;
+  inline-size: 100%;
+  max-inline-size: 80rem;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .shell-toolbar {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+
+    &__nav {
+      order: 3;
+      inline-size: 100%;
+    }
+
+    &__user-email {
+      display: none;
+    }
+  }
+}

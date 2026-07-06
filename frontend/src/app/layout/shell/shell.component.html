@@ -1,12 +1,42 @@
-<nav class="shell-nav">
-  <a routerLink="/identity">Identidad</a>
-  <a routerLink="/teacher">Docentes</a>
-  <a routerLink="/academic-calendar">Calendario</a>
-  <a routerLink="/directory">Directorio</a>
-  <a routerLink="/enrollment">Matrícula</a>
-  <a routerLink="/scheduling">Horario</a>
-  <a routerLink="/grading">Calificaciones</a>
-</nav>
-<main>
+<mat-toolbar class="shell-toolbar">
+  <span class="shell-toolbar__brand">Stellaria Academy</span>
+
+  <nav class="shell-toolbar__nav" aria-label="Navegación principal">
+    @for (item of navItems(); track item.path) {
+      <a
+        class="shell-toolbar__link"
+        [routerLink]="item.path"
+        routerLinkActive="shell-toolbar__link--active">
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <span class="shell-toolbar__spacer"></span>
+
+  @if (currentUser(); as user) {
+    <button
+      mat-button
+      [matMenuTriggerFor]="userMenu"
+      class="shell-toolbar__user"
+      aria-label="Menú de usuario">
+      <mat-icon>account_circle</mat-icon>
+      <span class="shell-toolbar__user-email">{{ user.email }}</span>
+    </button>
+    <mat-menu #userMenu="matMenu">
+      <div class="shell-user-info" mat-menu-item disabled>
+        <div class="shell-user-info__email">{{ user.email }}</div>
+        <div class="shell-user-info__role">Rol: {{ user.role }}</div>
+      </div>
+      <button mat-menu-item (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Cerrar sesión</span>
+      </button>
+    </mat-menu>
+  }
+</mat-toolbar>
+
+<main class="shell-main">
   <router-outlet />
 </main>
