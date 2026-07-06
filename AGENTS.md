@@ -7,7 +7,7 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`) with the initial CLI scaffolding. |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4, Iteración 1: columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y feature `identity` (login + bootstrap + home protegido). Las otras cinco features siguen como scaffolding. |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -41,8 +41,10 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   [ADR-0004](docs/decisions/0004-backend-test-strategy.md)). They cover
   `identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`,
   `grading` and `users`. Run them with `cargo test` from `backend/`. The
-  frontend only has the generated Vitest checks in `src/app/app.spec.ts`; no
-  project-specific fixture or integration-test layout exists.
+  frontend has Vitest specs for the auth spine (`core/auth/permissions.spec.ts`,
+  `core/auth/auth.guard.spec.ts`, `core/session/session.service.spec.ts`,
+  `features/identity/identity.service.spec.ts`) plus the default
+  `app.spec.ts` (5 files, 23 tests).
 
 ## Frontend
 
@@ -66,8 +68,11 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   [`docs/architecture/MAP.md`](docs/architecture/MAP.md) (sección Frontend).
 - HTTP: `provideHttpClient(withInterceptors([baseUrlInterceptor, authInterceptor, errorInterceptor]))`.
   `baseUrlInterceptor` toma `environment.apiBaseUrl` y respeta URLs absolutas.
-  `errorInterceptor` mapea el body de error a `AppError { error, message }`
-  (espejo del contrato del backend, ver `docs/reference/API.md`).
+  `authInterceptor` añade `Authorization: Bearer <token>` cuando `SessionService`
+  expone token. `errorInterceptor` mapea el body de error a
+  `AppError { error, message }` (espejo del contrato del backend, ver
+  `docs/reference/API.md`) y, en 401 fuera de `/auth/login` y `/auth/bootstrap`,
+  limpia la sesión y redirige a `/identity/login?returnUrl=…`.
 - Sin `proxy.conf.json` de desarrollo: el frontend habla directo a
   `http://localhost:3000` (configurado en `environment.development.ts`) y
   CORS lo permite vía `CORS_ALLOWED_ORIGINS`. En producción el reverse proxy
@@ -84,13 +89,28 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   mantener la simetría con el resto. Por convención, los clientes HTTP de
   cada dominio se nombran `service/<domain>.service.ts` (clase
   `<Domain>Service`), sin el sufijo `-api` redundante.
-- `auth.guard.ts` y `role.guard.ts` son `CanActivateFn` que por ahora
-  devuelven `true`; `auth.interceptor.ts` y `session.service.ts` son
-  placeholders que se cablean con sesión real en una iteración posterior
-  (token en memoria, signals). Ningún guard o interceptor del frontend es
-  frontera de seguridad.
+- `SessionService` (`core/session/session.service.ts`) guarda token, identidad
+  y expiración en memoria (signals). `start(response)` y `clear()` mutan el
+  estado. `hasPermission(perm)` y `hasAnyPermission(perms)` delegan en
+  `core/auth/permissions.ts`, espejo de `backend/src/core/authz.rs` (la
+  autoridad sigue siendo el backend). Token NO se persiste en
+  `localStorage`/`sessionStorage`: cerrar tab descarta la sesión.
+- `authGuard` (`core/auth/auth.guard.ts`) redirige a
+  `/identity/login?returnUrl=…` cuando no hay sesión. `roleGuard` es todavía
+  un placeholder (devuelve `true`); se cablea con `permissions.ts` cuando la
+  primera feature necesite sub-rutas por rol. Ningún guard o interceptor del
+  frontend es frontera de seguridad.
+- `features/identity/` está implementada: `IdentityService` consume
+  `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Material y al
+  éxito llama `session.start(response)` y navega al `returnUrl`;
+  `bootstrap/` es la pantalla one-shot del primer Director y al éxito
+  redirige a login con `bootstrapped=1`; `home/` es la página de bienvenida
+  con email, rol y logout. `identity.routes.ts` deja `home` protegido por
+  `authGuard` y deja `login`/`bootstrap` públicos. Las otras seis features
+  siguen como scaffolding; sus `HomeComponent`s usan el selector único
+  `stl-<domain>-home` para no colisionar.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
-  `pnpm test` (Vitest, `app.spec.ts` actualmente).
+  `pnpm test` (Vitest, 5 archivos / 23 tests al cierre de la Iteración 1).
 - `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
   - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
     `@parcel/watcher` como únicos paquetes que pueden correr install
@@ -103,8 +123,17 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   Cuando se añada una dependencia nativa nueva (p. ej. un binario de
   Rust o un binding a SQLite), hay que añadir su nombre a
   `onlyBuiltDependencies` en `.npmrc` antes de `pnpm install`.
-- Angular Material y Angular CDK siguen sin instalarse. `TECHNICAL_DESIGN.md`
-  los marca como objetivo del Track UI.
+- Angular Material y Angular CDK están instalados y cableados.
+  `styles/_material.scss` invoca `mat.theme(...)` y re-mapea los design
+  tokens M3 (`--mat-sys-primary`, `--mat-sys-surface`, etc.) a los tokens
+  semánticos de `_tokens.scss` dentro de `@layer components`, de modo que
+  los componentes de Material heredan la paleta oklch y el modo
+  claro/oscuro del proyecto. `provideAnimationsAsync()` está activo en
+  `app.config.ts`. Los componentes NO importan `mixins` (cada `styleUrl`
+  se procesa aislado, así que importar mixins duplicaría los tokens
+  completos por componente y reventaría el budget de 4 kB por estilo):
+  usan `var(--…)` directamente y declaran los pocos `@media` que
+  necesitan en línea.
 
 ## Environment
 
@@ -146,7 +175,7 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 - [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md) — maintained index for
   database domains, invariants, SeaORM conventions, migration policy, and
   database risks. The migrations remain the executable source of truth.
-- `src/main.rs` — axum entrypoint. Loads env, connects DB, builds `AppState`, wires routes, serves with graceful shutdown. **Routes are wired here manually** — no per-module router aggregation. Currently only `identity` routes are exposed: `POST /auth/bootstrap`, `POST /auth/login`.
+- `src/main.rs` — axum entrypoint. Loads env, connects DB, builds `AppState`, wires routes, serves with graceful shutdown.
 - `src/lib.rs` — re-exports `config`, `core`, `entities`, `modules`.
 - `src/config/` — `environment.rs` (`AppConfig::from_env`) and `database.rs` (SeaORM `ConnectOptions` with pool settings + sqlx logging).
 - `src/core/` — shared infra:
