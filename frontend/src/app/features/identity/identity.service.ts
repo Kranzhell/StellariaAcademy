@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -18,8 +18,9 @@ import { BootstrapRequest, BootstrapResponse, LoginRequest, LoginResponse } from
 export class IdentityService {
   private readonly http = inject(HttpClient);
 
-  bootstrap(request: BootstrapRequest): Observable<BootstrapResponse> {
-    return this.http.post<BootstrapResponse>('/auth/bootstrap', request);
+  bootstrap(request: BootstrapRequest, token?: string): Observable<BootstrapResponse> {
+    const headers = token ? new HttpHeaders({ 'X-Bootstrap-Token': token }) : undefined;
+    return this.http.post<BootstrapResponse>('/auth/bootstrap', request, { headers });
   }
 
   login(request: LoginRequest): Observable<LoginResponse> {

@@ -62,6 +62,7 @@ export class BootstrapComponent {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(15), Validators.maxLength(128)]],
     position: [''],
+    bootstrap_token: [''],
   });
 
   constructor() {
@@ -108,8 +109,9 @@ export class BootstrapComponent {
       password: raw.password,
       position: raw.position || undefined,
     };
+    const token = raw.bootstrap_token.trim() || undefined;
 
-    this.identity.bootstrap(request).subscribe({
+    this.identity.bootstrap(request, token).subscribe({
       next: () => {
         this.loading.set(false);
         void this.router.navigate(['/identity/login'], {

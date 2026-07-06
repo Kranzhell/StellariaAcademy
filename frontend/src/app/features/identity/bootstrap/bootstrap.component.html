@@ -110,6 +110,19 @@
         }
       </mat-form-field>
 
+      <mat-form-field appearance="outline">
+        <mat-label>Token de bootstrap (opcional)</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="bootstrap_token"
+          autocomplete="off">
+        <mat-hint>
+          Solo si el backend tiene <code>BOOTSTRAP_TOKEN</code> configurado. Déjalo
+          vacío si el backend no exige token.
+        </mat-hint>
+      </mat-form-field>
+
       @if (errorMessage(); as msg) {
         <p class="bootstrap-card__error" role="alert">{{ msg }}</p>
       }

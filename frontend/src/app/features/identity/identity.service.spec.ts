@@ -44,9 +44,31 @@ describe('IdentityService', () => {
       const req = http.expectOne(`${environment.apiBaseUrl}/auth/bootstrap`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(request);
+      expect(req.request.headers.has('X-Bootstrap-Token')).toBe(false);
       req.flush(response);
 
       expect(actual).toEqual(response);
+    });
+
+    it('should send X-Bootstrap-Token header when a token is provided', () => {
+      const request = {
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        email: 'ada@example.com',
+        password: 'a-very-long-password-1234',
+      };
+      const response = {
+        user_id: '00000000-0000-0000-0000-000000000001',
+        employee_id: '00000000-0000-0000-0000-000000000002',
+        person_id: '00000000-0000-0000-0000-000000000003',
+        email: 'ada@example.com',
+      };
+
+      service.bootstrap(request, 'dev-bootstrap-token').subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/auth/bootstrap`);
+      expect(req.request.headers.get('X-Bootstrap-Token')).toBe('dev-bootstrap-token');
+      req.flush(response);
     });
   });
 
