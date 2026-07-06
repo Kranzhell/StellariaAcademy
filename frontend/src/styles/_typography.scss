@@ -1,0 +1,50 @@
+// =============================================================================
+// Typography
+// =============================================================================
+// font-size en rem (no px) para respetar la preferencia de tamaño de fuente
+// del usuario. line-height unitless para escalar con la herencia.
+// text-wrap: balance solo en headings; pretty en body largo.
+// =============================================================================
+
+@layer base {
+  :where(html) {
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: var(--leading-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :where(body) {
+    font-size: var(--text-base);
+    line-height: var(--leading-normal);
+    overflow-wrap: break-word;
+    text-rendering: optimizeLegibility;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
+
+  :where(h1) {
+    font-size: clamp(1.5rem, 1rem + 2.5vw, 2.25rem);
+  }
+  :where(h2) {
+    font-size: clamp(1.25rem, 1rem + 1.5vw, 1.75rem);
+  }
+  :where(h3) {
+    font-size: var(--text-xl);
+  }
+  :where(h4) {
+    font-size: var(--text-lg);
+  }
+  :where(p, blockquote) {
+    text-wrap: pretty;
+  }
+
+  :where(code, kbd, samp, pre) {
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+  }
+}

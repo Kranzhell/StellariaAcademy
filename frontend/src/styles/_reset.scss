@@ -1,0 +1,59 @@
+// =============================================================================
+// Modern CSS reset
+// =============================================================================
+// Reset element-specific, sin selectores universales (*). Permite que los
+// web components y las cascade layers de menor prioridad sigan siendo
+// overrideables. Selectores envueltos en :where() para que la especificidad
+// sea 0 y los estilos de componentes ganen sin conflictos.
+// =============================================================================
+
+@layer reset {
+  :where(html) {
+    box-sizing: border-box;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  :where(*, ::before, ::after) {
+    box-sizing: inherit;
+  }
+
+  :where(body, h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd) {
+    margin: 0;
+  }
+
+  :where(ul, ol) {
+    margin: 0;
+    padding-inline-start: 0;
+  }
+
+  :where(ul[role='list'], ol[role='list']) {
+    list-style: none;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(button) {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  :where(img, picture, svg, video, canvas) {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  :where(table) {
+    border-collapse: collapse;
+  }
+
+  :where([hidden]) {
+    display: none !important;
+  }
+}

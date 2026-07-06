@@ -1,0 +1,40 @@
+// =============================================================================
+// Base layer
+// =============================================================================
+// color-scheme, accent-color y scrollbar-color a nivel :root para que la UI
+// nativa del navegador (scrollbars, form controls, selection) respete el
+// tema. :focus-visible con outline + offset (mejor que box-shadow) y
+// fallback a forced-colors.
+// =============================================================================
+
+@layer base {
+  :where(:root) {
+    accent-color: var(--color-accent);
+    scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+  }
+
+  :where(html) {
+    color: var(--color-text);
+    background-color: var(--color-surface);
+  }
+
+  :where(::selection) {
+    background-color: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+
+  :where(a) {
+    color: var(--color-accent);
+  }
+
+  :where(:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (forced-colors: active) {
+    :where(:focus-visible) {
+      outline-color: Highlight;
+    }
+  }
+}
