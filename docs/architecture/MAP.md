@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha de creación | 2026-06-28 |
-| Última revisión manual | 2026-07-05 |
+| Última revisión manual | 2026-07-06 |
 | Audiencia | Desarrolladores y asistentes de IA |
 
 ## Alcance
@@ -22,9 +22,9 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 | Área | Estado | Descripción |
 |---|---|---|
 | Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
-| Frontend | Scaffolding | Aplicación Angular standalone sin funcionalidad de negocio. |
-| Integración frontend/backend | No implementada | No hay cliente HTTP ni consumo de la API. CORS ya está configurado en el backend. |
-| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 77 endpoints de los seis módulos. |
+| Frontend | Iteración 1 de Fase 4 | Aplicación Angular standalone. Implementada la columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), la feature `identity` (login + bootstrap + home protegido) y el shell role-aware con nav filtrada por permisos. Las otras cinco features siguen en scaffolding. |
+| Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. |
+| Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 73 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
 
 El servicio de identidad también accede directamente a persistencia para
@@ -42,7 +42,7 @@ se detallan aquí.
 | [`backend/src/modules/`](../../backend/src/modules/) | Parcial | Dominios organizados por controlador, servicio, repositorio y DTO. |
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
-| [`frontend/src/`](../../frontend/src/) | Scaffolding | Entrada, componente, configuración, rutas y pruebas iniciales. |
+| [`frontend/src/`](../../frontend/src/) | Iteración 1 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` y shell role-aware. Las otras cinco features siguen en scaffolding. |
 | [`docs/legacy/`](../legacy/) | Histórico | Documentos previos a la reorganización documental; ver `docs/legacy/README.md`. |
 | [`docs/architecture/`](./) | En construcción | Documentación arquitectónica mantenida. |
 | [`docs/decisions/`](../decisions/) | Vigente | ADR numerados; comienza con la estructura documental aceptada. |
@@ -946,7 +946,7 @@ separada) queda pendiente para Fase 5.
 | Archivo | Responsabilidad |
 |---|---|
 | [`frontend/src/main.ts`](../../frontend/src/main.ts) | `bootstrapApplication` con `appConfig`. |
-| [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors(...))`, manejo global de errores. |
+| [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors([baseUrl, auth, error]))`, `provideAnimationsAsync()`, manejo global de errores. |
 | [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 6 `loadChildren` (uno por dominio) y redirect inicial a `/identity`. |
 | [`App`](../../frontend/src/app/app.ts) | Componente standalone raíz con `<router-outlet />`. |
 | [`index.html`](../../frontend/src/index.html) | Shell HTML. Incluye `<meta name="color-scheme" content="light dark">` para que el navegador pinte el canvas en el tema correcto antes de cargar CSS. |
@@ -956,19 +956,20 @@ separada) queda pendiente para Fase 5.
 
 | Carpeta / archivo | Responsabilidad |
 |---|---|
-| `core/auth/auth.guard.ts` | `CanActivateFn` que protege navegación (no es frontera de seguridad). |
-| `core/auth/role.guard.ts` | `CanActivateFn` para RBAC de UI. |
-| `core/auth/auth.interceptor.ts` | `HttpInterceptorFn` que añade el Bearer token (placeholder; se cablea con `SessionService` en una iteración posterior). |
-| `core/session/session.service.ts` | `SessionService` (`@Service()`) — token e identidad en memoria, signals cuando se implemente. |
+| `core/auth/permissions.ts` | Espejo de `core/authz.rs` del backend. Tipos `Role` (`director`, `coordinator`, `administrative`, `teacher`) y `Permission` (30 marcadores). Función pura `roleHasPermission(role, perm)` que replica `Role::has_permission` del backend. La autoridad sigue siendo el servidor. |
+| `core/auth/auth.guard.ts` | `CanActivateFn` (`authGuard`) que redirige a `/identity/login?returnUrl=…` si no hay sesión. NO es frontera de seguridad. |
+| `core/auth/role.guard.ts` | `CanActivateFn` (`roleGuard`) para RBAC de UI. Stub por ahora (devuelve `true`); se cablea con `permissions.ts` cuando aparezca la primera feature con sub-rutas por rol. |
+| `core/auth/auth.interceptor.ts` | `HttpInterceptorFn` que añade `Authorization: Bearer <token>` cuando `SessionService` tiene token. |
+| `core/session/session.service.ts` | `SessionService` (`@Service()`) — token, identidad y expiración en memoria (signals). `start(response)` y `clear()`. Computed `isLoggedIn` y `role`. `hasPermission(perm)` y `hasAnyPermission(perms)` derivados del rol y de `permissions.ts`. Sin persistencia: cerrar tab descarta la sesión. |
 | `core/http/base-url.interceptor.ts` | Prefija `environment.apiBaseUrl` a las requests relativas; respeta URLs absolutas. |
-| `core/http/error.interceptor.ts` | Traduce el body de error a `AppError` (`{ error, message }`). |
+| `core/http/error.interceptor.ts` | Mapea el body del backend a `AppError` (`{ error, message }`). En 401, fuera de `/auth/login` y `/auth/bootstrap`, limpia la sesión y redirige a `/identity/login?returnUrl=…`. |
 | `core/errors/app-error.ts` | Interfaz `AppError` espejo del contrato de error del backend. |
 
 ### `layout/`
 
 | Archivo | Responsabilidad |
 |---|---|
-| `layout/shell/shell.component.ts` | `ShellComponent` standalone con navegación a los 6 dominios y `<router-outlet />`. |
+| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Toolbar superior con `mat-toolbar` que renderiza la marca, la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`), y un menú de usuario con email, rol y logout. Material Symbols para los iconos. `<router-outlet />` en `<main>`. Estilos con los tokens semánticos de `_tokens.scss`; layout responsivo (la nav pasa a una segunda fila por debajo de `768px`). |
 
 ### `features/<domain>/` — una carpeta por dominio backend
 
@@ -979,19 +980,11 @@ subcarpetas por tipo (`pages/`, `components/`, `service/`). Las
 subcarpetas se crean solo cuando el feature crece más allá de ~7
 archivos, según la regla "flat as long as we can" de Papa.
 
-Plantilla por dominio (estado actual, un solo placeholder):
-
-| Archivo / carpeta | Responsabilidad |
-|---|---|
-| `features/<domain>/<domain>.routes.ts` | `default export` de `Routes` con `loadComponent` al `HomeComponent`. |
-| `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Un método por endpoint; pendiente de implementar. |
-| `features/<domain>/home/home.component.{ts,html,scss}` | Página placeholder del dominio (`HomeComponent`). |
-
 Reglas de crecimiento (LIFT):
 
 - **Sub-componentes del dominio** van como `features/<domain>/<sub-name>/<sub-name>.component.{ts,html,scss}` (carpeta por sub-componente, no `components/`).
 - **Más páginas** siguen el mismo patrón (`<page-name>/<page-name>.component.*`).
-- **DTOs/tipos del dominio** van en `features/<domain>/<domain>.model.ts` (un solo archivo plano) hasta que crezca a +7 tipos, momento en que se crea `features/<domain>/models/`.
+- **DTOs/tipos del dominio** van en `features/<domain>/<domain>.types.ts` (un solo archivo plano) hasta que crezca a +7 tipos, momento en que se crea `features/<domain>/models/`.
 - **Código reutilizado entre features** sube a `core/` (infra singleton) o `shared/` (componentes dumb); `shared/` no se crea hasta que exista el primer caso real.
 
 Dominios activos: `identity`, `teacher`, `academic-calendar`, `directory`,
@@ -1001,6 +994,27 @@ en plural según el recurso (ver [`API.md`](../reference/API.md)). El
 service de cada dominio mapea internamente al path plural del backend
 cuando difiera (p. ej. `TeacherService` apunta a `/api/v1/teachers`,
 filtro `?employee_type=teacher`).
+
+#### `features/identity/` — implementada (login + bootstrap + home protegido)
+
+| Archivo | Responsabilidad |
+|---|---|
+| `identity.routes.ts` | `path: ''` → `HomeComponent` con `canActivate: [authGuard]`. `path: 'login'` y `path: 'bootstrap'` públicos. Wildcard `**` redirige a `login`. |
+| `identity.service.ts` | `IdentityService` (`@Service()`) con `bootstrap(req)` y `login(req)` contra `POST /auth/bootstrap` y `POST /auth/login`. |
+| `identity.types.ts` | DTOs espejo de `backend/src/modules/identity/dto.rs`: `BootstrapRequest`, `BootstrapResponse`, `LoginRequest`, `LoginResponse`. |
+| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-identity-home`). Página de bienvenida con email y rol del usuario, link de salida al calendario y botón de logout. |
+| `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con Material (`mat-form-field`, `mat-input`, `mat-button`, `mat-card`, `mat-spinner`). Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/identity`. Si ya hay sesión, redirige al home. |
+| `bootstrap/bootstrap.component.{ts,html,scss}` | `BootstrapComponent` (`stl-identity-bootstrap`). Formulario de creación del primer Director: nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (15–128 chars). Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige al home. |
+
+#### Resto de features — scaffolding
+
+Plantilla por dominio (estado actual, un solo placeholder):
+
+| Archivo / carpeta | Responsabilidad |
+|---|---|
+| `features/<domain>/<domain>.routes.ts` | `default export` de `Routes` con `loadComponent` al `HomeComponent`. |
+| `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Stub; un método por endpoint cuando se implemente. |
+| `features/<domain>/home/home.component.{ts,html,scss}` | Página placeholder del dominio (`HomeComponent`, `stl-<domain>-home`). |
 
 ### Environments
 
@@ -1037,9 +1051,10 @@ cortos a la carpeta del feature.
 
 `angular.json` declara `stylePreprocessorOptions.includePaths =
 ["src/styles"]`, de modo que los componentes y partials pueden
-escribir `@use 'tokens'` o `@use 'mixins'` sin rutas largas. No hay
-ninguna librería de CSS externa (sin Tailwind, sin Material, sin
-CDK); todos los estilos son SCSS puro.
+escribir `@use 'tokens'` o `@use 'mixins'` sin rutas largas. Angular
+Material está instalado (`@angular/material` y `@angular/cdk` 22.x) y
+su sistema de tema M3 se re-mapea a los tokens semánticos propios
+(véase `_material.scss` abajo). No hay Tailwind.
 
 Partials en `frontend/src/styles/`, importados en orden desde
 `styles.scss`:
@@ -1052,6 +1067,7 @@ Partials en `frontend/src/styles/`, importados en orden desde
 | `_typography.scss` | `font-family` del sistema, `line-height` unitless, `font-size` en `rem`, `text-wrap: balance` en headings, `clamp()` para h1/h2 responsivos, `text-wrap: pretty` en párrafos. |
 | `_base.scss` | `color-scheme: light dark`, `accent-color` y `scrollbar-color` con `light-dark()`, `::selection` tematizado, `:focus-visible` con `outline + offset` y fallback a `Highlight` en `forced-colors`. |
 | `_mixins.scss` | Mixins SCSS consumibles desde componentes: `breakpoint-up($size)` mobile-first, `focus-ring($offset)`, `touch-target($size)` (WCAG 2.5.8 AA: 24px mínimo, 44px en `pointer: coarse`), `visually-hidden`, `motion-ok`. |
+| `_material.scss` | Cablea Angular Material: invoca `mat.theme(...)` con la paleta `azure`/`blue` (placeholders neutrales) y re-mapea los design tokens M3 (`--mat-sys-primary`, `--mat-sys-surface`, etc.) a los tokens semánticos de `_tokens.scss` dentro de `@layer components`. Así los componentes de Material heredan la paleta y el modo claro/oscuro del proyecto sin duplicar fuente de verdad. |
 
 Las cascade layers se nombran igual que en el CSS guía moderno de
 referencia; los componentes pueden declarar sus reglas dentro de
@@ -1062,10 +1078,15 @@ preferencias, se añadirá un toggle de dos estados (sistema / opuesto)
 con persistencia en `localStorage` y un inline script anti-FOUC en
 `index.html`.
 
+Para evitar el peso duplicado de `_mixins.scss` en los estilos por
+componente (cada `styleUrl` se procesa de forma aislada), los
+componentes no importan mixins: usan `var(--...)` directamente y
+declaran los pocos `@media` que necesitan en línea.
+
 ### Convenciones de nomenclatura
 
 Configuradas en `angular.json` (`schematics` + `prefix`):
-- `prefix: "stl"` — el prefijo del selector de cada componente generado es `stl-` (`stl-root`, `stl-shell`, `stl-home`).
+- `prefix: "stl"` — el prefijo del selector de cada componente generado es `stl-` (`stl-root`, `stl-shell`, `stl-identity-login`, `stl-identity-home`, etc.).
 - `type: "component"` para `@schematics/angular:component` (con `style: scss`).
 - `type: "service"` para `@schematics/angular:service`.
 
@@ -1076,30 +1097,40 @@ Convención resultante: `hola.component.ts` con clase `HolaComponent`,
 del schematic (p. ej. `auth.guard.ts`, `error.interceptor.ts`) y se
 renombran manualmente cuando hace falta mantener simetría.
 
+Los `HomeComponent` de cada feature usan selectores únicos con el
+formato `stl-<domain>-home` (p. ej. `stl-identity-home`,
+`stl-academic-calendar-home`). Se evita el genérico `stl-home` para
+que no colisionen cuando dos dominios se monten en el mismo árbol
+(vía `router-outlet` anidado o vistas adyacentes).
+
 La raíz `app.ts` se mantiene sin sufijo por excepción deliberada del
 scaffolding de Angular CLI 22 (no se renombra a `app.component.ts`).
 
 ### Pruebas
 
-[`frontend/src/app/app.spec.ts`](../../frontend/src/app/app.spec.ts):
+Cobertura Vitest de la columna vertebral de auth (los specs viven
+junto a los archivos que prueban, con el sufijo `.spec.ts`):
 
-| Prueba | Responsabilidad |
+| Spec | Qué cubre |
 |---|---|
-| `should create the app` | Comprueba que el componente raíz se instancia. |
-| `should render a router outlet` | Comprueba que el template raíz contiene `<router-outlet />`. |
+| [`app.spec.ts`](../../frontend/src/app/app.spec.ts) | El componente raíz se instancia y el template contiene `<router-outlet />`. |
+| [`core/auth/permissions.spec.ts`](../../frontend/src/app/core/auth/permissions.spec.ts) | Espejo del RBAC: Director/Coordinator tienen todo; Administrative tiene read-all + manage de Students/Guardians/Enrollments; Teacher es read-only sin `EmployeeRead` ni `UserRead`. |
+| [`core/auth/auth.guard.spec.ts`](../../frontend/src/app/core/auth/auth.guard.spec.ts) | `authGuard` permite navegar con sesión; redirige a `/identity/login?returnUrl=…` sin sesión. |
+| [`core/session/session.service.spec.ts`](../../frontend/src/app/core/session/session.service.spec.ts) | `start`/`clear` dejan al servicio en el estado correcto; `hasPermission`/`hasAnyPermission` reflejan el rol actual. |
+| [`features/identity/identity.service.spec.ts`](../../frontend/src/app/features/identity/identity.service.spec.ts) | `bootstrap` y `login` envían POST a las URLs correctas con el cuerpo correcto y devuelven la respuesta del backend (con `HttpTestingController`). |
 
-No hay specs por feature todavía; la fase de calidad del ROADMAP los
-añadirá cuando exista comportamiento real (cliente HTTP mockeado, guards
-con sesión, al menos un componente crítico por feature).
+Las features que no son `identity` aún no tienen specs (no tienen
+comportamiento). Se añadirán specs a medida que se implemente cada
+feature, con al menos un componente crítico por dominio.
 
 ### Pendiente de implementación
 
-- `SessionService` con token en memoria (signals) y persistencia
-  transaccional del login.
-- `auth.interceptor.ts` que lea el token de `SessionService`.
-- Guards reales (hoy devuelven `true`).
-- DTOs espejo de [`API.md`](../reference/API.md) por feature.
-- Angular Material/CDK (decisión del Track UI en el ROADMAP).
+- CRUD de las 5 features restantes (`teacher`, `academic-calendar`,
+  `directory`, `enrollment`, `scheduling`, `grading`).
+- Componentes `shared/` (tabla con paginación por cursor, formulario
+  reactivo base) — surgen cuando la primera feature los necesite.
+- `role.guard.ts` cableado con `permissions.ts` para sub-rutas por rol.
+- Toggle manual de tema claro/oscuro con persistencia.
 
 ## Guía rápida de navegación
 
