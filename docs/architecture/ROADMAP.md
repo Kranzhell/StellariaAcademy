@@ -1,4 +1,4 @@
-# Roadmap de Lyrisa Academy
+# Roadmap de Stellaria Academy
 
 | Campo | Valor |
 |---|---|

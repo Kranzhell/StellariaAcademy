@@ -1,4 +1,4 @@
-# Rediseño del esquema académico Lyrisa Academy
+# Rediseño del esquema académico Stellaria Academy
 
 ## 1. Análisis y rediseño del esquema académico
 

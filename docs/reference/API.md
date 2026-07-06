@@ -1,4 +1,4 @@
-# Referencia de la API de Lyrisa Academy
+# Referencia de la API de Stellaria Academy
 
 | Campo | Valor |
 |---|---|

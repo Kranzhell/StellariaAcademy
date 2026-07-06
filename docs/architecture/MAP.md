@@ -1,4 +1,4 @@
-# Mapa técnico de Lyrisa Academy
+# Mapa técnico de Stellaria Academy
 
 | Campo | Valor |
 |---|---|
@@ -934,7 +934,7 @@ separada) queda pendiente para Fase 5.
 
 ## Frontend
 
-> Nombre del paquete npm y del proyecto Angular: `lyrisa-web` (carpeta
+> Nombre del paquete npm y del proyecto Angular: `stellaria-web` (carpeta
 > local `frontend/`).
 
 | Archivo o símbolo | Estado | Responsabilidad |
@@ -942,7 +942,7 @@ separada) queda pendiente para Fase 5.
 | [`frontend/src/main.ts`](../../frontend/src/main.ts) | Scaffolding | Ejecuta `bootstrapApplication`. |
 | [`appConfig`](../../frontend/src/app/app.config.ts) | Scaffolding | Registra manejo global de errores y Router. |
 | [`routes`](../../frontend/src/app/app.routes.ts) | Vacío | Arreglo de rutas sin entradas. |
-| [`App`](../../frontend/src/app/app.ts) | Scaffolding | Componente standalone raíz y título provisional (`lyrisa-web`). |
+| [`App`](../../frontend/src/app/app.ts) | Scaffolding | Componente standalone raíz y título provisional (`stellaria-web`). |
 | [`app.html`](../../frontend/src/app/app.html) | Placeholder | Plantilla de Angular CLI y `router-outlet`. |
 | [`app.scss`](../../frontend/src/app/app.scss) | Vacío | Estilos del componente raíz. |
 | [`styles.scss`](../../frontend/src/styles.scss) | Vacío | Estilos globales. |

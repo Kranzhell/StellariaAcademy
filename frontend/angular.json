@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "lyrisa-web": {
+    "stellaria-web": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -61,10 +61,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "lyrisa-web:build:production"
+              "buildTarget": "stellaria-web:build:production"
             },
             "development": {
-              "buildTarget": "lyrisa-web:build:development"
+              "buildTarget": "stellaria-web:build:development"
             }
           },
           "defaultConfiguration": "development"

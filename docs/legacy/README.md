@@ -1,4 +1,4 @@
-# Documentación histórica de Lyrisa Academy
+# Documentación histórica de Stellaria Academy
 
 Este directorio conserva los documentos previos a la reorganización
 documental de junio de 2026. Son **históricos**: no describen el estado

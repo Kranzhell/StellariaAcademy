@@ -12,7 +12,7 @@
 
 ## Resumen
 
-Lyrisa Academy cuenta con pruebas de integración reales para los
+Stellaria Academy cuenta con pruebas de integración reales para los
 módulos `identity`, `academic_calendar` y `directory` (ver
 [`docs/reference/TESTING.md`](../reference/TESTING.md) y
 [ADR-0004](../decisions/0004-backend-test-strategy.md)), pero el

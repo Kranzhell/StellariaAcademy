@@ -1,8 +1,8 @@
-# Política de seguridad de Lyrisa Academy
+# Política de seguridad de Stellaria Academy
 
 ## Versiones soportadas
 
-Lyrisa Academy todavía no tiene versiones públicas. No existe una rama o
+Stellaria Academy todavía no tiene versiones públicas. No existe una rama o
 versión con soporte de seguridad garantizado. La política de soporte se
 definirá antes del primer release.
 

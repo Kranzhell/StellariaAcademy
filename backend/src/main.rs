@@ -1,6 +1,7 @@
 use axum::{Router, routing::get};
 use dotenvy::dotenv;
-use lyrisa_core::{
+use std::net::SocketAddr;
+use stellaria_core::{
     config::{database, environment::AppConfig},
     core::{
         health,
@@ -8,7 +9,6 @@ use lyrisa_core::{
     },
     modules::{academic_calendar, directory, enrollments, grading, identity, scheduling},
 };
-use std::net::SocketAddr;
 use tower_http::{
     cors::{AllowHeaders, AllowMethods, CorsLayer},
     trace::TraceLayer,

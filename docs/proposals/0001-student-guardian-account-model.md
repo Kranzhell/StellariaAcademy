@@ -10,7 +10,7 @@
 
 ## Contexto
 
-El modelo actual de identidad y autorización de Lyrisa Academy está
+El modelo actual de identidad y autorización de Stellaria Academy está
 diseñado en torno al perfil `employees`:
 
 - La tabla `users` permite `employee_id` nulo y no tiene claves foráneas

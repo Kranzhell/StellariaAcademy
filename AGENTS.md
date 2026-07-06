@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Lyrisa Academy — monorepo with a Rust (edition 2024) backend and an Angular 22 frontend. Backend uses Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords. Frontend package is `lyrisa-web`.
+Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular 22 frontend. Backend uses Axum + SeaORM + PostgreSQL, JWT auth, Argon2 passwords. Frontend package is `stellaria-web`.
 
 ## Repo layout
 
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
-| `backend/`  | Rust server (`lyrisa-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app (npm package `lyrisa-web`) with the initial CLI scaffolding. |
+| `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`) with the initial CLI scaffolding. |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -26,9 +26,9 @@ assume you've `cd`'d into `backend/`.
 
 ## Backend — Commands
 
-The Cargo workspace at `backend/Cargo.toml` has two binary members: `lyrisa-core` (the server) and `migration` (SeaORM migrator CLI).
+The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-core` (the server) and `migration` (SeaORM migrator CLI).
 
-- `cargo run` → runs the **server** (`lyrisa-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
+- `cargo run` → runs the **server** (`stellaria-core`). Requires a `backend/.env` (see below); fails fast with `Config("DATABASE_URL must be set")` if missing.
 - `cargo run -p migration -- <subcommand>` → runs the **migrator** from `backend/`. Subcommands: `up`, `down`, `up -n 10`, `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`. See `backend/migration/README.md`.
 - `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt` — standard. The
   workspace also pins lint severities in `backend/Cargo.toml` under
@@ -46,8 +46,8 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `lyrisa-core
 
 ## Frontend
 
-- Lives in `frontend/` (npm package name `lyrisa-web`, Angular project
-  name `lyrisa-web` in `angular.json`) and was generated with Angular CLI
+- Lives in `frontend/` (npm package name `stellaria-web`, Angular project
+  name `stellaria-web` in `angular.json`) and was generated with Angular CLI
   22 as a standalone application using SCSS, Angular Router, pnpm, and
   Vitest.
 - It currently contains only the CLI starter component and tests. There are no
@@ -168,10 +168,10 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 
 ## Project and repo naming
 
-- The project name is **Lyrisa Academy**. The frontend package (npm and
-  Angular project) is `lyrisa-web`; the local folder remains `frontend/`.
-- The Rust crate is intentionally `lyrisa-core` and stays that way.
-- The current Git remote is `git@github.com:Kranzhell/lyrisa-core.git`. The
+- The project name is **Stellaria Academy**. The frontend package (npm and
+  Angular project) is `stellaria-web`; the local folder remains `frontend/`.
+- The Rust crate is intentionally `stellaria-core` and stays that way.
+- The current Git remote is `git@github.com:Kranzhell/stellaria-core.git`. The
   target remote after the GitHub repo is renamed is
-  `git@github.com:Kranzhell/lyrisa-academy.git`. The remote is not changed
+  `git@github.com:Kranzhell/stellaria-academy.git`. The remote is not changed
   automatically; do it manually when the repo on GitHub is migrated.

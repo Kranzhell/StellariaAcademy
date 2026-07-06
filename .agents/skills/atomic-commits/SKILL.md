@@ -1,13 +1,13 @@
 ---
 name: atomic-commits
 description: >
-  Enforce atomic, conventional commits for the Lyrisa Academy repository.
+  Enforce atomic, conventional commits for the Stellaria Academy repository.
   Use this skill whenever staging, committing, or reviewing commits before
   creating a PR or handing work back to the user.
 license: MIT
 compatibility: git 2.30+
 metadata:
-  author: lyrisa-academy
+  author: stellaria-academy
   version: "1.0.0"
 allowed-tools: Bash(git:*) Read Write Edit Glob Grep
 ---

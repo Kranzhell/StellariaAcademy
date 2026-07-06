@@ -8,5 +8,5 @@ import { RouterOutlet } from '@angular/router';
   styleUrl: './app.scss'
 })
 export class App {
-  protected readonly title = signal('lyrisa-web');
+  protected readonly title = signal('stellaria-web');
 }

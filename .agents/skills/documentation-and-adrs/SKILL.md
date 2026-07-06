@@ -1,9 +1,9 @@
 ---
 name: documentation-and-adrs
-description: Create and maintain architecture decision records and technical documentation for Lyrisa Academy. Use when proposing or accepting significant architecture, database, authentication, API, frontend-integration, infrastructure, dependency, or deployment decisions; changing public HTTP contracts; or preserving non-obvious context for future developers and AI agents.
+description: Create and maintain architecture decision records and technical documentation for Stellaria Academy. Use when proposing or accepting significant architecture, database, authentication, API, frontend-integration, infrastructure, dependency, or deployment decisions; changing public HTTP contracts; or preserving non-obvious context for future developers and AI agents.
 ---
 
-# Documentation and ADRs for Lyrisa Academy
+# Documentation and ADRs for Stellaria Academy
 
 Document why a consequential decision exists, its constraints, rejected alternatives, and trade-offs. Do not restate self-explanatory code.
 
