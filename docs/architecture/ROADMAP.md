@@ -336,7 +336,9 @@ consuma la API completa y cubra los seis dominios.
 - `AuthGuard` y `RoleGuard`, con la advertencia explícita de que no son
   frontera de seguridad.
 - Manejo centralizado de errores (`AppError` → notificaciones/toasts).
-- `proxy.conf.json` para desarrollo contra `http://localhost:3000`.
+- Sin `proxy.conf.json` en desarrollo: el frontend habla directo a
+  `http://localhost:3000` y CORS (`CORS_ALLOWED_ORIGINS`) lo permite; en
+  producción el reverse proxy sirve frontend y API bajo el mismo origen.
 
 **Track Features (lazy loading)**
 - `features/identity`: login.
