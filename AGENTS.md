@@ -91,6 +91,18 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   frontera de seguridad.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
   `pnpm test` (Vitest, `app.spec.ts` actualmente).
+- `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
+  - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
+    `@parcel/watcher` como únicos paquetes que pueden correr install
+    scripts. Cualquier otro paquete que los necesite falla con
+    `ERR_PNPM_IGNORED_BUILDS` y exige `pnpm approve-builds`. Defense
+    in depth contra supply chain attacks.
+  - `minimumReleaseAge=1440` bloquea paquetes publicados en las últimas
+    24 h. Mitiga "fresh release hijack" / "typosquatting de recién
+    publicado".
+  Cuando se añada una dependencia nativa nueva (p. ej. un binario de
+  Rust o un binding a SQLite), hay que añadir su nombre a
+  `onlyBuiltDependencies` en `.npmrc` antes de `pnpm install`.
 - Angular Material y Angular CDK siguen sin instalarse. `TECHNICAL_DESIGN.md`
   los marca como objetivo del Track UI.
 
