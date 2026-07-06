@@ -3,7 +3,8 @@
 // =============================================================================
 // Importa los partials de src/styles/ en orden de menor a mayor prioridad:
 // tokens (definen CSS custom properties) -> layers (declara el orden) ->
-// reset -> typography -> base.
+// reset -> typography -> base -> material (cablea Angular Material y mapea
+// sus design tokens M3 a los tokens semanticos de tokens.scss).
 // =============================================================================
 
 @use 'tokens';
@@ -11,3 +12,4 @@
 @use 'reset';
 @use 'typography';
 @use 'base';
+@use 'material';

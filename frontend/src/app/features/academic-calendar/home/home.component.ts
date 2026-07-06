@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 
 @Component({
-  selector: 'stl-home',
+  selector: 'stl-academic-calendar-home',
   imports: [],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',

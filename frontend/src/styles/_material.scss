@@ -1,0 +1,47 @@
+// =============================================================================
+// Angular Material wiring
+// =============================================================================
+// Inicializa el sistema de tema M3 de Angular Material y re-mapea sus design
+// tokens (--mat-sys-*) a los tokens semanticos de tokens.scss. Asi, los
+// componentes de Material heredan nuestra paleta oklch, el soporte de
+// light/dark y los radios / spacing en vez de traer la suya propia.
+//
+// El mixin mat.theme() emite el core de tokens del sistema M3 (primary,
+// secondary, surface, etc.) en :root. Despues sobreescribimos los que nos
+// importan para que apunten a nuestros custom properties, dentro del @layer
+// components para ganar a cualquier override de base de Material.
+//
+// Esta estrategia documenta la decision: NO se genera un tema prebuilt
+// (azure/blue/etc.). El frontend sigue una sola fuente de verdad: tokens.scss.
+// =============================================================================
+
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$blue-palette,
+      theme-type: light,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+@layer components {
+  :root {
+    --mat-sys-primary: var(--color-accent);
+    --mat-sys-on-primary: var(--color-accent-contrast);
+    --mat-sys-surface: var(--color-surface);
+    --mat-sys-surface-container: var(--color-surface-raised);
+    --mat-sys-surface-container-low: var(--color-surface-raised);
+    --mat-sys-surface-container-high: var(--color-surface-sunken);
+    --mat-sys-on-surface: var(--color-text);
+    --mat-sys-on-surface-variant: var(--color-text-muted);
+    --mat-sys-outline: var(--color-border);
+    --mat-sys-outline-variant: var(--color-border-strong);
+    --mat-sys-error: var(--color-danger);
+    --mat-sys-on-error: var(--color-danger-contrast);
+  }
+}
