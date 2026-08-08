@@ -60,7 +60,7 @@ export class BootstrapComponent {
     phone: [''],
     address: [''],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(15), Validators.maxLength(128)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
     position: [''],
     bootstrap_token: [''],
   });
