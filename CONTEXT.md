@@ -44,7 +44,8 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
   asignaciones, matrículas), `scheduling` (aulas y bloques horarios) y
   `grading` (evaluaciones, notas append-only y cierre de lapsos).
 - La API está versionada bajo `/api/v1` con composición modular de routers.
-  77 endpoints documentados en [`docs/reference/API.md`](docs/reference/API.md).
+  73 rutas de negocio (más `GET /healthz` y `GET /readyz`) documentadas en
+  [`docs/reference/API.md`](docs/reference/API.md).
 - RBAC por permiso con 21 marcadores: `AcademicCalendar*`, `Person*`,
   `Employee*`, `Student*`, `Guardian*`, `Subject*`, `Course*`,
   `CourseSubject*`, `TeacherAssignment*`, `Enrollment*`, `Classroom*`,
