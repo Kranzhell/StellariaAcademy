@@ -1,23 +1,21 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
+import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 
 // =============================================================================
 // ShellComponent
 // =============================================================================
 // Layout principal autenticado. Header sticky con wordmark SVG (marca
-// Stellaria), nav filtrada por permisos, avatar pill del usuario con
-// tooltip de expiracion y menu desplegable (CdkMenu) con logout. La
-// pagina se monta en <router-outlet /> dentro de <main>.
-//
-// Iteracion 3 (Hallmark rediseño): el wordmark y el avatar pill vienen
-// de shared/. La nav mantiene los 7 items de dominio; en iteraciones
-// futuras se agruparan por dominio cuando crezca.
+// Stellaria), nav horizontal en desktop y bottom sheet en mobile,
+// avatar pill del usuario con tooltip de expiracion y menu
+// desplegable (CdkMenu) con logout. La pagina se monta en <router-outlet />
+// dentro de <main>.
 // =============================================================================
 
 interface NavItem {
@@ -83,6 +81,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     CdkMenuItem,
     WordmarkComponent,
     AvatarPillComponent,
+    BottomSheetComponent,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -90,6 +89,8 @@ const NAV_ITEMS: readonly NavItem[] = [
 export class ShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+
+  protected readonly mobileNavOpen = signal(false);
 
   protected readonly navItems = computed(() =>
     NAV_ITEMS.filter((item) => this.session.hasAnyPermission(item.required)),
@@ -101,5 +102,9 @@ export class ShellComponent {
   logout(): void {
     this.session.clear();
     void this.router.navigate(['/identity/login']);
+  }
+
+  closeMobileNav(): void {
+    this.mobileNavOpen.set(false);
   }
 }
