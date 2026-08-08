@@ -1,15 +1,19 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { Page, SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import {
+  CreateSchoolYearRequest,
+  Page,
+  SchoolYearResponse,
+} from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // SchoolYearsListComponent
 // =============================================================================
-// Listado paginado de años escolares (read-only). Carga la primera pagina al
-// montar y soporta carga incremental via cursor (boton "Cargar más").
+// Listado paginado de años escolares. Soporta carga incremental via cursor
+// y la creacion de nuevos años via <dialog>.
 // =============================================================================
 
 @Component({
@@ -19,18 +23,75 @@ import { Page, SchoolYearResponse } from '@features/academic-calendar/academic-c
   styleUrl: './school-years-list.component.scss',
 })
 export class SchoolYearsListComponent {
+  @ViewChild('createDialog') private createDialog!: HTMLDialogElement;
+
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<SchoolYearResponse[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loading = signal(false);
+  protected readonly submitting = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly hasMore = computed(() => this.nextCursor() !== null);
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
 
   constructor() {
     this.loadPage(null);
+  }
+
+  protected openCreateDialog(): void {
+    this.errorMessage.set(null);
+    this.createDialog.showModal();
+  }
+
+  protected closeCreateDialog(): void {
+    this.createDialog.close();
+  }
+
+  protected onDialogBackdropClick(event: MouseEvent): void {
+    if (event.target === this.createDialog) {
+      this.closeCreateDialog();
+    }
+  }
+
+  protected onFormSubmit(event: Event): void {
+    const form = event.target as HTMLFormElement;
+    const fd = new FormData(form);
+    const startDate = fd.get('start_date') as string;
+    const endDate = fd.get('end_date') as string;
+    if (startDate && endDate && startDate >= endDate) {
+      this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
+      return;
+    }
+    const req: CreateSchoolYearRequest = {
+      code: fd.get('code') as string,
+      name: fd.get('name') as string,
+      start_date: startDate,
+      end_date: endDate,
+      is_current: fd.has('is_current'),
+    };
+    this.onCreateSubmit(req);
+  }
+
+  protected onCreateSubmit(form: CreateSchoolYearRequest): void {
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+    this.academicCalendar
+      .createSchoolYear(form)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.items.update((current) => [created, ...current]);
+          this.submitting.set(false);
+          this.closeCreateDialog();
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          this.errorMessage.set(err?.error?.message ?? 'No se pudo crear el año escolar.');
+        },
+      });
   }
 
   protected loadPage(cursor: string | null): void {
