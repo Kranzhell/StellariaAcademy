@@ -264,7 +264,7 @@
             type="button"
             (click)="next()"
             [disabled]="currentStep() === 1 && !step1Valid()"
-            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium min-h-11">
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] text-sm font-medium min-h-11">
 
             Siguiente
             <span class="material-symbols-outlined text-lg">arrow_forward</span>
@@ -273,7 +273,7 @@
           <button
             type="submit"
             [disabled]="loading() || form.invalid"
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium min-h-11">
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] text-sm font-medium min-h-11">
 
             @if (loading()) {
               <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
