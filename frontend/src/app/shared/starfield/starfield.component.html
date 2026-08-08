@@ -1,0 +1,20 @@
+<svg
+  class="fixed inset-0 w-full h-full pointer-events-none"
+  viewBox="0 0 100 100"
+  preserveAspectRatio="xMidYMid slice"
+  role="presentation"
+  aria-hidden="true">
+
+  @for (star of stars; track $index) {
+    <circle
+      [attr.cx]="star.cx"
+      [attr.cy]="star.cy"
+      [attr.r]="star.r"
+      fill="currentColor"
+      class="animate-twinkle"
+      [style.--tw-delay]="star.delay + 's'"
+      [style.--tw-duration]="star.duration + 's'"
+      [style.--tw-opacity-min]="opacityMin"
+      [style.--tw-opacity-max]="opacityMax" />
+  }
+</svg>

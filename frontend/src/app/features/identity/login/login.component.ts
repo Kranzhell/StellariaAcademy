@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
+import { StarfieldComponent } from '@shared/starfield/starfield.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
 
@@ -21,7 +22,7 @@ import { IdentityService } from '../identity.service';
 
 @Component({
   selector: 'stl-identity-login',
-  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent],
+  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent, StarfieldComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })

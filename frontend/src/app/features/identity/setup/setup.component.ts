@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
+import { StarfieldComponent } from '@shared/starfield/starfield.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
 import { BootstrapRequest } from '../identity.types';
@@ -42,7 +43,7 @@ const WIZARD_STEPS: readonly WizardStep[] = [
 
 @Component({
   selector: 'stl-identity-setup',
-  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent],
+  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent, StarfieldComponent],
   templateUrl: './setup.component.html',
   styleUrl: './setup.component.scss',
 })
