@@ -164,7 +164,6 @@ async fn create_person_should_return_400_when_document_pair_incomplete() {
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
-
 // AC-4: Crear estudiante (persona + estudiante en transacción) → 201
 #[tokio::test]
 async fn create_student_should_return_201_when_valid() {
@@ -832,8 +831,9 @@ async fn list_people_should_return_page_when_under_limit() {
         let expected_last = "Apellido";
         let expected_first = format!("Persona{i}");
         assert!(
-            items.iter().any(|p| p["last_names"] == expected_last
-                && p["first_names"] == expected_first),
+            items
+                .iter()
+                .any(|p| p["last_names"] == expected_last && p["first_names"] == expected_first),
             "expected {expected_first} {expected_last} in items, got last_names={last_names:?}",
         );
     }
@@ -899,7 +899,10 @@ async fn list_people_should_return_next_cursor_when_over_limit() {
         .filter_map(|p| p["last_names"].as_str())
         .collect();
     let p2_count = last_names.iter().filter(|n| **n == "ApellidoP2").count();
-    assert_eq!(p2_count, 20, "expected 20 ApellidoP2 items, got last_names={last_names:?}");
+    assert_eq!(
+        p2_count, 20,
+        "expected 20 ApellidoP2 items, got last_names={last_names:?}"
+    );
     assert!(!json["next_cursor"].is_null());
     assert!(json["next_cursor"].is_string());
 }
@@ -987,7 +990,11 @@ async fn list_people_should_return_next_page_when_cursor_provided() {
         .iter()
         .filter_map(|p| p["last_names"].as_str())
         .collect();
-    assert_eq!(items.len(), 1, "expected 1 item in next page, got last_names={last_names:?}");
+    assert_eq!(
+        items.len(),
+        1,
+        "expected 1 item in next page, got last_names={last_names:?}"
+    );
     assert_eq!(
         last_names[0], "Gonzalez",
         "expected the bootstrap Director in the next page, got last_names={last_names:?}",
@@ -1115,7 +1122,6 @@ async fn list_people_should_return_400_when_cursor_invalid() {
         .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
 }
-
 
 // AC-P7: Personas soft-deleted no aparecen en el listado (deleted_at IS NULL).
 #[tokio::test]
@@ -1384,7 +1390,10 @@ async fn list_student_guardians_should_return_page_when_under_limit() {
             .to_bytes(),
     )
     .expect("test assertion");
-    let student_id = student_json["id"].as_str().expect("test assertion").to_string();
+    let student_id = student_json["id"]
+        .as_str()
+        .expect("test assertion")
+        .to_string();
 
     let guardian_body = json!({
         "person": {"first_names": "Madre", "last_names": "Vinculada"},
@@ -1411,7 +1420,10 @@ async fn list_student_guardians_should_return_page_when_under_limit() {
             .to_bytes(),
     )
     .expect("test assertion");
-    let guardian_id = guardian_json["id"].as_str().expect("test assertion").to_string();
+    let guardian_id = guardian_json["id"]
+        .as_str()
+        .expect("test assertion")
+        .to_string();
 
     let link_body = json!({
         "guardian_id": guardian_id,
@@ -1453,10 +1465,7 @@ async fn list_student_guardians_should_return_page_when_under_limit() {
         .to_bytes();
     let json: Value = serde_json::from_slice(&body).expect("test assertion");
     assert!(json["items"].is_array());
-    assert_eq!(
-        json["items"].as_array().expect("test assertion").len(),
-        1
-    );
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 1);
     assert!(json["next_cursor"].is_null());
     assert_eq!(json["items"][0]["relationship"], "Madre");
 }

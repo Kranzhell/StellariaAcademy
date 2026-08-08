@@ -77,8 +77,7 @@ pub async fn list_people(
         Some(c) => Some(decode_cursor(c)?),
         None => None,
     };
-    let rows =
-        repositories::list_people_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
+    let rows = repositories::list_people_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
     let page = build_page(rows, limit, |p| (p.created_at.with_timezone(&Utc), p.id));
     Ok(Page {
         items: page.items.iter().map(to_person_response).collect(),
@@ -180,13 +179,8 @@ pub async fn list_employees(
         Some(c) => Some(decode_cursor(c)?),
         None => None,
     };
-    let rows = repositories::list_employees_paginated(
-        &state.db,
-        cursor,
-        u64::from(limit) + 1,
-        et,
-    )
-    .await?;
+    let rows =
+        repositories::list_employees_paginated(&state.db, cursor, u64::from(limit) + 1, et).await?;
     let page = build_page(rows, limit, |(emp, _)| {
         (emp.created_at.with_timezone(&Utc), emp.id)
     });
