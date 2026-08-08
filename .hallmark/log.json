@@ -1,0 +1,26 @@
+[
+  {
+    "date": "2026-08-08",
+    "macrostructure": "Workbench",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "light",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent-secondary": "warm-amber",
+    "enrichment": "E1 clipped-edge constellation SVG (Tier A CSS art)",
+    "brief": "Stellaria Academy internal staff tooling — login, setup, shell, dashboard, account, empty states",
+    "components_introduced": [
+      "shared/wordmark (constellation SVG)",
+      "shared/avatar-pill (email-derived initials)",
+      "shared/password-input (ControlValueAccessor + reveal toggle)",
+      "shared/coming-soon (placeholder for 6 scaffolding features)"
+    ],
+    "naming_changes": [
+      "bootstrap -> setup (folder, route, component class, selector, ids, copy)",
+      "identity/home -> identity/account (post-login 'welcome' replaced by 'Mi cuenta')",
+      "added /dashboard as the canonical post-login landing"
+    ]
+  }
+]

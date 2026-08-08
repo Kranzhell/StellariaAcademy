@@ -7,7 +7,7 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4, Iteración 1: columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y feature `identity` (login + bootstrap + home protegido). Las otras cinco features siguen como scaffolding. |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4: Iteración 1 cerró la columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y el feature `identity` (login + setup + account); Iteración 2 sustituyó Angular Material + SCSS multi-archivo por Tailwind v4 + `src/styles.css`; Iteración 3 ejecutó el rename `bootstrap → setup`, el rediseño Hallmark (theme custom "Stellaria" con Instrument Serif y warm-amber), la creación de `shared/` (`wordmark`, `avatar-pill`, `password-input`, `coming-soon`), y la landing `/dashboard`. Las seis features de dominio siguen como scaffolding (próximas iteraciones). |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -44,7 +44,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   frontend has Vitest specs for the auth spine (`core/auth/permissions.spec.ts`,
   `core/auth/auth.guard.spec.ts`, `core/session/session.service.spec.ts`,
   `features/identity/identity.service.spec.ts`) plus the default
-  `app.spec.ts` (5 archivos, 24 casos `it()` al cierre de la Iteración 1).
+  `app.spec.ts` (6 archivos, 26 casos `it()` al cierre de la Iteración 3).
 
 ## Frontend
 
@@ -62,11 +62,15 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   plana: `<domain>.routes.ts`, `<domain>.service.ts` y
   `home/home.component.*` conviven en la misma carpeta. Las
   subcarpetas se crean solo cuando el feature crece más allá de ~7
-  archivos (regla "flat as long as we can"). Sin `shared/` hasta que
-  exista el primer caso real de reutilización.
-  Dominios activos: `identity`, `teacher`, `academic-calendar`, `directory`,
-  `enrollment`, `scheduling`, `grading`. `layout/` aloja el shell con
-  navegación y `<router-outlet />`. Detalle completo en
+  archivos (regla "flat as long as we can"). `shared/` aloja
+  componentes dumb reutilizados entre features; se creó en
+  Iteración 3 con `wordmark`, `avatar-pill`, `password-input` y
+  `coming-soon`. La convención es: si un componente se usa en dos o
+  más features, sube aquí.
+  Dominios activos: `identity`, `dashboard`, `teacher`,
+  `academic-calendar`, `directory`, `enrollment`, `scheduling`,
+  `grading`. `layout/` aloja el shell con navegación y
+  `<router-outlet />`. Detalle completo en
   [`docs/architecture/MAP.md`](docs/architecture/MAP.md) (sección Frontend).
 - HTTP: `provideHttpClient(withInterceptors([baseUrlInterceptor, authInterceptor, errorInterceptor]))`.
   `baseUrlInterceptor` toma `environment.apiBaseUrl` y respeta URLs absolutas.
@@ -100,19 +104,34 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 - `authGuard` (`core/auth/auth.guard.ts`) redirige a
   `/identity/login?returnUrl=…` cuando no hay sesión. `roleGuard` es todavía
   un placeholder (devuelve `true`); se cablea con `permissions.ts` cuando la
-  primera feature necesite sub-rutas por rol. Ningún guard o interceptor del
-  frontend es frontera de seguridad.
+  primera feature necesite sub-rutas por rol. `wildcardRedirectGuard`
+  (`core/auth/wildcard-redirect.guard.ts`) resuelve rutas desconocidas
+  (`**`) a `/dashboard` si hay sesión o `/identity/login` si no. Ningún
+  guard o interceptor del frontend es frontera de seguridad.
 - `features/identity/` está implementada: `IdentityService` consume
   `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Tailwind y al
-  éxito llama `session.start(response)` y navega al `returnUrl`;
-  `bootstrap/` es la pantalla one-shot del primer Director y al éxito
-  redirige a login con `bootstrapped=1`; `home/` es la página de bienvenida
-  con email, rol y logout. `identity.routes.ts` deja `home` protegido por
-  `authGuard` y deja `login`/`bootstrap` públicos. Las otras seis features
-  siguen como scaffolding; sus `HomeComponent`s usan el selector único
-  `stl-<domain>-home` para no colisionar.
+  éxito llama `session.start(response)` y navega al `returnUrl` o a
+  `/dashboard`; `setup/` (antes `bootstrap/`) es la pantalla one-shot del
+  primer Director y al éxito redirige a login con `bootstrapped=1`;
+  `account/` (antes `home/`) muestra email, rol y expiración de sesión
+  — aquí vivirá el CRUD de usuarios en iteraciones futuras.
+  `identity.routes.ts` deja `account` protegido por `authGuard` y deja
+  `login`/`setup` públicos.
+- `features/dashboard/` es la landing post-login (Iteración 3):
+  `DashboardHomeComponent` muestra saludo personalizado, label del rol
+  y una rejilla de accesos directos a los módulos visibles para el rol
+  (filtrada con `SessionService.hasAnyPermission`).
+- `shared/` aloja componentes dumb reutilizados entre features (Iteración 3):
+  `wordmark` (constelación SVG), `avatar-pill` (iniciales del email +
+  tooltip de expiración), `password-input` (`ControlValueAccessor` +
+  toggle de revelado), `coming-soon` (estado vacío compartido por las
+  6 features de scaffolding). Cada componente usa el prefijo `stl-<nombre>`.
+- Las seis features restantes (`teacher`, `academic-calendar`, `directory`,
+  `enrollment`, `scheduling`, `grading`) siguen como scaffolding; sus
+  `HomeComponent`s usan el selector único `stl-<domain>-home` y
+  renderizan `<stl-coming-soon>` con copy e icono del dominio.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
-  `pnpm test` (Vitest, 5 archivos / 24 casos `it()` al cierre de la Iteración 1).
+  `pnpm test` (Vitest, 6 archivos / 26 casos `it()` al cierre de la Iteración 3).
 - `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
   - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
     `@parcel/watcher` como únicos paquetes que pueden correr install
@@ -140,6 +159,16 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   `styleUrl` se procesa aislado, así que importar tokens duplicaría el
   bloque completo por componente y reventaría el budget de 4 kB por
   estilo).
+
+  **Theme custom "Stellaria" (Iteración 3):** preserva el brand purple
+  como voz primaria (`--color-accent`) y añade un segundo accent warm
+  (`--color-accent-warm` apuntando a `oklch(75% 0.15 75)`) para
+  highlights secundarios (badge "Próximamente", iconos de tarjetas
+  de accesos directos en `/dashboard`). La tipografía display usa
+  `Instrument Serif` (Google Fonts, OFL, roman) declarada en
+  `index.html` y expuesta como `--font-display`; se usa en titulares
+  h1 de login, setup, account y dashboard. Ningún header lleva
+  italic. Detalle del flujo de Hallmark en `.hallmark/log.json`.
 
 ## Environment
 

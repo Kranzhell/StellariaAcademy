@@ -356,17 +356,64 @@ consuma la API completa y cubra los seis dominios.
 - Decisión de topología de producción (Axum sirve `dist/` o servidor
   dedicado); documentar como propuesta en `docs/proposals/`.
 
-**Iteración 2 — Sustitución Angular Material → Tailwind v4** (en curso)
+**Iteración 2 — Sustitución Angular Material → Tailwind v4** (cerrada ✅)
 
 La decisión original de Fase 4 (Angular Material + SCSS multi-archivo)
-se revisa tras Iteración 1: la SCSS multi-archivo y el wiring de
+se revisó tras Iteración 1: la SCSS multi-archivo y el wiring de
 `mat.theme()` añadían peso y fricción al onboarding de features
-nuevas. Iteración 2 cierra la sustitución por Tailwind CSS v4 con un
+nuevas. Iteración 2 cerró la sustitución por Tailwind CSS v4 con un
 único `src/styles.css` y `@theme`. `@angular/material` y
-`@angular/animations` se desinstalan; `@angular/cdk` se conserva solo
-para `CdkMenu` y `cdk-overlay`. Login, bootstrap, home y shell ya
-están migrados. Las cinco features restantes se construirán
+`@angular/animations` se desinstalaron; `@angular/cdk` se conserva
+solo para `CdkMenu` y `cdk-overlay`. Login, setup, account y shell
+están migrados. Las seis features restantes se construirán
 directamente sobre Tailwind cuando arranque su iteración.
+
+**Criterios de salida cumplidos**
+- `pnpm test` 5 archivos / 24 casos verde.
+- `pnpm build` limpio (initial total ~293 kB; transfer ~77 kB).
+- Cero referencias a `@angular/material` en `frontend/src/`.
+
+**Iteración 3 — Naming cleanup + rediseño Hallmark + UX flow** (cerrada ✅)
+
+La migración a Tailwind dejó los componentes estructuralmente planos
+(mismas cards planas, mismos iconos del mismo tamaño, monocromo
+purple). Iteración 3 ataca tres frentes:
+
+1. **Naming cleanup:** la palabra `bootstrap` (jerga técnica del
+   endpoint `/auth/bootstrap` del backend) se cuela en 7 superficies
+   visibles. Se renombra a `setup` en toda la UI: ruta
+   `/identity/setup`, `SetupComponent`, copy ("Crear cuenta del
+   primer Director", "Token de configuración", "Configurar el sistema
+   por primera vez"). El endpoint del backend, el método
+   `IdentityService.bootstrap()` y los DTOs espejo
+   (`BootstrapRequest`/`BootstrapResponse`) no cambian — son contrato.
+2. **Rediseño Hallmark:** macroestructura Workbench sobre theme
+   custom "Stellaria" (brand purple preservado + accent warm amber
+   60° nuevo + Instrument Serif para display). Wordmark SVG inline
+   de constelación, avatar pill con iniciales y tooltip de
+   expiración, `ComingSoonComponent` compartido por las 6 features
+   placeholder, hero compartido en login y setup, sección visible
+   en setup (Identidad / Contacto / Cuenta con `<fieldset>` y
+   `<legend>` en accent-warm). Se crea `shared/` con `wordmark`,
+   `avatar-pill`, `password-input`, `coming-soon`.
+3. **UX flow:** `/dashboard` se convierte en la landing post-login
+   (era `/identity`, un placeholder). El antiguo home pasa a
+   `/identity/account` (donde vivirá el CRUD de usuarios). El logout
+   rojo gigante del home se quita del feature y se queda solo en el
+   menú del shell (la acción no es destructiva, no merece prominence
+   invertida). El wildcard `**` resuelve a `/dashboard` o
+   `/identity/login` según sesión (antes caía en bucle). Se añade
+   toggle de revelado de contraseña en login y setup.
+
+**Criterios de salida cumplidos**
+- `pnpm test` 6 archivos / 26 casos verde (incluye
+  `wildcard-redirect.guard.spec.ts`).
+- `pnpm build` limpio.
+- Cero referencias a "bootstrap" en copy de usuario
+  (`grep -rn bootstrap frontend/src/app/features/identity/` solo
+  encuentra el método interno `bootstrap()` y el DTO).
+- `.hallmark/log.json` registra el build (macrostructure, theme,
+  components introducidos, naming changes).
 
 **Track Calidad**
 - Pruebas Vitest: cliente HTTP mockeado, guards, servicios de sesión, al

@@ -947,7 +947,7 @@ separada) queda pendiente para Fase 5.
 |---|---|
 | [`frontend/src/main.ts`](../../frontend/src/main.ts) | `bootstrapApplication` con `appConfig`. |
 | [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors([baseUrl, auth, error]))`, manejo global de errores. Angular Animations se retiró en Iteración 2 al migrar de Angular Material a Tailwind v4. |
-| [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 6 `loadChildren` (uno por dominio) y redirect inicial a `/identity`. |
+| [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 7 `loadChildren` (`dashboard`, `identity`, `teacher`, `academic-calendar`, `directory`, `enrollment`, `scheduling`, `grading`). Wildcard `**` resuelve via `wildcardRedirectGuard` a `/dashboard` si hay sesión o `/identity/login` si no. |
 | [`App`](../../frontend/src/app/app.ts) | Componente standalone raíz con `<router-outlet />`. |
 | [`index.html`](../../frontend/src/index.html) | Shell HTML. Incluye `<meta name="color-scheme" content="light dark">` para que el navegador pinte el canvas en el tema correcto antes de cargar CSS. |
 | [`styles.css`](../../frontend/src/styles.css) | Estilos globales (entry point único). `@import "tailwindcss"` + `@theme` con la paleta literal (brand/neutral/status) en `oklch` y `@layer base` con los tokens semánticos (`--color-text`, `--color-surface`, `--color-accent`, etc.) y override automático `@media (prefers-color-scheme: dark)`. |
@@ -958,6 +958,7 @@ separada) queda pendiente para Fase 5.
 |---|---|
 | `core/auth/permissions.ts` | Espejo de `core/authz.rs` del backend. Tipos `Role` (`director`, `coordinator`, `administrative`, `teacher`) y `Permission` (30 marcadores). Función pura `roleHasPermission(role, perm)` que replica `Role::has_permission` del backend. La autoridad sigue siendo el servidor. |
 | `core/auth/auth.guard.ts` | `CanActivateFn` (`authGuard`) que redirige a `/identity/login?returnUrl=…` si no hay sesión. NO es frontera de seguridad. |
+| `core/auth/wildcard-redirect.guard.ts` | `CanActivateFn` (`wildcardRedirectGuard`) que resuelve rutas desconocidas: logueado → `/dashboard`, no logueado → `/identity/login`. Evita bucles con un usuario autenticado que escribe una URL mal. |
 | `core/auth/role.guard.ts` | `CanActivateFn` (`roleGuard`) para RBAC de UI. Stub por ahora (devuelve `true`); se cablea con `permissions.ts` cuando aparezca la primera feature con sub-rutas por rol. |
 | `core/auth/auth.interceptor.ts` | `HttpInterceptorFn` que añade `Authorization: Bearer <token>` cuando `SessionService` tiene token. |
 | `core/session/session.service.ts` | `SessionService` (`@Service()`) — token, identidad y expiración en memoria (signals). `start(response)` y `clear()`. Computed `isLoggedIn` y `role`. `hasPermission(perm)` y `hasAnyPermission(perms)` derivados del rol y de `permissions.ts`. Sin persistencia: cerrar tab descarta la sesión. |
@@ -969,7 +970,21 @@ separada) queda pendiente para Fase 5.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Header sticky con Tailwind utilities que renderiza la marca, la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`) y un menú de usuario (email, rol, logout) implementado con `@angular/cdk/menu` (`CdkMenu`/`CdkMenuTrigger`/`CdkMenuItem`). Iconos con Material Symbols Outlined vía `<span class="material-symbols-outlined">`. `<router-outlet />` en `<main>`. Layout responsivo: la nav pasa a una segunda fila por debajo de `md`. |
+| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Header sticky con Tailwind utilities que renderiza el wordmark SVG (compartido desde `shared/wordmark`), la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`) y un avatar pill (compartido desde `shared/avatar-pill`) con menú de usuario (`Mi cuenta` / `Cerrar sesión`) implementado con `@angular/cdk/menu`. Iconos con Material Symbols Outlined vía `<span class="material-symbols-outlined">`. `<router-outlet />` en `<main>`. Layout responsivo: la nav pasa a una segunda fila por debajo de `md`. |
+
+### `shared/` — componentes dumb reutilizados entre features
+
+Creada en Iteración 3 cuando apareció el primer caso real de reuso
+(`ComingSoonComponent` se usa por las 6 features placeholder). Antes
+AGENTS.md la diferia; ahora la convención es: si un componente se usa
+en dos o más features, sube aquí.
+
+| Carpeta / archivo | Responsabilidad |
+|---|---|
+| `shared/wordmark/wordmark.component.{ts,html,scss}` | `WordmarkComponent` (`stl-wordmark`). Isotipo SVG inline de constelación (5 puntos conectados) + wordmark. Tamaños `sm` (header, 28px) y `lg` (hero, 96px). Tier A CSS art, sin assets externos. |
+| `shared/avatar-pill/avatar-pill.component.{ts,html,scss}` | `AvatarPillComponent` (`stl-avatar-pill`). Iniciales derivadas del email y fondo derivado de un hash determinista. Tooltip al hover con la fecha de expiración de sesión. |
+| `shared/password-input/password-input.component.{ts,html,scss}` | `PasswordInputComponent` (`stl-password-input`). Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName`. Botón de revelado (icono ojo). |
+| `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las 6 features en scaffolding. Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
 
 ### `features/<domain>/` — una carpeta por dominio backend
 
@@ -995,16 +1010,23 @@ service de cada dominio mapea internamente al path plural del backend
 cuando difiera (p. ej. `TeacherService` apunta a `/api/v1/teachers`,
 filtro `?employee_type=teacher`).
 
-#### `features/identity/` — implementada (login + bootstrap + home protegido)
+#### `features/identity/` — implementada (login + setup + account protegido)
 
 | Archivo | Responsabilidad |
 |---|---|
-| `identity.routes.ts` | `path: ''` → `HomeComponent` con `canActivate: [authGuard]`. `path: 'login'` y `path: 'bootstrap'` públicos. Wildcard `**` redirige a `login`. |
+| `identity.routes.ts` | `path: 'account'` → `AccountComponent` con `canActivate: [authGuard]`. `path: 'login'` y `path: 'setup'` públicos. Wildcard `**` redirige a `login`. |
 | `identity.service.ts` | `IdentityService` (`@Service()`) con `bootstrap(req)` y `login(req)` contra `POST /auth/bootstrap` y `POST /auth/login`. |
 | `identity.types.ts` | DTOs espejo de `backend/src/modules/identity/dto.rs`: `BootstrapRequest`, `BootstrapResponse`, `LoginRequest`, `LoginResponse`. |
-| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-identity-home`). Página de bienvenida con email y rol del usuario, link de salida al calendario y botón de logout. |
-| `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con clases Tailwind (`bg-(--color-surface)`, `focus:ring-(--color-focus-ring)`) y `<select>` nativos en vez de Material. Spinner SVG inline mientras `loading()`. Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/identity`. Si ya hay sesión, redirige al home. |
-| `bootstrap/bootstrap.component.{ts,html,scss}` | `BootstrapComponent` (`stl-identity-bootstrap`). Formulario de creación del primer Director: nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (8–128 chars tras la adopción de NIST SP 800-63B). Estilos con Tailwind; `<select>` nativo para los dropdowns. Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige al home. |
+| `account/account.component.{ts,html,scss}` | `AccountComponent` (`stl-identity-account`). Página "Mi cuenta": identidad actual, rol (badge en `--color-accent-warm-soft`), expiración de sesión. Aquí vivirá el CRUD de usuarios en iteraciones futuras. |
+| `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con clases Tailwind, `<select>` nativos y `<stl-password-input>` con toggle de revelado. Hero con `<stl-wordmark size="lg">` y tagline "Gestión escolar sin fricción". Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/dashboard`. Si ya hay sesión, redirige al `returnUrl`. |
+| `setup/setup.component.{ts,html,scss}` | `SetupComponent` (`stl-identity-setup`). Formulario de configuración inicial (crea el primer Director): nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (8–128 chars tras la adopción de NIST SP 800-63B), token opcional. El form se divide en 3 `<fieldset>` con `<legend>` en `--color-accent-warm`: Identidad / Contacto / Cuenta. Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige a `/dashboard`. |
+
+#### `features/dashboard/` — landing post-login
+
+| Archivo | Responsabilidad |
+|---|---|
+| `dashboard.routes.ts` | `path: ''` → `HomeComponent` con `canActivate: [authGuard]`. |
+| `home/home.component.{ts,html,scss}` | `DashboardHomeComponent` (`stl-dashboard-home`). Saludo personalizado (derivado del local-part del email), label del rol y una rejilla de 7 accesos directos (los 6 módulos de dominio + "Mi cuenta"). Cada tarjeta se filtra con `SessionService.hasAnyPermission`; los usuarios ven solo los módulos de su rol. |
 
 #### Resto de features — scaffolding
 
@@ -1014,7 +1036,7 @@ Plantilla por dominio (estado actual, un solo placeholder):
 |---|---|
 | `features/<domain>/<domain>.routes.ts` | `default export` de `Routes` con `loadComponent` al `HomeComponent`. |
 | `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Stub; un método por endpoint cuando se implemente. |
-| `features/<domain>/home/home.component.{ts,html,scss}` | Página placeholder del dominio (`HomeComponent`, `stl-<domain>-home`). |
+| `features/<domain>/home/home.component.ts` | `HomeComponent` (`stl-<domain>-home`) que renderiza `<stl-coming-soon>` con copy e icono del dominio. Sin HTML/SCSS propios: el componente se declara con un template inline. |
 
 ### Environments
 
@@ -1038,12 +1060,13 @@ Configurados en `frontend/tsconfig.json` (`compilerOptions.paths`, sin
 | `@core/*` | `src/app/core/*` |
 | `@features/*` | `src/app/features/*` |
 | `@layout/*` | `src/app/layout/*` |
+| `@shared/*` | `src/app/shared/*` |
 | `@env/*` | `src/environments/*` |
 
 El builder `@angular/build:application` (esbuild) los lee
-nativamente. `@shared/*` no existe: AGENTS.md retrasa la creación de
-`shared/` hasta que exista el primer caso real de reuso entre
-features. Los `loadComponent`/`loadChildren` de `app.routes.ts` y de
+nativamente. `@shared/*` se añadió en Iteración 3 cuando apareció
+el primer caso real de reuso (`ComingSoonComponent`); antes AGENTS.md
+lo diferia. Los `loadComponent`/`loadChildren` de `app.routes.ts` y de
 los `*.routes.ts` de cada feature siguen usando paths relativos
 cortos a la carpeta del feature.
 
@@ -1065,20 +1088,27 @@ por Tailwind CSS v4 con un único entry point `src/styles.css`.
 - Tokens definidos en `src/styles.css` con dos bloques:
   1. **`@theme { … }`** — paleta literal (Tier 1) en `oklch`
      (brand/neutral/success/warning/danger/info), `font-sans`,
-     `font-mono`, sombras multi-capa. Cada `--color-*` se expone
-     automáticamente como utilidad Tailwind (`bg-brand-600`,
-     `text-danger-500`, …).
+     `font-display` (Instrument Serif para titulares), `font-mono`,
+     sombras multi-capa. Cada `--color-*` se expone automáticamente
+     como utilidad Tailwind (`bg-brand-600`, `text-danger-500`, …).
   2. **`@layer base { :root { … } }`** — tokens semánticos (Tier 2)
      que apuntan a la paleta: `--color-text`, `--color-text-muted`,
      `--color-surface`, `--color-surface-raised`,
      `--color-surface-sunken`, `--color-border`,
      `--color-border-strong`, `--color-accent`,
      `--color-accent-hover`, `--color-accent-contrast`,
+     `--color-accent-warm`, `--color-accent-warm-soft`,
      `--color-focus-ring`. Con `@media (prefers-color-scheme: dark)`
      se hace override en bloque. Cuando exista el shell de
      preferencias, este bloque se sustituirá por un toggle manual de
      dos estados con persistencia en `localStorage` y un inline
      script anti-FOUC en `index.html`.
+
+El theme custom "Stellaria" (Iteración 3) preserva el brand purple
+como voz primaria y añade un segundo accent warm (amber 60°) para
+highlights secundarios. La tipografía display usa Instrument Serif
+(roman, no italic) para crear jerarquía real entre los h1 y el body
+en Inter. Detalle del flujo de Hallmark en `.hallmark/log.json`.
 - Los componentes referencian los tokens con `var(--…)` desde
   utilities arbitrarias (`bg-(--color-surface)`,
   `text-(--color-text)`, `border-(--color-border)`) o con utility
@@ -1100,7 +1130,7 @@ por Tailwind CSS v4 con un único entry point `src/styles.css`.
 ### Convenciones de nomenclatura
 
 Configuradas en `angular.json` (`schematics` + `prefix`):
-- `prefix: "stl"` — el prefijo del selector de cada componente generado es `stl-` (`stl-root`, `stl-shell`, `stl-identity-login`, `stl-identity-home`, etc.).
+- `prefix: "stl"` — el prefijo del selector de cada componente generado es `stl-` (`stl-root`, `stl-shell`, `stl-identity-login`, `stl-identity-account`, `stl-dashboard-home`, etc.).
 - `type: "component"` para `@schematics/angular:component` (con `style: scss`).
 - `type: "service"` para `@schematics/angular:service`.
 
@@ -1112,10 +1142,12 @@ del schematic (p. ej. `auth.guard.ts`, `error.interceptor.ts`) y se
 renombran manualmente cuando hace falta mantener simetría.
 
 Los `HomeComponent` de cada feature usan selectores únicos con el
-formato `stl-<domain>-home` (p. ej. `stl-identity-home`,
-`stl-academic-calendar-home`). Se evita el genérico `stl-home` para
-que no colisionen cuando dos dominios se monten en el mismo árbol
-(vía `router-outlet` anidado o vistas adyacentes).
+formato `stl-<domain>-home` (p. ej. `stl-dashboard-home`,
+`stl-academic-calendar-home`). Los componentes de `shared/` usan
+el prefijo de su dominio compartido (`stl-wordmark`, `stl-avatar-pill`,
+`stl-password-input`, `stl-coming-soon`). Se evita el genérico
+`stl-home` para que no colisionen cuando dos dominios se monten en el
+mismo árbol (vía `router-outlet` anidado o vistas adyacentes).
 
 La raíz `app.ts` se mantiene sin sufijo por excepción deliberada del
 scaffolding de Angular CLI 22 (no se renombra a `app.component.ts`).
@@ -1130,6 +1162,7 @@ junto a los archivos que prueban, con el sufijo `.spec.ts`):
 | [`app.spec.ts`](../../frontend/src/app/app.spec.ts) | El componente raíz se instancia y el template contiene `<router-outlet />`. |
 | [`core/auth/permissions.spec.ts`](../../frontend/src/app/core/auth/permissions.spec.ts) | Espejo del RBAC: Director/Coordinator tienen todo; Administrative tiene read-all + manage de Students/Guardians/Enrollments; Teacher es read-only sin `EmployeeRead` ni `UserRead`. |
 | [`core/auth/auth.guard.spec.ts`](../../frontend/src/app/core/auth/auth.guard.spec.ts) | `authGuard` permite navegar con sesión; redirige a `/identity/login?returnUrl=…` sin sesión. |
+| [`core/auth/wildcard-redirect.guard.spec.ts`](../../frontend/src/app/core/auth/wildcard-redirect.guard.spec.ts) | `wildcardRedirectGuard` resuelve a `/dashboard` con sesión, `/identity/login` sin sesión. |
 | [`core/session/session.service.spec.ts`](../../frontend/src/app/core/session/session.service.spec.ts) | `start`/`clear` dejan al servicio en el estado correcto; `hasPermission`/`hasAnyPermission` reflejan el rol actual. |
 | [`features/identity/identity.service.spec.ts`](../../frontend/src/app/features/identity/identity.service.spec.ts) | `bootstrap` y `login` envían POST a las URLs correctas con el cuerpo correcto y devuelven la respuesta del backend (con `HttpTestingController`). |
 
@@ -1141,10 +1174,14 @@ feature, con al menos un componente crítico por dominio.
 
 - CRUD de las 5 features restantes (`teacher`, `academic-calendar`,
   `directory`, `enrollment`, `scheduling`, `grading`).
-- Componentes `shared/` (tabla con paginación por cursor, formulario
-  reactivo base) — surgen cuando la primera feature los necesite.
+- Componentes `shared/` adicionales (tabla con paginación por cursor,
+  formulario reactivo base) — surgen cuando la primera feature los
+  necesite; los actuales (`wordmark`, `avatar-pill`, `password-input`,
+  `coming-soon`) ya cubren los patrones reusables del login/setup.
 - `role.guard.ts` cableado con `permissions.ts` para sub-rutas por rol.
 - Toggle manual de tema claro/oscuro con persistencia.
+- Olvidé mi contraseña: el botón ya está como placeholder deshabilitado
+  en login; requiere endpoint del backend + feature `recovery`.
 
 ## Guía rápida de navegación
 
