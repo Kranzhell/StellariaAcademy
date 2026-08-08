@@ -134,22 +134,44 @@ pub async fn insert_employee<C: ConnectionTrait>(
     Ok(model.insert(db).await?)
 }
 
-/// Lista empleados con su persona usando `find_also_related` (eager loading
-/// nativo de SeaORM, sin SQL crudo ni N+1).
-pub async fn list_employees_with_person(
-    db: &DatabaseConnection,
+/// Lista empleados activos con su persona, paginación cursor-based y
+/// filtro opcional por `employee_type`. El caller debe solicitar
+/// `fetch_limit` elementos (típicamente `effective_limit() + 1`) para
+/// que [`crate::core::pagination::build_page`] detecte si hay página
+/// siguiente. Ordena por `(employees.created_at DESC, employees.id DESC)`.
+/// Usa `find_also_related` (sin N+1).
+pub async fn list_employees_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
     employee_type: Option<EmployeeType>,
 ) -> Result<Vec<(employees::Model, Option<people::Model>)>, AppError> {
-    let mut query = employees::Entity::find()
-        .filter(employees::Column::DeletedAt.is_null())
-        .order_by(people::Column::LastNames, Order::Asc)
-        .find_also_related(people::Entity);
+    use sea_orm::sea_query::IntoCondition;
 
+    let mut condition = employees::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(employees.created_at, employees.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
     if let Some(et) = employee_type {
-        query = query.filter(employees::Column::EmployeeType.eq(et));
+        condition = condition.add(employees::Column::EmployeeType.eq(et));
     }
 
-    Ok(query.all(db).await?)
+    let rows = employees::Entity::find()
+        .filter(condition)
+        .order_by_desc(employees::Column::CreatedAt)
+        .order_by_desc(employees::Column::Id)
+        .limit(fetch_limit)
+        .find_also_related(people::Entity)
+        .all(db)
+        .await?;
+
+    Ok(rows)
 }
 
 pub async fn find_employee_with_person_by_id(

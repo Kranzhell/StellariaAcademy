@@ -72,6 +72,15 @@ pub struct EmployeeResponse {
     pub person: PersonResponse,
 }
 
+/// Query string para `GET /api/v1/employees`. Acepta el filtro
+/// opcional `employee_type` y embebe [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListEmployeesQuery {
+    pub employee_type: Option<String>,
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
 // ── Estudiantes ───────────────────────────────────────────────────────
 
 /// Crear estudiante. Puede reutilizar una persona existente o crear una nueva.

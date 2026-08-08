@@ -160,9 +160,9 @@ pub async fn create_employee(
 
 pub async fn list_employees(
     state: &AppState,
-    employee_type: Option<&str>,
-) -> Result<Vec<EmployeeResponse>, AppError> {
-    let et = match employee_type {
+    query: ListEmployeesQuery,
+) -> Result<Page<EmployeeResponse>, AppError> {
+    let et = match query.employee_type.as_deref() {
         Some("teacher") => Some(EmployeeType::Teacher),
         Some("administrative") => Some(EmployeeType::Administrative),
         Some("director") => Some(EmployeeType::Director),
@@ -175,11 +175,29 @@ pub async fn list_employees(
         None => None,
     };
 
-    let rows = repositories::list_employees_with_person(&state.db, et).await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(emp, person)| person.map(|p| to_employee_response(&emp, &p)))
-        .collect())
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows = repositories::list_employees_paginated(
+        &state.db,
+        cursor,
+        u64::from(limit) + 1,
+        et,
+    )
+    .await?;
+    let page = build_page(rows, limit, |(emp, _)| {
+        (emp.created_at.with_timezone(&Utc), emp.id)
+    });
+    Ok(Page {
+        items: page
+            .items
+            .into_iter()
+            .filter_map(|(emp, person)| person.map(|p| to_employee_response(&emp, &p)))
+            .collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn get_employee(state: &AppState, id: Uuid) -> Result<EmployeeResponse, AppError> {

@@ -1191,3 +1191,155 @@ async fn list_people_should_exclude_soft_deleted() {
         "soft-deleted person should not appear in list",
     );
 }
+
+// AC-E1: GET /api/v1/employees responde Page<T> con employees activos
+// (incluyendo el Director creado por bootstrap).
+#[tokio::test]
+async fn list_employees_should_return_page_when_under_limit() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/employees")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    let items = json["items"].as_array().expect("test assertion");
+    assert!(items.iter().any(|e| e["employee_type"] == "director"));
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-E2: GET /api/v1/employees?employee_type=teacher con 2 teachers y un
+// administrative devuelve solo los teachers y pagina correctamente.
+#[tokio::test]
+async fn list_employees_should_filter_by_employee_type() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    for i in 0..2 {
+        let body = json!({
+            "person": {
+                "first_names": format!("Docente{i}"),
+                "last_names": "Teacher"
+            },
+            "employee_type": "teacher",
+            "employee_code": format!("T-{i}")
+        });
+        let _ = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/employees")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+    }
+    let admin_body = json!({
+        "person": {"first_names": "Admin", "last_names": "Person"},
+        "employee_type": "administrative",
+        "employee_code": "ADM-1"
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/employees")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(admin_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/employees?employee_type=teacher")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    let items = json["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|e| e["employee_type"] == "teacher"));
+}
+
+// AC-E3: GET /api/v1/employees?employee_type=invalid responde 400.
+#[tokio::test]
+async fn list_employees_should_return_400_when_employee_type_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/employees?employee_type=invalid")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}

@@ -3,7 +3,6 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::core::authz::{
@@ -54,11 +53,6 @@ pub async fn delete_person(
 
 // ── Empleados ─────────────────────────────────────────────────────────
 
-#[derive(Deserialize)]
-pub struct EmployeeFilter {
-    pub employee_type: Option<String>,
-}
-
 pub async fn create_employee(
     State(state): State<AppState>,
     _: RequirePermission<EmployeeManage>,
@@ -71,11 +65,9 @@ pub async fn create_employee(
 pub async fn list_employees(
     State(state): State<AppState>,
     _: RequirePermission<EmployeeRead>,
-    filter: Query<EmployeeFilter>,
-) -> Result<Json<Vec<EmployeeResponse>>, AppError> {
-    Ok(Json(
-        services::list_employees(&state, filter.employee_type.as_deref()).await?,
-    ))
+    Query(query): Query<ListEmployeesQuery>,
+) -> Result<Json<Page<EmployeeResponse>>, AppError> {
+    Ok(Json(services::list_employees(&state, query).await?))
 }
 
 pub async fn get_employee(
