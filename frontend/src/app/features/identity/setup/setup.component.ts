@@ -69,7 +69,7 @@ export class SetupComponent {
   ];
 
   readonly genders = [
-    { value: '', label: 'Selecciona…' },
+    { value: '', label: '— Selecciona —' },
     { value: 'unspecified', label: 'Prefiero no decirlo' },
     { value: 'male', label: 'Masculino' },
     { value: 'female', label: 'Femenino' },
@@ -79,9 +79,9 @@ export class SetupComponent {
   readonly form = this.fb.nonNullable.group({
     first_names: ['', [Validators.required, Validators.maxLength(100)]],
     last_names: ['', [Validators.required, Validators.maxLength(100)]],
-    document_type: [''],
-    document_number: [''],
-    gender: [''],
+    document_type: ['', [Validators.required]],
+    document_number: ['', [Validators.required]],
+    gender: ['', [Validators.required]],
     phone: [''],
     address: [''],
     email: ['', [Validators.required, Validators.email]],
@@ -96,13 +96,22 @@ export class SetupComponent {
     this.form.valueChanges.pipe(startWith(this.form.getRawValue()), map(() => ({
       first_names: this.form.controls.first_names.value,
       last_names: this.form.controls.last_names.value,
+      document_type: this.form.controls.document_type.value,
+      document_number: this.form.controls.document_number.value,
+      gender: this.form.controls.gender.value,
     }))),
-    { initialValue: { first_names: '', last_names: '' } }
+    { initialValue: { first_names: '', last_names: '', document_type: '', document_number: '', gender: '' } }
   );
 
   readonly step1Valid = computed(() => {
     const v = this.step1FormValue();
-    return v.first_names.trim().length > 0 && v.last_names.trim().length > 0;
+    return (
+      v.first_names.trim().length > 0 &&
+      v.last_names.trim().length > 0 &&
+      v.document_type.trim().length > 0 &&
+      v.document_number.trim().length > 0 &&
+      v.gender.trim().length > 0
+    );
   });
 
   readonly step2Valid = computed(() => {
