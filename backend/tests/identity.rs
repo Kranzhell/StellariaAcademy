@@ -190,7 +190,7 @@ async fn login_should_return_401_when_user_not_found() {
     assert_eq!(extract_error_code(&body), "invalid_credentials");
 }
 
-// AC-5: password menor a 15 caracteres responde 400 validation_error.
+// AC-5: password menor a 8 caracteres responde 400 validation_error.
 #[tokio::test]
 async fn bootstrap_should_return_400_when_password_too_short() {
     let app = spawn_app(ConfigOverrides::default()).await;
@@ -199,7 +199,7 @@ async fn bootstrap_should_return_400_when_password_too_short() {
         "first_names": "Maria",
         "last_names": "Gonzalez",
         "email": "short@test.edu",
-        "password": "short123"
+        "password": "sevench"
     });
 
     let resp = app
@@ -221,6 +221,34 @@ async fn bootstrap_should_return_400_when_password_too_short() {
         .expect("test assertion")
         .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-5b: password de exactamente 8 caracteres cumple el mínimo y responde 201.
+#[tokio::test]
+async fn bootstrap_should_return_201_when_password_has_8_characters() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+
+    let body = json!({
+        "first_names": "Maria",
+        "last_names": "Gonzalez",
+        "email": "min-len@test.edu",
+        "password": "12345678"
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/bootstrap")
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::CREATED);
 }
 
 // AC-6: bootstrap con BOOTSTRAP_TOKEN configurado exige el header.
