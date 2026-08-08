@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -15,11 +15,30 @@ import { BootstrapRequest } from '../identity.types';
 // =============================================================================
 // Configuracion inicial del sistema. Solo se permite crear una cuenta
 // cuando no existen usuarios; esa cuenta sera el primer Director.
-// Iteracion 3 (Hallmark rediseño): el form se divide en 3 secciones
-// visuales (Identidad / Contacto / Cuenta) para reducir la ansiedad
-// visual del muro de 11 inputs. El hero usa el mismo wordmark que
-// login para consistencia.
+//
+// Wizard de 3 pasos:
+//   1. Identidad: nombres, apellidos, tipo doc, numero doc, genero.
+//   2. Contacto: cargo, telefono, direccion.
+//   3. Cuenta: email, contrasena, token.
+//
+// El usuario solo avanza al siguiente step si los campos required
+// del step actual son validos. El form completo vive en memoria
+// entre steps; los valores no se pierden al navegar.
+//
+// El step 3 es el unico que muestra errorMessage() (porque es donde
+// se envia el POST). Los steps 1-2 no tienen boton de submit.
 // =============================================================================
+
+interface WizardStep {
+  readonly number: 1 | 2 | 3;
+  readonly label: string;
+}
+
+const WIZARD_STEPS: readonly WizardStep[] = [
+  { number: 1, label: 'Identidad' },
+  { number: 2, label: 'Contacto' },
+  { number: 3, label: 'Cuenta' },
+];
 
 @Component({
   selector: 'stl-identity-setup',
@@ -35,6 +54,9 @@ export class SetupComponent {
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly currentStep = signal<1 | 2 | 3>(1);
+
+  readonly steps = WIZARD_STEPS;
 
   readonly documentTypes = [
     { value: 'V', label: 'Venezolano (V)' },
@@ -43,6 +65,7 @@ export class SetupComponent {
   ];
 
   readonly genders = [
+    { value: '', label: 'Selecciona…' },
     { value: 'unspecified', label: 'Prefiero no decirlo' },
     { value: 'male', label: 'Masculino' },
     { value: 'female', label: 'Femenino' },
@@ -54,13 +77,28 @@ export class SetupComponent {
     last_names: ['', [Validators.required, Validators.maxLength(100)]],
     document_type: [''],
     document_number: [''],
-    gender: ['unspecified'],
+    gender: [''],
     phone: [''],
     address: [''],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
     position: [''],
     bootstrap_token: [''],
+  });
+
+  readonly step1Valid = computed(() => {
+    const c = this.form.controls;
+    return c.first_names.valid && c.last_names.valid;
+  });
+
+  readonly step2Valid = computed(() => {
+    // Step 2: todos los campos son opcionales. Cualquier valor es valido.
+    return this.form.controls.position.valid;
+  });
+
+  readonly step3Valid = computed(() => {
+    const c = this.form.controls;
+    return c.email.valid && c.password.valid;
   });
 
   constructor() {
@@ -83,6 +121,35 @@ export class SetupComponent {
       }
       return null;
     });
+  }
+
+  next(): void {
+    if (this.loading()) {
+      return;
+    }
+    const step = this.currentStep();
+    if (step === 1 && this.step1Valid()) {
+      this.currentStep.set(2);
+      return;
+    }
+    if (step === 2) {
+      this.currentStep.set(3);
+      return;
+    }
+    // Marca como touched los campos visibles del step actual para
+    // mostrar mensajes de validacion cuando el usuario intenta avanzar
+    // sin completar.
+    if (step === 1) {
+      this.form.controls.first_names.markAsTouched();
+      this.form.controls.last_names.markAsTouched();
+    }
+  }
+
+  prev(): void {
+    const step = this.currentStep();
+    if (step === 2 || step === 3) {
+      this.currentStep.set((step - 1) as 1 | 2);
+    }
   }
 
   onSubmit(): void {

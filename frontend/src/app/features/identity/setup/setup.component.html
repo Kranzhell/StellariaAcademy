@@ -16,199 +16,276 @@
       </p>
     </header>
 
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-7">
+    <!-- Stepper -->
+    <ol class="flex items-center gap-2 mb-8" aria-label="Pasos del formulario">
+      @for (step of steps; track step.number) {
+        <li class="flex items-center gap-2 flex-1 last:flex-none">
+          <span
+            class="grid place-items-center size-8 rounded-full text-sm font-semibold shrink-0"
+            [class.bg-(--color-accent)]="step.number === currentStep()"
+            [class.text-(--color-accent-contrast)]="step.number === currentStep()"
+            [class.bg-(--color-success-500)]="step.number < currentStep()"
+            [class.text-neutral-0]="step.number < currentStep()"
+            [class.bg-(--color-surface-sunken)]="step.number > currentStep()"
+            [class.text-(--color-text-muted)]="step.number > currentStep()"
+            [attr.aria-current]="step.number === currentStep() ? 'step' : null">
 
-      <!-- Sección: Identidad -->
-      <fieldset class="flex flex-col gap-4">
-        <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
-          Identidad
-        </legend>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-first-names" class="text-sm font-medium text-(--color-text)">Nombres</label>
-            <input
-              id="setup-first-names"
-              type="text"
-              formControlName="first_names"
-              maxlength="100"
-              required
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            @if (form.controls.first_names.hasError('required') && form.controls.first_names.touched) {
-              <p class="text-xs text-danger-500">Los nombres son obligatorios</p>
+            @if (step.number < currentStep()) {
+              <span class="material-symbols-outlined text-base">check</span>
+            } @else {
+              {{ step.number }}
             }
+          </span>
+
+          <span
+            class="text-sm font-medium hidden sm:inline"
+            [class.text-(--color-text)]="step.number <= currentStep()"
+            [class.text-(--color-text-muted)]="step.number > currentStep()">
+            {{ step.label }}
+          </span>
+
+          @if (!$last) {
+            <span class="flex-1 h-px bg-(--color-border) mx-1 hidden sm:block"></span>
+          }
+        </li>
+      }
+    </ol>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+
+      <!-- Step 1: Identidad -->
+      @if (currentStep() === 1) {
+        <fieldset class="flex flex-col gap-4">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
+            Identidad
+          </legend>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-first-names" class="text-sm font-medium text-(--color-text)">Nombres</label>
+              <input
+                id="setup-first-names"
+                type="text"
+                formControlName="first_names"
+                maxlength="100"
+                required
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.first_names.hasError('required') && form.controls.first_names.touched) {
+                <p class="text-xs text-danger-500">Los nombres son obligatorios</p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-last-names" class="text-sm font-medium text-(--color-text)">Apellidos</label>
+              <input
+                id="setup-last-names"
+                type="text"
+                formControlName="last_names"
+                maxlength="100"
+                required
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.last_names.hasError('required') && form.controls.last_names.touched) {
+                <p class="text-xs text-danger-500">Los apellidos son obligatorios</p>
+              }
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-document-type" class="text-sm font-medium text-(--color-text)">
+                Tipo de documento <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+              </label>
+              <select
+                id="setup-document-type"
+                formControlName="document_type"
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
+                <option value="">— Ninguno —</option>
+                @for (opt of documentTypes; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-document-number" class="text-sm font-medium text-(--color-text)">
+                Número de documento <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+              </label>
+              <input
+                id="setup-document-number"
+                type="text"
+                formControlName="document_number"
+                maxlength="30"
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.document_number.hasError('requiredWithType') && form.controls.document_number.touched) {
+                <p class="text-xs text-danger-500">Selecciona un tipo de documento primero</p>
+              }
+              @if (form.controls.document_number.hasError('requiresType') && form.controls.document_number.touched) {
+                <p class="text-xs text-danger-500">Indica el tipo de documento</p>
+              }
+            </div>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="setup-last-names" class="text-sm font-medium text-(--color-text)">Apellidos</label>
-            <input
-              id="setup-last-names"
-              type="text"
-              formControlName="last_names"
-              maxlength="100"
-              required
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            @if (form.controls.last_names.hasError('required') && form.controls.last_names.touched) {
-              <p class="text-xs text-danger-500">Los apellidos son obligatorios</p>
-            }
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-document-type" class="text-sm font-medium text-(--color-text)">Tipo de documento</label>
+            <label for="setup-gender" class="text-sm font-medium text-(--color-text)">Género</label>
             <select
-              id="setup-document-type"
-              formControlName="document_type"
+              id="setup-gender"
+              formControlName="gender"
               class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
-              <option value="">— Ninguno —</option>
-              @for (opt of documentTypes; track opt.value) {
+              @for (opt of genders; track opt.value) {
                 <option [value]="opt.value">{{ opt.label }}</option>
               }
             </select>
           </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-document-number" class="text-sm font-medium text-(--color-text)">Número de documento</label>
-            <input
-              id="setup-document-number"
-              type="text"
-              formControlName="document_number"
-              maxlength="30"
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            @if (form.controls.document_number.hasError('requiredWithType') && form.controls.document_number.touched) {
-              <p class="text-xs text-danger-500">Selecciona un tipo de documento primero</p>
-            }
-            @if (form.controls.document_number.hasError('requiresType') && form.controls.document_number.touched) {
-              <p class="text-xs text-danger-500">Indica el tipo de documento</p>
-            }
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="setup-gender" class="text-sm font-medium text-(--color-text)">Género</label>
-          <select
-            id="setup-gender"
-            formControlName="gender"
-            class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
-            @for (opt of genders; track opt.value) {
-              <option [value]="opt.value">{{ opt.label }}</option>
-            }
-          </select>
-        </div>
-      </fieldset>
-
-      <!-- Sección: Contacto -->
-      <fieldset class="flex flex-col gap-4">
-        <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
-          Contacto
-        </legend>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="setup-position" class="text-sm font-medium text-(--color-text)">Cargo</label>
-          <input
-            id="setup-position"
-            type="text"
-            formControlName="position"
-            class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-phone" class="text-sm font-medium text-(--color-text)">Teléfono</label>
-            <input
-              id="setup-phone"
-              type="tel"
-              formControlName="phone"
-              autocomplete="tel"
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-address" class="text-sm font-medium text-(--color-text)">Dirección</label>
-            <input
-              id="setup-address"
-              type="text"
-              formControlName="address"
-              autocomplete="street-address"
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-          </div>
-        </div>
-      </fieldset>
-
-      <!-- Sección: Cuenta -->
-      <fieldset class="flex flex-col gap-4">
-        <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
-          Cuenta
-        </legend>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="setup-email" class="text-sm font-medium text-(--color-text)">Correo electrónico</label>
-          <input
-            id="setup-email"
-            type="email"
-            formControlName="email"
-            autocomplete="email"
-            required
-            class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-          @if (form.controls.email.hasError('required') && form.controls.email.touched) {
-            <p class="text-xs text-danger-500">El correo es obligatorio</p>
-          }
-          @if (form.controls.email.hasError('email') && form.controls.email.touched) {
-            <p class="text-xs text-danger-500">Formato de correo inválido</p>
-          }
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="setup-password" class="text-sm font-medium text-(--color-text)">
-            Contraseña (mínimo 8 caracteres)
-          </label>
-          <stl-password-input
-            inputId="setup-password"
-            autocomplete="new-password"
-            [minlength]="8"
-            [maxlength]="128"
-            formControlName="password" />
-          @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-            <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
-          }
-          @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-            <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
-          }
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="setup-token" class="text-sm font-medium text-(--color-text)">
-            Token de configuración (opcional)
-          </label>
-          <stl-password-input
-            inputId="setup-token"
-            autocomplete="off"
-            formControlName="bootstrap_token" />
-          <p class="text-xs text-(--color-text-muted)">
-            Solo si tu servidor exige un token de configuración. Déjalo vacío si no aplica.
-          </p>
-        </div>
-      </fieldset>
-
-      @if (errorMessage(); as msg) {
-        <p class="text-sm text-danger-500" role="alert">{{ msg }}</p>
+        </fieldset>
       }
 
-      <button
-        type="submit"
-        [disabled]="loading() || form.invalid"
-        class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 min-h-11">
-        @if (loading()) {
-          <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span>Creando cuenta…</span>
+      <!-- Step 2: Contacto -->
+      @if (currentStep() === 2) {
+        <fieldset class="flex flex-col gap-4">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
+            Contacto
+          </legend>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="setup-position" class="text-sm font-medium text-(--color-text)">
+              Cargo <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+            </label>
+            <input
+              id="setup-position"
+              type="text"
+              formControlName="position"
+              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-phone" class="text-sm font-medium text-(--color-text)">
+                Teléfono <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+              </label>
+              <input
+                id="setup-phone"
+                type="tel"
+                formControlName="phone"
+                autocomplete="tel"
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-address" class="text-sm font-medium text-(--color-text)">
+                Dirección <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+              </label>
+              <input
+                id="setup-address"
+                type="text"
+                formControlName="address"
+                autocomplete="street-address"
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+            </div>
+          </div>
+        </fieldset>
+      }
+
+      <!-- Step 3: Cuenta -->
+      @if (currentStep() === 3) {
+        <fieldset class="flex flex-col gap-4">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-1">
+            Cuenta
+          </legend>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="setup-email" class="text-sm font-medium text-(--color-text)">Correo electrónico</label>
+            <input
+              id="setup-email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              required
+              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+            @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+              <p class="text-xs text-danger-500">El correo es obligatorio</p>
+            }
+            @if (form.controls.email.hasError('email') && form.controls.email.touched) {
+              <p class="text-xs text-danger-500">Formato de correo inválido</p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="setup-password" class="text-sm font-medium text-(--color-text)">
+              Contraseña (mínimo 8 caracteres)
+            </label>
+            <stl-password-input
+              inputId="setup-password"
+              autocomplete="new-password"
+              [minlength]="8"
+              [maxlength]="128"
+              formControlName="password" />
+            @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+              <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
+            }
+            @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
+              <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="setup-token" class="text-sm font-medium text-(--color-text)">
+              Token de configuración <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+            </label>
+            <stl-password-input
+              inputId="setup-token"
+              autocomplete="off"
+              formControlName="bootstrap_token" />
+            <p class="text-xs text-(--color-text-muted)">
+              Solo si tu servidor exige un token de configuración. Déjalo vacío si no aplica.
+            </p>
+          </div>
+
+          @if (errorMessage(); as msg) {
+            <p class="text-sm text-danger-500" role="alert">{{ msg }}</p>
+          }
+        </fieldset>
+      }
+
+      <!-- Footer de navegación del wizard -->
+      <div class="mt-8 pt-5 border-t border-(--color-border) flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          (click)="prev()"
+          [disabled]="currentStep() === 1"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-(--color-text) hover:bg-(--color-surface-sunken) disabled:opacity-0 disabled:pointer-events-none transition-opacity min-h-11">
+
+          <span class="material-symbols-outlined text-lg">arrow_back</span>
+          Anterior
+        </button>
+
+        @if (currentStep() !== 3) {
+          <button
+            type="button"
+            (click)="next()"
+            [disabled]="currentStep() === 1 && !step1Valid()"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium min-h-11">
+
+            Siguiente
+            <span class="material-symbols-outlined text-lg">arrow_forward</span>
+          </button>
         } @else {
-          <span>Crear cuenta de Director</span>
+          <button
+            type="submit"
+            [disabled]="loading() || form.invalid"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium min-h-11">
+
+            @if (loading()) {
+              <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span>Creando cuenta…</span>
+            } @else {
+              <span>Crear cuenta de Director</span>
+            }
+          </button>
         }
-      </button>
+      </div>
 
     </form>
 
