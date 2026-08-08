@@ -1,0 +1,49 @@
+<section class="flex flex-col gap-6">
+  <a routerLink="/directory/people" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a personas</a>
+
+  @if (person(); as p) {
+    <header class="flex flex-col gap-1">
+      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</p>
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    </header>
+
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      @if (documentLabel(); as doc) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Documento</dt>
+          <dd class="mt-1 text-(--color-text)">{{ doc }}</dd>
+        </div>
+      }
+      @if (birthDateLabel(); as bd) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de nacimiento</dt>
+          <dd class="mt-1 text-(--color-text)">{{ bd }}</dd>
+        </div>
+      }
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Género</dt>
+        <dd class="mt-1 text-(--color-text) capitalize">{{ p.gender }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email</dt>
+        <dd class="mt-1 text-(--color-text-muted)">{{ p.email ?? 'no disponible' }}</dd>
+      </div>
+      @if (p.phone) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Teléfono</dt>
+          <dd class="mt-1 text-(--color-text)">{{ p.phone }}</dd>
+        </div>
+      }
+      @if (p.address) {
+        <div class="sm:col-span-2">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Dirección</dt>
+          <dd class="mt-1 text-(--color-text)">{{ p.address }}</dd>
+        </div>
+      }
+    </dl>
+  } @else if (loading()) {
+    <p class="text-(--color-text-muted)">Cargando…</p>
+  } @else {
+    <p class="text-(--color-text-muted)">No se encontró la persona solicitada.</p>
+  }
+</section>

@@ -1,0 +1,53 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Personas</h1>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del directorio">
+    <a routerLink="/directory/people" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Personas</a>
+    <a routerLink="/directory/employees" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Empleados</a>
+    <a routerLink="/directory/students" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Estudiantes</a>
+    <a routerLink="/directory/guardians" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Representantes</a>
+  </nav>
+
+  <stl-text-input
+    inputId="people-search"
+    label="Buscar"
+    type="search"
+    placeholder="Nombre, apellido o documento"
+    helperText="Filtra sobre los resultados ya cargados. Carga más para ampliar la búsqueda."
+    (input)="onSearch(($any($event.target)).value)" />
+
+  @if (isEmpty()) {
+    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      No hay personas registradas todavía.
+    </div>
+  } @else {
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (person of filtered(); track person.id) {
+        <li>
+          <a
+            [routerLink]="['/directory/people', person.id]"
+            class="block bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+            <p class="font-medium text-(--color-text)">{{ person.first_names }} {{ person.last_names }}</p>
+            @if (person.document_type && person.document_number) {
+              <p class="text-sm text-(--color-text-muted)">{{ person.document_type }}-{{ person.document_number }}</p>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (hasMore()) {
+      <button
+        type="button"
+        data-testid="load-more"
+        (click)="loadMore()"
+        class="self-center px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        [disabled]="loading()">
+        Cargar más
+      </button>
+    }
+  }
+</section>
