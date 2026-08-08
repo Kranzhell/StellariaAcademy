@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map, startWith } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
@@ -88,17 +90,28 @@ export class SetupComponent {
     bootstrap_token: [''],
   });
 
+  private readonly formStatus = toSignal(this.form.statusChanges, { initialValue: this.form.status });
+
+  private readonly step1FormValue = toSignal(
+    this.form.valueChanges.pipe(startWith(this.form.getRawValue()), map(() => ({
+      first_names: this.form.controls.first_names.value,
+      last_names: this.form.controls.last_names.value,
+    }))),
+    { initialValue: { first_names: '', last_names: '' } }
+  );
+
   readonly step1Valid = computed(() => {
-    const c = this.form.controls;
-    return c.first_names.valid && c.last_names.valid;
+    const v = this.step1FormValue();
+    return v.first_names.trim().length > 0 && v.last_names.trim().length > 0;
   });
 
   readonly step2Valid = computed(() => {
-    // Step 2: todos los campos son opcionales. Cualquier valor es valido.
+    this.formStatus();
     return this.form.controls.position.valid;
   });
 
   readonly step3Valid = computed(() => {
+    this.formStatus();
     const c = this.form.controls;
     return c.email.valid && c.password.valid;
   });
@@ -134,7 +147,7 @@ export class SetupComponent {
       this.currentStep.set(2);
       return;
     }
-    if (step === 2) {
+    if (step === 2 && this.step2Valid()) {
       this.currentStep.set(3);
       return;
     }

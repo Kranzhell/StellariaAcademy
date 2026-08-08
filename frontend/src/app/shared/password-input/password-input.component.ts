@@ -34,6 +34,7 @@ export class PasswordInputComponent implements ControlValueAccessor {
   protected readonly revealed = signal(false);
   protected value = '';
 
+
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
 
