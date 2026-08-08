@@ -1,0 +1,42 @@
+<section class="max-w-5xl mx-auto">
+
+  <header class="mb-10">
+    <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-2">
+      {{ greeting() }}
+    </p>
+    <h1 class="font-display text-4xl md:text-5xl text-(--color-text) leading-tight">
+      Stellaria Academy
+    </h1>
+    @if (roleLabel(); as label) {
+      <p class="text-(--color-text-muted) text-sm md:text-base mt-3">
+        Has iniciado sesión como <span class="text-(--color-text) font-medium">{{ label }}</span>.
+      </p>
+    }
+  </header>
+
+  <div>
+    <h2 class="text-sm font-semibold text-(--color-text) mb-4">Accesos directos</h2>
+
+    <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      @for (shortcut of shortcuts(); track shortcut.path) {
+        <li>
+          <a
+            [routerLink]="shortcut.path"
+            class="group block h-full bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) hover:shadow-md transition-all">
+
+            <div class="grid place-items-center size-10 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent) mb-4 group-hover:bg-(--color-accent) group-hover:text-(--color-accent-contrast) transition-colors">
+              <span class="material-symbols-outlined text-xl">{{ shortcut.icon }}</span>
+            </div>
+
+            <h3 class="text-base font-semibold text-(--color-text) mb-1">
+              {{ shortcut.title }}
+            </h3>
+            <p class="text-sm text-(--color-text-muted)">
+              {{ shortcut.description }}
+            </p>
+          </a>
+        </li>
+      }
+    </ul>
+  </div>
+</section>

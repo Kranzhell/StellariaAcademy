@@ -4,8 +4,8 @@ import { authGuard } from '@core/auth/auth.guard';
 
 export default [
   {
-    path: '',
-    loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+    path: 'account',
+    loadComponent: () => import('./account/account.component').then((m) => m.AccountComponent),
     canActivate: [authGuard],
   },
   {

@@ -1,12 +1,17 @@
 import { Routes } from '@angular/router';
 
+import { wildcardRedirectGuard } from './core/auth/wildcard-redirect.guard';
+
 export const routes: Routes = [
   {
     path: '',
     loadComponent: () =>
       import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'identity' },
+      {
+        path: 'dashboard',
+        loadChildren: () => import('./features/dashboard/dashboard.routes'),
+      },
       {
         path: 'identity',
         loadChildren: () => import('./features/identity/identity.routes'),
@@ -37,5 +42,9 @@ export const routes: Routes = [
       },
     ],
   },
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    canActivate: [wildcardRedirectGuard],
+    children: [],
+  },
 ];

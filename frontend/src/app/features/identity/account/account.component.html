@@ -1,0 +1,56 @@
+<section class="max-w-2xl mx-auto">
+
+  <header class="mb-8">
+    <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-2">
+      Identidad
+    </p>
+    <h1 class="font-display text-3xl md:text-4xl text-(--color-text)">
+      Mi cuenta
+    </h1>
+    <p class="text-(--color-text-muted) text-sm md:text-base mt-2">
+      Información de tu sesión actual.
+    </p>
+  </header>
+
+  @if (user(); as u) {
+    <div class="bg-(--color-surface) border border-(--color-border) rounded-2xl shadow-sm p-6 md:p-8">
+
+      <div class="flex items-center gap-4 pb-5 mb-5 border-b border-(--color-border)">
+        <stl-avatar-pill [email]="u.email" [expiresAt]="expiresAt()" />
+      </div>
+
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Correo</dt>
+          <dd class="text-sm text-(--color-text) break-all">{{ u.email }}</dd>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Rol</dt>
+          <dd>
+            <span class="inline-block px-2.5 py-1 rounded-md text-xs font-medium bg-(--color-accent-warm-soft) text-(--color-text)">
+              {{ u.role }}
+            </span>
+          </dd>
+        </div>
+
+        @if (expiryLabel(); as label) {
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Sesión expira</dt>
+            <dd class="text-sm text-(--color-text)">{{ label }}</dd>
+          </div>
+        }
+      </dl>
+
+      <div class="mt-6 pt-5 border-t border-(--color-border) flex flex-wrap gap-3">
+        <a
+          routerLink="/dashboard"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) transition-colors text-sm font-medium min-h-11">
+          <span class="material-symbols-outlined text-lg">space_dashboard</span>
+          Ir al panel
+        </a>
+      </div>
+
+    </div>
+  }
+</section>
