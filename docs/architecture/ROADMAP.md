@@ -530,6 +530,79 @@ bases para las cinco features restantes.
 
 ---
 
+### Iteración 5 — Feature `academic-calendar` read-only MVP (cerrada ✅)
+
+Implementa la segunda feature de dominio completa en frontend, siguiendo el
+mismo patrón read-only MVP que Iteración 4. Los lapsos (academic terms) no
+tienen ruta propia de primer nivel: viven anidados dentro del detalle del
+año escolar como sub-card.
+
+**Track Pre-work backend (cerrado en commit `3b779e9`)**
+
+- 3 endpoints de `academic_calendar` extienden `Page<T>` con cursor-based
+  pagination (`school-years`, `school-years/{id}/terms`, `academic-levels`).
+- 3 nuevos `GET /{id}` endpoints para detalle de cada entidad.
+- `academic_calendar::dto.rs` añade 3 `List*Query` con `#[serde(flatten)
+  PaginationParams`.
+- `academic_calendar::repositories.rs` añade 3 `list_*_paginated` (cursor
+  `(created_at, id) < ($1::timestamptz, $2::uuid)` con
+  `Expr::cust_with_values`) y 2 `find_*_by_id`.
+- `academic_calendar::services.rs` añade `get_school_year`, `get_academic_term`
+  (valida que el term pertenece al school_year), `get_academic_level`.
+- 11 tests de integración nuevos (AC-11..16) cubriendo paginación, cursor
+  roundtrip, detalle 200/404 e invalid cursor. Suite: 21/21 verde.
+
+**Track Frontend feature `academic-calendar`**
+
+- `academic-calendar.types.ts`: 6 DTOs espejo + `Page<T>` + 3 params de
+  paginación.
+- `academic-calendar.service.ts`: `AcademicCalendarService` (`@Service()`)
+  con 6 métodos HTTP (3 listados paginados con cursor, 3 gets).
+- `academic-calendar.service.spec.ts`: 14 casos con `HttpTestingController`
+  (6 endpoints + helper de params + omit empty optionals).
+- `academic-calendar.routes.ts`: `canActivate: [authGuard]` en la raíz + 5
+  rutas hijas con `loadComponent` (home + school-years/list + school-years/detail
+  + academic-levels/list + academic-levels/detail).
+- `home` (Bento Grid): 2 superficies de descubrimiento (Años escolares /
+  Niveles académicos) con icono Material Symbols y copy honesto. Diversifica
+  la macroestructura desde Ecosystem Index (Iteración 4).
+- `school-years/list` + `school-years/detail`: listado paginado con badges
+  Actual/Archivado; detalle con **sub-card de lapsos** ordenada por
+  `term_number` y badges Abierto/Forzado.
+- `academic-levels/list` + `academic-levels/detail`: listado paginado
+  ordenado por `level_number`; detalle con etapa y escala de calificación.
+- Sub-nav de 2 chips (Años / Niveles) en los listados.
+
+**Track Hallmark**
+
+- Macroestructura **Bento Grid** (rotación desde Ecosystem Index).
+- Theme custom "Stellaria" rotado a `paper-band: tinted`, `display-style:
+  classical-serif`, `accent-hue: cool`. Accent secundario warm-amber en
+  chips activos de sub-nav y badges.
+- `/* Hallmark · macrostructure: Bento Grid · tone: warm-neutral · anchor
+  hue: 270 (brand-purple) */` en primera línea no-vacía del `.scss` del home.
+- `.hallmark/log.json` actualizado con nueva entrada newest-first.
+
+**Criterios de salida cumplidos**
+
+- `pnpm test` 25 archivos / 144 casos verde (de 18 archivos / 89 casos al
+  cierre de Iteración 4).
+- `pnpm build` limpio.
+- Backend + frontend green; `cargo clippy -D warnings` y `cargo fmt` limpios
+  (Track A).
+- `MAP.md`, `AGENTS.md`, `ROADMAP.md`, `API.md`, `TESTING.md`,
+  `.hallmark/log.json` sincronizados.
+
+**Diferido (fuera de Iteración 5)**
+
+- Create / edit / delete de años escolares, lapsos y niveles académicos
+  (queda para iteraciones futuras).
+- Auditoría WCAG completa (axe-core / Lighthouse).
+- i18n.
+- Tests E2E con Playwright.
+
+---
+
 ### Fase 5 — Hardening de seguridad y operacional
 
 **Objetivo:** cerrar pendientes abiertos en `hardening.md` y `DATABASE.md`

@@ -1074,6 +1074,20 @@ Plantilla por dominio (estado actual, un solo placeholder):
 | `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad. Carga la primera página en el constructor, soporta `Load more` con cursor, y filtra client-side por `<stl-text-input>` (search). Cada lista incluye sub-nav de 4 tabs (Personas / Empleados / Estudiantes / Representantes) con la activa marcada en warm-amber. |
 | `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura de un registro. Recibe `id` por `withComponentInputBinding`. Muestra campos + link a la persona vinculada cuando aplica. `StudentDetailComponent` añade sub-card de representantes vinculados con badges `Principal` / `Recoge` / `Sin notificaciones`. El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
 
+#### `features/academic-calendar/` — implementada (read-only MVP, Iteración 5)
+
+| Archivo / carpeta | Responsabilidad |
+|---|---|
+| `academic-calendar.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 5 rutas hijas: `''` (home), `school-years` + `school-years/:id`, `academic-levels` + `academic-levels/:id`. |
+| `academic-calendar.types.ts` | DTOs espejo de `backend/src/modules/academic_calendar/dto.rs`: `SchoolYearResponse`, `AcademicTermResponse`, `AcademicLevelResponse`, `Create*Request` y los params de paginación cursor-based. `Page<T>` declarado localmente. |
+| `academic-calendar.service.ts` | `AcademicCalendarService` (`@Service()`) con 6 métodos HTTP (3 listados paginados con cursor, 3 gets). |
+| `academic-calendar.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 6 endpoints + helper de params. |
+| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-academic-calendar-home`). Landing con macroestructura Bento Grid: 2 superficies de descubrimiento (Años escolares / Niveles académicos) cada una con icono Material Symbols, copy honesto y `routerLink` a su listado. Header con banda tintada en `--color-accent-warm-soft`. Los lapsos no tienen ruta propia porque viven anidados dentro del detalle de cada año. |
+| `school-years/list/school-years-list.component.{ts,html,scss}` | `SchoolYearsListComponent` (`stl-school-years-list`). Listado paginado con cursor. Muestra badges `Actual` / `Archivado` por año. Sub-nav de 2 chips (Años / Niveles). |
+| `school-years/detail/school-year-detail.component.{ts,html,scss}` | `SchoolYearDetailComponent` (`stl-school-year-detail`). Detalle del año escolar + sub-card de lapsos vinculada (lista ordenada por `term_number`). Badge `Actual` / `Archivado` / `Inactivo`. |
+| `academic-levels/list/academic-levels-list.component.{ts,html,scss}` | `AcademicLevelsListComponent` (`stl-academic-levels-list`). Listado paginado con cursor, ordenado por `level_number`. Muestra etapa y escala de calificación. |
+| `academic-levels/detail/academic-level-detail.component.{ts,html,scss}` | `AcademicLevelDetailComponent` (`stl-academic-level-detail`). Detalle del nivel académico con etapa y escala de calificación. |
+
 ### Environments
 
 | Archivo | `apiBaseUrl` |
