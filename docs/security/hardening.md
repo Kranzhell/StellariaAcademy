@@ -59,14 +59,17 @@ abiertas. Complementa la política pública
 
 Política objetivo mientras no exista MFA:
 
-- mínimo 15 y máximo 128 caracteres;
+- mínimo 8 y máximo 128 caracteres;
 - sin truncamiento silencioso;
 - permitir frases y caracteres imprimibles;
 - no imponer composición ni rotación periódica arbitrarias;
 - forzar cambio ante exposición o compromiso.
 
-El backend aplica un mínimo de 15 y máximo de 128. Esta política ya está
-implementada.
+El backend aplica un mínimo de 8 y máximo de 128. Esta política ya está
+implementada y alineada con NIST SP 800-63B (mínimo 8) y con el riesgo
+descrito en la matriz ("Contraseña mínima 8 sin MFA"). La defensa real
+contra fuerza bruta descansa en Argon2 y en el rate limiting del
+reverse proxy.
 
 Argon2 se configurará explícitamente como Argon2id. Como base mínima, OWASP
 recomienda 19 MiB, 2 iteraciones y paralelismo 1. Los parámetros se validarán
@@ -215,7 +218,7 @@ revelar detalles internos. El objetivo es:
 | Sin rate limiting | Alta | Abierto | Auth/proxy | Aplicar límites en reverse proxy. |
 | Sin TLS | Alta | Abierto | Despliegue | Reverse proxy obligatorio. |
 | Sin auditoría de seguridad | Alta | Abierto | Auditoría | Definir almacenamiento y eventos. |
-| Contraseña mínima 8 sin MFA | Media | Mitigado | Identidad | Mínimo 15 implementado. |
+| Contraseña mínima 8 sin MFA | Media | Parcialmente mitigado | Identidad | Mínimo 8 implementado; Argon2 y rate limiting del proxy cubren fuerza bruta. MFA pendiente. |
 | CORS ausente | Media | Mitigado | HTTP | Allowlist por entorno implementada. |
 | Token frontend sin estrategia implementada | Media | Mitigación definida | Frontend | Mantener en memoria. |
 | Sin recuperación segura | Media | Abierto | Identidad | Diseñar antes de implementar. |
@@ -236,7 +239,7 @@ revelar detalles internos. El objetivo es:
 
 - Política pública y hardening interno separados.
 - Reportes mediante GitHub Private Vulnerability Reporting.
-- Contraseña objetivo 15–128 sin MFA.
+- Contraseña objetivo 8–128 sin MFA (alineada con NIST SP 800-63B).
 - Token frontend solo en memoria.
 - JWT sin refresh/revocación, default 8 h y máximo 24 h.
 - Claims objetivo `iss`, `aud`, `nbf` y `jti`.

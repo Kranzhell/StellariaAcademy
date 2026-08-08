@@ -217,10 +217,11 @@ despliegue. Ese componente todavía no está decidido.
 ### Autenticación y autorización
 
 La autenticación actual usa JWT HS256 y Argon2. `AuthUser` será el extractor
-común de rutas protegidas. El diseño objetivo fija contraseña mínima de 15,
-access token en memoria, expiración predeterminada de 8 horas y máxima de 24,
-además de claims `iss`, `aud`, `nbf` y `jti`. No habrá refresh ni revocación en
-la primera etapa.
+común de rutas protegidas. El diseño objetivo fija contraseña mínima de 8 y
+máxima de 128 (alineada con NIST SP 800-63B), access token en memoria,
+expiración predeterminada de 8 horas y máxima de 24, además de claims
+`iss`, `aud`, `nbf` y `jti`. No habrá refresh ni revocación en la primera
+etapa.
 
 La autorización objetivo combinará roles y permisos, pero el modelo exacto
 sigue abierto. No debe inferirse autorización únicamente desde un texto
@@ -391,7 +392,7 @@ documento no fija una cobertura porcentual.
 - TLS obligatorio mediante reverse proxy y CORS mediante allowlist.
 - JWT con claims `iss`, `aud`, `nbf`, `jti`; expiración default 8 h, máximo 24 h.
 - Bootstrap con `BOOTSTRAP_TOKEN` opcional y respuesta 404 uniforme.
-- Contraseña mínima 15 caracteres.
+- Contraseña mínima 8 caracteres (alineada con NIST SP 800-63B).
 - Health checks `/healthz` y `/readyz` implementados.
 
 ## Suposiciones confirmadas
