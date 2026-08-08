@@ -299,7 +299,7 @@ negocio.
 - `cargo clippy --all-targets --all-features --locked -- -D warnings`
   limpio.
 - `cargo fmt --all -- --check` limpio.
-- `cargo test` 156/156 verde (14 suites de integración contra
+- `cargo test` 149/149 verde (14 suites de integración contra
   testcontainers, que se ejecutan en el job `backend / test` de CI).
 - El lint `unwrap_used` queda persistido en el manifiesto; CI no necesita
   pasar el flag manualmente.
