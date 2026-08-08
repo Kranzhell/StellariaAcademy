@@ -1,6 +1,6 @@
 <span
   class="group relative inline-flex items-center gap-2 px-1.5 py-1 rounded-full hover:bg-(--color-surface-sunken) transition-colors cursor-default"
-  [attr.title]="expiryLabel() !== null ? 'Sesión expira: ' + expiryLabel() : null">
+  [attr.title]="tooltipTitle() !== null ? 'Expira: ' + tooltipTitle() : null">
 
   <span
     class="grid place-items-center size-8 rounded-full text-xs font-semibold {{ tone() }}"
@@ -14,9 +14,9 @@
 
   @if (expiryLabel(); as label) {
     <span
-      class="pointer-events-none absolute right-0 top-full mt-2 px-3 py-1.5 rounded-md text-xs whitespace-nowrap bg-(--color-text) text-(--color-text-inverse) opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+      class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-2 px-3 py-1.5 rounded-md text-xs whitespace-nowrap bg-(--color-text) text-(--color-text-inverse) opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
 
-      Sesión expira: {{ label }}
+      {{ label }}
     </span>
   }
 </span>

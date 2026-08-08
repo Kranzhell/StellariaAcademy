@@ -57,7 +57,9 @@ export class AvatarPillComponent {
     return tones[hash % tones.length];
   });
 
-  protected readonly expiryLabel = computed(() => {
+  protected readonly expiryLabel = computed(() => formatRelative(this._expiresAt()));
+
+  protected readonly tooltipTitle = computed(() => {
     const d = this._expiresAt();
     if (d === null) {
       return null;
@@ -90,4 +92,50 @@ export class AvatarPillComponent {
     }
     return h;
   }
+}
+
+// =============================================================================
+// formatRelative
+// =============================================================================
+// Devuelve el tiempo restante hasta la expiracion como texto corto y
+// legible. Si la fecha ya paso, devuelve 'Expirada'. Si quedan mas
+// de 48h, cae a la fecha completa.
+// =============================================================================
+
+export function formatRelative(target: Date | null): string | null {
+  if (target === null) {
+    return null;
+  }
+  const now = Date.now();
+  const t = target.getTime();
+  const diffMs = t - now;
+
+  if (diffMs <= 0) {
+    return 'Expirada';
+  }
+
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 60) {
+    return `en ${minutes} min`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  if (hours < 24) {
+    return `en ${hours} h ${remMinutes} min`;
+  }
+
+  if (hours < 48) {
+    return `mañana ${target.getHours().toString().padStart(2, '0')}:${target
+      .getMinutes()
+      .toString()
+      .padStart(2, '0')}`;
+  }
+
+  return new Intl.DateTimeFormat('es-VE', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(target);
 }
