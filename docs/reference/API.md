@@ -252,7 +252,15 @@ Crea una persona sin perfil específico. Requiere `PersonManage`.
 
 Lista personas activas. Requiere `PersonRead`.
 
-**Respuesta `200`:** `PersonResponse[]`.
+**Query string:**
+
+| Parámetro | Tipo | Validaciones |
+|---|---|---|
+| `cursor` | string? | Cursor opaco base64-URL-safe. Devuelto en `next_cursor` de la página anterior. Cursor inválido responde `400 validation_error`. |
+| `limit` | int? | 1–100. Default `20`. Fuera de rango se acota. |
+
+**Respuesta `200`:** `Page<PersonResponse> { items: PersonResponse[], next_cursor: string | null }`.
+Personas soft-deleted no aparecen.
 
 ### `GET /api/v1/people/{id}`
 
@@ -293,10 +301,12 @@ Lista empleados activos con su persona. Requiere `EmployeeRead`.
 
 | Parámetro | Tipo | Validaciones |
 |---|---|---|
+| `cursor` | string? | Cursor opaco (mismo contrato que `/people`). |
+| `limit` | int? | 1–100. Default `20`. |
 | `employee_type` | string? | `teacher`, `administrative`, `director`, `coordinator` |
 
-**Respuesta `200`:** `EmployeeResponse[]`. Filtro inválido responde `400
-validation_error`.
+**Respuesta `200`:** `Page<EmployeeResponse> { items: EmployeeResponse[], next_cursor: string | null }`.
+Filtro inválido responde `400 validation_error`. Empleados soft-deleted no aparecen.
 
 ### `GET /api/v1/employees/{id}`
 
@@ -329,7 +339,15 @@ Debe proporcionarse `person_id` o `person`.
 
 Lista estudiantes activos con su persona. Requiere `StudentRead`.
 
-**Respuesta `200`:** `StudentResponse[]`.
+**Query string:**
+
+| Parámetro | Tipo | Validaciones |
+|---|---|---|
+| `cursor` | string? | Cursor opaco (mismo contrato que `/people`). |
+| `limit` | int? | 1–100. Default `20`. |
+
+**Respuesta `200`:** `Page<StudentResponse> { items: StudentResponse[], next_cursor: string | null }`.
+Estudiantes soft-deleted no aparecen.
 
 ### `GET /api/v1/students/{id}`
 
@@ -362,7 +380,15 @@ Debe proporcionarse `person_id` o `person`.
 
 Lista representantes activos con su persona. Requiere `GuardianRead`.
 
-**Respuesta `200`:** `GuardianResponse[]`.
+**Query string:**
+
+| Parámetro | Tipo | Validaciones |
+|---|---|---|
+| `cursor` | string? | Cursor opaco (mismo contrato que `/people`). |
+| `limit` | int? | 1–100. Default `20`. |
+
+**Respuesta `200`:** `Page<GuardianResponse> { items: GuardianResponse[], next_cursor: string | null }`.
+Representantes soft-deleted no aparecen.
 
 ### `GET /api/v1/guardians/{id}`
 
@@ -399,7 +425,14 @@ responde `409 duplicate_primary_guardian`. Una relación duplicada responde
 Lista los representantes vinculados a un estudiante. Requiere `GuardianRead`.
 Responde `404 not_found` si el estudiante no existe.
 
-**Respuesta `200`:** `StudentGuardianResponse[]`.
+**Query string:**
+
+| Parámetro | Tipo | Validaciones |
+|---|---|---|
+| `cursor` | string? | Cursor opaco (mismo contrato que `/people`). |
+| `limit` | int? | 1–100. Default `20`. |
+
+**Respuesta `200`:** `Page<StudentGuardianResponse> { items: StudentGuardianResponse[], next_cursor: string | null }`.
 
 ### `DELETE /api/v1/students/{student_id}/guardians/{guardian_id}`
 

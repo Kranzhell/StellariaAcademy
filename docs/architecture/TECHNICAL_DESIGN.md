@@ -70,7 +70,7 @@ desde `mod.rs`. El router agrega los seis bajo `/api/v1` en `main.rs`. El
 contrato completo está en [`docs/reference/API.md`](../reference/API.md); el
 resumen de permisos RBAC por módulo está en
 [`docs/architecture/MAP.md`](MAP.md). `AuthUser` y `RequirePermission`
-autentican y autorizan las 77 rutas protegidas.
+autentican y autorizan los 73 endpoints protegidos.
 
 El bootstrap crea el primer usuario en una transacción y exige
 `X-Bootstrap-Token` cuando `BOOTSTRAP_TOKEN` está configurado. El login verifica

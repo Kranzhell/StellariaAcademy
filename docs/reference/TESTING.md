@@ -290,6 +290,39 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 12. **Concurrencia (classroom):** análogo a (10) sobre `classroom_id`,
     esperando `409 schedule_classroom_overlap`.
 
+### People (`directory`, paginación cursor-based — propuesta 0004)
+
+1. `GET /api/v1/people` con menos de `DEFAULT_LIMIT` (20) personas
+   activas responde `200` con `{ items: [...], next_cursor: null }`.
+2. `GET /api/v1/people` con 21+ personas activas responde `200` con
+   `items.length === 20` y `next_cursor` no nulo.
+3. `GET /api/v1/people?cursor=<next_cursor>` devuelve la página
+   siguiente (filas cuyo `(created_at, id)` es estrictamente menor
+   que el cursor, según el orden `created_at DESC, id DESC`).
+4. `GET /api/v1/people?limit=2` con 3 personas devuelve 2 elementos y
+   `next_cursor`; la página siguiente con ese cursor devuelve la
+   tercera.
+5. `GET /api/v1/people?limit=2` con 2 personas devuelve 2 elementos y
+   `next_cursor: null`.
+6. `GET /api/v1/people?cursor=<inválido>` responde `400
+   validation_error`.
+7. Personas soft-deleted no aparecen en ningún listado.
+
+### Employees (`directory`, paginación cursor-based + filtro)
+
+8. `GET /api/v1/employees?employee_type=teacher` filtra por tipo y
+   pagina con el mismo patrón 1–7.
+9. `GET /api/v1/employees?employee_type=invalid` responde `400
+   validation_error`.
+
+### Students, guardians y link anidado (`directory`)
+
+10. `GET /api/v1/students` y `GET /api/v1/guardians` siguen el mismo
+    patrón 1–7 que `/people`.
+11. `GET /api/v1/students/{id}/guardians` (anidado) devuelve
+    `Page<StudentGuardianResponse>` con los representantes vinculados
+    al estudiante y soporta el mismo patrón 1–7.
+
 ### Evaluations (`grading`)
 
 1. `POST /api/v1/evaluations` con `course_subject_id`, `term_id`,

@@ -290,28 +290,31 @@ Archivo:
 | Método y ruta | Función | Protección | Responsabilidad |
 |---|---|---|---|
 | `POST /api/v1/people` | `create_person` | `PersonManage` | Crea una persona sin perfil específico. |
-| `GET /api/v1/people` | `list_people` | `PersonRead` | Lista personas activas. |
+| `GET /api/v1/people` | `list_people` | `PersonRead` | Lista personas activas con paginación cursor-based (`Page<PersonResponse>`). |
 | `GET /api/v1/people/{id}` | `get_person` | `PersonRead` | Devuelve una persona activa por id. |
 | `DELETE /api/v1/people/{id}` | `delete_person` | `PersonManage` | Borrado lógico de una persona. |
 | `POST /api/v1/employees` | `create_employee` | `EmployeeManage` | Crea persona + empleado. |
-| `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos, opcionalmente filtrados por `?employee_type=`. |
+| `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos con paginación cursor-based (`Page<EmployeeResponse>`), opcionalmente filtrados por `?employee_type=`. |
 | `GET /api/v1/employees/{id}` | `get_employee` | `EmployeeRead` | Devuelve un empleado activo con su persona. |
 | `DELETE /api/v1/employees/{id}` | `delete_employee` | `EmployeeManage` | Borrado lógico de un empleado. |
 | `POST /api/v1/students` | `create_student` | `StudentManage` | Crea persona + estudiante. |
-| `GET /api/v1/students` | `list_students` | `StudentRead` | Lista estudiantes activos. |
+| `GET /api/v1/students` | `list_students` | `StudentRead` | Lista estudiantes activos con paginación cursor-based (`Page<StudentResponse>`). |
 | `GET /api/v1/students/{id}` | `get_student` | `StudentRead` | Devuelve un estudiante activo con su persona. |
 | `DELETE /api/v1/students/{id}` | `delete_student` | `StudentManage` | Borrado lógico de un estudiante. |
 | `POST /api/v1/guardians` | `create_guardian` | `GuardianManage` | Crea persona + representante. |
-| `GET /api/v1/guardians` | `list_guardians` | `GuardianRead` | Lista representantes activos. |
+| `GET /api/v1/guardians` | `list_guardians` | `GuardianRead` | Lista representantes activos con paginación cursor-based (`Page<GuardianResponse>`). |
 | `GET /api/v1/guardians/{id}` | `get_guardian` | `GuardianRead` | Devuelve un representante activo con su persona. |
 | `DELETE /api/v1/guardians/{id}` | `delete_guardian` | `GuardianManage` | Borrado lógico de un representante. |
 | `POST /api/v1/students/{id}/guardians` | `link_guardian` | `GuardianManage` | Asocia un representante existente a un estudiante. |
-| `GET /api/v1/students/{id}/guardians` | `list_student_guardians` | `GuardianRead` | Lista los representantes vinculados a un estudiante. |
+| `GET /api/v1/students/{id}/guardians` | `list_student_guardians` | `GuardianRead` | Lista los representantes vinculados a un estudiante con paginación cursor-based (`Page<StudentGuardianResponse>`). |
 | `DELETE /api/v1/students/{student_id}/guardians/{guardian_id}` | `unlink_guardian` | `GuardianManage` | Elimina la relación estudiante-representante. |
 
 El filtro `?employee_type=` de `GET /api/v1/employees` acepta `teacher`,
 `administrative`, `director` y `coordinator` (definido en
-`controllers.rs:55-58`). El resto de listados no acepta filtros.
+`controllers.rs:55-58`). Los 5 listados del directorio aceptan los
+parámetros de paginación `?cursor=` y `?limit=` (1..=100, default 20)
+definidos en [`backend/src/core/pagination.rs`](../../backend/src/core/pagination.rs)
+y devuelven la forma `Page<T> { items, next_cursor }`.
 
 Archivo:
 [`backend/src/modules/directory/dto.rs`](../../backend/src/modules/directory/dto.rs)
@@ -323,6 +326,11 @@ Archivo:
 | `CreateStudentRequest` | Entrada | Datos del estudiante (código, nivel, etc.). |
 | `CreateGuardianRequest` | Entrada | Datos del representante (relación, etc.). |
 | `LinkGuardianRequest` | Entrada | Asocia un representante a un estudiante. |
+| `ListPeopleQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/people`. |
+| `ListEmployeesQuery` | Query | Embebe `PaginationParams` + `employee_type` para `GET /api/v1/employees`. |
+| `ListStudentsQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/students`. |
+| `ListGuardiansQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/guardians`. |
+| `ListStudentGuardiansQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/students/{id}/guardians`. |
 | `PersonResponse` | Salida | Persona serializada. El campo `email` se devuelve como `None` por limitaciones de SeaORM con `citext`/`#[sea_orm(ignore)]`. |
 | `EmployeeResponse` | Salida | Empleado con persona anidada. |
 | `StudentResponse` | Salida | Estudiante con persona anidada. |
