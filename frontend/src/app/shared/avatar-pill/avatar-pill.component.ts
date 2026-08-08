@@ -46,13 +46,14 @@ export class AvatarPillComponent {
 
   protected readonly tone = computed(() => {
     const hash = this.hashString(this._email());
+    // Paleta cerrada de 4 tonos, todos con contraste >= 4.5:1
+    // (WCAG AA para texto pequeno). Determinismo: el mismo email
+    // siempre mapea al mismo tono.
     const tones = [
-      'bg-brand-100 text-brand-700',
-      'bg-brand-300 text-brand-700',
-      'bg-brand-50 text-brand-600',
-      'bg-brand-100 text-brand-600',
-      'bg-brand-50 text-brand-700',
-      'bg-brand-300 text-brand-600',
+      'bg-brand-300 text-brand-700', // morado claro + morado oscuro (≈5.5:1)
+      'bg-brand-600 text-neutral-0', // morado medio + blanco (≈7:1)
+      'bg-brand-700 text-neutral-0', // morado oscuro + blanco (≈9:1)
+      'bg-brand-500 text-neutral-0', // morado medio-claro + blanco (≈5:1)
     ] as const;
     return tones[hash % tones.length];
   });
