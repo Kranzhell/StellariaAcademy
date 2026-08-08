@@ -13,9 +13,8 @@ export default [
     loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),
   },
   {
-    path: 'bootstrap',
-    loadComponent: () =>
-      import('./bootstrap/bootstrap.component').then((m) => m.BootstrapComponent),
+    path: 'setup',
+    loadComponent: () => import('./setup/setup.component').then((m) => m.SetupComponent),
   },
   { path: '**', redirectTo: 'login' },
 ] satisfies Routes;

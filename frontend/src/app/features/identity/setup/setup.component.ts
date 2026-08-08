@@ -9,12 +9,12 @@ import { IdentityService } from '../identity.service';
 import { BootstrapRequest } from '../identity.types';
 
 @Component({
-  selector: 'stl-identity-bootstrap',
+  selector: 'stl-identity-setup',
   imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './bootstrap.component.html',
-  styleUrl: './bootstrap.component.scss',
+  templateUrl: './setup.component.html',
+  styleUrl: './setup.component.scss',
 })
-export class BootstrapComponent {
+export class SetupComponent {
   private readonly fb = inject(FormBuilder);
   private readonly identity = inject(IdentityService);
   private readonly session = inject(SessionService);
