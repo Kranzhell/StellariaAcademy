@@ -46,11 +46,12 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
 - La API está versionada bajo `/api/v1` con composición modular de routers.
   73 rutas de negocio (más `GET /healthz` y `GET /readyz`) documentadas en
   [`docs/reference/API.md`](docs/reference/API.md).
-- RBAC por permiso con 21 marcadores: `AcademicCalendar*`, `Person*`,
-  `Employee*`, `Student*`, `Guardian*`, `Subject*`, `Course*`,
-  `CourseSubject*`, `TeacherAssignment*`, `Enrollment*`, `Classroom*`,
-  `Schedule*`, `Evaluation*`, `Grade*`, `TermResult*`, `User*`. Los docentes
-  tienen un `ClassroomRead` adicional.
+- RBAC por permiso con 30 marcadores (15 pares Manage/Read):
+  `AcademicCalendar*`, `Person*`, `Employee*`, `Student*`, `Guardian*`,
+  `Subject*`, `Course*`, `CourseSubject*`, `TeacherAssignment*`,
+  `Enrollment*`, `Classroom*`, `Schedule*`, `Evaluation*`, `Grade*`,
+  `User*`. Los endpoints de `term_subject_results` se protegen con
+  `GradeManage/GradeRead` (no existe un `TermResultManage/Read` propio).
 - Pruebas de integración del backend con testcontainers y PostgreSQL real
   para los seis módulos (149 tests verdes).
 - `backend/Cargo.toml` declara `[lints.clippy] unwrap_used = "deny"`; el
