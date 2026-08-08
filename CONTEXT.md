@@ -80,11 +80,14 @@ Para el inventario actualizado del código, consultar
 | Backend | Rust 2024, Axum 0.8.9, SeaORM 2.0.0-rc.41 y Tokio |
 | Autenticación | Argon2 para contraseñas y JWT HS256 |
 | Persistencia | PostgreSQL, una base de datos por institución |
-| Frontend | Angular 22 standalone (paquete npm `stellaria-web`), SCSS, pnpm y Vitest |
+| Frontend | Angular 22 standalone (paquete npm `stellaria-web`), Tailwind CSS v4 + `src/styles.css` plano, pnpm y Vitest |
 | API | REST; versionado `/api/v1` definido como diseño objetivo |
 
-Angular Material/CDK, Docker Compose y la topología de producción son objetivos
-pendientes de implementación, no componentes actuales.
+`@angular/cdk` se conserva solo para `CdkMenu` y `cdk-overlay`; `@angular/material`
+y `@angular/animations` fueron retirados en la Iteración 2 de Fase 4 al migrar
+de Angular Material + SCSS multi-archivo a Tailwind v4. Docker Compose y la
+topología de producción son objetivos pendientes de implementación, no
+componentes actuales.
 
 ## Restricciones y supuestos operativos
 

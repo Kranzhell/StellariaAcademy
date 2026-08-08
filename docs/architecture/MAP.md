@@ -22,7 +22,7 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 | Área | Estado | Descripción |
 |---|---|---|
 | Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
-| Frontend | Iteración 1 de Fase 4 | Aplicación Angular standalone. Implementada la columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), la feature `identity` (login + bootstrap + home protegido) y el shell role-aware con nav filtrada por permisos. Las otras cinco features siguen en scaffolding. |
+| Frontend | Iteración 2 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + bootstrap + home protegido) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos (`--color-surface`, `--color-accent`, etc.). Las cinco features restantes siguen en scaffolding. |
 | Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. |
 | Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 73 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
@@ -42,7 +42,7 @@ se detallan aquí.
 | [`backend/src/modules/`](../../backend/src/modules/) | Parcial | Dominios organizados por controlador, servicio, repositorio y DTO. |
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
-| [`frontend/src/`](../../frontend/src/) | Iteración 1 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` y shell role-aware. Las otras cinco features siguen en scaffolding. |
+| [`frontend/src/`](../../frontend/src/) | Iteración 2 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` (migrada a Tailwind) y shell role-aware (migrado a Tailwind + `@angular/cdk/menu`). Las cinco features restantes siguen en scaffolding. |
 | [`docs/legacy/`](../legacy/) | Histórico | Documentos previos a la reorganización documental; ver `docs/legacy/README.md`. |
 | [`docs/architecture/`](./) | En construcción | Documentación arquitectónica mantenida. |
 | [`docs/decisions/`](../decisions/) | Vigente | ADR numerados; comienza con la estructura documental aceptada. |
@@ -946,11 +946,11 @@ separada) queda pendiente para Fase 5.
 | Archivo | Responsabilidad |
 |---|---|
 | [`frontend/src/main.ts`](../../frontend/src/main.ts) | `bootstrapApplication` con `appConfig`. |
-| [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors([baseUrl, auth, error]))`, `provideAnimationsAsync()`, manejo global de errores. |
+| [`appConfig`](../../frontend/src/app/app.config.ts) | Providers: router, `provideHttpClient(withInterceptors([baseUrl, auth, error]))`, manejo global de errores. Angular Animations se retiró en Iteración 2 al migrar de Angular Material a Tailwind v4. |
 | [`routes`](../../frontend/src/app/app.routes.ts) | Lazy children: `ShellComponent` con router-outlet + 6 `loadChildren` (uno por dominio) y redirect inicial a `/identity`. |
 | [`App`](../../frontend/src/app/app.ts) | Componente standalone raíz con `<router-outlet />`. |
 | [`index.html`](../../frontend/src/index.html) | Shell HTML. Incluye `<meta name="color-scheme" content="light dark">` para que el navegador pinte el canvas en el tema correcto antes de cargar CSS. |
-| [`styles.scss`](../../frontend/src/styles.scss) | Estilos globales (entry point; importa los partials de `src/styles/`). |
+| [`styles.css`](../../frontend/src/styles.css) | Estilos globales (entry point único). `@import "tailwindcss"` + `@theme` con la paleta literal (brand/neutral/status) en `oklch` y `@layer base` con los tokens semánticos (`--color-text`, `--color-surface`, `--color-accent`, etc.) y override automático `@media (prefers-color-scheme: dark)`. |
 
 ### `core/` — infraestructura de presentación (sin reglas de dominio)
 
@@ -969,7 +969,7 @@ separada) queda pendiente para Fase 5.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Toolbar superior con `mat-toolbar` que renderiza la marca, la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`), y un menú de usuario con email, rol y logout. Material Symbols para los iconos. `<router-outlet />` en `<main>`. Estilos con los tokens semánticos de `_tokens.scss`; layout responsivo (la nav pasa a una segunda fila por debajo de `768px`). |
+| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Header sticky con Tailwind utilities que renderiza la marca, la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`) y un menú de usuario (email, rol, logout) implementado con `@angular/cdk/menu` (`CdkMenu`/`CdkMenuTrigger`/`CdkMenuItem`). Iconos con Material Symbols Outlined vía `<span class="material-symbols-outlined">`. `<router-outlet />` en `<main>`. Layout responsivo: la nav pasa a una segunda fila por debajo de `md`. |
 
 ### `features/<domain>/` — una carpeta por dominio backend
 
@@ -1003,8 +1003,8 @@ filtro `?employee_type=teacher`).
 | `identity.service.ts` | `IdentityService` (`@Service()`) con `bootstrap(req)` y `login(req)` contra `POST /auth/bootstrap` y `POST /auth/login`. |
 | `identity.types.ts` | DTOs espejo de `backend/src/modules/identity/dto.rs`: `BootstrapRequest`, `BootstrapResponse`, `LoginRequest`, `LoginResponse`. |
 | `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-identity-home`). Página de bienvenida con email y rol del usuario, link de salida al calendario y botón de logout. |
-| `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con Material (`mat-form-field`, `mat-input`, `mat-button`, `mat-card`, `mat-spinner`). Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/identity`. Si ya hay sesión, redirige al home. |
-| `bootstrap/bootstrap.component.{ts,html,scss}` | `BootstrapComponent` (`stl-identity-bootstrap`). Formulario de creación del primer Director: nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (15–128 chars). Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige al home. |
+| `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con clases Tailwind (`bg-(--color-surface)`, `focus:ring-(--color-focus-ring)`) y `<select>` nativos en vez de Material. Spinner SVG inline mientras `loading()`. Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/identity`. Si ya hay sesión, redirige al home. |
+| `bootstrap/bootstrap.component.{ts,html,scss}` | `BootstrapComponent` (`stl-identity-bootstrap`). Formulario de creación del primer Director: nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (8–128 chars tras la adopción de NIST SP 800-63B). Estilos con Tailwind; `<select>` nativo para los dropdowns. Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige al home. |
 
 #### Resto de features — scaffolding
 
@@ -1047,41 +1047,55 @@ features. Los `loadComponent`/`loadChildren` de `app.routes.ts` y de
 los `*.routes.ts` de cada feature siguen usando paths relativos
 cortos a la carpeta del feature.
 
-### Arquitectura SCSS
+### Sistema de estilos — Tailwind v4 + tokens semánticos
 
-`angular.json` declara `stylePreprocessorOptions.includePaths =
-["src/styles"]`, de modo que los componentes y partials pueden
-escribir `@use 'tokens'` o `@use 'mixins'` sin rutas largas. Angular
-Material está instalado (`@angular/material` y `@angular/cdk` 22.x) y
-su sistema de tema M3 se re-mapea a los tokens semánticos propios
-(véase `_material.scss` abajo). No hay Tailwind.
+Iteración 2 sustituyó el stack Angular Material + SCSS multi-archivo
+por Tailwind CSS v4 con un único entry point `src/styles.css`.
 
-Partials en `frontend/src/styles/`, importados en orden desde
-`styles.scss`:
-
-| Archivo | Responsabilidad |
-|---|---|
-| `_tokens.scss` | Design tokens en 3 tiers: Tier 1 paleta literal (brand/neutral/status) en `oklch`; Tier 2 semánticos (`--color-text`, `--color-surface`, `--color-accent`...) resueltos con `light-dark()` y fallback `@media (prefers-color-scheme: dark)` para navegadores sin `light-dark()`; Tier 3 UI (spacing, radius, shadow, tipografía, z-index). También expone el map SCSS `$breakpoints` para los mixins. |
-| `_layers.scss` | Declaración blockless `@layer reset, base, theme, components, utilities` que fija el orden de prioridad de las cascade layers. |
-| `_reset.scss` | Reset moderno **element-specific** (sin `*`), con selectores `:where()` para especificidad 0. Box-sizing, márgenes a 0, role="list", font/color inheritance, etc. |
-| `_typography.scss` | `font-family` del sistema, `line-height` unitless, `font-size` en `rem`, `text-wrap: balance` en headings, `clamp()` para h1/h2 responsivos, `text-wrap: pretty` en párrafos. |
-| `_base.scss` | `color-scheme: light dark`, `accent-color` y `scrollbar-color` con `light-dark()`, `::selection` tematizado, `:focus-visible` con `outline + offset` y fallback a `Highlight` en `forced-colors`. |
-| `_mixins.scss` | Mixins SCSS consumibles desde componentes: `breakpoint-up($size)` mobile-first, `focus-ring($offset)`, `touch-target($size)` (WCAG 2.5.8 AA: 24px mínimo, 44px en `pointer: coarse`), `visually-hidden`, `motion-ok`. |
-| `_material.scss` | Cablea Angular Material: invoca `mat.theme(...)` con la paleta `azure`/`blue` (placeholders neutrales) y re-mapea los design tokens M3 (`--mat-sys-primary`, `--mat-sys-surface`, etc.) a los tokens semánticos de `_tokens.scss` dentro de `@layer components`. Así los componentes de Material heredan la paleta y el modo claro/oscuro del proyecto sin duplicar fuente de verdad. |
-
-Las cascade layers se nombran igual que en el CSS guía moderno de
-referencia; los componentes pueden declarar sus reglas dentro de
-`@layer components { ... }` para vivir en el nivel correcto. No hay
-todavía un toggle manual de tema: la adaptación es automática a
-`prefers-color-scheme` vía `light-dark()`. Cuando exista el shell de
-preferencias, se añadirá un toggle de dos estados (sistema / opuesto)
-con persistencia en `localStorage` y un inline script anti-FOUC en
-`index.html`.
-
-Para evitar el peso duplicado de `_mixins.scss` en los estilos por
-componente (cada `styleUrl` se procesa de forma aislada), los
-componentes no importan mixins: usan `var(--...)` directamente y
-declaran los pocos `@media` que necesitan en línea.
+- `tailwindcss` 4.x + `@tailwindcss/postcss` + `postcss` declarados
+  como `devDependencies`. El pipeline corre vía `postcss.config.mjs`.
+- `@angular/material` y `@angular/animations` están desinstalados.
+  `@angular/cdk` se conserva solo para `CdkMenu` y `cdk-overlay`
+  base (estilos mínimos en `styles.css` para
+  `.cdk-overlay-container` / `.cdk-overlay-backdrop` /
+  `.cdk-overlay-pane`).
+- Iconos: fuente web `Material Symbols Outlined` (Google Fonts),
+  consumida vía `<span class="material-symbols-outlined">…</span>`
+  (declarada en `index.html`).
+- Tokens definidos en `src/styles.css` con dos bloques:
+  1. **`@theme { … }`** — paleta literal (Tier 1) en `oklch`
+     (brand/neutral/success/warning/danger/info), `font-sans`,
+     `font-mono`, sombras multi-capa. Cada `--color-*` se expone
+     automáticamente como utilidad Tailwind (`bg-brand-600`,
+     `text-danger-500`, …).
+  2. **`@layer base { :root { … } }`** — tokens semánticos (Tier 2)
+     que apuntan a la paleta: `--color-text`, `--color-text-muted`,
+     `--color-surface`, `--color-surface-raised`,
+     `--color-surface-sunken`, `--color-border`,
+     `--color-border-strong`, `--color-accent`,
+     `--color-accent-hover`, `--color-accent-contrast`,
+     `--color-focus-ring`. Con `@media (prefers-color-scheme: dark)`
+     se hace override en bloque. Cuando exista el shell de
+     preferencias, este bloque se sustituirá por un toggle manual de
+     dos estados con persistencia en `localStorage` y un inline
+     script anti-FOUC en `index.html`.
+- Los componentes referencian los tokens con `var(--…)` desde
+  utilities arbitrarias (`bg-(--color-surface)`,
+  `text-(--color-text)`, `border-(--color-border)`) o con utility
+  classes que Tailwind v4 genera desde `@theme` (`text-danger-500`,
+  `bg-brand-600`). Esto satisface la regla de Hallmark de "locked
+  tokens" sin improvisar valores inline.
+- `angular.json` declara `styles: ["src/styles.css"]`. No hay
+  `stylePreprocessorOptions.includePaths` (no existen partials
+  compartidos). Cada componente conserva su `styleUrl` `.scss`
+  mínimo (4 kB budget) con sólo las reglas `:host` y los
+  `@media` que necesita; las utilities Tailwind van en el template
+  HTML. El schematic `@schematics/angular:component` sigue
+  configurado con `style: "scss"` y `type: "component"`.
+- Soporte responsive mobile-first integrado en Tailwind (breakpoints
+  `sm` 640 / `md` 768 / `lg` 1024 / `xl` 1280). Las páginas se
+  verifican a 320 / 375 / 414 / 768 px; los grids colapsan a una
+  columna por debajo de `md` cuando hace falta.
 
 ### Convenciones de nomenclatura
 

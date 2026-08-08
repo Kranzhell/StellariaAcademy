@@ -356,6 +356,18 @@ consuma la API completa y cubra los seis dominios.
 - Decisión de topología de producción (Axum sirve `dist/` o servidor
   dedicado); documentar como propuesta en `docs/proposals/`.
 
+**Iteración 2 — Sustitución Angular Material → Tailwind v4** (en curso)
+
+La decisión original de Fase 4 (Angular Material + SCSS multi-archivo)
+se revisa tras Iteración 1: la SCSS multi-archivo y el wiring de
+`mat.theme()` añadían peso y fricción al onboarding de features
+nuevas. Iteración 2 cierra la sustitución por Tailwind CSS v4 con un
+único `src/styles.css` y `@theme`. `@angular/material` y
+`@angular/animations` se desinstalan; `@angular/cdk` se conserva solo
+para `CdkMenu` y `cdk-overlay`. Login, bootstrap, home y shell ya
+están migrados. Las cinco features restantes se construirán
+directamente sobre Tailwind cuando arranque su iteración.
+
 **Track Calidad**
 - Pruebas Vitest: cliente HTTP mockeado, guards, servicios de sesión, al
   menos un componente crítico por feature.

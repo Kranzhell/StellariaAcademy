@@ -50,8 +50,10 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
 
 - Lives in `frontend/` (npm package name `stellaria-web`, Angular project
   name `stellaria-web` in `angular.json`) and was generated with Angular CLI
-  22 as a standalone application using SCSS, Angular Router, pnpm, and
-  Vitest. Angular CLI 22.0.4, Angular 22.0.4, Node 24, pnpm 11.
+  22 as a standalone application using Angular Router, pnpm, and Vitest.
+  Angular CLI 22.0.4, Angular 22.0.4, Node 24, pnpm 11. Estilos basados en
+  Tailwind CSS v4 + un único `src/styles.css` (no en Angular Material ni en
+  una arquitectura SCSS multi-archivo).
 - Layout orientado a features con lazy loading, siguiendo los
   principios **LIFT** (Locate, Identify, Flat, T-DRY) de John Papa.
   `core/` contiene la infraestructura de presentación (auth
@@ -101,7 +103,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   primera feature necesite sub-rutas por rol. Ningún guard o interceptor del
   frontend es frontera de seguridad.
 - `features/identity/` está implementada: `IdentityService` consume
-  `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Material y al
+  `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Tailwind y al
   éxito llama `session.start(response)` y navega al `returnUrl`;
   `bootstrap/` es la pantalla one-shot del primer Director y al éxito
   redirige a login con `bootstrapped=1`; `home/` es la página de bienvenida
@@ -123,17 +125,21 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   Cuando se añada una dependencia nativa nueva (p. ej. un binario de
   Rust o un binding a SQLite), hay que añadir su nombre a
   `onlyBuiltDependencies` en `.npmrc` antes de `pnpm install`.
-- Angular Material y Angular CDK están instalados y cableados.
-  `styles/_material.scss` invoca `mat.theme(...)` y re-mapea los design
-  tokens M3 (`--mat-sys-primary`, `--mat-sys-surface`, etc.) a los tokens
-  semánticos de `_tokens.scss` dentro de `@layer components`, de modo que
-  los componentes de Material heredan la paleta oklch y el modo
-  claro/oscuro del proyecto. `provideAnimationsAsync()` está activo en
-  `app.config.ts`. Los componentes NO importan `mixins` (cada `styleUrl`
-  se procesa aislado, así que importar mixins duplicaría los tokens
-  completos por componente y reventaría el budget de 4 kB por estilo):
-  usan `var(--…)` directamente y declaran los pocos `@media` que
-  necesitan en línea.
+- **Tailwind CSS v4 + Angular CDK (sin Angular Material).** Iteración 2 de
+  Fase 4 sustituyó el stack Angular Material + SCSS por Tailwind v4
+  (`@tailwindcss/postcss`) + un único `src/styles.css` con `@theme` y
+  tokens semánticos. `@angular/material` y `@angular/animations` están
+  desinstalados; `@angular/cdk` se mantiene únicamente para `CdkMenu`
+  (menú de usuario en el shell) y `cdk-overlay` base. `provideAnimationsAsync()`
+  se quitó de `app.config.ts`. Los iconos se renderizan con la fuente
+  web `Material Symbols Outlined` (Google Fonts) vía `<span class="material-symbols-outlined">…</span>`,
+  no con `MatIconModule`. Los componentes usan Tailwind utilities para
+  layout, spacing y color (`bg-(--color-surface)`, `text-(--color-text)`)
+  combinadas con tokens arbitrarios `var(--…)` cuando hace falta, y
+  declaran los pocos `@media` que necesitan en su `.scss` mínimo (cada
+  `styleUrl` se procesa aislado, así que importar tokens duplicaría el
+  bloque completo por componente y reventaría el budget de 4 kB por
+  estilo).
 
 ## Environment
 
@@ -218,6 +224,81 @@ and copy [`backend/.env.example`](backend/.env.example) to `backend/.env`.
 - Do not run `git push`, `git rebase`, `git reset --hard` or any destructive
   remote mutation unless the user explicitly asks for it.
 - See the `atomic-commits` skill for the full rule, examples and checklist.
+
+## Design — Hallmark skill
+
+When a request is about **building or refreshing a UI page or component**, load
+the `hallmark` skill (`.agents/skills/hallmark/SKILL.md`) before touching code.
+Hallmark is an anti-slop design skill: it enforces structural variety, locked
+tokens, honest copy, mobile responsiveness, and typography purity, and it
+refuses the AI defaults (Specimen-by-default, italic headers, fake chrome,
+invented metrics).
+
+**Four verbs — auto-detect from the user's words:**
+
+- *(default)* "build me a landing / page / component" → run the **Design flow**
+  (pre-flight scan → ask Audience/Use case/Tone → pick macrostructure →
+  rotate theme via `.hallmark/log.json` → build → 58-gate slop test).
+- `hallmark audit <target>` → score against the anti-pattern list, return a
+  ranked punch list. **Do not edit.**
+- `hallmark redesign <target> [--mood <name>]` → replace the visual/interaction
+  layer **inside existing implementation boundaries** (routes, components,
+  copy intent). Preserve the codebase; do not delete files unless the user
+  explicitly confirms a deletion plan.
+- `hallmark study <screenshot \| URL>` → extract structural DNA from a
+  reference; produce a diagnosis report, then optionally rebuild the user's
+  content with that DNA or emit a portable `design.md`.
+
+**Component vs page scope.** Short briefs naming a single UI element
+(button, card, modal, input, tab strip, chip, badge, banner, snackbar,
+popover, slider, date picker, avatar, etc.) → run the **Component-scope
+flow**: emit the artifact plus an 8-state demo wrapper (`<Name>.preview.html`
+with `.is-hover` / `.is-focus` / `.is-active` / `disabled` / `data-state="loading"`
+/ `data-state="error"` / `data-state="success"`). Skip macrostructure, nav,
+and footer picks.
+
+**Six universal disciplines** (apply to every verb):
+
+1. **Pre-emit self-critique** — score 1–5 on Philosophy / Hierarchy / Execution
+   / Specificity / Restraint / Variety; anything < 3 triggers a revision.
+2. **Honest copy** — never invent metrics, testimonials, logos, or
+   case-study counts.
+3. **Locked tokens** — every colour and `font-family` references `var(--…)`;
+   inline OKLCH / hex / `rgb()` is banned. Lift missing values into the token
+   block as new named variables.
+4. **No fake chrome** — never hand-build browser bars, phone frames, IDE
+   windows, or code-block mock title bars.
+5. **Mobile responsiveness** — verified at 320 / 375 / 414 / 768 px; no
+   horizontal scroll; `overflow-x: clip` on `html` + `body` (never `hidden`);
+   grid tracks use `minmax(0, 1fr)`; display headers wrap with
+   `overflow-wrap: anywhere`.
+6. **Typography purity** — headings always `font-style: normal`. Italic
+   emphasis belongs only in running body copy.
+
+**Hard bans** (slop-test gates 38a, 47, 49, 50, 51, 52, 53, 54):
+
+- Italic display headers.
+- Fake browser / phone / IDE chrome.
+- Two-line clickable text on mobile (buttons, nav links, footer links,
+  breadcrumbs, CTAs).
+- Image-bearing grid tracks with bare `1fr`.
+- Section heads that don't collapse to one column on mobile.
+- The tag-left / heading-right two-column "hanging header" pattern.
+- `Specimen` as the default macrostructure (only when the brief is
+  explicitly editorial / foundry-adjacent).
+
+**Stamp + log on every emit.** First non-empty CSS line carries
+`/* Hallmark · macrostructure: <name> · tone: <tone> · anchor hue: <hue> */`.
+Append a new entry to `.hallmark/log.json` (newest first, trim to last 20)
+so the next run in this project rotates macrostructure, theme, and nav/footer.
+Custom themes also record `theme_axes` (paper-band / display-style /
+accent-hue). Studied-DNA builds record `theme: studied-DNA (source: …)`.
+
+**Project memory.** `.hallmark/log.json` at the repo root is read at Step
+2.5 of every build and at the start of every audit. Diversification extends
+to nav + footer: no two consecutive outputs may share nav archetype OR
+footer archetype — rotate through the routing tables in
+`.agents/skills/hallmark/references/component-cookbook.md`.
 
 ## High-signal quirks
 
