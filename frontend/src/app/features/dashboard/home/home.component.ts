@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { Permission, Role } from '@core/auth/permissions';
+import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 
 // =============================================================================
@@ -75,13 +75,6 @@ const SHORTCUTS: readonly Shortcut[] = [
   },
 ];
 
-const ROLE_LABELS: Record<Role, string> = {
-  [Role.Director]: 'Director',
-  [Role.Coordinator]: 'Coordinador',
-  [Role.Administrative]: 'Administrativo',
-  [Role.Teacher]: 'Docente',
-};
-
 @Component({
   selector: 'stl-dashboard-home',
   imports: [RouterLink],
@@ -101,11 +94,6 @@ export class HomeComponent {
       return 'Hola';
     }
     return `Hola, ${first.charAt(0).toUpperCase()}${first.slice(1)}`;
-  });
-
-  protected readonly roleLabel = computed(() => {
-    const role = this.user()?.role;
-    return role ? ROLE_LABELS[role] : '';
   });
 
   protected readonly shortcuts = computed(() =>
