@@ -44,7 +44,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   frontend has Vitest specs for the auth spine (`core/auth/permissions.spec.ts`,
   `core/auth/auth.guard.spec.ts`, `core/session/session.service.spec.ts`,
   `features/identity/identity.service.spec.ts`) plus the default
-  `app.spec.ts` (5 files, 23 tests).
+  `app.spec.ts` (5 archivos, 24 casos `it()` al cierre de la Iteración 1).
 
 ## Frontend
 
@@ -110,7 +110,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   siguen como scaffolding; sus `HomeComponent`s usan el selector único
   `stl-<domain>-home` para no colisionar.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
-  `pnpm test` (Vitest, 5 archivos / 23 tests al cierre de la Iteración 1).
+  `pnpm test` (Vitest, 5 archivos / 24 casos `it()` al cierre de la Iteración 1).
 - `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
   - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
     `@parcel/watcher` como únicos paquetes que pueden correr install
