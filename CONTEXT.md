@@ -52,7 +52,7 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
   `Schedule*`, `Evaluation*`, `Grade*`, `TermResult*`, `User*`. Los docentes
   tienen un `ClassroomRead` adicional.
 - Pruebas de integración del backend con testcontainers y PostgreSQL real
-  para los seis módulos (156 tests verdes).
+  para los seis módulos (149 tests verdes).
 - `backend/Cargo.toml` declara `[lints.clippy] unwrap_used = "deny"`; el
   `unwrap()` está prohibido en `src/`.
 - El backend entra en pausa temporal mientras se arranca el frontend (Fase 4
