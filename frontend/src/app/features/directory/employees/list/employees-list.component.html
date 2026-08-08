@@ -1,0 +1,80 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Empleados</h1>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del directorio">
+    <a routerLink="/directory/people" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Personas</a>
+    <a routerLink="/directory/employees" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Empleados</a>
+    <a routerLink="/directory/students" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Estudiantes</a>
+    <a routerLink="/directory/guardians" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Representantes</a>
+  </nav>
+
+  <div class="flex flex-wrap gap-2">
+    <button
+      type="button"
+      (click)="selectType(null)"
+      [class.bg-(--color-accent-warm-soft)]="employeeType() === null"
+      [class.text-(--color-accent-warm)]="employeeType() === null"
+      [class.font-medium]="employeeType() === null"
+      class="px-3 py-1.5 rounded-full text-sm border border-(--color-border) hover:border-(--color-accent) transition-colors">
+      Todos
+    </button>
+    @for (type of employeeTypes; track type.value) {
+      <button
+        type="button"
+        [attr.data-testid]="'filter-' + type.value"
+        (click)="selectType(type.value)"
+        [class.bg-(--color-accent-warm-soft)]="employeeType() === type.value"
+        [class.text-(--color-accent-warm)]="employeeType() === type.value"
+        [class.font-medium]="employeeType() === type.value"
+        class="px-3 py-1.5 rounded-full text-sm border border-(--color-border) hover:border-(--color-accent) transition-colors">
+        {{ type.label }}
+      </button>
+    }
+  </div>
+
+  <stl-text-input
+    inputId="employees-search"
+    label="Buscar"
+    type="search"
+    placeholder="Nombre, apellido o código"
+    helperText="Filtra sobre los resultados ya cargados."
+    (input)="onSearch(($any($event.target)).value)" />
+
+  @if (isEmpty()) {
+    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      No hay empleados que coincidan con el filtro.
+    </div>
+  } @else {
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (emp of filtered(); track emp.id) {
+        <li>
+          <a
+            [routerLink]="['/directory/employees', emp.id]"
+            class="block bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="font-medium text-(--color-text)">{{ emp.person.first_names }} {{ emp.person.last_names }}</p>
+              <span class="text-xs uppercase tracking-wide text-(--color-accent-warm)">{{ emp.employee_type }}</span>
+            </div>
+            @if (emp.position) {
+              <p class="text-sm text-(--color-text-muted)">{{ emp.position }}</p>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (hasMore()) {
+      <button
+        type="button"
+        data-testid="load-more"
+        (click)="loadMore()"
+        class="self-center px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        [disabled]="loading()">
+        Cargar más
+      </button>
+    }
+  }
+</section>

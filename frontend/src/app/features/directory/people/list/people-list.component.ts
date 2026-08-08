@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -24,6 +24,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 })
 export class PeopleListComponent {
   private readonly directory = inject(DirectoryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<PersonResponse[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
@@ -51,7 +52,7 @@ export class PeopleListComponent {
     this.loading.set(true);
     this.directory
       .listPeople(cursor === null ? undefined : { cursor })
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<PersonResponse>) => {
           this.items.update((current) => cursor === null ? page.items : [...current, ...page.items]);

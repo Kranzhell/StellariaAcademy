@@ -1,0 +1,55 @@
+<section class="flex flex-col gap-6">
+  <a routerLink="/directory/employees" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a empleados</a>
+
+  @if (employee(); as e) {
+    <header class="flex flex-col gap-2">
+      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</p>
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+      <span class="self-start text-xs uppercase tracking-wide text-(--color-accent-warm) bg-(--color-accent-warm-soft) px-2 py-1 rounded-full">
+        {{ employeeTypeLabel() }}
+      </span>
+    </header>
+
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      @if (e.employee_code) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
+          <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ e.employee_code }}</dd>
+        </div>
+      }
+      @if (e.position) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cargo</dt>
+          <dd class="mt-1 text-(--color-text)">{{ e.position }}</dd>
+        </div>
+      }
+      @if (e.specialty) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Especialidad</dt>
+          <dd class="mt-1 text-(--color-text)">{{ e.specialty }}</dd>
+        </div>
+      }
+      @if (hiredOnLabel(); as hired) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de ingreso</dt>
+          <dd class="mt-1 text-(--color-text)">{{ hired }}</dd>
+        </div>
+      }
+    </dl>
+
+    <section class="bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <h2 class="text-sm font-medium text-(--color-text)">Persona vinculada</h2>
+      <p class="mt-1 text-(--color-text)">{{ e.person.first_names }} {{ e.person.last_names }}</p>
+      @if (e.person.document_type && e.person.document_number) {
+        <p class="text-sm text-(--color-text-muted)">{{ e.person.document_type }}-{{ e.person.document_number }}</p>
+      }
+      <a [routerLink]="['/directory/people', e.person.id]" class="mt-3 inline-block text-sm text-(--color-accent) hover:underline">
+        Ver perfil de persona →
+      </a>
+    </section>
+  } @else if (loading()) {
+    <p class="text-(--color-text-muted)">Cargando…</p>
+  } @else {
+    <p class="text-(--color-text-muted)">No se encontró el empleado solicitado.</p>
+  }
+</section>
