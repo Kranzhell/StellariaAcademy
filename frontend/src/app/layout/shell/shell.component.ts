@@ -1,9 +1,24 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
+import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
+
+// =============================================================================
+// ShellComponent
+// =============================================================================
+// Layout principal autenticado. Header sticky con wordmark SVG (marca
+// Stellaria), nav filtrada por permisos, avatar pill del usuario con
+// tooltip de expiracion y menu desplegable (CdkMenu) con logout. La
+// pagina se monta en <router-outlet /> dentro de <main>.
+//
+// Iteracion 3 (Hallmark rediseño): el wordmark y el avatar pill vienen
+// de shared/. La nav mantiene los 7 items de dominio; en iteraciones
+// futuras se agruparan por dominio cuando crezca.
+// =============================================================================
 
 interface NavItem {
   readonly path: string;
@@ -14,16 +29,10 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   {
-    path: '/identity',
-    label: 'Identidad',
-    icon: 'badge',
+    path: '/dashboard',
+    label: 'Panel',
+    icon: 'space_dashboard',
     required: [Permission.UserRead],
-  },
-  {
-    path: '/teacher',
-    label: 'Docentes',
-    icon: 'school',
-    required: [Permission.EmployeeRead],
   },
   {
     path: '/academic-calendar',
@@ -36,6 +45,12 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Directorio',
     icon: 'groups',
     required: [Permission.PersonRead],
+  },
+  {
+    path: '/teacher',
+    label: 'Docentes',
+    icon: 'school',
+    required: [Permission.EmployeeRead],
   },
   {
     path: '/enrollment',
@@ -66,6 +81,8 @@ const NAV_ITEMS: readonly NavItem[] = [
     CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
+    WordmarkComponent,
+    AvatarPillComponent,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -74,13 +91,12 @@ export class ShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
-  protected readonly menuOpen = signal(false);
-
   protected readonly navItems = computed(() =>
     NAV_ITEMS.filter((item) => this.session.hasAnyPermission(item.required)),
   );
 
   protected readonly currentUser = this.session.user;
+  protected readonly expiresAt = this.session.expiresAt;
 
   logout(): void {
     this.session.clear();
