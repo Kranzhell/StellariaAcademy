@@ -5,12 +5,25 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
+import { PasswordInputComponent } from '@shared/password-input/password-input.component';
+import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
 import { BootstrapRequest } from '../identity.types';
 
+// =============================================================================
+// SetupComponent
+// =============================================================================
+// Configuracion inicial del sistema. Solo se permite crear una cuenta
+// cuando no existen usuarios; esa cuenta sera el primer Director.
+// Iteracion 3 (Hallmark rediseño): el form se divide en 3 secciones
+// visuales (Identidad / Contacto / Cuenta) para reducir la ansiedad
+// visual del muro de 11 inputs. El hero usa el mismo wordmark que
+// login para consistencia.
+// =============================================================================
+
 @Component({
   selector: 'stl-identity-setup',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent],
   templateUrl: './setup.component.html',
   styleUrl: './setup.component.scss',
 })
@@ -52,7 +65,7 @@ export class SetupComponent {
 
   constructor() {
     if (this.session.isLoggedIn()) {
-      void this.router.navigate(['/identity']);
+      void this.router.navigate(['/dashboard']);
     }
 
     // Backend exige document_type y document_number juntos: el validator

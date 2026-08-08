@@ -5,14 +5,23 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
+import { PasswordInputComponent } from '@shared/password-input/password-input.component';
+import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
+
+// =============================================================================
+// LoginComponent
+// =============================================================================
+// Pantalla publica de inicio de sesion. Iteracion 3 (Hallmark
+// rediseño): hero con wordmark SVG + tagline, formulario
+// compactado, link de 'olvide mi contrasena' como placeholder
+// deshabilitado (el backend no lo soporta todavia). Tras login
+// exitoso, navega al 'returnUrl' o al panel.
+// =============================================================================
 
 @Component({
   selector: 'stl-identity-login',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -59,7 +68,7 @@ export class LoginComponent {
   }
 
   private returnUrl(): string {
-    return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/identity';
+    return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
   }
 
   private translateError(err: AppError): string {
