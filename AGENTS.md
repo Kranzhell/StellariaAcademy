@@ -7,7 +7,7 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4: Iteración 1 cerró la columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y el feature `identity` (login + setup + account); Iteración 2 sustituyó Angular Material + SCSS multi-archivo por Tailwind v4 + `src/styles.css`; Iteración 3 ejecutó el rename `bootstrap → setup`, el rediseño Hallmark (theme custom "Stellaria" con Instrument Serif y warm-amber), la creación de `shared/` (`wordmark`, `avatar-pill`, `password-input`, `coming-soon`), y la landing `/dashboard`. Las seis features de dominio siguen como scaffolding (próximas iteraciones). |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4: Iteración 1 cerró la columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y el feature `identity` (login + setup + account); Iteración 2 sustituyó Angular Material + SCSS multi-archivo por Tailwind v4 + `src/styles.css`; Iteración 3 ejecutó el rename `bootstrap → setup`, el rediseño Hallmark (theme custom "Stellaria" con Instrument Serif y warm-amber), la creación de `shared/` (`wordmark`, `avatar-pill`, `password-input`, `coming-soon`), y la landing `/dashboard`. Iteración 4 implementó `directory` read-only MVP (list + detail de las 4 entidades con paginación cursor-based, sub-card de representantes vinculados) y añadió `<stl-text-input>` a `shared/`. Las cinco features restantes (`teacher`, `academic-calendar`, `enrollment`, `scheduling`, `grading`) siguen como scaffolding. |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -132,7 +132,9 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   abajo con backdrop; usado por la nav mobile del shell). Cada
   componente usa el prefijo `stl-<nombre>`.
 - Las seis features restantes (`teacher`, `academic-calendar`, `directory`,
-  `enrollment`, `scheduling`, `grading`) siguen como scaffolding; sus
+  `enrollment`, `scheduling`, `grading`) siguen como scaffolding (la
+  feature `directory` ya está implementada como read-only MVP);
+  sus
   `HomeComponent`s usan el selector único `stl-<domain>-home` y
   renderizan `<stl-coming-soon>` con copy e icono del dominio.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
@@ -396,6 +398,22 @@ sección "Sistema de estilos — Tailwind v4 + tokens semánticos" de
   target remote after the GitHub repo is renamed is
   `git@github.com:Kranzhell/stellaria-academy.git`. The remote is not changed
   automatically; do it manually when the repo on GitHub is migrated.
+
+## Sandbox: stay inside the project folder
+
+Every file path, every shell command, every `workdir`, and every tool call
+must stay inside the repository root. The only allowed exceptions are
+read-only references to files under the user's home directory that are
+required to resolve tooling (for example `~/.cargo/registry` paths in build
+output). Never write, edit, create, or delete files outside the project
+folder. Never `cd` into a sibling project or parent directory. Never copy
+artifacts or generated files to `~/`, `/tmp/`, or any absolute path that is
+not part of the repo (`/tmp/opencode` is pre-approved for ephemeral scratch
+files; treat it as a single-use buffer, not a workspace).
+
+When a task would naturally require editing files outside the repo (for
+example touching global config or installing a system package), stop and
+ask the user first instead of doing it silently.
 
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm

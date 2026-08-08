@@ -992,7 +992,8 @@ en dos o más features, sube aquí.
 | `shared/wordmark/wordmark.component.{ts,html,scss}` | `WordmarkComponent` (`stl-wordmark`). Isotipo SVG inline de constelación (5 puntos conectados) + wordmark. Tamaños `sm` (header, 28px) y `lg` (hero, 96px). Mismo lockup en ambos: "Stellaria Academy" con texto uniforme, color solo del icono en `--color-accent`. Tier A CSS art, sin assets externos. |
 | `shared/avatar-pill/avatar-pill.component.{ts,html,scss}` | `AvatarPillComponent` (`stl-avatar-pill`). Iniciales derivadas del email y fondo derivado de un hash determinista sobre una paleta cerrada de 4 tonos brand, todos con contraste WCAG AA (≥4.5:1). Tooltip al hover centrado bajo el avatar con tiempo relativo (formato `en X min`, `en X h Y min`, `mañana HH:MM`); atributo `title` HTML con la fecha absoluta completa. |
 | `shared/password-input/password-input.component.{ts,html,scss}` | `PasswordInputComponent` (`stl-password-input`). Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName`. Botón de revelado (icono ojo). |
-| `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las 6 features en scaffolding. Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
+| `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las features restantes en scaffolding (`teacher`, `academic-calendar`, `enrollment`, `scheduling`, `grading`). Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
+| `shared/text-input/text-input.component.{ts,html,scss}` | `TextInputComponent` (`stl-text-input`). Input base reutilizable. Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName` o `[formControl]`. Cubre estados visuales `default` / `focus` / `error` / `disabled` / `required`. Acepta `[invalid]` y `[touched]` como inputs explícitos (el padre tiene acceso al FormControl y evita el ciclo de inyección `ControlValueAccessor <-> NgControl`). A11y automática: `aria-describedby` cuando hay helper text, `aria-invalid` cuando `invalid && touched`. Aparece 4 veces en los listados de `directory` (búsqueda). |
 | `shared/bottom-sheet/bottom-sheet.component.{ts,html,scss}` | `BottomSheetComponent` (`stl-bottom-sheet`). Panel deslizante desde abajo con backdrop semitransparente. Recibe `[open]` y emite `(closed)`. Animaciones fadeIn/slideUp en CSS. Usado por el shell para la nav mobile. Reutilizable para futuros menús mobile (filtros, command palette). |
 
 ### `features/<domain>/` — una carpeta por dominio backend
@@ -1046,6 +1047,18 @@ Plantilla por dominio (estado actual, un solo placeholder):
 | `features/<domain>/<domain>.routes.ts` | `default export` de `Routes` con `loadComponent` al `HomeComponent`. |
 | `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Stub; un método por endpoint cuando se implemente. |
 | `features/<domain>/home/home.component.ts` | `HomeComponent` (`stl-<domain>-home`) que renderiza `<stl-coming-soon>` con copy e icono del dominio. Sin HTML/SCSS propios: el componente se declara con un template inline. |
+
+#### `features/directory/` — implementada (read-only MVP, Iteración 4)
+
+| Archivo / carpeta | Responsabilidad |
+|---|---|
+| `directory.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 9 rutas hijas: `''` (home), `people` + `people/:id`, `employees` + `employees/:id`, `students` + `students/:id`, `guardians` + `guardians/:id`. |
+| `directory.types.ts` | DTOs espejo de `backend/src/modules/directory/dto.rs`: `PersonInput`, `PersonResponse`, `Create*Request`, `*Response`, `LinkGuardianRequest`, `StudentGuardianResponse` y los params de paginación cursor-based. `Page<T>` declarado localmente (mismo shape que `core::pagination::Page` en backend). |
+| `directory.service.ts` | `DirectoryService` (`@Service()`) con 17 métodos HTTP (5 listados paginados con cursor, 4 creates, 4 soft-deletes, 4 gets, 1 link, 1 unlink, 1 nested list). El query string se construye omitiendo claves vacías o `undefined` (`buildParams` privado). |
+| `directory.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 17 endpoints + el helper de params. |
+| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-directory-home`). Landing con macroestructura Ecosystem Index: 4 superficies de descubrimiento (Personas / Empleados / Estudiantes / Representantes) cada una con icono Material Symbols, copy honesto (sin métricas inventadas) y `routerLink` a su listado. Header con banda tintada en `--color-accent-warm-soft`. |
+| `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad. Carga la primera página en el constructor, soporta `Load more` con cursor, y filtra client-side por `<stl-text-input>` (search). Cada lista incluye sub-nav de 4 tabs (Personas / Empleados / Estudiantes / Representantes) con la activa marcada en warm-amber. |
+| `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura de un registro. Recibe `id` por `withComponentInputBinding`. Muestra campos + link a la persona vinculada cuando aplica. `StudentDetailComponent` añade sub-card de representantes vinculados con badges `Principal` / `Recoge` / `Sin notificaciones`. El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
 
 ### Environments
 

@@ -424,12 +424,109 @@ purple). Iteración 3 ataca tres frentes:
 **Track Documentación**
 - Actualizar `MAP.md` con la nueva estructura de carpetas.
 - Documentar el contrato de errores en una guía rápida para el frontend.
-
 **Criterios de salida**
+
 - Login funcional y sesión persistida solo en memoria.
 - Las seis features consumen la API y muestran listados y formularios de
   creación.
 - Tests Vitest verdes y build de producción limpio.
+
+---
+
+**Iteración 4 — Feature `directory` read-only MVP** (cerrada ✅)
+
+Tras Iteración 3 el feature `directory` seguía como scaffolding. Iteración 4
+implementa la primera feature de dominio completa en frontend, en estricta
+coherencia con los módulos de backend. La estrategia fue read-only MVP
+para validar el patrón Hallmark (macroestructura Ecosystem Index), extraer
+`<stl-text-input>` a `shared/` (M16 diferido desde Iteración 3) y sentar las
+bases para las cinco features restantes.
+
+**Track Pre-work backend (paginación cursor-based, propuesta 0004)**
+
+- `docs/proposals/0004-directory-pagination.md` aceptado e implementado.
+- 5 endpoints de `directory` extienden `Page<T>` (`people`, `employees`,
+  `students`, `guardians`, `students/{id}/guardians`). Patrón idéntico al
+  de `enrollments`: `Expr::cust_with_values("(table.created_at, table.id)
+  < ($1::timestamptz, $2::uuid)", ...)`. `DEFAULT_LIMIT = 20`,
+  `MAX_LIMIT = 100`.
+- `core::pagination::Page<T>` con `build_page` (trunca a `limit + 1`,
+  emite `next_cursor` cuando hay más) y `decode_cursor` (rechaza cursors
+  malformados con `400 validation_error`).
+- `directory::dto.rs` añade 5 `List*Query` con `#[serde(flatten)]
+  PaginationParams`. `EmployeeFilter` y `ListEmployeesQuery` (con
+  `employee_type` opcional) preservan el filtro original.
+- 25 tests de integración (testcontainers) cubriendo los AC 1–10 del
+  TESTING.md. Suite completa `directory`: 14 → 25. Suite total: 149 → 167.
+
+**Track Frontend feature `directory`**
+
+- `directory.types.ts`: 11 DTOs espejo de `backend/.../dto.rs` +
+  `Page<T>` + 5 `List*Params` para los listados paginados.
+- `directory.service.ts`: 17 métodos HTTP (`@Service()`) con helper
+  privado `buildParams` que omite claves vacías o `undefined`.
+- `directory.service.spec.ts`: 22 casos con `HttpTestingController`
+  (los 17 endpoints + propagacion de query params + omisión de empty).
+- `directory.routes.ts`: `canActivate: [authGuard]` en la raíz + 9
+  rutas hijas con `loadComponent` (home + 4 entidades × list+detail).
+- `<stl-text-input>` (`shared/`): `ControlValueAccessor` con label,
+  helper text, a11y (`aria-describedby`, `aria-invalid`), estados
+  visuales default/focus/error/disabled/required. Acepta `[invalid]` y
+  `[touched]` como inputs explícitos (evita el ciclo de inyección
+  `ControlValueAccessor <-> NgControl` que rompe la composición). 7
+  specs.
+- `people/list` + `people/detail`: listado paginado con `<stl-text-input>`
+  para búsqueda client-side + botón "Cargar más" con cursor; detalle con
+  `documento`, `fecha de nacimiento`, `género`, `email` (placeholder
+  `no disponible`), `teléfono`, `dirección`. Sub-nav de 4 tabs (Personas
+  activa en warm-amber).
+- `employees/list` + `employees/detail`: igual patrón + chips de filtro
+  por `employee_type` (Docentes / Administrativos / Directores /
+  Coordinadores + Todos); detalle con sub-card de persona vinculada.
+- `students/list` + `students/detail`: listado + detalle con **sub-card
+  de representantes vinculados** (badges Principal / Recoge / Sin
+  notificaciones).
+- `guardians/list` + `guardians/detail`: listado + detalle básico.
+- `home` (Ecosystem Index): header con banda tintada en
+  `--color-accent-warm-soft` y grid 2×2 de 4 superficies de descubrimiento
+  (iconos Material Symbols, copy honesto sin métricas inventadas, links a
+  `/directory/<entity>`).
+
+**Track Hallmark**
+
+- Macroestructura **Ecosystem Index** (4 superficies de descubrimiento).
+- Theme custom "Stellaria" rotado a `paper-band: tinted` (warm-amber soft
+  en el header del home), `display-style: classical-serif` (Instrument
+  Serif en h1), `accent-hue: cool` (purple preservado). Accent secundario
+  warm-amber en chips activos y badges de sub-nav.
+- Sub-nav archetype: 4 chips horizontales con la activa marcada (difiere
+  del header sticky global y del bottom-sheet mobile del shell).
+- Footer archetype: N/A (sin footer en este feature).
+- `/* Hallmark · macrostructure: Ecosystem Index · tone: warm-neutral ·
+  anchor hue: 270 (brand-purple) */` en primera línea no-vacía del `.scss`
+  del home.
+
+**Criterios de salida cumplidos**
+
+- `pnpm test` 18 archivos / 89 casos verde (de 7 archivos / 31 casos al
+  cierre de Iteración 3).
+- `pnpm build` limpio.
+- Backend + frontend green; clippy `-D warnings` y `cargo fmt` limpios.
+- `MAP.md`, `AGENTS.md`, `ROADMAP.md`, `API.md`, `TESTING.md`,
+  `TECHNICAL_DESIGN.md`, `.hallmark/log.json` sincronizados en el mismo
+  PR (cierra el drift `73 vs 77 endpoints`).
+- 5 endpoints de `directory` retornan `Page<T>` con cursor; la búsqueda
+  es client-side sobre items cargados (sin `?search=` server-side; queda
+  como ticket independiente si el volumen crece).
+
+**Diferido (fuera de Iteración 4)**
+
+- Create / edit / delete de las 4 entidades (queda para iteraciones 5+).
+- Link / unlink de representantes con estudiantes (queda para iteración 5).
+- Auditoría WCAG completa (axe-core / Lighthouse).
+- i18n.
+- Tests E2E con Playwright.
+- `?search=` server-side (cuando el volumen lo justifique).
 
 ---
 
