@@ -1,14 +1,15 @@
-<section class="identity-home">
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Sesión iniciada</mat-card-title>
-      <mat-card-subtitle>
-        Bienvenido, {{ session.user()?.email }} —
-        rol: <strong>{{ session.user()?.role }}</strong>
-      </mat-card-subtitle>
-    </mat-card-header>
+<section class="w-full max-w-3xl mx-auto">
+  <div class="bg-(--color-surface) border border-(--color-border) rounded-xl shadow-sm p-6 md:p-8">
 
-    <mat-card-content>
+    <header class="mb-6">
+      <h1 class="text-2xl font-bold text-(--color-text) mb-2">Sesión iniciada</h1>
+      <p class="text-sm text-(--color-text-muted)">
+        Bienvenido, {{ session.user()?.email }} —
+        rol: <strong class="text-(--color-text)">{{ session.user()?.role }}</strong>
+      </p>
+    </header>
+
+    <div class="space-y-4 text-(--color-text)">
       <p>
         Esta es la página de identidad. Desde aquí se gestionan los usuarios
         del sistema (pendiente de implementar en una iteración posterior).
@@ -17,14 +18,23 @@
         Usa la navegación superior para acceder a los demás módulos. El shell
         filtra los enlaces según los permisos de tu rol.
       </p>
-    </mat-card-content>
+    </div>
 
-    <mat-card-actions>
-      <a mat-button routerLink="/academic-calendar">Ir al calendario</a>
-      <button mat-stroked-button color="warn" (click)="logout()">
-        <mat-icon>logout</mat-icon>
+    <div class="flex flex-wrap gap-3 mt-8 pt-6 border-t border-(--color-border)">
+      <a
+        routerLink="/academic-calendar"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors text-sm font-medium min-h-11">
+        <span class="material-symbols-outlined text-lg">calendar_month</span>
+        Ir al calendario
+      </a>
+      <button
+        type="button"
+        (click)="logout()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-danger-700 bg-danger-500 text-white hover:opacity-90 transition-opacity text-sm font-medium min-h-11">
+        <span class="material-symbols-outlined text-lg">logout</span>
         Cerrar sesión
       </button>
-    </mat-card-actions>
-  </mat-card>
+    </div>
+
+  </div>
 </section>

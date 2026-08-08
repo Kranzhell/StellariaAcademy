@@ -1,42 +1,51 @@
-<mat-toolbar class="shell-toolbar">
-  <span class="shell-toolbar__brand">Stellaria Academy</span>
+<header
+  class="sticky top-0 z-50 flex items-center gap-4 px-4 bg-(--color-surface-raised) border-b border-(--color-border) shadow-sm min-h-14 flex-wrap md:flex-nowrap">
 
-  <nav class="shell-toolbar__nav" aria-label="Navegación principal">
+  <span class="font-semibold text-lg text-(--color-text) shrink-0">Stellaria Academy</span>
+
+  <nav class="flex gap-1 flex-wrap order-3 w-full md:order-none md:w-auto" aria-label="Navegación principal">
     @for (item of navItems(); track item.path) {
       <a
-        class="shell-toolbar__link"
         [routerLink]="item.path"
-        routerLinkActive="shell-toolbar__link--active">
-        <mat-icon>{{ item.icon }}</mat-icon>
+        routerLinkActive="!text-(--color-accent) !bg-(--color-surface-sunken)"
+        class="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors min-h-11">
+        <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>
         <span>{{ item.label }}</span>
       </a>
     }
   </nav>
 
-  <span class="shell-toolbar__spacer"></span>
+  <span class="flex-1 hidden md:block"></span>
 
   @if (currentUser(); as user) {
     <button
-      mat-button
-      [matMenuTriggerFor]="userMenu"
-      class="shell-toolbar__user"
+      [cdkMenuTriggerFor]="userMenu"
+      class="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors shrink-0"
       aria-label="Menú de usuario">
-      <mat-icon>account_circle</mat-icon>
-      <span class="shell-toolbar__user-email">{{ user.email }}</span>
+      <span class="material-symbols-outlined text-xl">account_circle</span>
+      <span class="hidden md:inline">{{ user.email }}</span>
     </button>
-    <mat-menu #userMenu="matMenu">
-      <div class="shell-user-info" mat-menu-item disabled>
-        <div class="shell-user-info__email">{{ user.email }}</div>
-        <div class="shell-user-info__role">Rol: {{ user.role }}</div>
-      </div>
-      <button mat-menu-item (click)="logout()">
-        <mat-icon>logout</mat-icon>
-        <span>Cerrar sesión</span>
-      </button>
-    </mat-menu>
-  }
-</mat-toolbar>
 
-<main class="shell-main">
+    <ng-template #userMenu>
+      <div
+        cdkMenu
+        class="bg-(--color-surface) border border-(--color-border) rounded-lg shadow-lg p-1 min-w-48">
+        <div class="px-3 py-2 border-b border-(--color-border) mb-1">
+          <div class="text-sm font-medium text-(--color-text)">{{ user.email }}</div>
+          <div class="text-xs text-(--color-text-muted)">Rol: {{ user.role }}</div>
+        </div>
+        <button
+          cdkMenuItem
+          (cdkMenuItemTriggered)="logout()"
+          class="w-full text-left px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-lg">logout</span>
+          Cerrar sesión
+        </button>
+      </div>
+    </ng-template>
+  }
+</header>
+
+<main class="flex-1 w-full max-w-5xl mx-auto p-4 md:p-6">
   <router-outlet />
 </main>

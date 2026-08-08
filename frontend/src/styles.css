@@ -1,0 +1,138 @@
+/* =============================================================================
+ * Tailwind CSS v4 — global stylesheet entry point
+ * =============================================================================
+ * Importa Tailwind CSS v4 y define el tema personalizado con la paleta oklch
+ * original del proyecto. La configuracion es CSS-first (sin tailwind.config.js).
+ * ========================================================================== */
+
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+ * Tema personalizado — Tailwind v4 @theme
+ * ---------------------------------------------------------------------------
+ * Los colores oklch, tipografia, spacing, radii y sombras se definen aqui
+ * y estan disponibles como utilidades (e.g. bg-brand-600, text-neutral-900).
+ * ------------------------------------------------------------------------ */
+
+@theme {
+  /* --- Brand palette ---------------------------------------------------- */
+  --color-brand-50: oklch(97% 0.02 270);
+  --color-brand-100: oklch(93% 0.05 270);
+  --color-brand-300: oklch(75% 0.14 270);
+  --color-brand-500: oklch(60% 0.20 270);
+  --color-brand-600: oklch(52% 0.21 270);
+  --color-brand-700: oklch(44% 0.18 270);
+
+  /* --- Neutral palette -------------------------------------------------- */
+  --color-neutral-0: oklch(100% 0 0);
+  --color-neutral-50: oklch(98% 0 0);
+  --color-neutral-100: oklch(96% 0 0);
+  --color-neutral-200: oklch(90% 0 0);
+  --color-neutral-300: oklch(80% 0 0);
+  --color-neutral-500: oklch(55% 0 0);
+  --color-neutral-700: oklch(35% 0 0);
+  --color-neutral-900: oklch(18% 0 0);
+  --color-neutral-950: oklch(10% 0 0);
+
+  /* --- Status colors ---------------------------------------------------- */
+  --color-success-500: oklch(62% 0.16 145);
+  --color-success-700: oklch(45% 0.15 145);
+  --color-warning-500: oklch(75% 0.15 75);
+  --color-warning-700: oklch(55% 0.15 75);
+  --color-danger-500: oklch(58% 0.20 25);
+  --color-danger-700: oklch(45% 0.18 25);
+  --color-info-500: oklch(65% 0.14 240);
+  --color-info-700: oklch(48% 0.14 240);
+
+  /* --- Typography ------------------------------------------------------- */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  /* --- Shadows (multi-layer soft depth) --------------------------------- */
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.06), 0 1px 1px oklch(0% 0 0 / 0.04);
+  --shadow-md: 0 4px 6px oklch(0% 0 0 / 0.07), 0 2px 4px oklch(0% 0 0 / 0.06);
+  --shadow-lg: 0 10px 15px oklch(0% 0 0 / 0.08), 0 4px 6px oklch(0% 0 0 / 0.05);
+}
+
+/* ---------------------------------------------------------------------------
+ * Semantic tokens via CSS custom properties
+ * ---------------------------------------------------------------------------
+ * Los tokens semanticos (--color-surface, --color-accent, etc.) se exponen
+ * como custom properties y se usan con arbitrary values en Tailwind cuando
+ * no existe una utilidad directa: bg-(--color-surface), text-(--color-accent).
+ * Soporte light/dark con @media (prefers-color-scheme).
+ * ------------------------------------------------------------------------ */
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    accent-color: var(--color-brand-600);
+    scrollbar-color: oklch(70% 0 0) oklch(92% 0 0);
+
+    /* Semantic tokens — light defaults */
+    --color-text: var(--color-neutral-900);
+    --color-text-muted: var(--color-neutral-500);
+    --color-text-inverse: var(--color-neutral-0);
+    --color-surface: var(--color-neutral-0);
+    --color-surface-raised: var(--color-neutral-50);
+    --color-surface-sunken: var(--color-neutral-100);
+    --color-border: var(--color-neutral-200);
+    --color-border-strong: var(--color-neutral-300);
+    --color-accent: var(--color-brand-600);
+    --color-accent-hover: var(--color-brand-700);
+    --color-accent-contrast: var(--color-neutral-0);
+    --color-focus-ring: var(--color-brand-500);
+  }
+
+  ::selection {
+    background-color: var(--color-brand-600);
+    color: white;
+  }
+
+  /* Dark scheme overrides */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      scrollbar-color: oklch(45% 0 0) oklch(25% 0 0);
+
+      --color-text: var(--color-neutral-50);
+      --color-text-muted: var(--color-neutral-300);
+      --color-text-inverse: var(--color-neutral-950);
+      --color-surface: var(--color-neutral-950);
+      --color-surface-raised: var(--color-neutral-900);
+      --color-surface-sunken: var(--color-neutral-700);
+      --color-border: var(--color-neutral-700);
+      --color-border-strong: var(--color-neutral-500);
+      --color-accent: var(--color-brand-300);
+      --color-accent-hover: var(--color-brand-100);
+      --color-accent-contrast: var(--color-neutral-950);
+      --color-focus-ring: var(--color-brand-300);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Angular CDK overlay base styles
+ * ---------------------------------------------------------------------------
+ * Estilos minimos para que CdkOverlay (menus, dialogs) funcione
+ * correctamente con posicionamiento absoluto.
+ * ------------------------------------------------------------------------ */
+
+.cdk-overlay-container {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cdk-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+.cdk-overlay-pane {
+  position: absolute;
+  pointer-events: auto;
+  z-index: 1000;
+}

@@ -1,9 +1,6 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatToolbarModule } from '@angular/material/toolbar';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
@@ -66,10 +63,9 @@ const NAV_ITEMS: readonly NavItem[] = [
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
-    MatButtonModule,
-    MatIconModule,
-    MatMenuModule,
-    MatToolbarModule,
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -77,6 +73,8 @@ const NAV_ITEMS: readonly NavItem[] = [
 export class ShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+
+  protected readonly menuOpen = signal(false);
 
   protected readonly navItems = computed(() =>
     NAV_ITEMS.filter((item) => this.session.hasAnyPermission(item.required)),
