@@ -687,10 +687,10 @@ async fn list_students_should_return_200_with_person_data() {
         .expect("test assertion")
         .to_bytes();
     let json: Value = serde_json::from_slice(&body).expect("test assertion");
-    assert!(json.is_array());
-    assert!(!json.as_array().expect("test assertion").is_empty());
+    let items = json["items"].as_array().expect("test assertion");
+    assert!(!items.is_empty(), "expected at least one student in items");
     // El primer elemento debe tener datos de persona
-    let first = &json.as_array().expect("test assertion")[0];
+    let first = &items[0];
     assert!(first["person"]["first_names"].is_string());
 }
 

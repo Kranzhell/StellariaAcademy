@@ -220,15 +220,37 @@ pub async fn insert_student<C: ConnectionTrait>(
     Ok(model.insert(db).await?)
 }
 
-pub async fn list_students_with_person(
-    db: &DatabaseConnection,
+/// Lista estudiantes activos con su persona, paginación cursor-based.
+/// Ordena por `(students.created_at DESC, students.id DESC)`. Usa
+/// `find_also_related` (sin N+1).
+pub async fn list_students_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
 ) -> Result<Vec<(students::Model, Option<people::Model>)>, AppError> {
-    Ok(students::Entity::find()
-        .filter(students::Column::DeletedAt.is_null())
-        .order_by(people::Column::LastNames, Order::Asc)
+    use sea_orm::sea_query::IntoCondition;
+
+    let mut condition = students::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(students.created_at, students.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    let rows = students::Entity::find()
+        .filter(condition)
+        .order_by_desc(students::Column::CreatedAt)
+        .order_by_desc(students::Column::Id)
+        .limit(fetch_limit)
         .find_also_related(people::Entity)
         .all(db)
-        .await?)
+        .await?;
+
+    Ok(rows)
 }
 
 pub async fn find_student_with_person_by_id(

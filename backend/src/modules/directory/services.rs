@@ -267,12 +267,28 @@ pub async fn create_student(
     Ok(to_student_response(&stu, &person))
 }
 
-pub async fn list_students(state: &AppState) -> Result<Vec<StudentResponse>, AppError> {
-    let rows = repositories::list_students_with_person(&state.db).await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(stu, person)| person.map(|p| to_student_response(&stu, &p)))
-        .collect())
+pub async fn list_students(
+    state: &AppState,
+    query: ListStudentsQuery,
+) -> Result<Page<StudentResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows =
+        repositories::list_students_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
+    let page = build_page(rows, limit, |(stu, _)| {
+        (stu.created_at.with_timezone(&Utc), stu.id)
+    });
+    Ok(Page {
+        items: page
+            .items
+            .into_iter()
+            .filter_map(|(stu, person)| person.map(|p| to_student_response(&stu, &p)))
+            .collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn get_student(state: &AppState, id: Uuid) -> Result<StudentResponse, AppError> {

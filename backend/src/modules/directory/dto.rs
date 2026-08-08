@@ -102,6 +102,13 @@ pub struct StudentResponse {
     pub person: PersonResponse,
 }
 
+/// Query string para `GET /api/v1/students`. Embebe [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListStudentsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
 // ── Representantes ────────────────────────────────────────────────────
 
 /// Crear representante. Puede reutilizar una persona existente o crear una nueva.

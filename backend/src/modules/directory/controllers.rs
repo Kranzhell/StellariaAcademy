@@ -101,8 +101,9 @@ pub async fn create_student(
 pub async fn list_students(
     State(state): State<AppState>,
     _: RequirePermission<StudentRead>,
-) -> Result<Json<Vec<StudentResponse>>, AppError> {
-    Ok(Json(services::list_students(&state).await?))
+    Query(query): Query<ListStudentsQuery>,
+) -> Result<Json<Page<StudentResponse>>, AppError> {
+    Ok(Json(services::list_students(&state, query).await?))
 }
 
 pub async fn get_student(
