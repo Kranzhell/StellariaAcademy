@@ -396,6 +396,41 @@ pub async fn list_guardians_for_student(
         .await?)
 }
 
+/// Lista las filas `student_guardians` activas de un estudiante, con
+/// paginación cursor-based. Ordena por
+/// `(student_guardians.created_at DESC, student_guardians.id DESC)`.
+pub async fn list_student_guardians_paginated<C: ConnectionTrait>(
+    db: &C,
+    student_id: Uuid,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+) -> Result<Vec<student_guardians::Model>, AppError> {
+    use sea_orm::sea_query::IntoCondition;
+
+    let mut condition = student_guardians::Column::StudentId
+        .eq(student_id)
+        .into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(student_guardians.created_at, student_guardians.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    let rows = student_guardians::Entity::find()
+        .filter(condition)
+        .order_by_desc(student_guardians::Column::CreatedAt)
+        .order_by_desc(student_guardians::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
+}
+
 pub async fn unlink_guardian<C: ConnectionTrait>(
     db: &C,
     student_id: Uuid,

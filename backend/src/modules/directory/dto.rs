@@ -162,3 +162,11 @@ pub struct StudentGuardianResponse {
     pub can_pick_up: bool,
     pub receives_notifications: bool,
 }
+
+/// Query string para `GET /api/v1/students/{id}/guardians`. Embebe
+/// [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListStudentGuardiansQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}

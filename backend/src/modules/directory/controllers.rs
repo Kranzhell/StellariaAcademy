@@ -175,9 +175,10 @@ pub async fn list_student_guardians(
     State(state): State<AppState>,
     _: RequirePermission<GuardianRead>,
     Path(student_id): Path<Uuid>,
-) -> Result<Json<Vec<StudentGuardianResponse>>, AppError> {
+    Query(query): Query<ListStudentGuardiansQuery>,
+) -> Result<Json<Page<StudentGuardianResponse>>, AppError> {
     Ok(Json(
-        services::list_guardians_for_student(&state, student_id).await?,
+        services::list_guardians_for_student(&state, student_id, query).await?,
     ))
 }
 

@@ -164,6 +164,7 @@ async fn create_person_should_return_400_when_document_pair_incomplete() {
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
+
 // AC-4: Crear estudiante (persona + estudiante en transacción) → 201
 #[tokio::test]
 async fn create_student_should_return_201_when_valid() {
@@ -1115,6 +1116,7 @@ async fn list_people_should_return_400_when_cursor_invalid() {
     assert_eq!(extract_error_code(&body), "validation_error");
 }
 
+
 // AC-P7: Personas soft-deleted no aparecen en el listado (deleted_at IS NULL).
 #[tokio::test]
 async fn list_people_should_exclude_soft_deleted() {
@@ -1342,4 +1344,119 @@ async fn list_employees_should_return_400_when_employee_type_invalid() {
         .expect("test assertion")
         .to_bytes();
     assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-SG1: GET /api/v1/students/{id}/guardians responde Page<T> con los
+// representantes vinculados al estudiante.
+#[tokio::test]
+async fn list_student_guardians_should_return_page_when_under_limit() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let student_body = json!({
+        "person": {"first_names": "Nino", "last_names": "Paginacion"},
+        "student_code": "EST-SG-001"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(student_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let student_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let student_id = student_json["id"].as_str().expect("test assertion").to_string();
+
+    let guardian_body = json!({
+        "person": {"first_names": "Madre", "last_names": "Vinculada"},
+        "occupation": "Madre"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/guardians")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(guardian_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let guardian_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let guardian_id = guardian_json["id"].as_str().expect("test assertion").to_string();
+
+    let link_body = json!({
+        "guardian_id": guardian_id,
+        "relationship": "Madre",
+        "is_primary": true
+    });
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/students/{student_id}/guardians"))
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(link_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/students/{student_id}/guardians"))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    assert_eq!(
+        json["items"].as_array().expect("test assertion").len(),
+        1
+    );
+    assert!(json["next_cursor"].is_null());
+    assert_eq!(json["items"][0]["relationship"], "Madre");
 }

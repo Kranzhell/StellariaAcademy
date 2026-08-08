@@ -446,13 +446,34 @@ pub async fn link_guardian_to_student(
 pub async fn list_guardians_for_student(
     state: &AppState,
     student_id: Uuid,
-) -> Result<Vec<StudentGuardianResponse>, AppError> {
+    query: ListStudentGuardiansQuery,
+) -> Result<Page<StudentGuardianResponse>, AppError> {
     let student = repositories::find_student_by_id(&state.db, student_id).await?;
     if student.is_none() {
         return Err(AppError::NotFound);
     }
-    let rows = repositories::list_guardians_for_student(&state.db, student_id).await?;
-    Ok(rows.iter().map(to_student_guardian_response).collect())
+
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows = repositories::list_student_guardians_paginated(
+        &state.db,
+        student_id,
+        cursor,
+        u64::from(limit) + 1,
+    )
+    .await?;
+    let page = build_page(rows, limit, |m| (m.created_at.with_timezone(&Utc), m.id));
+    Ok(Page {
+        items: page
+            .items
+            .iter()
+            .map(to_student_guardian_response)
+            .collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn unlink_guardian_from_student(
