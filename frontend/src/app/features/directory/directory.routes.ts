@@ -1,8 +1,63 @@
 import { Routes } from '@angular/router';
 
+import { authGuard } from '@core/auth/auth.guard';
+
 export default [
   {
     path: '',
-    loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+      },
+      {
+        path: 'people',
+        loadComponent: () =>
+          import('./people/list/people-list.component').then((m) => m.PeopleListComponent),
+      },
+      {
+        path: 'people/:id',
+        loadComponent: () =>
+          import('./people/detail/person-detail.component').then((m) => m.PersonDetailComponent),
+      },
+      {
+        path: 'employees',
+        loadComponent: () =>
+          import('./employees/list/employees-list.component').then((m) => m.EmployeesListComponent),
+      },
+      {
+        path: 'employees/:id',
+        loadComponent: () =>
+          import('./employees/detail/employee-detail.component').then(
+            (m) => m.EmployeeDetailComponent,
+          ),
+      },
+      {
+        path: 'students',
+        loadComponent: () =>
+          import('./students/list/students-list.component').then((m) => m.StudentsListComponent),
+      },
+      {
+        path: 'students/:id',
+        loadComponent: () =>
+          import('./students/detail/student-detail.component').then(
+            (m) => m.StudentDetailComponent,
+          ),
+      },
+      {
+        path: 'guardians',
+        loadComponent: () =>
+          import('./guardians/list/guardians-list.component').then((m) => m.GuardiansListComponent),
+      },
+      {
+        path: 'guardians/:id',
+        loadComponent: () =>
+          import('./guardians/detail/guardian-detail.component').then(
+            (m) => m.GuardianDetailComponent,
+          ),
+      },
+    ],
   },
 ] satisfies Routes;
