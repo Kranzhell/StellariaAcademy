@@ -1,0 +1,64 @@
+<section class="flex flex-col gap-6">
+  <a routerLink="/directory/students" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a estudiantes</a>
+
+  @if (student(); as s) {
+    <header class="flex flex-col gap-1">
+      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    </header>
+
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      @if (s.student_code) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
+          <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ s.student_code }}</dd>
+        </div>
+      }
+      @if (admissionLabel(); as adm) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de ingreso</dt>
+          <dd class="mt-1 text-(--color-text)">{{ adm }}</dd>
+        </div>
+      }
+    </dl>
+
+    <section class="flex flex-col gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <h2 class="text-sm font-medium text-(--color-text)">Representantes vinculados</h2>
+      @if (links().length === 0) {
+        <p class="text-sm text-(--color-text-muted)">Este estudiante no tiene representantes vinculados todavía.</p>
+      } @else {
+        <ul class="flex flex-col gap-2">
+          @for (link of links(); track link.id) {
+            <li class="bg-(--color-surface) border border-(--color-border) rounded-lg p-3 flex items-baseline justify-between gap-3">
+              <div>
+                <p class="font-medium text-(--color-text)">{{ link.relationship }}</p>
+                <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--color-accent) hover:underline">
+                  Ver representante →
+                </a>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                @if (link.is_primary) {
+                  <span class="text-xs uppercase tracking-wide text-(--color-accent-warm) bg-(--color-accent-warm-soft) px-2 py-0.5 rounded-full">Principal</span>
+                }
+                @if (link.can_pick_up) {
+                  <span class="text-xs uppercase tracking-wide text-(--color-text-muted) bg-(--color-surface-sunken) px-2 py-0.5 rounded-full">Recoge</span>
+                }
+                @if (!link.receives_notifications) {
+                  <span class="text-xs uppercase tracking-wide text-(--color-text-muted) bg-(--color-surface-sunken) px-2 py-0.5 rounded-full">Sin notificaciones</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <a [routerLink]="['/directory/people', s.person.id]" class="text-sm text-(--color-accent) hover:underline self-start">
+      Ver perfil de persona →
+    </a>
+  } @else if (loading()) {
+    <p class="text-(--color-text-muted)">Cargando…</p>
+  } @else {
+    <p class="text-(--color-text-muted)">No se encontró el estudiante solicitado.</p>
+  }
+</section>
