@@ -334,6 +334,35 @@ to nav + footer: no two consecutive outputs may share nav archetype OR
 footer archetype — rotate through the routing tables in
 `.agents/skills/hallmark/references/component-cookbook.md`.
 
+## Tailwind CSS — skills locales
+
+El frontend usa Tailwind CSS v4 desde la Iteración 2 de Fase 4. Hay
+dos skills locales que cubren la base de conocimiento de v4 + patrones
+de design system; cargalas cuando vayas a tocar estilos, utilities,
+`@theme`, tokens, responsive, accesibilidad o variantes.
+
+- **`tailwind-4-docs`** (lombiq/tailwind-agent-skills). Snapshot local
+  de la documentación oficial de Tailwind v4 con índice por tema y
+  script de sincronización (`scripts/sync_tailwind_docs.py`). Úsalo
+  para responder preguntas sobre utilities, `@theme`, `@import`,
+  `@layer`, `@custom-variant`, migración v3→v4 o breaking changes.
+  Carga primero el topic desde `references/docs-index.tsx` y solo
+  el archivo relevante de `references/docs/`. Para tasks de
+  implementación además carga `references/engineering-playbook.md`.
+- **`tailwind-design-system`** (wshobson/agents). Patrones de design
+  system sobre Tailwind v4: tokens semánticos en `@theme`,
+  component variants, responsive, accesibilidad y migración desde v3.
+  Útil cuando se crea o estandariza una familia de componentes (p. ej.
+  los futuros `<stl-text-input>`, `<stl-select>`, `<stl-card>` que
+  se extraerán de los patterns repetidos en login/setup).
+
+**Cuándo NO cargarlas:** si la tarea es puramente de backend, docs,
+infraestructura o testing, saltarlas. Tampoco para una sola utility
+obvia (`bg-(--color-surface)`, `text-danger-500`) — la regla de
+Tailwind v4 + tokens del theme `Stellaria` ya está documentada en la
+sección "Sistema de estilos — Tailwind v4 + tokens semánticos" de
+[`docs/architecture/MAP.md`](docs/architecture/MAP.md).
+
 ## High-signal quirks
 
 - **Avoid N+1 queries.** Repositories must not execute one database query per
