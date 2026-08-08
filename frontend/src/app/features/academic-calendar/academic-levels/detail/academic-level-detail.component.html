@@ -1,0 +1,28 @@
+<section class="flex flex-col gap-6">
+  <a routerLink="/academic-calendar/academic-levels" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">
+    ← Niveles académicos
+  </a>
+
+  @if (level(); as l) {
+    <header class="flex flex-col gap-1">
+      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Nivel académico</p>
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ l.name }}</h1>
+      <p class="text-(--color-text-muted)">Nivel {{ l.level_number }}</p>
+    </header>
+
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Etapa</dt>
+        <dd class="mt-1 text-(--color-text) capitalize">{{ l.stage }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Escala de calificación</dt>
+        <dd class="mt-1 text-(--color-text)">{{ l.default_grading_scale }}</dd>
+      </div>
+    </dl>
+  } @else if (loading()) {
+    <p class="text-(--color-text-muted)">Cargando…</p>
+  } @else {
+    <p class="text-(--color-text-muted)">No se encontró el nivel académico solicitado.</p>
+  }
+</section>

@@ -1,0 +1,72 @@
+<section class="flex flex-col gap-6">
+  <a routerLink="/academic-calendar/school-years" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">
+    ← Años escolares
+  </a>
+
+  @if (schoolYear(); as y) {
+    <header class="flex flex-col gap-1">
+      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</p>
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ y.name }}</h1>
+      <p class="text-(--color-text-muted)">{{ y.code }}</p>
+    </header>
+
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Periodo</dt>
+        <dd class="mt-1 text-(--color-text)">{{ dateRange() }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estado</dt>
+        <dd class="mt-1 text-(--color-text) flex gap-2">
+          @if (y.is_current) {
+            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Actual</span>
+          }
+          @if (y.is_archived) {
+            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Archivado</span>
+          }
+          @if (!y.is_current && !y.is_archived) {
+            <span class="text-(--color-text-muted)">Inactivo</span>
+          }
+        </dd>
+      </div>
+    </dl>
+
+    @if (termsSorted().length > 0) {
+      <div class="flex flex-col gap-3">
+        <h2 class="text-lg font-medium text-(--color-text)">Lapsos</h2>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          @for (term of termsSorted(); track term.id) {
+            <li class="bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-medium text-(--color-text)">
+                    {{ term.name ?? ('Lapso ' + term.term_number) }}
+                  </p>
+                  <p class="text-sm text-(--color-text-muted)">
+                    {{ formatTermRange(term.start_date, term.end_date) }}
+                  </p>
+                </div>
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                  @if (term.is_open) {
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Abierto</span>
+                  }
+                  @if (term.force_open) {
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Forzado</span>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <div class="border border-dashed border-(--color-border) rounded-xl p-6 text-center text-(--color-text-muted)">
+        No hay lapsos registrados para este año escolar.
+      </div>
+    }
+  } @else if (loading()) {
+    <p class="text-(--color-text-muted)">Cargando…</p>
+  } @else {
+    <p class="text-(--color-text-muted)">No se encontró el año escolar solicitado.</p>
+  }
+</section>

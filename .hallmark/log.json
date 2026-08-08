@@ -1,6 +1,52 @@
 [
   {
     "date": "2026-08-08",
+    "scope": "Iteración 5 - Feature academic-calendar read-only MVP",
+    "macrostructure": "Bento Grid",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent-secondary": "warm-amber",
+    "audit_findings": {
+      "critical": 0,
+      "important": 0,
+      "polish": 0
+    },
+    "fixes_applied": [],
+    "features_added": [
+      "academic-calendar feature read-only: 6 endpoints HTTP (listSchoolYears, getSchoolYear, listTerms, getTerm, listAcademicLevels, getAcademicLevel)",
+      "academic-calendar/home: 2 superficies de descubrimiento (Bento Grid) — años escolares, niveles académicos",
+      "academic-calendar/school-years/list + detail con sub-card de lapsos vinculados",
+      "academic-calendar/academic-levels/list + detail",
+      "academic-calendar/routes.ts: lazy loading con authGuard"
+    ],
+    "tests": {
+      "files_before": 18,
+      "files_after": 25,
+      "cases_before": 89,
+      "cases_after": 144,
+      "new_specs": [
+        "academic-calendar/academic-calendar.service.spec.ts (14 casos para 6 endpoints)",
+        "academic-calendar/home/home.component.spec.ts (3 casos)",
+        "academic-calendar/school-years/list/school-years-list.component.spec.ts (6 casos)",
+        "academic-calendar/school-years/detail/school-year-detail.component.spec.ts (3 casos)",
+        "academic-calendar/academic-levels/list/academic-levels-list.component.spec.ts (5 casos)",
+        "academic-calendar/academic-levels/detail/academic-level-detail.component.spec.ts (1 caso)"
+      ]
+    },
+    "build": "limpio",
+    "out_of_scope": [
+      "create/edit/delete de años escolares, lapsos y niveles académicos (queda para iteraciones futuras)",
+      "audit WCAG completa (axe-core / Lighthouse)",
+      "i18n",
+      "tests E2E con Playwright"
+    ]
+  },
+  {
+    "date": "2026-08-08",
     "scope": "Iteracion 4 - Directory feature read-only MVP",
     "macrostructure": "Ecosystem Index",
     "theme": "Stellaria (custom)",

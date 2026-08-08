@@ -1,0 +1,54 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <a routerLink="/academic-calendar" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">
+      ← Calendario académico
+    </a>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Niveles académicos</h1>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del calendario">
+    <a routerLink="/academic-calendar/school-years"
+       class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+      Años
+    </a>
+    <span class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Niveles</span>
+  </nav>
+
+  @if (isEmpty()) {
+    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      No hay niveles académicos registrados todavía.
+    </div>
+  } @else {
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (level of sorted(); track level.id) {
+        <li>
+          <a
+            [routerLink]="['/academic-calendar/academic-levels', level.id]"
+            class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="font-medium text-(--color-text)">{{ level.name }}</h2>
+                <p class="text-sm text-(--color-text-muted)">Nivel {{ level.level_number }}</p>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted) capitalize">
+                {{ level.stage }}
+              </span>
+            </div>
+            <p class="text-xs text-(--color-text-muted)">Escala: {{ level.default_grading_scale }}</p>
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (hasMore()) {
+      <button
+        type="button"
+        data-testid="load-more"
+        (click)="loadMore()"
+        class="self-center px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        [disabled]="loading()">
+        Cargar más
+      </button>
+    }
+  }
+</section>
