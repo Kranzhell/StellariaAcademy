@@ -2,6 +2,8 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::core::pagination::PaginationParams;
+
 // ── Personas ──────────────────────────────────────────────────────────
 
 /// Datos de persona para crear o actualizar. `email` es `citext` en PostgreSQL
@@ -31,6 +33,15 @@ pub struct PersonResponse {
     pub address: Option<String>,
     pub phone: Option<String>,
     pub email: Option<String>,
+}
+
+/// Query string para `GET /api/v1/people`. Embebe [`PaginationParams`]
+/// (`cursor`, `limit`) y queda lista para filtros adicionales en
+/// iteraciones futuras.
+#[derive(Debug, Default, Deserialize)]
+pub struct ListPeopleQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
 }
 
 // ── Empleados ─────────────────────────────────────────────────────────

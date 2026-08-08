@@ -11,6 +11,7 @@ use crate::core::authz::{
     RequirePermission, StudentManage, StudentRead,
 };
 use crate::core::errors::AppError;
+use crate::core::pagination::Page;
 use crate::core::state::AppState;
 use crate::modules::directory::dto::*;
 use crate::modules::directory::services;
@@ -29,8 +30,9 @@ pub async fn create_person(
 pub async fn list_people(
     State(state): State<AppState>,
     _: RequirePermission<PersonRead>,
-) -> Result<Json<Vec<PersonResponse>>, AppError> {
-    Ok(Json(services::list_people(&state).await?))
+    Query(query): Query<ListPeopleQuery>,
+) -> Result<Json<Page<PersonResponse>>, AppError> {
+    Ok(Json(services::list_people(&state, query).await?))
 }
 
 pub async fn get_person(

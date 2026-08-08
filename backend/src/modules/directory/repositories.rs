@@ -1,7 +1,8 @@
+use chrono::{DateTime, Utc};
 use sea_orm::sea_query::{Alias, Expr, IntoTableRef, Query, TableRef, Value};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, Order,
-    PaginatorTrait, QueryFilter, QueryOrder,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
 };
 use uuid::Uuid;
 
@@ -61,6 +62,39 @@ pub async fn list_people(db: &DatabaseConnection) -> Result<Vec<people::Model>, 
         .order_by(people::Column::FirstNames, Order::Asc)
         .all(db)
         .await?)
+}
+
+/// Lista personas activas con paginación cursor-based. El caller debe
+/// solicitar `fetch_limit` elementos (típicamente `effective_limit() + 1`)
+/// para que [`crate::core::pagination::build_page`] detecte si hay página
+/// siguiente. Ordena por `(created_at DESC, id DESC)`.
+pub async fn list_people_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
+) -> Result<Vec<people::Model>, AppError> {
+    use sea_orm::sea_query::IntoCondition;
+
+    let mut condition = people::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(people.created_at, people.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    let rows = people::Entity::find()
+        .filter(condition)
+        .order_by_desc(people::Column::CreatedAt)
+        .order_by_desc(people::Column::Id)
+        .limit(fetch_limit)
+        .all(db)
+        .await?;
+
+    Ok(rows)
 }
 
 pub async fn soft_delete_person<C: ConnectionTrait>(

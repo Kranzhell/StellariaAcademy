@@ -765,3 +765,429 @@ async fn delete_person_should_soft_delete_and_then_404() {
         .expect("test assertion");
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
+
+// ── Paginación cursor-based (propuesta 0004) ─────────────────────────
+
+// AC-P1: GET /api/v1/people con menos de DEFAULT_LIMIT (20) personas responde
+// { items: [...], next_cursor: null } con todas las personas activas.
+#[tokio::test]
+async fn list_people_should_return_page_when_under_limit() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    for i in 0..3 {
+        let body = json!({
+            "first_names": format!("Persona{i}"),
+            "last_names": "Apellido"
+        });
+        let _ = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/people")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+    }
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    let items = json["items"].as_array().expect("test assertion");
+    let last_names: Vec<&str> = items
+        .iter()
+        .filter_map(|p| p["last_names"].as_str())
+        .collect();
+    for i in 0..3 {
+        let expected_last = "Apellido";
+        let expected_first = format!("Persona{i}");
+        assert!(
+            items.iter().any(|p| p["last_names"] == expected_last
+                && p["first_names"] == expected_first),
+            "expected {expected_first} {expected_last} in items, got last_names={last_names:?}",
+        );
+    }
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-P2: GET /api/v1/people con 21+ personas responde items.length === 20
+// y next_cursor no nulo (cursor codifica (created_at, id) de la última fila).
+#[tokio::test]
+async fn list_people_should_return_next_cursor_when_over_limit() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    for i in 0..20 {
+        let body = json!({
+            "first_names": format!("Persona{i}"),
+            "last_names": "ApellidoP2"
+        });
+        let _ = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/people")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+    }
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    let items = json["items"].as_array().expect("test assertion");
+    let last_names: Vec<&str> = items
+        .iter()
+        .filter_map(|p| p["last_names"].as_str())
+        .collect();
+    let p2_count = last_names.iter().filter(|n| **n == "ApellidoP2").count();
+    assert_eq!(p2_count, 20, "expected 20 ApellidoP2 items, got last_names={last_names:?}");
+    assert!(!json["next_cursor"].is_null());
+    assert!(json["next_cursor"].is_string());
+}
+
+// AC-P3: GET /api/v1/people?cursor=<next_cursor> devuelve la página
+// siguiente (filas cuyo (created_at, id) es estrictamente menor que el
+// cursor, según orden created_at DESC, id DESC).
+#[tokio::test]
+async fn list_people_should_return_next_page_when_cursor_provided() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    for i in 0..20 {
+        let body = json!({
+            "first_names": format!("Persona{i}"),
+            "last_names": "ApellidoP3"
+        });
+        let _ = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/people")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+    }
+
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people")
+                .header(hk, hv.clone())
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let first_page: Value = serde_json::from_slice(&body).expect("test assertion");
+    let next_cursor = first_page["next_cursor"]
+        .as_str()
+        .expect("test assertion")
+        .to_string();
+    assert!(!next_cursor.is_empty());
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/people?cursor={next_cursor}"))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    let items = json["items"].as_array().expect("test assertion");
+    let last_names: Vec<&str> = items
+        .iter()
+        .filter_map(|p| p["last_names"].as_str())
+        .collect();
+    assert_eq!(items.len(), 1, "expected 1 item in next page, got last_names={last_names:?}");
+    assert_eq!(
+        last_names[0], "Gonzalez",
+        "expected the bootstrap Director in the next page, got last_names={last_names:?}",
+    );
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-P4: GET /api/v1/people?limit=2 con 3 personas (incluyendo bootstrap)
+// devuelve 2 elementos y next_cursor; la página siguiente devuelve la
+// tercera.
+#[tokio::test]
+async fn list_people_should_paginate_with_custom_limit() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    for i in 0..2 {
+        let body = json!({
+            "first_names": format!("Custom{i}"),
+            "last_names": "ApellidoP4"
+        });
+        let _ = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/people")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+    }
+
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people?limit=2")
+                .header(hk, hv.clone())
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let first_page: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(
+        first_page["items"]
+            .as_array()
+            .expect("test assertion")
+            .len(),
+        2
+    );
+    let next_cursor = first_page["next_cursor"]
+        .as_str()
+        .expect("test assertion")
+        .to_string();
+    assert!(!next_cursor.is_empty());
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/people?limit=2&cursor={next_cursor}"))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let second_page: Value = serde_json::from_slice(&body).expect("test assertion");
+    let items = second_page["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 1, "expected 1 item in second page");
+    assert!(second_page["next_cursor"].is_null());
+}
+
+// AC-P5: GET /api/v1/people?cursor=<inválido> responde 400 validation_error.
+#[tokio::test]
+async fn list_people_should_return_400_when_cursor_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people?cursor=not-base64!")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-P7: Personas soft-deleted no aparecen en el listado (deleted_at IS NULL).
+#[tokio::test]
+async fn list_people_should_exclude_soft_deleted() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "first_names": "ToDelete",
+        "last_names": "Soon"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let created: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let person_id = created["id"].as_str().expect("test assertion").to_string();
+
+    let _ = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::DELETE)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header(hk, hv.clone())
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/people?limit=100")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    let items = json["items"].as_array().expect("test assertion");
+    assert!(
+        items.iter().all(|p| p["id"] != person_id),
+        "soft-deleted person should not appear in list",
+    );
+}

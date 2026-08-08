@@ -3,6 +3,7 @@ use sea_orm::{Set, TransactionTrait};
 use uuid::Uuid;
 
 use crate::core::errors::{AppError, constraint_name, is_unique_violation};
+use crate::core::pagination::{Page, build_page, decode_cursor};
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{DocumentType, EmployeeType, GenderType};
 use crate::entities::{employees, guardians, people, student_guardians, students};
@@ -67,9 +68,22 @@ pub async fn create_person(
     Ok(to_person_response(&person))
 }
 
-pub async fn list_people(state: &AppState) -> Result<Vec<PersonResponse>, AppError> {
-    let rows = repositories::list_people(&state.db).await?;
-    Ok(rows.iter().map(to_person_response).collect())
+pub async fn list_people(
+    state: &AppState,
+    query: ListPeopleQuery,
+) -> Result<Page<PersonResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows =
+        repositories::list_people_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
+    let page = build_page(rows, limit, |p| (p.created_at.with_timezone(&Utc), p.id));
+    Ok(Page {
+        items: page.items.iter().map(to_person_response).collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn get_person(state: &AppState, id: Uuid) -> Result<PersonResponse, AppError> {
