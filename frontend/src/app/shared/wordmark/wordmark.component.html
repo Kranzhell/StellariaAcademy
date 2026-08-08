@@ -28,28 +28,42 @@
   </span>
 } @else {
   <span class="inline-flex flex-col items-center gap-5 text-(--color-text)">
-    <svg
-      class="text-(--color-accent)"
-      width="96"
-      height="96"
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true">
-      <circle cx="14" cy="6" r="1.6" fill="currentColor" />
-      <circle cx="22" cy="14" r="1.6" fill="currentColor" />
-      <circle cx="14" cy="22" r="1.6" fill="currentColor" />
-      <circle cx="6" cy="14" r="1.6" fill="currentColor" />
-      <circle cx="14" cy="14" r="2.2" fill="currentColor" />
-      <path
-        d="M14 6 L22 14 L14 22 L6 14 Z"
-        stroke="currentColor"
-        stroke-width="0.8"
-        stroke-opacity="0.55" />
-      <path d="M14 14 L14 6" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
-      <path d="M14 14 L22 14" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
-      <path d="M14 14 L14 22" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
-      <path d="M14 14 L6 14" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
-    </svg>
+    <span class="relative grid place-items-center" style="width: 240px; height: 240px;">
+      <span
+        class="orbiting-ring absolute inset-0 m-auto rounded-full border text-(--color-accent)/[0.15]"
+        style="width: 192px; height: 192px; border-width: 1px; animation-duration: 60s;">
+      </span>
+      <span
+        class="orbiting-ring absolute inset-0 m-auto rounded-full border text-(--color-accent)/[0.08]"
+        style="width: 240px; height: 240px; border-width: 0.5px; animation-duration: 90s; animation-direction: reverse;">
+      </span>
+      <span
+        class="absolute inset-0 m-auto rounded-full"
+        style="width: 192px; height: 192px; background: radial-gradient(circle, color-mix(in oklch, var(--color-accent) 12%, transparent), transparent 70%);">
+      </span>
+      <svg
+        class="relative text-(--color-accent)"
+        width="96"
+        height="96"
+        viewBox="0 0 28 28"
+        fill="none"
+        aria-hidden="true">
+        <circle cx="14" cy="6" r="1.6" fill="currentColor" />
+        <circle cx="22" cy="14" r="1.6" fill="currentColor" />
+        <circle cx="14" cy="22" r="1.6" fill="currentColor" />
+        <circle cx="6" cy="14" r="1.6" fill="currentColor" />
+        <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+        <path
+          d="M14 6 L22 14 L14 22 L6 14 Z"
+          stroke="currentColor"
+          stroke-width="0.8"
+          stroke-opacity="0.55" />
+        <path d="M14 14 L14 6" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
+        <path d="M14 14 L22 14" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
+        <path d="M14 14 L14 22" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
+        <path d="M14 14 L6 14" stroke="currentColor" stroke-width="0.6" stroke-opacity="0.35" />
+      </svg>
+    </span>
     <span class="font-display text-4xl md:text-5xl tracking-tight">
       Stellaria Academy
     </span>
