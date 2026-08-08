@@ -37,6 +37,7 @@
   /* --- Status colors ---------------------------------------------------- */
   --color-success-500: oklch(62% 0.16 145);
   --color-success-700: oklch(45% 0.15 145);
+  --color-warning-300: oklch(85% 0.12 75);
   --color-warning-500: oklch(75% 0.15 75);
   --color-warning-700: oklch(55% 0.15 75);
   --color-danger-500: oklch(58% 0.20 25);
@@ -47,6 +48,7 @@
   /* --- Typography ------------------------------------------------------- */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
@@ -83,6 +85,8 @@
     --color-accent: var(--color-brand-600);
     --color-accent-hover: var(--color-brand-700);
     --color-accent-contrast: var(--color-neutral-0);
+    --color-accent-warm: var(--color-warning-500);
+    --color-accent-warm-soft: var(--color-warning-300);
     --color-focus-ring: var(--color-brand-500);
   }
 
@@ -107,6 +111,8 @@
       --color-accent: var(--color-brand-300);
       --color-accent-hover: var(--color-brand-100);
       --color-accent-contrast: var(--color-neutral-950);
+      --color-accent-warm: var(--color-warning-300);
+      --color-accent-warm-soft: var(--color-warning-700);
       --color-focus-ring: var(--color-brand-300);
     }
   }
