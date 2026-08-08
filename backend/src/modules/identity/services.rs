@@ -17,7 +17,7 @@ use crate::entities::{employees, people};
 use crate::modules::identity::dto::*;
 use crate::modules::identity::repositories;
 
-const PASSWORD_MIN_LENGTH: usize = 15;
+const PASSWORD_MIN_LENGTH: usize = 8;
 const PASSWORD_MAX_LENGTH: usize = 128;
 
 fn dummy_hash() -> &'static str {
