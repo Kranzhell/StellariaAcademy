@@ -2,13 +2,13 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Abierto |
+| Estado | Parcialmente cerrado |
 | Prioridad | Alta |
 | Severidad | Media |
 | Área | Backend, frontend, repositorio |
 | Fecha de detección | 2026-06-29 |
 | Origen | Fase 0 del [`ROADMAP.md`](../../architecture/ROADMAP.md) |
-| Cierre previsto | Al finalizar la Fase 0 del roadmap |
+| Cierre previsto | Tras verificar pipelines en verde y habilitar branch protection |
 
 ## Resumen
 
@@ -110,13 +110,21 @@ detección automática.
 
 ## Estado
 
-Abierto. La Fase 0 del roadmap cierra este punto al añadir los dos
-workflows de CI descritos. La cobertura medida y el presupuesto por
-módulo se reabren como tarea para las Fases 1–3.
+Parcialmente cerrado. Los dos workflows de CI (`backend.yml` y
+`frontend.yml`) ya están mergeados en `main`; este punto se considera
+atendido para el objetivo de "tener CI obligatorio".
 
-Una vez fusionados los workflows y verificado que el pipeline pasa en
-verde, este documento pasa a estado "Resuelto" con la fecha de cierre
-y la métrica de cobertura inicial.
+Pendientes abiertos que mantienen este documento como "Abierto" en
+global:
+
+- Verificar que ambos pipelines pasan en verde en la primera ejecución
+  real y fijar branch protection en `main` que los exija.
+- Medir cobertura con `cargo llvm-cov` y reportar en el CI.
+- Definir un presupuesto mínimo de cobertura por módulo nuevo.
+- Paralelizar con `cargo nextest` si el job `test` lo justifica.
+- Auditoría de dependencias (`cargo audit`, `pnpm audit`), secret
+  scanning y Dependabot (estos últimos pospuestos explícitamente desde
+  la Fase 0; ver [`ROADMAP.md`](../../architecture/ROADMAP.md)).
 
 ## Referencias
 
