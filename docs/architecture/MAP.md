@@ -970,7 +970,7 @@ separada) queda pendiente para Fase 5.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Header sticky con Tailwind utilities que renderiza el wordmark SVG (compartido desde `shared/wordmark`), la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`) y un avatar pill (compartido desde `shared/avatar-pill`) con menú de usuario (`Mi cuenta` / `Cerrar sesión`) implementado con `@angular/cdk/menu`. Iconos con Material Symbols Outlined vía `<span class="material-symbols-outlined">`. `<router-outlet />` en `<main>`. Layout responsivo: la nav pasa a una segunda fila por debajo de `md`. |
+| `layout/shell/shell.component.ts` | `ShellComponent` standalone. Header sticky con Tailwind utilities que renderiza el wordmark SVG (compartido desde `shared/wordmark`), la nav filtrada por permisos (`computed(() => NAV_ITEMS.filter(...))` a partir de `SessionService.hasAnyPermission`) y un avatar pill (compartido desde `shared/avatar-pill`) con menú de usuario (`Mi cuenta` / `Cerrar sesión`) implementado con `@angular/cdk/menu`. Iconos con Material Symbols Outlined vía `<span class="material-symbols-outlined">`. `<router-outlet />` en `<main>`. Layout responsivo: en desktop (md+) la nav es horizontal; en mobile se reemplaza por un botón hamburguesa que abre un `stl-bottom-sheet` con los items en vertical. El menú CdkMenu solo muestra el rol (sin email redundante). |
 
 ### `shared/` — componentes dumb reutilizados entre features
 
@@ -981,10 +981,11 @@ en dos o más features, sube aquí.
 
 | Carpeta / archivo | Responsabilidad |
 |---|---|
-| `shared/wordmark/wordmark.component.{ts,html,scss}` | `WordmarkComponent` (`stl-wordmark`). Isotipo SVG inline de constelación (5 puntos conectados) + wordmark. Tamaños `sm` (header, 28px) y `lg` (hero, 96px). Tier A CSS art, sin assets externos. |
-| `shared/avatar-pill/avatar-pill.component.{ts,html,scss}` | `AvatarPillComponent` (`stl-avatar-pill`). Iniciales derivadas del email y fondo derivado de un hash determinista. Tooltip al hover con la fecha de expiración de sesión. |
+| `shared/wordmark/wordmark.component.{ts,html,scss}` | `WordmarkComponent` (`stl-wordmark`). Isotipo SVG inline de constelación (5 puntos conectados) + wordmark. Tamaños `sm` (header, 28px) y `lg` (hero, 96px). Mismo lockup en ambos: "Stellaria Academy" con texto uniforme, color solo del icono en `--color-accent`. Tier A CSS art, sin assets externos. |
+| `shared/avatar-pill/avatar-pill.component.{ts,html,scss}` | `AvatarPillComponent` (`stl-avatar-pill`). Iniciales derivadas del email y fondo derivado de un hash determinista sobre una paleta cerrada de 4 tonos brand, todos con contraste WCAG AA (≥4.5:1). Tooltip al hover centrado bajo el avatar con tiempo relativo (formato `en X min`, `en X h Y min`, `mañana HH:MM`); atributo `title` HTML con la fecha absoluta completa. |
 | `shared/password-input/password-input.component.{ts,html,scss}` | `PasswordInputComponent` (`stl-password-input`). Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName`. Botón de revelado (icono ojo). |
 | `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las 6 features en scaffolding. Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
+| `shared/bottom-sheet/bottom-sheet.component.{ts,html,scss}` | `BottomSheetComponent` (`stl-bottom-sheet`). Panel deslizante desde abajo con backdrop semitransparente. Recibe `[open]` y emite `(closed)`. Animaciones fadeIn/slideUp en CSS. Usado por el shell para la nav mobile. Reutilizable para futuros menús mobile (filtros, command palette). |
 
 ### `features/<domain>/` — una carpeta por dominio backend
 
@@ -1019,14 +1020,14 @@ filtro `?employee_type=teacher`).
 | `identity.types.ts` | DTOs espejo de `backend/src/modules/identity/dto.rs`: `BootstrapRequest`, `BootstrapResponse`, `LoginRequest`, `LoginResponse`. |
 | `account/account.component.{ts,html,scss}` | `AccountComponent` (`stl-identity-account`). Página "Mi cuenta": identidad actual, rol (badge en `--color-accent-warm-soft`), expiración de sesión. Aquí vivirá el CRUD de usuarios en iteraciones futuras. |
 | `login/login.component.{ts,html,scss}` | `LoginComponent` (`stl-identity-login`). Formulario reactivo (email + contraseña) con clases Tailwind, `<select>` nativos y `<stl-password-input>` con toggle de revelado. Hero con `<stl-wordmark size="lg">` y tagline "Gestión escolar sin fricción". Al éxito, llama `session.start(response)` y navega al `returnUrl` o `/dashboard`. Si ya hay sesión, redirige al `returnUrl`. |
-| `setup/setup.component.{ts,html,scss}` | `SetupComponent` (`stl-identity-setup`). Formulario de configuración inicial (crea el primer Director): nombres, apellidos, documento (tipo + número como par, con validator cruzado), género, cargo, teléfono, dirección, email, contraseña (8–128 chars tras la adopción de NIST SP 800-63B), token opcional. El form se divide en 3 `<fieldset>` con `<legend>` en `--color-accent-warm`: Identidad / Contacto / Cuenta. Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige a `/dashboard`. |
+| `setup/setup.component.{ts,html,scss}` | `SetupComponent` (`stl-identity-setup`). Wizard de 3 pasos para la configuración inicial (crea el primer Director): (1) Identidad: nombres, apellidos, documento (tipo + número como par, con validator cruzado), género; (2) Contacto: cargo, teléfono, dirección; (3) Cuenta: email, contraseña (8–128 chars), token opcional. Stepper arriba con `aria-current="step"`. Validación por step: solo se avanza si los required del actual son válidos. Campos opcionales llevan sufijo `(opcional)` en su label. Al éxito, redirige a `/identity/login?bootstrapped=1`. Si ya hay sesión, redirige a `/dashboard`. |
 
 #### `features/dashboard/` — landing post-login
 
 | Archivo | Responsabilidad |
 |---|---|
 | `dashboard.routes.ts` | `path: ''` → `HomeComponent` con `canActivate: [authGuard]`. |
-| `home/home.component.{ts,html,scss}` | `DashboardHomeComponent` (`stl-dashboard-home`). Saludo personalizado (derivado del local-part del email), label del rol y una rejilla de 7 accesos directos (los 6 módulos de dominio + "Mi cuenta"). Cada tarjeta se filtra con `SessionService.hasAnyPermission`; los usuarios ven solo los módulos de su rol. |
+| `home/home.component.{ts,html,scss}` | `DashboardHomeComponent` (`stl-dashboard-home`). Saludo personalizado (derivado del local-part del email), h1 "Tu espacio de trabajo" en `font-display text-4xl md:text-5xl`, y una rejilla de 7 accesos directos (los 6 módulos de dominio + "Mi cuenta"). Cada tarjeta se filtra con `SessionService.hasAnyPermission`; los usuarios ven solo los módulos de su rol. Hover simplificado: solo el borde cambia a `--color-accent` (sin shadow ni cambio de color del icono). |
 
 #### Resto de features — scaffolding
 
@@ -1165,6 +1166,7 @@ junto a los archivos que prueban, con el sufijo `.spec.ts`):
 | [`core/auth/wildcard-redirect.guard.spec.ts`](../../frontend/src/app/core/auth/wildcard-redirect.guard.spec.ts) | `wildcardRedirectGuard` resuelve a `/dashboard` con sesión, `/identity/login` sin sesión. |
 | [`core/session/session.service.spec.ts`](../../frontend/src/app/core/session/session.service.spec.ts) | `start`/`clear` dejan al servicio en el estado correcto; `hasPermission`/`hasAnyPermission` reflejan el rol actual. |
 | [`features/identity/identity.service.spec.ts`](../../frontend/src/app/features/identity/identity.service.spec.ts) | `bootstrap` y `login` envían POST a las URLs correctas con el cuerpo correcto y devuelven la respuesta del backend (con `HttpTestingController`). |
+| [`shared/avatar-pill/avatar-pill.component.spec.ts`](../../frontend/src/app/shared/avatar-pill/avatar-pill.component.spec.ts) | `formatRelative`: null → null; pasado → "Expirada"; <60 min → "en X min"; <24 h → "en X h Y min"; <48 h → "mañana HH:MM". |
 
 Las features que no son `identity` aún no tienen specs (no tienen
 comportamiento). Se añadirán specs a medida que se implemente cada
@@ -1177,7 +1179,8 @@ feature, con al menos un componente crítico por dominio.
 - Componentes `shared/` adicionales (tabla con paginación por cursor,
   formulario reactivo base) — surgen cuando la primera feature los
   necesite; los actuales (`wordmark`, `avatar-pill`, `password-input`,
-  `coming-soon`) ya cubren los patrones reusables del login/setup.
+  `coming-soon`, `bottom-sheet`) ya cubren los patrones reusables
+  del login/setup y del shell.
 - `role.guard.ts` cableado con `permissions.ts` para sub-rutas por rol.
 - Toggle manual de tema claro/oscuro con persistencia.
 - Olvidé mi contraseña: el botón ya está como placeholder deshabilitado

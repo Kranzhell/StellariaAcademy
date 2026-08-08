@@ -44,7 +44,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   frontend has Vitest specs for the auth spine (`core/auth/permissions.spec.ts`,
   `core/auth/auth.guard.spec.ts`, `core/session/session.service.spec.ts`,
   `features/identity/identity.service.spec.ts`) plus the default
-  `app.spec.ts` (6 archivos, 26 casos `it()` al cierre de la Iteración 3).
+  `app.spec.ts` (7 archivos, 31 casos `it()` al cierre de la Iteración 3).
 
 ## Frontend
 
@@ -112,7 +112,9 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Tailwind y al
   éxito llama `session.start(response)` y navega al `returnUrl` o a
   `/dashboard`; `setup/` (antes `bootstrap/`) es la pantalla one-shot del
-  primer Director y al éxito redirige a login con `bootstrapped=1`;
+  primer Director, estructurada como wizard de 3 pasos (Identidad /
+  Contacto / Cuenta) con stepper y validación por step; al éxito
+  redirige a login con `bootstrapped=1`;
   `account/` (antes `home/`) muestra email, rol y expiración de sesión
   — aquí vivirá el CRUD de usuarios en iteraciones futuras.
   `identity.routes.ts` deja `account` protegido por `authGuard` y deja
@@ -122,16 +124,19 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   y una rejilla de accesos directos a los módulos visibles para el rol
   (filtrada con `SessionService.hasAnyPermission`).
 - `shared/` aloja componentes dumb reutilizados entre features (Iteración 3):
-  `wordmark` (constelación SVG), `avatar-pill` (iniciales del email +
-  tooltip de expiración), `password-input` (`ControlValueAccessor` +
-  toggle de revelado), `coming-soon` (estado vacío compartido por las
-  6 features de scaffolding). Cada componente usa el prefijo `stl-<nombre>`.
+  `wordmark` (constelación SVG, mismo lockup "Stellaria Academy" en sm y lg),
+  `avatar-pill` (iniciales del email, paleta cerrada WCAG AA, tooltip
+  centrado con tiempo relativo), `password-input` (`ControlValueAccessor`
+  + toggle de revelado), `coming-soon` (estado vacío compartido por las
+  6 features de scaffolding), `bottom-sheet` (panel deslizante desde
+  abajo con backdrop; usado por la nav mobile del shell). Cada
+  componente usa el prefijo `stl-<nombre>`.
 - Las seis features restantes (`teacher`, `academic-calendar`, `directory`,
   `enrollment`, `scheduling`, `grading`) siguen como scaffolding; sus
   `HomeComponent`s usan el selector único `stl-<domain>-home` y
   renderizan `<stl-coming-soon>` con copy e icono del dominio.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
-  `pnpm test` (Vitest, 6 archivos / 26 casos `it()` al cierre de la Iteración 3).
+  `pnpm test` (Vitest, 7 archivos / 31 casos `it()` al cierre de la Iteración 3).
 - `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
   - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
     `@parcel/watcher` como únicos paquetes que pueden correr install
