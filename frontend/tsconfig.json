@@ -18,6 +18,7 @@
       "@core/*": ["./src/app/core/*"],
       "@features/*": ["./src/app/features/*"],
       "@layout/*": ["./src/app/layout/*"],
+      "@shared/*": ["./src/app/shared/*"],
       "@env/*": ["./src/environments/*"]
     }
   },
