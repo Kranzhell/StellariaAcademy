@@ -97,29 +97,37 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="flex flex-col gap-1.5">
               <label for="setup-document-type" class="text-sm font-medium text-(--color-text)">
-                Tipo de documento <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+                Tipo de documento
               </label>
               <select
                 id="setup-document-type"
                 formControlName="document_type"
+                required
                 class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
-                <option value="">— Ninguno —</option>
+                <option value="">— Selecciona —</option>
                 @for (opt of documentTypes; track opt.value) {
                   <option [value]="opt.value">{{ opt.label }}</option>
                 }
               </select>
+              @if (form.controls.document_type.hasError('required') && form.controls.document_type.touched) {
+                <p class="text-xs text-danger-500">El tipo de documento es obligatorio</p>
+              }
             </div>
 
             <div class="flex flex-col gap-1.5">
               <label for="setup-document-number" class="text-sm font-medium text-(--color-text)">
-                Número de documento <span class="text-(--color-text-muted) font-normal">(opcional)</span>
+                Número de documento
               </label>
               <input
                 id="setup-document-number"
                 type="text"
                 formControlName="document_number"
+                required
                 maxlength="30"
                 class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.document_number.hasError('required') && form.controls.document_number.touched) {
+                <p class="text-xs text-danger-500">El número de documento es obligatorio</p>
+              }
               @if (form.controls.document_number.hasError('requiredWithType') && form.controls.document_number.touched) {
                 <p class="text-xs text-danger-500">Selecciona un tipo de documento primero</p>
               }
@@ -134,11 +142,15 @@
             <select
               id="setup-gender"
               formControlName="gender"
+              required
               class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
               @for (opt of genders; track opt.value) {
                 <option [value]="opt.value">{{ opt.label }}</option>
               }
             </select>
+            @if (form.controls.gender.hasError('required') && form.controls.gender.touched) {
+              <p class="text-xs text-danger-500">El género es obligatorio</p>
+            }
           </div>
         </fieldset>
       }
