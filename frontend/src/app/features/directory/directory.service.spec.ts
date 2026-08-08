@@ -1,0 +1,334 @@
+import { HttpParams } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { DirectoryService } from './directory.service';
+import { environment } from '@env/environment';
+import {
+  CreateEmployeeRequest,
+  CreateGuardianRequest,
+  CreateStudentRequest,
+  EmployeeResponse,
+  GuardianResponse,
+  LinkGuardianRequest,
+  Page,
+  PersonResponse,
+  StudentGuardianResponse,
+  StudentResponse,
+} from './directory.types';
+
+describe('DirectoryService', () => {
+  let service: DirectoryService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(DirectoryService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const personFixture: PersonResponse = {
+    id: '00000000-0000-0000-0000-000000000001',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
+    document_type: 'V',
+    document_number: '12345678',
+    birth_date: '1815-12-10',
+    gender: 'female',
+    address: null,
+    phone: null,
+    email: null,
+  };
+
+  describe('people', () => {
+    it('listPeople should GET /people and return the page', () => {
+      const page: Page<PersonResponse> = { items: [personFixture], next_cursor: null };
+
+      let actual: Page<PersonResponse> | undefined;
+      service.listPeople().subscribe((p) => (actual = p));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.has('cursor')).toBe(false);
+      expect(req.request.params.has('limit')).toBe(false);
+      req.flush(page);
+
+      expect(actual).toEqual(page);
+    });
+
+    it('listPeople should forward cursor and limit as query params when provided', () => {
+      service.listPeople({ cursor: 'abc', limit: 5 }).subscribe();
+
+      const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/people`);
+      expect(req.request.params.get('cursor')).toBe('abc');
+      expect(req.request.params.get('limit')).toBe('5');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('getPerson should GET /people/{id}', () => {
+      service.getPerson('11111111-1111-1111-1111-111111111111').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/people/11111111-1111-1111-1111-111111111111`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(personFixture);
+    });
+
+    it('createPerson should POST /people', () => {
+      const input = { first_names: 'Ada', last_names: 'Lovelace' };
+
+      service.createPerson(input).subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(input);
+      req.flush(personFixture);
+    });
+
+    it('softDeletePerson should DELETE /people/{id}', () => {
+      service.softDeletePerson('11111111-1111-1111-1111-111111111111').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/people/11111111-1111-1111-1111-111111111111`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+  });
+
+  describe('employees', () => {
+    const employeeFixture: EmployeeResponse = {
+      id: '00000000-0000-0000-0000-000000000010',
+      person_id: personFixture.id,
+      employee_code: 'EMP-001',
+      employee_type: 'teacher',
+      position: 'Docente',
+      specialty: null,
+      hired_on: '2026-01-15',
+      ended_on: null,
+      person: personFixture,
+    };
+
+    it('listEmployees should GET /employees', () => {
+      service.listEmployees().subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('listEmployees should forward employee_type filter', () => {
+      service.listEmployees({ employee_type: 'teacher' }).subscribe();
+
+      const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/employees`);
+      expect(req.request.params.get('employee_type')).toBe('teacher');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('getEmployee should GET /employees/{id}', () => {
+      service.getEmployee('22222222-2222-2222-2222-222222222222').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/employees/22222222-2222-2222-2222-222222222222`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(employeeFixture);
+    });
+
+    it('createEmployee should POST /employees', () => {
+      const req: CreateEmployeeRequest = {
+        person: { first_names: 'Ada', last_names: 'Lovelace' },
+        employee_type: 'teacher',
+      };
+
+      service.createEmployee(req).subscribe();
+
+      const httpReq = http.expectOne(`${environment.apiBaseUrl}/employees`);
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      req && httpReq.flush(employeeFixture);
+    });
+
+    it('softDeleteEmployee should DELETE /employees/{id}', () => {
+      service.softDeleteEmployee('22222222-2222-2222-2222-222222222222').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/employees/22222222-2222-2222-2222-222222222222`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+  });
+
+  describe('students', () => {
+    const studentFixture: StudentResponse = {
+      id: '00000000-0000-0000-0000-000000000020',
+      person_id: personFixture.id,
+      student_code: 'EST-001',
+      admission_date: '2026-01-15',
+      exit_date: null,
+      person: personFixture,
+    };
+
+    it('listStudents should GET /students', () => {
+      service.listStudents().subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('getStudent should GET /students/{id}', () => {
+      service.getStudent('33333333-3333-3333-3333-333333333333').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(studentFixture);
+    });
+
+    it('createStudent should POST /students', () => {
+      const req: CreateStudentRequest = {
+        person: { first_names: 'Ada', last_names: 'Lovelace' },
+      };
+
+      service.createStudent(req).subscribe();
+
+      const httpReq = http.expectOne(`${environment.apiBaseUrl}/students`);
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      httpReq.flush(studentFixture);
+    });
+
+    it('softDeleteStudent should DELETE /students/{id}', () => {
+      service.softDeleteStudent('33333333-3333-3333-3333-333333333333').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+
+    it('listStudentGuardians should GET /students/{id}/guardians', () => {
+      service.listStudentGuardians('33333333-3333-3333-3333-333333333333').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333/guardians`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('linkGuardian should POST /students/{id}/guardians', () => {
+      const linkReq: LinkGuardianRequest = {
+        guardian_id: '44444444-4444-4444-4444-444444444444',
+        relationship: 'Madre',
+        is_primary: true,
+      };
+
+      service.linkGuardian('33333333-3333-3333-3333-333333333333', linkReq).subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333/guardians`,
+      );
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(linkReq);
+      const response: StudentGuardianResponse = {
+        id: '00000000-0000-0000-0000-000000000050',
+        student_id: '33333333-3333-3333-3333-333333333333',
+        guardian_id: '44444444-4444-4444-4444-444444444444',
+        relationship: 'Madre',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      };
+      req.flush(response);
+    });
+
+    it('unlinkGuardian should DELETE /students/{student_id}/guardians/{guardian_id}', () => {
+      service
+        .unlinkGuardian(
+          '33333333-3333-3333-3333-333333333333',
+          '44444444-4444-4444-4444-444444444444',
+        )
+        .subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333/guardians/44444444-4444-4444-4444-444444444444`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+  });
+
+  describe('guardians', () => {
+    const guardianFixture: GuardianResponse = {
+      id: '00000000-0000-0000-0000-000000000040',
+      person_id: personFixture.id,
+      occupation: 'Madre',
+      person: personFixture,
+    };
+
+    it('listGuardians should GET /guardians', () => {
+      service.listGuardians().subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [], next_cursor: null });
+    });
+
+    it('getGuardian should GET /guardians/{id}', () => {
+      service.getGuardian('55555555-5555-5555-5555-555555555555').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/guardians/55555555-5555-5555-5555-555555555555`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(guardianFixture);
+    });
+
+    it('createGuardian should POST /guardians', () => {
+      const req: CreateGuardianRequest = {
+        person: { first_names: 'Ana', last_names: 'Lovelace' },
+        occupation: 'Madre',
+      };
+
+      service.createGuardian(req).subscribe();
+
+      const httpReq = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      httpReq.flush(guardianFixture);
+    });
+
+    it('softDeleteGuardian should DELETE /guardians/{id}', () => {
+      service.softDeleteGuardian('55555555-5555-5555-5555-555555555555').subscribe();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/guardians/55555555-5555-5555-5555-555555555555`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
+  });
+
+  it('omits empty optional query params (no leaked empty strings)', () => {
+    service.listEmployees({}).subscribe();
+
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/employees`);
+    expect(req.request.params.keys().length).toBe(0);
+    req.flush({ items: [], next_cursor: null });
+  });
+});
