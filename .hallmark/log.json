@@ -1,51 +1,59 @@
 [
   {
     "date": "2026-08-08",
-    "scope": "Iteracion 3 (segundo lote) - fixes criticos + wizard",
-    "macrostructure": "Workbench",
+    "scope": "Iteracion 4 - Directory feature read-only MVP",
+    "macrostructure": "Ecosystem Index",
     "theme": "Stellaria (custom)",
     "theme_axes": {
-      "paper-band": "light",
+      "paper-band": "tinted",
       "display-style": "classical-serif",
       "accent-hue": "cool"
     },
     "accent-secondary": "warm-amber",
     "audit_findings": {
-      "critical": 7,
-      "important": 15,
-      "polish": 8
+      "critical": 0,
+      "important": 0,
+      "polish": 0
     },
-    "fixes_applied": [
-      "wordmark unificado: sm y lg usan el mismo lockup 'Stellaria Academy'",
-      "dashboard h1: 'Stellaria Academy' -> 'Tu espacio de trabajo' (sin repetir la marca)",
-      "avatar-pill tooltip: centrado bajo el avatar (no se sale del viewport en mobile)",
-      "avatar-pill tiempo: formatRelative (en X min / en X h Y min / manana HH:MM)",
-      "avatar-pill palette: 4 tonos WCAG AA (>=4.5:1 contraste)",
-      "dashboard cards hover: simplificado a cambio de border solo",
-      "shell menu: email redundante fuera del header del CdkMenu"
-    ],
+    "fixes_applied": [],
     "features_added": [
-      "shared/bottom-sheet: panel deslizante desde abajo, reutilizable",
-      "shell nav mobile: bottom sheet con navItems (icono + label) en mobile",
-      "setup wizard: 3 pasos (Identidad / Contacto / Cuenta) con stepper aria-current='step'"
+      "directory feature read-only: 5 endpoints paginados (people, employees, students, guardians, students/{id}/guardians)",
+      "shared/text-input: ControlValueAccessor con label + helper text + estados (default/focus/error/disabled)",
+      "directory/home: 4 superficies de descubrimiento (Ecosystem Index)",
+      "directory/people/list + detail",
+      "directory/employees/list + detail con filtro employee_type",
+      "directory/students/list + detail con sub-card de representantes vinculados",
+      "directory/guardians/list + detail"
     ],
     "tests": {
-      "files_before": 6,
-      "files_after": 7,
-      "cases_before": 26,
-      "cases_after": 31,
+      "files_before": 7,
+      "files_after": 18,
+      "cases_before": 31,
+      "cases_after": 89,
       "new_specs": [
-        "shared/avatar-pill/avatar-pill.component.spec.ts (5 casos para formatRelative)"
+        "directory/directory.service.spec.ts (22 casos para 17 endpoints)",
+        "shared/text-input/text-input.component.spec.ts (7 casos)",
+        "directory/people/list/people-list.component.spec.ts (6 casos)",
+        "directory/people/detail/person-detail.component.spec.ts (3 casos)",
+        "directory/employees/list/employees-list.component.spec.ts (4 casos)",
+        "directory/employees/detail/employee-detail.component.spec.ts (2 casos)",
+        "directory/students/list/students-list.component.spec.ts (3 casos)",
+        "directory/students/detail/student-detail.component.spec.ts (3 casos)",
+        "directory/guardians/list/guardians-list.component.spec.ts (3 casos)",
+        "directory/guardians/detail/guardian-detail.component.spec.ts (2 casos)",
+        "directory/home/home.component.spec.ts (3 casos)"
       ]
     },
     "build": "limpio",
     "out_of_scope": [
+      "create/edit/delete de personas, empleados, estudiantes, representantes (queda para iteraciones 5+)",
+      "link/unlink de representantes con estudiantes (queda para iteracion 5)",
       "audit WCAG completa (axe-core / Lighthouse)",
       "i18n",
       "tests E2E con Playwright",
-      "M16 (extraer <stl-text-input> shared) — espera a la primera feature",
-      "M17 (disminuir saturacion del purple) — decision de usuario preservar",
-      "M18-M23 (densidad y pulido fino)"
+      "M16 (extraer <stl-text-input> shared) — hecho en esta iteracion, valida la regla shared/ cuando aparezca en 2+ features",
+      "busqueda server-side (?search=): actualmente es client-side sobre items cargados",
+      "top navigation: el shell sigue con su nav global; no hay sub-nav nuevo"
     ]
   }
 ]

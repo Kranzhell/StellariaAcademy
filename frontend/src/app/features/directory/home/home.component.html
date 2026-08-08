@@ -1,0 +1,27 @@
+<section class="flex flex-col gap-8">
+  <header class="flex flex-col gap-3 bg-(--color-accent-warm-soft) -mx-4 -mt-4 px-4 py-8 sm:rounded-b-2xl">
+    <p class="text-xs uppercase tracking-wide text-(--color-accent-warm)">Directorio</p>
+    <h1 class="text-3xl md:text-5xl font-(--font-display) text-(--color-text)">Comunidad académica</h1>
+    <p class="text-(--color-text-muted) max-w-prose">
+      Personas, empleados, estudiantes y representantes en un único directorio. Empieza por la
+      superficie que necesitas consultar.
+    </p>
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    @for (s of surfaces; track s.title) {
+      <a
+        [routerLink]="s.route"
+        data-testid="surface"
+        class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-6 hover:border-(--color-accent) transition-colors">
+        <div class="grid place-items-center size-12 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+          <span class="material-symbols-outlined text-2xl">{{ s.icon }}</span>
+        </div>
+        <div>
+          <h2 class="text-xl font-medium text-(--color-text)">{{ s.title }}</h2>
+          <p class="mt-1 text-sm text-(--color-text-muted)">{{ s.description }}</p>
+        </div>
+      </a>
+    }
+  </div>
+</section>
