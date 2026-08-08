@@ -165,9 +165,6 @@ Autentica y devuelve un JWT.
 
 ## Calendario académico
 
-> Pendiente de implementación. Los endpoints siguientes reflejan el diseño
-> objetivo de la primera iteración del dominio.
-
 ### `POST /api/v1/school-years`
 
 Crea un año escolar. Requiere `AcademicCalendarManage`.
@@ -184,11 +181,26 @@ Crea un año escolar. Requiere `AcademicCalendarManage`.
 
 ### `GET /api/v1/school-years`
 
-Lista años escolares. Requiere `AcademicCalendarRead`. Paginación por cursor.
+Lista años escolares. Requiere `AcademicCalendarRead`. Paginación cursor-based.
+
+**Query params:**
+
+| Campo | Tipo | Default | Descripción |
+|---|---|---|---|
+| `cursor` | string? | — | Cursor opaco de la página anterior. |
+| `limit` | u32? | 20 | Elementos por página (máx 100). |
+
+**Respuesta:** `Page<SchoolYearResponse>` con `items: SchoolYearResponse[]` y `next_cursor: string | null`.
+
+### `GET /api/v1/school-years/{id}`
+
+Obtiene un año escolar por su ID. Requiere `AcademicCalendarRead`.
+
+**Respuesta:** `SchoolYearResponse`. Error `404 not_found` si no existe.
 
 ### `POST /api/v1/school-years/{id}/terms`
 
-Crea un lapso dentro de un año escolar. Requiere `AcademicCalendarManage`.
+Crea un lapse dentro de un año escolar. Requiere `AcademicCalendarManage`.
 
 **Body:**
 
@@ -201,7 +213,22 @@ Crea un lapso dentro de un año escolar. Requiere `AcademicCalendarManage`.
 
 ### `GET /api/v1/school-years/{id}/terms`
 
-Lista lapsos de un año. Requiere `AcademicCalendarRead`.
+Lista lapsos de un año. Requiere `AcademicCalendarRead`. Paginación cursor-based.
+
+**Query params:**
+
+| Campo | Tipo | Default | Descripción |
+|---|---|---|---|
+| `cursor` | string? | — | Cursor opaco de la página anterior. |
+| `limit` | u32? | 20 | Elementos por página (máx 100). |
+
+**Respuesta:** `Page<AcademicTermResponse>` con `items` y `next_cursor`.
+
+### `GET /api/v1/school-years/{id}/terms/{termId}`
+
+Obtiene un lapse específico. Requiere `AcademicCalendarRead`.
+
+**Respuesta:** `AcademicTermResponse`. Error `404 not_found` si no existe o no pertenece al año.
 
 ### `POST /api/v1/academic-levels`
 
@@ -218,7 +245,22 @@ Crea un nivel académico. Requiere `AcademicCalendarManage`.
 
 ### `GET /api/v1/academic-levels`
 
-Lista niveles. Requiere `AcademicCalendarRead`.
+Lista niveles. Requiere `AcademicCalendarRead`. Paginación cursor-based.
+
+**Query params:**
+
+| Campo | Tipo | Default | Descripción |
+|---|---|---|---|
+| `cursor` | string? | — | Cursor opaco de la página anterior. |
+| `limit` | u32? | 20 | Elementos por página (máx 100). |
+
+**Respuesta:** `Page<AcademicLevelResponse>` con `items` y `next_cursor`.
+
+### `GET /api/v1/academic-levels/{id}`
+
+Obtiene un nivel académico por su ID. Requiere `AcademicCalendarRead`.
+
+**Respuesta:** `AcademicLevelResponse`. Error `404 not_found` si no existe.
 
 ## Directorio
 

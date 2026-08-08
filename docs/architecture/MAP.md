@@ -223,11 +223,14 @@ Archivo:
 | Método y ruta | Función | Protección | Responsabilidad |
 |---|---|---|---|
 | `POST /api/v1/school-years` | `create_school_year` | `AcademicCalendarManage` | Crea un año escolar. |
-| `GET /api/v1/school-years` | `list_school_years` | `AcademicCalendarRead` | Lista años escolares. |
-| `POST /api/v1/school-years/{id}/terms` | `create_academic_term` | `AcademicCalendarManage` | Crea un lapso dentro de un año. |
-| `GET /api/v1/school-years/{id}/terms` | `list_academic_terms` | `AcademicCalendarRead` | Lista lapsos de un año. |
+| `GET /api/v1/school-years` | `list_school_years` | `AcademicCalendarRead` | Lista años escolares con paginación cursor-based (`Page<SchoolYearResponse>`). |
+| `GET /api/v1/school-years/{id}` | `get_school_year` | `AcademicCalendarRead` | Obtiene un año escolar por ID; 404 si no existe. |
+| `POST /api/v1/school-years/{id}/terms` | `create_academic_term` | `AcademicCalendarManage` | Crea un lapse dentro de un año. |
+| `GET /api/v1/school-years/{id}/terms` | `list_academic_terms` | `AcademicCalendarRead` | Lista lapsos de un año con paginación cursor-based (`Page<AcademicTermResponse>`). |
+| `GET /api/v1/school-years/{id}/terms/{termId}` | `get_academic_term` | `AcademicCalendarRead` | Obtiene un lapse por ID; 404 si no existe o no pertenece al año. |
 | `POST /api/v1/academic-levels` | `create_academic_level` | `AcademicCalendarManage` | Crea un nivel académico. |
-| `GET /api/v1/academic-levels` | `list_academic_levels` | `AcademicCalendarRead` | Lista niveles académicos. |
+| `GET /api/v1/academic-levels` | `list_academic_levels` | `AcademicCalendarRead` | Lista niveles académicos con paginación cursor-based (`Page<AcademicLevelResponse>`). |
+| `GET /api/v1/academic-levels/{id}` | `get_academic_level` | `AcademicCalendarRead` | Obtiene un nivel académico por ID; 404 si no existe. |
 
 Archivo:
 [`backend/src/modules/academic_calendar/dto.rs`](../../backend/src/modules/academic_calendar/dto.rs)
@@ -236,10 +239,13 @@ Archivo:
 |---|---|---|
 | `CreateSchoolYearRequest` | Entrada | Código, nombre, fechas y `is_current`. |
 | `SchoolYearResponse` | Salida | Año escolar con estado actual y archivado. |
+| `ListSchoolYearsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
 | `CreateAcademicTermRequest` | Entrada | Número (1–6), nombre opcional, fechas y banderas de apertura. |
 | `AcademicTermResponse` | Salida | Lapso con identificador y referencia al año. |
+| `ListAcademicTermsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
 | `CreateAcademicLevelRequest` | Entrada | Número, nombre, etapa y escala de calificación. |
 | `AcademicLevelResponse` | Salida | Nivel académico. |
+| `ListAcademicLevelsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
 
 ### Calendario académico: servicios
 
@@ -249,11 +255,14 @@ Archivo:
 | Función | Visibilidad | Responsabilidad |
 |---|---|---|
 | `create_school_year` | Pública | Valida, desmarca el año actual previo en transacción y traduce conflictos GiST/unique. |
-| `list_school_years` | Pública | Lista años escolares ordenados por fecha de inicio descendente. |
+| `list_school_years` | Pública | Lista años escolares con paginación cursor-based; retorna `Page<SchoolYearResponse>`. |
+| `get_school_year` | Pública | Obtiene un año escolar por ID; 404 si no existe. |
 | `create_academic_term` | Pública | Valida, verifica existencia del año y traduce conflictos de solapamiento/unicidad. |
-| `list_academic_terms` | Pública | Lista lapsos de un año; 404 si el año no existe. |
+| `list_academic_terms` | Pública | Lista lapsos de un año con paginación cursor-based; retorna `Page<AcademicTermResponse>`; 404 si el año no existe. |
+| `get_academic_term` | Pública | Obtiene un lapse por ID; 404 si no existe o no pertenece al año. |
 | `create_academic_level` | Pública | Valida y traduce conflictos de `level_number` único. |
-| `list_academic_levels` | Pública | Lista niveles ordenados por número ascendente. |
+| `list_academic_levels` | Pública | Lista niveles con paginación cursor-based; retorna `Page<AcademicLevelResponse>`. |
+| `get_academic_level` | Pública | Obtiene un nivel académico por ID; 404 si no existe. |
 | `validate_school_year_request` | Privada | Valida código, nombre y coherencia de fechas. |
 | `validate_academic_term_request` | Privada | Valida `term_number` 1–6, fechas y longitud del nombre. |
 | `parse_academic_stage` | Privada | Convierte el texto al enum `AcademicStage`. |
@@ -273,11 +282,16 @@ Archivo:
 | `find_school_year_by_id` | Busca un año por id. |
 | `find_current_school_year` | Busca el año marcado como actual. |
 | `clear_current_school_year` | Desmarca el año actual previo (uso transaccional). |
-| `list_school_years` | Lista todos los años escolares. |
-| `insert_academic_term` | Inserta un lapso. |
-| `list_terms_by_school_year` | Lista lapsos de un año. |
+| `list_school_years` | Lista todos los años escolares (sin paginación). |
+| `list_school_years_paginated` | Lista años escolares con paginación cursor-based `(created_at DESC, id DESC)`. |
+| `insert_academic_term` | Inserta un lapse. |
+| `find_academic_term_by_id` | Busca un lapse por id. |
+| `list_terms_by_school_year` | Lista lapsos de un año (sin paginación). |
+| `list_terms_by_school_year_paginated` | Lista lapsos de un año con paginación cursor-based `(created_at DESC, id DESC)`. |
 | `insert_academic_level` | Inserta un nivel académico. |
-| `list_academic_levels` | Lista todos los niveles. |
+| `find_academic_level_by_id` | Busca un nivel académico por id. |
+| `list_academic_levels` | Lista todos los niveles (sin paginación). |
+| `list_academic_levels_paginated` | Lista niveles académicos con paginación cursor-based `(created_at DESC, id DESC)`. |
 
 Las funciones de inserción y búsqueda aceptan `impl ConnectionTrait` para operar
 tanto con `DatabaseConnection` como con `DatabaseTransaction`.

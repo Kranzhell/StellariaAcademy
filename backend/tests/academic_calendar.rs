@@ -508,3 +508,672 @@ async fn teacher_can_read_but_not_write_academic_calendar() {
         .to_bytes();
     assert_eq!(extract_error_code(&body), "forbidden");
 }
+
+// AC-11: GET /api/v1/school-years retorna Page<SchoolYearResponse> con items y next_cursor null.
+#[tokio::test]
+async fn list_school_years_should_return_page_with_items_and_cursor() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/school-years")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array(), "response must have 'items' array");
+    assert!(
+        json["next_cursor"].is_null(),
+        "next_cursor must be null when empty"
+    );
+}
+
+// AC-12: GET /api/v1/school-years?limit=2&cursor=… retorna la página siguiente.
+#[tokio::test]
+async fn list_school_years_should_paginate_with_cursor() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    // Crear 3 años escolares
+    for i in 0..3 {
+        let body = json!({
+            "code": common::short_code("Y"),
+            "name": format!("Year {}", i),
+            "start_date": format!("202{}-09-01", i),
+            "end_date": format!("202{}-07-15", i + 1)
+        });
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/school-years")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+        assert_eq!(resp.status(), StatusCode::CREATED);
+    }
+
+    // Primera página con limit=2
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/school-years?limit=2")
+                .header(hk, hv.clone())
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 2);
+    assert!(
+        json["next_cursor"].is_string(),
+        "next_cursor must be present when there are more items"
+    );
+    let cursor = json["next_cursor"].as_str().expect("test assertion");
+
+    // Segunda página con cursor
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years?limit=2&cursor={}", cursor))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 1);
+    assert!(
+        json["next_cursor"].is_null(),
+        "next_cursor must be null when no more items"
+    );
+}
+
+// AC-13: GET /school-years/{id}/terms retorna 404 cuando el año no existe.
+#[tokio::test]
+async fn list_academic_terms_should_return_404_when_school_year_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let fake_id = uuid::Uuid::new_v4();
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years/{}/terms", fake_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// AC-13b: GET /school-years/{id}/terms retorna Page<AcademicTermResponse> paginado.
+#[tokio::test]
+async fn list_academic_terms_should_return_page_paginated() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    // Crear un año
+    let year_body = json!({
+        "code": "2026-2027",
+        "name": "Año 2026-2027",
+        "start_date": "2026-09-15",
+        "end_date": "2027-07-15"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/school-years")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(year_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
+
+    // Listar términos del año vacío
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years/{}/terms", year_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-14: GET /api/v1/academic-levels retorna Page<AcademicLevelResponse> paginado.
+#[tokio::test]
+async fn list_academic_levels_should_return_page_paginated() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    // Crear 2 niveles
+    for i in [1, 2] {
+        let body = json!({
+            "level_number": i,
+            "name": format!("Level {}", i),
+            "stage": "primary",
+            "default_grading_scale": "quantitative_0_20"
+        });
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/academic-levels")
+                    .header("content-type", "application/json")
+                    .header(hk, hv.clone())
+                    .body(Body::from(body.to_string()))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+        assert_eq!(resp.status(), StatusCode::CREATED);
+    }
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/academic-levels")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["items"].as_array().expect("test assertion").len(), 2);
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-15a: GET /school-years/{id} retorna 200 y el año escolar.
+#[tokio::test]
+async fn get_school_year_should_return_200_when_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "code": common::short_code("Y"),
+        "name": "Año específico",
+        "start_date": "2026-09-15",
+        "end_date": "2027-07-15"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/school-years")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years/{}", year_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["id"].as_str().expect("test assertion"), year_id);
+}
+
+// AC-15b: GET /school-years/{id} retorna 404 cuando no existe.
+#[tokio::test]
+async fn get_school_year_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let fake_id = uuid::Uuid::new_v4();
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years/{}", fake_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// AC-15c: GET /school-years/{id}/terms/{termId} retorna 200 y el término.
+#[tokio::test]
+async fn get_academic_term_should_return_200_when_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    let year_body = json!({
+        "code": common::short_code("Y"),
+        "name": "Año con término",
+        "start_date": "2026-09-15",
+        "end_date": "2027-07-15"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/school-years")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(year_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
+
+    let term_body = json!({
+        "term_number": 1,
+        "name": "Primer Lapso",
+        "start_date": "2026-09-15",
+        "end_date": "2026-12-15"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/school-years/{}/terms", year_id))
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(term_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let term_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let term_id = term_json["id"].as_str().expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!(
+                    "/api/v1/school-years/{}/terms/{}",
+                    year_id, term_id
+                ))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["id"].as_str().expect("test assertion"), term_id);
+}
+
+// AC-15d: GET /school-years/{id}/terms/{termId} retorna 404 cuando el término no existe.
+#[tokio::test]
+async fn get_academic_term_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    let year_body = json!({
+        "code": common::short_code("Y"),
+        "name": "Año para 404",
+        "start_date": "2026-09-15",
+        "end_date": "2027-07-15"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/school-years")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(year_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let year_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let year_id = year_json["id"].as_str().expect("test assertion");
+
+    let fake_term_id = uuid::Uuid::new_v4();
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!(
+                    "/api/v1/school-years/{}/terms/{}",
+                    year_id, fake_term_id
+                ))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// AC-15e: GET /academic-levels/{id} retorna 200 y el nivel académico.
+#[tokio::test]
+async fn get_academic_level_should_return_200_when_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+
+    let body = json!({
+        "level_number": 3,
+        "name": "Tercer Grado",
+        "stage": "primary",
+        "default_grading_scale": "quantitative_0_20"
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/academic-levels")
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let level_json: Value = serde_json::from_slice(
+        &BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes(),
+    )
+    .expect("test assertion");
+    let level_id = level_json["id"].as_str().expect("test assertion");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/academic-levels/{}", level_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(json["id"].as_str().expect("test assertion"), level_id);
+    assert_eq!(json["level_number"], 3);
+}
+
+// AC-15f: GET /academic-levels/{id} retorna 404 cuando no existe.
+#[tokio::test]
+async fn get_academic_level_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let fake_id = uuid::Uuid::new_v4();
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/academic-levels/{}", fake_id))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// AC-16: Cursor malformado responde 400 validation_error.
+#[tokio::test]
+async fn list_school_years_should_return_400_when_cursor_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/school-years?cursor=not-valid-base64!")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}

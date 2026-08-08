@@ -101,6 +101,15 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 5. Solapamiento de lapsos dentro del mismo año responde `409 term_overlap`.
 6. `level_number` duplicado responde `409 level_number_taken`.
 7. Un `teacher` autenticado puede listar pero no crear (`403 forbidden`).
+8. `GET /api/v1/school-years` devuelve estructura `Page<SchoolYearResponse>` con `items` y `next_cursor: null` cuando no hay resultados.
+9. `GET /api/v1/school-years?limit=2` con 3 años devuelve 2 elementos y `next_cursor` no nulo; la página siguiente con ese cursor devuelve el tercero y `next_cursor: null`.
+10. `GET /api/v1/school-years/{id}/terms` con año inexistente responde `404`.
+11. `GET /api/v1/school-years/{id}/terms` devuelve `Page<AcademicTermResponse>` con `items` y `next_cursor`.
+12. `GET /api/v1/academic-levels` devuelve `Page<AcademicLevelResponse>` con `items` y `next_cursor`.
+13. `GET /api/v1/school-years/{id}` responde `200` con `SchoolYearResponse`; con id inexistente responde `404`.
+14. `GET /api/v1/school-years/{id}/terms/{termId}` responde `200` con `AcademicTermResponse`; con id inexistente o que no pertenece al año responde `404`.
+15. `GET /api/v1/academic-levels/{id}` responde `200` con `AcademicLevelResponse`; con id inexistente responde `404`.
+16. `GET /api/v1/school-years?cursor=<inválido>` responde `400 validation_error`.
 
 ### Subjects (`enrollments`)
 
