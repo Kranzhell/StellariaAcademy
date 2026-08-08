@@ -8,6 +8,19 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
+ * Source paths
+ * ---------------------------------------------------------------------------
+ * Tailwind v4 con Angular CLI 22 no autodescubre los templates HTML ni
+ * los archivos .ts de los componentes. Si no se listan aqui, las
+ * utilities que escribimos en features/**\/*.html no se incluyen en
+ * el CSS compilado (los componentes se ven "sin estilos"). Mantener
+ * sincronizado si se anade un subdirectorio nuevo bajo src/.
+ * ------------------------------------------------------------------------ */
+
+@source "./src/**/*.html";
+@source "./src/**/*.ts";
+
+/* ---------------------------------------------------------------------------
  * Tema personalizado — Tailwind v4 @theme
  * ---------------------------------------------------------------------------
  * Los colores oklch, tipografia, spacing, radii y sombras se definen aqui
