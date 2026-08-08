@@ -121,7 +121,7 @@ configurado, exige el header `X-Bootstrap-Token`.
 | `first_names` | string | Sí | 1–100 caracteres |
 | `last_names` | string | Sí | 1–100 caracteres |
 | `email` | string | Sí | Contiene `@`, máx 254, case-insensitive |
-| `password` | string | Sí | 15–128 caracteres |
+| `password` | string | Sí | 8–128 caracteres |
 | `document_type` | string? | No | `"V"`, `"E"`, `"P"` (con `document_number`) |
 | `document_number` | string? | No | Máx 30 (con `document_type`) |
 | `gender` | string? | No | `"male"`, `"female"`, `"other"`. Default: `"unspecified"` |
@@ -960,7 +960,7 @@ Crea un usuario para un empleado existente. Requiere `UserManage`.
 |---|---|---|---|
 | `employee_id` | uuid | Sí | Empleado activo y sin usuario asociado. |
 | `email` | string | Sí | Formato válido, único. |
-| `password` | string | Sí | 15–128 caracteres (mismo mínimo que el bootstrap). |
+| `password` | string | Sí | 8–128 caracteres (mismo mínimo que el bootstrap). |
 | `status` | string? | No | `active` (default), `inactive` o `blocked`. |
 
 **Respuestas:** `201 Created` con `UserResponse`. `409 user_email_taken` o
