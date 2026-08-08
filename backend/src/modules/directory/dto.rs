@@ -127,6 +127,13 @@ pub struct GuardianResponse {
     pub person: PersonResponse,
 }
 
+/// Query string para `GET /api/v1/guardians`. Embebe [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListGuardiansQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
 // ── Relación estudiante-representante ─────────────────────────────────
 
 #[derive(Debug, Deserialize)]

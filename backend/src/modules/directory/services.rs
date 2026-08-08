@@ -342,12 +342,28 @@ pub async fn create_guardian(
     Ok(to_guardian_response(&gua, &person))
 }
 
-pub async fn list_guardians(state: &AppState) -> Result<Vec<GuardianResponse>, AppError> {
-    let rows = repositories::list_guardians_with_person(&state.db).await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(gua, person)| person.map(|p| to_guardian_response(&gua, &p)))
-        .collect())
+pub async fn list_guardians(
+    state: &AppState,
+    query: ListGuardiansQuery,
+) -> Result<Page<GuardianResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows =
+        repositories::list_guardians_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
+    let page = build_page(rows, limit, |(gua, _)| {
+        (gua.created_at.with_timezone(&Utc), gua.id)
+    });
+    Ok(Page {
+        items: page
+            .items
+            .into_iter()
+            .filter_map(|(gua, person)| person.map(|p| to_guardian_response(&gua, &p)))
+            .collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn get_guardian(state: &AppState, id: Uuid) -> Result<GuardianResponse, AppError> {

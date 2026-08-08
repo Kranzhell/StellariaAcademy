@@ -309,15 +309,37 @@ pub async fn insert_guardian<C: ConnectionTrait>(
     Ok(model.insert(db).await?)
 }
 
-pub async fn list_guardians_with_person(
-    db: &DatabaseConnection,
+/// Lista representantes activos con su persona, paginación cursor-based.
+/// Ordena por `(guardians.created_at DESC, guardians.id DESC)`. Usa
+/// `find_also_related` (sin N+1).
+pub async fn list_guardians_paginated<C: ConnectionTrait>(
+    db: &C,
+    cursor: Option<(DateTime<Utc>, Uuid)>,
+    fetch_limit: u64,
 ) -> Result<Vec<(guardians::Model, Option<people::Model>)>, AppError> {
-    Ok(guardians::Entity::find()
-        .filter(guardians::Column::DeletedAt.is_null())
-        .order_by(people::Column::LastNames, Order::Asc)
+    use sea_orm::sea_query::IntoCondition;
+
+    let mut condition = guardians::Column::DeletedAt.is_null().into_condition();
+
+    if let Some((ts, id)) = cursor {
+        let filter = Expr::cust_with_values(
+            "(guardians.created_at, guardians.id) < ($1::timestamptz, $2::uuid)",
+            vec![Value::from(ts.naive_utc()), Value::from(id)],
+        )
+        .into_condition();
+        condition = condition.add(filter);
+    }
+
+    let rows = guardians::Entity::find()
+        .filter(condition)
+        .order_by_desc(guardians::Column::CreatedAt)
+        .order_by_desc(guardians::Column::Id)
+        .limit(fetch_limit)
         .find_also_related(people::Entity)
         .all(db)
-        .await?)
+        .await?;
+
+    Ok(rows)
 }
 
 pub async fn find_guardian_with_person_by_id(

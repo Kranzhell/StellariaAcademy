@@ -137,8 +137,9 @@ pub async fn create_guardian(
 pub async fn list_guardians(
     State(state): State<AppState>,
     _: RequirePermission<GuardianRead>,
-) -> Result<Json<Vec<GuardianResponse>>, AppError> {
-    Ok(Json(services::list_guardians(&state).await?))
+    Query(query): Query<ListGuardiansQuery>,
+) -> Result<Json<Page<GuardianResponse>>, AppError> {
+    Ok(Json(services::list_guardians(&state, query).await?))
 }
 
 pub async fn get_guardian(
