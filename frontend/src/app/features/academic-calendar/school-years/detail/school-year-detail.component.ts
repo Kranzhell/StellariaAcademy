@@ -3,12 +3,17 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicTermResponse, SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import {
+  AcademicTermResponse,
+  CreateAcademicTermRequest,
+  SchoolYearResponse,
+} from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // SchoolYearDetailComponent
 // =============================================================================
 // Vista de lectura de un año escolar con sub-card de lapsos vinculados.
+// Soporta la creacion de nuevos lapsos via inline expansion row.
 // Resuelve la `id` via `withComponentInputBinding`.
 // =============================================================================
 
@@ -27,6 +32,9 @@ export class SchoolYearDetailComponent {
   protected readonly schoolYear = signal<SchoolYearResponse | null>(null);
   protected readonly terms = signal<AcademicTermResponse[]>([]);
   protected readonly loading = signal(false);
+  protected readonly submitting = signal(false);
+  protected readonly showCreateForm = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly dateRange = computed(() => {
     const y = this.schoolYear();
@@ -41,6 +49,11 @@ export class SchoolYearDetailComponent {
     [...this.terms()].sort((a, b) => a.term_number - b.term_number),
   );
 
+  protected readonly nextTermNumber = computed(() => {
+    const max = this.terms().reduce((max, t) => Math.max(max, t.term_number), 0);
+    return max + 1;
+  });
+
   constructor() {
     if (this.id) {
       this.load(this.id);
@@ -51,6 +64,52 @@ export class SchoolYearDetailComponent {
     if (this.id && this.schoolYear()?.id !== this.id) {
       this.load(this.id);
     }
+  }
+
+  protected toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+    this.errorMessage.set(null);
+  }
+
+  protected onFormSubmit(event: Event): void {
+    const form = event.target as HTMLFormElement;
+    const fd = new FormData(form);
+    const startDate = fd.get('start_date') as string;
+    const endDate = fd.get('end_date') as string;
+    if (startDate && endDate && startDate >= endDate) {
+      this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
+      return;
+    }
+    const termNumber = Number(fd.get('term_number'));
+    if (isNaN(termNumber) || termNumber < 1) {
+      this.errorMessage.set('El número de lapse debe ser un entero positivo.');
+      return;
+    }
+    const req: CreateAcademicTermRequest = {
+      term_number: termNumber,
+      name: (fd.get('name') as string) || undefined,
+      start_date: startDate,
+      end_date: endDate,
+      is_open: fd.has('is_open'),
+      force_open: fd.has('force_open'),
+    };
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+    this.academicCalendar
+      .createTerm(this.id, req)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.terms.update((current) => [...current, created]);
+          this.submitting.set(false);
+          this.showCreateForm.set(false);
+          form.reset();
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          this.errorMessage.set(err?.error?.message ?? 'No se pudo crear el lapse.');
+        },
+      });
   }
 
   private load(id: string): void {

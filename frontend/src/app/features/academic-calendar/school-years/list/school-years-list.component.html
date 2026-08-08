@@ -3,7 +3,16 @@
     <a routerLink="/academic-calendar" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">
       ← Calendario académico
     </a>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Años escolares</h1>
+    <div class="flex items-center justify-between gap-4 flex-wrap">
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Años escolares</h1>
+      <button
+        type="button"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
+        <span class="material-symbols-outlined text-lg">add</span>
+        Crear año escolar
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del calendario">
@@ -59,3 +68,107 @@
     }
   }
 </section>
+
+<dialog
+  #createDialog
+  class="w-full max-w-lg rounded-xl border border-(--color-border) bg-(--color-surface) p-0 text-left"
+  (click)="onDialogBackdropClick($event)">
+  <div class="flex flex-col gap-5 p-6">
+    <header class="flex items-center justify-between">
+      <h2 class="text-xl font-medium text-(--color-text)">Crear año escolar</h2>
+      <button
+        type="button"
+        (click)="closeCreateDialog()"
+        class="size-8 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
+        aria-label="Cerrar">
+        <span class="material-symbols-outlined text-lg">close</span>
+      </button>
+    </header>
+
+    <form
+      id="create-school-year-form"
+      class="flex flex-col gap-4"
+      (submit)="onFormSubmit($event)">
+
+      <div class="flex flex-col gap-1">
+        <label for="sy-code" class="text-sm font-medium text-(--color-text)">Código</label>
+        <input
+          id="sy-code"
+          name="code"
+          type="text"
+          required
+          placeholder="2025-2026"
+          class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
+          autocomplete="off" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="sy-name" class="text-sm font-medium text-(--color-text)">Nombre</label>
+        <input
+          id="sy-name"
+          name="name"
+          type="text"
+          required
+          placeholder="Año Escolar 2025–2026"
+          class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
+          autocomplete="off" />
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1">
+          <label for="sy-start" class="text-sm font-medium text-(--color-text)">Fecha de inicio</label>
+          <input
+            id="sy-start"
+            name="start_date"
+            type="date"
+            required
+            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="sy-end" class="text-sm font-medium text-(--color-text)">Fecha de fin</label>
+          <input
+            id="sy-end"
+            name="end_date"
+            type="date"
+            required
+            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+        </div>
+      </div>
+
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input
+          type="checkbox"
+          name="is_current"
+          class="size-4 rounded border-(--color-border) accent-(--color-accent)" />
+        <span class="text-sm text-(--color-text)">Marcar como año actual</span>
+      </label>
+
+      @if (errorMessage(); as err) {
+        <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+          {{ err }}
+        </p>
+      }
+    </form>
+
+    <footer class="flex justify-end gap-3">
+      <button
+        type="button"
+        (click)="closeCreateDialog()"
+        class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        form="create-school-year-form"
+        [disabled]="submitting()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
+        @if (submitting()) {
+          <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+          Creando…
+        } @else {
+          Crear año escolar
+        }
+      </button>
+    </footer>
+  </div>
+</dialog>

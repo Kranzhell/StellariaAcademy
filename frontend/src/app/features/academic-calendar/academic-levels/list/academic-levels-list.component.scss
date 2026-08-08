@@ -4,3 +4,17 @@
   max-width: 64rem;
   margin-inline: auto;
 }
+
+details {
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+details[open] summary .icon-expand {
+  transform: rotate(180deg);
+}
+
+.icon-expand {
+  transition: transform 0.2s ease;
+}

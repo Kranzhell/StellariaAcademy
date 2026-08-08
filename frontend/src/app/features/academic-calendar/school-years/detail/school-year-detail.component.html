@@ -31,9 +31,102 @@
       </div>
     </dl>
 
-    @if (termsSorted().length > 0) {
-      <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-4">
         <h2 class="text-lg font-medium text-(--color-text)">Lapsos</h2>
+        <button
+          type="button"
+          (click)="toggleCreateForm()"
+          class="flex items-center gap-1.5 text-sm text-(--color-accent) hover:opacity-80 transition-opacity">
+          <span class="material-symbols-outlined text-lg">{{ showCreateForm() ? 'remove' : 'add' }}</span>
+          {{ showCreateForm() ? 'Cancelar' : 'Agregar lapse' }}
+        </button>
+      </div>
+
+      @if (showCreateForm()) {
+        <form
+          class="flex flex-col gap-4 bg-(--color-surface) border border-(--color-accent) rounded-xl p-4"
+          (submit)="onFormSubmit($event)">
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label for="term-number" class="text-sm font-medium text-(--color-text)">Número de lapse</label>
+              <input
+                id="term-number"
+                name="term_number"
+                type="number"
+                min="1"
+                [value]="nextTermNumber()"
+                required
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)"
+                autocomplete="off" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="term-name" class="text-sm font-medium text-(--color-text)">Nombre (opcional)</label>
+              <input
+                id="term-name"
+                name="name"
+                type="text"
+                placeholder="Primer Lapse"
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
+                autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label for="term-start" class="text-sm font-medium text-(--color-text)">Fecha de inicio</label>
+              <input
+                id="term-start"
+                name="start_date"
+                type="date"
+                required
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="term-end" class="text-sm font-medium text-(--color-text)">Fecha de fin</label>
+              <input
+                id="term-end"
+                name="end_date"
+                type="date"
+                required
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-4">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                name="is_open"
+                class="size-4 rounded border-(--color-border) accent-(--color-accent)" />
+              <span class="text-sm text-(--color-text)">Marcar como abierto</span>
+            </label>
+          </div>
+
+          @if (errorMessage(); as err) {
+            <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+              {{ err }}
+            </p>
+          }
+
+          <div class="flex justify-end">
+            <button
+              type="submit"
+              [disabled]="submitting()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
+              @if (submitting()) {
+                <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                Creando…
+              } @else {
+                Crear lapse
+              }
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (termsSorted().length > 0) {
         <ul class="grid gap-3 sm:grid-cols-2">
           @for (term of termsSorted(); track term.id) {
             <li class="bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
@@ -58,12 +151,12 @@
             </li>
           }
         </ul>
-      </div>
-    } @else {
-      <div class="border border-dashed border-(--color-border) rounded-xl p-6 text-center text-(--color-text-muted)">
-        No hay lapsos registrados para este año escolar.
-      </div>
-    }
+      } @else if (!showCreateForm()) {
+        <div class="border border-dashed border-(--color-border) rounded-xl p-6 text-center text-(--color-text-muted)">
+          No hay lapsos registrados para este año escolar.
+        </div>
+      }
+    </div>
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
   } @else {

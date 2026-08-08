@@ -5,6 +5,9 @@ import { Observable } from 'rxjs';
 import {
   AcademicLevelResponse,
   AcademicTermResponse,
+  CreateAcademicLevelRequest,
+  CreateAcademicTermRequest,
+  CreateSchoolYearRequest,
   ListAcademicLevelsParams,
   ListAcademicTermsParams,
   ListSchoolYearsParams,
@@ -15,9 +18,9 @@ import {
 // =============================================================================
 // AcademicCalendarService
 // =============================================================================
-// Cliente HTTP del feature academic-calendar. Cubre los 8 endpoints de lectura
-// del backend (3 listados paginados con cursor, 3 detalles, 2 nested list).
-// Read-only MVP — create/edit/delete queda para iteraciones futuras.
+// Cliente HTTP del feature academic-calendar. Cubre 11 endpoints del backend:
+// 3 listados paginados con cursor, 3 detalles, 3 creates.
+// Read-only MVP — edit/delete queda para iteraciones futuras.
 // =============================================================================
 
 @Service()
@@ -50,6 +53,10 @@ export class AcademicCalendarService {
     return this.http.get<SchoolYearResponse>(`/academic-calendar/school-years/${id}`);
   }
 
+  createSchoolYear(body: CreateSchoolYearRequest): Observable<SchoolYearResponse> {
+    return this.http.post<SchoolYearResponse>('/academic-calendar/school-years', body);
+  }
+
   // ── Academic terms (nested under school-year) ───────────────────────────
 
   listTerms(schoolYearId: string, params?: ListAcademicTermsParams): Observable<Page<AcademicTermResponse>> {
@@ -63,6 +70,13 @@ export class AcademicCalendarService {
     return this.http.get<AcademicTermResponse>(`/academic-calendar/terms/${id}`);
   }
 
+  createTerm(schoolYearId: string, body: CreateAcademicTermRequest): Observable<AcademicTermResponse> {
+    return this.http.post<AcademicTermResponse>(
+      `/academic-calendar/school-years/${schoolYearId}/terms`,
+      body,
+    );
+  }
+
   // ── Academic levels ─────────────────────────────────────────────────────
 
   listAcademicLevels(params?: ListAcademicLevelsParams): Observable<Page<AcademicLevelResponse>> {
@@ -73,5 +87,9 @@ export class AcademicCalendarService {
 
   getAcademicLevel(id: string): Observable<AcademicLevelResponse> {
     return this.http.get<AcademicLevelResponse>(`/academic-calendar/academic-levels/${id}`);
+  }
+
+  createAcademicLevel(body: CreateAcademicLevelRequest): Observable<AcademicLevelResponse> {
+    return this.http.post<AcademicLevelResponse>('/academic-calendar/academic-levels', body);
   }
 }

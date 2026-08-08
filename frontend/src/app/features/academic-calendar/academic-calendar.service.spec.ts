@@ -8,6 +8,9 @@ import { environment } from '@env/environment';
 import {
   AcademicLevelResponse,
   AcademicTermResponse,
+  CreateAcademicLevelRequest,
+  CreateAcademicTermRequest,
+  CreateSchoolYearRequest,
   Page,
   SchoolYearResponse,
 } from './academic-calendar.types';
@@ -105,6 +108,23 @@ describe('AcademicCalendarService', () => {
       expect(req.request.params.keys().length).toBe(0);
       req.flush({ items: [], next_cursor: null });
     });
+
+    it('createSchoolYear should POST /academic-calendar/school-years with body', () => {
+      const req: CreateSchoolYearRequest = {
+        code: '2026-2027',
+        name: 'Año 2026–2027',
+        start_date: '2026-09-01',
+        end_date: '2027-06-30',
+        is_current: false,
+      };
+
+      service.createSchoolYear(req).subscribe();
+
+      const httpReq = http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years`);
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      httpReq.flush(schoolYearFixture);
+    });
   });
 
   // ── Academic terms ─────────────────────────────────────────────────────
@@ -160,6 +180,25 @@ describe('AcademicCalendarService', () => {
       expect(req.request.params.keys().length).toBe(0);
       req.flush({ items: [], next_cursor: null });
     });
+
+    it('createTerm should POST /academic-calendar/school-years/{id}/terms with body', () => {
+      const req: CreateAcademicTermRequest = {
+        term_number: 2,
+        name: 'Segundo Lapse',
+        start_date: '2026-01-15',
+        end_date: '2026-04-30',
+        is_open: false,
+      };
+
+      service.createTerm(schoolYearFixture.id, req).subscribe();
+
+      const httpReq = http.expectOne(
+        `${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}/terms`,
+      );
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      httpReq.flush(termFixture);
+    });
   });
 
   // ── Academic levels ────────────────────────────────────────────────────
@@ -208,6 +247,22 @@ describe('AcademicCalendarService', () => {
       const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/academic-calendar/academic-levels`);
       expect(req.request.params.keys().length).toBe(0);
       req.flush({ items: [], next_cursor: null });
+    });
+
+    it('createAcademicLevel should POST /academic-calendar/academic-levels with body', () => {
+      const req: CreateAcademicLevelRequest = {
+        level_number: 2,
+        name: 'Segundo',
+        stage: 'primary',
+        default_grading_scale: 'numeric_1_5',
+      };
+
+      service.createAcademicLevel(req).subscribe();
+
+      const httpReq = http.expectOne(`${environment.apiBaseUrl}/academic-calendar/academic-levels`);
+      expect(httpReq.request.method).toBe('POST');
+      expect(httpReq.request.body).toEqual(req);
+      httpReq.flush(academicLevelFixture);
     });
   });
 });
