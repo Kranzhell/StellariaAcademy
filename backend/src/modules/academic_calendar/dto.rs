@@ -2,6 +2,8 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::core::pagination::PaginationParams;
+
 // ── School years ──────────────────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]
@@ -68,4 +70,28 @@ pub struct AcademicLevelResponse {
     pub name: String,
     pub stage: String,
     pub default_grading_scale: String,
+}
+
+// ── Query params para paginación cursor-based ─────────────────────────────────
+
+/// Query string para `GET /api/v1/school-years`. Embebe [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListSchoolYearsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
+/// Query string para `GET /api/v1/school-years/{id}/terms`. Embebe
+/// [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListAcademicTermsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
+}
+
+/// Query string para `GET /api/v1/academic-levels`. Embebe [`PaginationParams`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ListAcademicLevelsQuery {
+    #[serde(flatten)]
+    pub pagination: PaginationParams,
 }

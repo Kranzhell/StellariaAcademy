@@ -3,6 +3,7 @@ use sea_orm::{Set, TransactionTrait};
 use uuid::Uuid;
 
 use crate::core::errors::{AppError, constraint_name, is_exclusion_violation, is_unique_violation};
+use crate::core::pagination::{Page, build_page, decode_cursor};
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{AcademicStage, GradingScaleType};
 use crate::entities::{academic_levels, academic_terms, school_years};
@@ -47,9 +48,29 @@ pub async fn create_school_year(
     Ok(to_school_year_response(&inserted))
 }
 
-pub async fn list_school_years(state: &AppState) -> Result<Vec<SchoolYearResponse>, AppError> {
-    let years = repositories::list_school_years(&state.db).await?;
-    Ok(years.iter().map(to_school_year_response).collect())
+pub async fn list_school_years(
+    state: &AppState,
+    query: ListSchoolYearsQuery,
+) -> Result<Page<SchoolYearResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows =
+        repositories::list_school_years_paginated(&state.db, cursor, u64::from(limit) + 1).await?;
+    let page = build_page(rows, limit, |y| (y.created_at.with_timezone(&Utc), y.id));
+    Ok(Page {
+        items: page.items.iter().map(to_school_year_response).collect(),
+        next_cursor: page.next_cursor,
+    })
+}
+
+pub async fn get_school_year(state: &AppState, id: Uuid) -> Result<SchoolYearResponse, AppError> {
+    let year = repositories::find_school_year_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(to_school_year_response(&year))
 }
 
 // ── Academic terms ────────────────────────────────────────────────────
@@ -90,15 +111,48 @@ pub async fn create_academic_term(
 pub async fn list_academic_terms(
     state: &AppState,
     school_year_id: Uuid,
-) -> Result<Vec<AcademicTermResponse>, AppError> {
-    // Verificar que el año escolar existe.
+    query: ListAcademicTermsQuery,
+) -> Result<Page<AcademicTermResponse>, AppError> {
     let year = repositories::find_school_year_by_id(&state.db, school_year_id).await?;
     if year.is_none() {
         return Err(AppError::NotFound);
     }
 
-    let terms = repositories::list_terms_by_school_year(&state.db, school_year_id).await?;
-    Ok(terms.iter().map(to_academic_term_response).collect())
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows = repositories::list_terms_by_school_year_paginated(
+        &state.db,
+        school_year_id,
+        cursor,
+        u64::from(limit) + 1,
+    )
+    .await?;
+    let page = build_page(rows, limit, |t| (t.created_at.with_timezone(&Utc), t.id));
+    Ok(Page {
+        items: page.items.iter().map(to_academic_term_response).collect(),
+        next_cursor: page.next_cursor,
+    })
+}
+
+pub async fn get_academic_term(
+    state: &AppState,
+    school_year_id: Uuid,
+    term_id: Uuid,
+) -> Result<AcademicTermResponse, AppError> {
+    let year = repositories::find_school_year_by_id(&state.db, school_year_id).await?;
+    if year.is_none() {
+        return Err(AppError::NotFound);
+    }
+    let term = repositories::find_academic_term_by_id(&state.db, term_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if term.school_year_id != school_year_id {
+        return Err(AppError::NotFound);
+    }
+    Ok(to_academic_term_response(&term))
 }
 
 // ── Academic levels ───────────────────────────────────────────────────
@@ -145,9 +199,31 @@ pub async fn create_academic_level(
 
 pub async fn list_academic_levels(
     state: &AppState,
-) -> Result<Vec<AcademicLevelResponse>, AppError> {
-    let levels = repositories::list_academic_levels(&state.db).await?;
-    Ok(levels.iter().map(to_academic_level_response).collect())
+    query: ListAcademicLevelsQuery,
+) -> Result<Page<AcademicLevelResponse>, AppError> {
+    let limit = query.pagination.effective_limit();
+    let cursor = match query.pagination.cursor.as_deref() {
+        Some(c) => Some(decode_cursor(c)?),
+        None => None,
+    };
+    let rows =
+        repositories::list_academic_levels_paginated(&state.db, cursor, u64::from(limit) + 1)
+            .await?;
+    let page = build_page(rows, limit, |l| (l.created_at.with_timezone(&Utc), l.id));
+    Ok(Page {
+        items: page.items.iter().map(to_academic_level_response).collect(),
+        next_cursor: page.next_cursor,
+    })
+}
+
+pub async fn get_academic_level(
+    state: &AppState,
+    id: Uuid,
+) -> Result<AcademicLevelResponse, AppError> {
+    let level = repositories::find_academic_level_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(to_academic_level_response(&level))
 }
 
 // ── Validaciones ──────────────────────────────────────────────────────

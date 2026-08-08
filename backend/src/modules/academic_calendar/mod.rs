@@ -16,6 +16,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/school-years", post(controllers::create_school_year))
         .route("/school-years", get(controllers::list_school_years))
+        .route("/school-years/{id}", get(controllers::get_school_year))
         .route(
             "/school-years/{id}/terms",
             post(controllers::create_academic_term),
@@ -24,6 +25,14 @@ pub fn router() -> Router<AppState> {
             "/school-years/{id}/terms",
             get(controllers::list_academic_terms),
         )
+        .route(
+            "/school-years/{id}/terms/{termId}",
+            get(controllers::get_academic_term),
+        )
         .route("/academic-levels", post(controllers::create_academic_level))
         .route("/academic-levels", get(controllers::list_academic_levels))
+        .route(
+            "/academic-levels/{id}",
+            get(controllers::get_academic_level),
+        )
 }
