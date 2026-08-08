@@ -1460,3 +1460,73 @@ async fn list_student_guardians_should_return_page_when_under_limit() {
     assert!(json["next_cursor"].is_null());
     assert_eq!(json["items"][0]["relationship"], "Madre");
 }
+
+// AC-S1: GET /api/v1/students responde Page<T>.
+#[tokio::test]
+async fn list_students_should_return_page_shape() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/students")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    assert!(json["next_cursor"].is_null());
+}
+
+// AC-G1: GET /api/v1/guardians responde Page<T>.
+#[tokio::test]
+async fn list_guardians_should_return_page_shape() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (hk, hv) = auth_header(&token);
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/api/v1/guardians")
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["items"].is_array());
+    assert!(json["next_cursor"].is_null());
+}
