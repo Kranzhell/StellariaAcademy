@@ -9,3 +9,7 @@ onlyBuiltDependencies:
   - "@parcel/watcher"
   - "lmdb"
   - "msgpackr-extract"
+
+# Bloquea paquetes publicados en las ultimas 24h (1440 minutos).
+# Mitiga ataques de "fresh release hijack" / "typosquatting de recien publicado".
+minimumReleaseAge: 1440
