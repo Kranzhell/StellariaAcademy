@@ -96,6 +96,15 @@ pub async fn delete_employee(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn update_employee(
+    State(state): State<AppState>,
+    _: RequirePermission<EmployeeManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateEmployeeRequest>,
+) -> Result<Json<EmployeeResponse>, AppError> {
+    Ok(Json(services::update_employee(&state, id, req).await?))
+}
+
 // ── Estudiantes ───────────────────────────────────────────────────────
 
 pub async fn create_student(

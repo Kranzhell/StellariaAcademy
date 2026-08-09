@@ -1784,3 +1784,217 @@ async fn update_person_should_clear_email_when_empty_string() {
 
     assert_eq!(resp.status(), StatusCode::OK);
 }
+
+// =============================================================================
+// PATCH /api/v1/employees/{id}
+// =============================================================================
+
+/// Crea un empleado y devuelve su id. Helper para los tests de PATCH.
+async fn create_employee_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
+    let (hk, hv) = auth_header(token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/employees")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    json["id"].as_str().expect("test assertion").to_string()
+}
+
+// AC-E-PATCH-1: PATCH válido → 200 y campos modificados se reflejan.
+#[tokio::test]
+async fn update_employee_should_return_200_when_valid_fields() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let emp_id = create_employee_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" },
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/employees/{emp_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(
+                    json!({
+                        "position": "Docente de matemáticas",
+                        "specialty": "Análisis numérico"
+                    })
+                    .to_string(),
+                ))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    assert_eq!(json["position"], "Docente de matemáticas");
+    assert_eq!(json["specialty"], "Análisis numérico");
+    assert_eq!(json["employee_type"], "teacher");
+}
+
+// AC-E-PATCH-2: PATCH con body vacío → 400.
+#[tokio::test]
+async fn update_employee_should_return_400_when_body_empty() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let emp_id = create_employee_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" },
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/employees/{emp_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from("{}"))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-E-PATCH-3: PATCH con código ya en uso por otro empleado → 409.
+#[tokio::test]
+async fn update_employee_should_return_409_when_code_taken_by_other() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    // Primer empleado con código "EMP-A".
+    let _ = create_employee_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" },
+            "employee_type": "teacher",
+            "employee_code": "EMP-A"
+        }),
+    )
+    .await;
+
+    // Segundo empleado sin código.
+    let emp2_id = create_employee_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Otro", "last_names": "Empleado" },
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+
+    // PATCH del segundo para usar "EMP-A" → 409.
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/employees/{emp2_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "employee_code": "EMP-A" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "employee_code_taken");
+}
+
+// AC-E-PATCH-4: PATCH sobre id inexistente → 404.
+#[tokio::test]
+async fn update_employee_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri("/api/v1/employees/00000000-0000-0000-0000-000000000999")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "position": "X" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
