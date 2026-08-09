@@ -43,7 +43,17 @@
     </dl>
 
     <section class="flex flex-col gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
-      <h2 class="text-sm font-medium text-(--color-text)">Representantes vinculados</h2>
+      <header class="flex items-center justify-between gap-3">
+        <h2 class="text-sm font-medium text-(--color-text)">Representantes vinculados</h2>
+        <button
+          type="button"
+          data-testid="link-guardian"
+          (click)="openLinkDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
+          <span class="material-symbols-outlined text-lg">person_add</span>
+          Vincular
+        </button>
+      </header>
       @if (links().length === 0) {
         <p class="text-sm text-(--color-text-muted)">Este estudiante no tiene representantes vinculados todavía.</p>
       } @else {
@@ -56,7 +66,7 @@
                   Ver representante →
                 </a>
               </div>
-              <div class="flex flex-wrap gap-1">
+              <div class="flex flex-wrap items-center gap-1">
                 @if (link.is_primary) {
                   <span class="text-xs uppercase tracking-wide text-(--color-accent-warm) bg-(--color-accent-warm-soft) px-2 py-0.5 rounded-full">Principal</span>
                 }
@@ -66,6 +76,14 @@
                 @if (!link.receives_notifications) {
                   <span class="text-xs uppercase tracking-wide text-(--color-text-muted) bg-(--color-surface-sunken) px-2 py-0.5 rounded-full">Sin notificaciones</span>
                 }
+                <button
+                  type="button"
+                  [attr.data-testid]="'unlink-' + link.guardian_id"
+                  (click)="openUnlinkDialog(link)"
+                  class="ml-1 size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-red-50 hover:text-red-600 transition-colors"
+                  aria-label="Desvincular representante">
+                  <span class="material-symbols-outlined text-lg">link_off</span>
+                </button>
               </div>
             </li>
           }
@@ -123,3 +141,70 @@
   (openChange)="deleteOpen.set($event)"
   (cancel)="closeDeleteDialog()"
   (confirm)="confirmDelete()" />
+
+<stl-form-dialog
+  [open]="linkOpen()"
+  title="Vincular representante"
+  submitLabel="Vincular"
+  cancelLabel="Cancelar"
+  [submitting]="linkSubmitting()"
+  [errorMessage]="linkError()"
+  [formId]="linkFormId"
+  (openChange)="linkOpen.set($event)"
+  (cancel)="closeLinkDialog()">
+  <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4">
+    <stl-text-input
+      inputId="link-guardian-search"
+      label="Buscar representante"
+      type="search"
+      placeholder="Nombre, apellido o documento"
+      helperText="Filtra sobre la primera página de representantes cargada."
+      (input)="onLinkSearch(($any($event.target)).value)" />
+    @if (linkLoadingGuardians()) {
+      <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
+    } @else if (filteredAvailableGuardians().length === 0) {
+      <p class="text-sm text-(--color-text-muted)">No hay representantes disponibles para vincular.</p>
+    } @else {
+      <stl-select
+        inputId="link-guardian-id"
+        label="Representante"
+        [options]="filteredAvailableGuardians()"
+        placeholder="Selecciona un representante"
+        [required]="true"
+        [formControl]="linkForm.controls.guardian_id" />
+    }
+    <stl-text-input
+      inputId="link-relationship"
+      label="Relación"
+      placeholder="Madre, Padre, Tía, Representante legal…"
+      [required]="true"
+      [formControl]="linkForm.controls.relationship" />
+    <fieldset class="flex flex-col gap-2 border border-(--color-border) rounded-lg p-3">
+      <legend class="px-1 text-xs uppercase tracking-wide text-(--color-text-muted)">Opciones</legend>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent)" />
+        Es representante principal
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent)" />
+        Puede retirar al estudiante
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent)" />
+        Recibe notificaciones
+      </label>
+    </fieldset>
+  </form>
+</stl-form-dialog>
+
+@if (unlinkTarget(); as target) {
+  <stl-confirm-dialog
+    [open]="unlinkTarget() !== null"
+    title="Desvincular representante"
+    [message]="'¿Quitar la relación «' + target.relationship + '» del estudiante?'"
+    confirmLabel="Desvincular"
+    confirmTone="danger"
+    (openChange)="closeUnlinkDialog()"
+    (cancel)="closeUnlinkDialog()"
+    (confirm)="confirmUnlink()" />
+}

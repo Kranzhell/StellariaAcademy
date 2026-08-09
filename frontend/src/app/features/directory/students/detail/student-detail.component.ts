@@ -13,21 +13,24 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
 import {
+  GuardianResponse,
+  LinkGuardianRequest,
   StudentGuardianResponse,
   StudentResponse,
   UpdateStudentRequest,
 } from '@features/directory/directory.types';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 // =============================================================================
 // StudentDetailComponent
 // =============================================================================
-// Vista de lectura de un estudiante con edición (PATCH), borrado lógico
-// y lista de representantes vinculados. El sub-card de representantes
-// queda read-only en esta iteración: las acciones link/unlink se montan
-// en Bloques F1/F2 sobre esta misma vista.
+// Vista de lectura de un estudiante con edición (PATCH), borrado lógico,
+// gestión de representantes vinculados (link/unlink) y lista de los
+// representantes activos. El link form carga la primera página de
+// guardians al abrirse y filtra client-side sobre el `searchTerm`.
 // =============================================================================
 
 @Component({
@@ -37,6 +40,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
     RouterLink,
     ConfirmDialogComponent,
     FormDialogComponent,
+    SelectComponent,
     TextInputComponent,
   ],
   templateUrl: './student-detail.component.html',
@@ -46,6 +50,7 @@ export class StudentDetailComponent {
   readonly id = input('');
 
   protected readonly editFormId = 'edit-student-form';
+  protected readonly linkFormId = 'link-guardian-form';
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -72,6 +77,45 @@ export class StudentDetailComponent {
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+
+  // ── Estado del modal de link ──────────────────────────────────────────
+
+  protected readonly linkOpen = signal(false);
+  protected readonly linkSubmitting = signal(false);
+  protected readonly linkError = signal<string | null>(null);
+  protected readonly linkLoadingGuardians = signal(false);
+  protected readonly availableGuardians = signal<GuardianResponse[]>([]);
+  protected readonly linkSearch = signal('');
+
+  protected readonly linkForm = new FormGroup({
+    guardian_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    relationship: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    is_primary: new FormControl(false, { nonNullable: true }),
+    can_pick_up: new FormControl(false, { nonNullable: true }),
+    receives_notifications: new FormControl(true, { nonNullable: true }),
+  });
+
+  protected readonly filteredAvailableGuardians = computed<SelectOption[]>(() => {
+    const term = this.linkSearch().trim().toLowerCase();
+    const linkedIds = new Set(this.links().map((l) => l.guardian_id));
+    return this.availableGuardians()
+      .filter((g) => !linkedIds.has(g.id))
+      .filter((g) => {
+        if (!term) return true;
+        const haystack = `${g.person.first_names} ${g.person.last_names} ${g.person.document_number ?? ''}`.toLowerCase();
+        return haystack.includes(term);
+      })
+      .map((g) => ({
+        value: g.id,
+        label: `${g.person.first_names} ${g.person.last_names}`,
+      }));
+  });
+
+  // ── Estado del modal de confirmación de unlink ────────────────────────
+
+  protected readonly unlinkTarget = signal<StudentGuardianResponse | null>(null);
+  protected readonly unlinkSubmitting = signal(false);
+  protected readonly unlinkError = signal<string | null>(null);
 
   protected readonly fullName = computed(() => {
     const s = this.student();
@@ -178,6 +222,96 @@ export class StudentDetailComponent {
       });
   }
 
+  // ── Link representante ────────────────────────────────────────────────
+
+  protected openLinkDialog(): void {
+    this.linkError.set(null);
+    this.linkForm.reset({
+      guardian_id: '',
+      relationship: '',
+      is_primary: false,
+      can_pick_up: false,
+      receives_notifications: true,
+    });
+    this.linkSearch.set('');
+    this.linkOpen.set(true);
+    this.loadAvailableGuardians();
+  }
+
+  protected closeLinkDialog(): void {
+    this.linkOpen.set(false);
+  }
+
+  protected onLinkSearch(value: string): void {
+    this.linkSearch.set(value);
+  }
+
+  protected submitLink(): void {
+    const s = this.student();
+    if (!s) return;
+    if (this.linkForm.invalid) {
+      this.linkForm.markAllAsTouched();
+      return;
+    }
+    this.linkSubmitting.set(true);
+    this.linkError.set(null);
+    const raw = this.linkForm.getRawValue();
+    const body: LinkGuardianRequest = {
+      guardian_id: raw.guardian_id,
+      relationship: raw.relationship.trim(),
+      is_primary: raw.is_primary,
+      can_pick_up: raw.can_pick_up,
+      receives_notifications: raw.receives_notifications,
+    };
+    this.directory
+      .linkGuardian(s.id, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (linked) => {
+          this.links.update((current) => [...current, linked]);
+          this.linkSubmitting.set(false);
+          this.linkOpen.set(false);
+        },
+        error: (err) => {
+          this.linkSubmitting.set(false);
+          this.linkError.set(err?.error?.message ?? 'No se pudo vincular el representante.');
+        },
+      });
+  }
+
+  // ── Unlink representante ──────────────────────────────────────────────
+
+  protected openUnlinkDialog(link: StudentGuardianResponse): void {
+    this.unlinkError.set(null);
+    this.unlinkTarget.set(link);
+  }
+
+  protected closeUnlinkDialog(): void {
+    this.unlinkTarget.set(null);
+  }
+
+  protected confirmUnlink(): void {
+    const s = this.student();
+    const link = this.unlinkTarget();
+    if (!s || !link) return;
+    this.unlinkSubmitting.set(true);
+    this.unlinkError.set(null);
+    this.directory
+      .unlinkGuardian(s.id, link.guardian_id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.links.update((current) => current.filter((l) => l.id !== link.id));
+          this.unlinkSubmitting.set(false);
+          this.unlinkTarget.set(null);
+        },
+        error: (err) => {
+          this.unlinkSubmitting.set(false);
+          this.unlinkError.set(err?.error?.message ?? 'No se pudo desvincular el representante.');
+        },
+      });
+  }
+
   // ── Carga ─────────────────────────────────────────────────────────────
 
   private load(id: string): void {
@@ -203,6 +337,22 @@ export class StudentDetailComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => this.links.set(page.items),
+      });
+  }
+
+  private loadAvailableGuardians(): void {
+    this.linkLoadingGuardians.set(true);
+    this.directory
+      .listGuardians()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.availableGuardians.set(page.items);
+          this.linkLoadingGuardians.set(false);
+        },
+        error: () => {
+          this.linkLoadingGuardians.set(false);
+        },
       });
   }
 }

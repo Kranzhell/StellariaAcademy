@@ -196,4 +196,190 @@ describe('StudentDetailComponent', () => {
       fixture.detectChanges();
     });
   });
+
+  describe('link guardian flow', () => {
+    const guardianFixture = {
+      id: '00000000-0000-0000-0000-000000000099',
+      person_id: '00000000-0000-0000-0000-000000000098',
+      occupation: 'Madre',
+      person: {
+        id: '00000000-0000-0000-0000-000000000098',
+        first_names: 'Ana',
+        last_names: 'Lovelace',
+        document_type: null,
+        document_number: null,
+        birth_date: null,
+        gender: 'female',
+        address: null,
+        phone: null,
+        email: null,
+      },
+    };
+
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('loads the first page of guardians when the link dialog opens', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [guardianFixture], next_cursor: null });
+      fixture.detectChanges();
+    });
+
+    it('POSTs the link payload and appends the new relationship', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      http.expectOne(`${environment.apiBaseUrl}/guardians`).flush({
+        items: [guardianFixture],
+        next_cursor: null,
+      });
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['linkForm'].patchValue({
+        guardian_id: guardianFixture.id,
+        relationship: 'Madre',
+        is_primary: true,
+      });
+
+      fixture.detectChanges();
+
+      // El submit button vive en el footer de <stl-form-dialog> (fuera
+      // del <form> proyectado). Disparamos el evento submit sobre el
+      // form directamente, que es equivalente a hacer click en el botón
+      // y dispara (ngSubmit) del FormGroup.
+      const linkFormEl = fixture.debugElement.query(By.css(`#${component['linkFormId']}`))
+        .nativeElement as HTMLFormElement;
+      linkFormEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/${student.id}/guardians`,
+      );
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        guardian_id: guardianFixture.id,
+        relationship: 'Madre',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      });
+      const newLink: StudentGuardianResponse = {
+        id: '00000000-0000-0000-0000-000000000123',
+        student_id: student.id,
+        guardian_id: guardianFixture.id,
+        relationship: 'Madre',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      };
+      req.flush(newLink);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Madre');
+    });
+  });
+
+  describe('unlink guardian flow', () => {
+    const existingLink: StudentGuardianResponse = {
+      id: '00000000-0000-0000-0000-000000000050',
+      student_id: student.id,
+      guardian_id: '00000000-0000-0000-0000-000000000040',
+      relationship: 'Madre',
+      is_primary: true,
+      can_pick_up: true,
+      receives_notifications: true,
+    };
+
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the confirm dialog when the unlink button is clicked', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [existingLink], next_cursor: null });
+      fixture.detectChanges();
+
+      const unlinkBtn = fixture.debugElement.query(
+        By.css(`[data-testid="unlink-${existingLink.guardian_id}"]`),
+      );
+      expect(unlinkBtn).not.toBeNull();
+      unlinkBtn.nativeElement.click();
+      fixture.detectChanges();
+
+      // Sólo el dialog de unlink (renderizado condicionalmente) está abierto.
+      // El dialog de delete de estudiante sigue cerrado.
+      const openDialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(openDialog).not.toBeNull();
+      const dangerBtn = openDialog.query(By.css('[data-testid="confirm-danger"]'));
+      expect(dangerBtn).not.toBeNull();
+    });
+
+    it('DELETEs the link and removes the row from the displayed list', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [existingLink], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css(`[data-testid="unlink-${existingLink.guardian_id}"]`))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const openDialog = fixture.debugElement.query(By.css('dialog[open]'));
+      openDialog.query(By.css('[data-testid="confirm-danger"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/students/${student.id}/guardians/${existingLink.guardian_id}`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('no tiene representantes');
+    });
+  });
 });
