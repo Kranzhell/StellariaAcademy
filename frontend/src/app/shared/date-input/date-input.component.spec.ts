@@ -34,6 +34,24 @@ class TestHostComponent {
   control = new FormControl('', { nonNullable: true });
 }
 
+function openPicker(fixture: ComponentFixture<TestHostComponent>): void {
+  const toggle = fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
+    .nativeElement as HTMLButtonElement;
+  toggle.click();
+  fixture.detectChanges();
+}
+
+function closePicker(fixture: ComponentFixture<TestHostComponent>): void {
+  const toggle = fixture.debugElement.query(By.css('button[aria-label="Cerrar calendario"]'))
+    ?.nativeElement as HTMLButtonElement | undefined;
+  toggle?.click();
+  fixture.detectChanges();
+}
+
+function pickerPanel(): HTMLElement | null {
+  return document.querySelector('.stl-date-pane');
+}
+
 describe('DateInputComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let host: TestHostComponent;
@@ -45,6 +63,11 @@ describe('DateInputComponent', () => {
     await TestBed.configureTestingModule({
       imports: [DateInputComponent],
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    // Asegura que ningún pane queda colgando entre tests.
+    closePicker(fixture);
   });
 
   function render(overrides: Partial<TestHostComponent> = {}): void {
@@ -127,32 +150,38 @@ describe('DateInputComponent', () => {
     expect(input.getAttribute('aria-invalid')).toBe('false');
   });
 
+  it('mounts the calendar inside .cdk-overlay-container (not in the host) when opened', () => {
+    render();
+    expect(pickerPanel()).toBeNull();
+    openPicker(fixture);
+    const pane = pickerPanel();
+    expect(pane).not.toBeNull();
+    const overlayContainer = document.querySelector('.cdk-overlay-container');
+    expect(overlayContainer).not.toBeNull();
+    expect(overlayContainer?.contains(pane)).toBe(true);
+    const hostEl = fixture.debugElement.nativeElement as HTMLElement;
+    expect(hostEl.querySelector('[role="grid"]')).toBeNull();
+  });
+
   it('opens the calendar popover when the toggle button is clicked', () => {
     render();
-    const toggle = fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
-      .nativeElement as HTMLButtonElement;
-    toggle.click();
-    fixture.detectChanges();
-    const grid = fixture.debugElement.query(By.css('[role="grid"]'));
+    openPicker(fixture);
+    const grid = pickerPanel()?.querySelector('[role="grid"]');
     expect(grid).not.toBeNull();
   });
 
   it('renders 42 day cells in the calendar grid', () => {
     render();
-    fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
-      .nativeElement.click();
-    fixture.detectChanges();
-    const cells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-    expect(cells.length).toBe(42);
+    openPicker(fixture);
+    const cells = pickerPanel()?.querySelectorAll('[role="gridcell"]');
+    expect(cells?.length).toBe(42);
   });
 
   it('selects a day when a cell is clicked', () => {
     render();
-    fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
-      .nativeElement.click();
-    fixture.detectChanges();
-    const cells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-    (cells[15]?.nativeElement as HTMLButtonElement).click();
+    openPicker(fixture);
+    const cells = pickerPanel()?.querySelectorAll('[role="gridcell"]') ?? [];
+    (cells[15] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(host.control.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(input.value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
@@ -160,14 +189,10 @@ describe('DateInputComponent', () => {
 
   it('closes the calendar when the toggle button is clicked twice', () => {
     render();
-    const toggle = fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
-      .nativeElement as HTMLButtonElement;
-    toggle.click();
-    fixture.detectChanges();
-    toggle.click();
-    fixture.detectChanges();
-    const grid = fixture.debugElement.query(By.css('[role="grid"]'));
-    expect(grid).toBeNull();
+    openPicker(fixture);
+    expect(pickerPanel()).not.toBeNull();
+    closePicker(fixture);
+    expect(pickerPanel()).toBeNull();
   });
 
   it('disables the input when the control is disabled', () => {
@@ -181,14 +206,14 @@ describe('DateInputComponent', () => {
 
   describe('drill-down', () => {
     function openPopover(): void {
-      fixture.debugElement.query(By.css('button[aria-label="Abrir calendario"]'))
-        .nativeElement.click();
-      fixture.detectChanges();
+      openPicker(fixture);
     }
 
     function headerTitle(): string {
-      return fixture.debugElement.query(By.css('[aria-live="polite"], button[aria-label="Ver meses"], button[aria-label="Ver años"]'))
-        ?.nativeElement.textContent?.trim() ?? '';
+      const pane = pickerPanel();
+      if (!pane) return '';
+      return pane.querySelector('[aria-live="polite"], button[aria-label="Ver meses"], button[aria-label="Ver años"]')
+        ?.textContent?.trim() ?? '';
     }
 
     it('shows "Mes YYYY" as the clickable header in day view', () => {
@@ -200,39 +225,34 @@ describe('DateInputComponent', () => {
     it('switches to month view when the title is clicked in day view', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(headerTitle()).toMatch(/^\d{4}$/);
-      const monthCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      expect(monthCells.length).toBe(12);
+      const monthCells = pickerPanel()?.querySelectorAll('[role="gridcell"]');
+      expect(monthCells?.length).toBe(12);
     });
 
     it('switches to year view when the title is clicked in month view', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      fixture.debugElement.query(By.css('button[aria-label="Ver años"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver años"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(headerTitle()).toMatch(/^\d{4} - \d{4}$/);
-      const yearCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      expect(yearCells.length).toBe(12);
+      const yearCells = pickerPanel()?.querySelectorAll('[role="gridcell"]');
+      expect(yearCells?.length).toBe(12);
     });
 
     it('renders a non-clickable title in year view', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      fixture.debugElement.query(By.css('button[aria-label="Ver años"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver años"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const buttonTitle = fixture.debugElement.query(By.css('button[aria-label="Ver años"]'));
-      const textTitle = fixture.debugElement.query(By.css('[aria-live="polite"]'));
+      const buttonTitle = pickerPanel()?.querySelector('button[aria-label="Ver años"]');
+      const textTitle = pickerPanel()?.querySelector('[aria-live="polite"]');
       expect(buttonTitle).toBeNull();
       expect(textTitle).not.toBeNull();
     });
@@ -240,35 +260,31 @@ describe('DateInputComponent', () => {
     it('returns to day view with the picked month when a month cell is clicked', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      // Pick the third month cell (Marzo)
-      const monthCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      (monthCells[2]?.nativeElement as HTMLButtonElement).click();
+      const monthCells = pickerPanel()?.querySelectorAll('[role="gridcell"]') ?? [];
+      (monthCells[2] as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(headerTitle()).toMatch(/Marzo \d{4}/);
-      const dayCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      expect(dayCells.length).toBe(42);
+      const dayCells = pickerPanel()?.querySelectorAll('[role="gridcell"]');
+      expect(dayCells?.length).toBe(42);
     });
 
     it('returns to month view with the picked year when a year cell is clicked', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      fixture.debugElement.query(By.css('button[aria-label="Ver años"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver años"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const yearCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      const picked = yearCells[5]?.nativeElement as HTMLButtonElement;
+      const yearCells = pickerPanel()?.querySelectorAll('[role="gridcell"]') ?? [];
+      const picked = yearCells[5] as HTMLButtonElement;
       const pickedYear = Number(picked.textContent?.trim());
       picked.click();
       fixture.detectChanges();
       expect(headerTitle()).toBe(pickedYear.toString());
-      const monthCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      expect(monthCells.length).toBe(12);
+      const monthCells = pickerPanel()?.querySelectorAll('[role="gridcell"]');
+      expect(monthCells?.length).toBe(12);
     });
 
     it('disables month cells that fall outside the min/max range', () => {
@@ -276,30 +292,23 @@ describe('DateInputComponent', () => {
       host.control.setValue('2024-08-15');
       fixture.detectChanges();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const monthCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      // May (index 4) is fully before min 2024-06-01
-      expect((monthCells[4]?.nativeElement as HTMLButtonElement).disabled).toBe(true);
-      // June (index 5) has June 1 = min, valid
-      expect((monthCells[5]?.nativeElement as HTMLButtonElement).disabled).toBe(false);
-      // December (index 11) is the last fully-valid month
-      expect((monthCells[11]?.nativeElement as HTMLButtonElement).disabled).toBe(false);
+      const monthCells = pickerPanel()?.querySelectorAll('[role="gridcell"]') ?? [];
+      expect((monthCells[4] as HTMLButtonElement).disabled).toBe(true);
+      expect((monthCells[5] as HTMLButtonElement).disabled).toBe(false);
+      expect((monthCells[11] as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('navigates the year view by decade via the chevron buttons', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      fixture.debugElement.query(By.css('button[aria-label="Ver años"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver años"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       const firstTitle = headerTitle();
-      fixture.debugElement.query(By.css('button[aria-label="Década siguiente"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Década siguiente"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       const nextTitle = headerTitle();
       expect(firstTitle).not.toBe(nextTitle);
@@ -311,19 +320,16 @@ describe('DateInputComponent', () => {
     it('closes the popover with Esc from any view', () => {
       render();
       openPopover();
-      fixture.debugElement.query(By.css('button[aria-label="Ver meses"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver meses"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      fixture.debugElement.query(By.css('button[aria-label="Ver años"]'))
-        .nativeElement.click();
+      (pickerPanel()?.querySelector('button[aria-label="Ver años"]') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const yearCells = fixture.debugElement.queryAll(By.css('[role="gridcell"]'));
-      (yearCells[0]?.nativeElement as HTMLButtonElement).dispatchEvent(
+      const yearCells = pickerPanel()?.querySelectorAll('[role="gridcell"]') ?? [];
+      (yearCells[0] as HTMLButtonElement).dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
       fixture.detectChanges();
-      const grid = fixture.debugElement.query(By.css('[role="grid"]'));
-      expect(grid).toBeNull();
+      expect(pickerPanel()).toBeNull();
     });
   });
 });

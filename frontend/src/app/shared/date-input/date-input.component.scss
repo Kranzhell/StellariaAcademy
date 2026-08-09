@@ -1,4 +1,8 @@
+/* Hallmark · component: date-input · genre: editorial · theme: Stellaria
+ * El popover se monta via CDK Overlay sobre .stl-date-pane (en styles.css).
+ * El :host ya no necesita position: relative: el CDK Overlay posiciona el
+ * pane en coordenadas absolutas globales a partir del input trigger.
+ */
 :host {
   display: block;
-  position: relative;
 }
