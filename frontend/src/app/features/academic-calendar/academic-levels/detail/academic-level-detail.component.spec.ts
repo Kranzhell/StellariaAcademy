@@ -45,7 +45,7 @@ describe('AcademicLevelDetailComponent', () => {
   it('fetches and renders the academic level', () => {
     renderWithId(levelFixture.id);
 
-    const req = http.expectOne(`${environment.apiBaseUrl}/academic-calendar/academic-levels/${levelFixture.id}`);
+    const req = http.expectOne(`${environment.apiBaseUrl}/academic-levels/${levelFixture.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(levelFixture);
     fixture.detectChanges();
