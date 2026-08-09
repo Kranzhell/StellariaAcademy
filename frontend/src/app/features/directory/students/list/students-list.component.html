@@ -1,7 +1,19 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Estudiantes</h1>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-col gap-2">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Estudiantes</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
+        <span class="material-symbols-outlined text-lg">add</span>
+        Crear estudiante
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del directorio">
@@ -51,3 +63,83 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Crear estudiante"
+  submitLabel="Crear estudiante"
+  cancelLabel="Cancelar"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-5">
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-lg p-4">
+      <legend class="px-1 text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="stu-first-names"
+          label="Nombres"
+          [required]="true"
+          autocomplete="given-name"
+          [formControl]="createForm.controls.first_names" />
+        <stl-text-input
+          inputId="stu-last-names"
+          label="Apellidos"
+          [required]="true"
+          autocomplete="family-name"
+          [formControl]="createForm.controls.last_names" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="stu-document-type"
+          label="Tipo de documento"
+          [options]="documentTypeOptions"
+          [formControl]="createForm.controls.document_type" />
+        <stl-text-input
+          inputId="stu-document-number"
+          label="Número de documento"
+          [formControl]="createForm.controls.document_number" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="stu-gender"
+          label="Género"
+          [options]="genderOptions"
+          [formControl]="createForm.controls.gender" />
+        <stl-text-input
+          inputId="stu-birth-date"
+          label="Fecha de nacimiento"
+          placeholder="AAAA-MM-DD"
+          [formControl]="createForm.controls.birth_date" />
+      </div>
+      <stl-text-input
+        inputId="stu-phone"
+        label="Teléfono"
+        type="tel"
+        autocomplete="tel"
+        [formControl]="createForm.controls.phone" />
+      <stl-text-input
+        inputId="stu-email"
+        label="Correo electrónico"
+        type="email"
+        autocomplete="email"
+        [formControl]="createForm.controls.email" />
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-lg p-4">
+      <legend class="px-1 text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</legend>
+      <stl-text-input
+        inputId="stu-student-code"
+        label="Código"
+        helperText="Opcional. Si lo omites, el backend puede auto-generarlo."
+        [formControl]="createForm.controls.student_code" />
+      <stl-text-input
+        inputId="stu-admission-date"
+        label="Fecha de ingreso"
+        placeholder="AAAA-MM-DD"
+        [formControl]="createForm.controls.admission_date" />
+    </fieldset>
+  </form>
+</stl-form-dialog>
