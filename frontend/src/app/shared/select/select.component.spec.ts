@@ -1,0 +1,123 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
+
+import { SelectComponent, SelectOption } from './select.component';
+
+@Component({
+  imports: [ReactiveFormsModule, SelectComponent],
+  template: `
+    <form>
+      <stl-select
+        [inputId]="inputId"
+        [label]="label"
+        [helperText]="helperText"
+        [placeholder]="placeholder"
+        [required]="required"
+        [options]="options"
+        [invalid]="invalid"
+        [touched]="touched"
+        [formControl]="control" />
+    </form>
+  `,
+})
+class TestHostComponent {
+  inputId = '';
+  label = '';
+  helperText = '';
+  placeholder = '';
+  required = false;
+  invalid = false;
+  touched = false;
+  options: SelectOption[] = [
+    { value: 'a', label: 'Opción A' },
+    { value: 'b', label: 'Opción B' },
+    { value: 'c', label: 'Opción C' },
+  ];
+  control = new FormControl('', { nonNullable: true });
+}
+
+describe('SelectComponent', () => {
+  let fixture: ComponentFixture<TestHostComponent>;
+  let host: TestHostComponent;
+  let select: HTMLSelectElement;
+  let label: HTMLLabelElement | null;
+  let helper: HTMLElement | null;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SelectComponent],
+    }).compileComponents();
+  });
+
+  function render(overrides: Partial<TestHostComponent> = {}): void {
+    fixture = TestBed.createComponent(TestHostComponent);
+    host = fixture.componentInstance;
+    Object.assign(host, overrides);
+    fixture.detectChanges();
+    select = fixture.debugElement.query(By.css('select')).nativeElement as HTMLSelectElement;
+    label = fixture.debugElement.query(By.css('label'))?.nativeElement ?? null;
+    helper = fixture.debugElement.query(By.css('[data-testid="helper"]'))?.nativeElement ?? null;
+  }
+
+  it('renders the label bound to the select via for/id', () => {
+    render({ inputId: 'gender', label: 'Género' });
+    expect(label?.textContent?.trim()).toBe('Género');
+    expect(select.id).toBe('gender');
+    expect(label?.getAttribute('for')).toBe('gender');
+  });
+
+  it('renders an option for each entry plus the placeholder when given', () => {
+    render({ inputId: 'x', placeholder: 'Selecciona…' });
+    const options = Array.from(select.options);
+    expect(options).toHaveLength(4);
+    expect(options[0].textContent?.trim()).toBe('Selecciona…');
+    expect(options[0].disabled).toBe(true);
+    expect(options[1].textContent?.trim()).toBe('Opción A');
+    expect(options[1].value).toBe('a');
+  });
+
+  it('does not render a placeholder option when none is given', () => {
+    render({ inputId: 'x' });
+    expect(Array.from(select.options)).toHaveLength(3);
+  });
+
+  it('reflects the value written via ControlValueAccessor', () => {
+    render({ inputId: 'x' });
+    host.control.setValue('b');
+    fixture.detectChanges();
+    expect(select.value).toBe('b');
+  });
+
+  it('emits onChange when the user changes the selection', () => {
+    render({ inputId: 'x' });
+    select.value = 'c';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.control.value).toBe('c');
+  });
+
+  it('shows the helper text in default state', () => {
+    render({ inputId: 'x', helperText: 'Requerido' });
+    expect(helper?.textContent).toContain('Requerido');
+  });
+
+  it('marks aria-invalid and switches helper color when invalid + touched are true', () => {
+    render({ inputId: 'x', helperText: 'Requerido', invalid: true, touched: true });
+    expect(select.getAttribute('aria-invalid')).toBe('true');
+    expect(helper?.classList.contains('text-danger-500')).toBe(true);
+  });
+
+  it('does not mark aria-invalid when invalid is true but touched is false', () => {
+    render({ inputId: 'x', invalid: true, touched: false });
+    expect(select.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('disables the select when the control is disabled', () => {
+    render({ inputId: 'x' });
+    host.control.disable();
+    fixture.detectChanges();
+    expect(select.disabled).toBe(true);
+  });
+});
