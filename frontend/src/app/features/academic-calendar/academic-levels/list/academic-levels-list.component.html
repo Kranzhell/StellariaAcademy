@@ -4,6 +4,10 @@
       ← Calendario académico
     </a>
     <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Niveles académicos</h1>
+    <p class="text-sm text-(--color-text-muted)">
+      Estructura pedagógica oficial del sistema educativo venezolano (ADR-0007).
+      Los niveles no se editan desde el frontend.
+    </p>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del calendario">
@@ -14,124 +18,47 @@
     <span class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Niveles</span>
   </nav>
 
-  <details class="bg-(--color-surface) border border-(--color-border) rounded-xl overflow-hidden">
-    <summary
-      class="flex items-center gap-2 px-4 py-3 cursor-pointer list-none select-none text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors">
-      <span class="material-symbols-outlined text-lg">add</span>
-      <span class="text-sm font-medium">Agregar nivel académico</span>
-    </summary>
-    <div class="px-4 pb-4 border-t border-(--color-border)">
-      <form
-        class="flex flex-col gap-4 pt-4"
-        (submit)="onFormSubmit($event)">
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="flex flex-col gap-1">
-            <label for="al-level-number" class="text-sm font-medium text-(--color-text)">Nivel (número)</label>
-            <input
-              id="al-level-number"
-              name="level_number"
-              type="number"
-              min="1"
-              required
-              placeholder="1"
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
-              autocomplete="off" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="al-name" class="text-sm font-medium text-(--color-text)">Nombre</label>
-            <input
-              id="al-name"
-              name="name"
-              type="text"
-              required
-              placeholder="Primero"
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-accent)"
-              autocomplete="off" />
-          </div>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="flex flex-col gap-1">
-            <label for="al-stage" class="text-sm font-medium text-(--color-text)">Etapa</label>
-            <select
-              id="al-stage"
-              name="stage"
-              required
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)">
-              <option value="">Seleccionar…</option>
-              <option value="early_childhood">Educación temprana</option>
-              <option value="preprimary">Preescolar</option>
-              <option value="primary">Primaria</option>
-              <option value="secondary">Secundaria</option>
-              <option value="highersec">Media superior</option>
-            </select>
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for="al-scale" class="text-sm font-medium text-(--color-text)">Escala de calificación</label>
-            <select
-              id="al-scale"
-              name="default_grading_scale"
-              required
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)">
-              <option value="">Seleccionar…</option>
-              <option value="numeric_1_5">Numérica 1–5</option>
-              <option value="numeric_1_10">Numérica 1–10</option>
-              <option value="letter_a_e">Letras A–E</option>
-              <option value="letter_a_f">Letras A–F</option>
-              <option value="percentage">Porcentaje 0–100</option>
-            </select>
-          </div>
-        </div>
-
-        @if (errorMessage(); as err) {
-          <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
-            {{ err }}
-          </p>
-        }
-
-        <div class="flex justify-end">
-          <button
-            type="submit"
-            [disabled]="submitting()"
-            class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
-            @if (submitting()) {
-              <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
-              Creando…
-            } @else {
-              Crear nivel
-            }
-          </button>
-        </div>
-      </form>
-    </div>
-  </details>
-
   @if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
       No hay niveles académicos registrados todavía.
     </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (level of sorted(); track level.id) {
-        <li>
-          <a
-            [routerLink]="['/academic-calendar/academic-levels', level.id]"
-            class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h2 class="font-medium text-(--color-text)">{{ level.name }}</h2>
-                <p class="text-sm text-(--color-text-muted)">Nivel {{ level.level_number }}</p>
-              </div>
-              <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted) capitalize">
-                {{ level.stage }}
-              </span>
-            </div>
-            <p class="text-xs text-(--color-text-muted)">Escala: {{ level.default_grading_scale }}</p>
-          </a>
-        </li>
+    <div class="flex flex-col gap-5">
+      @for (group of groups(); track group.stage) {
+        <section class="flex flex-col gap-3">
+          <header class="flex items-center justify-between">
+            <h2 class="text-lg font-medium text-(--color-text)">{{ group.label }}</h2>
+            <span class="text-xs text-(--color-text-muted)">
+              {{ group.items.length }} {{ group.items.length === 1 ? 'nivel' : 'niveles' }}
+            </span>
+          </header>
+          <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            @for (level of group.items; track level.id) {
+              <li>
+                <a
+                  [routerLink]="['/academic-calendar/academic-levels', level.id]"
+                  class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 class="font-medium text-(--color-text)">{{ level.name }}</h3>
+                      <p class="text-sm text-(--color-text-muted)">Nivel {{ level.level_number }}</p>
+                    </div>
+                    @if (!level.is_active) {
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">
+                        Inactivo
+                      </span>
+                    }
+                  </div>
+                  <p class="text-xs text-(--color-text-muted)">
+                    Escala: {{ gradingScaleLabel[level.default_grading_scale] }}
+                  </p>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
       }
-    </ul>
+    </div>
 
     @if (hasMore()) {
       <button

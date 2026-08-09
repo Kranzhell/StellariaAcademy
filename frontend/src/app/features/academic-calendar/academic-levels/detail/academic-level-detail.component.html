@@ -13,11 +13,11 @@
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
       <div>
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Etapa</dt>
-        <dd class="mt-1 text-(--color-text) capitalize">{{ l.stage }}</dd>
+        <dd class="mt-1 text-(--color-text)">{{ stageLabel[l.stage] }}</dd>
       </div>
       <div>
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Escala de calificación</dt>
-        <dd class="mt-1 text-(--color-text)">{{ l.default_grading_scale }}</dd>
+        <dd class="mt-1 text-(--color-text)">{{ gradingScaleLabel[l.default_grading_scale] }}</dd>
       </div>
     </dl>
   } @else if (loading()) {
