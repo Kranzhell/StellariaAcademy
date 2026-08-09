@@ -1,8 +1,6 @@
-<dialog
-  #dialog
-  class="w-full max-w-2xl rounded-xl border border-(--color-border) bg-(--color-surface) p-0 text-left">
-  <div class="flex flex-col gap-5 p-6">
-    <header class="flex items-center justify-between">
+<dialog #dialog class="stl-dialog">
+  <div class="stl-dialog-shell">
+    <header class="stl-dialog-header flex items-center justify-between gap-3">
       <h2 class="text-xl font-medium text-(--color-text)">{{ title() }}</h2>
       <button
         type="button"
@@ -13,37 +11,42 @@
       </button>
     </header>
 
-    <div class="flex flex-col gap-5">
-      <ng-content></ng-content>
+    @if (errorMessage()) {
+      <div
+        class="stl-dialog-header flex items-start gap-3 rounded-lg border border-(--color-danger-border) bg-(--color-danger-soft) px-3 py-2.5 text-sm text-(--color-danger)"
+        role="alert">
+        <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">error</span>
+        <p class="leading-snug">{{ errorMessage() }}</p>
+      </div>
+    }
 
-      @if (errorMessage()) {
-        <p
-          class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"
-          role="alert">
-          {{ errorMessage() }}
-        </p>
-      }
+    <div class="stl-dialog-body flex flex-col gap-4">
+      <ng-content></ng-content>
     </div>
 
-    <footer class="flex justify-end gap-3">
-      <button
-        type="button"
-        (click)="onCancelClick()"
-        class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-        {{ cancelLabel() }}
-      </button>
-      <button
-        type="submit"
-        [attr.form]="formId()"
-        [disabled]="submitting()"
-        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
-        @if (submitting()) {
-          <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
-          {{ submitLabel() }}…
-        } @else {
-          {{ submitLabel() }}
-        }
-      </button>
+    <footer class="stl-dialog-footer flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+      @if (hasCustomFooter()) {
+        <ng-content select="[stlDialogFooter]"></ng-content>
+      } @else {
+        <button
+          type="button"
+          (click)="onCancelClick()"
+          class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+          {{ cancelLabel() }}
+        </button>
+        <button
+          type="submit"
+          [attr.form]="formId()"
+          [disabled]="submitting()"
+          class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          @if (submitting()) {
+            <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+            {{ submitLabel() }}…
+          } @else {
+            {{ submitLabel() }}
+          }
+        </button>
+      }
     </footer>
   </div>
 </dialog>

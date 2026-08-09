@@ -2,6 +2,8 @@ import {
   Component,
   ElementRef,
   HostListener,
+  computed,
+  contentChildren,
   effect,
   input,
   output,
@@ -22,6 +24,11 @@ import {
 // se cierra con backdrop click, ESC, o emitiendo `(cancel)` desde el
 // footer. La sincronía open <-> dialog nativo se hace con un effect
 // que reacciona al signal `open`.
+//
+// Footer slot: el consumidor puede proyectar un `<ng-container
+// stlDialogFooter>` para reemplazar el footer default (Cancel + Submit)
+// por su propio contenido (e.g. navegación de wizard). Si no proyecta
+// nada, el dialog renderiza el footer default.
 // =============================================================================
 
 @Component({
@@ -44,6 +51,8 @@ export class FormDialogComponent {
   readonly cancel = output<void>();
 
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly projectedFooter = contentChildren<ElementRef>('[stlDialogFooter]');
+  protected readonly hasCustomFooter = computed(() => this.projectedFooter().length > 0);
 
   constructor() {
     // Sincroniza el flag `open` con el <dialog> nativo. El effect se
