@@ -1,7 +1,7 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <div class="flex items-center justify-between gap-3">
-      <div class="flex flex-col gap-2">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
         <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Representantes</h1>
       </div>
@@ -9,8 +9,8 @@
         type="button"
         data-testid="open-create"
         (click)="openCreateDialog()"
-        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
-        <span class="material-symbols-outlined text-lg">add</span>
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
         Crear representante
       </button>
     </div>
@@ -33,7 +33,21 @@
 
   @if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      No hay representantes registrados todavía.
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">family_restroom</span>
+      <p class="font-medium text-(--color-text)">No hay representantes registrados todavía</p>
+      <p class="text-sm mt-1">Empieza creando el primero con el botón superior.</p>
+    </div>
+  } @else if (hasNoMatches()) {
+    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+      <button
+        type="button"
+        (click)="clearSearch()"
+        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+        Limpiar búsqueda
+      </button>
     </div>
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
@@ -41,11 +55,19 @@
         <li>
           <a
             [routerLink]="['/directory/guardians', g.id]"
-            class="block bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <p class="font-medium text-(--color-text)">{{ g.person.first_names }} {{ g.person.last_names }}</p>
-            @if (g.occupation) {
-              <p class="text-sm text-(--color-text-muted)">{{ g.occupation }}</p>
-            }
+            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+            <span class="grid place-items-center size-10 shrink-0 rounded-full text-sm font-semibold {{ toneFor(g) }}" aria-hidden="true">
+              {{ initialsOf(g) }}
+            </span>
+            <span class="flex flex-col gap-0.5 min-w-0 flex-1">
+              <span class="font-medium text-(--color-text) truncate">{{ g.person.first_names }} {{ g.person.last_names }}</span>
+              @if (g.occupation) {
+                <span class="text-xs text-(--color-text-muted)">{{ g.occupation }}</span>
+              } @else {
+                <span class="text-xs text-(--color-text-muted)">Sin ocupación registrada</span>
+              }
+            </span>
+            <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
           </a>
         </li>
       }
@@ -56,9 +78,14 @@
         type="button"
         data-testid="load-more"
         (click)="loadMore()"
-        class="self-center px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
         [disabled]="loading()">
-        Cargar más
+        @if (loading()) {
+          <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+          Cargando…
+        } @else {
+          Cargar más
+        }
       </button>
     }
   }
@@ -67,71 +94,146 @@
 <stl-form-dialog
   [open]="createOpen()"
   title="Crear representante"
-  submitLabel="Crear representante"
-  cancelLabel="Cancelar"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
-  [formId]="createFormId"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">
-  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-5">
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-lg p-4">
-      <legend class="px-1 text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</legend>
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <stl-wizard-steps [steps]="steps" [currentIndex]="currentStep()" />
+
+    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Persona · Identidad</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-text-input
           inputId="gua-first-names"
           label="Nombres"
           [required]="true"
           autocomplete="given-name"
+          [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
+          [touched]="createForm.controls.first_names.touched"
           [formControl]="createForm.controls.first_names" />
         <stl-text-input
           inputId="gua-last-names"
           label="Apellidos"
           [required]="true"
           autocomplete="family-name"
+          [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
+          [touched]="createForm.controls.last_names.touched"
           [formControl]="createForm.controls.last_names" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="gua-document-type"
-          label="Tipo de documento"
-          [options]="documentTypeOptions"
-          [formControl]="createForm.controls.document_type" />
-        <stl-text-input
-          inputId="gua-document-number"
-          label="Número de documento"
-          [formControl]="createForm.controls.document_number" />
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-select
           inputId="gua-gender"
           label="Género"
           [options]="genderOptions"
+          [invalid]="createForm.controls.gender.invalid && createForm.controls.gender.touched"
+          [touched]="createForm.controls.gender.touched"
           [formControl]="createForm.controls.gender" />
-        <stl-text-input
+        <stl-date-input
           inputId="gua-birth-date"
           label="Fecha de nacimiento"
-          placeholder="AAAA-MM-DD"
+          [invalid]="createForm.controls.birth_date.invalid && createForm.controls.birth_date.touched"
+          [touched]="createForm.controls.birth_date.touched"
           [formControl]="createForm.controls.birth_date" />
       </div>
-      <stl-text-input
-        inputId="gua-phone"
-        label="Teléfono"
-        type="tel"
-        autocomplete="tel"
-        [formControl]="createForm.controls.phone" />
-      <stl-text-input
-        inputId="gua-email"
-        label="Correo electrónico"
-        type="email"
-        autocomplete="email"
-        [formControl]="createForm.controls.email" />
     </fieldset>
 
-    <stl-text-input
-      inputId="gua-occupation"
-      label="Ocupación"
-      helperText="Opcional. Profesión u oficio del representante."
-      [formControl]="createForm.controls.occupation" />
+    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Persona · Documento y contacto</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="gua-document-type"
+          label="Tipo de documento"
+          [options]="documentTypeOptions"
+          [invalid]="createForm.controls.document_type.invalid && createForm.controls.document_type.touched"
+          [touched]="createForm.controls.document_type.touched"
+          [formControl]="createForm.controls.document_type" />
+        <stl-text-input
+          inputId="gua-document-number"
+          label="Número de documento"
+          helperText="Sin separadores ni puntos."
+          [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
+          [touched]="createForm.controls.document_number.touched"
+          [formControl]="createForm.controls.document_number" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="gua-phone"
+          label="Teléfono"
+          type="tel"
+          autocomplete="tel"
+          helperText="Con código de área, p. ej. 0414 1234567."
+          [invalid]="createForm.controls.phone.invalid && createForm.controls.phone.touched"
+          [touched]="createForm.controls.phone.touched"
+          [formControl]="createForm.controls.phone" />
+        <stl-text-input
+          inputId="gua-email"
+          label="Correo electrónico"
+          type="email"
+          autocomplete="email"
+          [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
+          [touched]="createForm.controls.email.touched"
+          [formControl]="createForm.controls.email" />
+      </div>
+      <stl-text-input
+        inputId="gua-address"
+        label="Dirección"
+        autocomplete="street-address"
+        [invalid]="createForm.controls.address.invalid && createForm.controls.address.touched"
+        [touched]="createForm.controls.address.touched"
+        [formControl]="createForm.controls.address" />
+      <stl-text-input
+        inputId="gua-occupation"
+        label="Ocupación"
+        helperText="Opcional. Profesión u oficio del representante."
+        [invalid]="createForm.controls.occupation.invalid && createForm.controls.occupation.touched"
+        [touched]="createForm.controls.occupation.touched"
+        [formControl]="createForm.controls.occupation" />
+    </fieldset>
+
+    <ng-container stlDialogFooter>
+      <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between w-full gap-3">
+        <button
+          type="button"
+          data-testid="wizard-prev"
+          (click)="prevStep()"
+          [disabled]="currentStep() === 0"
+          class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+          Atrás
+        </button>
+        <div class="flex flex-col-reverse sm:flex-row gap-3">
+          <button
+            type="button"
+            (click)="closeCreateDialog()"
+            class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+            Cancelar
+          </button>
+          @if (!isLastStep()) {
+            <button
+              type="button"
+              data-testid="wizard-next"
+              (click)="nextStep()"
+              class="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+              Siguiente
+              <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+            </button>
+          } @else {
+            <button
+              type="submit"
+              data-testid="wizard-submit"
+              [disabled]="createSubmitting()"
+              class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              @if (createSubmitting()) {
+                <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+                Creando…
+              } @else {
+                Crear representante
+              }
+            </button>
+          }
+        </div>
+      </div>
+    </ng-container>
   </form>
 </stl-form-dialog>

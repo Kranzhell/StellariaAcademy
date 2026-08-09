@@ -5,19 +5,24 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
 import { Page, PersonInput, PersonResponse } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
 // =============================================================================
 // PeopleListComponent
 // =============================================================================
 // Listado paginado de personas con busqueda client-side, carga incremental
-// via cursor (boton "Cargar mas") y modal de creacion. El modal reutiliza
-// <stl-form-dialog> + <stl-text-input> + <stl-select>; el submit se
-// delega al <form> nativo (atributo form="<formId>") y cierra el dialog
-// al recibir 201 Created del backend. La lista se actualiza in-place
-// prependiendo la persona creada.
+// via cursor (boton "Cargar mas") y wizard de creacion en 3 pasos:
+// Identidad / Documento / Contacto. El wizard comparte el mismo <stl-form-dialog>
+// (que proyecta [stlDialogFooter] con la navegacion Atrás/Siguiente/Crear) y
+// reusa <stl-text-input> + <stl-select> + <stl-date-input>. El submit se
+// delega al <form> nativo y cierra el dialog al recibir 201 Created.
+// Cada step valida sus campos antes de avanzar; el form data persiste
+// en el FormGroup mientras el usuario navega.
 // =============================================================================
 
 const DOCUMENT_TYPE_OPTIONS: readonly SelectOption[] = [
@@ -32,14 +37,28 @@ const GENDER_OPTIONS: readonly SelectOption[] = [
   { value: 'other', label: 'Otro' },
 ];
 
+const STEPS: ReadonlyArray<WizardStep> = [
+  { id: 'identity', label: 'Identidad' },
+  { id: 'document', label: 'Documento' },
+  { id: 'contact', label: 'Contacto' },
+];
+
+const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
+  ['first_names', 'last_names', 'gender', 'birth_date'],
+  ['document_type', 'document_number'],
+  ['phone', 'email', 'address'],
+];
+
 @Component({
   selector: 'stl-people-list',
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    DateInputComponent,
     FormDialogComponent,
     TextInputComponent,
     SelectComponent,
+    WizardStepsComponent,
   ],
   templateUrl: './people-list.component.html',
   styleUrl: './people-list.component.scss',
@@ -48,6 +67,7 @@ export class PeopleListComponent {
   protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
   protected readonly genderOptions = GENDER_OPTIONS;
   protected readonly createFormId = 'create-person-form';
+  protected readonly steps = STEPS;
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -59,6 +79,9 @@ export class PeopleListComponent {
 
   protected readonly hasMore = computed(() => this.nextCursor() !== null);
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly hasNoMatches = computed(
+    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+  );
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
@@ -70,11 +93,12 @@ export class PeopleListComponent {
     });
   });
 
-  // ── Estado del modal de creación ──────────────────────────────────────
+  // ── Estado del wizard de creación ─────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly currentStep = signal(0);
 
   protected readonly createForm = new FormGroup({
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -120,10 +144,23 @@ export class PeopleListComponent {
     this.searchTerm.set(value);
   }
 
-  // ── Crear persona ─────────────────────────────────────────────────────
+  protected clearSearch(): void {
+    this.searchTerm.set('');
+  }
+
+  protected initialsOf(person: PersonResponse): string {
+    return personInitials(person.first_names, person.last_names);
+  }
+
+  protected toneFor(person: PersonResponse): string {
+    return personAvatarTone(person.first_names, person.last_names);
+  }
+
+  // ── Wizard de creación ──────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
+    this.currentStep.set(0);
     this.createForm.reset({
       first_names: '',
       last_names: '',
@@ -139,6 +176,24 @@ export class PeopleListComponent {
 
   protected closeCreateDialog(): void {
     this.createOpen.set(false);
+  }
+
+  protected nextStep(): void {
+    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
+    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
+    if (!allValid) {
+      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
+      return;
+    }
+    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
+  }
+
+  protected prevStep(): void {
+    this.currentStep.update((n) => Math.max(n - 1, 0));
+  }
+
+  protected isLastStep(): boolean {
+    return this.currentStep() === this.steps.length - 1;
   }
 
   protected submitCreate(): void {
