@@ -51,6 +51,15 @@ pub async fn delete_person(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn update_person(
+    State(state): State<AppState>,
+    _: RequirePermission<PersonManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdatePersonRequest>,
+) -> Result<Json<PersonResponse>, AppError> {
+    Ok(Json(services::update_person(&state, id, req).await?))
+}
+
 // ── Empleados ─────────────────────────────────────────────────────────
 
 pub async fn create_employee(

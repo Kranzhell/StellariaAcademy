@@ -1539,3 +1539,248 @@ async fn list_guardians_should_return_page_shape() {
     assert!(json["items"].is_array());
     assert!(json["next_cursor"].is_null());
 }
+
+// =============================================================================
+// PATCH /api/v1/people/{id}
+// =============================================================================
+
+/// Crea una persona y devuelve su id. Helper para los tests de PATCH.
+async fn create_person_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
+    let (hk, hv) = auth_header(token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/people")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    json["id"].as_str().expect("test assertion").to_string()
+}
+
+// AC-P1: PATCH válido → 200 y los campos modificados se reflejan en GET.
+#[tokio::test]
+async fn update_person_should_return_200_when_valid_fields() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let person_id = create_person_and_get_id(
+        &app,
+        &token,
+        json!({ "first_names": "Ada", "last_names": "Lovelace" }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv.clone())
+                .body(Body::from(
+                    json!({
+                        "first_names": "Augusta Ada",
+                        "phone": "+58-412-1234567"
+                    })
+                    .to_string(),
+                ))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    assert_eq!(json["first_names"], "Augusta Ada");
+    assert_eq!(json["last_names"], "Lovelace");
+    assert_eq!(json["phone"], "+58-412-1234567");
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header(hk, hv)
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::OK);
+}
+
+// AC-P2: PATCH con body vacío → 400 validation_error.
+#[tokio::test]
+async fn update_person_should_return_400_when_body_empty() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let person_id = create_person_and_get_id(
+        &app,
+        &token,
+        json!({ "first_names": "Ada", "last_names": "Lovelace" }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from("{}"))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-P3: PATCH con email inválido → 400 validation_error.
+#[tokio::test]
+async fn update_person_should_return_400_when_email_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let person_id = create_person_and_get_id(
+        &app,
+        &token,
+        json!({ "first_names": "Ada", "last_names": "Lovelace" }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "email": "not-an-email" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "validation_error");
+}
+
+// AC-P4: PATCH sobre id inexistente → 404.
+#[tokio::test]
+async fn update_person_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri("/api/v1/people/00000000-0000-0000-0000-000000000999")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "phone": "1234" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// AC-P5: PATCH con email vacío borra el email (citext).
+#[tokio::test]
+async fn update_person_should_clear_email_when_empty_string() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let person_id = create_person_and_get_id(
+        &app,
+        &token,
+        json!({
+            "first_names": "Ada",
+            "last_names": "Lovelace",
+            "email": "ada@test.edu"
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/people/{person_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "email": "" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+}

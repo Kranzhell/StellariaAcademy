@@ -5,7 +5,7 @@ pub mod services;
 
 use axum::{
     Router,
-    routing::{delete, get, post},
+    routing::{delete, get, patch, post},
 };
 
 use crate::core::state::AppState;
@@ -19,6 +19,7 @@ pub fn router() -> Router<AppState> {
         .route("/people", get(controllers::list_people))
         .route("/people/{id}", get(controllers::get_person))
         .route("/people/{id}", delete(controllers::delete_person))
+        .route("/people/{id}", patch(controllers::update_person))
         // Empleados
         .route("/employees", post(controllers::create_employee))
         .route("/employees", get(controllers::list_employees))
