@@ -689,7 +689,7 @@ Decisiones en [`../decisions/0007-academic-calendar-venezuelan-rules.md`](../dec
 
 ---
 
-### Iteración 7 — `directory` write MVP (en curso · 8/16 commits)
+### Iteración 7 — `directory` write MVP (cerrada ✅ · 16 commits)
 
 Razón de ser: tras Iteración 6 el feature `directory` seguía sin flujos de
 escritura (sólo GET + borrado lógico). La UI tenía los botones pero ningún
@@ -717,8 +717,12 @@ Decisiones de alcance:
 - Extracción de 3 componentes `shared/` (signal-based, zoneless-friendly)
   usados por los forms de creación, edición y confirmación de borrado:
   `<stl-select>`, `<stl-form-dialog>`, `<stl-confirm-dialog>`.
+- Link guardian: search input client-side sobre la primera página de
+  `listGuardians` cargada al abrir el modal (no selector paginado) +
+  filtro que excluye a los ya vinculados. Relación, `is_primary`,
+  `can_pick_up`, `receives_notifications` configurables desde la UI.
 
-**Track Shared (cerrado ✅)**
+**Track Shared (cerrado ✅ · 3 commits)**
 
 - `feat(shared): añadir <stl-select> con ControlValueAccessor` — espejo de
   `<stl-text-input>` para selects (9 specs).
@@ -729,7 +733,7 @@ Decisiones de alcance:
 - `feat(shared): añadir <stl-confirm-dialog> para acciones destructivas`
   — `confirmTone: 'danger' | 'neutral'` (8 specs).
 
-**Track Backend PATCH (cerrado ✅)**
+**Track Backend PATCH (cerrado ✅ · 5 commits)**
 
 - `feat(directory): añadir PATCH /api/v1/people/{id}` — 5 tests de
   integración (testcontainers).
@@ -740,23 +744,34 @@ Decisiones de alcance:
   nuevos en MAP; 4 secciones en API con tablas de campos y códigos de
   error; criterios AC 12–22 en TESTING.
 
-Suite backend: 167 → 183 tests verdes (16 nuevos). `cargo fmt` y `cargo clippy --all-targets -- -D warnings` limpios.
+**Track Frontend (cerrado ✅ · 8 commits)**
 
-**Track Frontend (pendiente · bloques C–G)**
+- C: `feat(directory): añadir PATCH en DirectoryService (4 endpoints + 5 specs)`.
+- D1: `feat(directory): modal crear persona en PeopleListComponent`.
+- D2: `feat(directory): modal crear empleado en EmployeesListComponent`.
+- D3: `feat(directory): modal crear estudiante en StudentsListComponent`.
+- D4: `feat(directory): modal crear representante en GuardiansListComponent`.
+- E1: `feat(directory): edit+delete person en PersonDetailComponent`
+  (id migrado a `input<string>()` signal).
+- E2: `feat(directory): edit+delete employee en EmployeeDetailComponent`.
+- E3: `feat(directory): edit+delete student en StudentDetailComponent`.
+- E4: `feat(directory): edit+delete guardian en GuardianDetailComponent`.
+- F: `feat(directory): link/unlink guardian en StudentDetailComponent`.
 
-- C: 4 métodos PATCH en `DirectoryService` + 4 specs en
-  `directory.service.spec.ts`.
-- D: Modal de creación en cada uno de los 4 list (people/employees/students/guardians)
-  usando `<stl-form-dialog>` + `<stl-select>` + `<stl-text-input>`.
-- E: Edición inline + botón Eliminar con `<stl-confirm-dialog>` en cada uno
-  de los 4 detail.
-- F: Form de link + botón unlink con `<stl-confirm-dialog>` en `student-detail`.
-- G: Sincronizar MAP/AGENTS/ROADMAP con write MVP cerrado; `.hallmark/log.json`
-  con macroestructura Field Sheet; tabla de tests finales.
+**Track Docs sync (cerrado ✅ · 1 commit, este PR)**
 
-Cuando los bloques C–G cierren, Iteración 7 queda completa y `directory`
-será la segunda feature de frontend cerrada (después de `academic-calendar`
-en Iter 6). Próxima iteración será `enrollment` read-only MVP.
+- `docs(directory): sync MAP/AGENTS/ROADMAP con write MVP cerrado`.
+
+**Métricas finales**
+
+- Backend: 167 → 183 tests verdes (+16 PATCH). `cargo fmt` y `cargo clippy --all-targets -- -D warnings` limpios.
+- Frontend: 25 → 28 archivos / 151 → 211 specs (+60 nuevos: 5 PATCH service, 12 create, 12 edit+delete, 4 link/unlink, 26 shared layer de Iter 7 bloques A1/A2/A3). `pnpm test` verde.
+- Commits atómicos: 16, todos con conventional prefix (`feat(shared):`, `feat(directory):`, `docs(directory):`, `docs(roadmap):`).
+
+Cuando Iteración 7 cierre, `directory` queda como la segunda feature de
+frontend cerrada (después de `academic-calendar` en Iter 6). La próxima
+iteración de frontend será `enrollment` read-only MVP sobre
+`backend/src/modules/enrollments`.
 
 ---
 

@@ -2196,11 +2196,7 @@ async fn update_student_should_return_404_when_not_found() {
 // PATCH /api/v1/guardians/{id}
 // =============================================================================
 
-async fn create_guardian_and_get_id(
-    app: &common::TestApp,
-    token: &str,
-    body: Value,
-) -> String {
+async fn create_guardian_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
     let (hk, hv) = auth_header(token);
     let resp = app
         .router

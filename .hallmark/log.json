@@ -1,5 +1,70 @@
 [
   {
+    "date": "2026-08-09",
+    "scope": "Iteración 7 - directory write MVP (create/edit/delete/link/unlink sobre 4 entidades)",
+    "macrostructure": "Field Sheet",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent-secondary": "warm-amber",
+    "rationale": "Field Sheet rota respecto a Bento (Iter 5) y Ecosystem Index (Iter 4). Patrón apropiado para write/edit/dialog de detalle: campos etiquetados en filas con fieldset opcional, jerarquía visual persona > empleado/estudiante/representante, header pegado al formulario. Footer usa accent para CTA principal.",
+    "audit_findings": {
+      "critical": 0,
+      "important": 0,
+      "polish": 0
+    },
+    "fixes_applied": [],
+    "features_added": [
+      "shared/select: <stl-select> con ControlValueAccessor para selects reutilizables",
+      "shared/form-dialog: <stl-form-dialog> wrapper signal-based de <dialog> (open/formId/errorMessage/submitting signal inputs + openChange/cancel signal outputs)",
+      "shared/confirm-dialog: <stl-confirm-dialog> para confirmaciones con confirmTone danger | neutral",
+      "directory: 4 PATCH en backend (people/employees/students/guardians) + 16 tests integration",
+      "directory: 4 PATCH en DirectoryService + 5 specs",
+      "directory/people/list: modal crear persona con 9 campos",
+      "directory/employees/list: modal crear empleado con dos fieldsets (persona inline + empleado)",
+      "directory/students/list: modal crear estudiante con dos fieldsets (persona inline + estudiante)",
+      "directory/guardians/list: modal crear representante con fieldset persona + occupation",
+      "directory/people/detail: id migrado a signal input() + botones Editar (PATCH) y Eliminar (DELETE + navigate)",
+      "directory/employees/detail: id migrado a signal input() + botones Editar y Eliminar (6 campos: employee_code, employee_type, position, specialty, hired_on, ended_on)",
+      "directory/students/detail: id migrado a signal input() + botones Editar y Eliminar (3 campos: student_code, admission_date, exit_date)",
+      "directory/guardians/detail: id migrado a signal input() + botones Editar y Eliminar (1 campo: occupation)",
+      "directory/students/detail: link/unlink guardian con search input client-side sobre primera pagina de listGuardians + 3 checkboxes (is_primary, can_pick_up, receives_notifications)"
+    ],
+    "tests": {
+      "files_before": 25,
+      "files_after": 28,
+      "cases_before": 144,
+      "cases_after": 211,
+      "new_specs": [
+        "shared/select/select.component.spec.ts (9 casos)",
+        "shared/form-dialog/form-dialog.component.spec.ts (9 casos)",
+        "shared/confirm-dialog/confirm-dialog.component.spec.ts (8 casos)",
+        "directory/directory.service.spec.ts (+5 casos para PATCH en people/employees/students/guardians)",
+        "directory/people/list/people-list.component.spec.ts (+3 casos para create modal)",
+        "directory/employees/list/employees-list.component.spec.ts (+3 casos para create modal)",
+        "directory/students/list/students-list.component.spec.ts (+3 casos para create modal)",
+        "directory/guardians/list/guardians-list.component.spec.ts (+3 casos para create modal)",
+        "directory/people/detail/person-detail.component.spec.ts (+4 casos para edit + delete modals)",
+        "directory/employees/detail/employee-detail.component.spec.ts (+3 casos para edit + delete modals)",
+        "directory/students/detail/student-detail.component.spec.ts (+7 casos para edit + delete + link + unlink)",
+        "directory/guardians/detail/guardian-detail.component.spec.ts (+3 casos para edit + delete modals)"
+      ]
+    },
+    "build": "limpio",
+    "out_of_scope": [
+      "edición de document_type + document_number (queda para iteración corta aparte, UNIQUE constraint)",
+      "edición de la persona vinculada en empleados/estudiantes/representantes",
+      "audit WCAG completa (axe-core / Lighthouse)",
+      "i18n",
+      "tests E2E con Playwright",
+      "tests de roles RBAC (validar acceso cross-rol a PATCH y modales de delete)",
+      "búsqueda server-side (?search=): listGuardians para link sigue siendo client-side sobre la primera pagina cargada"
+    ]
+  },
+  {
     "date": "2026-08-08",
     "scope": "Iteración 5 - Feature academic-calendar read-only MVP",
     "macrostructure": "Bento Grid",
