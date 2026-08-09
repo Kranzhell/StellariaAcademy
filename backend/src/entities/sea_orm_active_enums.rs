@@ -6,14 +6,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "Enum", db_type = "Enum", enum_name = "academic_stage")]
 pub enum AcademicStage {
+    #[sea_orm(string_value = "preschool")]
+    Preschool,
     #[sea_orm(string_value = "primary")]
     Primary,
-    #[sea_orm(string_value = "middle_general")]
-    MiddleGeneral,
     #[sea_orm(string_value = "high_school")]
     HighSchool,
-    #[sea_orm(string_value = "other")]
-    Other,
 }
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "Enum", db_type = "Enum", enum_name = "document_type")]
@@ -82,10 +80,12 @@ pub enum GenderType {
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(rs_type = "Enum", db_type = "Enum", enum_name = "grading_scale_type")]
 pub enum GradingScaleType {
-    #[sea_orm(string_value = "quantitative_0_20")]
-    Quantitative020,
-    #[sea_orm(string_value = "qualitative_letters")]
-    QualitativeLetters,
+    #[sea_orm(string_value = "quantitative_1_20")]
+    Quantitative1_20,
+    #[sea_orm(string_value = "qualitative_letters_a_e")]
+    QualitativeLettersAE,
+    #[sea_orm(string_value = "qualitative_descriptive_ebra")]
+    QualitativeDescriptiveEbra,
 }
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
 #[sea_orm(
