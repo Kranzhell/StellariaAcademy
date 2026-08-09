@@ -1,0 +1,27 @@
+<ol
+  class="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm"
+  role="list"
+  aria-label="Pasos del asistente">
+  @for (step of steps(); track step.id; let i = $index) {
+    <li class="flex items-center gap-2">
+      <span
+        [attr.aria-current]="i === currentIndex() ? 'step' : null"
+        class="grid place-items-center size-7 rounded-full text-xs font-semibold transition-colors"
+        [class.bg-(--color-accent)]="i === currentIndex()"
+        [class.text-(--color-accent-contrast)]="i === currentIndex()"
+        [class.bg-(--color-surface-sunken)]="i !== currentIndex()"
+        [class.text-(--color-text-muted)]="i !== currentIndex()">
+        {{ i + 1 }}
+      </span>
+      <span
+        class="font-medium"
+        [class.text-(--color-text)]="i === currentIndex()"
+        [class.text-(--color-text-muted)]="i !== currentIndex()">
+        {{ step.label }}
+      </span>
+      @if (i < steps().length - 1) {
+        <span class="text-(--color-text-muted)" aria-hidden="true">—</span>
+      }
+    </li>
+  }
+</ol>
