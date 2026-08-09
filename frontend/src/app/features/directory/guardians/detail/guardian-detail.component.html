@@ -2,9 +2,29 @@
   <a routerLink="/directory/guardians" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a representantes</a>
 
   @if (guardian(); as g) {
-    <header class="flex flex-col gap-1">
-      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Representante</p>
-      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    <header class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Representante</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="edit-guardian"
+          (click)="openEditDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg">edit</span>
+          Editar
+        </button>
+        <button
+          type="button"
+          data-testid="delete-guardian"
+          (click)="openDeleteDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
+          <span class="material-symbols-outlined text-lg">delete</span>
+          Eliminar
+        </button>
+      </div>
     </header>
 
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
@@ -35,3 +55,32 @@
     <p class="text-(--color-text-muted)">No se encontró el representante solicitado.</p>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar representante"
+  submitLabel="Guardar cambios"
+  cancelLabel="Cancelar"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  [formId]="editFormId"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
+    <stl-text-input
+      inputId="edit-gua-occupation"
+      label="Ocupación"
+      helperText="Si lo dejas vacío, el backend conservará el actual."
+      [formControl]="editForm.controls.occupation" />
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  title="Eliminar representante"
+  message="Esta acción oculta al representante del directorio. No se puede deshacer."
+  confirmLabel="Eliminar"
+  confirmTone="danger"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
