@@ -1,24 +1,73 @@
-import { Component, DestroyRef, Input, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
-import { GuardianResponse } from '@features/directory/directory.types';
+import {
+  GuardianResponse,
+  UpdateGuardianRequest,
+} from '@features/directory/directory.types';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
+
+// =============================================================================
+// GuardianDetailComponent
+// =============================================================================
+// Vista de lectura de un representante con edición (PATCH) y borrado
+// lógico. La edición de `person` (datos de la persona vinculada) se
+// difiere a una iteración corta aparte; aquí solo se permite editar la
+// `occupation` del registro guardian.
+// =============================================================================
 
 @Component({
   selector: 'stl-guardian-detail',
-  imports: [RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ConfirmDialogComponent,
+    FormDialogComponent,
+    TextInputComponent,
+  ],
   templateUrl: './guardian-detail.component.html',
   styleUrl: './guardian-detail.component.scss',
 })
 export class GuardianDetailComponent {
-  @Input() id = '';
+  readonly id = input('');
+
+  protected readonly editFormId = 'edit-guardian-form';
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly guardian = signal<GuardianResponse | null>(null);
   protected readonly loading = signal(false);
+
+  // ── Estado del modal de edición ───────────────────────────────────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+
+  protected readonly editForm = new FormGroup({
+    occupation: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Estado del modal de confirmación de borrado ───────────────────────
+
+  protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   protected readonly fullName = computed(() => {
     const g = this.guardian();
@@ -26,16 +75,90 @@ export class GuardianDetailComponent {
   });
 
   constructor() {
-    if (this.id) {
-      this.load(this.id);
-    }
+    effect(() => {
+      const id = this.id();
+      if (id && this.guardian()?.id !== id) {
+        this.load(id);
+      }
+    });
   }
 
-  ngOnChanges(): void {
-    if (this.id && this.guardian()?.id !== this.id) {
-      this.load(this.id);
-    }
+  // ── Edición ───────────────────────────────────────────────────────────
+
+  protected openEditDialog(): void {
+    const g = this.guardian();
+    if (!g) return;
+    this.editError.set(null);
+    this.editForm.reset({ occupation: g.occupation ?? '' });
+    this.editOpen.set(true);
   }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const g = this.guardian();
+    if (!g) return;
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const body: UpdateGuardianRequest = {
+      occupation: raw.occupation.trim() || undefined,
+    };
+    this.directory
+      .updateGuardian(g.id, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.guardian.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: (err) => {
+          this.editSubmitting.set(false);
+          this.editError.set(err?.error?.message ?? 'No se pudieron guardar los cambios.');
+        },
+      });
+  }
+
+  // ── Borrado lógico ────────────────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteError.set(null);
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const g = this.guardian();
+    if (!g) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
+    this.directory
+      .softDeleteGuardian(g.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteOpen.set(false);
+          this.router.navigate(['/directory/guardians']);
+        },
+        error: (err) => {
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar el representante.');
+        },
+      });
+  }
+
+  // ── Carga ─────────────────────────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);

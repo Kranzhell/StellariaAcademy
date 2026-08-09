@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Route } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { GuardianResponse } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { GuardianDetailComponent } from './guardian-detail.component';
+import { GuardiansListComponent } from '../list/guardians-list.component';
 
 const guardian: GuardianResponse = {
   id: '00000000-0000-0000-0000-000000000040',
@@ -37,7 +39,9 @@ describe('GuardianDetailComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'directory/guardians', component: GuardiansListComponent },
+        ] as Route[]),
       ],
     }).compileComponents();
   });
@@ -65,5 +69,92 @@ describe('GuardianDetailComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Ana Lovelace');
     expect(text).toContain('Ingeniera');
+  });
+
+  describe('edit guardian modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog prefilled with the current occupation', () => {
+      render(guardian.id);
+      http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`).flush(guardian);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const occupationInput = fixture.debugElement.query(By.css('#edit-gua-occupation'));
+      expect((occupationInput.nativeElement as HTMLInputElement).value).toBe('Ingeniera');
+    });
+
+    it('PATCHes the form payload and updates the displayed guardian', () => {
+      render(guardian.id);
+      http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`).flush(guardian);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ occupation: 'Docente jubilada' });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ occupation: 'Docente jubilada' });
+      req.flush({ ...guardian, occupation: 'Docente jubilada' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Docente jubilada');
+    });
+  });
+
+  describe('delete guardian confirmation', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the confirm dialog and DELETEs the guardian on confirm', () => {
+      render(guardian.id);
+      http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`).flush(guardian);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dangerBtn = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+      expect(dangerBtn).not.toBeNull();
+
+      dangerBtn.nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      fixture.detectChanges();
+    });
   });
 });
