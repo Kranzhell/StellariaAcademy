@@ -12,9 +12,11 @@ import { AcademicLevelResponse } from '@features/academic-calendar/academic-cale
 const levelFixture: AcademicLevelResponse = {
   id: '00000000-0000-0000-0000-000000000020',
   level_number: 1,
-  name: 'Primero',
+  name: '1° grado',
   stage: 'primary',
-  default_grading_scale: 'numeric_1_5',
+  default_grading_scale: 'qualitative_letters_a_e',
+  stage_order: 2,
+  is_active: true,
 };
 
 describe('AcademicLevelDetailComponent', () => {
@@ -50,9 +52,9 @@ describe('AcademicLevelDetailComponent', () => {
     req.flush(levelFixture);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Primero');
+    expect(fixture.nativeElement.textContent).toContain('1° grado');
     expect(fixture.nativeElement.textContent).toContain('Nivel 1');
-    expect(fixture.nativeElement.textContent).toContain('primary');
-    expect(fixture.nativeElement.textContent).toContain('numeric_1_5');
+    expect(fixture.nativeElement.textContent).toContain('Primaria');
+    expect(fixture.nativeElement.textContent).toContain('Letras A–E');
   });
 });

@@ -3,7 +3,11 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicLevelResponse } from '@features/academic-calendar/academic-calendar.types';
+import {
+  AcademicLevelResponse,
+  GRADING_SCALE_LABEL,
+  STAGE_LABEL,
+} from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // AcademicLevelDetailComponent
@@ -26,6 +30,9 @@ export class AcademicLevelDetailComponent {
 
   protected readonly level = signal<AcademicLevelResponse | null>(null);
   protected readonly loading = signal(false);
+
+  protected readonly stageLabel = STAGE_LABEL;
+  protected readonly gradingScaleLabel = GRADING_SCALE_LABEL;
 
   constructor() {
     if (this.id) {

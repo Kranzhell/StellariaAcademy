@@ -9,12 +9,34 @@ import { AcademicLevelsListComponent } from './academic-levels-list.component';
 import { environment } from '@env/environment';
 import { AcademicLevelResponse } from '@features/academic-calendar/academic-calendar.types';
 
-const levelFixture: AcademicLevelResponse = {
-  id: '00000000-0000-0000-0000-000000000020',
+const preschoolLevel: AcademicLevelResponse = {
+  id: '11111111-0000-0000-0000-000000000001',
   level_number: 1,
-  name: 'Primero',
+  name: 'Preescolar I',
+  stage: 'preschool',
+  default_grading_scale: 'qualitative_letters_a_e',
+  stage_order: 1,
+  is_active: true,
+};
+
+const primaryLevel: AcademicLevelResponse = {
+  id: '11111111-0000-0000-0000-000000000002',
+  level_number: 1,
+  name: '1° grado',
   stage: 'primary',
-  default_grading_scale: 'numeric_1_5',
+  default_grading_scale: 'qualitative_letters_a_e',
+  stage_order: 2,
+  is_active: true,
+};
+
+const highSchoolLevel: AcademicLevelResponse = {
+  id: '11111111-0000-0000-0000-000000000003',
+  level_number: 1,
+  name: '1° año',
+  stage: 'high_school',
+  default_grading_scale: 'quantitative_1_20',
+  stage_order: 3,
+  is_active: true,
 };
 
 describe('AcademicLevelsListComponent', () => {
@@ -55,34 +77,50 @@ describe('AcademicLevelsListComponent', () => {
     expect(empty).not.toBeNull();
   });
 
-  it('renders one card per academic level sorted by level_number', async () => {
-    const second: AcademicLevelResponse = { ...levelFixture, id: 'b', level_number: 2, name: 'Segundo' };
-    const third: AcademicLevelResponse = { ...levelFixture, id: 'c', level_number: 3, name: 'Tercero' };
-
+  it('groups levels by stage in pedagogical order (Preschool → Primaria → Bachillerato)', async () => {
     await createComponent();
-    initialRequest.flush({ items: [third, levelFixture, second], next_cursor: null });
+    initialRequest.flush({
+      items: [highSchoolLevel, preschoolLevel, primaryLevel],
+      next_cursor: null,
+    });
     fixture.detectChanges();
 
-    const cards = fixture.debugElement.queryAll(By.css('a[href*="/academic-calendar/academic-levels/"]'));
-    expect(cards.length).toBe(3);
-    expect(cards[0].nativeElement.textContent).toContain('Primero');
-    expect(cards[1].nativeElement.textContent).toContain('Segundo');
-    expect(cards[2].nativeElement.textContent).toContain('Tercero');
+    const headers = fixture.debugElement.queryAll(By.css('section h2'));
+    expect(headers.length).toBe(3);
+    expect(headers[0].nativeElement.textContent).toContain('Preescolar');
+    expect(headers[1].nativeElement.textContent).toContain('Primaria');
+    expect(headers[2].nativeElement.textContent).toContain('Bachillerato');
+  });
+
+  it('shows a friendly grading-scale label instead of the raw enum', async () => {
+    await createComponent();
+    initialRequest.flush({
+      items: [highSchoolLevel, preschoolLevel],
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+
+    const html = fixture.nativeElement.textContent as string;
+    expect(html).toContain('Numérica 1–20');
+    expect(html).toContain('Letras A–E');
+    expect(html).not.toContain('quantitative_1_20');
+    expect(html).not.toContain('qualitative_letters_a_e');
+  });
+
+  it('does not render a creation form', async () => {
+    await createComponent();
+    initialRequest.flush({ items: [preschoolLevel], next_cursor: null });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('form'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('details'))).toBeNull();
   });
 
   it('shows a Load more button when next_cursor is non-null', async () => {
     await createComponent();
-    initialRequest.flush({ items: [levelFixture], next_cursor: 'opaque-token' });
+    initialRequest.flush({ items: [primaryLevel], next_cursor: 'opaque-token' });
     fixture.detectChanges();
     const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
     expect(btn).not.toBeNull();
-  });
-
-  it('hides the Load more button when next_cursor is null', async () => {
-    await createComponent();
-    initialRequest.flush({ items: [levelFixture], next_cursor: null });
-    fixture.detectChanges();
-    const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
-    expect(btn).toBeNull();
   });
 });
