@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Route } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { EmployeeResponse } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { EmployeeDetailComponent } from './employee-detail.component';
+import { EmployeesListComponent } from '../list/employees-list.component';
 
 const employee: EmployeeResponse = {
   id: '00000000-0000-0000-0000-000000000010',
@@ -42,7 +44,9 @@ describe('EmployeeDetailComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'directory/employees', component: EmployeesListComponent },
+        ] as Route[]),
       ],
     }).compileComponents();
   });
@@ -71,5 +75,100 @@ describe('EmployeeDetailComponent', () => {
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('Docente de Matemáticas');
     expect(text).toContain('EMP-001');
+  });
+
+  describe('edit employee modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog prefilled with the current values', () => {
+      render(employee.id);
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const positionInput = fixture.debugElement.query(By.css('#edit-emp-position'));
+      expect((positionInput.nativeElement as HTMLInputElement).value).toBe('Docente de Matemáticas');
+    });
+
+    it('PATCHes the form payload and updates the displayed employee', () => {
+      render(employee.id);
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ position: 'Docente titular', specialty: 'Cálculo' });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({
+        employee_code: 'EMP-001',
+        employee_type: 'teacher',
+        position: 'Docente titular',
+        specialty: 'Cálculo',
+        hired_on: '2026-01-15',
+      });
+      req.flush({ ...employee, position: 'Docente titular', specialty: 'Cálculo' });
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Cálculo');
+    });
+  });
+
+  describe('delete employee confirmation', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the confirm dialog and DELETEs the employee on confirm', () => {
+      render(employee.id);
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-employee"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dangerBtn = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+      expect(dangerBtn).not.toBeNull();
+
+      dangerBtn.nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      fixture.detectChanges();
+    });
   });
 });

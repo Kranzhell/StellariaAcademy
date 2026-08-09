@@ -1,9 +1,34 @@
-import { Component, DestroyRef, Input, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
-import { EmployeeResponse } from '@features/directory/directory.types';
+import {
+  EmployeeResponse,
+  UpdateEmployeeRequest,
+} from '@features/directory/directory.types';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
+
+// =============================================================================
+// EmployeeDetailComponent
+// =============================================================================
+// Vista de lectura de un empleado con edición (PATCH) y borrado
+// lógico. Renderiza la persona anidada como sub-card. `employee_type`
+// es inmutable desde la UI (cambiar el tipo de un empleado activo es
+// un workflow administrativo, no un edit de campos libres).
+// =============================================================================
 
 const EMPLOYEE_TYPE_LABEL: Record<string, string> = {
   teacher: 'Docente',
@@ -12,29 +37,59 @@ const EMPLOYEE_TYPE_LABEL: Record<string, string> = {
   coordinator: 'Coordinador',
 };
 
-// =============================================================================
-// EmployeeDetailComponent
-// =============================================================================
-// Vista de lectura de un empleado. Renderiza la persona anidada como
-// sub-card. Los empleados con `employee_type = director` no son eliminables
-// desde el frontend (seria un delete de la persona vinculada); esto queda
-// fuera de Iteracion 4 (solo read-only).
-// =============================================================================
+const EMPLOYEE_TYPE_OPTIONS: readonly SelectOption[] = [
+  { value: 'teacher', label: 'Docente' },
+  { value: 'administrative', label: 'Administrativo' },
+  { value: 'director', label: 'Director' },
+  { value: 'coordinator', label: 'Coordinador' },
+];
 
 @Component({
   selector: 'stl-employee-detail',
-  imports: [RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ConfirmDialogComponent,
+    FormDialogComponent,
+    SelectComponent,
+    TextInputComponent,
+  ],
   templateUrl: './employee-detail.component.html',
   styleUrl: './employee-detail.component.scss',
 })
 export class EmployeeDetailComponent {
-  @Input() id = '';
+  readonly id = input('');
+
+  protected readonly employeeTypeOptions = EMPLOYEE_TYPE_OPTIONS;
+  protected readonly editFormId = 'edit-employee-form';
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly employee = signal<EmployeeResponse | null>(null);
   protected readonly loading = signal(false);
+
+  // ── Estado del modal de edición ───────────────────────────────────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+
+  protected readonly editForm = new FormGroup({
+    employee_code: new FormControl('', { nonNullable: true }),
+    employee_type: new FormControl('teacher', { nonNullable: true, validators: [Validators.required] }),
+    position: new FormControl('', { nonNullable: true }),
+    specialty: new FormControl('', { nonNullable: true }),
+    hired_on: new FormControl('', { nonNullable: true }),
+    ended_on: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Estado del modal de confirmación de borrado ───────────────────────
+
+  protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   protected readonly fullName = computed(() => {
     const e = this.employee();
@@ -58,16 +113,102 @@ export class EmployeeDetailComponent {
   });
 
   constructor() {
-    if (this.id) {
-      this.load(this.id);
-    }
+    effect(() => {
+      const id = this.id();
+      if (id && this.employee()?.id !== id) {
+        this.load(id);
+      }
+    });
   }
 
-  ngOnChanges(): void {
-    if (this.id && this.employee()?.id !== this.id) {
-      this.load(this.id);
-    }
+  // ── Edición ───────────────────────────────────────────────────────────
+
+  protected openEditDialog(): void {
+    const e = this.employee();
+    if (!e) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      employee_code: e.employee_code ?? '',
+      employee_type: e.employee_type,
+      position: e.position ?? '',
+      specialty: e.specialty ?? '',
+      hired_on: e.hired_on ?? '',
+      ended_on: e.ended_on ?? '',
+    });
+    this.editOpen.set(true);
   }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const e = this.employee();
+    if (!e) return;
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const body: UpdateEmployeeRequest = {
+      employee_code: raw.employee_code.trim() || undefined,
+      employee_type: raw.employee_type,
+      position: raw.position.trim() || undefined,
+      specialty: raw.specialty.trim() || undefined,
+      hired_on: raw.hired_on || undefined,
+      ended_on: raw.ended_on || undefined,
+    };
+    this.directory
+      .updateEmployee(e.id, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.employee.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: (err) => {
+          this.editSubmitting.set(false);
+          this.editError.set(err?.error?.message ?? 'No se pudieron guardar los cambios.');
+        },
+      });
+  }
+
+  // ── Borrado lógico ────────────────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteError.set(null);
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const e = this.employee();
+    if (!e) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
+    this.directory
+      .softDeleteEmployee(e.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteOpen.set(false);
+          this.router.navigate(['/directory/employees']);
+        },
+        error: (err) => {
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar el empleado.');
+        },
+      });
+  }
+
+  // ── Carga ─────────────────────────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);
