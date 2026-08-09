@@ -101,6 +101,62 @@ pub async fn delete_person(state: &AppState, id: Uuid) -> Result<(), AppError> {
     Ok(())
 }
 
+pub async fn update_person(
+    state: &AppState,
+    id: Uuid,
+    req: UpdatePersonRequest,
+) -> Result<PersonResponse, AppError> {
+    validate_update_person_request(&req)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let txn = state.db.begin().await?;
+
+    let person = repositories::find_person_by_id(&txn, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let mut active: people::ActiveModel = person.into();
+    if let Some(fn_) = req.first_names {
+        active.first_names = Set(fn_);
+    }
+    if let Some(ln) = req.last_names {
+        active.last_names = Set(ln);
+    }
+    if let Some(bd) = req.birth_date {
+        active.birth_date = Set(Some(bd));
+    }
+    if let Some(g) = req.gender {
+        let parsed = parse_gender(Some(&g))?;
+        active.gender = Set(parsed);
+    }
+    if let Some(a) = req.address {
+        active.address = Set(Some(a));
+    }
+    if let Some(p) = req.phone {
+        active.phone = Set(Some(p));
+    }
+    active.updated_at = Set(now);
+
+    let _ = repositories::update_person(&txn, active)
+        .await
+        .map_err(translate_person_db_err)?;
+
+    // `email` es `citext` (`#[sea_orm(ignore)]`): se persiste con `Expr::cust_with_values`.
+    // `Some("")` lo borra; `None` no lo toca (decidido por el consumidor con el body).
+    if let Some(email) = req.email.as_deref() {
+        let email_value: Option<&str> = if email.is_empty() { None } else { Some(email) };
+        repositories::set_person_email(&txn, id, email_value).await?;
+    }
+
+    txn.commit().await?;
+
+    let person = repositories::find_person_by_id(&state.db, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("person not found after update".into()))?;
+    Ok(to_person_response(&person))
+}
+
 // ── Empleados ─────────────────────────────────────────────────────────
 
 pub async fn create_employee(
@@ -627,6 +683,42 @@ fn validate_student_request(req: &CreateStudentRequest) -> Result<(), AppError> 
         return Err(AppError::Validation(
             "student_code must be at most 50 characters".into(),
         ));
+    }
+    Ok(())
+}
+
+fn validate_update_person_request(req: &UpdatePersonRequest) -> Result<(), AppError> {
+    if req.first_names.is_none()
+        && req.last_names.is_none()
+        && req.birth_date.is_none()
+        && req.gender.is_none()
+        && req.address.is_none()
+        && req.phone.is_none()
+        && req.email.is_none()
+    {
+        return Err(AppError::Validation(
+            "at least one field must be provided".into(),
+        ));
+    }
+    if let Some(fn_) = req.first_names.as_deref()
+        && (fn_.trim().is_empty() || fn_.len() > 100)
+    {
+        return Err(AppError::Validation(
+            "first_names must be 1-100 characters".into(),
+        ));
+    }
+    if let Some(ln) = req.last_names.as_deref()
+        && (ln.trim().is_empty() || ln.len() > 100)
+    {
+        return Err(AppError::Validation(
+            "last_names must be 1-100 characters".into(),
+        ));
+    }
+    if let Some(email) = req.email.as_deref()
+        && !email.is_empty()
+        && (!email.contains('@') || email.len() > 254)
+    {
+        return Err(AppError::Validation("invalid email format".into()));
     }
     Ok(())
 }

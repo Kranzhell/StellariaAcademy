@@ -44,6 +44,22 @@ pub struct ListPeopleQuery {
     pub pagination: PaginationParams,
 }
 
+/// PATCH /api/v1/people/{id}. Todos los campos son opcionales; el
+/// servicio exige al menos uno. La edición de `document_type` /
+/// `document_number` se difiere a una iteración corta aparte por la
+/// complejidad de UX ante UNIQUE constraints.
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdatePersonRequest {
+    pub first_names: Option<String>,
+    pub last_names: Option<String>,
+    pub birth_date: Option<NaiveDate>,
+    pub gender: Option<String>,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    /// `Some("")` borra el email; `None` lo deja intacto.
+    pub email: Option<String>,
+}
+
 // ── Empleados ─────────────────────────────────────────────────────────
 
 /// Crear empleado. Puede reutilizar una persona existente con `person_id`

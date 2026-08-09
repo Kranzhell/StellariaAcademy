@@ -111,6 +111,16 @@ pub async fn soft_delete_person<C: ConnectionTrait>(
     Ok(result.rows_affected > 0)
 }
 
+/// Actualiza una persona existente con un `ActiveModel` ya mutado por el
+/// servicio. La llamada al backend traduce `DbErr` para preservar los
+/// códigos estables de conflicto (`person_document_taken`).
+pub async fn update_person<C: ConnectionTrait>(
+    db: &C,
+    model: people::ActiveModel,
+) -> Result<people::Model, AppError> {
+    Ok(model.update(db).await?)
+}
+
 pub async fn count_people_by_document<C: ConnectionTrait>(
     db: &C,
     document_type: DocumentType,
