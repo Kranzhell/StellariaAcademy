@@ -120,6 +120,15 @@ pub struct CreateStudentRequest {
     pub admission_date: Option<NaiveDate>,
 }
 
+/// PATCH /api/v1/students/{id}. Todos opcionales; el servicio exige al
+/// menos uno.
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdateStudentRequest {
+    pub student_code: Option<String>,
+    pub admission_date: Option<NaiveDate>,
+    pub exit_date: Option<NaiveDate>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct StudentResponse {
     pub id: Uuid,
