@@ -1,0 +1,11 @@
+# pnpm workspace config (pnpm 11+)
+# https://pnpm.io/settings
+
+#whitelist de paquetes que pueden ejecutar install scripts.
+#Defense in depth contra supply chain attacks.
+onlyBuiltDependencies:
+  - "@angular/build"
+  - "esbuild"
+  - "@parcel/watcher"
+  - "lmdb"
+  - "msgpackr-extract"
