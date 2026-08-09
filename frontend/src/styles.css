@@ -101,6 +101,17 @@
     --color-accent-warm: var(--color-warning-500);
     --color-accent-warm-soft: var(--color-warning-300);
     --color-focus-ring: var(--color-brand-500);
+    --color-danger: var(--color-danger-500);
+    --color-danger-soft: oklch(from var(--color-danger-500) l c h / 0.08);
+    --color-danger-border: oklch(from var(--color-danger-500) l c h / 0.30);
+    --color-overlay: oklch(0% 0 0 / 0.45);
+
+    /* Motion — microinteractions, dialog entry/exit */
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --duration-slow: 260ms;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   }
 
   ::selection {
@@ -127,6 +138,9 @@
       --color-accent-warm: var(--color-warning-300);
       --color-accent-warm-soft: var(--color-warning-700);
       --color-focus-ring: var(--color-brand-300);
+      --color-danger: var(--color-danger-500);
+      --color-danger-soft: oklch(from var(--color-danger-500) l c h / 0.14);
+      --color-danger-border: oklch(from var(--color-danger-500) l c h / 0.40);
     }
   }
 }
@@ -154,4 +168,87 @@
   position: absolute;
   pointer-events: auto;
   z-index: 1000;
+}
+
+/* ---------------------------------------------------------------------------
+ * Dialog entry/exit animation (native <dialog>)
+ * ---------------------------------------------------------------------------
+ * Animacion compartida por <stl-form-dialog> y <stl-confirm-dialog>.
+ * El fade del backdrop se monta con @starting-style para que la salida
+ * tambien se vea (sin esto, dialog[open] solo entra con animacion).
+ * Respeta prefers-reduced-motion.
+ * ------------------------------------------------------------------------ */
+
+@keyframes stl-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stl-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes stl-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stl-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes stl-view-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+dialog.stl-dialog {
+  animation: stl-dialog-in var(--duration-base) var(--ease-out);
+}
+
+dialog.stl-dialog::backdrop {
+  background-color: var(--color-overlay);
+  animation: stl-backdrop-in var(--duration-fast) var(--ease-out);
+}
+
+@media (max-width: 639px) {
+  dialog.stl-dialog {
+    animation: stl-sheet-in var(--duration-base) var(--ease-out);
+  }
+}
+
+.stl-view-fade {
+  animation: stl-view-fade-in var(--duration-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.stl-dialog,
+  dialog.stl-dialog::backdrop,
+  .stl-view-fade {
+    animation: none;
+  }
 }
