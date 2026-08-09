@@ -5,10 +5,13 @@ import {
   computed,
   contentChildren,
   effect,
+  inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
+
+import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
 // =============================================================================
 // FormDialogComponent
@@ -24,6 +27,11 @@ import {
 // se cierra con backdrop click, ESC, o emitiendo `(cancel)` desde el
 // footer. La sincronía open <-> dialog nativo se hace con un effect
 // que reacciona al signal `open`.
+//
+// Mientras el dialog está abierto, OverlayHostService reubica
+// `.cdk-overlay-container` dentro del <dialog> nativo para que los
+// popovers CDK proyectados (p. ej. <stl-date-input>) vivan en el mismo
+// top-layer del modal y escapen al overflow del body.
 //
 // Footer slot: el consumidor puede proyectar un `<ng-container
 // stlDialogFooter>` para reemplazar el footer default (Cancel + Submit)
@@ -53,6 +61,7 @@ export class FormDialogComponent {
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly projectedFooter = contentChildren<ElementRef>('[stlDialogFooter]');
   protected readonly hasCustomFooter = computed(() => this.projectedFooter().length > 0);
+  private readonly overlayHost = inject(OverlayHostService);
 
   constructor() {
     // Sincroniza el flag `open` con el <dialog> nativo. El effect se
@@ -64,7 +73,9 @@ export class FormDialogComponent {
       if (!dialog) return;
       if (isOpen && !dialog.open) {
         dialog.showModal();
+        this.overlayHost.attachTo(dialog);
       } else if (!isOpen && dialog.open) {
+        this.overlayHost.restore();
         dialog.close();
       }
     });
