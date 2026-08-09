@@ -405,7 +405,6 @@ documento no fija una cobertura porcentual.
 
 ## Decisiones abiertas
 
-- Modelo de cuenta para estudiantes y representantes.
 - Modelo combinado de roles y permisos completo (ABAC); el RBAC mínimo actual
   cubre solo `academic_calendar` (ADR-0003).
 - Servir Angular con Axum o con un servidor dedicado.

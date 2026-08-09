@@ -139,4 +139,4 @@ repositorio.
 - [`docs/security/hardening.md`](../security/hardening.md), sección "Logs y auditoría".
 - [`backend/migration/src/m20260531_220000_create_schema.rs`](../../backend/migration/src/m20260531_220000_create_schema.rs), líneas 659–808 (evaluations y student_evaluation_grades), 977–1023 (academic_audit_logs).
 - [`backend/src/entities/academic_audit_logs.rs`](../../backend/src/entities/academic_audit_logs.rs).
-- [`docs/proposals/0001-student-guardian-account-model.md`](0001-student-guardian-account-model.md) (propuesta previa, misma línea documental).
+- [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md) (aceptada el 2026-08-09 a partir de la propuesta 0001).

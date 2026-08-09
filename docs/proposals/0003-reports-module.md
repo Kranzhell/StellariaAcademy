@@ -103,7 +103,7 @@ ahora.
 - [`docs/architecture/ROADMAP.md`](../architecture/ROADMAP.md), Fase 4 (frontend) y nota sobre "pendiente post-Fase 4".
 - [`docs/architecture/MAP.md`](../architecture/MAP.md), "Módulos funcionales".
 - [`CONTEXT.md`](../../CONTEXT.md), sección "Decisiones abiertas" y "Pendientes".
-- [`docs/proposals/0001-student-guardian-account-model.md`](0001-student-guardian-account-model.md), ejemplo de propuesta previa.
+- [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md), antecedente aceptado a partir de la propuesta 0001.
 - [`docs/proposals/0002-grading-pre-work.md`](0002-grading-pre-work.md), ejemplo de propuesta con decisiones formales.
 
 ## Acciones al retomar

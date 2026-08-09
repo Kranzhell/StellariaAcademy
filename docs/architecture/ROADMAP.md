@@ -68,6 +68,8 @@ alinear la documentación con el estado real del código.
   (los tests de `identity`, `academic_calendar` y `directory` ya existen).
 - Crear `docs/proposals/0001-student-guardian-account-model.md` con
   alternativas (cuenta propia, sin cuenta, magic link, etc.) y trade-offs.
+  Promovida a [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md)
+  (Alternativa 2 — sin cuenta) el 2026-08-09.
 - Crear `docs/debt/0001-rust-test-coverage-and-ci.md` mientras no haya
   cobertura medida ni CI obligatorio.
 - Enlazar este roadmap desde `TECHNICAL_DESIGN.md` y desde `AGENTS.md`.
@@ -771,7 +773,7 @@ módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
 
 | Decisión | Fase | Documento de soporte |
 |---|---|---|
-| Modelo de cuenta para estudiantes y representantes | Fase 0 | `docs/proposals/0001-student-guardian-account-model.md` |
+| Modelo de cuenta para estudiantes y representantes | Cerrada (2026-08-09) | [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md) |
 | Destino de la auditoría de seguridad | Fase 5 | `docs/proposals/` + posible ADR |
 | Topología de producción del frontend | Fase 4 | `docs/proposals/` |
 | Rate limiting y timeouts | Fase 5 | `docs/proposals/` + endurecimiento |
