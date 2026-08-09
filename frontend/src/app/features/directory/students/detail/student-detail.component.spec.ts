@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Route } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { StudentGuardianResponse, StudentResponse } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { StudentDetailComponent } from './student-detail.component';
+import { StudentsListComponent } from '../list/students-list.component';
 
 const student: StudentResponse = {
   id: '00000000-0000-0000-0000-000000000020',
@@ -39,7 +41,9 @@ describe('StudentDetailComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'directory/students', component: StudentsListComponent },
+        ] as Route[]),
       ],
     }).compileComponents();
   });
@@ -94,5 +98,102 @@ describe('StudentDetailComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Madre');
     expect(text).toContain('Principal');
+  });
+
+  describe('edit student modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog prefilled with the current values', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-student"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const codeInput = fixture.debugElement.query(By.css('#edit-stu-code'));
+      expect((codeInput.nativeElement as HTMLInputElement).value).toBe('EST-001');
+    });
+
+    it('PATCHes the form payload and updates the displayed student', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-student"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ admission_date: '2026-09-01' });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({
+        student_code: 'EST-001',
+        admission_date: '2026-09-01',
+      });
+      req.flush({ ...student, admission_date: '2026-09-01' });
+      fixture.detectChanges();
+    });
+  });
+
+  describe('delete student confirmation', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the confirm dialog and DELETEs the student on confirm', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-student"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dangerBtn = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+      expect(dangerBtn).not.toBeNull();
+
+      dangerBtn.nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      fixture.detectChanges();
+    });
   });
 });

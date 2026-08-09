@@ -2,9 +2,29 @@
   <a routerLink="/directory/students" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a estudiantes</a>
 
   @if (student(); as s) {
-    <header class="flex flex-col gap-1">
-      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
-      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    <header class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="edit-student"
+          (click)="openEditDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg">edit</span>
+          Editar
+        </button>
+        <button
+          type="button"
+          data-testid="delete-student"
+          (click)="openDeleteDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
+          <span class="material-symbols-outlined text-lg">delete</span>
+          Eliminar
+        </button>
+      </div>
     </header>
 
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
@@ -62,3 +82,44 @@
     <p class="text-(--color-text-muted)">No se encontró el estudiante solicitado.</p>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar estudiante"
+  submitLabel="Guardar cambios"
+  cancelLabel="Cancelar"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  [formId]="editFormId"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
+    <stl-text-input
+      inputId="edit-stu-code"
+      label="Código"
+      helperText="Si lo dejas vacío, el backend conservará el actual."
+      [formControl]="editForm.controls.student_code" />
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-text-input
+        inputId="edit-stu-admission-date"
+        label="Fecha de ingreso"
+        placeholder="AAAA-MM-DD"
+        [formControl]="editForm.controls.admission_date" />
+      <stl-text-input
+        inputId="edit-stu-exit-date"
+        label="Fecha de egreso"
+        placeholder="AAAA-MM-DD"
+        [formControl]="editForm.controls.exit_date" />
+    </div>
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  title="Eliminar estudiante"
+  message="Esta acción oculta al estudiante del directorio. No se puede deshacer."
+  confirmLabel="Eliminar"
+  confirmTone="danger"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
