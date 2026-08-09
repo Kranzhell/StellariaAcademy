@@ -330,11 +330,7 @@ impl MigrationTrait for Migration {
                 USING (grading_scale::text::public.grading_scale_type)",
         )
         .await?;
-        exec(
-            manager,
-            "DROP TYPE public.grading_scale_type_new",
-        )
-        .await?;
+        exec(manager, "DROP TYPE public.grading_scale_type_new").await?;
 
         // Restaurar enum academic_stage
         exec(
@@ -356,11 +352,7 @@ impl MigrationTrait for Migration {
                 USING (stage::text::public.academic_stage)",
         )
         .await?;
-        exec(
-            manager,
-            "DROP TYPE public.academic_stage_new",
-        )
-        .await?;
+        exec(manager, "DROP TYPE public.academic_stage_new").await?;
 
         Ok(())
     }

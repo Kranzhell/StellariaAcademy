@@ -180,7 +180,9 @@ pub async fn create_school_year_with_lapsos(
                 .uri("/api/v1/school-years")
                 .header("content-type", "application/json")
                 .header("Authorization", format!("Bearer {token}"))
-                .body(Body::from(serde_json::json!({ "year_start": year_start }).to_string()))
+                .body(Body::from(
+                    serde_json::json!({ "year_start": year_start }).to_string(),
+                ))
                 .expect("test assertion"),
         )
         .await
