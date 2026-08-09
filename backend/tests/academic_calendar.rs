@@ -143,7 +143,10 @@ async fn create_school_year_should_return_400_when_year_out_of_range() {
     let (status, json) = create_school_year(&app, &token, body).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(extract_error_code(json.to_string().as_bytes()), "validation_error");
+    assert_eq!(
+        extract_error_code(json.to_string().as_bytes()),
+        "validation_error"
+    );
 }
 
 // AC-4: Fechas personalizadas respetan start_date / end_date.
@@ -361,15 +364,9 @@ async fn list_academic_levels_should_return_14_seeded_levels() {
     assert_eq!(items.len(), 14, "seeding must produce 14 canonical levels");
 
     // Distribución esperada por etapa
-    let preschool: usize = items
-        .iter()
-        .filter(|l| l["stage"] == "preschool")
-        .count();
+    let preschool: usize = items.iter().filter(|l| l["stage"] == "preschool").count();
     let primary: usize = items.iter().filter(|l| l["stage"] == "primary").count();
-    let high_school: usize = items
-        .iter()
-        .filter(|l| l["stage"] == "high_school")
-        .count();
+    let high_school: usize = items.iter().filter(|l| l["stage"] == "high_school").count();
     assert_eq!(preschool, 3);
     assert_eq!(primary, 6);
     assert_eq!(high_school, 5);
@@ -379,7 +376,10 @@ async fn list_academic_levels_should_return_14_seeded_levels() {
         .iter()
         .find(|l| l["stage"] == "preschool" && l["level_number"] == 1)
         .expect("test assertion");
-    assert_eq!(preescolar_1["default_grading_scale"], "qualitative_letters_a_e");
+    assert_eq!(
+        preescolar_1["default_grading_scale"],
+        "qualitative_letters_a_e"
+    );
     let year_1 = items
         .iter()
         .find(|l| l["stage"] == "high_school" && l["level_number"] == 1)
@@ -557,9 +557,7 @@ async fn update_academic_term_should_change_dates() {
     let mut items = terms["items"].as_array().expect("test assertion").clone();
     items.sort_by_key(|t| t["term_number"].as_i64().expect("test assertion"));
     let term_id = items[0]["id"].as_str().expect("test assertion");
-    let term_number = items[0]["term_number"]
-        .as_i64()
-        .expect("test assertion");
+    let term_number = items[0]["term_number"].as_i64().expect("test assertion");
 
     // Fechas estrechas dentro del rango original del primer lapso.
     let new_start = "2026-09-05";

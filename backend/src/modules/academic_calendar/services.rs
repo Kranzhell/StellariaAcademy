@@ -147,7 +147,11 @@ pub async fn update_school_year(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    if req.start_date.is_none() && req.end_date.is_none() && req.is_current.is_none() && req.is_archived.is_none() {
+    if req.start_date.is_none()
+        && req.end_date.is_none()
+        && req.is_current.is_none()
+        && req.is_archived.is_none()
+    {
         return Ok(to_school_year_response(&year));
     }
 
@@ -513,9 +517,7 @@ fn translate_school_year_db_err(err: AppError, name: &str, code: &str) -> AppErr
     if is_exclusion_violation(db_err) {
         return AppError::Conflict {
             code: "school_year_overlap",
-            message: format!(
-                "The date range overlaps with the existing school year '{name}'."
-            ),
+            message: format!("The date range overlaps with the existing school year '{name}'."),
         };
     }
     err
@@ -551,9 +553,7 @@ fn translate_academic_term_db_err(err: AppError, term_number: i16) -> AppError {
     {
         return AppError::Conflict {
             code: "term_number_taken",
-            message: format!(
-                "Term number {term_number} already exists in this school year."
-            ),
+            message: format!("Term number {term_number} already exists in this school year."),
         };
     }
     if is_exclusion_violation(db_err) {
