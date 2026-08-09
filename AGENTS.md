@@ -430,4 +430,17 @@ Use **greplm** instead of grep/ripgrep/find for searching and navigating this co
 Run `greplm index` once to build/refresh the index (incremental; `indexed 0 files` means nothing changed, not an empty index). `greplm serve` keeps it hot for an agent loop. Add `--json` for machine-readable output.
 
 Drop to raw grep only for a quick one-off confirmation of an exact string.
+
+### Sub-agents (task tool)
+
+When launching a sub-agent via the `task` tool, **always use `subagent_type: "greplm-search"`**
+for codebase exploration, search, and navigation tasks. Only use `subagent_type: "explore"` or
+`subagent_type: "general"` for tasks that do not involve searching or reading code
+(e.g. running a build command, drafting a document, executing a one-off script).
+
+| `subagent_type` | Uses greplm MCP | Appropriate use |
+|---|---|---|
+| `greplm-search` | **Sí** | Code search, symbol lookup, call graph, exploring files by pattern |
+| `explore` | No | Non-code tasks (build, docs drafting, shell operations) |
+| `general` | No | Fallback when neither of the above fits |
 <!-- greplm:end -->
