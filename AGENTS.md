@@ -139,18 +139,21 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   renderizan `<stl-coming-soon>` con copy e icono del dominio.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
   `pnpm test` (Vitest, 25 archivos / 144 casos `it()` al cierre de la Iteración 5).
-- `frontend/.npmrc` aplica dos settings de seguridad a `pnpm 11+`:
-  - `onlyBuiltDependencies` whitelistea `@angular/build`, `esbuild` y
-    `@parcel/watcher` como únicos paquetes que pueden correr install
-    scripts. Cualquier otro paquete que los necesite falla con
-    `ERR_PNPM_IGNORED_BUILDS` y exige `pnpm approve-builds`. Defense
-    in depth contra supply chain attacks.
-  - `minimumReleaseAge=1440` bloquea paquetes publicados en las últimas
+- `frontend/.npmrc` queda vacío (solo comentarios); en pnpm 11 los
+  settings van en `pnpm-workspace.yaml`. Dos controles de supply chain:
+  - `allowBuilds` (mapa `pkg: true`) whitelistea `esbuild`,
+    `@parcel/watcher`, `lmdb` y `msgpackr-extract` como únicos paquetes
+    que pueden correr install scripts. Cualquier otro paquete que los
+    necesite falla con `ERR_PNPM_IGNORED_BUILDS` y exige
+    `pnpm approve-builds <pkg>`. Defense in depth contra supply chain
+    attacks.
+  - `minimumReleaseAge: 1440` bloquea paquetes publicados en las últimas
     24 h. Mitiga "fresh release hijack" / "typosquatting de recién
     publicado".
   Cuando se añada una dependencia nativa nueva (p. ej. un binario de
-  Rust o un binding a SQLite), hay que añadir su nombre a
-  `onlyBuiltDependencies` en `.npmrc` antes de `pnpm install`.
+  Rust o un binding a SQLite), hay que ejecutar
+  `pnpm approve-builds <pkg>` para añadirla a `allowBuilds` en
+  `pnpm-workspace.yaml`.
 - **Tailwind CSS v4 + Angular CDK (sin Angular Material).** Iteración 2 de
   Fase 4 sustituyó el stack Angular Material + SCSS por Tailwind v4
   (`@tailwindcss/postcss`) + un único `src/styles.css` con `@theme` y
