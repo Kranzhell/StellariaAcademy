@@ -7,7 +7,7 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | Path        | Purpose                                                                |
 |-------------|------------------------------------------------------------------------|
 | `backend/`  | Rust server (`stellaria-core`) + `migration` crate. This file describes the backend. |
-| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4: Iteración 1 cerró la columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y el feature `identity` (login + setup + account); Iteración 2 sustituyó Angular Material + SCSS multi-archivo por Tailwind v4 + `src/styles.css`; Iteración 3 ejecutó el rename `bootstrap → setup`, el rediseño Hallmark (theme custom "Stellaria" con Instrument Serif y warm-amber), la creación de `shared/` (`wordmark`, `avatar-pill`, `password-input`, `coming-soon`), y la landing `/dashboard`. Iteración 4 implementó `directory` read-only MVP (list + detail de las 4 entidades con paginación cursor-based, sub-card de representantes vinculados) y añadió `<stl-text-input>` a `shared/`. Las cinco features restantes (`teacher`, `academic-calendar`, `enrollment`, `scheduling`, `grading`) siguen como scaffolding. |
+| `frontend/` | Angular 22 standalone app (npm package `stellaria-web`). Fase 4: Iteración 1 cerró la columna vertebral de auth (SessionService, RBAC espejo, interceptors, guard) y el feature `identity` (login + setup + account); Iteración 2 sustituyó Angular Material + SCSS multi-archivo por Tailwind v4 + `src/styles.css`; Iteración 3 ejecutó el rename `bootstrap → setup`, el rediseño Hallmark (theme custom "Stellaria" con Instrument Serif y warm-amber), la creación de `shared/` (`wordmark`, `avatar-pill`, `password-input`, `coming-soon`), y la landing `/dashboard`. Iteración 4 implementó `directory` read-only MVP (list + detail de las 4 entidades con paginación cursor-based, sub-card de representantes vinculados) y añadió `<stl-text-input>` a `shared/`. Iteración 5 implementó `academic-calendar` read-only MVP (años, lapsos, niveles). Iteración 6 alineó `academic-calendar` con las reglas del sistema educativo venezolano (ADR-0007): contrato `year_start` con auto-generación de `code`/`name` + 3 lapsos oficiales auto-creados, PATCH inline en años y lapsos, seed canónico de 14 niveles agrupados por etapa. Las cuatro features restantes (`teacher`, `enrollment`, `scheduling`, `grading`) siguen como scaffolding. |
 | `AGENTS.md` | This file.                                                             |
 | `.agents/`  | OpenCode skills for this repo.                                         |
 | `README.md` | Top-level repo overview in Spanish.                                    |
@@ -44,7 +44,7 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   frontend has Vitest specs for the auth spine (`core/auth/permissions.spec.ts`,
   `core/auth/auth.guard.spec.ts`, `core/session/session.service.spec.ts`,
   `features/identity/identity.service.spec.ts`) plus the default
-  `app.spec.ts` (25 archivos / 144 casos `it()` al cierre de la Iteración 5).
+  `app.spec.ts` (25 archivos / 151 casos `it()` al cierre de la Iteración 6).
 
 ## Frontend
 

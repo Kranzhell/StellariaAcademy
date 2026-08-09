@@ -165,19 +165,41 @@ Autentica y devuelve un JWT.
 
 ## Calendario académico
 
+Reglas VE en [`docs/decisions/0007-academic-calendar-venezuelan-rules.md`](../decisions/0007-academic-calendar-venezuelan-rules.md).
+
 ### `POST /api/v1/school-years`
 
-Crea un año escolar. Requiere `AcademicCalendarManage`.
+Crea un año escolar. Auto-genera `code` y `name` a partir del año natural de
+inicio y crea los 3 lapsos oficiales en la misma transacción.
+Requiere `AcademicCalendarManage`.
 
 **Body:**
 
-| Campo | Tipo | Requerido | Validaciones |
-|---|---|---|---|
-| `code` | string | Sí | Máx 20, único entre activos |
-| `name` | string | Sí | Máx 100 |
-| `start_date` | date | Sí | ISO 8601 |
-| `end_date` | date | Sí | `>= start_date` |
-| `is_current` | bool | No | Default `false`. Solo puede haber uno. |
+| Campo | Tipo | Requerido | Default | Validaciones |
+|---|---|---|---|---|
+| `year_start` | i32 | Sí | — | 2010 ≤ year_start ≤ 2100 |
+| `start_date` | date? | No | 1 de septiembre de `year_start` | `>= end_date` |
+| `end_date` | date? | No | 31 de julio de `year_start + 1` | `>= start_date` |
+| `override_is_current` | bool? | No | `null` (auto) | Si se omite, se calcula en función de si hoy cae dentro del rango. Si se pasa `true`, se desmarca el vigente previo en la misma transacción. |
+
+**Generación automática:**
+- `name = "{year_start}-{year_start+1}"` (ej. `"2025-2026"`).
+- `code = "SY{year_start}"` (ej. `"SY2025"`).
+- `is_archived = false`.
+
+**Lapsos auto-creados:**
+
+| `term_number` | `name` | `start_date` | `end_date` | `is_default` |
+|---|---|---|---|---|
+| 1 | "Primer Lapso" | `{year_start}-09-01` | `{year_start}-12-15` | true |
+| 2 | "Segundo Lapso" | `{year_start+1}-01-05` | `{year_start+1}-04-17` | true |
+| 3 | "Tercer Lapso" | `{year_start+1}-04-20` | `{year_start+1}-07-31` | true |
+
+**Errores:**
+- `400 validation_error` si `year_start` fuera de rango o fechas invertidas.
+- `409 school_year_code_taken` si ya existe otro año con ese `code`.
+- `409 school_year_overlap` si el rango solapa con otro año no archivado.
+- `409 duplicate_current_year` si `override_is_current = true` y ya hay uno vigente.
 
 ### `GET /api/v1/school-years`
 
@@ -198,18 +220,55 @@ Obtiene un año escolar por su ID. Requiere `AcademicCalendarRead`.
 
 **Respuesta:** `SchoolYearResponse`. Error `404 not_found` si no existe.
 
+### `PATCH /api/v1/school-years/{id}`
+
+Edita fechas y/o flag de vigente de un año escolar. Requiere `AcademicCalendarManage`.
+
+**Body (todos los campos opcionales):**
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `start_date` | date? | Nueva fecha de inicio. |
+| `end_date` | date? | Nueva fecha de fin. Debe ser `>= start_date`. |
+| `is_current` | bool? | Forzar el flag de vigente. Si se pasa `true` cuando no lo era, se desmarca el previo en la misma transacción. |
+| `is_archived` | bool? | Marcar como archivado. `true` con `is_current = true` devuelve `409 current_and_archived`. |
+
+**Errores:**
+- `404 not_found` si el año no existe.
+- `400 validation_error` si `end_date < start_date`.
+- `409 school_year_overlap` si el nuevo rango solapa.
+- `409 duplicate_current_year` si `is_current = true` y ya hay uno vigente.
+- `409 current_and_archived` si se intenta archivar el vigente.
+
 ### `POST /api/v1/school-years/{id}/terms`
 
-Crea un lapse dentro de un año escolar. Requiere `AcademicCalendarManage`.
+Crea un lapse adicional (después de la creación auto). Requiere `AcademicCalendarManage`.
 
 **Body:**
 
-| Campo | Tipo | Requerido | Validaciones |
-|---|---|---|---|
-| `term_number` | i16 | Sí | 1–6, único por año |
-| `name` | string? | No | Máx 50 |
-| `start_date` | date | Sí | ISO 8601 |
-| `end_date` | date | Sí | `>= start_date`, sin solapamiento dentro del año |
+| Campo | Tipo | Requerido | Default | Validaciones |
+|---|---|---|---|---|
+| `term_number` | i16 | Sí | — | 1–3, único por año |
+| `name` | string? | No | "N° Lapso" | Máx 50 |
+| `start_date` | date | Sí | — | ISO 8601 |
+| `end_date` | date | Sí | — | `>= start_date`, sin solapamiento dentro del año |
+| `is_open` | bool? | No | `false` | Lapso abierto para carga de notas. |
+| `force_open` | bool? | No | `false` | Forzar apertura aunque esté cerrado. |
+| `is_default` | bool? | No | `false` | Marca los 3 lapsos auto-creados. |
+
+### `PATCH /api/v1/school-years/{id}/terms/{termId}`
+
+Edita fechas o flags de un lapse. Requiere `AcademicCalendarManage`.
+
+**Body (todos los campos opcionales):**
+
+| Campo | Tipo | Descripción |
+|---|---|---|
+| `name` | string? | Nuevo nombre (vacío permitido). |
+| `start_date` | date? | Nueva fecha de inicio. |
+| `end_date` | date? | Nueva fecha de fin. |
+| `is_open` | bool? | Abrir/cerrar para carga de notas. |
+| `force_open` | bool? | Forzar apertura aunque el año esté cerrado. |
 
 ### `GET /api/v1/school-years/{id}/terms`
 
@@ -232,16 +291,20 @@ Obtiene un lapse específico. Requiere `AcademicCalendarRead`.
 
 ### `POST /api/v1/academic-levels`
 
-Crea un nivel académico. Requiere `AcademicCalendarManage`.
+Crea un nivel académico (uso administrativo; el flujo normal no crea niveles
+— están sembrados canónicamente por la migración). Requiere
+`AcademicCalendarManage`.
 
 **Body:**
 
 | Campo | Tipo | Requerido | Validaciones |
 |---|---|---|---|
-| `level_number` | i16 | Sí | `> 0`, único |
+| `level_number` | i16 | Sí | `> 0` |
 | `name` | string | Sí | Máx 80 |
-| `stage` | string | Sí | `primary`, `middle_general`, `high_school`, `other` |
-| `default_grading_scale` | string | Sí | `quantitative_0_20`, `qualitative_letters` |
+| `stage` | string | Sí | `preschool`, `primary`, `high_school` |
+| `default_grading_scale` | string | Sí | `quantitative_1_20`, `qualitative_letters_a_e`, `qualitative_descriptive_ebra` |
+
+**Restricciones:** `UNIQUE (stage, level_number)`. Por ejemplo, no puede haber dos `primary` con `level_number = 1`.
 
 ### `GET /api/v1/academic-levels`
 
@@ -525,7 +588,7 @@ Crea una materia del catálogo académico. Requiere permiso `SubjectManage`.
 | `name` | string | Sí | 1–100 caracteres; único entre materias activas. |
 | `is_specialty` | bool | No | Default `false`. |
 | `report_card_order` | int? | No | Mayor que 0 si está presente. |
-| `default_grading_scale` | string? | No | `"quantitative_0_20"` o `"qualitative_letters"`. Default `quantitative_0_20`. |
+| `default_grading_scale` | string? | No | `"quantitative_1_20"`, `"qualitative_letters_a_e"` o `"qualitative_descriptive_ebra"`. Default `quantitative_1_20`. |
 
 **Respuestas:** `201 Created` con `SubjectResponse`. `409 subject_code_taken`
 o `subject_name_taken` ante duplicado.
@@ -562,8 +625,8 @@ Borrado lógico. Requiere `SubjectManage`. `204 No Content` en éxito; `404`
 si la materia no existe o ya estaba borrada.
 
 **`SubjectResponse`:** `id`, `code?`, `name`, `is_specialty`, `report_card_order?`,
-`default_grading_scale` (`"quantitative_0_20"` o `"qualitative_letters"`),
-`created_at`, `updated_at`.
+`default_grading_scale` (`"quantitative_1_20"`, `"qualitative_letters_a_e"` o
+`"qualitative_descriptive_ebra"`), `created_at`, `updated_at`.
 
 ## Matrícula (enrollments) — Courses
 
