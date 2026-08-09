@@ -95,4 +95,108 @@ describe('EmployeesListComponent', () => {
     expect(req.request.params.get('employee_type')).toBe('teacher');
     req.flush(emptyPage);
   });
+
+  describe('create employee modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog when the create button is clicked', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+
+    it('POSTs the combined person + employee payload and prepends the result', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        employee_type: 'teacher',
+        position: 'Docente titular',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        employee_type: 'teacher',
+        person: {
+          first_names: 'Ada',
+          last_names: 'Lovelace',
+          document_type: 'V',
+          gender: 'female',
+        },
+        position: 'Docente titular',
+      });
+      req.flush(
+        employee('00000000-0000-0000-0000-000000000888', 'Lovelace', 'teacher'),
+      );
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).toBeNull();
+      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/employees/"]'));
+      expect(cards[0].nativeElement.textContent).toContain('Lovelace');
+    });
+
+    it('surfaces the server error message inside the dialog when the POST fails', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        employee_type: 'teacher',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
+      req.flush(
+        { error: 'employee_code_taken', message: 'EMP-001 is already taken' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
+      expect(alert?.nativeElement.textContent).toContain('EMP-001 is already taken');
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+  });
 });
