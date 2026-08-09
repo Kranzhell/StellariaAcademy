@@ -77,4 +77,103 @@ describe('GuardiansListComponent', () => {
     const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
     expect(empty).not.toBeNull();
   });
+
+  describe('create guardian modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog when the create button is clicked', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+
+    it('POSTs the combined person + guardian payload and prepends the result', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ana',
+        last_names: 'Lovelace',
+        occupation: 'Docente',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        person: {
+          first_names: 'Ana',
+          last_names: 'Lovelace',
+          document_type: 'V',
+          gender: 'female',
+        },
+        occupation: 'Docente',
+      });
+      req.flush(guardian('00000000-0000-0000-0000-000000000555', 'Docente'));
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).toBeNull();
+      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/guardians/"]'));
+      expect(cards[0].nativeElement.textContent).toContain('Ana Lovelace');
+    });
+
+    it('surfaces the server error message inside the dialog when the POST fails', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ana',
+        last_names: 'Lovelace',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      req.flush(
+        { error: 'validation_error', message: 'first_names is required' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      fixture.detectChanges();
+
+      const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
+      expect(alert?.nativeElement.textContent).toContain('first_names is required');
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+  });
 });
