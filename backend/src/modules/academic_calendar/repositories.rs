@@ -19,6 +19,14 @@ pub async fn insert_school_year<C: ConnectionTrait>(
     Ok(inserted)
 }
 
+pub async fn update_school_year<C: ConnectionTrait>(
+    db: &C,
+    model: school_years::ActiveModel,
+) -> Result<school_years::Model, AppError> {
+    let updated = model.update(db).await?;
+    Ok(updated)
+}
+
 pub async fn find_school_year_by_id<C: ConnectionTrait>(
     db: &C,
     id: Uuid,
@@ -95,6 +103,14 @@ pub async fn insert_academic_term<C: ConnectionTrait>(
 ) -> Result<academic_terms::Model, AppError> {
     let inserted = model.insert(db).await?;
     Ok(inserted)
+}
+
+pub async fn update_academic_term<C: ConnectionTrait>(
+    db: &C,
+    model: academic_terms::ActiveModel,
+) -> Result<academic_terms::Model, AppError> {
+    let updated = model.update(db).await?;
+    Ok(updated)
 }
 
 pub async fn find_academic_term_by_id<C: ConnectionTrait>(

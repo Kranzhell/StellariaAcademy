@@ -12,7 +12,8 @@ use crate::core::state::AppState;
 use crate::modules::academic_calendar::dto::{
     AcademicLevelResponse, AcademicTermResponse, CreateAcademicLevelRequest,
     CreateAcademicTermRequest, CreateSchoolYearRequest, ListAcademicLevelsQuery,
-    ListAcademicTermsQuery, ListSchoolYearsQuery, SchoolYearResponse,
+    ListAcademicTermsQuery, ListSchoolYearsQuery, SchoolYearResponse, UpdateAcademicTermRequest,
+    UpdateSchoolYearRequest,
 };
 use crate::modules::academic_calendar::services;
 
@@ -39,6 +40,15 @@ pub async fn get_school_year(
     Path(id): Path<Uuid>,
 ) -> Result<Json<SchoolYearResponse>, AppError> {
     Ok(Json(services::get_school_year(&state, id).await?))
+}
+
+pub async fn update_school_year(
+    State(state): State<AppState>,
+    _: RequirePermission<AcademicCalendarManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateSchoolYearRequest>,
+) -> Result<Json<SchoolYearResponse>, AppError> {
+    Ok(Json(services::update_school_year(&state, id, req).await?))
 }
 
 pub async fn create_academic_term(
@@ -69,6 +79,17 @@ pub async fn get_academic_term(
 ) -> Result<Json<AcademicTermResponse>, AppError> {
     Ok(Json(
         services::get_academic_term(&state, school_year_id, term_id).await?,
+    ))
+}
+
+pub async fn update_academic_term(
+    State(state): State<AppState>,
+    _: RequirePermission<AcademicCalendarManage>,
+    Path((school_year_id, term_id)): Path<(Uuid, Uuid)>,
+    Json(req): Json<UpdateAcademicTermRequest>,
+) -> Result<Json<AcademicTermResponse>, AppError> {
+    Ok(Json(
+        services::update_academic_term(&state, school_year_id, term_id, req).await?,
     ))
 }
 

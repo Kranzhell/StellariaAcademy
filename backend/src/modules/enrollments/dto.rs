@@ -15,8 +15,9 @@ pub struct CreateSubjectRequest {
     #[serde(default)]
     pub is_specialty: bool,
     pub report_card_order: Option<i32>,
-    /// `"quantitative_0_20"` o `"qualitative_letters"`. Si se omite, se usa
-    /// `quantitative_0_20`.
+    /// `"quantitative_1_20"`, `"qualitative_letters_a_e"` o
+    /// `"qualitative_descriptive_ebra"`. Si se omite, se usa
+    /// `quantitative_1_20`.
     pub default_grading_scale: Option<String>,
 }
 

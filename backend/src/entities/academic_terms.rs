@@ -28,6 +28,7 @@ pub struct Model {
     pub period: Option<String>,
     pub is_open: bool,
     pub force_open: bool,
+    pub is_default: bool,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

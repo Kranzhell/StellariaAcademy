@@ -5,7 +5,7 @@ pub mod services;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
 use crate::core::state::AppState;
@@ -17,6 +17,7 @@ pub fn router() -> Router<AppState> {
         .route("/school-years", post(controllers::create_school_year))
         .route("/school-years", get(controllers::list_school_years))
         .route("/school-years/{id}", get(controllers::get_school_year))
+        .route("/school-years/{id}", patch(controllers::update_school_year))
         .route(
             "/school-years/{id}/terms",
             post(controllers::create_academic_term),
@@ -28,6 +29,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/school-years/{id}/terms/{termId}",
             get(controllers::get_academic_term),
+        )
+        .route(
+            "/school-years/{id}/terms/{termId}",
+            patch(controllers::update_academic_term),
         )
         .route("/academic-levels", post(controllers::create_academic_level))
         .route("/academic-levels", get(controllers::list_academic_levels))

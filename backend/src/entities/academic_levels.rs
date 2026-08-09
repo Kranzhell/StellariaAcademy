@@ -10,11 +10,12 @@ use serde::{Deserialize, Serialize};
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: Uuid,
-    #[sea_orm(unique)]
     pub level_number: i16,
     pub name: String,
     pub stage: AcademicStage,
     pub default_grading_scale: GradingScaleType,
+    pub stage_order: i16,
+    pub is_active: bool,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }
