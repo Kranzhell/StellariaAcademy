@@ -19,7 +19,9 @@ import {
   StudentResponse,
   UpdateStudentRequest,
 } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -39,6 +41,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
     ReactiveFormsModule,
     RouterLink,
     ConfirmDialogComponent,
+    DateInputComponent,
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
@@ -60,7 +63,7 @@ export class StudentDetailComponent {
   protected readonly links = signal<StudentGuardianResponse[]>([]);
   protected readonly loading = signal(false);
 
-  // ── Estado del modal de edición ───────────────────────────────────────
+  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -72,13 +75,13 @@ export class StudentDetailComponent {
     exit_date: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de borrado ───────────────────────
+  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 
-  // ── Estado del modal de link ──────────────────────────────────────────
+  // ── Estado del modal de link ─────────────────────────
 
   protected readonly linkOpen = signal(false);
   protected readonly linkSubmitting = signal(false);
@@ -111,7 +114,7 @@ export class StudentDetailComponent {
       }));
   });
 
-  // ── Estado del modal de confirmación de unlink ────────────────────────
+  // ── Estado del modal de confirmación de unlink ────────
 
   protected readonly unlinkTarget = signal<StudentGuardianResponse | null>(null);
   protected readonly unlinkSubmitting = signal(false);
@@ -122,15 +125,18 @@ export class StudentDetailComponent {
     return s ? `${s.person.first_names} ${s.person.last_names}` : '';
   });
 
-  protected readonly admissionLabel = computed(() => {
-    const d = this.student()?.admission_date;
-    if (!d) return null;
-    return new Intl.DateTimeFormat('es-VE', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(d));
+  protected readonly initials = computed(() => {
+    const s = this.student();
+    return s ? personInitials(s.person.first_names, s.person.last_names) : '?';
   });
+
+  protected readonly avatarTone = computed(() => {
+    const s = this.student();
+    return s ? personAvatarTone(s.person.first_names, s.person.last_names) : 'bg-brand-300 text-brand-700';
+  });
+
+  protected readonly admissionLabel = computed(() => this.formatDate(this.student()?.admission_date ?? null));
+  protected readonly exitLabel = computed(() => this.formatDate(this.student()?.exit_date ?? null));
 
   constructor() {
     effect(() => {
@@ -141,7 +147,7 @@ export class StudentDetailComponent {
     });
   }
 
-  // ── Edición ───────────────────────────────────────────────────────────
+  // ── Edición ──────────────────────────────────────
 
   protected openEditDialog(): void {
     const s = this.student();
@@ -190,7 +196,7 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Borrado lógico ────────────────────────────────────────────────────
+  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -222,7 +228,7 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Link representante ────────────────────────────────────────────────
+  // ── Link representante ─────────────────────────────
 
   protected openLinkDialog(): void {
     this.linkError.set(null);
@@ -279,7 +285,7 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Unlink representante ──────────────────────────────────────────────
+  // ── Unlink representante ───────────────────────────
 
   protected openUnlinkDialog(link: StudentGuardianResponse): void {
     this.unlinkError.set(null);
@@ -312,7 +318,7 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Carga ─────────────────────────────────────────────────────────────
+  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);
@@ -354,5 +360,14 @@ export class StudentDetailComponent {
           this.linkLoadingGuardians.set(false);
         },
       });
+  }
+
+  private formatDate(iso: string | null): string | null {
+    if (!iso) return null;
+    return new Intl.DateTimeFormat('es-VE', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(iso));
   }
 }

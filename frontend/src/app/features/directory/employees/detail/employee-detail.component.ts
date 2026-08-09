@@ -16,7 +16,9 @@ import {
   EmployeeResponse,
   UpdateEmployeeRequest,
 } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -44,12 +46,19 @@ const EMPLOYEE_TYPE_OPTIONS: readonly SelectOption[] = [
   { value: 'coordinator', label: 'Coordinador' },
 ];
 
+const DOCUMENT_TYPE_LABELS = new Map([
+  ['V', 'Venezolano'],
+  ['E', 'Extranjero'],
+  ['P', 'Pasaporte'],
+]);
+
 @Component({
   selector: 'stl-employee-detail',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     ConfirmDialogComponent,
+    DateInputComponent,
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
@@ -70,7 +79,7 @@ export class EmployeeDetailComponent {
   protected readonly employee = signal<EmployeeResponse | null>(null);
   protected readonly loading = signal(false);
 
-  // ── Estado del modal de edición ───────────────────────────────────────
+  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -85,7 +94,7 @@ export class EmployeeDetailComponent {
     ended_on: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de borrado ───────────────────────
+  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -97,20 +106,30 @@ export class EmployeeDetailComponent {
     return `${e.person.first_names} ${e.person.last_names}`;
   });
 
+  protected readonly initials = computed(() => {
+    const e = this.employee();
+    return e ? personInitials(e.person.first_names, e.person.last_names) : '?';
+  });
+
+  protected readonly avatarTone = computed(() => {
+    const e = this.employee();
+    return e ? personAvatarTone(e.person.first_names, e.person.last_names) : 'bg-brand-300 text-brand-700';
+  });
+
   protected readonly employeeTypeLabel = computed(() => {
     const t = this.employee()?.employee_type;
     return t ? EMPLOYEE_TYPE_LABEL[t] ?? t : '';
   });
 
-  protected readonly hiredOnLabel = computed(() => {
-    const d = this.employee()?.hired_on;
-    if (!d) return null;
-    return new Intl.DateTimeFormat('es-VE', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(d));
+  protected readonly documentLabel = computed(() => {
+    const e = this.employee();
+    if (!e || !e.person.document_type || !e.person.document_number) return null;
+    const typeLabel = DOCUMENT_TYPE_LABELS.get(e.person.document_type) ?? e.person.document_type;
+    return `${typeLabel} ${e.person.document_number}`;
   });
+
+  protected readonly hiredOnLabel = computed(() => this.formatDate(this.employee()?.hired_on ?? null));
+  protected readonly endedOnLabel = computed(() => this.formatDate(this.employee()?.ended_on ?? null));
 
   constructor() {
     effect(() => {
@@ -121,7 +140,7 @@ export class EmployeeDetailComponent {
     });
   }
 
-  // ── Edición ───────────────────────────────────────────────────────────
+  // ── Edición ──────────────────────────────────────
 
   protected openEditDialog(): void {
     const e = this.employee();
@@ -176,7 +195,7 @@ export class EmployeeDetailComponent {
       });
   }
 
-  // ── Borrado lógico ────────────────────────────────────────────────────
+  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -208,7 +227,7 @@ export class EmployeeDetailComponent {
       });
   }
 
-  // ── Carga ─────────────────────────────────────────────────────────────
+  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);
@@ -224,5 +243,14 @@ export class EmployeeDetailComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  private formatDate(iso: string | null): string | null {
+    if (!iso) return null;
+    return new Intl.DateTimeFormat('es-VE', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(iso));
   }
 }

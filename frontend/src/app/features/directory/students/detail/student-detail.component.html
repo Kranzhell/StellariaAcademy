@@ -1,33 +1,41 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/students" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a estudiantes</a>
+  <a routerLink="/directory/students" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+    Volver a estudiantes
+  </a>
 
   @if (student(); as s) {
-    <header class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
-        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-4">
+        <span class="grid place-items-center size-14 shrink-0 rounded-full text-base font-semibold {{ avatarTone() }}" aria-hidden="true">
+          {{ initials() }}
+        </span>
+        <div class="flex flex-col gap-1">
+          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 self-start sm:self-auto">
         <button
           type="button"
           data-testid="edit-student"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-          <span class="material-symbols-outlined text-lg">edit</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
           Editar
         </button>
         <button
           type="button"
           data-testid="delete-student"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
-          <span class="material-symbols-outlined text-lg">delete</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
           Eliminar
         </button>
       </div>
     </header>
 
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
       @if (s.student_code) {
         <div>
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
@@ -40,6 +48,12 @@
           <dd class="mt-1 text-(--color-text)">{{ adm }}</dd>
         </div>
       }
+      @if (exitLabel(); as exit) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de egreso</dt>
+          <dd class="mt-1 text-(--color-text)">{{ exit }}</dd>
+        </div>
+      }
     </dl>
 
     <section class="flex flex-col gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
@@ -49,8 +63,8 @@
           type="button"
           data-testid="link-guardian"
           (click)="openLinkDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
-          <span class="material-symbols-outlined text-lg">person_add</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">person_add</span>
           Vincular
         </button>
       </header>
@@ -80,9 +94,9 @@
                   type="button"
                   [attr.data-testid]="'unlink-' + link.guardian_id"
                   (click)="openUnlinkDialog(link)"
-                  class="ml-1 size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-red-50 hover:text-red-600 transition-colors"
+                  class="ml-1 size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-danger-soft) hover:text-(--color-danger) transition-colors"
                   aria-label="Desvincular representante">
-                  <span class="material-symbols-outlined text-lg">link_off</span>
+                  <span class="material-symbols-outlined text-lg" aria-hidden="true">link_off</span>
                 </button>
               </div>
             </li>
@@ -91,8 +105,9 @@
       }
     </section>
 
-    <a [routerLink]="['/directory/people', s.person.id]" class="text-sm text-(--color-accent) hover:underline self-start">
-      Ver perfil de persona →
+    <a [routerLink]="['/directory/people', s.person.id]" class="inline-flex items-center gap-1.5 self-start text-sm text-(--color-accent) hover:underline">
+      <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+      Ver perfil de persona
     </a>
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
@@ -111,24 +126,32 @@
   [formId]="editFormId"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
-  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
-    <stl-text-input
-      inputId="edit-stu-code"
-      label="Código"
-      helperText="Si lo dejas vacío, el backend conservará el actual."
-      [formControl]="editForm.controls.student_code" />
-    <div class="grid gap-4 sm:grid-cols-2">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del estudiante</legend>
       <stl-text-input
-        inputId="edit-stu-admission-date"
-        label="Fecha de ingreso"
-        placeholder="AAAA-MM-DD"
-        [formControl]="editForm.controls.admission_date" />
-      <stl-text-input
-        inputId="edit-stu-exit-date"
-        label="Fecha de egreso"
-        placeholder="AAAA-MM-DD"
-        [formControl]="editForm.controls.exit_date" />
-    </div>
+        inputId="edit-stu-code"
+        label="Código"
+        helperText="Si lo dejas vacío, el backend conservará el actual."
+        [invalid]="editForm.controls.student_code.invalid && editForm.controls.student_code.touched"
+        [touched]="editForm.controls.student_code.touched"
+        [formControl]="editForm.controls.student_code" />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-date-input
+          inputId="edit-stu-admission-date"
+          label="Fecha de ingreso"
+          [invalid]="editForm.controls.admission_date.invalid && editForm.controls.admission_date.touched"
+          [touched]="editForm.controls.admission_date.touched"
+          [formControl]="editForm.controls.admission_date" />
+        <stl-date-input
+          inputId="edit-stu-exit-date"
+          label="Fecha de egreso"
+          helperText="Déjala vacía si el estudiante sigue activo."
+          [invalid]="editForm.controls.exit_date.invalid && editForm.controls.exit_date.touched"
+          [touched]="editForm.controls.exit_date.touched"
+          [formControl]="editForm.controls.exit_date" />
+      </div>
+    </fieldset>
   </form>
 </stl-form-dialog>
 
@@ -152,45 +175,53 @@
   [formId]="linkFormId"
   (openChange)="linkOpen.set($event)"
   (cancel)="closeLinkDialog()">
-  <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4">
-    <stl-text-input
-      inputId="link-guardian-search"
-      label="Buscar representante"
-      type="search"
-      placeholder="Nombre, apellido o documento"
-      helperText="Filtra sobre la primera página de representantes cargada."
-      (input)="onLinkSearch(($any($event.target)).value)" />
-    @if (linkLoadingGuardians()) {
-      <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
-    } @else if (filteredAvailableGuardians().length === 0) {
-      <p class="text-sm text-(--color-text-muted)">No hay representantes disponibles para vincular.</p>
-    } @else {
-      <stl-select
-        inputId="link-guardian-id"
-        label="Representante"
-        [options]="filteredAvailableGuardians()"
-        placeholder="Selecciona un representante"
+  <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4" novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Representante</legend>
+      <stl-text-input
+        inputId="link-guardian-search"
+        label="Buscar representante"
+        type="search"
+        placeholder="Nombre, apellido o documento"
+        helperText="Filtra sobre la primera página de representantes cargada."
+        (input)="onLinkSearch(($any($event.target)).value)" />
+      @if (linkLoadingGuardians()) {
+        <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
+      } @else if (filteredAvailableGuardians().length === 0) {
+        <p class="text-sm text-(--color-text-muted)">No hay representantes disponibles para vincular.</p>
+      } @else {
+        <stl-select
+          inputId="link-guardian-id"
+          label="Representante"
+          [options]="filteredAvailableGuardians()"
+          placeholder="Selecciona un representante"
+          [required]="true"
+          [invalid]="linkForm.controls.guardian_id.invalid && linkForm.controls.guardian_id.touched"
+          [touched]="linkForm.controls.guardian_id.touched"
+          [formControl]="linkForm.controls.guardian_id" />
+      }
+      <stl-text-input
+        inputId="link-relationship"
+        label="Relación"
+        placeholder="Madre, Padre, Tía, Representante legal…"
         [required]="true"
-        [formControl]="linkForm.controls.guardian_id" />
-    }
-    <stl-text-input
-      inputId="link-relationship"
-      label="Relación"
-      placeholder="Madre, Padre, Tía, Representante legal…"
-      [required]="true"
-      [formControl]="linkForm.controls.relationship" />
-    <fieldset class="flex flex-col gap-2 border border-(--color-border) rounded-lg p-3">
-      <legend class="px-1 text-xs uppercase tracking-wide text-(--color-text-muted)">Opciones</legend>
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent)" />
+        [invalid]="linkForm.controls.relationship.invalid && linkForm.controls.relationship.touched"
+        [touched]="linkForm.controls.relationship.touched"
+        [formControl]="linkForm.controls.relationship" />
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-5">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Opciones</legend>
+      <label class="flex items-center gap-2 text-sm cursor-pointer">
+        <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
         Es representante principal
       </label>
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent)" />
+      <label class="flex items-center gap-2 text-sm cursor-pointer">
+        <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
         Puede retirar al estudiante
       </label>
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent)" />
+      <label class="flex items-center gap-2 text-sm cursor-pointer">
+        <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
         Recibe notificaciones
       </label>
     </fieldset>

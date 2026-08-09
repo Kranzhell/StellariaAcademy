@@ -1,36 +1,44 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/employees" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a empleados</a>
+  <a routerLink="/directory/employees" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+    Volver a empleados
+  </a>
 
   @if (employee(); as e) {
-    <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-2">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</p>
-        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
-        <span class="self-start text-xs uppercase tracking-wide text-(--color-accent-warm) bg-(--color-accent-warm-soft) px-2 py-1 rounded-full">
-          {{ employeeTypeLabel() }}
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-4">
+        <span class="grid place-items-center size-14 shrink-0 rounded-full text-base font-semibold {{ avatarTone() }}" aria-hidden="true">
+          {{ initials() }}
         </span>
+        <div class="flex flex-col gap-2">
+          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</p>
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+          <span class="self-start text-xs uppercase tracking-wide text-(--color-accent-warm) bg-(--color-accent-warm-soft) px-2 py-1 rounded-full">
+            {{ employeeTypeLabel() }}
+          </span>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 self-start sm:self-auto">
         <button
           type="button"
           data-testid="edit-employee"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-          <span class="material-symbols-outlined text-lg">edit</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
           Editar
         </button>
         <button
           type="button"
           data-testid="delete-employee"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
-          <span class="material-symbols-outlined text-lg">delete</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
           Eliminar
         </button>
       </div>
     </header>
 
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
       @if (e.employee_code) {
         <div>
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
@@ -55,16 +63,23 @@
           <dd class="mt-1 text-(--color-text)">{{ hired }}</dd>
         </div>
       }
+      @if (endedOnLabel(); as ended) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de egreso</dt>
+          <dd class="mt-1 text-(--color-text)">{{ ended }}</dd>
+        </div>
+      }
     </dl>
 
     <section class="bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
       <h2 class="text-sm font-medium text-(--color-text)">Persona vinculada</h2>
       <p class="mt-1 text-(--color-text)">{{ e.person.first_names }} {{ e.person.last_names }}</p>
-      @if (e.person.document_type && e.person.document_number) {
-        <p class="text-sm text-(--color-text-muted)">{{ e.person.document_type }}-{{ e.person.document_number }}</p>
+      @if (documentLabel(); as doc) {
+        <p class="text-sm text-(--color-text-muted)">{{ doc }}</p>
       }
-      <a [routerLink]="['/directory/people', e.person.id]" class="mt-3 inline-block text-sm text-(--color-accent) hover:underline">
-        Ver perfil de persona →
+      <a [routerLink]="['/directory/people', e.person.id]" class="mt-3 inline-flex items-center gap-1.5 text-sm text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+        Ver perfil de persona
       </a>
     </section>
   } @else if (loading()) {
@@ -84,40 +99,56 @@
   [formId]="editFormId"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
-  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
-    <div class="grid gap-4 sm:grid-cols-2">
-      <stl-text-input
-        inputId="edit-emp-code"
-        label="Código"
-        helperText="Si lo dejas vacío, el backend conservará el actual."
-        [formControl]="editForm.controls.employee_code" />
-      <stl-select
-        inputId="edit-emp-type"
-        label="Tipo"
-        [options]="employeeTypeOptions"
-        [required]="true"
-        [formControl]="editForm.controls.employee_type" />
-    </div>
-    <stl-text-input
-      inputId="edit-emp-position"
-      label="Cargo"
-      [formControl]="editForm.controls.position" />
-    <stl-text-input
-      inputId="edit-emp-specialty"
-      label="Especialidad"
-      [formControl]="editForm.controls.specialty" />
-    <div class="grid gap-4 sm:grid-cols-2">
-      <stl-text-input
-        inputId="edit-emp-hired-on"
-        label="Fecha de ingreso"
-        placeholder="AAAA-MM-DD"
-        [formControl]="editForm.controls.hired_on" />
-      <stl-text-input
-        inputId="edit-emp-ended-on"
-        label="Fecha de egreso"
-        placeholder="AAAA-MM-DD"
-        [formControl]="editForm.controls.ended_on" />
-    </div>
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del empleado</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="edit-emp-code"
+          label="Código"
+          helperText="Si lo dejas vacío, el backend conservará el actual."
+          [invalid]="editForm.controls.employee_code.invalid && editForm.controls.employee_code.touched"
+          [touched]="editForm.controls.employee_code.touched"
+          [formControl]="editForm.controls.employee_code" />
+        <stl-select
+          inputId="edit-emp-type"
+          label="Tipo"
+          [options]="employeeTypeOptions"
+          [required]="true"
+          [invalid]="editForm.controls.employee_type.invalid && editForm.controls.employee_type.touched"
+          [touched]="editForm.controls.employee_type.touched"
+          [formControl]="editForm.controls.employee_type" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="edit-emp-position"
+          label="Cargo"
+          [invalid]="editForm.controls.position.invalid && editForm.controls.position.touched"
+          [touched]="editForm.controls.position.touched"
+          [formControl]="editForm.controls.position" />
+        <stl-text-input
+          inputId="edit-emp-specialty"
+          label="Especialidad"
+          [invalid]="editForm.controls.specialty.invalid && editForm.controls.specialty.touched"
+          [touched]="editForm.controls.specialty.touched"
+          [formControl]="editForm.controls.specialty" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-date-input
+          inputId="edit-emp-hired-on"
+          label="Fecha de ingreso"
+          [invalid]="editForm.controls.hired_on.invalid && editForm.controls.hired_on.touched"
+          [touched]="editForm.controls.hired_on.touched"
+          [formControl]="editForm.controls.hired_on" />
+        <stl-date-input
+          inputId="edit-emp-ended-on"
+          label="Fecha de egreso"
+          helperText="Déjala vacía si el empleado sigue activo."
+          [invalid]="editForm.controls.ended_on.invalid && editForm.controls.ended_on.touched"
+          [touched]="editForm.controls.ended_on.touched"
+          [formControl]="editForm.controls.ended_on" />
+      </div>
+    </fieldset>
   </form>
 </stl-form-dialog>
 
