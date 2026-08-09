@@ -157,7 +157,13 @@ describe('PeopleListComponent', () => {
         email: '',
       });
 
-      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+      // Avanzar por los steps del wizard (Identidad -> Documento -> Contacto).
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
         .nativeElement;
       submitBtn.click();
       fixture.detectChanges();
@@ -194,7 +200,13 @@ describe('PeopleListComponent', () => {
         last_names: 'Lovelace',
       });
 
-      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+      // Avanzar todos los steps para llegar al boton Crear.
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
         .nativeElement;
       submitBtn.click();
       fixture.detectChanges();
@@ -210,6 +222,104 @@ describe('PeopleListComponent', () => {
       expect(alert?.nativeElement.textContent).toContain('first_names is required');
       const dialog = fixture.debugElement.query(By.css('dialog[open]'));
       expect(dialog).not.toBeNull();
+    });
+  });
+
+  describe('wizard navigation', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    async function openDialog(): Promise<void> {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+    }
+
+    it('starts at step 0 with stepper visible', async () => {
+      await openDialog();
+      const component = fixture.componentInstance;
+      expect(component['currentStep']()).toBe(0);
+      const stepper = fixture.debugElement.query(By.css('stl-wizard-steps'));
+      expect(stepper).not.toBeNull();
+    });
+
+    it('does not advance when Siguiente is pressed with empty required fields', async () => {
+      await openDialog();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      expect(component['currentStep']()).toBe(0);
+      expect(component['createForm'].controls.first_names.touched).toBe(true);
+      expect(component['createForm'].controls.last_names.touched).toBe(true);
+    });
+
+    it('advances to step 1 when Siguiente is pressed with valid required fields', async () => {
+      await openDialog();
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Ada', last_names: 'Lovelace' });
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(1);
+    });
+
+    it('advances through all steps and shows Crear persona on the last step', async () => {
+      await openDialog();
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Ada', last_names: 'Lovelace' });
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(2);
+      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'));
+      expect(submitBtn).not.toBeNull();
+      const nextBtn = fixture.debugElement.query(By.css('[data-testid="wizard-next"]'));
+      expect(nextBtn).toBeNull();
+    });
+
+    it('disables Atrás on step 0', async () => {
+      await openDialog();
+      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement as HTMLButtonElement;
+      expect(prev.disabled).toBe(true);
+    });
+
+    it('Atrás decrements the current step', async () => {
+      await openDialog();
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Ada', last_names: 'Lovelace' });
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(1);
+      fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(0);
+    });
+
+    it('resets to step 0 when the dialog is reopened', async () => {
+      await openDialog();
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Ada', last_names: 'Lovelace' });
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(1);
+      // Close and reopen.
+      component['closeCreateDialog']();
+      fixture.detectChanges();
+      component['openCreateDialog']();
+      fixture.detectChanges();
+      expect(component['currentStep']()).toBe(0);
     });
   });
 });
