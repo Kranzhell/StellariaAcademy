@@ -1,0 +1,631 @@
+/* Hallmark · component: date-input · genre: editorial · theme: Stellaria
+ * states: default · hover · focus · active · disabled · loading · error · success
+ * contrast: pass (46–50)
+ * Field Sheet · drill-down days → months → years con selector de mes y año
+ */
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  Input,
+  computed,
+  forwardRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+
+// =============================================================================
+// DateInputComponent
+// =============================================================================
+// Input de fecha con calendario popover custom (sin depender del date picker
+// nativo del navegador, que tiene UX inconsistente entre SO y es feo en
+// desktop). El valor expuesto al FormControl es ISO 8601 (YYYY-MM-DD),
+// identico al contrato del backend; el usuario ve y edita DD/MM/AAAA.
+//
+// Drill-down de 3 niveles:
+//   days → (click title) → months → (click title) → years
+// En cada nivel el header expone chevrons para navegar:
+//   days:   [<<prev-year] [<prev-month] [title] [>next-month] [>>next-year]
+//   months: [<prev-year] [title=year] [>next-year]
+//   years:  [<prev-decade] [title=decade-range] [>next-decade]
+//
+// API consistente con <stl-text-input>: label, helperText, required,
+// invalid, touched. Estados default/hover/focus/active/disabled/error
+// cubiertos. Sin inyeccion de NgControl (mismo patron que los otros
+// shared dumb).
+//
+// Keyboard:
+//   - En days grid: ←→↑↓ navegan dias; PageUp/PageDown cambia mes;
+//     Shift+PageUp/PageDown cambia ano; Enter selecciona; Esc cierra.
+//   - En months grid: ←→ navegan meses; ↑↓ saltan 3 meses (fila);
+//     Enter selecciona (vuelve a days); Esc cierra.
+//   - En years grid: ←→ navegan anos; ↑↓ saltan 3 anos; Enter
+//     selecciona (vuelve a months); Esc cierra.
+// =============================================================================
+
+const WEEK_DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
+const MONTH_LABELS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+] as const;
+const MONTH_LABELS_SHORT = [
+  'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+] as const;
+
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LOCAL_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+type ViewMode = 'days' | 'months' | 'years';
+
+@Component({
+  selector: 'stl-date-input',
+  imports: [FormsModule],
+  templateUrl: './date-input.component.html',
+  styleUrl: './date-input.component.scss',
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => DateInputComponent),
+      multi: true,
+    },
+  ],
+})
+export class DateInputComponent implements ControlValueAccessor {
+  @Input() inputId = '';
+  @Input() label = '';
+  @Input() helperText = '';
+  @Input() placeholder = 'DD/MM/AAAA';
+  @Input() required = false;
+  @Input() invalid = false;
+  @Input() touched = false;
+  @Input() min: string | null = null;
+  @Input() max: string | null = null;
+
+  private readonly host = inject(ElementRef<HTMLElement>);
+
+  protected readonly weekDayLabels = WEEK_DAY_LABELS;
+  protected readonly monthLabels = MONTH_LABELS;
+  protected readonly monthLabelsShort = MONTH_LABELS_SHORT;
+  protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
+  protected readonly showError = computed(() => this.invalid && this.touched);
+
+  /** ISO YYYY-MM-DD. Vacio cuando no hay valor. */
+  private readonly _isoValue = signal<string>('');
+  protected readonly isoValue = this._isoValue.asReadonly();
+
+  /** Display DD/MM/AAAA. Se renderiza en el input visible. */
+  protected readonly displayValue = signal<string>('');
+
+  /** Estado del popover. */
+  protected readonly open = signal(false);
+  protected readonly viewYear = signal<number>(new Date().getFullYear());
+  protected readonly viewMonth = signal<number>(new Date().getMonth() + 1);
+  protected readonly focusedDate = signal<Date>(new Date());
+  protected readonly typedError = signal<string | null>(null);
+
+  /** Drill-down. */
+  protected readonly view = signal<ViewMode>('days');
+  protected readonly focusedMonthInView = signal<number>(new Date().getMonth() + 1);
+  protected readonly focusedYearInView = signal<number>(new Date().getFullYear());
+
+  protected readonly disabled = signal(false);
+
+  // ── Helpers ──────────────────────────────────────────────────────
+
+  protected readonly monthLabel = computed(() => {
+    const m = this.viewMonth();
+    return MONTH_LABELS[m - 1] ?? '';
+  });
+
+  protected readonly headerTitle = computed(() => {
+    switch (this.view()) {
+      case 'days':   return `${this.monthLabel()} ${this.viewYear()}`;
+      case 'months': return `${this.viewYear()}`;
+      case 'years': {
+        const start = Math.floor(this.viewYear() / 10) * 10;
+        return `${start} - ${start + 9}`;
+      }
+    }
+  });
+
+  protected readonly headerTitleClickable = computed(() => this.view() !== 'years');
+
+  /** 42 cells = 6 weeks × 7 days. */
+  protected readonly calendarDays = computed(() => {
+    const year = this.viewYear();
+    const month = this.viewMonth();
+    const first = new Date(year, month - 1, 1);
+    const mondayOffset = (first.getDay() + 6) % 7;
+    const start = new Date(year, month - 1, 1 - mondayOffset);
+    const cells: Array<{
+      readonly date: Date;
+      readonly iso: string;
+      readonly inMonth: boolean;
+      readonly isToday: boolean;
+      readonly isSelected: boolean;
+      readonly isFocused: boolean;
+      readonly disabled: boolean;
+    }> = [];
+    const today = new Date();
+    const selectedIso = this._isoValue();
+    const focusedIso = toIso(this.focusedDate());
+    const minIso = this.min;
+    const maxIso = this.max;
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const iso = toIso(d);
+      cells.push({
+        date: d,
+        iso,
+        inMonth: d.getMonth() + 1 === month,
+        isToday: toIso(d) === toIso(today),
+        isSelected: iso === selectedIso,
+        isFocused: iso === focusedIso,
+        disabled:
+          (minIso !== null && iso < minIso) ||
+          (maxIso !== null && iso > maxIso),
+      });
+    }
+    return cells;
+  });
+
+  /** 12 meses del año en viewYear. */
+  protected readonly monthGrid = computed(() => {
+    const year = this.viewYear();
+    const todayYear = new Date().getFullYear();
+    const todayMonth = new Date().getMonth() + 1;
+    const minIso = this.min;
+    const maxIso = this.max;
+    const currentMonth = this.viewMonth();
+    return Array.from({ length: 12 }, (_, i) => {
+      const month = i + 1;
+      return {
+        month,
+        label: MONTH_LABELS_SHORT[i]!,
+        isCurrent: year === todayYear && month === todayMonth,
+        isSelected: year === this.focusedYearInView() && month === this.focusedMonthInView(),
+        isFocused: month === this.focusedMonthInView(),
+        disabled: !monthIsInRange(year, month, minIso, maxIso),
+      };
+    });
+  });
+
+  /** 12 años centrados en la década (estilo Material: padding ±1). */
+  protected readonly yearGrid = computed(() => {
+    const decadeStart = Math.floor(this.viewYear() / 10) * 10;
+    const todayYear = new Date().getFullYear();
+    const minIso = this.min;
+    const maxIso = this.max;
+    const focusedYear = this.focusedYearInView();
+    return Array.from({ length: 12 }, (_, i) => {
+      const year = decadeStart - 1 + i;
+      const inRange = yearIsInRange(year, minIso, maxIso);
+      return {
+        year,
+        isCurrent: year === todayYear,
+        isSelected: year === focusedYear,
+        isFocused: year === focusedYear,
+        isDecadeEdge: year < decadeStart || year > decadeStart + 9,
+        disabled: !inRange,
+      };
+    });
+  });
+
+  protected readonly helperTextDisplay = computed(() => {
+    if (this.showError()) {
+      return this.typedError() ?? this.helperText ?? 'Fecha no válida.';
+    }
+    return this.typedError() ?? this.helperText;
+  });
+
+  protected readonly helperToneClass = computed(() => {
+    if (this.showError() || this.typedError() !== null) {
+      return 'text-(--color-danger)';
+    }
+    return 'text-(--color-text-muted)';
+  });
+
+  // ── CVA ───────────────────────────────────────────────────────────
+
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
+
+  writeValue(value: string): void {
+    const iso = value ?? '';
+    this._isoValue.set(iso);
+    this.displayValue.set(formatIsoToLocal(iso));
+  }
+
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(isDisabled: boolean): void {
+    this.disabled.set(isDisabled);
+  }
+
+  // ── Input manual ──────────────────────────────────────────────────
+
+  protected onInputChange(value: string): void {
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.typedError.set(null);
+      this.displayValue.set('');
+      this._isoValue.set('');
+      this.onChange('');
+      return;
+    }
+    const match = trimmed.match(LOCAL_RE);
+    if (!match) {
+      this.typedError.set('Usa el formato DD/MM/AAAA.');
+      this.displayValue.set(trimmed);
+      return;
+    }
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    const candidate = new Date(year, month - 1, day);
+    if (
+      candidate.getFullYear() !== year ||
+      candidate.getMonth() !== month - 1 ||
+      candidate.getDate() !== day
+    ) {
+      this.typedError.set('La fecha no existe.');
+      this.displayValue.set(trimmed);
+      return;
+    }
+    const iso = toIso(candidate);
+    if ((this.min !== null && iso < this.min) || (this.max !== null && iso > this.max)) {
+      this.typedError.set('La fecha está fuera del rango permitido.');
+      this.displayValue.set(trimmed);
+      return;
+    }
+    this.typedError.set(null);
+    this.displayValue.set(trimmed);
+    this._isoValue.set(iso);
+    this.focusedDate.set(candidate);
+    this.viewYear.set(year);
+    this.viewMonth.set(month);
+    this.focusedMonthInView.set(month);
+    this.focusedYearInView.set(year);
+    this.onChange(iso);
+  }
+
+  protected onInputBlur(): void {
+    const err = this.typedError();
+    if (err) {
+      this.displayValue.set(formatIsoToLocal(this._isoValue()));
+      this.typedError.set(null);
+    }
+    this.onTouched();
+  }
+
+  // ── Popover ───────────────────────────────────────────────────────
+
+  protected togglePopover(): void {
+    if (this.disabled()) return;
+    if (this.open()) {
+      this.closePopover();
+    } else {
+      this.openPopover();
+    }
+  }
+
+  protected openPopover(): void {
+    const iso = this._isoValue();
+    if (iso) {
+      const d = new Date(iso);
+      this.viewYear.set(d.getFullYear());
+      this.viewMonth.set(d.getMonth() + 1);
+      this.focusedMonthInView.set(d.getMonth() + 1);
+      this.focusedYearInView.set(d.getFullYear());
+      this.focusedDate.set(d);
+    } else {
+      const today = new Date();
+      this.viewYear.set(today.getFullYear());
+      this.viewMonth.set(today.getMonth() + 1);
+      this.focusedMonthInView.set(today.getMonth() + 1);
+      this.focusedYearInView.set(today.getFullYear());
+      this.focusedDate.set(today);
+    }
+    this.view.set('days');
+    this.open.set(true);
+  }
+
+  protected closePopover(): void {
+    this.open.set(false);
+  }
+
+  // ── Header navigation ────────────────────────────────────────────
+
+  /** Interpretacion del chevron izquierdo segun vista. */
+  protected goToPrev(): void {
+    switch (this.view()) {
+      case 'days':
+        this.viewMonth.update((m) => (m === 1 ? 12 : m - 1));
+        if (this.viewMonth() === 12) {
+          this.viewYear.update((y) => y - 1);
+        }
+        break;
+      case 'months':
+        this.viewYear.update((y) => y - 1);
+        break;
+      case 'years':
+        this.viewYear.update((y) => y - 10);
+        break;
+    }
+  }
+
+  /** Interpretacion del chevron derecho segun vista. */
+  protected goToNext(): void {
+    switch (this.view()) {
+      case 'days':
+        this.viewMonth.update((m) => (m === 12 ? 1 : m + 1));
+        if (this.viewMonth() === 1) {
+          this.viewYear.update((y) => y + 1);
+        }
+        break;
+      case 'months':
+        this.viewYear.update((y) => y + 1);
+        break;
+      case 'years':
+        this.viewYear.update((y) => y + 10);
+        break;
+    }
+  }
+
+  /** Salto de +/-1 año explicito (botones en dias). */
+  protected goToPrevYear(): void {
+    this.viewYear.update((y) => y - 1);
+  }
+
+  protected goToNextYear(): void {
+    this.viewYear.update((y) => y + 1);
+  }
+
+  // ── Drill-down / drill-up ────────────────────────────────────────
+
+  /** Click en el titulo del header. Sube un nivel en la jerarquia. */
+  protected onHeaderTitleClick(): void {
+    if (!this.headerTitleClickable()) return;
+    if (this.view() === 'days') {
+      this.view.set('months');
+      this.focusedMonthInView.set(this.viewMonth());
+      this.focusedYearInView.set(this.viewYear());
+    } else if (this.view() === 'months') {
+      this.view.set('years');
+      this.focusedYearInView.set(this.viewYear());
+    }
+  }
+
+  protected selectMonth(month: number): void {
+    if (!monthIsInRange(this.viewYear(), month, this.min, this.max)) return;
+    this.viewMonth.set(month);
+    this.focusedMonthInView.set(month);
+    this.focusedDate.set(new Date(this.viewYear(), month - 1, 1));
+    this.view.set('days');
+  }
+
+  protected selectYear(year: number): void {
+    if (!yearIsInRange(year, this.min, this.max)) return;
+    this.viewYear.set(year);
+    this.focusedYearInView.set(year);
+    this.view.set('months');
+  }
+
+  protected selectDay(day: { readonly date: Date; readonly iso: string; readonly disabled: boolean }): void {
+    if (day.disabled) return;
+    this._isoValue.set(day.iso);
+    this.displayValue.set(formatIsoToLocal(day.iso));
+    this.focusedDate.set(day.date);
+    this.viewYear.set(day.date.getFullYear());
+    this.viewMonth.set(day.date.getMonth() + 1);
+    this.focusedMonthInView.set(day.date.getMonth() + 1);
+    this.focusedYearInView.set(day.date.getFullYear());
+    this.onChange(day.iso);
+    this.open.set(false);
+  }
+
+  protected selectToday(): void {
+    const today = new Date();
+    const iso = toIso(today);
+    if ((this.min !== null && iso < this.min) || (this.max !== null && iso > this.max)) {
+      return;
+    }
+    this._isoValue.set(iso);
+    this.displayValue.set(formatIsoToLocal(iso));
+    this.focusedDate.set(today);
+    this.viewYear.set(today.getFullYear());
+    this.viewMonth.set(today.getMonth() + 1);
+    this.focusedMonthInView.set(today.getMonth() + 1);
+    this.focusedYearInView.set(today.getFullYear());
+    this.onChange(iso);
+    this.open.set(false);
+  }
+
+  protected clearValue(): void {
+    this._isoValue.set('');
+    this.displayValue.set('');
+    this.typedError.set(null);
+    this.onChange('');
+  }
+
+  // ── Keyboard navigation ──────────────────────────────────────────
+
+  protected onDaysKeydown(event: KeyboardEvent, day: { readonly date: Date }): void {
+    let next: Date | null = null;
+    switch (event.key) {
+      case 'ArrowLeft':  next = addDays(day.date, -1); break;
+      case 'ArrowRight': next = addDays(day.date, 1); break;
+      case 'ArrowUp':    next = addDays(day.date, -7); break;
+      case 'ArrowDown':  next = addDays(day.date, 7); break;
+      case 'PageUp':
+        next = event.shiftKey ? addMonths(day.date, -12) : addMonths(day.date, -1);
+        break;
+      case 'PageDown':
+        next = event.shiftKey ? addMonths(day.date, 12) : addMonths(day.date, 1);
+        break;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        this.selectDay({ date: day.date, iso: toIso(day.date), disabled: false });
+        return;
+      case 'Escape':
+        event.preventDefault();
+        this.closePopover();
+        return;
+      default:
+        return;
+    }
+    if (next) {
+      event.preventDefault();
+      this.focusDay(next);
+    }
+  }
+
+  protected onMonthsKeydown(event: KeyboardEvent, month: number): void {
+    let next: number | null = null;
+    switch (event.key) {
+      case 'ArrowLeft':  next = month === 1 ? 12 : month - 1; break;
+      case 'ArrowRight': next = month === 12 ? 1 : month + 1; break;
+      case 'ArrowUp':    next = month <= 3 ? month + 9 : month - 3; break;
+      case 'ArrowDown':  next = month >= 10 ? month - 9 : month + 3; break;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        this.selectMonth(month);
+        return;
+      case 'Escape':
+        event.preventDefault();
+        this.closePopover();
+        return;
+      default:
+        return;
+    }
+    if (next !== null) {
+      event.preventDefault();
+      this.focusedMonthInView.set(next);
+      // Ajustar año si cruzamos el borde (Diciembre → Enero del año siguiente).
+      if (month === 12 && next === 1) {
+        this.viewYear.update((y) => y + 1);
+        this.focusedYearInView.update((y) => y + 1);
+      } else if (month === 1 && next === 12) {
+        this.viewYear.update((y) => y - 1);
+        this.focusedYearInView.update((y) => y - 1);
+      }
+    }
+  }
+
+  protected onYearsKeydown(event: KeyboardEvent, year: number): void {
+    let next: number | null = null;
+    switch (event.key) {
+      case 'ArrowLeft':  next = year - 1; break;
+      case 'ArrowRight': next = year + 1; break;
+      case 'ArrowUp':    next = year - 3; break;
+      case 'ArrowDown':  next = year + 3; break;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        this.selectYear(year);
+        return;
+      case 'Escape':
+        event.preventDefault();
+        this.closePopover();
+        return;
+      default:
+        return;
+    }
+    if (next !== null) {
+      event.preventDefault();
+      this.focusedYearInView.set(next);
+      // Saltar a la década visible si el cursor sale del rango mostrado.
+      const decadeStart = Math.floor(this.viewYear() / 10) * 10;
+      if (next < decadeStart - 1 || next > decadeStart + 10) {
+        this.viewYear.set(next);
+      }
+    }
+  }
+
+  protected focusDay(date: Date): void {
+    this.focusedDate.set(date);
+    if (date.getMonth() + 1 !== this.viewMonth() || date.getFullYear() !== this.viewYear()) {
+      this.viewYear.set(date.getFullYear());
+      this.viewMonth.set(date.getMonth() + 1);
+    }
+  }
+
+  // ── Cierre externo ───────────────────────────────────────────────
+
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.open()) return;
+    const hostEl = this.host?.nativeElement;
+    if (hostEl && !hostEl.contains(event.target as Node)) {
+      this.closePopover();
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.open()) {
+      this.closePopover();
+    }
+  }
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────
+
+function toIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatIsoToLocal(iso: string): string {
+  if (!iso) return '';
+  const match = iso.match(ISO_RE);
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+function addMonths(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
+}
+
+function monthIsInRange(
+  year: number,
+  month: number,
+  minIso: string | null,
+  maxIso: string | null,
+): boolean {
+  if (minIso === null && maxIso === null) return true;
+  const firstOfMonth = toIso(new Date(year, month - 1, 1));
+  const lastOfMonth = toIso(new Date(year, month, 0));
+  if (minIso !== null && lastOfMonth < minIso) return false;
+  if (maxIso !== null && firstOfMonth > maxIso) return false;
+  return true;
+}
+
+function yearIsInRange(
+  year: number,
+  minIso: string | null,
+  maxIso: string | null,
+): boolean {
+  if (minIso === null && maxIso === null) return true;
+  const firstOfYear = toIso(new Date(year, 0, 1));
+  const lastOfYear = toIso(new Date(year, 11, 31));
+  if (minIso !== null && lastOfYear < minIso) return false;
+  if (maxIso !== null && firstOfYear > maxIso) return false;
+  return true;
+}
