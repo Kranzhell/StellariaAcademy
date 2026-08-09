@@ -184,8 +184,8 @@ pub async fn list_employees_paginated<C: ConnectionTrait>(
     Ok(rows)
 }
 
-pub async fn find_employee_with_person_by_id(
-    db: &DatabaseConnection,
+pub async fn find_employee_with_person_by_id<C: ConnectionTrait>(
+    db: &C,
     id: Uuid,
 ) -> Result<Option<(employees::Model, Option<people::Model>)>, AppError> {
     Ok(employees::Entity::find_by_id(id)
@@ -207,6 +207,15 @@ pub async fn soft_delete_employee<C: ConnectionTrait>(
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)
+}
+
+/// Actualiza un empleado existente con un `ActiveModel` ya mutado por el
+/// servicio.
+pub async fn update_employee<C: ConnectionTrait>(
+    db: &C,
+    model: employees::ActiveModel,
+) -> Result<employees::Model, AppError> {
+    Ok(model.update(db).await?)
 }
 
 pub async fn count_employees_by_code<C: ConnectionTrait>(

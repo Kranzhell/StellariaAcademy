@@ -267,6 +267,88 @@ pub async fn delete_employee(state: &AppState, id: Uuid) -> Result<(), AppError>
     Ok(())
 }
 
+pub async fn update_employee(
+    state: &AppState,
+    id: Uuid,
+    req: UpdateEmployeeRequest,
+) -> Result<EmployeeResponse, AppError> {
+    validate_update_employee_request(&req)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let txn = state.db.begin().await?;
+
+    let employee = repositories::find_employee_with_person_by_id(&txn, id)
+        .await?
+        .ok_or(AppError::NotFound)?
+        .0;
+
+    if let Some(code) = req.employee_code.as_deref()
+        && !code.is_empty()
+        && code != employee.employee_code.as_deref().unwrap_or("")
+        && repositories::count_employees_by_code(&txn, code).await? > 0
+    {
+        return Err(AppError::Conflict {
+            code: "employee_code_taken",
+            message: format!("Employee code '{code}' is already in use."),
+        });
+    }
+
+    // Clonar los campos antes de mutar req; se usan para traducir el
+    // `DbErr` en caso de violacion UNIQUE en la UPDATE.
+    let employee_code_for_err = req.employee_code.clone();
+    let employee_type_for_err = req.employee_type.clone();
+    let position_for_err = req.position.clone();
+    let specialty_for_err = req.specialty.clone();
+    let hired_on_for_err = req.hired_on;
+
+    let mut active: employees::ActiveModel = employee.into();
+    if let Some(code) = req.employee_code {
+        active.employee_code = Set(Some(code));
+    }
+    if let Some(t) = req.employee_type {
+        active.employee_type = Set(parse_employee_type(&t)?);
+    }
+    if let Some(p) = req.position {
+        active.position = Set(Some(p));
+    }
+    if let Some(s) = req.specialty {
+        active.specialty = Set(Some(s));
+    }
+    if let Some(h) = req.hired_on {
+        active.hired_on = Set(Some(h));
+    }
+    if let Some(e) = req.ended_on {
+        active.ended_on = Set(Some(e));
+    }
+    active.updated_at = Set(now);
+
+    let _ = repositories::update_employee(&txn, active)
+        .await
+        .map_err(|e| {
+            translate_employee_db_err(
+                e,
+                &CreateEmployeeRequest {
+                    person_id: None,
+                    person: None,
+                    employee_code: employee_code_for_err,
+                    employee_type: employee_type_for_err.unwrap_or_default(),
+                    position: position_for_err,
+                    specialty: specialty_for_err,
+                    hired_on: hired_on_for_err,
+                },
+            )
+        })?;
+
+    txn.commit().await?;
+
+    let (emp, person) = repositories::find_employee_with_person_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let person = person.ok_or(AppError::NotFound)?;
+    Ok(to_employee_response(&emp, &person))
+}
+
 // ── Estudiantes ───────────────────────────────────────────────────────
 
 pub async fn create_student(
@@ -719,6 +801,42 @@ fn validate_update_person_request(req: &UpdatePersonRequest) -> Result<(), AppEr
         && (!email.contains('@') || email.len() > 254)
     {
         return Err(AppError::Validation("invalid email format".into()));
+    }
+    Ok(())
+}
+
+fn validate_update_employee_request(req: &UpdateEmployeeRequest) -> Result<(), AppError> {
+    if req.employee_code.is_none()
+        && req.employee_type.is_none()
+        && req.position.is_none()
+        && req.specialty.is_none()
+        && req.hired_on.is_none()
+        && req.ended_on.is_none()
+    {
+        return Err(AppError::Validation(
+            "at least one field must be provided".into(),
+        ));
+    }
+    if let Some(code) = req.employee_code.as_deref()
+        && code.len() > 30
+    {
+        return Err(AppError::Validation(
+            "employee_code must be at most 30 characters".into(),
+        ));
+    }
+    if let Some(pos) = req.position.as_deref()
+        && pos.len() > 100
+    {
+        return Err(AppError::Validation(
+            "position must be at most 100 characters".into(),
+        ));
+    }
+    if let Some(spec) = req.specialty.as_deref()
+        && spec.len() > 150
+    {
+        return Err(AppError::Validation(
+            "specialty must be at most 150 characters".into(),
+        ));
     }
     Ok(())
 }

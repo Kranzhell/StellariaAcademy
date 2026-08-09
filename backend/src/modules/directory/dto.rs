@@ -75,6 +75,18 @@ pub struct CreateEmployeeRequest {
     pub hired_on: Option<NaiveDate>,
 }
 
+/// PATCH /api/v1/employees/{id}. Todos opcionales; el servicio exige al
+/// menos uno. `employee_code` se valida contra UNIQUE al persistir.
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdateEmployeeRequest {
+    pub employee_code: Option<String>,
+    pub employee_type: Option<String>,
+    pub position: Option<String>,
+    pub specialty: Option<String>,
+    pub hired_on: Option<NaiveDate>,
+    pub ended_on: Option<NaiveDate>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct EmployeeResponse {
     pub id: Uuid,
