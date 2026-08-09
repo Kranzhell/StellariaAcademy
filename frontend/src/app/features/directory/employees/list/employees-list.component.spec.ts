@@ -138,7 +138,13 @@ describe('EmployeesListComponent', () => {
         position: 'Docente titular',
       });
 
-      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+      // Avanzar 2 steps (Identidad -> Documento), el step 3 muestra submit.
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
         .nativeElement;
       submitBtn.click();
       fixture.detectChanges();
@@ -181,7 +187,12 @@ describe('EmployeesListComponent', () => {
         employee_type: 'teacher',
       });
 
-      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
         .nativeElement;
       submitBtn.click();
       fixture.detectChanges();
@@ -197,6 +208,35 @@ describe('EmployeesListComponent', () => {
       expect(alert?.nativeElement.textContent).toContain('EMP-001 is already taken');
       const dialog = fixture.debugElement.query(By.css('dialog[open]'));
       expect(dialog).not.toBeNull();
+    });
+
+    it('blocks advancement at step 0 when required fields are empty', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      expect(component['currentStep']()).toBe(0);
+      expect(component['createForm'].controls.first_names.touched).toBe(true);
+      expect(component['createForm'].controls.last_names.touched).toBe(true);
+    });
+
+    it('Atrás is disabled on step 0', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement as HTMLButtonElement;
+      expect(prev.disabled).toBe(true);
     });
   });
 });
