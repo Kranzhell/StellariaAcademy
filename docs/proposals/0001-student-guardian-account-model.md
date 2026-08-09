@@ -1,9 +1,16 @@
 # Propuesta: modelo de cuenta para estudiantes y representantes
 
+> **Aceptada como [ADR-0008](../decisions/0008-student-guardian-account-model.md) — Alternativa 2 (sin cuenta).**
+>
+> Esta propuesta queda como antecedente histórico. La decisión y sus
+> consecuencias viven en el ADR; cualquier reapertura futura parte del ADR y
+> vuelve a evaluar las cuatro alternativas documentadas aquí.
+
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada (movida a [ADR-0008](../decisions/0008-student-guardian-account-model.md)) |
 | Fecha | 2026-06-29 |
+| Aceptada | 2026-08-09 |
 | Autor | opencode (borrador) |
 | Audiencia | Decisión de producto y arquitectura |
 | Ámbito | Módulos `identity`, `directory` y todos los que dependan de acceso autenticado de estudiantes o representantes |

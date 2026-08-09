@@ -149,12 +149,18 @@ Se conservan solo como referencia de auditoría.
   aplican reglas de negocio y producen errores comprensibles.
 - El token frontend se mantendrá solo en memoria.
 - TLS será terminado por un reverse proxy obligatorio.
+- Los estudiantes y representantes **no tienen cuenta** en el primer release
+  de la app; sus perfiles se administran por personal autenticado. Toda
+  entrega de información (notas, horarios, asistencia) se hace por canales
+  fuera de la aplicación. Ver
+  [`docs/decisions/0008-student-guardian-account-model.md`](docs/decisions/0008-student-guardian-account-model.md).
 
 ## Decisiones abiertas
 
-- Modelo de cuentas para estudiantes y representantes.
 - Combinación de roles y permisos.
 - Topología para servir el frontend en producción.
 - Objetivos formales de disponibilidad, respaldo y recuperación.
 - Política de compatibilidad al migrar rutas actuales a `/api/v1`.
 - Modelo RBAC/ABAC y almacenamiento de auditoría de seguridad.
+- Habilitar cuentas para estudiantes o representantes en releases futuros
+  (reabre la decisión, no destructivo; ver ADR-0008, sección "Reversibilidad").
