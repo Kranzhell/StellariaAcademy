@@ -36,7 +36,7 @@ dependencias técnicas del dominio, no estimaciones de calendario.
 | Área | Estado | Notas |
 |---|---|---|
 | Backend — `identity` | Implementado con tests | Bootstrap, login, JWT HS256, Argon2, `BOOTSTRAP_TOKEN` opcional. |
-| Backend — `academic_calendar` | Implementado con tests | Años escolares, lapsos, niveles académicos. |
+| Backend — `academic_calendar` | Implementado con tests (Iteración 6) | Reglas VE: 3 lapsos oficiales auto-creados, seed canónico de 14 niveles, PATCH inline. |
 | Backend — `directory` | Implementado con tests | Personas, empleados, estudiantes, representantes y sus relaciones. |
 | Backend — `enrollments` | **Implementado con tests (Fase 1 cerrada)** | Subjects, courses, course_subjects, teacher_assignments y enrollments. Paginación cursor-based. Máquina de estados en enrollments. |
 | Backend — `grading` | Stub | Evaluaciones, notas, correcciones y cierre de lapsos. |
@@ -600,6 +600,90 @@ año escolar como sub-card.
 - Auditoría WCAG completa (axe-core / Lighthouse).
 - i18n.
 - Tests E2E con Playwright.
+
+---
+
+### Iteración 6 — `academic-calendar` alineado con el sistema educativo venezolano (cerrada ✅)
+
+Razón de ser: el contrato de la Iteración 5 requería inputs del usuario
+(`code`, `name`, `stage`, `grading_scale`, `term_number`) que en el sistema
+educativo venezolano son determinados por la normativa. La UX resultante
+era ruidosa y los forms no funcionaban en producción (desajuste entre
+`<select>` del frontend y los enums del backend — ver
+[`../debt/0003-academic-levels-form-mismatch-frontend-backend.md`](../debt/0003-academic-levels-form-mismatch-frontend-backend.md)).
+
+Decisiones en [`../decisions/0007-academic-calendar-venezuelan-rules.md`](../decisions/0007-academic-calendar-venezuelan-rules.md).
+
+**Track Backend**
+
+- Nueva migración `m20260808_120000_venezuelan_academic_calendar`:
+  - Enum `academic_stage` reducido a `preschool`, `primary`, `high_school`.
+  - Enum `grading_scale_type` renombrado a `quantitative_1_20`,
+    `qualitative_letters_a_e`, `qualitative_descriptive_ebra`.
+  - `academic_terms.term_number` restringido a `1..=3` (siempre 3 lapsos).
+  - `academic_terms.is_default` marca los lapsos auto-creados.
+  - `academic_levels` con UNIQUE `(stage, level_number)`, columnas
+    `is_active` y `stage_order`.
+  - Seed canónico de 14 niveles académicos (3 + 6 + 5).
+- `CreateSchoolYearRequest` con `year_start`; el servicio genera
+  `code`/`name` y crea los 3 lapsos en la misma transacción.
+- Helpers centralizados en `backend/tests/common/mod.rs`:
+  `create_school_year_with_lapsos` y `create_academic_level`.
+- `is_current` se conserva como flag manual con default auto (decidido
+  con el usuario).
+- Nuevos endpoints `PATCH /api/v1/school-years/{id}` y
+  `PATCH /api/v1/school-years/{id}/terms/{termId}`.
+- `getTerm` del service Angular eliminado (URL muerta).
+- Tests de `academic_calendar.rs` reescritos al contrato VE;
+  tests de los módulos dependientes (`courses`, `enrollments`, `grades`,
+  `schedule_slots`, `teacher_assignments`, `term_subject_results`,
+  `evaluations`, `course_subjects`) refactorizados para usar los helpers.
+
+**Track Frontend**
+
+- `academic-calendar.types.ts` con `CreateSchoolYearRequest { year_start }`,
+  `UpdateSchoolYearRequest`, `UpdateAcademicTermRequest`, tipos
+  `AcademicStage` / `GradingScale`, constantes `STAGE_LABEL` /
+  `GRADING_SCALE_LABEL`.
+- `academic-calendar.service.ts` con 10 métodos (4 school-years, 4 terms,
+  3 academic-levels); `getTerm` eliminado.
+- `school-years-list.component`: modal con selector de año (chips),
+  inputs readonly de `code`/`name`, fechas editables, preview de los 3
+  lapsos auto-creados.
+- `school-year-detail.component`: edición inline de fechas del año y de
+  cada lapso, botón "Marcar/Quitar como vigente".
+- `academic-levels-list.component`: read-only, agrupado por etapa
+  (Preescolar → Primaria → Bachillerato), etiqueta humana de la escala.
+- `academic-level-detail.component`: muestra `STAGE_LABEL` y
+  `GRADING_SCALE_LABEL`.
+- Specs Vitest actualizados: eliminada `getTerm`, añadidos casos para
+  PATCH / año, PATCH / término, toggle de vigente, agrupado por etapa,
+  label de escala, year selector + preview de lapsos.
+
+**Track Doc**
+
+- `docs/reference/API.md` actualizado con el nuevo contrato (`year_start`,
+  auto-generación, defaults VE, PATCHes).
+- `docs/architecture/MAP.md` actualizado (rutas backend + tree frontend).
+- `backend/doc/DATABASE.md` actualizado (enums, invariantes, migración).
+- ADR-0007 publicado.
+- `docs/debt/0003` cerrado.
+- `docs/debt/0004` abierto: reglas de evaluación VE (100 por lapso,
+  boletín final A–E) — pendiente para `grading`.
+
+**Resultados**
+
+- Backend: 170 tests verdes (cargo test), clippy limpio.
+- Frontend: 25 archivos / 151 tests `it()` (Vitest).
+- Migración destructiva explícitamente aprobada por estar la app en
+  desarrollo.
+
+**Diferido (para `grading`)**
+
+- Reglas de evaluación: 100 por lapso, cálculo de boletín final A–E
+  ([`../debt/0004-grading-venezuelan-100-per-lapse.md`](../debt/0004-grading-venezuelan-100-per-lapse.md)).
+- Modelos de `evaluations`, `student_evaluation_grades`, `term_subject_results`,
+  `subject_results` (anual).
 
 ---
 

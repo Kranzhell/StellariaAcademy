@@ -62,13 +62,13 @@ los 11 enums actuales.
 
 | Tipo Rust / PostgreSQL | Valores |
 |---|---|
-| `AcademicStage` / `academic_stage` | `primary`, `middle_general`, `high_school`, `other` |
+| `AcademicStage` / `academic_stage` | `preschool`, `primary`, `high_school` (etapas oficiales VE) |
 | `DocumentType` / `document_type` | `V`, `E`, `P` |
 | `EmployeeType` / `employee_type` | `teacher`, `administrative`, `director`, `coordinator`, `staff`, `other` |
 | `EnrollmentStatus` / `enrollment_status` | `active`, `withdrawn`, `transferred`, `promoted`, `repeating`, `graduated`, `cancelled` |
 | `EvaluationStatus` / `evaluation_status` | `draft`, `published`, `closed`, `cancelled` |
 | `GenderType` / `gender_type` | `male`, `female`, `other`, `unspecified` |
-| `GradingScaleType` / `grading_scale_type` | `quantitative_0_20`, `qualitative_letters` |
+| `GradingScaleType` / `grading_scale_type` | `quantitative_1_20`, `qualitative_letters_a_e`, `qualitative_descriptive_ebra` |
 | `QualitativeGradeType` / `qualitative_grade_type` | `E`, `B`, `R`, `A`, `C`, `D` |
 | `TeacherAssignmentRole` / `teacher_assignment_role` | `primary`, `co_teacher`, `assistant`, `substitute` |
 | `TeacherAssignmentStatus` / `teacher_assignment_status` | `active`, `inactive` |
@@ -104,11 +104,14 @@ físicamente.
 
 ### Calendario académico
 
+Reglas del sistema educativo venezolano aplicadas — ver
+[`docs/decisions/0007-academic-calendar-venezuelan-rules.md`](../../docs/decisions/0007-academic-calendar-venezuelan-rules.md).
+
 | Tabla | Responsabilidad | Relaciones e invariantes principales |
 |---|---|---|
-| `school_years` | Periodos escolares. | Fechas válidas, rangos sin solapamiento y un solo año actual; actual y archivado son excluyentes. |
-| `academic_terms` | Lapsos dentro de un año. | Número 1–6, unicidad por año y rangos sin solapamiento dentro del mismo año. |
-| `academic_levels` | Niveles o grados académicos. | Número positivo; referencia de cursos. |
+| `school_years` | Periodos escolares. | Fechas válidas (`end_date >= start_date`), rangos sin solapamiento entre años activos y un solo año vigente; actual y archivado son excluyentes. `code` y `name` se generan en el servicio a partir de `year_start`. |
+| `academic_terms` | Lapsos dentro de un año. | Número 1–3 (siempre tres lapsos oficiales VE); unicidad `(school_year_id, term_number)`; rangos sin solapamiento dentro del mismo año. Columna `is_default` distingue los 3 lapsos auto-creados de los añadidos manualmente. |
+| `academic_levels` | Niveles o grados académicos canónicos. | UNIQUE `(stage, level_number)`, no sobre `level_number` solo; `stage ∈ {preschool, primary, high_school}`; columnas adicionales `is_active` (override institucional) y `stage_order` (orden pedagógico). Sembradas canónicamente por la migración `m20260808_120000_venezuelan_academic_calendar` (3 + 6 + 5 = 14 filas). |
 
 ### Oferta académica y matrícula
 
@@ -188,6 +191,7 @@ de forma explícita y consistente.
 | `m20260531_220000_create_schema` | — | Esquema inicial: extensiones, enums, todas las tablas, FKs, restricciones de unicidad y GiST, trigger de `updated_at`. |
 | `m20260628_100000_add_integrity_and_index_constraints` | D11–D14 | Cierra las decisiones D11 (FK compuestas y parciales), D12 (coherencia `enrollments` ↔ `school_years` y `academic_terms`), D13 (índices covering y unicidad parcial) y D14 (GIN sobre `before_data` de auditoría). |
 | `m20260630_120000_relax_grades_void_constraint` | D15 | Relaja `chk_grades_void_data` para que `voided_by_employee_id` pueda ser `NULL`; exige solo que `voided_at` y `void_reason` vayan juntos. Habilita la anulación via `DELETE` con cuerpo `{reason}` del cliente. |
+| `m20260808_120000_venezuelan_academic_calendar` | ADR-0007 | Aplica las reglas VE al calendario académico: truncate + recambio de los enums `academic_stage` (3 valores oficiales) y `grading_scale_type` (2 oficiales + 1 práctica), CHECK `term_number ∈ 1..=3`, columnas `is_default` (lapsos) y `is_active`/`stage_order` (niveles), y sembrado canónico de 14 niveles académicos. La app estaba en desarrollo — la migración es destructiva por acuerdo documentado en el ADR. |
 
 Cada nueva migración se nombra con la fecha UTC de creación
 (`YYYYMMDD_HHMMSS`) y un slug descriptivo. Las entidades generadas se

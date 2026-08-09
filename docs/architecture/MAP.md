@@ -217,18 +217,23 @@ transaccional.
 
 ### Calendario académico: rutas y DTOs
 
+Reglas del sistema educativo venezolano aplicadas:
+[`docs/decisions/0007-academic-calendar-venezuelan-rules.md`](../decisions/0007-academic-calendar-venezuelan-rules.md).
+
 Archivo:
 [`backend/src/modules/academic_calendar/controllers.rs`](../../backend/src/modules/academic_calendar/controllers.rs)
 
 | Método y ruta | Función | Protección | Responsabilidad |
 |---|---|---|---|
-| `POST /api/v1/school-years` | `create_school_year` | `AcademicCalendarManage` | Crea un año escolar. |
+| `POST /api/v1/school-years` | `create_school_year` | `AcademicCalendarManage` | Crea un año escolar a partir de `year_start`. Auto-genera `code`/`name` y los 3 lapsos oficiales en la misma transacción. |
 | `GET /api/v1/school-years` | `list_school_years` | `AcademicCalendarRead` | Lista años escolares con paginación cursor-based (`Page<SchoolYearResponse>`). |
 | `GET /api/v1/school-years/{id}` | `get_school_year` | `AcademicCalendarRead` | Obtiene un año escolar por ID; 404 si no existe. |
-| `POST /api/v1/school-years/{id}/terms` | `create_academic_term` | `AcademicCalendarManage` | Crea un lapse dentro de un año. |
+| `PATCH /api/v1/school-years/{id}` | `update_school_year` | `AcademicCalendarManage` | Edita fechas, `is_current` y/o `is_archived`. |
+| `POST /api/v1/school-years/{id}/terms` | `create_academic_term` | `AcademicCalendarManage` | Crea un lapse adicional dentro de un año (`term_number` 1–3). |
 | `GET /api/v1/school-years/{id}/terms` | `list_academic_terms` | `AcademicCalendarRead` | Lista lapsos de un año con paginación cursor-based (`Page<AcademicTermResponse>`). |
 | `GET /api/v1/school-years/{id}/terms/{termId}` | `get_academic_term` | `AcademicCalendarRead` | Obtiene un lapse por ID; 404 si no existe o no pertenece al año. |
-| `POST /api/v1/academic-levels` | `create_academic_level` | `AcademicCalendarManage` | Crea un nivel académico. |
+| `PATCH /api/v1/school-years/{id}/terms/{termId}` | `update_academic_term` | `AcademicCalendarManage` | Edita fechas y flags de un lapse. |
+| `POST /api/v1/academic-levels` | `create_academic_level` | `AcademicCalendarManage` | Crea un nivel académico (uso administrativo; el flujo normal no crea niveles — están sembrados canónicamente). |
 | `GET /api/v1/academic-levels` | `list_academic_levels` | `AcademicCalendarRead` | Lista niveles académicos con paginación cursor-based (`Page<AcademicLevelResponse>`). |
 | `GET /api/v1/academic-levels/{id}` | `get_academic_level` | `AcademicCalendarRead` | Obtiene un nivel académico por ID; 404 si no existe. |
 
@@ -237,14 +242,16 @@ Archivo:
 
 | Tipo | Dirección | Responsabilidad |
 |---|---|---|
-| `CreateSchoolYearRequest` | Entrada | Código, nombre, fechas y `is_current`. |
+| `CreateSchoolYearRequest` | Entrada | `year_start` + fechas opcionales + `override_is_current`. |
+| `UpdateSchoolYearRequest` | Entrada | Fechas opcionales, `is_current` y `is_archived` opcionales. |
 | `SchoolYearResponse` | Salida | Año escolar con estado actual y archivado. |
 | `ListSchoolYearsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
-| `CreateAcademicTermRequest` | Entrada | Número (1–6), nombre opcional, fechas y banderas de apertura. |
-| `AcademicTermResponse` | Salida | Lapso con identificador y referencia al año. |
+| `CreateAcademicTermRequest` | Entrada | Número (1–3), nombre opcional, fechas y banderas de apertura. |
+| `UpdateAcademicTermRequest` | Entrada | Nombre, fechas y flags opcionales. |
+| `AcademicTermResponse` | Salida | Lapso con `is_default` que marca los auto-creados. |
 | `ListAcademicTermsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
 | `CreateAcademicLevelRequest` | Entrada | Número, nombre, etapa y escala de calificación. |
-| `AcademicLevelResponse` | Salida | Nivel académico. |
+| `AcademicLevelResponse` | Salida | Nivel académico con `stage_order` y `is_active`. |
 | `ListAcademicLevelsQuery` | Entrada | `#[serde(flatten)] PaginationParams` para cursor-based. |
 
 ### Calendario académico: servicios
@@ -254,22 +261,27 @@ Archivo:
 
 | Función | Visibilidad | Responsabilidad |
 |---|---|---|
-| `create_school_year` | Pública | Valida, desmarca el año actual previo en transacción y traduce conflictos GiST/unique. |
-| `list_school_years` | Pública | Lista años escolares con paginación cursor-based; retorna `Page<SchoolYearResponse>`. |
-| `get_school_year` | Pública | Obtiene un año escolar por ID; 404 si no existe. |
-| `create_academic_term` | Pública | Valida, verifica existencia del año y traduce conflictos de solapamiento/unicidad. |
-| `list_academic_terms` | Pública | Lista lapsos de un año con paginación cursor-based; retorna `Page<AcademicTermResponse>`; 404 si el año no existe. |
-| `get_academic_term` | Pública | Obtiene un lapse por ID; 404 si no existe o no pertenece al año. |
-| `create_academic_level` | Pública | Valida y traduce conflictos de `level_number` único. |
-| `list_academic_levels` | Pública | Lista niveles con paginación cursor-based; retorna `Page<AcademicLevelResponse>`. |
-| `get_academic_level` | Pública | Obtiene un nivel académico por ID; 404 si no existe. |
-| `validate_school_year_request` | Privada | Valida código, nombre y coherencia de fechas. |
-| `validate_academic_term_request` | Privada | Valida `term_number` 1–6, fechas y longitud del nombre. |
-| `parse_academic_stage` | Privada | Convierte el texto al enum `AcademicStage`. |
-| `parse_grading_scale` | Privada | Convierte el texto al enum `GradingScaleType`. |
-| `translate_school_year_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
-| `translate_academic_term_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
-| `translate_academic_level_db_err` | Privada | Traduce violaciones de DB a `AppError::Conflict` con códigos estables. |
+| `default_lapso_dates` | Privada | Defaults oficiales VE (1 sep → 15 dic; 5 ene → 17 abr; 20 abr → 31 jul). |
+| `create_school_year` | Pública | Valida `year_start`, genera `name`/`code`, decide `is_current` por override o fecha actual y auto-crea los 3 lapsos en la misma transacción. |
+| `list_school_years` | Pública | Lista años con paginación cursor-based; retorna `Page<SchoolYearResponse>`. |
+| `get_school_year` | Pública | Obtiene un año por ID; 404 si no existe. |
+| `update_school_year` | Pública | Edita fechas y/o `is_current`/`is_archived`; usa transacción para desmarcar el vigente previo. |
+| `create_academic_term` | Pública | Valida `term_number` 1–3, asigna nombre por defecto y traduce conflictos de solapamiento/unicidad. |
+| `list_academic_terms` | Pública | Lista lapsos de un año con paginación cursor-based; 404 si el año no existe. |
+| `get_academic_term` | Pública | Obtiene un lapse por ID; 404 si no pertenece al año. |
+| `update_academic_term` | Pública | Edita fechas y flags de un lapse. |
+| `create_academic_level` | Pública | Valida etapa y escala, asigna `stage_order` y traduce conflictos de `UNIQUE (stage, level_number)`. |
+| `list_academic_levels` | Pública | Lista niveles con paginación cursor-based. |
+| `get_academic_level` | Pública | Obtiene un nivel por ID; 404 si no existe. |
+| `validate_school_year_request` | Privada | Valida `year_start` (2010–2100) y coherencia de fechas. |
+| `validate_academic_term_request` | Privada | Valida `term_number` 1–3, fechas y longitud del nombre. |
+| `parse_academic_stage` | Privada | Convierte texto a `AcademicStage` (preschool / primary / high_school). |
+| `parse_grading_scale` | Privada | Convierte texto a `GradingScaleType` (3 valores canónicos). |
+| `stage_order_for` | Privada | Devuelve el orden pedagógico de una etapa. |
+| `default_lapso_name` | Privada | "Primer/Segundo/Tercer Lapso" según `term_number`. |
+| `translate_school_year_db_err` | Privada | Traduce violaciones DB a `AppError::Conflict` con códigos estables. |
+| `translate_academic_term_db_err` | Privada | Traduce violaciones DB a `AppError::Conflict` con códigos estables. |
+| `translate_academic_level_db_err` | Privada | Traduce violaciones DB a `AppError::Conflict` con códigos estables. |
 
 ### Calendario académico: repositorios
 
@@ -279,19 +291,18 @@ Archivo:
 | Función | Responsabilidad |
 |---|---|
 | `insert_school_year` | Inserta un año escolar. |
+| `update_school_year` | Actualiza un año escolar (uso del PATCH). |
 | `find_school_year_by_id` | Busca un año por id. |
 | `find_current_school_year` | Busca el año marcado como actual. |
 | `clear_current_school_year` | Desmarca el año actual previo (uso transaccional). |
-| `list_school_years` | Lista todos los años escolares (sin paginación). |
-| `list_school_years_paginated` | Lista años escolares con paginación cursor-based `(created_at DESC, id DESC)`. |
+| `list_school_years_paginated` | Lista años con paginación cursor-based `(created_at DESC, id DESC)`. |
 | `insert_academic_term` | Inserta un lapse. |
+| `update_academic_term` | Actualiza un lapse (uso del PATCH). |
 | `find_academic_term_by_id` | Busca un lapse por id. |
-| `list_terms_by_school_year` | Lista lapsos de un año (sin paginación). |
 | `list_terms_by_school_year_paginated` | Lista lapsos de un año con paginación cursor-based `(created_at DESC, id DESC)`. |
 | `insert_academic_level` | Inserta un nivel académico. |
 | `find_academic_level_by_id` | Busca un nivel académico por id. |
-| `list_academic_levels` | Lista todos los niveles (sin paginación). |
-| `list_academic_levels_paginated` | Lista niveles académicos con paginación cursor-based `(created_at DESC, id DESC)`. |
+| `list_academic_levels_paginated` | Lista niveles con paginación cursor-based. |
 
 Las funciones de inserción y búsqueda aceptan `impl ConnectionTrait` para operar
 tanto con `DatabaseConnection` como con `DatabaseTransaction`.
@@ -470,7 +481,7 @@ Archivo:
 | `get_subject` | Pública | Devuelve una materia activa por id; 404 si no existe. |
 | `delete_subject` | Pública | Soft delete por id; 404 si ya estaba borrada. |
 | `validate_subject_request` | Privada | Valida `name` 1–100 chars, `code` ≤ 30 chars, `report_card_order > 0`. |
-| `parse_grading_scale` | Privada | Convierte `"quantitative_0_20"` / `"qualitative_letters"` al enum; default a `quantitative_0_20`. |
+| `parse_grading_scale` | Privada | Convierte `"quantitative_1_20"` / `"qualitative_letters_a_e"` / `"qualitative_descriptive_ebra"` al enum; default a `quantitative_1_20`. |
 | `translate_subject_db_err` | Privada | Traduce `23505` con `ux_subjects_code_active` / `ux_subjects_name_active` a `AppError::Conflict`. |
 | `to_subject_response` | Privada | Convierte `subjects::Model` a `SubjectResponse`. |
 
@@ -1076,19 +1087,22 @@ Plantilla por dominio (estado actual, un solo placeholder):
 | `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad. Carga la primera página en el constructor, soporta `Load more` con cursor, y filtra client-side por `<stl-text-input>` (search). Cada lista incluye sub-nav de 4 tabs (Personas / Empleados / Estudiantes / Representantes) con la activa marcada en warm-amber. |
 | `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura de un registro. Recibe `id` por `withComponentInputBinding`. Muestra campos + link a la persona vinculada cuando aplica. `StudentDetailComponent` añade sub-card de representantes vinculados con badges `Principal` / `Recoge` / `Sin notificaciones`. El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
 
-#### `features/academic-calendar/` — implementada (read-only MVP, Iteración 5)
+#### `features/academic-calendar/` — implementada (Iteración 6, reglas VE)
+
+Contrato alineado con el sistema educativo venezolano — ver
+[`docs/decisions/0007-academic-calendar-venezuelan-rules.md`](../decisions/0007-academic-calendar-venezuelan-rules.md).
 
 | Archivo / carpeta | Responsabilidad |
 |---|---|
 | `academic-calendar.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 5 rutas hijas: `''` (home), `school-years` + `school-years/:id`, `academic-levels` + `academic-levels/:id`. |
-| `academic-calendar.types.ts` | DTOs espejo de `backend/src/modules/academic_calendar/dto.rs`: `SchoolYearResponse`, `AcademicTermResponse`, `AcademicLevelResponse`, `Create*Request` y los params de paginación cursor-based. `Page<T>` declarado localmente. |
-| `academic-calendar.service.ts` | `AcademicCalendarService` (`@Service()`) con 6 métodos HTTP (3 listados paginados con cursor, 3 gets). |
-| `academic-calendar.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 6 endpoints + helper de params. |
+| `academic-calendar.types.ts` | DTOs espejo de `backend/src/modules/academic_calendar/dto.rs` con el contrato VE: `CreateSchoolYearRequest { year_start, ... }`, `UpdateSchoolYearRequest`, `UpdateAcademicTermRequest`, `AcademicTermResponse.is_default`, `AcademicLevelResponse.stage_order/is_active`. Tipos `AcademicStage` y `GradingScale`. Constantes `STAGE_LABEL` y `GRADING_SCALE_LABEL` para mostrar etiquetas legibles. |
+| `academic-calendar.service.ts` | `AcademicCalendarService` (`@Service()`) con 10 métodos HTTP: 4 sobre school-years (list/get/create/update), 4 sobre terms (list/create/update; get fue eliminado como dead code), 3 sobre academic-levels. |
+| `academic-calendar.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 10 endpoints + helper de params. |
 | `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-academic-calendar-home`). Landing con macroestructura Bento Grid: 2 superficies de descubrimiento (Años escolares / Niveles académicos) cada una con icono Material Symbols, copy honesto y `routerLink` a su listado. Header con banda tintada en `--color-accent-warm-soft`. Los lapsos no tienen ruta propia porque viven anidados dentro del detalle de cada año. |
-| `school-years/list/school-years-list.component.{ts,html,scss}` | `SchoolYearsListComponent` (`stl-school-years-list`). Listado paginado con cursor. Muestra badges `Actual` / `Archivado` por año. Sub-nav de 2 chips (Años / Niveles). |
-| `school-years/detail/school-year-detail.component.{ts,html,scss}` | `SchoolYearDetailComponent` (`stl-school-year-detail`). Detalle del año escolar + sub-card de lapsos vinculada (lista ordenada por `term_number`). Badge `Actual` / `Archivado` / `Inactivo`. |
-| `academic-levels/list/academic-levels-list.component.{ts,html,scss}` | `AcademicLevelsListComponent` (`stl-academic-levels-list`). Listado paginado con cursor, ordenado por `level_number`. Muestra etapa y escala de calificación. |
-| `academic-levels/detail/academic-level-detail.component.{ts,html,scss}` | `AcademicLevelDetailComponent` (`stl-academic-level-detail`). Detalle del nivel académico con etapa y escala de calificación. |
+| `school-years/list/school-years-list.component.{ts,html,scss}` | `SchoolYearsListComponent` (`stl-school-years-list`). Listado paginado con cursor. Modal de creación guiado por selector de año (chips `año actual / +1 / +2`); pre-rellena `code`/`name` y fechas con defaults VE; muestra preview de los 3 lapsos que se crearán. Sub-nav de 2 chips (Años / Niveles). Empty state con CTA "Crear el primer año escolar". |
+| `school-years/detail/school-year-detail.component.{ts,html,scss}` | `SchoolYearDetailComponent` (`stl-school-year-detail`). Detalle del año escolar con edición inline: fechas del año (`PATCH /school-years/{id}`) y fechas por lapso (`PATCH /school-years/{id}/terms/{termId}`). Botón "Marcar/Quitar como vigente". Muestra badges `Actual` / `Archivado` / `Inactivo` y `Predeterminado` por lapso. |
+| `academic-levels/list/academic-levels-list.component.{ts,html,scss}` | `AcademicLevelsListComponent` (`stl-academic-levels-list`). Listado paginado con cursor agrupado por etapa (Preescolar → Primaria → Bachillerato) en orden pedagógico. Muestra la etiqueta humana de la escala de calificación (no el enum crudo). Sin form de creación: los niveles son seed canónico. |
+| `academic-levels/detail/academic-level-detail.component.{ts,html,scss}` | `AcademicLevelDetailComponent` (`stl-academic-detail`). Detalle del nivel con `stageLabel[stage]` y `gradingScaleLabel[scale]`. |
 
 ### Environments
 
