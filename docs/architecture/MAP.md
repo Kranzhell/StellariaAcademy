@@ -22,7 +22,7 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 | Área | Estado | Descripción |
 |---|---|---|
 | Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
-| Frontend | Iteración 2 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + bootstrap + home protegido) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos (`--color-surface`, `--color-accent`, etc.). Las cinco features restantes siguen en scaffolding. |
+| Frontend | Iteración 7 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + setup + account) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos. Iteración 3: theme custom "Stellaria" + Hallmark landing `/dashboard`. Iteración 4: `directory` read-only MVP. Iteración 5: `academic-calendar` read-only MVP. Iteración 6: `academic-calendar` reglas VE. Iteración 7: `directory` write MVP (create/edit/delete/link/unlink) sobre 4 entidades. Quedan cuatro features en scaffolding (`teacher`, `enrollment`, `scheduling`, `grading`). |
 | Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. La fuente de verdad para URLs HTTP es `docs/reference/API.md`; las rutas del frontend deben derivarse de ahí, nunca de suposiciones sobre el nombre del módulo. |
 | Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 73 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
@@ -42,7 +42,7 @@ se detallan aquí.
 | [`backend/src/modules/`](../../backend/src/modules/) | Parcial | Dominios organizados por controlador, servicio, repositorio y DTO. |
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
-| [`frontend/src/`](../../frontend/src/) | Iteración 2 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` (migrada a Tailwind) y shell role-aware (migrado a Tailwind + `@angular/cdk/menu`). Las cinco features restantes siguen en scaffolding. |
+| [`frontend/src/`](../../frontend/src/) | Iteración 7 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` (migrada a Tailwind), shell role-aware (migrado a Tailwind + `@angular/cdk/menu`), `directory` write MVP (4 entidades con create/edit/delete/link/unlink sobre `<stl-form-dialog>` + `<stl-confirm-dialog>`) y `academic-calendar` con reglas VE. Quedan cuatro features en scaffolding. |
 | [`docs/legacy/`](../legacy/) | Histórico | Documentos previos a la reorganización documental; ver `docs/legacy/README.md`. |
 | [`docs/architecture/`](./) | En construcción | Documentación arquitectónica mantenida. |
 | [`docs/decisions/`](../decisions/) | Vigente | ADR numerados; comienza con la estructura documental aceptada. |
@@ -1087,17 +1087,23 @@ Plantilla por dominio (estado actual, un solo placeholder):
 | `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Stub; un método por endpoint cuando se implemente. |
 | `features/<domain>/home/home.component.ts` | `HomeComponent` (`stl-<domain>-home`) que renderiza `<stl-coming-soon>` con copy e icono del dominio. Sin HTML/SCSS propios: el componente se declara con un template inline. |
 
-#### `features/directory/` — implementada (read-only MVP, Iteración 4)
+#### `features/directory/` — implementada (write MVP, Iteración 7)
+
+Feature cerrada en Iteración 7: read-only MVP (Iter 4) + flujos de
+escritura (create / edit / delete / link / unlink). Decisiones de
+alcance y contratos PATCH en
+[`docs/reference/API.md`](../reference/API.md) y
+[`docs/decisions/0008-account-model-students-guardians.md`](../decisions/0008-account-model-students-guardians.md).
 
 | Archivo / carpeta | Responsabilidad |
 |---|---|
 | `directory.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 9 rutas hijas: `''` (home), `people` + `people/:id`, `employees` + `employees/:id`, `students` + `students/:id`, `guardians` + `guardians/:id`. |
-| `directory.types.ts` | DTOs espejo de `backend/src/modules/directory/dto.rs`: `PersonInput`, `PersonResponse`, `Create*Request`, `*Response`, `LinkGuardianRequest`, `StudentGuardianResponse` y los params de paginación cursor-based. `Page<T>` declarado localmente (mismo shape que `core::pagination::Page` en backend). |
-| `directory.service.ts` | `DirectoryService` (`@Service()`) con 17 métodos HTTP (5 listados paginados con cursor, 4 creates, 4 soft-deletes, 4 gets, 1 link, 1 unlink, 1 nested list). El query string se construye omitiendo claves vacías o `undefined` (`buildParams` privado). |
-| `directory.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 17 endpoints + el helper de params. |
+| `directory.types.ts` | DTOs espejo de `backend/src/modules/directory/dto.rs`: `PersonInput`, `PersonResponse`, `Create*Request`, `*Response`, `Update*Request`, `LinkGuardianRequest`, `StudentGuardianResponse` y los params de paginación cursor-based. `Page<T>` declarado localmente (mismo shape que `core::pagination::Page` en backend). |
+| `directory.service.ts` | `DirectoryService` (`@Service()`) con 21 métodos HTTP (5 listados paginados con cursor, 4 creates, 4 updates, 4 soft-deletes, 4 gets, 1 link, 1 unlink, 1 nested list). El query string se construye omitiendo claves vacías o `undefined` (`buildParams` privado). |
+| `directory.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 21 endpoints + el helper de params. |
 | `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-directory-home`). Landing con macroestructura Ecosystem Index: 4 superficies de descubrimiento (Personas / Empleados / Estudiantes / Representantes) cada una con icono Material Symbols, copy honesto (sin métricas inventadas) y `routerLink` a su listado. Header con banda tintada en `--color-accent-warm-soft`. |
-| `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad. Carga la primera página en el constructor, soporta `Load more` con cursor, y filtra client-side por `<stl-text-input>` (search). Cada lista incluye sub-nav de 4 tabs (Personas / Empleados / Estudiantes / Representantes) con la activa marcada en warm-amber. |
-| `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura de un registro. Recibe `id` por `withComponentInputBinding`. Muestra campos + link a la persona vinculada cuando aplica. `StudentDetailComponent` añade sub-card de representantes vinculados con badges `Principal` / `Recoge` / `Sin notificaciones`. El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
+| `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad con cabecera `+ Crear <entidad>` que abre `<stl-form-dialog>` (creación inline con FormGroup reactivo). Carga la primera página en el constructor, soporta `Load more` con cursor, filtra client-side por `<stl-text-input>`. Sub-nav de 4 tabs con la activa en warm-amber. |
+| `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura con cabecera de acciones: `Editar` (PATCH vía `<stl-form-dialog>` con form prefillado) y `Eliminar` (`<stl-confirm-dialog>` `confirmTone='danger'` → soft-delete + navegación al listado). Recibe `id` por signal input (`input<string>`); el `effect` interno recarga al cambiar `id`. `StudentDetailComponent` añade gestión de representantes vinculados (Vincular + lista con botón unlink). El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
 
 #### `features/academic-calendar/` — implementada (Iteración 6, reglas VE)
 
