@@ -1,0 +1,246 @@
+<div class="flex flex-col gap-1">
+  @if (label) {
+    <label [attr.for]="inputId" class="text-sm font-medium text-(--color-text)">
+      {{ label }}
+      @if (required) {
+        <span aria-hidden="true" class="text-(--color-danger)">*</span>
+      }
+    </label>
+  }
+
+  <div class="relative">
+    <input
+      [id]="inputId"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      [value]="displayValue()"
+      [attr.placeholder]="placeholder"
+      [attr.required]="required ? '' : null"
+      [attr.aria-invalid]="showError() ? 'true' : 'false'"
+      [attr.aria-describedby]="helperTextDisplay() ? helperId() : null"
+      [attr.aria-haspopup]="'dialog'"
+      [attr.aria-expanded]="open() ? 'true' : 'false'"
+      [disabled]="disabled()"
+      (input)="onInputChange(($any($event.target)).value)"
+      (blur)="onInputBlur()"
+      (focus)="openPopover()"
+      class="w-full pl-3 pr-20 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow aria-[invalid=true]:border-(--color-danger) aria-[invalid=true]:focus:ring-(--color-danger) disabled:opacity-50 disabled:cursor-not-allowed" />
+
+    <div class="absolute inset-y-0 right-1 flex items-center gap-0.5 pr-1">
+      @if (displayValue() && !disabled()) {
+        <button
+          type="button"
+          (click)="clearValue()"
+          (mousedown)="$event.preventDefault()"
+          aria-label="Borrar fecha"
+          class="size-7 grid place-items-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors">
+          <span class="material-symbols-outlined text-base">close</span>
+        </button>
+      }
+      <button
+        type="button"
+        (click)="togglePopover()"
+        (mousedown)="$event.preventDefault()"
+        [attr.aria-label]="open() ? 'Cerrar calendario' : 'Abrir calendario'"
+        [attr.aria-expanded]="open() ? 'true' : 'false'"
+        [disabled]="disabled()"
+        class="size-7 grid place-items-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+        <span class="material-symbols-outlined text-base">calendar_today</span>
+      </button>
+    </div>
+
+    @if (open()) {
+      <div
+        role="dialog"
+        aria-label="Calendario"
+        class="absolute z-50 left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-(--color-border) bg-(--color-surface) shadow-lg p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-1">
+          @if (view() === 'days') {
+            <button
+              type="button"
+              (click)="goToPrevYear()"
+              aria-label="Año anterior"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">keyboard_double_arrow_left</span>
+            </button>
+            <button
+              type="button"
+              (click)="goToPrev()"
+              aria-label="Mes anterior"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">chevron_left</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="goToPrev()"
+              [attr.aria-label]="view() === 'months' ? 'Año anterior' : 'Década anterior'"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">chevron_left</span>
+            </button>
+          }
+
+          @if (headerTitleClickable()) {
+            <button
+              type="button"
+              (click)="onHeaderTitleClick()"
+              [attr.aria-label]="view() === 'days' ? 'Ver meses' : 'Ver años'"
+              class="flex-1 text-center text-sm font-medium text-(--color-text) px-2 py-1 rounded-md hover:bg-(--color-surface-sunken) transition-colors focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring)">
+              {{ headerTitle() }}
+            </button>
+          } @else {
+            <p class="flex-1 text-center text-sm font-medium text-(--color-text) px-2 py-1" aria-live="polite">
+              {{ headerTitle() }}
+            </p>
+          }
+
+          @if (view() === 'days') {
+            <button
+              type="button"
+              (click)="goToNext()"
+              aria-label="Mes siguiente"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">chevron_right</span>
+            </button>
+            <button
+              type="button"
+              (click)="goToNextYear()"
+              aria-label="Año siguiente"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">keyboard_double_arrow_right</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="goToNext()"
+              [attr.aria-label]="view() === 'months' ? 'Año siguiente' : 'Década siguiente'"
+              class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+              <span class="material-symbols-outlined text-base">chevron_right</span>
+            </button>
+          }
+        </div>
+
+        @switch (view()) {
+          @case ('days') {
+            <div role="grid" aria-label="Calendario" class="stl-view-fade grid grid-cols-7 gap-1 text-center text-xs text-(--color-text-muted) font-medium">
+              @for (label of weekDayLabels; track label) {
+                <div role="columnheader" class="py-1">{{ label }}</div>
+              }
+              @for (day of calendarDays(); track day.iso) {
+                <button
+                  type="button"
+                  role="gridcell"
+                  [attr.tabindex]="day.isFocused ? 0 : -1"
+                  [attr.aria-selected]="day.isSelected ? 'true' : 'false'"
+                  [attr.aria-disabled]="day.disabled ? 'true' : null"
+                  [attr.aria-label]="day.date.toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })"
+                  [disabled]="day.disabled"
+                  (click)="selectDay(day)"
+                  (keydown)="onDaysKeydown($event, day)"
+                  [class.text-(--color-text)]="day.inMonth && !day.disabled"
+                  [class.text-(--color-text-muted)]="!day.inMonth || day.disabled"
+                  [class.opacity-40]="!day.inMonth"
+                  [class.bg-(--color-accent)]="day.isSelected"
+                  [class.text-(--color-accent-contrast)]="day.isSelected"
+                  [class.font-semibold]="day.isSelected || day.isToday"
+                  [class.ring-2]="day.isFocused && !day.isSelected"
+                  [class.ring-(--color-focus-ring)]="day.isFocused && !day.isSelected"
+                  [class.underline]="day.isToday && !day.isSelected"
+                  [class.cursor-not-allowed]="day.disabled"
+                  class="size-9 grid place-items-center rounded-md text-sm hover:bg-(--color-surface-sunken) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) transition-colors">
+                  {{ day.date.getDate() }}
+                </button>
+              }
+            </div>
+          }
+
+          @case ('months') {
+            <div role="grid" aria-label="Meses" class="stl-view-fade grid grid-cols-3 gap-2">
+              @for (m of monthGrid(); track m.month) {
+                <button
+                  type="button"
+                  role="gridcell"
+                  [attr.tabindex]="m.isFocused ? 0 : -1"
+                  [attr.aria-selected]="m.isSelected ? 'true' : 'false'"
+                  [attr.aria-disabled]="m.disabled ? 'true' : null"
+                  [attr.aria-label]="monthLabels[m.month - 1] + ' ' + viewYear()"
+                  [disabled]="m.disabled"
+                  (click)="selectMonth(m.month)"
+                  (keydown)="onMonthsKeydown($event, m.month)"
+                  [class.bg-(--color-accent)]="m.isSelected"
+                  [class.text-(--color-accent-contrast)]="m.isSelected"
+                  [class.font-semibold]="m.isSelected || m.isCurrent"
+                  [class.text-(--color-text)]="!m.isSelected && !m.disabled"
+                  [class.text-(--color-text-muted)]="m.disabled"
+                  [class.opacity-40]="m.disabled"
+                  [class.underline]="m.isCurrent && !m.isSelected"
+                  [class.ring-2]="m.isFocused && !m.isSelected"
+                  [class.ring-(--color-focus-ring)]="m.isFocused && !m.isSelected"
+                  [class.cursor-not-allowed]="m.disabled"
+                  class="h-12 grid place-items-center rounded-md text-sm hover:bg-(--color-surface-sunken) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) transition-colors">
+                  {{ m.label }}
+                </button>
+              }
+            </div>
+          }
+
+          @case ('years') {
+            <div role="grid" aria-label="Años" class="stl-view-fade grid grid-cols-3 gap-2">
+              @for (y of yearGrid(); track y.year) {
+                <button
+                  type="button"
+                  role="gridcell"
+                  [attr.tabindex]="y.isFocused ? 0 : -1"
+                  [attr.aria-selected]="y.isSelected ? 'true' : 'false'"
+                  [attr.aria-disabled]="y.disabled ? 'true' : null"
+                  [attr.aria-label]="y.year.toString()"
+                  [disabled]="y.disabled"
+                  (click)="selectYear(y.year)"
+                  (keydown)="onYearsKeydown($event, y.year)"
+                  [class.bg-(--color-accent)]="y.isSelected"
+                  [class.text-(--color-accent-contrast)]="y.isSelected"
+                  [class.font-semibold]="y.isSelected || y.isCurrent"
+                  [class.text-(--color-text)]="!y.isSelected && !y.disabled"
+                  [class.text-(--color-text-muted)]="y.isDecadeEdge || y.disabled"
+                  [class.opacity-40]="y.disabled"
+                  [class.underline]="y.isCurrent && !y.isSelected"
+                  [class.ring-2]="y.isFocused && !y.isSelected"
+                  [class.ring-(--color-focus-ring)]="y.isFocused && !y.isSelected"
+                  [class.cursor-not-allowed]="y.disabled"
+                  class="h-12 grid place-items-center rounded-md text-sm hover:bg-(--color-surface-sunken) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) transition-colors">
+                  {{ y.year }}
+                </button>
+              }
+            </div>
+          }
+        }
+
+        <div class="flex items-center justify-between border-t border-(--color-border) pt-2">
+          <button
+            type="button"
+            (click)="selectToday()"
+            class="text-xs font-medium text-(--color-accent) hover:underline transition-colors">
+            Hoy
+          </button>
+          <button
+            type="button"
+            (click)="closePopover()"
+            class="text-xs font-medium text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (helperTextDisplay()) {
+    <p
+      [id]="helperId()"
+      data-testid="helper"
+      [class]="helperToneClass()"
+      class="text-xs">
+      {{ helperTextDisplay() }}
+    </p>
+  }
+</div>
