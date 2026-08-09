@@ -17,6 +17,10 @@ import {
   PersonResponse,
   StudentGuardianResponse,
   StudentResponse,
+  UpdateEmployeeRequest,
+  UpdateGuardianRequest,
+  UpdatePersonRequest,
+  UpdateStudentRequest,
 } from './directory.types';
 
 describe('DirectoryService', () => {
@@ -104,6 +108,30 @@ describe('DirectoryService', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
     });
+
+    it('updatePerson should PATCH /people/{id} and return the updated person', () => {
+      const body: UpdatePersonRequest = { phone: '+58-412-1234567', address: 'Av. Bolivar' };
+      const updated: PersonResponse = { ...personFixture, phone: '+58-412-1234567', address: 'Av. Bolivar' };
+
+      let actual: PersonResponse | undefined;
+      service.updatePerson(personFixture.id, body).subscribe((p) => (actual = p));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${personFixture.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(body);
+      req.flush(updated);
+
+      expect(actual).toEqual(updated);
+    });
+
+    it('updatePerson should send an empty `email: ""` to clear the address book entry', () => {
+      service.updatePerson(personFixture.id, { email: '' }).subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${personFixture.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ email: '' });
+      req.flush(personFixture);
+    });
   });
 
   describe('employees', () => {
@@ -168,6 +196,21 @@ describe('DirectoryService', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
     });
+
+    it('updateEmployee should PATCH /employees/{id} and return the updated employee', () => {
+      const body: UpdateEmployeeRequest = { position: 'Docente titular', specialty: 'Matemáticas' };
+      const updated: EmployeeResponse = { ...employeeFixture, position: 'Docente titular', specialty: 'Matemáticas' };
+
+      let actual: EmployeeResponse | undefined;
+      service.updateEmployee(employeeFixture.id, body).subscribe((e) => (actual = e));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employeeFixture.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(body);
+      req.flush(updated);
+
+      expect(actual).toEqual(updated);
+    });
   });
 
   describe('students', () => {
@@ -219,6 +262,24 @@ describe('DirectoryService', () => {
       );
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
+    });
+
+    it('updateStudent should PATCH /students/{id} and return the updated student', () => {
+      const body: UpdateStudentRequest = { admission_date: '2026-09-01' };
+      const updated: StudentResponse = {
+        ...studentFixture,
+        admission_date: '2026-09-01',
+      };
+
+      let actual: StudentResponse | undefined;
+      service.updateStudent(studentFixture.id, body).subscribe((s) => (actual = s));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students/${studentFixture.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(body);
+      req.flush(updated);
+
+      expect(actual).toEqual(updated);
     });
 
     it('listStudentGuardians should GET /students/{id}/guardians', () => {
@@ -321,6 +382,21 @@ describe('DirectoryService', () => {
       );
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
+    });
+
+    it('updateGuardian should PATCH /guardians/{id} and return the updated guardian', () => {
+      const body: UpdateGuardianRequest = { occupation: 'Docente jubilada' };
+      const updated: GuardianResponse = { ...guardianFixture, occupation: 'Docente jubilada' };
+
+      let actual: GuardianResponse | undefined;
+      service.updateGuardian(guardianFixture.id, body).subscribe((g) => (actual = g));
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians/${guardianFixture.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(body);
+      req.flush(updated);
+
+      expect(actual).toEqual(updated);
     });
   });
 

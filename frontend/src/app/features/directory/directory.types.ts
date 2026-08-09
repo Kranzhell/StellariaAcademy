@@ -90,6 +90,43 @@ export interface GuardianResponse {
   person: PersonResponse;
 }
 
+/// PATCH /api/v1/people/{id}. Todos los campos son opcionales; el
+/// servicio del backend exige al menos uno. `email: ''` borra el email.
+export interface UpdatePersonRequest {
+  first_names?: string;
+  last_names?: string;
+  birth_date?: string;
+  gender?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+}
+
+/// PATCH /api/v1/employees/{id}. Todos opcionales; el servicio exige
+/// al menos uno. `employee_code` se valida contra UNIQUE al persistir.
+export interface UpdateEmployeeRequest {
+  employee_code?: string;
+  employee_type?: string;
+  position?: string;
+  specialty?: string;
+  hired_on?: string;
+  ended_on?: string;
+}
+
+/// PATCH /api/v1/students/{id}. Todos opcionales; el servicio exige al
+/// menos uno. `student_code` se valida contra UNIQUE al persistir.
+export interface UpdateStudentRequest {
+  student_code?: string;
+  admission_date?: string;
+  exit_date?: string;
+}
+
+/// PATCH /api/v1/guardians/{id}. Todos opcionales; el servicio exige al
+/// menos uno.
+export interface UpdateGuardianRequest {
+  occupation?: string;
+}
+
 export interface LinkGuardianRequest {
   guardian_id: string;
   relationship: string;
