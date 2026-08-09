@@ -332,6 +332,33 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
     `Page<StudentGuardianResponse>` con los representantes vinculados
     al estudiante y soporta el mismo patrón 1–7.
 
+### PATCH edición (`directory`, Iteración 7)
+
+12. `PATCH /api/v1/people/{id}` con `first_names` y `phone` válidos
+    responde `200` con los campos actualizados; los no enviados
+    permanecen iguales.
+13. `PATCH /api/v1/people/{id}` con body `{}` responde `400
+    validation_error` ("at least one field must be provided").
+14. `PATCH /api/v1/people/{id}` con `email` inválido (sin `@`)
+    responde `400 validation_error`.
+15. `PATCH /api/v1/people/{id}` con `email: ""` responde `200` y borra
+    el email (`set_person_email(None)`).
+16. `PATCH /api/v1/people/{id}` sobre id inexistente responde `404
+    not_found`.
+17. `PATCH /api/v1/employees/{id}` con `position` y `specialty`
+    válidos responde `200` con los campos actualizados.
+18. `PATCH /api/v1/employees/{id}` con `employee_code` que choca con
+    el código de otro empleado activo responde `409
+    employee_code_taken`.
+19. `PATCH /api/v1/employees/{id}` con el mismo `employee_code` que
+    ya tiene responde `200` (no choca contra sí mismo).
+20. `PATCH /api/v1/students/{id}` con `admission_date` válido
+    responde `200`; id inexistente responde `404`.
+21. `PATCH /api/v1/students/{id}` con `student_code` que choca con el
+    código de otro estudiante activo responde `409 student_code_taken`.
+22. `PATCH /api/v1/guardians/{id}` con `occupation` válida responde
+    `200`; body vacío responde `400 validation_error`.
+
 ### Evaluations (`grading`)
 
 1. `POST /api/v1/evaluations` con `course_subject_id`, `term_id`,

@@ -318,18 +318,22 @@ Archivo:
 | `GET /api/v1/people` | `list_people` | `PersonRead` | Lista personas activas con paginación cursor-based (`Page<PersonResponse>`). |
 | `GET /api/v1/people/{id}` | `get_person` | `PersonRead` | Devuelve una persona activa por id. |
 | `DELETE /api/v1/people/{id}` | `delete_person` | `PersonManage` | Borrado lógico de una persona. |
+| `PATCH /api/v1/people/{id}` | `update_person` | `PersonManage` | Edita una persona. Todos los campos son opcionales (al menos uno requerido). Excluye `document_type`/`document_number` (iteración corta futura). Email vacío lo borra. |
 | `POST /api/v1/employees` | `create_employee` | `EmployeeManage` | Crea persona + empleado. |
 | `GET /api/v1/employees` | `list_employees` | `EmployeeRead` | Lista empleados activos con paginación cursor-based (`Page<EmployeeResponse>`), opcionalmente filtrados por `?employee_type=`. |
 | `GET /api/v1/employees/{id}` | `get_employee` | `EmployeeRead` | Devuelve un empleado activo con su persona. |
 | `DELETE /api/v1/employees/{id}` | `delete_employee` | `EmployeeManage` | Borrado lógico de un empleado. |
+| `PATCH /api/v1/employees/{id}` | `update_employee` | `EmployeeManage` | Edita un empleado. Todos los campos son opcionales (al menos uno requerido). 409 `employee_code_taken` si choca con el código de otro empleado activo. |
 | `POST /api/v1/students` | `create_student` | `StudentManage` | Crea persona + estudiante. |
 | `GET /api/v1/students` | `list_students` | `StudentRead` | Lista estudiantes activos con paginación cursor-based (`Page<StudentResponse>`). |
 | `GET /api/v1/students/{id}` | `get_student` | `StudentRead` | Devuelve un estudiante activo con su persona. |
 | `DELETE /api/v1/students/{id}` | `delete_student` | `StudentManage` | Borrado lógico de un estudiante. |
+| `PATCH /api/v1/students/{id}` | `update_student` | `StudentManage` | Edita un estudiante. Todos los campos son opcionales (al menos uno requerido). 409 `student_code_taken` si choca con el código de otro estudiante activo. |
 | `POST /api/v1/guardians` | `create_guardian` | `GuardianManage` | Crea persona + representante. |
 | `GET /api/v1/guardians` | `list_guardians` | `GuardianRead` | Lista representantes activos con paginación cursor-based (`Page<GuardianResponse>`). |
 | `GET /api/v1/guardians/{id}` | `get_guardian` | `GuardianRead` | Devuelve un representante activo con su persona. |
 | `DELETE /api/v1/guardians/{id}` | `delete_guardian` | `GuardianManage` | Borrado lógico de un representante. |
+| `PATCH /api/v1/guardians/{id}` | `update_guardian` | `GuardianManage` | Edita un representante. El único campo editable es `occupation` (la persona asociada se edita vía `PATCH /people/{id}`). |
 | `POST /api/v1/students/{id}/guardians` | `link_guardian` | `GuardianManage` | Asocia un representante existente a un estudiante. |
 | `GET /api/v1/students/{id}/guardians` | `list_student_guardians` | `GuardianRead` | Lista los representantes vinculados a un estudiante con paginación cursor-based (`Page<StudentGuardianResponse>`). |
 | `DELETE /api/v1/students/{student_id}/guardians/{guardian_id}` | `unlink_guardian` | `GuardianManage` | Elimina la relación estudiante-representante. |
@@ -372,18 +376,22 @@ Archivo:
 | `list_people` | Pública | Lista personas no eliminadas lógicamente. |
 | `get_person` | Pública | Devuelve una persona activa por id. |
 | `delete_person` | Pública | Borrado lógico de persona por id. |
+| `update_person` | Pública | Edita una persona; valida campos opcionales y delega email a `set_person_email` (citext) dentro de la misma transacción. |
 | `create_employee` | Pública | Crea persona + empleado en transacción. |
 | `list_employees` | Pública | Lista empleados activos con persona, filtrando opcionalmente por `employee_type`. |
 | `get_employee` | Pública | Devuelve un empleado activo con su persona. |
 | `delete_employee` | Pública | Borrado lógico de empleado por id. |
+| `update_employee` | Pública | Edita un empleado; verifica `employee_code` contra UNIQUE antes de persistir (devuelve `employee_code_taken` si choca con otro activo). |
 | `create_student` | Pública | Crea persona + estudiante en transacción. |
 | `list_students` | Pública | Lista estudiantes activos con persona. |
 | `get_student` | Pública | Devuelve un estudiante activo con su persona. |
 | `delete_student` | Pública | Borrado lógico de estudiante por id. |
+| `update_student` | Pública | Edita un estudiante; verifica `student_code` contra UNIQUE antes de persistir (devuelve `student_code_taken` si choca con otro activo). |
 | `create_guardian` | Pública | Crea persona + representante en transacción. |
 | `list_guardians` | Pública | Lista representantes activos con persona. |
 | `get_guardian` | Pública | Devuelve un representante activo con su persona. |
 | `delete_guardian` | Pública | Borrado lógico de representante por id. |
+| `update_guardian` | Pública | Edita la `occupation` de un representante. |
 | `link_guardian_to_student` | Pública | Asocia representante a estudiante validando duplicados y representante principal único. |
 | `list_guardians_for_student` | Pública | Lista las relaciones estudiante-representante de un estudiante. |
 | `unlink_guardian_from_student` | Pública | Elimina la relación estudiante-representante. |
@@ -416,23 +424,27 @@ Archivo:
 | `find_person_by_id` | Busca persona activa por id. |
 | `list_people` | Lista personas no eliminadas lógicamente. |
 | `soft_delete_person` | Borrado lógico de persona por id. |
+| `update_person` | Actualiza una persona con un `ActiveModel` mutado por el servicio. |
 | `count_people_by_document` | Cuenta personas activas con un par tipo/número de documento. |
 | `insert_employee` | Inserta empleado. |
 | `list_employees_with_person` | Lista empleados activos con persona usando `find_also_related`, opcionalmente filtrando por `employee_type`. |
 | `find_employee_with_person_by_id` | Busca empleado activo con persona por id. |
 | `soft_delete_employee` | Borrado lógico de empleado por id. |
+| `update_employee` | Actualiza un empleado con un `ActiveModel` mutado por el servicio. |
 | `count_employees_by_code` | Cuenta empleados activos con un código dado. |
 | `insert_student` | Inserta estudiante. |
 | `list_students_with_person` | Lista estudiantes activos con persona usando `find_also_related`. |
 | `find_student_with_person_by_id` | Busca estudiante activo con persona por id. |
 | `find_student_by_id` | Busca estudiante activo por id (sin persona). |
 | `soft_delete_student` | Borrado lógico de estudiante por id. |
+| `update_student` | Actualiza un estudiante con un `ActiveModel` mutado por el servicio. |
 | `count_students_by_code` | Cuenta estudiantes activos con un código dado. |
 | `insert_guardian` | Inserta representante. |
 | `list_guardians_with_person` | Lista representantes activos con persona usando `find_also_related`. |
 | `find_guardian_with_person_by_id` | Busca representante activo con persona por id. |
 | `find_guardian_by_id` | Busca representante activo por id (sin persona). |
 | `soft_delete_guardian` | Borrado lógico de representante por id. |
+| `update_guardian` | Actualiza un representante con un `ActiveModel` mutado por el servicio. |
 | `link_guardian` | Inserta relación `student_guardians`. |
 | `list_guardians_for_student` | Lista las relaciones de un estudiante. |
 | `unlink_guardian` | Elimina la relación estudiante-representante. |
