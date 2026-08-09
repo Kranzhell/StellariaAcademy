@@ -13,6 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
 import { PersonResponse, UpdatePersonRequest } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -35,12 +37,21 @@ const GENDER_OPTIONS: readonly SelectOption[] = [
   { value: 'other', label: 'Otro' },
 ];
 
+const GENDER_LABELS = new Map(GENDER_OPTIONS.map((g) => [g.value, g.label]));
+
+const DOCUMENT_TYPE_LABELS = new Map([
+  ['V', 'Venezolano'],
+  ['E', 'Extranjero'],
+  ['P', 'Pasaporte'],
+]);
+
 @Component({
   selector: 'stl-person-detail',
   imports: [
     ReactiveFormsModule,
     RouterLink,
     ConfirmDialogComponent,
+    DateInputComponent,
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
@@ -61,7 +72,7 @@ export class PersonDetailComponent {
   protected readonly person = signal<PersonResponse | null>(null);
   protected readonly loading = signal(false);
 
-  // ── Estado del modal de edición ───────────────────────────────────────
+  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -77,7 +88,7 @@ export class PersonDetailComponent {
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
   });
 
-  // ── Estado del modal de confirmación de borrado ───────────────────────
+  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -88,19 +99,32 @@ export class PersonDetailComponent {
     return p ? `${p.first_names} ${p.last_names}` : '';
   });
 
+  protected readonly initials = computed(() => {
+    const p = this.person();
+    return p ? personInitials(p.first_names, p.last_names) : '?';
+  });
+
+  protected readonly avatarTone = computed(() => {
+    const p = this.person();
+    return p ? personAvatarTone(p.first_names, p.last_names) : 'bg-brand-300 text-brand-700';
+  });
+
+  protected readonly genderLabel = computed(() => {
+    const g = this.person()?.gender;
+    if (!g) return null;
+    return GENDER_LABELS.get(g) ?? g;
+  });
+
   protected readonly documentLabel = computed(() => {
     const p = this.person();
-    if (!p || !p.document_type || !p.document_number) {
-      return null;
-    }
-    return `${p.document_type}-${p.document_number}`;
+    if (!p || !p.document_type || !p.document_number) return null;
+    const typeLabel = DOCUMENT_TYPE_LABELS.get(p.document_type) ?? p.document_type;
+    return `${typeLabel} ${p.document_number}`;
   });
 
   protected readonly birthDateLabel = computed(() => {
     const bd = this.person()?.birth_date;
-    if (!bd) {
-      return null;
-    }
+    if (!bd) return null;
     return new Intl.DateTimeFormat('es-VE', {
       day: '2-digit',
       month: 'long',
@@ -117,7 +141,7 @@ export class PersonDetailComponent {
     });
   }
 
-  // ── Edición ───────────────────────────────────────────────────────────
+  // ── Edición ──────────────────────────────────────
 
   protected openEditDialog(): void {
     const p = this.person();
@@ -178,7 +202,7 @@ export class PersonDetailComponent {
       });
   }
 
-  // ── Borrado lógico ────────────────────────────────────────────────────
+  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -210,7 +234,7 @@ export class PersonDetailComponent {
       });
   }
 
-  // ── Carga ─────────────────────────────────────────────────────────────
+  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);

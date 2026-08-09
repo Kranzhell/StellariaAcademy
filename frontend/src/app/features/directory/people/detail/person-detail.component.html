@@ -1,33 +1,41 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/people" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a personas</a>
+  <a routerLink="/directory/people" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+    Volver a personas
+  </a>
 
   @if (person(); as p) {
-    <header class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</p>
-        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-4">
+        <span class="grid place-items-center size-14 shrink-0 rounded-full text-base font-semibold {{ avatarTone() }}" aria-hidden="true">
+          {{ initials() }}
+        </span>
+        <div class="flex flex-col gap-1">
+          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</p>
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 self-start sm:self-auto">
         <button
           type="button"
           data-testid="edit-person"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-          <span class="material-symbols-outlined text-lg">edit</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
           Editar
         </button>
         <button
           type="button"
           data-testid="delete-person"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
-          <span class="material-symbols-outlined text-lg">delete</span>
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
           Eliminar
         </button>
       </div>
     </header>
 
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
       @if (documentLabel(); as doc) {
         <div>
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Documento</dt>
@@ -40,13 +48,15 @@
           <dd class="mt-1 text-(--color-text)">{{ bd }}</dd>
         </div>
       }
-      <div>
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Género</dt>
-        <dd class="mt-1 text-(--color-text) capitalize">{{ p.gender }}</dd>
-      </div>
+      @if (genderLabel(); as g) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Género</dt>
+          <dd class="mt-1 text-(--color-text)">{{ g }}</dd>
+        </div>
+      }
       <div>
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email</dt>
-        <dd class="mt-1 text-(--color-text-muted)">{{ p.email ?? 'no disponible' }}</dd>
+        <dd class="mt-1 text-(--color-text-muted)">{{ p.email ?? 'No disponible' }}</dd>
       </div>
       @if (p.phone) {
         <div>
@@ -78,51 +88,73 @@
   [formId]="editFormId"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
-  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
-    <div class="grid gap-4 sm:grid-cols-2">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Identidad</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="edit-person-first-names"
+          label="Nombres"
+          [required]="true"
+          autocomplete="given-name"
+          [invalid]="editForm.controls.first_names.invalid && editForm.controls.first_names.touched"
+          [touched]="editForm.controls.first_names.touched"
+          [formControl]="editForm.controls.first_names" />
+        <stl-text-input
+          inputId="edit-person-last-names"
+          label="Apellidos"
+          [required]="true"
+          autocomplete="family-name"
+          [invalid]="editForm.controls.last_names.invalid && editForm.controls.last_names.touched"
+          [touched]="editForm.controls.last_names.touched"
+          [formControl]="editForm.controls.last_names" />
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="edit-person-gender"
+          label="Género"
+          [options]="genderOptions"
+          [invalid]="editForm.controls.gender.invalid && editForm.controls.gender.touched"
+          [touched]="editForm.controls.gender.touched"
+          [formControl]="editForm.controls.gender" />
+        <stl-date-input
+          inputId="edit-person-birth-date"
+          label="Fecha de nacimiento"
+          [invalid]="editForm.controls.birth_date.invalid && editForm.controls.birth_date.touched"
+          [touched]="editForm.controls.birth_date.touched"
+          [formControl]="editForm.controls.birth_date" />
+      </div>
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Contacto</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="edit-person-phone"
+          label="Teléfono"
+          type="tel"
+          autocomplete="tel"
+          [invalid]="editForm.controls.phone.invalid && editForm.controls.phone.touched"
+          [touched]="editForm.controls.phone.touched"
+          [formControl]="editForm.controls.phone" />
+        <stl-text-input
+          inputId="edit-person-email"
+          label="Correo electrónico"
+          type="email"
+          autocomplete="email"
+          helperText="Déjalo vacío para borrar el email actual."
+          [invalid]="editForm.controls.email.invalid && editForm.controls.email.touched"
+          [touched]="editForm.controls.email.touched"
+          [formControl]="editForm.controls.email" />
+      </div>
       <stl-text-input
-        inputId="edit-person-first-names"
-        label="Nombres"
-        [required]="true"
-        autocomplete="given-name"
-        [formControl]="editForm.controls.first_names" />
-      <stl-text-input
-        inputId="edit-person-last-names"
-        label="Apellidos"
-        [required]="true"
-        autocomplete="family-name"
-        [formControl]="editForm.controls.last_names" />
-    </div>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <stl-select
-        inputId="edit-person-gender"
-        label="Género"
-        [options]="genderOptions"
-        [formControl]="editForm.controls.gender" />
-      <stl-text-input
-        inputId="edit-person-birth-date"
-        label="Fecha de nacimiento"
-        placeholder="AAAA-MM-DD"
-        [formControl]="editForm.controls.birth_date" />
-    </div>
-    <stl-text-input
-      inputId="edit-person-phone"
-      label="Teléfono"
-      type="tel"
-      autocomplete="tel"
-      [formControl]="editForm.controls.phone" />
-    <stl-text-input
-      inputId="edit-person-email"
-      label="Correo electrónico"
-      type="email"
-      autocomplete="email"
-      helperText="Déjalo vacío para borrar el email actual."
-      [formControl]="editForm.controls.email" />
-    <stl-text-input
-      inputId="edit-person-address"
-      label="Dirección"
-      autocomplete="street-address"
-      [formControl]="editForm.controls.address" />
+        inputId="edit-person-address"
+        label="Dirección"
+        autocomplete="street-address"
+        [invalid]="editForm.controls.address.invalid && editForm.controls.address.touched"
+        [touched]="editForm.controls.address.touched"
+        [formControl]="editForm.controls.address" />
+    </fieldset>
   </form>
 </stl-form-dialog>
 

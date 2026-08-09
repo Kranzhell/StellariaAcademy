@@ -63,7 +63,7 @@ describe('PersonDetailComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Ada Lovelace');
-    expect(text).toContain('V-12345678');
+    expect(text).toContain('Venezolano 12345678');
     expect(text).toContain('Calle 1');
   });
 
@@ -72,7 +72,7 @@ describe('PersonDetailComponent', () => {
     http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('no disponible');
+    expect(text).toContain('No disponible');
   });
 
   describe('edit person modal', () => {

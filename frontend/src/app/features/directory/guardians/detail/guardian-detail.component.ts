@@ -16,6 +16,7 @@ import {
   GuardianResponse,
   UpdateGuardianRequest,
 } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -53,7 +54,7 @@ export class GuardianDetailComponent {
   protected readonly guardian = signal<GuardianResponse | null>(null);
   protected readonly loading = signal(false);
 
-  // ── Estado del modal de edición ───────────────────────────────────────
+  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -63,7 +64,7 @@ export class GuardianDetailComponent {
     occupation: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de borrado ───────────────────────
+  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -72,6 +73,16 @@ export class GuardianDetailComponent {
   protected readonly fullName = computed(() => {
     const g = this.guardian();
     return g ? `${g.person.first_names} ${g.person.last_names}` : '';
+  });
+
+  protected readonly initials = computed(() => {
+    const g = this.guardian();
+    return g ? personInitials(g.person.first_names, g.person.last_names) : '?';
+  });
+
+  protected readonly avatarTone = computed(() => {
+    const g = this.guardian();
+    return g ? personAvatarTone(g.person.first_names, g.person.last_names) : 'bg-brand-300 text-brand-700';
   });
 
   constructor() {
@@ -83,7 +94,7 @@ export class GuardianDetailComponent {
     });
   }
 
-  // ── Edición ───────────────────────────────────────────────────────────
+  // ── Edición ──────────────────────────────────────
 
   protected openEditDialog(): void {
     const g = this.guardian();
@@ -126,7 +137,7 @@ export class GuardianDetailComponent {
       });
   }
 
-  // ── Borrado lógico ────────────────────────────────────────────────────
+  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -158,7 +169,7 @@ export class GuardianDetailComponent {
       });
   }
 
-  // ── Carga ─────────────────────────────────────────────────────────────
+  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);
