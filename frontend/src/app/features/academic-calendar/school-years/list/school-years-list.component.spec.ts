@@ -37,7 +37,7 @@ describe('SchoolYearsListComponent', () => {
     fixture = TestBed.createComponent(SchoolYearsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years`);
+    initialRequest = http.expectOne(`${environment.apiBaseUrl}/school-years`);
   }
 
   afterEach(() => http.verify());

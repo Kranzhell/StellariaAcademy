@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -23,7 +23,7 @@ import {
   styleUrl: './school-years-list.component.scss',
 })
 export class SchoolYearsListComponent {
-  @ViewChild('createDialog') private createDialog!: HTMLDialogElement;
+  @ViewChild('createDialog') private createDialogRef!: ElementRef<HTMLDialogElement>;
 
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
@@ -43,20 +43,24 @@ export class SchoolYearsListComponent {
 
   protected openCreateDialog(): void {
     this.errorMessage.set(null);
-    this.createDialog.showModal();
+    const dialog = this.createDialogRef.nativeElement;
+    dialog.showModal();
   }
 
   protected closeCreateDialog(): void {
-    this.createDialog.close();
+    const dialog = this.createDialogRef.nativeElement;
+    dialog.close();
   }
 
   protected onDialogBackdropClick(event: MouseEvent): void {
-    if (event.target === this.createDialog) {
-      this.closeCreateDialog();
+    const dialog = this.createDialogRef.nativeElement;
+    if (event.target === dialog) {
+      dialog.close();
     }
   }
 
   protected onFormSubmit(event: Event): void {
+    event.preventDefault();
     const form = event.target as HTMLFormElement;
     const fd = new FormData(form);
     const startDate = fd.get('start_date') as string;

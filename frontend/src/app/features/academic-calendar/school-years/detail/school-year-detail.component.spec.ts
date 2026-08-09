@@ -59,13 +59,13 @@ describe('SchoolYearDetailComponent', () => {
     renderWithId(schoolYearFixture.id);
 
     const schoolYearReq = http.expectOne(
-      `${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}`,
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`,
     );
     expect(schoolYearReq.request.method).toBe('GET');
     schoolYearReq.flush(schoolYearFixture);
 
     const termsReq = http.expectOne(
-      `${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}/terms`,
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
     );
     expect(termsReq.request.method).toBe('GET');
     termsReq.flush({ items: [termFixture], next_cursor: null });
@@ -77,8 +77,8 @@ describe('SchoolYearDetailComponent', () => {
 
   it('shows the current badge', () => {
     renderWithId(schoolYearFixture.id);
-    http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
-    http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}/terms`).flush({ items: [], next_cursor: null });
+    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
+    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`).flush({ items: [], next_cursor: null });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Actual');
@@ -86,8 +86,8 @@ describe('SchoolYearDetailComponent', () => {
 
   it('shows empty state when no terms', () => {
     renderWithId(schoolYearFixture.id);
-    http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
-    http.expectOne(`${environment.apiBaseUrl}/academic-calendar/school-years/${schoolYearFixture.id}/terms`).flush({ items: [], next_cursor: null });
+    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
+    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`).flush({ items: [], next_cursor: null });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('No hay lapsos registrados');

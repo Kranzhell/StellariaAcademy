@@ -44,35 +44,35 @@ export class AcademicCalendarService {
   // ── School years ────────────────────────────────────────────────────────
 
   listSchoolYears(params?: ListSchoolYearsParams): Observable<Page<SchoolYearResponse>> {
-    return this.http.get<Page<SchoolYearResponse>>('/academic-calendar/school-years', {
+    return this.http.get<Page<SchoolYearResponse>>('/school-years', {
       params: this.buildParams(params),
     });
   }
 
   getSchoolYear(id: string): Observable<SchoolYearResponse> {
-    return this.http.get<SchoolYearResponse>(`/academic-calendar/school-years/${id}`);
+    return this.http.get<SchoolYearResponse>(`/school-years/${id}`);
   }
 
   createSchoolYear(body: CreateSchoolYearRequest): Observable<SchoolYearResponse> {
-    return this.http.post<SchoolYearResponse>('/academic-calendar/school-years', body);
+    return this.http.post<SchoolYearResponse>('/school-years', body);
   }
 
   // ── Academic terms (nested under school-year) ───────────────────────────
 
   listTerms(schoolYearId: string, params?: ListAcademicTermsParams): Observable<Page<AcademicTermResponse>> {
     return this.http.get<Page<AcademicTermResponse>>(
-      `/academic-calendar/school-years/${schoolYearId}/terms`,
+      `/school-years/${schoolYearId}/terms`,
       { params: this.buildParams(params) },
     );
   }
 
   getTerm(id: string): Observable<AcademicTermResponse> {
-    return this.http.get<AcademicTermResponse>(`/academic-calendar/terms/${id}`);
+    return this.http.get<AcademicTermResponse>(`/terms/${id}`);
   }
 
   createTerm(schoolYearId: string, body: CreateAcademicTermRequest): Observable<AcademicTermResponse> {
     return this.http.post<AcademicTermResponse>(
-      `/academic-calendar/school-years/${schoolYearId}/terms`,
+      `/school-years/${schoolYearId}/terms`,
       body,
     );
   }
@@ -80,16 +80,16 @@ export class AcademicCalendarService {
   // ── Academic levels ─────────────────────────────────────────────────────
 
   listAcademicLevels(params?: ListAcademicLevelsParams): Observable<Page<AcademicLevelResponse>> {
-    return this.http.get<Page<AcademicLevelResponse>>('/academic-calendar/academic-levels', {
+    return this.http.get<Page<AcademicLevelResponse>>('/academic-levels', {
       params: this.buildParams(params),
     });
   }
 
   getAcademicLevel(id: string): Observable<AcademicLevelResponse> {
-    return this.http.get<AcademicLevelResponse>(`/academic-calendar/academic-levels/${id}`);
+    return this.http.get<AcademicLevelResponse>(`/academic-levels/${id}`);
   }
 
   createAcademicLevel(body: CreateAcademicLevelRequest): Observable<AcademicLevelResponse> {
-    return this.http.post<AcademicLevelResponse>('/academic-calendar/academic-levels', body);
+    return this.http.post<AcademicLevelResponse>('/academic-levels', body);
   }
 }

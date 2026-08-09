@@ -35,7 +35,7 @@ describe('AcademicLevelsListComponent', () => {
     fixture = TestBed.createComponent(AcademicLevelsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/academic-calendar/academic-levels`);
+    initialRequest = http.expectOne(`${environment.apiBaseUrl}/academic-levels`);
   }
 
   afterEach(() => http.verify());
