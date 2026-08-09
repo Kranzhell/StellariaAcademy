@@ -37,6 +37,7 @@ pub fn router() -> Router<AppState> {
         .route("/guardians", get(controllers::list_guardians))
         .route("/guardians/{id}", get(controllers::get_guardian))
         .route("/guardians/{id}", delete(controllers::delete_guardian))
+        .route("/guardians/{id}", patch(controllers::update_guardian))
         // Relación estudiante-representante
         .route("/students/{id}/guardians", post(controllers::link_guardian))
         .route(

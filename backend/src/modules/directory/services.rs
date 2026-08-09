@@ -578,6 +578,39 @@ pub async fn delete_guardian(state: &AppState, id: Uuid) -> Result<(), AppError>
     Ok(())
 }
 
+pub async fn update_guardian(
+    state: &AppState,
+    id: Uuid,
+    req: UpdateGuardianRequest,
+) -> Result<GuardianResponse, AppError> {
+    validate_update_guardian_request(&req)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let txn = state.db.begin().await?;
+
+    let guardian = repositories::find_guardian_with_person_by_id(&txn, id)
+        .await?
+        .ok_or(AppError::NotFound)?
+        .0;
+
+    let mut active: guardians::ActiveModel = guardian.into();
+    if let Some(o) = req.occupation {
+        active.occupation = Set(Some(o));
+    }
+    active.updated_at = Set(now);
+
+    let _ = repositories::update_guardian(&txn, active).await?;
+
+    txn.commit().await?;
+
+    let (gua, person) = repositories::find_guardian_with_person_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let person = person.ok_or(AppError::NotFound)?;
+    Ok(to_guardian_response(&gua, &person))
+}
+
 // ── Relación estudiante-representante ─────────────────────────────────
 
 pub async fn link_guardian_to_student(
@@ -905,10 +938,7 @@ fn validate_update_employee_request(req: &UpdateEmployeeRequest) -> Result<(), A
 }
 
 fn validate_update_student_request(req: &UpdateStudentRequest) -> Result<(), AppError> {
-    if req.student_code.is_none()
-        && req.admission_date.is_none()
-        && req.exit_date.is_none()
-    {
+    if req.student_code.is_none() && req.admission_date.is_none() && req.exit_date.is_none() {
         return Err(AppError::Validation(
             "at least one field must be provided".into(),
         ));
@@ -918,6 +948,22 @@ fn validate_update_student_request(req: &UpdateStudentRequest) -> Result<(), App
     {
         return Err(AppError::Validation(
             "student_code must be at most 50 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_update_guardian_request(req: &UpdateGuardianRequest) -> Result<(), AppError> {
+    if req.occupation.is_none() {
+        return Err(AppError::Validation(
+            "at least one field must be provided".into(),
+        ));
+    }
+    if let Some(o) = req.occupation.as_deref()
+        && o.len() > 100
+    {
+        return Err(AppError::Validation(
+            "occupation must be at most 100 characters".into(),
         ));
     }
     Ok(())

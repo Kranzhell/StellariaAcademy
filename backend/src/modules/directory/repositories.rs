@@ -370,8 +370,8 @@ pub async fn list_guardians_paginated<C: ConnectionTrait>(
     Ok(rows)
 }
 
-pub async fn find_guardian_with_person_by_id(
-    db: &DatabaseConnection,
+pub async fn find_guardian_with_person_by_id<C: ConnectionTrait>(
+    db: &C,
     id: Uuid,
 ) -> Result<Option<(guardians::Model, Option<people::Model>)>, AppError> {
     Ok(guardians::Entity::find_by_id(id)
@@ -403,6 +403,15 @@ pub async fn soft_delete_guardian<C: ConnectionTrait>(
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)
+}
+
+/// Actualiza un representante existente con un `ActiveModel` ya mutado por
+/// el servicio.
+pub async fn update_guardian<C: ConnectionTrait>(
+    db: &C,
+    model: guardians::ActiveModel,
+) -> Result<guardians::Model, AppError> {
+    Ok(model.update(db).await?)
 }
 
 // ── Relación estudiante-representante ─────────────────────────────────

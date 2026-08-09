@@ -186,6 +186,15 @@ pub async fn delete_guardian(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn update_guardian(
+    State(state): State<AppState>,
+    _: RequirePermission<GuardianManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateGuardianRequest>,
+) -> Result<Json<GuardianResponse>, AppError> {
+    Ok(Json(services::update_guardian(&state, id, req).await?))
+}
+
 // ── Relación estudiante-representante ─────────────────────────────────
 
 pub async fn link_guardian(
