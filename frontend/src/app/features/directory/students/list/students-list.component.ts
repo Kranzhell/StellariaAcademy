@@ -9,27 +9,55 @@ import {
   Page,
   StudentResponse,
 } from '@features/directory/directory.types';
+import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
 // =============================================================================
 // StudentsListComponent
 // =============================================================================
 // Listado paginado de estudiantes con busqueda client-side, carga
-// incremental y modal de creacion. Reutiliza <stl-form-dialog> +
-// <stl-text-input> + <stl-select>; el modal crea la persona inline
-// junto con el estudiante en una sola peticion POST.
+// incremental y wizard de creacion en 3 pasos:
+// Persona Identidad / Persona Documento y contacto / Estudiante.
 // =============================================================================
+
+const GENDER_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'female', label: 'Femenino' },
+  { value: 'male', label: 'Masculino' },
+  { value: 'other', label: 'Otro' },
+];
+
+const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'V', label: 'Venezolano (V)' },
+  { value: 'E', label: 'Extranjero (E)' },
+  { value: 'P', label: 'Pasaporte (P)' },
+];
+
+const STEPS: ReadonlyArray<WizardStep> = [
+  { id: 'identity', label: 'Persona · Identidad' },
+  { id: 'document', label: 'Persona · Documento y contacto' },
+  { id: 'student', label: 'Estudiante' },
+];
+
+const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
+  ['first_names', 'last_names', 'gender', 'birth_date'],
+  ['document_type', 'document_number', 'phone', 'email'],
+  ['student_code', 'admission_date'],
+];
 
 @Component({
   selector: 'stl-students-list',
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    DateInputComponent,
     FormDialogComponent,
     TextInputComponent,
     SelectComponent,
+    WizardStepsComponent,
   ],
   templateUrl: './students-list.component.html',
   styleUrl: './students-list.component.scss',
@@ -37,16 +65,9 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 export class StudentsListComponent {
   protected readonly createFormId = 'create-student-form';
 
-  protected readonly genderOptions: ReadonlyArray<SelectOption> = [
-    { value: 'female', label: 'Femenino' },
-    { value: 'male', label: 'Masculino' },
-    { value: 'other', label: 'Otro' },
-  ];
-  protected readonly documentTypeOptions: ReadonlyArray<SelectOption> = [
-    { value: 'V', label: 'Venezolano (V)' },
-    { value: 'E', label: 'Extranjero (E)' },
-    { value: 'P', label: 'Pasaporte (P)' },
-  ];
+  protected readonly genderOptions = GENDER_OPTIONS;
+  protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
+  protected readonly steps = STEPS;
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -58,6 +79,9 @@ export class StudentsListComponent {
 
   protected readonly hasMore = computed(() => this.nextCursor() !== null);
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly hasNoMatches = computed(
+    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+  );
 
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -70,11 +94,12 @@ export class StudentsListComponent {
     });
   });
 
-  // ── Estado del modal de creación ──────────────────────────────────────
+  // ── Estado del wizard de creación ─────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly currentStep = signal(0);
 
   protected readonly createForm = new FormGroup({
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -121,10 +146,23 @@ export class StudentsListComponent {
     this.searchTerm.set(value);
   }
 
-  // ── Crear estudiante ──────────────────────────────────────────────────
+  protected clearSearch(): void {
+    this.searchTerm.set('');
+  }
+
+  protected initialsOf(s: StudentResponse): string {
+    return personInitials(s.person.first_names, s.person.last_names);
+  }
+
+  protected toneFor(s: StudentResponse): string {
+    return personAvatarTone(s.person.first_names, s.person.last_names);
+  }
+
+  // ── Wizard de creación ──────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
+    this.currentStep.set(0);
     this.createForm.reset({
       first_names: '',
       last_names: '',
@@ -142,6 +180,24 @@ export class StudentsListComponent {
 
   protected closeCreateDialog(): void {
     this.createOpen.set(false);
+  }
+
+  protected nextStep(): void {
+    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
+    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
+    if (!allValid) {
+      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
+      return;
+    }
+    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
+  }
+
+  protected prevStep(): void {
+    this.currentStep.update((n) => Math.max(n - 1, 0));
+  }
+
+  protected isLastStep(): boolean {
+    return this.currentStep() === this.steps.length - 1;
   }
 
   protected submitCreate(): void {
