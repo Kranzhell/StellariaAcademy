@@ -377,6 +377,27 @@ not_found` si el id no existe o la persona está borrada lógicamente.
 Borrado lógico de la persona. Requiere `PersonManage`. Responde `204` en éxito
 y `404 not_found` si el id no existe o ya estaba borrada.
 
+### `PATCH /api/v1/people/{id}`
+
+Edita una persona. Requiere `PersonManage`. Todos los campos son opcionales;
+el servicio exige al menos uno en el body. Responde `200` con `PersonResponse`,
+`400 validation_error` si el body está vacío o algún campo es inválido, y
+`404 not_found` si el id no existe. La edición de `document_type` /
+`document_number` se difiere a una iteración corta aparte por la complejidad
+de UX ante la UNIQUE constraint `ux_people_document_active`.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `first_names` | string? | 1–100 caracteres si se da |
+| `last_names` | string? | 1–100 caracteres si se da |
+| `birth_date` | date? | ISO 8601 |
+| `gender` | string? | `male`, `female`, `other`, `unspecified` |
+| `address` | string? | Libre |
+| `phone` | string? | Libre |
+| `email` | string? | Contiene `@`, máx 254. `""` (vacío) borra el email. |
+
 ### `POST /api/v1/employees`
 
 Crea un empleado. Requiere `EmployeeManage`. Acepta una persona existente
@@ -423,6 +444,25 @@ Devuelve un empleado activo con su persona. Requiere `EmployeeRead`. Responde
 Borrado lógico del empleado. Requiere `EmployeeManage`. Responde `204` en éxito
 y `404 not_found` si no existe.
 
+### `PATCH /api/v1/employees/{id}`
+
+Edita un empleado. Requiere `EmployeeManage`. Todos los campos son opcionales;
+el servicio exige al menos uno en el body. Responde `200` con `EmployeeResponse`,
+`400 validation_error` si el body está vacío o algún campo es inválido,
+`404 not_found` si el id no existe, y `409 employee_code_taken` si
+`employee_code` choca con el código de otro empleado activo.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `employee_code` | string? | Máx 30, único entre empleados activos (excepto el propio) |
+| `employee_type` | string? | `teacher`, `administrative`, `director`, `coordinator` |
+| `position` | string? | Máx 100 |
+| `specialty` | string? | Máx 150 |
+| `hired_on` | date? | ISO 8601 |
+| `ended_on` | date? | ISO 8601 |
+
 ### `POST /api/v1/students`
 
 Crea un estudiante. Requiere `StudentManage`. Acepta `person_id` o `person`.
@@ -464,6 +504,22 @@ Devuelve un estudiante activo con su persona. Requiere `StudentRead`. Responde
 Borrado lógico del estudiante. Requiere `StudentManage`. Responde `204` en
 éxito y `404 not_found` si no existe.
 
+### `PATCH /api/v1/students/{id}`
+
+Edita un estudiante. Requiere `StudentManage`. Todos los campos son opcionales;
+el servicio exige al menos uno en el body. Responde `200` con `StudentResponse`,
+`400 validation_error` si el body está vacío o `student_code` excede 50 chars,
+`404 not_found` si el id no existe, y `409 student_code_taken` si
+`student_code` choca con el código de otro estudiante activo.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `student_code` | string? | Máx 50, único entre estudiantes activos (excepto el propio) |
+| `admission_date` | date? | ISO 8601 |
+| `exit_date` | date? | ISO 8601 |
+
 ### `POST /api/v1/guardians`
 
 Crea un representante. Requiere `GuardianManage`. Acepta `person_id` o
@@ -504,6 +560,22 @@ Responde `404 not_found` si no existe.
 
 Borrado lógico del representante. Requiere `GuardianManage`. Responde `204` en
 éxito y `404 not_found` si no existe.
+
+### `PATCH /api/v1/guardians/{id}`
+
+Edita un representante. Requiere `GuardianManage`. Todos los campos son
+opcionales; el servicio exige al menos uno en el body. Responde `200` con
+`GuardianResponse`, `400 validation_error` si el body está vacío o `occupation`
+excede 100 chars, y `404 not_found` si el id no existe.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `occupation` | string? | Máx 100 |
+
+La edición de la persona asociada se hace vía `PATCH /api/v1/people/{id}` con
+el `person_id` del representante.
 
 ### `POST /api/v1/students/{id}/guardians`
 
