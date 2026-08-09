@@ -63,51 +63,13 @@ async fn bootstrap(app: &common::TestApp) -> String {
 }
 
 async fn create_school_year(app: &common::TestApp, token: &str) -> Uuid {
-    let body = json!({
-        "code": common::short_code("SY"),
-        "name": "Año de prueba",
-        "start_date": "2026-09-15",
-        "end_date": "2027-07-15"
-    });
-    let (status, json) =
-        request_json(app, Method::POST, "/api/v1/school-years", token, Some(body)).await;
-    assert_eq!(
-        status,
-        StatusCode::CREATED,
-        "create school_year failed: {json}"
-    );
-    json["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion")
+    common::create_school_year_with_lapsos(app, token, 2026)
+        .await
+        .0
 }
 
 async fn create_academic_level(app: &common::TestApp, token: &str) -> Uuid {
-    let body = json!({
-        "level_number": 1,
-        "name": format!("Nivel {}", Uuid::new_v4()),
-        "stage": "primary",
-        "default_grading_scale": "quantitative_0_20"
-    });
-    let (status, json) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/academic-levels",
-        token,
-        Some(body),
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::CREATED,
-        "create academic_level failed: {json}"
-    );
-    json["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion")
+    common::create_academic_level(app, token).await
 }
 
 async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
@@ -281,32 +243,9 @@ async fn list_courses_should_filter_by_school_year() {
     let token = bootstrap(&app).await;
     let sy1 = create_school_year(&app, &token).await;
     // Crear segundo school_year con fechas distintas para evitar overlap
-    let sy2 = {
-        let body = json!({
-            "code": common::short_code("SY"),
-            "name": "Año de prueba",
-            "start_date": "2027-09-15",
-            "end_date": "2028-07-15"
-        });
-        let (status, json) = request_json(
-            &app,
-            Method::POST,
-            "/api/v1/school-years",
-            &token,
-            Some(body),
-        )
-        .await;
-        assert_eq!(
-            status,
-            StatusCode::CREATED,
-            "create school_year failed: {json}"
-        );
-        json["id"]
-            .as_str()
-            .expect("test assertion")
-            .parse::<Uuid>()
-            .expect("test assertion")
-    };
+    let sy2 = common::create_school_year_with_lapsos(&app, &token, 2027)
+        .await
+        .0;
     let al = create_academic_level(&app, &token).await;
 
     let _ = request_json(
@@ -356,32 +295,7 @@ async fn list_courses_should_filter_by_academic_level() {
     let sy = create_school_year(&app, &token).await;
     let al1 = create_academic_level(&app, &token).await;
     // Crear segundo academic_level con level_number distinto para evitar duplicate
-    let al2 = {
-        let body = json!({
-            "level_number": 2,
-            "name": format!("Nivel {}", Uuid::new_v4()),
-            "stage": "primary",
-            "default_grading_scale": "quantitative_0_20"
-        });
-        let (status, json) = request_json(
-            &app,
-            Method::POST,
-            "/api/v1/academic-levels",
-            &token,
-            Some(body),
-        )
-        .await;
-        assert_eq!(
-            status,
-            StatusCode::CREATED,
-            "create academic_level failed: {json}"
-        );
-        json["id"]
-            .as_str()
-            .expect("test assertion")
-            .parse::<Uuid>()
-            .expect("test assertion")
-    };
+    let al2 = common::create_academic_level(&app, &token).await;
 
     let _ = request_json(
         &app,

@@ -76,62 +76,9 @@ async fn bootstrap(app: &common::TestApp) -> String {
 async fn make_full_fixture(app: &common::TestApp) -> Fixture {
     let token = bootstrap(app).await;
 
-    let (_, sy) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/school-years",
-        &token,
-        Some(json!({
-            "code": common::short_code("SY"),
-            "name": "Año",
-            "start_date": "2026-09-15",
-            "end_date": "2027-07-15"
-        })),
-    )
-    .await;
-    let school_year_id: Uuid = sy["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
-
-    let (_, term) = request_json(
-        app,
-        Method::POST,
-        &format!("/api/v1/school-years/{school_year_id}/terms"),
-        &token,
-        Some(json!({
-            "term_number": 1,
-            "name": "Lapso 1",
-            "start_date": "2026-09-15",
-            "end_date": "2026-12-15"
-        })),
-    )
-    .await;
-    let term_id: Uuid = term["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
-
-    let (_, al) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/academic-levels",
-        &token,
-        Some(json!({
-            "level_number": 1,
-            "name": format!("Nivel {}", Uuid::new_v4()),
-            "stage": "primary",
-            "default_grading_scale": "quantitative_0_20"
-        })),
-    )
-    .await;
-    let al_id: Uuid = al["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    let (school_year_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(app, &token, 2026).await;
+    let al_id = common::create_academic_level(app, &token).await;
 
     let (_, course) = request_json(
         app,
@@ -284,43 +231,9 @@ async fn create_schedule_slot_should_return_400_when_term_belongs_to_other_year(
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_full_fixture(&app).await;
 
-    // Crear otro año y término
-    let (_, other_sy) = request_json(
-        &app,
-        Method::POST,
-        "/api/v1/school-years",
-        &f.token,
-        Some(json!({
-            "code": common::short_code("SY2"),
-            "name": "Año 2",
-            "start_date": "2027-09-15",
-            "end_date": "2028-07-15"
-        })),
-    )
-    .await;
-    let other_sy_id: Uuid = other_sy["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
-    let (_, other_term) = request_json(
-        &app,
-        Method::POST,
-        &format!("/api/v1/school-years/{other_sy_id}/terms"),
-        &f.token,
-        Some(json!({
-            "term_number": 1,
-            "name": "Otro",
-            "start_date": "2027-09-15",
-            "end_date": "2027-12-15"
-        })),
-    )
-    .await;
-    let other_term_id: Uuid = other_term["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    // Crear otro año y tomar su primer lapso
+    let (_other_sy_id, [other_term_id, _, _]) =
+        common::create_school_year_with_lapsos(&app, &f.token, 2027).await;
 
     let body = json!({
         "school_year_id": f.school_year_id,

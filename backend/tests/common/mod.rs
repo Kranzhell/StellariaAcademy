@@ -158,6 +158,128 @@ pub fn short_code(prefix: &str) -> String {
     format!("{}-{}", prefix, &uuid::Uuid::new_v4().to_string()[..8])
 }
 
+/// Crea un año escolar con el contrato VE (`year_start`) y devuelve su id
+/// junto con los ids de los tres lapsos auto-creados. Helper central para
+/// los tests que necesitan un año listo para usar.
+#[allow(dead_code)]
+pub async fn create_school_year_with_lapsos(
+    app: &TestApp,
+    token: &str,
+    year_start: i32,
+) -> (uuid::Uuid, [uuid::Uuid; 3]) {
+    use axum::body::Body;
+    use axum::http::{Method, Request};
+    use tower::ServiceExt;
+
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/school-years")
+                .header("content-type", "application/json")
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::from(serde_json::json!({ "year_start": year_start }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(
+        resp.status(),
+        axum::http::StatusCode::CREATED,
+        "create school year failed"
+    );
+    let body = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).expect("test assertion");
+    let school_year_id: uuid::Uuid = json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri(format!("/api/v1/school-years/{school_year_id}/terms"))
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let body = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).expect("test assertion");
+    let mut items = json["items"].as_array().expect("test assertion").clone();
+    items.sort_by_key(|t| t["term_number"].as_i64().expect("test assertion"));
+    let parse = |idx: usize| -> uuid::Uuid {
+        items[idx]["id"]
+            .as_str()
+            .expect("test assertion")
+            .parse()
+            .expect("test assertion")
+    };
+    let lapsos = [parse(0), parse(1), parse(2)];
+    (school_year_id, lapsos)
+}
+
+/// Crea un nivel académico único (no choca con el seed canónico) y devuelve
+/// su id. Helper central para tests que necesitan un `academic_level_id`.
+/// Usa un `level_number` en el rango 1000-9999 para evitar colisiones entre
+/// tests que invocan el helper varias veces en paralelo.
+#[allow(dead_code)]
+pub async fn create_academic_level(app: &TestApp, token: &str) -> uuid::Uuid {
+    use axum::body::Body;
+    use axum::http::{Method, Request};
+    use tower::ServiceExt;
+
+    let body = serde_json::json!({
+        "level_number": 1000 + (uuid::Uuid::new_v4().as_u128() % 9000) as i16,
+        "name": format!("Nivel {}", uuid::Uuid::new_v4()),
+        "stage": "primary",
+        "default_grading_scale": "quantitative_1_20"
+    });
+
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/academic-levels")
+                .header("content-type", "application/json")
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(
+        resp.status(),
+        axum::http::StatusCode::CREATED,
+        "create academic level failed"
+    );
+    let bytes = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).expect("test assertion");
+    json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion")
+}
+
 /// Emite un token JWT válido para un usuario existente, usando el estado compartido.
 #[allow(dead_code)]
 pub fn mint_token(state: &AppState, user_id: uuid::Uuid, email: &str, role: &str) -> String {
