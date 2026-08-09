@@ -3,10 +3,13 @@ import {
   ElementRef,
   HostListener,
   effect,
+  inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
+
+import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
 // =============================================================================
 // ConfirmDialogComponent
@@ -17,6 +20,11 @@ import {
 // la acción pasando un `confirmTone: 'danger' | 'neutral'`:
 //   - 'danger'  → botón rojo (eliminar, desvincular)
 //   - 'neutral' → botón accent primario (resto)
+//
+// Mientras el dialog está abierto, OverlayHostService reubica
+// `.cdk-overlay-container` dentro del <dialog> nativo (mismo trato que
+// <stl-form-dialog>) para que cualquier popover CDK proyectado (no se
+// usa hoy, pero queda coherente) viva en el mismo top-layer del modal.
 // =============================================================================
 
 @Component({
@@ -38,6 +46,7 @@ export class ConfirmDialogComponent {
   readonly cancel = output<void>();
 
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly overlayHost = inject(OverlayHostService);
 
   constructor() {
     effect(() => {
@@ -46,7 +55,9 @@ export class ConfirmDialogComponent {
       if (!dialog) return;
       if (isOpen && !dialog.open) {
         dialog.showModal();
+        this.overlayHost.attachTo(dialog);
       } else if (!isOpen && dialog.open) {
+        this.overlayHost.restore();
         dialog.close();
       }
     });
