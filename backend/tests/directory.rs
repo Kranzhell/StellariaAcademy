@@ -2003,11 +2003,7 @@ async fn update_employee_should_return_404_when_not_found() {
 // PATCH /api/v1/students/{id}
 // =============================================================================
 
-async fn create_student_and_get_id(
-    app: &common::TestApp,
-    token: &str,
-    body: Value,
-) -> String {
+async fn create_student_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
     let (hk, hv) = auth_header(token);
     let resp = app
         .router
@@ -2185,7 +2181,151 @@ async fn update_student_should_return_404_when_not_found() {
                 .uri("/api/v1/students/00000000-0000-0000-0000-000000000999")
                 .header("content-type", "application/json")
                 .header(hk, hv)
-                .body(Body::from(json!({ "admission_date": "2026-09-01" }).to_string()))
+                .body(Body::from(
+                    json!({ "admission_date": "2026-09-01" }).to_string(),
+                ))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+// =============================================================================
+// PATCH /api/v1/guardians/{id}
+// =============================================================================
+
+async fn create_guardian_and_get_id(
+    app: &common::TestApp,
+    token: &str,
+    body: Value,
+) -> String {
+    let (hk, hv) = auth_header(token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/guardians")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    json["id"].as_str().expect("test assertion").to_string()
+}
+
+#[tokio::test]
+async fn update_guardian_should_return_200_when_valid_field() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let gua_id = create_guardian_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ana", "last_names": "Lovelace" },
+            "occupation": "Madre"
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/guardians/{gua_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "occupation": "Docente" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    assert_eq!(json["occupation"], "Docente");
+}
+
+#[tokio::test]
+async fn update_guardian_should_return_400_when_body_empty() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let gua_id = create_guardian_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ana", "last_names": "Lovelace" }
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/guardians/{gua_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from("{}"))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn update_guardian_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri("/api/v1/guardians/00000000-0000-0000-0000-000000000999")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "occupation": "X" }).to_string()))
                 .expect("test assertion"),
         )
         .await

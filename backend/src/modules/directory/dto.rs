@@ -156,6 +156,13 @@ pub struct CreateGuardianRequest {
     pub occupation: Option<String>,
 }
 
+/// PATCH /api/v1/guardians/{id}. Todos opcionales; el servicio exige al
+/// menos uno.
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdateGuardianRequest {
+    pub occupation: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct GuardianResponse {
     pub id: Uuid,
