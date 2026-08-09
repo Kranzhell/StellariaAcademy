@@ -2,9 +2,29 @@
   <a routerLink="/directory/people" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">← Volver a personas</a>
 
   @if (person(); as p) {
-    <header class="flex flex-col gap-1">
-      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</p>
-      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+    <header class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Persona</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">{{ fullName() }}</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="edit-person"
+          (click)="openEditDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-lg">edit</span>
+          Editar
+        </button>
+        <button
+          type="button"
+          data-testid="delete-person"
+          (click)="openDeleteDialog()"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors">
+          <span class="material-symbols-outlined text-lg">delete</span>
+          Eliminar
+        </button>
+      </div>
     </header>
 
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
@@ -47,3 +67,71 @@
     <p class="text-(--color-text-muted)">No se encontró la persona solicitada.</p>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar persona"
+  submitLabel="Guardar cambios"
+  cancelLabel="Cancelar"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  [formId]="editFormId"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-text-input
+        inputId="edit-person-first-names"
+        label="Nombres"
+        [required]="true"
+        autocomplete="given-name"
+        [formControl]="editForm.controls.first_names" />
+      <stl-text-input
+        inputId="edit-person-last-names"
+        label="Apellidos"
+        [required]="true"
+        autocomplete="family-name"
+        [formControl]="editForm.controls.last_names" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-select
+        inputId="edit-person-gender"
+        label="Género"
+        [options]="genderOptions"
+        [formControl]="editForm.controls.gender" />
+      <stl-text-input
+        inputId="edit-person-birth-date"
+        label="Fecha de nacimiento"
+        placeholder="AAAA-MM-DD"
+        [formControl]="editForm.controls.birth_date" />
+    </div>
+    <stl-text-input
+      inputId="edit-person-phone"
+      label="Teléfono"
+      type="tel"
+      autocomplete="tel"
+      [formControl]="editForm.controls.phone" />
+    <stl-text-input
+      inputId="edit-person-email"
+      label="Correo electrónico"
+      type="email"
+      autocomplete="email"
+      helperText="Déjalo vacío para borrar el email actual."
+      [formControl]="editForm.controls.email" />
+    <stl-text-input
+      inputId="edit-person-address"
+      label="Dirección"
+      autocomplete="street-address"
+      [formControl]="editForm.controls.address" />
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  title="Eliminar persona"
+  message="Esta acción oculta a la persona del directorio. No se puede deshacer."
+  confirmLabel="Eliminar"
+  confirmTone="danger"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />

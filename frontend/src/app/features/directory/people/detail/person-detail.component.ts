@@ -1,34 +1,87 @@
-import { Component, DestroyRef, Input, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
-import { PersonResponse } from '@features/directory/directory.types';
+import { PersonResponse, UpdatePersonRequest } from '@features/directory/directory.types';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 // =============================================================================
 // PersonDetailComponent
 // =============================================================================
-// Vista de lectura de una persona. Resuelve la `id` recibida por
-// `withComponentInputBinding` y muestra los campos disponibles. `email`
-// siempre llega null del backend (people.email es citext y la entidad
-// esta marcada #[sea_orm(ignore)]); se muestra como "no disponible" en
-// lugar de inventar valor.
+// Vista de lectura de una persona con edición inline (modal) y borrado
+// lógico. `email` siempre llega null del backend (people.email es citext
+// y la entidad esta marcada #[sea_orm(ignore)]); se muestra como "no
+// disponible" en lugar de inventar valor. La edición de
+// `document_type` / `document_number` se difiere a una iteración corta
+// aparte (ver deuda pendiente).
 // =============================================================================
+
+const GENDER_OPTIONS: readonly SelectOption[] = [
+  { value: 'female', label: 'Femenino' },
+  { value: 'male', label: 'Masculino' },
+  { value: 'other', label: 'Otro' },
+];
 
 @Component({
   selector: 'stl-person-detail',
-  imports: [RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ConfirmDialogComponent,
+    FormDialogComponent,
+    SelectComponent,
+    TextInputComponent,
+  ],
   templateUrl: './person-detail.component.html',
   styleUrl: './person-detail.component.scss',
 })
 export class PersonDetailComponent {
-  @Input() id = '';
+  readonly id = input('');
+
+  protected readonly genderOptions = GENDER_OPTIONS;
+  protected readonly editFormId = 'edit-person-form';
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   protected readonly person = signal<PersonResponse | null>(null);
   protected readonly loading = signal(false);
+
+  // ── Estado del modal de edición ───────────────────────────────────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+
+  protected readonly editForm = new FormGroup({
+    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    gender: new FormControl('female', { nonNullable: true }),
+    birth_date: new FormControl('', { nonNullable: true }),
+    address: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
+  });
+
+  // ── Estado del modal de confirmación de borrado ───────────────────────
+
+  protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   protected readonly fullName = computed(() => {
     const p = this.person();
@@ -56,16 +109,108 @@ export class PersonDetailComponent {
   });
 
   constructor() {
-    if (this.id) {
-      this.load(this.id);
-    }
+    effect(() => {
+      const id = this.id();
+      if (id && this.person()?.id !== id) {
+        this.load(id);
+      }
+    });
   }
 
-  ngOnChanges(): void {
-    if (this.id && this.person()?.id !== this.id) {
-      this.load(this.id);
-    }
+  // ── Edición ───────────────────────────────────────────────────────────
+
+  protected openEditDialog(): void {
+    const p = this.person();
+    if (!p) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      first_names: p.first_names,
+      last_names: p.last_names,
+      gender: p.gender,
+      birth_date: p.birth_date ?? '',
+      address: p.address ?? '',
+      phone: p.phone ?? '',
+      email: '',
+    });
+    this.editOpen.set(true);
   }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const p = this.person();
+    if (!p) return;
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const body: UpdatePersonRequest = {
+      first_names: raw.first_names.trim(),
+      last_names: raw.last_names.trim(),
+      gender: raw.gender || undefined,
+      birth_date: raw.birth_date || undefined,
+      address: raw.address.trim() || undefined,
+      phone: raw.phone.trim() || undefined,
+      // `email` no viene del GET (backend lo devuelve null), por lo que el
+      // form lo arranca vacío. Si el usuario lo deja vacío, enviamos ""
+      // para que el backend borre el citext; si lo rellena, persistimos
+      // el nuevo valor.
+      email: raw.email.trim(),
+    };
+    this.directory
+      .updatePerson(p.id, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.person.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: (err) => {
+          this.editSubmitting.set(false);
+          this.editError.set(err?.error?.message ?? 'No se pudieron guardar los cambios.');
+        },
+      });
+  }
+
+  // ── Borrado lógico ────────────────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteError.set(null);
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const p = this.person();
+    if (!p) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
+    this.directory
+      .softDeletePerson(p.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteOpen.set(false);
+          this.router.navigate(['/directory/people']);
+        },
+        error: (err) => {
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar la persona.');
+        },
+      });
+  }
+
+  // ── Carga ─────────────────────────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);
