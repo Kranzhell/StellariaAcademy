@@ -23,7 +23,7 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 |---|---|---|
 | Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
 | Frontend | Iteración 2 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + bootstrap + home protegido) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos (`--color-surface`, `--color-accent`, etc.). Las cinco features restantes siguen en scaffolding. |
-| Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. |
+| Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. La fuente de verdad para URLs HTTP es `docs/reference/API.md`; las rutas del frontend deben derivarse de ahí, nunca de suposiciones sobre el nombre del módulo. |
 | Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 73 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
 
@@ -1033,6 +1033,8 @@ en plural según el recurso (ver [`API.md`](../reference/API.md)). El
 service de cada dominio mapea internamente al path plural del backend
 cuando difiera (p. ej. `TeacherService` apunta a `/api/v1/teachers`,
 filtro `?employee_type=teacher`).
+
+**Regla de URL (crítica):** antes de escribir cualquier URL en un servicio Angular, verificar la ruta contra [`API.md`](../reference/API.md) Y contra el `router()` real del backend (`backend/src/modules/<domain>/mod.rs`). **El nombre del módulo en la carpeta no implica un prefijo en la URL.** El único contrato son las rutas definidas en `mod.rs`. Ver [`debt/0002-url-mismatch-frontend-backend-academic-calendar.md`](../debt/0002-url-mismatch-frontend-backend-academic-calendar.md) para el historial completo.
 
 #### `features/identity/` — implementada (login + setup + account protegido)
 
