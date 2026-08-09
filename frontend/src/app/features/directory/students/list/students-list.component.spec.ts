@@ -79,4 +79,106 @@ describe('StudentsListComponent', () => {
     const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
     expect(empty).not.toBeNull();
   });
+
+  describe('create student modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog when the create button is clicked', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+
+    it('POSTs the combined person + student payload and prepends the result', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        student_code: 'EST-002',
+        admission_date: '2026-09-01',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        person: {
+          first_names: 'Ada',
+          last_names: 'Lovelace',
+          document_type: 'V',
+          gender: 'female',
+        },
+        student_code: 'EST-002',
+        admission_date: '2026-09-01',
+      });
+      req.flush(student('00000000-0000-0000-0000-000000000999', 'Lovelace'));
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).toBeNull();
+      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/students/"]'));
+      expect(cards[0].nativeElement.textContent).toContain('Lovelace');
+    });
+
+    it('surfaces the server error message inside the dialog when the POST fails', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        student_code: 'EST-002',
+      });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/students`);
+      req.flush(
+        { error: 'student_code_taken', message: 'EST-002 is already taken' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
+      expect(alert?.nativeElement.textContent).toContain('EST-002 is already taken');
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+    });
+  });
 });
