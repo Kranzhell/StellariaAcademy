@@ -1,0 +1,44 @@
+<dialog
+  #dialog
+  class="w-full max-w-md rounded-xl border border-(--color-border) bg-(--color-surface) p-0 text-left">
+  <div class="flex flex-col gap-5 p-6">
+    <header class="flex items-center justify-between">
+      <h2 class="text-lg font-medium text-(--color-text)">{{ title() }}</h2>
+      <button
+        type="button"
+        (click)="onCancelClick()"
+        class="size-8 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
+        aria-label="Cerrar">
+        <span class="material-symbols-outlined text-lg">close</span>
+      </button>
+    </header>
+
+    <p class="text-sm text-(--color-text-muted)">{{ message() }}</p>
+
+    <footer class="flex justify-end gap-3">
+      <button
+        type="button"
+        (click)="onCancelClick()"
+        class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+        {{ cancelLabel() }}
+      </button>
+      @if (confirmTone() === 'danger') {
+        <button
+          type="button"
+          (click)="onConfirmClick()"
+          data-testid="confirm-danger"
+          class="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors">
+          {{ confirmLabel() }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          (click)="onConfirmClick()"
+          data-testid="confirm-neutral"
+          class="px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
+          {{ confirmLabel() }}
+        </button>
+      }
+    </footer>
+  </div>
+</dialog>
