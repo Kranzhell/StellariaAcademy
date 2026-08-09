@@ -440,6 +440,69 @@ pub async fn delete_student(state: &AppState, id: Uuid) -> Result<(), AppError> 
     Ok(())
 }
 
+pub async fn update_student(
+    state: &AppState,
+    id: Uuid,
+    req: UpdateStudentRequest,
+) -> Result<StudentResponse, AppError> {
+    validate_update_student_request(&req)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+
+    let txn = state.db.begin().await?;
+
+    let student = repositories::find_student_with_person_by_id(&txn, id)
+        .await?
+        .ok_or(AppError::NotFound)?
+        .0;
+
+    if let Some(code) = req.student_code.as_deref()
+        && !code.is_empty()
+        && code != student.student_code.as_deref().unwrap_or("")
+        && repositories::count_students_by_code(&txn, code).await? > 0
+    {
+        return Err(AppError::Conflict {
+            code: "student_code_taken",
+            message: format!("Student code '{code}' is already in use."),
+        });
+    }
+
+    let student_code_for_err = req.student_code.clone();
+    let mut active: students::ActiveModel = student.into();
+    if let Some(code) = req.student_code {
+        active.student_code = Set(Some(code));
+    }
+    if let Some(d) = req.admission_date {
+        active.admission_date = Set(Some(d));
+    }
+    if let Some(d) = req.exit_date {
+        active.exit_date = Set(Some(d));
+    }
+    active.updated_at = Set(now);
+
+    let _ = repositories::update_student(&txn, active)
+        .await
+        .map_err(|e| {
+            translate_student_db_err(
+                e,
+                &CreateStudentRequest {
+                    person_id: None,
+                    person: None,
+                    student_code: student_code_for_err,
+                    admission_date: None,
+                },
+            )
+        })?;
+
+    txn.commit().await?;
+
+    let (stu, person) = repositories::find_student_with_person_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let person = person.ok_or(AppError::NotFound)?;
+    Ok(to_student_response(&stu, &person))
+}
+
 // ── Representantes ────────────────────────────────────────────────────
 
 pub async fn create_guardian(
@@ -836,6 +899,25 @@ fn validate_update_employee_request(req: &UpdateEmployeeRequest) -> Result<(), A
     {
         return Err(AppError::Validation(
             "specialty must be at most 150 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_update_student_request(req: &UpdateStudentRequest) -> Result<(), AppError> {
+    if req.student_code.is_none()
+        && req.admission_date.is_none()
+        && req.exit_date.is_none()
+    {
+        return Err(AppError::Validation(
+            "at least one field must be provided".into(),
+        ));
+    }
+    if let Some(code) = req.student_code.as_deref()
+        && code.len() > 50
+    {
+        return Err(AppError::Validation(
+            "student_code must be at most 50 characters".into(),
         ));
     }
     Ok(())

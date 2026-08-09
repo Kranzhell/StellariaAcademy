@@ -141,6 +141,15 @@ pub async fn delete_student(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn update_student(
+    State(state): State<AppState>,
+    _: RequirePermission<StudentManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateStudentRequest>,
+) -> Result<Json<StudentResponse>, AppError> {
+    Ok(Json(services::update_student(&state, id, req).await?))
+}
+
 // ── Representantes ────────────────────────────────────────────────────
 
 pub async fn create_guardian(

@@ -272,8 +272,8 @@ pub async fn list_students_paginated<C: ConnectionTrait>(
     Ok(rows)
 }
 
-pub async fn find_student_with_person_by_id(
-    db: &DatabaseConnection,
+pub async fn find_student_with_person_by_id<C: ConnectionTrait>(
+    db: &C,
     id: Uuid,
 ) -> Result<Option<(students::Model, Option<people::Model>)>, AppError> {
     Ok(students::Entity::find_by_id(id)
@@ -305,6 +305,15 @@ pub async fn soft_delete_student<C: ConnectionTrait>(
         .exec(db)
         .await?;
     Ok(result.rows_affected > 0)
+}
+
+/// Actualiza un estudiante existente con un `ActiveModel` ya mutado por el
+/// servicio.
+pub async fn update_student<C: ConnectionTrait>(
+    db: &C,
+    model: students::ActiveModel,
+) -> Result<students::Model, AppError> {
+    Ok(model.update(db).await?)
 }
 
 pub async fn count_students_by_code<C: ConnectionTrait>(

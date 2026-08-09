@@ -1998,3 +1998,198 @@ async fn update_employee_should_return_404_when_not_found() {
 
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
+
+// =============================================================================
+// PATCH /api/v1/students/{id}
+// =============================================================================
+
+async fn create_student_and_get_id(
+    app: &common::TestApp,
+    token: &str,
+    body: Value,
+) -> String {
+    let (hk, hv) = auth_header(token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/students")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    json["id"].as_str().expect("test assertion").to_string()
+}
+
+#[tokio::test]
+async fn update_student_should_return_200_when_valid_fields() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let stu_id = create_student_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" }
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/students/{stu_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(
+                    json!({ "admission_date": "2026-09-01" }).to_string(),
+                ))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&bytes).expect("test assertion");
+    assert_eq!(json["admission_date"], "2026-09-01");
+}
+
+#[tokio::test]
+async fn update_student_should_return_400_when_body_empty() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let stu_id = create_student_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" }
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/students/{stu_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from("{}"))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn update_student_should_return_409_when_code_taken_by_other() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let _ = create_student_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ada", "last_names": "Lovelace" },
+            "student_code": "EST-A"
+        }),
+    )
+    .await;
+
+    let stu2_id = create_student_and_get_id(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Otro", "last_names": "Estudiante" }
+        }),
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/students/{stu2_id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "student_code": "EST-A" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    assert_eq!(extract_error_code(&body), "student_code_taken");
+}
+
+#[tokio::test]
+async fn update_student_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (hk, hv) = auth_header(&token);
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri("/api/v1/students/00000000-0000-0000-0000-000000000999")
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(json!({ "admission_date": "2026-09-01" }).to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}

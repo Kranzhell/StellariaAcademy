@@ -31,6 +31,7 @@ pub fn router() -> Router<AppState> {
         .route("/students", get(controllers::list_students))
         .route("/students/{id}", get(controllers::get_student))
         .route("/students/{id}", delete(controllers::delete_student))
+        .route("/students/{id}", patch(controllers::update_student))
         // Representantes
         .route("/guardians", post(controllers::create_guardian))
         .route("/guardians", get(controllers::list_guardians))
