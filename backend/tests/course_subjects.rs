@@ -73,43 +73,9 @@ async fn bootstrap(app: &common::TestApp) -> String {
 
 async fn make_fixture(app: &common::TestApp) -> Fixture {
     let token = bootstrap(app).await;
-    let (_, sy) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/school-years",
-        &token,
-        Some(json!({
-            "code": common::short_code("SY"),
-            "name": "Año de prueba",
-            "start_date": "2026-09-15",
-            "end_date": "2027-07-15"
-        })),
-    )
-    .await;
-    let school_year_id: Uuid = sy["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    let (school_year_id, _lapsos) = common::create_school_year_with_lapsos(app, &token, 2026).await;
 
-    let (_, al) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/academic-levels",
-        &token,
-        Some(json!({
-            "level_number": 1,
-            "name": format!("Nivel {}", Uuid::new_v4()),
-            "stage": "primary",
-            "default_grading_scale": "quantitative_0_20"
-        })),
-    )
-    .await;
-    let academic_level_id: Uuid = al["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    let academic_level_id = common::create_academic_level(app, &token).await;
 
     let (_, course) = request_json(
         app,

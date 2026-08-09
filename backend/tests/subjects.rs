@@ -142,7 +142,7 @@ async fn create_subject_should_return_201_when_valid() {
         json!({
             "code": "MAT",
             "name": "Matemáticas",
-            "default_grading_scale": "quantitative_0_20"
+            "default_grading_scale": "quantitative_1_20"
         }),
     )
     .await;
@@ -150,7 +150,7 @@ async fn create_subject_should_return_201_when_valid() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(json["code"], "MAT");
     assert_eq!(json["name"], "Matemáticas");
-    assert_eq!(json["default_grading_scale"], "quantitative_0_20");
+    assert_eq!(json["default_grading_scale"], "quantitative_1_20");
     assert!(json["id"].is_string());
 }
 

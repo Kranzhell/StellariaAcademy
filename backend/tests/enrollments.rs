@@ -72,43 +72,8 @@ async fn bootstrap(app: &common::TestApp) -> String {
 async fn make_fixture(app: &common::TestApp) -> Fixture {
     let token = bootstrap(app).await;
 
-    let (_, sy) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/school-years",
-        &token,
-        Some(json!({
-            "code": common::short_code("SY"),
-            "name": "Año",
-            "start_date": "2026-09-15",
-            "end_date": "2027-07-15"
-        })),
-    )
-    .await;
-    let school_year_id: Uuid = sy["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
-
-    let (_, al) = request_json(
-        app,
-        Method::POST,
-        "/api/v1/academic-levels",
-        &token,
-        Some(json!({
-            "level_number": 1,
-            "name": format!("Nivel {}", Uuid::new_v4()),
-            "stage": "primary",
-            "default_grading_scale": "quantitative_0_20"
-        })),
-    )
-    .await;
-    let al_id: Uuid = al["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    let (school_year_id, _lapsos) = common::create_school_year_with_lapsos(app, &token, 2026).await;
+    let al_id = common::create_academic_level(app, &token).await;
 
     let (_, course) = request_json(
         app,
@@ -211,8 +176,7 @@ async fn create_enrollment_should_return_400_when_course_year_mismatch() {
         "/api/v1/school-years",
         &f.token,
         Some(json!({
-            "code": common::short_code("SY2"),
-            "name": "Año 2",
+            "year_start": 2027,
             "start_date": "2027-09-15",
             "end_date": "2028-07-15"
         })),
@@ -260,25 +224,8 @@ async fn create_enrollment_should_return_409_when_already_active_in_year() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    // Crear otro curso en el mismo año y nivel
-    let (_, al) = request_json(
-        &app,
-        Method::POST,
-        "/api/v1/academic-levels",
-        &f.token,
-        Some(json!({
-            "level_number": 2,
-            "name": format!("Nivel2-{}", Uuid::new_v4()),
-            "stage": "primary",
-            "default_grading_scale": "quantitative_0_20"
-        })),
-    )
-    .await;
-    let al_id: Uuid = al["id"]
-        .as_str()
-        .expect("test assertion")
-        .parse()
-        .expect("test assertion");
+    // Crear otro nivel y curso en el mismo año
+    let al_id = common::create_academic_level(&app, &f.token).await;
     let (_, course2) = request_json(
         &app,
         Method::POST,
