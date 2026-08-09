@@ -257,6 +257,11 @@ export class StudentDetailComponent {
     if (!s) return;
     if (this.linkForm.invalid) {
       this.linkForm.markAllAsTouched();
+      const invalidControls = Object.entries(this.linkForm.controls)
+        .filter(([, ctrl]) => ctrl.invalid)
+        .map(([name, ctrl]) => ({ name, value: JSON.stringify(ctrl.value), errors: ctrl.errors }));
+      console.warn('[link-guardian] formulario inválido', invalidControls);
+      this.linkError.set('Completa los campos requeridos para continuar.');
       return;
     }
     this.linkSubmitting.set(true);
