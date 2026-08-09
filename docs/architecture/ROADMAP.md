@@ -689,6 +689,77 @@ Decisiones en [`../decisions/0007-academic-calendar-venezuelan-rules.md`](../dec
 
 ---
 
+### Iteración 7 — `directory` write MVP (en curso · 8/16 commits)
+
+Razón de ser: tras Iteración 6 el feature `directory` seguía sin flujos de
+escritura (sólo GET + borrado lógico). La UI tenía los botones pero ningún
+form los invocaba; los servicios HTTP `create*` y `delete*` del
+`DirectoryService` existían sin consumidor. Cerrar `directory` write MVP
+desbloquea el sembrado realista de personas/empleados/estudiantes/representantes
+desde la UI, dato fundacional para las próximas features de `enrollment`,
+`scheduling` y `grading`.
+
+Decisiones de alcance:
+
+- PATCH backend para las 4 entidades (people / employees / students /
+  guardians). El backend tenía POST + GET + DELETE pero carecía de PATCH;
+  sin él la edición de campos no era posible. `find_*_with_person_by_id`
+  se vuelven genéricos sobre `ConnectionTrait` para poder usarse dentro
+  de la transacción del UPDATE.
+- La edición de `document_type` + `document_number` se **difiera a una
+  iteración corta aparte**: choca con la UNIQUE constraint
+  `ux_people_document_active` y necesita flujo de confirmación separado.
+- Email en `people` se persiste vía `set_person_email` (citext) dentro de
+  la misma transacción que el UPDATE principal; `""` borra el email.
+- `employee_code` y `student_code` se validan contra UNIQUE antes del UPDATE
+  para emitir `409 employee_code_taken` / `409 student_code_taken` con
+  código estable.
+- Extracción de 3 componentes `shared/` (signal-based, zoneless-friendly)
+  usados por los forms de creación, edición y confirmación de borrado:
+  `<stl-select>`, `<stl-form-dialog>`, `<stl-confirm-dialog>`.
+
+**Track Shared (cerrado ✅)**
+
+- `feat(shared): añadir <stl-select> con ControlValueAccessor` — espejo de
+  `<stl-text-input>` para selects (9 specs).
+- `feat(shared): añadir <stl-form-dialog> como wrapper de <dialog>` — API
+  signal-based (input/output, viewChild, effect). Cierre por backdrop, ESC,
+  cancel. Submit delega al `<form>` del consumidor con atributo HTML
+  `form="<formId>"` (9 specs).
+- `feat(shared): añadir <stl-confirm-dialog> para acciones destructivas`
+  — `confirmTone: 'danger' | 'neutral'` (8 specs).
+
+**Track Backend PATCH (cerrado ✅)**
+
+- `feat(directory): añadir PATCH /api/v1/people/{id}` — 5 tests de
+  integración (testcontainers).
+- `feat(directory): añadir PATCH /api/v1/employees/{id}` — 4 tests.
+- `feat(directory): añadir PATCH /api/v1/students/{id}` — 4 tests.
+- `feat(directory): añadir PATCH /api/v1/guardians/{id}` — 3 tests.
+- `docs(directory): documentar PATCH en MAP, API y TESTING` — 4 endpoints
+  nuevos en MAP; 4 secciones en API con tablas de campos y códigos de
+  error; criterios AC 12–22 en TESTING.
+
+Suite backend: 167 → 183 tests verdes (16 nuevos). `cargo fmt` y `cargo clippy --all-targets -- -D warnings` limpios.
+
+**Track Frontend (pendiente · bloques C–G)**
+
+- C: 4 métodos PATCH en `DirectoryService` + 4 specs en
+  `directory.service.spec.ts`.
+- D: Modal de creación en cada uno de los 4 list (people/employees/students/guardians)
+  usando `<stl-form-dialog>` + `<stl-select>` + `<stl-text-input>`.
+- E: Edición inline + botón Eliminar con `<stl-confirm-dialog>` en cada uno
+  de los 4 detail.
+- F: Form de link + botón unlink con `<stl-confirm-dialog>` en `student-detail`.
+- G: Sincronizar MAP/AGENTS/ROADMAP con write MVP cerrado; `.hallmark/log.json`
+  con macroestructura Field Sheet; tabla de tests finales.
+
+Cuando los bloques C–G cierren, Iteración 7 queda completa y `directory`
+será la segunda feature de frontend cerrada (después de `academic-calendar`
+en Iter 6). Próxima iteración será `enrollment` read-only MVP.
+
+---
+
 ### Fase 5 — Hardening de seguridad y operacional
 
 **Objetivo:** cerrar pendientes abiertos en `hardening.md` y `DATABASE.md`
