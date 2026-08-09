@@ -74,6 +74,8 @@ describe('SelectComponent', () => {
     expect(options).toHaveLength(4);
     expect(options[0].textContent?.trim()).toBe('Selecciona…');
     expect(options[0].disabled).toBe(true);
+    expect(options[0].selected).toBe(true);
+    expect(options[0].hidden).toBe(true);
     expect(options[1].textContent?.trim()).toBe('Opción A');
     expect(options[1].value).toBe('a');
   });
@@ -119,5 +121,13 @@ describe('SelectComponent', () => {
     host.control.disable();
     fixture.detectChanges();
     expect(select.disabled).toBe(true);
+  });
+
+  it('sets the native required attribute when required is true so :invalid can mark the empty state', () => {
+    render({ inputId: 'x', placeholder: 'Selecciona…', required: true });
+    expect(select.hasAttribute('required')).toBe(true);
+    host.control.setValue('a');
+    fixture.detectChanges();
+    expect(select.value).toBe('a');
   });
 });
