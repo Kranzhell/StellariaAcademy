@@ -1,14 +1,14 @@
 # pnpm workspace config (pnpm 11+)
 # https://pnpm.io/settings
 
-#whitelist de paquetes que pueden ejecutar install scripts.
-#Defense in depth contra supply chain attacks.
-onlyBuiltDependencies:
-  - "@angular/build"
-  - "esbuild"
-  - "@parcel/watcher"
-  - "lmdb"
-  - "msgpackr-extract"
+# Whitelist de paquetes que pueden ejecutar install/build scripts.
+# Defense in depth contra supply chain attacks.
+# Gestionado via `pnpm approve-builds <pkg>`.
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true
 
 # Bloquea paquetes publicados en las ultimas 24h (1440 minutos).
 # Mitiga ataques de "fresh release hijack" / "typosquatting de recien publicado".
