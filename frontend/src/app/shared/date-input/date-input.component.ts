@@ -2,18 +2,35 @@
  * states: default · hover · focus · active · disabled · loading · error · success
  * contrast: pass (46–50)
  * Field Sheet · drill-down days → months → years con selector de mes y año
+ * Popover anclado al input via Angular CDK Overlay (FlexibleConnectedPositionStrategy):
+ * - Flip abajo → arriba cuando no hay espacio debajo
+ * - withPush(true): ajuste al viewport si cabe en una sola dirección
+ * - scrollStrategies.reposition(): sigue al input cuando el contenedor hace scroll
+ * El pane se monta en .cdk-overlay-container, reparentado por OverlayHostService
+ * dentro del <stl-form-dialog> / <stl-confirm-dialog> activo.
  */
 import {
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   Input,
+  TemplateRef,
+  ViewChild,
+  ViewContainerRef,
   computed,
   forwardRef,
   inject,
   signal,
 } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+import {
+  Overlay,
+  OverlayRef,
+  ConnectedPosition,
+} from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 // =============================================================================
 // DateInputComponent
@@ -22,6 +39,12 @@ import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/f
 // nativo del navegador, que tiene UX inconsistente entre SO y es feo en
 // desktop). El valor expuesto al FormControl es ISO 8601 (YYYY-MM-DD),
 // identico al contrato del backend; el usuario ve y edita DD/MM/AAAA.
+//
+// El popover se monta via Angular CDK Overlay anclado al input:
+//   - Preferred position: abajo, alineado al inicio del input
+//   - Flip: arriba cuando no hay espacio debajo (FlexibleConnectedPositionStrategy)
+//   - Push: conPush(true) → empuja al viewport si cabe en una sola dirección
+//   - scrollStrategies.reposition() → sigue al input al scrollear el body del dialog
 //
 // Drill-down de 3 niveles:
 //   days → (click title) → months → (click title) → years
@@ -59,6 +82,13 @@ const LOCAL_RE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 
 type ViewMode = 'days' | 'months' | 'years';
 
+const POPOVER_POSITIONS: ConnectedPosition[] = [
+  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top',    weight: 3 },
+  { originX: 'start', originY: 'top',    overlayX: 'start', overlayY: 'bottom', weight: 2 },
+  { originX: 'end',   originY: 'bottom', overlayX: 'end',   overlayY: 'top',    weight: 1 },
+  { originX: 'end',   originY: 'top',    overlayX: 'end',   overlayY: 'bottom', weight: 0 },
+];
+
 @Component({
   selector: 'stl-date-input',
   imports: [FormsModule],
@@ -84,6 +114,12 @@ export class DateInputComponent implements ControlValueAccessor {
   @Input() max: string | null = null;
 
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly viewContainerRef = inject(ViewContainerRef);
+  private readonly overlay = inject(Overlay);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild('picker', { static: true })
+  private pickerTemplate!: TemplateRef<unknown>;
 
   protected readonly weekDayLabels = WEEK_DAY_LABELS;
   protected readonly monthLabels = MONTH_LABELS;
@@ -111,6 +147,13 @@ export class DateInputComponent implements ControlValueAccessor {
   protected readonly focusedYearInView = signal<number>(new Date().getFullYear());
 
   protected readonly disabled = signal(false);
+
+  /** Overlay CDK. Lazy: se crea en la primera apertura y se reusa. */
+  private overlayRef: OverlayRef | null = null;
+  private outsidePointerSub: { unsubscribe(): void } | null = null;
+
+  @ViewChild('trigger', { static: true })
+  private triggerRef!: ElementRef<HTMLInputElement>;
 
   // ── Helpers ──────────────────────────────────────────────────────
 
@@ -306,7 +349,7 @@ export class DateInputComponent implements ControlValueAccessor {
     this.onTouched();
   }
 
-  // ── Popover ───────────────────────────────────────────────────────
+  // ── Popover (CDK Overlay) ─────────────────────────────────────────
 
   protected togglePopover(): void {
     if (this.disabled()) return;
@@ -336,10 +379,53 @@ export class DateInputComponent implements ControlValueAccessor {
     }
     this.view.set('days');
     this.open.set(true);
+    this.attachOverlay();
   }
 
   protected closePopover(): void {
     this.open.set(false);
+    this.detachOverlay();
+  }
+
+  private ensureOverlay(): OverlayRef {
+    if (this.overlayRef) return this.overlayRef;
+    const trigger = this.triggerRef.nativeElement;
+    const positionStrategy = this.overlay
+      .position()
+      .flexibleConnectedTo(trigger)
+      .withFlexibleDimensions(false)
+      .withPush(true)
+      .withViewportMargin(8)
+      .withPositions(POPOVER_POSITIONS);
+    this.overlayRef = this.overlay.create({
+      positionStrategy,
+      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      panelClass: 'stl-date-pane',
+      hasBackdrop: false,
+    });
+    return this.overlayRef;
+  }
+
+  private attachOverlay(): void {
+    const ref = this.ensureOverlay();
+    if (ref.hasAttached()) return;
+    const portal = new TemplatePortal(this.pickerTemplate, this.viewContainerRef);
+    ref.attach(portal);
+    this.outsidePointerSub?.unsubscribe();
+    this.outsidePointerSub = ref
+      .outsidePointerEvents()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        // El toggle button vive dentro del host pero fuera del pane; si el
+        // click viene del propio botón o del input, lo maneja togglePopover().
+        const target = event.target as Node | null;
+        if (target && this.host.nativeElement.contains(target)) return;
+        if (this.open()) this.closePopover();
+      });
+  }
+
+  private detachOverlay(): void {
+    this.overlayRef?.detach();
   }
 
   // ── Header navigation ────────────────────────────────────────────
@@ -430,6 +516,7 @@ export class DateInputComponent implements ControlValueAccessor {
     this.focusedYearInView.set(day.date.getFullYear());
     this.onChange(day.iso);
     this.open.set(false);
+    this.detachOverlay();
   }
 
   protected selectToday(): void {
@@ -447,6 +534,7 @@ export class DateInputComponent implements ControlValueAccessor {
     this.focusedYearInView.set(today.getFullYear());
     this.onChange(iso);
     this.open.set(false);
+    this.detachOverlay();
   }
 
   protected clearValue(): void {
@@ -560,16 +648,7 @@ export class DateInputComponent implements ControlValueAccessor {
     }
   }
 
-  // ── Cierre externo ───────────────────────────────────────────────
-
-  @HostListener('document:click', ['$event'])
-  protected onDocumentClick(event: MouseEvent): void {
-    if (!this.open()) return;
-    const hostEl = this.host?.nativeElement;
-    if (hostEl && !hostEl.contains(event.target as Node)) {
-      this.closePopover();
-    }
-  }
+  // ── Cierre externo (Esc) ─────────────────────────────────────────
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
