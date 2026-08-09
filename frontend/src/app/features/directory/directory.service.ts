@@ -19,6 +19,10 @@ import {
   PersonResponse,
   StudentGuardianResponse,
   StudentResponse,
+  UpdateEmployeeRequest,
+  UpdateGuardianRequest,
+  UpdatePersonRequest,
+  UpdateStudentRequest,
 } from './directory.types';
 
 // =============================================================================
@@ -52,6 +56,10 @@ export class DirectoryService {
     return this.http.delete<void>(`/people/${id}`);
   }
 
+  updatePerson(id: string, input: UpdatePersonRequest): Observable<PersonResponse> {
+    return this.http.patch<PersonResponse>(`/people/${id}`, input);
+  }
+
   // ── Empleados ────────────────────────────────────────────────────────
 
   listEmployees(params?: ListEmployeesParams): Observable<Page<EmployeeResponse>> {
@@ -72,6 +80,10 @@ export class DirectoryService {
     return this.http.delete<void>(`/employees/${id}`);
   }
 
+  updateEmployee(id: string, input: UpdateEmployeeRequest): Observable<EmployeeResponse> {
+    return this.http.patch<EmployeeResponse>(`/employees/${id}`, input);
+  }
+
   // ── Estudiantes ──────────────────────────────────────────────────────
 
   listStudents(params?: ListStudentsParams): Observable<Page<StudentResponse>> {
@@ -90,6 +102,10 @@ export class DirectoryService {
 
   softDeleteStudent(id: string): Observable<void> {
     return this.http.delete<void>(`/students/${id}`);
+  }
+
+  updateStudent(id: string, input: UpdateStudentRequest): Observable<StudentResponse> {
+    return this.http.patch<StudentResponse>(`/students/${id}`, input);
   }
 
   listStudentGuardians(
@@ -128,6 +144,10 @@ export class DirectoryService {
 
   softDeleteGuardian(id: string): Observable<void> {
     return this.http.delete<void>(`/guardians/${id}`);
+  }
+
+  updateGuardian(id: string, input: UpdateGuardianRequest): Observable<GuardianResponse> {
+    return this.http.patch<GuardianResponse>(`/guardians/${id}`, input);
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────
