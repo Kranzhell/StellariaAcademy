@@ -1,7 +1,19 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Personas</h1>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-col gap-2">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Personas</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity">
+        <span class="material-symbols-outlined text-lg">add</span>
+        Crear persona
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del directorio">
@@ -51,3 +63,73 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Crear persona"
+  submitLabel="Crear persona"
+  cancelLabel="Cancelar"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-text-input
+        inputId="person-first-names"
+        label="Nombres"
+        [required]="true"
+        autocomplete="given-name"
+        [formControl]="createForm.controls.first_names" />
+      <stl-text-input
+        inputId="person-last-names"
+        label="Apellidos"
+        [required]="true"
+        autocomplete="family-name"
+        [formControl]="createForm.controls.last_names" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-select
+        inputId="person-document-type"
+        label="Tipo de documento"
+        [options]="documentTypeOptions"
+        [formControl]="createForm.controls.document_type" />
+      <stl-text-input
+        inputId="person-document-number"
+        label="Número de documento"
+        [formControl]="createForm.controls.document_number" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <stl-select
+        inputId="person-gender"
+        label="Género"
+        [options]="genderOptions"
+        [formControl]="createForm.controls.gender" />
+      <stl-text-input
+        inputId="person-birth-date"
+        label="Fecha de nacimiento"
+        type="text"
+        placeholder="AAAA-MM-DD"
+        helperText="Formato ISO 8601 (AAAA-MM-DD)."
+        [formControl]="createForm.controls.birth_date" />
+    </div>
+    <stl-text-input
+      inputId="person-phone"
+      label="Teléfono"
+      type="tel"
+      autocomplete="tel"
+      [formControl]="createForm.controls.phone" />
+    <stl-text-input
+      inputId="person-email"
+      label="Correo electrónico"
+      type="email"
+      autocomplete="email"
+      [formControl]="createForm.controls.email" />
+    <stl-text-input
+      inputId="person-address"
+      label="Dirección"
+      autocomplete="street-address"
+      [formControl]="createForm.controls.address" />
+  </form>
+</stl-form-dialog>
