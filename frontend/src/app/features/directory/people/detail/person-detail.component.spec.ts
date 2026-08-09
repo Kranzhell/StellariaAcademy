@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Route } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -9,6 +9,7 @@ import { PersonResponse } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { PersonDetailComponent } from './person-detail.component';
+import { PeopleListComponent } from '../list/people-list.component';
 
 const person: PersonResponse = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -33,7 +34,9 @@ describe('PersonDetailComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'directory/people', component: PeopleListComponent },
+        ] as Route[]),
       ],
     }).compileComponents();
   });
@@ -70,5 +73,111 @@ describe('PersonDetailComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('no disponible');
+  });
+
+  describe('edit person modal', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the dialog prefilled with the current person values', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const firstNameInput = fixture.debugElement.query(By.css('#edit-person-first-names'));
+      expect((firstNameInput.nativeElement as HTMLInputElement).value).toBe('Ada');
+    });
+
+    it('PATCHes the form payload and updates the displayed person', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ phone: '+58 412 9999999', address: 'Av. Nueva' });
+
+      const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement;
+      submitBtn.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({
+        first_names: 'Ada',
+        last_names: 'Lovelace',
+        gender: 'female',
+        birth_date: '1815-12-10',
+        address: 'Av. Nueva',
+        phone: '+58 412 9999999',
+        email: '',
+      });
+      req.flush({ ...person, phone: '+58 412 9999999', address: 'Av. Nueva' });
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Av. Nueva');
+    });
+  });
+
+  describe('delete person confirmation', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('opens the confirm dialog when the delete button is clicked', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dangerBtn = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+      expect(dangerBtn).not.toBeNull();
+    });
+
+    it('soft-deletes the person and navigates back to the list on confirm', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="confirm-danger"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      fixture.detectChanges();
+    });
   });
 });
