@@ -157,10 +157,12 @@ Se conservan solo como referencia de auditoría.
 
 ## Decisiones abiertas
 
-- Combinación de roles y permisos.
 - Topología para servir el frontend en producción.
 - Objetivos formales de disponibilidad, respaldo y recuperación.
 - Política de compatibilidad al migrar rutas actuales a `/api/v1`.
-- Modelo RBAC/ABAC y almacenamiento de auditoría de seguridad.
+- Alcance ABAC para `Enrollment*` / `Student*` / otros recursos del rol
+  `Teacher` (ADR-0009 fija la superficie mínima sobre `Grade*` +
+  `schedule_slots`; la implementación queda pendiente).
+- Almacenamiento de auditoría de seguridad.
 - Habilitar cuentas para estudiantes o representantes en releases futuros
   (reabre la decisión, no destructivo; ver ADR-0008, sección "Reversibilidad").

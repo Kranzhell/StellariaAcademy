@@ -20,6 +20,22 @@ Stellaria Academy — monorepo with a Rust (edition 2024) backend and an Angular
 | [`backend/doc/DATABASE.md`](backend/doc/DATABASE.md) | Maintained database design index, invariants, and migration policy. |
 | [`docs/architecture/ROADMAP.md`](docs/architecture/ROADMAP.md) | Phased plan that sequences the open work; updated as phases close. |
 
+**Iteración 9 (2026-08-10) — Decisión de alcance para docentes (sin código).**
+Publicó [ADR-0009 — Modelo de alcance para docentes](docs/decisions/0009-teacher-scope-model.md),
+que cierra parcialmente la decisión abierta "Combinación de roles y permisos" arrastrada
+desde Fase 0. Resume siete decisiones: (D1) `Director` y `Coordinator` idénticos como
+superusuarios; (D2) un solo `EmployeeType::Teacher` sin dividir en `DocenteGuía` /
+`Especialista`; (D3) la distinción docente-guía vs especialista es solo inferible
+por query sobre `teacher_assignments`; (D4) la superficie mínima del filtro de
+alcance para `Teacher` es `evaluations`, `student_evaluation_grades`,
+`term_subject_results` y `schedule_slots`; (D5) la visibilidad del docente se reduce
+a sus `course_subjects` con asignación activa en el año escolar activo; (D6) las
+capacidades requeridas se declaran pero la estrategia de implementación
+(extractor / middleware / repo) se difiere; (D7) el JWT queda intacto y
+`employee_id` se resuelve por request. **Cero código nuevo, cero migración, cero
+tests** en esta iteración; la implementación efectiva del filtro queda para una
+iteración posterior.
+
 Each project is independent: no unified workspace manager. Cargo owns the
 backend deps, pnpm owns the frontend deps. Commands below all
 assume you've `cd`'d into `backend/`.

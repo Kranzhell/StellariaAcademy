@@ -120,7 +120,7 @@ Archivo:
 
 | Elemento | Responsabilidad |
 |---|---|
-| `AuthUser` | Transporta UUID, correo y rol extraídos de un JWT. |
+| `AuthUser` | Transporta UUID, correo y rol extraídos de un JWT. Se ampliará con `employee_id` cuando se implemente el alcance por docente declarado en [ADR-0009](../decisions/0009-teacher-scope-model.md). |
 | `AuthUser::from_request_parts` | Extrae el Bearer token, lo valida y construye `AuthUser`. |
 
 Archivo:

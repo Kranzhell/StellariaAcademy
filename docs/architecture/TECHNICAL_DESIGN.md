@@ -223,10 +223,20 @@ expiración predeterminada de 8 horas y máxima de 24, además de claims
 `iss`, `aud`, `nbf` y `jti`. No habrá refresh ni revocación en la primera
 etapa.
 
-La autorización objetivo combinará roles y permisos, pero el modelo exacto
-sigue abierto. No debe inferirse autorización únicamente desde un texto
-enviado por el cliente. El módulo `directory` implementa permisos separados
-para personas, empleados, estudiantes y representantes (`PersonManage`,
+La autorización objetivo combinará roles y permisos. **El modelo de
+alcance por docente está parcialmente resuelto:**
+[ADR-0009](../decisions/0009-teacher-scope-model.md) (Accepted,
+2026-08-10) concreta el filtro de alcance para `Role::Teacher` sobre
+`Grade*` (`evaluations`, `student_evaluation_grades`,
+`term_subject_results`) y `schedule_slots`, manteniendo `Director` y
+`Coordinator` como superusuarios idénticos y un solo
+`EmployeeType::Teacher`. La implementación de ese filtro queda para una
+iteración posterior de código. El resto del ABAC (alcance sobre
+`Enrollment*`, `Student*`, u otros recursos) queda abierto.
+
+No debe inferirse autorización únicamente desde un texto enviado por el
+cliente. El módulo `directory` implementa permisos separados para
+personas, empleados, estudiantes y representantes (`PersonManage`,
 `EmployeeRead`, etc.) como primer paso del modelo RBAC.
 
 El acceso de estudiantes y representantes requiere una decisión de modelo. La
@@ -383,6 +393,9 @@ documento no fija una cobertura porcentual.
 - Routers compuestos por módulo con `main.rs` como composition root (ADR-0002).
 - CORS configurable para la integración web (implementado con allowlist).
 - RBAC mínimo basado en `employee_type` con `RequirePermission` (ADR-0003).
+- Modelo de alcance por docente sobre `Grade*` y `schedule_slots`,
+  con `Director` y `Coordinator` idénticos como superusuarios y un solo
+  `Role::Teacher` (ADR-0009).
 - Pruebas de integración con testcontainers y PostgreSQL real (ADR-0004).
 - Componentes Angular standalone organizados por funcionalidad.
 - PostgreSQL como autoridad final de integridad.
@@ -405,8 +418,11 @@ documento no fija una cobertura porcentual.
 
 ## Decisiones abiertas
 
-- Modelo combinado de roles y permisos completo (ABAC); el RBAC mínimo actual
-  cubre solo `academic_calendar` (ADR-0003).
+- Modelo RBAC: el RBAC mínimo de ADR-0003 cubre los 30 marcadores y
+  ADR-0009 fija la superficie mínima de alcance por docente sobre
+  `Grade*` + `schedule_slots`. La implementación de ese filtro, y la
+  decisión de ampliarlo a `Enrollment*` / `Student*` u otros recursos,
+  son decisiones abiertas de iteraciones futuras.
 - Servir Angular con Axum o con un servidor dedicado.
 - Política de rate limiting y timeouts.
 - Métricas y correlación de solicitudes.

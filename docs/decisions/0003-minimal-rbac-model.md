@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (ampliado por ADR-0009)
 
 ## Date
 
@@ -138,6 +138,18 @@ usuario; ampliarlo para leer `employee_type` no requiere cambios de esquema.
 
 ## References
 
+- [ADR-0009 — Modelo de alcance para docentes](./0009-teacher-scope-model.md)
+  (Accepted, 2026-08-10) — complementa este ADR concretando la superficie
+  del filtro `Grade*` + `schedule_slots` para el rol `Teacher` y
+  manteniendo el modelo de un solo rol `Teacher`. Resumen de
+  decisiones: **D1** Director ≡ Coordinator como superusuarios; **D2**
+  un solo `EmployeeType::Teacher`; **D3** distinción
+  docente-guía/especialista solo inferible por query; **D4** filtro
+  sobre `evaluations`, `student_evaluation_grades`,
+  `term_subject_results`, `schedule_slots`; **D5** visibilidad =
+  `course_subjects` con asignación activa; **D6** capacidades
+  declaradas, estrategia de implementación diferida; **D7** JWT
+  intacto + lookup de `employee_id` por request.
 - [`docs/security/hardening.md`](../security/hardening.md)
 - [`docs/architecture/TECHNICAL_DESIGN.md`](../architecture/TECHNICAL_DESIGN.md)
 - [`CONTEXT.md`](../../CONTEXT.md)
