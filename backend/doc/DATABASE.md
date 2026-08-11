@@ -120,7 +120,7 @@ Reglas del sistema educativo venezolano aplicadas — ver
 | `subjects` | Catálogo global de materias. | Código y nombre únicos entre activos; orden de reporte no negativo. |
 | `courses` | Curso o sección para un año y nivel. | Consistencia con año escolar; capacidad positiva; sección única por año/nivel. |
 | `course_subjects` | Materia impartida en un curso. | Une curso y materia; una asignación activa por par; horas y orden no negativos. |
-| `teacher_assignments` | Asignación docente a una materia de curso. | Consistencia empleado/materia; carga 0–100; un docente principal activo. |
+| `teacher_assignments` | Asignación docente a una materia de curso. | Consistencia empleado/materia; carga 0–100; un docente principal activo. Soporta nativamente los patrones docente-guía (asignaciones `primary` para todos los `course_subjects` de un curso) y especialista (asignaciones de un único `subject_id` en N cursos) sin esquema adicional; ver ADR-0009 para la regla de alcance. |
 | `enrollments` | Matrícula anual de estudiante en curso. | FK compuesta curso/año; retiro exige fecha; una matrícula vigente por estudiante/año. |
 | `classrooms` | Espacios físicos usados en horarios. | Código único; capacidad positiva cuando existe. |
 

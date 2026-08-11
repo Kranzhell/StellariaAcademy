@@ -48,7 +48,10 @@ abiertas. Complementa la política pública
 
 ### No implementado
 
-- ABAC completo y vínculo de cuentas de estudiantes y representantes.
+- ABAC parcial: ADR-0009 (Accepted, 2026-08-10) concreta la superficie de
+  alcance por docente sobre `Grade*` + `schedule_slots`, pero la
+  implementación del filtro queda pendiente. Vínculo de cuentas de
+  estudiantes y representantes sigue cerrado por ADR-0008.
 - TLS, headers de seguridad, timeouts y rate limiting.
 - Refresh tokens, revocación y logout en servidor.
 - Auditoría de seguridad, recuperación de contraseña y MFA.
@@ -131,7 +134,11 @@ contexto ya comprometido; requiere prevención de XSS y CSP.
 
 ## Autorización
 
-El modelo combinado RBAC/ABAC es un requisito bloqueante abierto.
+El modelo combinado RBAC/ABAC se resuelve por etapas. ADR-0003 fija el
+RBAC mínimo (30 marcadores Manage/Read) y [ADR-0009](../decisions/0009-teacher-scope-model.md)
+concreta la superficie mínima de ABAC para `Role::Teacher` (filtro sobre
+`Grade*` y `schedule_slots`); el resto del ABAC queda como decisión
+abierta para iteraciones futuras.
 
 - `AuthUser` autentica, pero no concede permisos.
 - Cada endpoint no público autoriza en el backend.
@@ -140,7 +147,8 @@ El modelo combinado RBAC/ABAC es un requisito bloqueante abierto.
 - Los permisos provienen de datos confiables del servidor.
 - Los cambios de rol o permiso se auditan.
 
-Debe resolverse el vínculo entre cuentas, estudiantes y representantes.
+Debe resolverse el vínculo entre cuentas, estudiantes y representantes
+(ADR-0008 lo difiere al primer release).
 
 ## CORS
 
@@ -211,7 +219,7 @@ revelar detalles internos. El objetivo es:
 
 | Riesgo | Severidad | Estado | Componente | Tratamiento |
 |---|---|---|---|---|
-| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC completo pendiente. |
+| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC parcial sobre `Grade*` + `schedule_slots` decidido por ADR-0009 (implementación pendiente). |
 | Bootstrap público sin secreto | Alta | Mitigado | Identidad | `BOOTSTRAP_TOKEN` opcional, 404 uniforme y comparación constant-time. |
 | Detalles internos en respuestas | Alta | Mitigado | Errores | `AppError` separa mensaje público de causa interna en logs. |
 | JWT hasta 720 h sin revocación | Alta | Mitigado | JWT | Máximo 24 h, claims `iss/aud/nbf/jti` implementados. |
@@ -250,7 +258,10 @@ revelar detalles internos. El objetivo es:
 
 ## Decisiones abiertas
 
-- Modelo RBAC/ABAC.
+- Implementación del filtro de alcance ABAC para `Teacher` sobre
+  `Grade*` y `schedule_slots` (ADR-0009 fija la superficie, la
+  estrategia concreta — extractor / middleware / repo — queda para la
+  iteración de código).
 - Vínculo de cuentas de estudiantes y representantes.
 - Almacenamiento de auditoría de seguridad.
 - Tecnología del reverse proxy.

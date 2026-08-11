@@ -773,6 +773,80 @@ frontend cerrada (después de `academic-calendar` en Iter 6). La próxima
 iteración de frontend será `enrollment` read-only MVP sobre
 `backend/src/modules/enrollments`.
 
+Las Iteraciones 8, 8b y 8c (refresh del Field Sheet macrostructure,
+pulado de dialogs y date picker, fix del bug de modal + wizard de
+2-3 pasos en los 4 create forms) se documentaron en `AGENTS.md:10`
+y en `.hallmark/log.json` pero no en este roadmap; son refrescos de UX
+sin cambios de modelo ni de permisos. Este roadmap continúa ahora con
+la Iteración 9.
+
+---
+
+### Iteración 9 — Decisión de alcance para docentes (documental, cerrada ✅)
+
+Razón de ser: la decisión abierta "Combinación de roles y permisos"
+arrastrada desde Fase 0 necesitaba cerrarse parcialmente antes de
+construir las próximas features de frontend (`enrollment`, `grading`).
+Un docente con permisos `*Read` veía todo el sistema; el modelo SAGAC
+(del que se extrajo referencia histórica) codificaba el alcance por
+docente en el JWT. Esta iteración **no implementa** el filtro — solo
+**documenta la decisión** en
+[ADR-0009](../decisions/0009-teacher-scope-model.md) para que la
+iteración de implementación posterior tenga una superficie firme.
+
+**Track Decisión**
+
+- `docs/decisions/0009-teacher-scope-model.md` publicado con siete
+  decisiones numeradas: D1 `Director` y `Coordinator` idénticos como
+  superusuarios; D2 un solo `EmployeeType::Teacher` (sin dividir en
+  `DocenteGuía`/`Especialista`); D3 la distinción docente-guía vs
+  especialista es solo inferible por query sobre `teacher_assignments`;
+  D4 la superficie mínima del filtro de alcance para `Teacher` es
+  `evaluations`, `student_evaluation_grades`, `term_subject_results`
+  y `schedule_slots` (no `classrooms`); D5 la visibilidad se reduce a
+  los `course_subjects` con asignación activa en el año escolar
+  activo; D6 las capacidades requeridas se declaran pero la estrategia
+  de implementación se difiere; D7 el JWT queda intacto y `employee_id`
+  se resuelve por request.
+
+**Track Sync**
+
+- `docs/decisions/0003-minimal-rbac-model.md` con nota "Ampliado por
+  ADR-0009" y referencia cruzada.
+- `CONTEXT.md` cierra "Combinación de roles y permisos" en Decisiones
+  abiertas.
+- `docs/architecture/TECHNICAL_DESIGN.md` referencia ADR-0009 en la
+  sección de autorización y actualiza Decisiones abiertas /
+  Decisiones confirmadas.
+- `docs/architecture/MAP.md` añade nota sobre el futuro `employee_id`
+  en `AuthUser`.
+- `backend/doc/DATABASE.md` documenta el soporte nativo de ambos
+  patrones en `teacher_assignments`.
+- `docs/security/hardening.md` ajusta el riesgo "Ausencia de
+  autorización" y la sección "Autorización".
+- `AGENTS.md` sincroniza el resumen del estado actual y añade la
+  descripción de Iteración 9.
+
+**Criterios de salida cumplidos**
+
+- ADR-0009 publicado.
+- Decisión "Combinación de roles y permisos" cerrada en
+  `CONTEXT.md` y `ROADMAP.md`.
+- `cargo test` y `pnpm test` siguen verdes (no se tocó código de
+  runtime).
+- `git log --oneline` muestra 1 commit atómico con prefijo `docs:`.
+
+**Fuera de alcance (para iteración posterior)**
+
+- Implementación efectiva del filtro de alcance para `Teacher` sobre
+  `Grade*` y `schedule_slots`. Incluye los tres helpers backend
+  declarados en D6 (resolver `user_id → employee_id`, listar
+  `course_subject_id` activos, filtrar repositorios) y los tests de
+  integración testcontainers correspondientes.
+- División del rol `Coordinator` si producto lo pide.
+- Cuentas de estudiantes/representantes (ADR-0008 lo difiere al primer
+  release).
+
 ---
 
 ### Fase 5 — Hardening de seguridad y operacional
@@ -860,6 +934,8 @@ módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
 | Decisión | Fase | Documento de soporte |
 |---|---|---|
 | Modelo de cuenta para estudiantes y representantes | Cerrada (2026-08-09) | [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md) |
+| Combinación de roles y permisos (alcance del modelo) | Cerrada parcialmente (2026-08-10) | [`docs/decisions/0009-teacher-scope-model.md`](../decisions/0009-teacher-scope-model.md) (alcance parcial sobre `Grade*` + `schedule_slots`) |
+| Implementación del filtro de alcance ABAC para `Teacher` | Iteración posterior sin fecha | ADR-0009 §D6 (capacidades declaradas; estrategia de implementación diferida) |
 | Destino de la auditoría de seguridad | Fase 5 | `docs/proposals/` + posible ADR |
 | Topología de producción del frontend | Fase 4 | `docs/proposals/` |
 | Rate limiting y timeouts | Fase 5 | `docs/proposals/` + endurecimiento |
