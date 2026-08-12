@@ -126,6 +126,7 @@ pub async fn list_evaluations_paginated<C: ConnectionTrait>(
     course_subject_id: Option<Uuid>,
     term_id: Option<Uuid>,
     status: Option<crate::entities::sea_orm_active_enums::EvaluationStatus>,
+    scope_course_subject_ids: Option<&[Uuid]>,
 ) -> Result<Vec<evaluations::Model>, AppError> {
     let mut condition = evaluations::Column::DeletedAt.is_null().into_condition();
 
@@ -145,6 +146,14 @@ pub async fn list_evaluations_paginated<C: ConnectionTrait>(
     }
     if let Some(s) = status {
         condition = condition.add(evaluations::Column::Status.eq(s));
+    }
+    if let Some(ids) = scope_course_subject_ids {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        condition = condition.add(
+            evaluations::Column::CourseSubjectId.is_in(ids.iter().copied()),
+        );
     }
 
     let rows = evaluations::Entity::find()
@@ -280,6 +289,7 @@ pub async fn list_grades_paginated<C: ConnectionTrait>(
     enrollment_id: Option<Uuid>,
     evaluation_id: Option<Uuid>,
     course_subject_id: Option<Uuid>,
+    scope_course_subject_ids: Option<&[Uuid]>,
 ) -> Result<Vec<student_evaluation_grades::Model>, AppError> {
     let mut condition = student_evaluation_grades::Column::VoidedAt
         .is_null()
@@ -301,6 +311,14 @@ pub async fn list_grades_paginated<C: ConnectionTrait>(
     }
     if let Some(cs) = course_subject_id {
         condition = condition.add(student_evaluation_grades::Column::CourseSubjectId.eq(cs));
+    }
+    if let Some(ids) = scope_course_subject_ids {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        condition = condition.add(
+            student_evaluation_grades::Column::CourseSubjectId.is_in(ids.iter().copied()),
+        );
     }
 
     let rows = student_evaluation_grades::Entity::find()
@@ -392,6 +410,7 @@ pub async fn list_term_results_paginated<C: ConnectionTrait>(
     enrollment_id: Option<Uuid>,
     course_subject_id: Option<Uuid>,
     term_id: Option<Uuid>,
+    scope_course_subject_ids: Option<&[Uuid]>,
 ) -> Result<Vec<term_subject_results::Model>, AppError> {
     let mut condition = term_subject_results::Column::ClosedAt
         .is_null()
@@ -413,6 +432,14 @@ pub async fn list_term_results_paginated<C: ConnectionTrait>(
     }
     if let Some(t) = term_id {
         condition = condition.add(term_subject_results::Column::TermId.eq(t));
+    }
+    if let Some(ids) = scope_course_subject_ids {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        condition = condition.add(
+            term_subject_results::Column::CourseSubjectId.is_in(ids.iter().copied()),
+        );
     }
 
     let rows = term_subject_results::Entity::find()
