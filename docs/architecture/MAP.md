@@ -120,7 +120,7 @@ Archivo:
 
 | Elemento | Responsabilidad |
 |---|---|
-| `AuthUser` | Transporta UUID, correo y rol extraídos de un JWT. Se ampliará con `employee_id` cuando se implemente el alcance por docente declarado en [ADR-0009](../decisions/0009-teacher-scope-model.md). |
+| `AuthUser` | Transporta UUID, correo y rol extraídos de un JWT. Se ampliará con `employee_id` cuando se implemente el alcance por docente declarado en [ADR-0009](../decisions/0009-teacher-scope-model.md) y revisado en [ADR-0010](../decisions/0010-teacher-scope-revision.md). El filtro D5-base y la extensión homeroom-view (D5-bis de ADR-0010) se implementan juntos en una iteración posterior. |
 | `AuthUser::from_request_parts` | Extrae el Bearer token, lo valida y construye `AuthUser`. |
 
 Archivo:

@@ -5,6 +5,15 @@
 - Decisor: Producto + dirección técnica
 - Contexto: Cierre parcial de las decisiones abiertas arrastradas desde Fase 0 sobre la combinación de roles y permisos, y el modelo RBAC/ABAC.
 
+> **Superseded parcialmente por [ADR-0010](./0010-teacher-scope-revision.md)
+> (2026-08-11): D3 se sustituye** (la distinción docente-guía vs
+> especialista deja de ser inferible por query y pasa a leerse de la
+> columna explícita `courses.homeroom_teacher_id`), **y D5 se
+> extiende** con un permiso-de-scope read-only (homeroom-view) sobre
+> `student_evaluation_grades` y `term_subject_results` para los
+> estudiantes del curso homeroom del guía. Las demás decisiones de
+> este ADR (D1, D2, D4, D6, D7) sobreviven intactas.
+
 ## Contexto
 
 El modelo RBAC mínimo definido en [ADR-0003](./0003-minimal-rbac-model.md)
