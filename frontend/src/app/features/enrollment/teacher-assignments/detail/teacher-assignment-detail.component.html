@@ -1,0 +1,61 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/enrollment/teacher-assignments" class="hover:underline">Matrícula / Asignaciones</a>
+    </p>
+    @if (assignment(); as a) {
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
+        {{ roleLabel() }}
+      </h1>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">assignment_ind</span>
+      <p class="font-medium text-(--color-text)">No se encontró la asignación solicitada.</p>
+      <p class="text-sm mt-1">Puede que haya sido eliminada.</p>
+      <a routerLink="/enrollment/teacher-assignments" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (assignment(); as a) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Status</dt>
+        <dd class="text-sm text-(--color-text)">{{ statusLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Carga</dt>
+        <dd class="text-sm text-(--color-text)">{{ workloadLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</dt>
+        <dd class="text-sm text-(--color-text)">{{ employeeCode() }} · {{ employeeTypeLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Vigente desde</dt>
+        <dd class="text-sm text-(--color-text)">{{ validFromLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Vigente hasta</dt>
+        <dd class="text-sm text-(--color-text)">{{ validUntilLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
+        <dd class="text-sm text-(--color-text)">{{ createdAtLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizada</dt>
+        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Course subject</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ a.course_subject_id }}</dd>
+      </div>
+    </dl>
+  }
+</section>
