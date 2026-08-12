@@ -340,8 +340,7 @@ pub async fn bootstrap_teacher(
             .await
             .expect("test assertion")
             .to_bytes();
-        let json: serde_json::Value =
-            serde_json::from_slice(&bytes).expect("test assertion");
+        let json: serde_json::Value = serde_json::from_slice(&bytes).expect("test assertion");
         (status, json)
     };
     let employee_id: uuid::Uuid = emp["id"]

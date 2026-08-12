@@ -227,9 +227,8 @@ pub async fn list_schedule_slots_paginated<C: ConnectionTrait>(
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        condition = condition.add(
-            schedule_slots::Column::CourseSubjectId.is_in(ids.iter().copied()),
-        );
+        condition =
+            condition.add(schedule_slots::Column::CourseSubjectId.is_in(ids.iter().copied()));
     }
 
     let rows = schedule_slots::Entity::find()

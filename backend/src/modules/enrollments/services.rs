@@ -314,7 +314,9 @@ pub async fn patch_course(
     if let Some(c) = req.max_capacity
         && c <= 0
     {
-        return Err(AppError::Validation("max_capacity must be greater than 0".into()));
+        return Err(AppError::Validation(
+            "max_capacity must be greater than 0".into(),
+        ));
     }
 
     // Validación anticipada: si llega un homeroom_teacher_id nuevo

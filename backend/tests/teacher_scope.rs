@@ -97,7 +97,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject) = request_json(
         app,
@@ -107,7 +111,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs) = request_json(
         app,
@@ -117,7 +125,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let course_subject_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_subject_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, student) = request_json(
         app,
@@ -130,7 +142,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, enr) = request_json(
         app,
@@ -144,7 +160,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, ev) = request_json(
         app,
@@ -160,7 +180,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let evaluation_id: Uuid = ev["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let evaluation_id: Uuid = ev["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, grade) = request_json(
         app,
@@ -175,7 +199,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let grade_id: Uuid = grade["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let grade_id: Uuid = grade["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, term_result) = request_json(
         app,
@@ -190,7 +218,11 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         })),
     )
     .await;
-    let term_result_id: Uuid = term_result["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let term_result_id: Uuid = term_result["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     CourseFixture {
         director_token,
@@ -246,14 +278,7 @@ async fn teacher_with_no_assignments_sees_empty_grades_list() {
     )
     .await;
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &teacher_token,
-        None,
-    )
-    .await;
+    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     assert_eq!(
         body["items"].as_array().expect("test assertion").len(),
         0,
@@ -333,7 +358,9 @@ async fn teacher_with_assignment_sees_only_own_course_subject_evaluations() {
         "teacher con asignación debe ver 1 evaluación"
     );
     assert_eq!(
-        items[0]["course_subject_id"].as_str().expect("test assertion"),
+        items[0]["course_subject_id"]
+            .as_str()
+            .expect("test assertion"),
         f.course_subject_id.to_string()
     );
 }
@@ -365,22 +392,13 @@ async fn teacher_with_assignment_sees_only_own_course_subject_grades() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &teacher_token,
-        None,
-    )
-    .await;
+    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 1, "teacher con asignación debe ver 1 nota");
     assert_eq!(
-        items.len(),
-        1,
-        "teacher con asignación debe ver 1 nota"
-    );
-    assert_eq!(
-        items[0]["course_subject_id"].as_str().expect("test assertion"),
+        items[0]["course_subject_id"]
+            .as_str()
+            .expect("test assertion"),
         f.course_subject_id.to_string()
     );
 }
@@ -455,14 +473,8 @@ async fn director_sees_all_grades() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_course_fixture(&app).await;
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &f.director_token,
-        None,
-    )
-    .await;
+    let (_, body) =
+        request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
     assert_eq!(
         body["items"].as_array().expect("test assertion").len(),
         1,
@@ -531,7 +543,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Dos materias en el curso.
     let (_, subject1) = request_json(
@@ -542,7 +558,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject1_id: Uuid = subject1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject2) = request_json(
         &app,
         Method::POST,
@@ -551,7 +571,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject2_id: Uuid = subject2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject2_id: Uuid = subject2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -561,7 +585,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         Some(json!({"subject_id": subject1_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs2) = request_json(
         &app,
         Method::POST,
@@ -570,7 +598,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         Some(json!({"subject_id": subject2_id})),
     )
     .await;
-    let cs2_id: Uuid = cs2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs2_id: Uuid = cs2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Estudiante + matrícula.
     let (_, student) = request_json(
@@ -584,7 +616,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -597,7 +633,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Evaluación + nota en cs1 (el docente SÍ tiene asignación aquí).
     let (_, ev1) = request_json(
@@ -614,7 +654,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         })),
     )
     .await;
-    let ev1_id: Uuid = ev1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ev1_id: Uuid = ev1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, _grade1) = request_json(
         &app,
         Method::POST,
@@ -644,7 +688,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         })),
     )
     .await;
-    let ev2_id: Uuid = ev2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ev2_id: Uuid = ev2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, _grade2) = request_json(
         &app,
         Method::POST,
@@ -676,14 +724,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     assert_eq!(ta_status, StatusCode::CREATED);
 
     // El docente ve ambas notas: cs1 por base, cs2 por homeroom-view.
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &teacher_token,
-        None,
-    )
-    .await;
+    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -692,7 +733,12 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     );
     let cs_set: std::collections::HashSet<String> = items
         .iter()
-        .map(|i| i["course_subject_id"].as_str().expect("test assertion").to_string())
+        .map(|i| {
+            i["course_subject_id"]
+                .as_str()
+                .expect("test assertion")
+                .to_string()
+        })
         .collect();
     assert!(cs_set.contains(&cs1_id.to_string()));
     assert!(cs_set.contains(&cs2_id.to_string()));
@@ -732,7 +778,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject) = request_json(
         &app,
@@ -742,7 +792,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs) = request_json(
         &app,
         Method::POST,
@@ -751,7 +805,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let course_subject_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_subject_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, student) = request_json(
         &app,
@@ -764,7 +822,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -777,7 +839,11 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // term_result en cs (NO hay teacher_assignments, solo homeroom-view).
     let (_, _) = request_json(
@@ -845,7 +911,11 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject) = request_json(
         &app,
@@ -855,7 +925,11 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs) = request_json(
         &app,
         Method::POST,
@@ -864,7 +938,11 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let course_subject_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_subject_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Evaluación en cs (no hay teacher_assignments; solo homeroom-view).
     let (_, _) = request_json(
@@ -1110,7 +1188,11 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject) = request_json(
         &app,
         Method::POST,
@@ -1119,7 +1201,11 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (cls_status, classroom) = request_json(
         &app,
         Method::POST,
@@ -1133,7 +1219,11 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         StatusCode::CREATED,
         "create classroom failed: {classroom}"
     );
-    let classroom_id: Uuid = classroom["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let classroom_id: Uuid = classroom["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -1143,7 +1233,11 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Crear teacher_assignment sobre cs1 con nuestro docente.
     let (_, ta1) = request_json(
@@ -1159,7 +1253,11 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         })),
     )
     .await;
-    let ta1_id: Uuid = ta1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ta1_id: Uuid = ta1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // schedule_slot en cs1.
     let (_, _) = request_json(
@@ -1247,7 +1345,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject) = request_json(
         &app,
         Method::POST,
@@ -1256,7 +1358,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (cls_status, classroom) = request_json(
         &app,
         Method::POST,
@@ -1270,7 +1376,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         StatusCode::CREATED,
         "create classroom failed: {classroom}"
     );
-    let classroom_id: Uuid = classroom["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let classroom_id: Uuid = classroom["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs) = request_json(
         &app,
@@ -1280,7 +1390,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let cs_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // teacher_assignment con OTRO docente (no el guide).
     let (_, other_teacher) = request_json(
@@ -1295,7 +1409,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         })),
     )
     .await;
-    let other_employee_id: Uuid = other_teacher["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let other_employee_id: Uuid = other_teacher["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, ta) = request_json(
         &app,
         Method::POST,
@@ -1309,7 +1427,11 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         })),
     )
     .await;
-    let ta_id: Uuid = ta["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ta_id: Uuid = ta["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // schedule_slot en cs (el docente guía NO tiene assignment aquí).
     let (_, _) = request_json(
@@ -1383,7 +1505,11 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject) = request_json(
         &app,
         Method::POST,
@@ -1392,7 +1518,11 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs) = request_json(
         &app,
         Method::POST,
@@ -1401,7 +1531,11 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let cs_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, student) = request_json(
         &app,
@@ -1414,7 +1548,11 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -1427,7 +1565,11 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, _) = request_json(
         &app,
@@ -1529,7 +1671,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         })),
     )
     .await;
-    let course_a_id: Uuid = course_a["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_a_id: Uuid = course_a["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Curso B con teacher_b como homeroom.
     let (_, course_b) = request_json(
@@ -1545,7 +1691,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         })),
     )
     .await;
-    let course_b_id: Uuid = course_b["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_b_id: Uuid = course_b["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Materia en curso A.
     let (_, subject) = request_json(
@@ -1556,7 +1706,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         Some(json!({"name": format!("M {}", Uuid::new_v4())})),
     )
     .await;
-    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs_a) = request_json(
         &app,
         Method::POST,
@@ -1565,7 +1719,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         Some(json!({"subject_id": subject_id})),
     )
     .await;
-    let cs_a_id: Uuid = cs_a["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs_a_id: Uuid = cs_a["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Estudiante matriculado en A.
     let (_, student) = request_json(
@@ -1579,7 +1737,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -1592,7 +1754,11 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, _) = request_json(
         &app,
@@ -1699,7 +1865,11 @@ async fn patch_course_should_set_homeroom_teacher_id() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     assert!(course["homeroom_teacher_id"].is_null());
 
@@ -1713,7 +1883,9 @@ async fn patch_course_should_set_homeroom_teacher_id() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        body["homeroom_teacher_id"].as_str().expect("test assertion"),
+        body["homeroom_teacher_id"]
+            .as_str()
+            .expect("test assertion"),
         teacher_id.to_string()
     );
 }
@@ -1752,9 +1924,15 @@ async fn patch_course_should_clear_homeroom_teacher_id_with_null() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     assert_eq!(
-        course["homeroom_teacher_id"].as_str().expect("test assertion"),
+        course["homeroom_teacher_id"]
+            .as_str()
+            .expect("test assertion"),
         teacher_id.to_string()
     );
 
@@ -1816,7 +1994,11 @@ async fn patch_course_should_400_when_max_capacity_invalid() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -1854,7 +2036,11 @@ async fn patch_course_should_400_when_homeroom_teacher_id_not_an_employee() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (status, _) = request_json(
         &app,
@@ -1917,7 +2103,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject1) = request_json(
         &app,
@@ -1927,7 +2117,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject1_id: Uuid = subject1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -1937,7 +2131,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         Some(json!({"subject_id": subject1_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // El docente imparte cs1 (entra en base scope).
     let (ta_status, _) = request_json(
@@ -1966,7 +2164,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -1979,7 +2181,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, ev) = request_json(
         &app,
@@ -1995,7 +2201,11 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let evaluation_id: Uuid = ev["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let evaluation_id: Uuid = ev["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     request_json(
         &app,
@@ -2011,18 +2221,17 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
     )
     .await;
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &teacher_token,
-        None,
-    )
-    .await;
+    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
-    assert_eq!(items.len(), 1, "docente con asignación en base scope debe ver 1 nota");
+    assert_eq!(
+        items.len(),
+        1,
+        "docente con asignación en base scope debe ver 1 nota"
+    );
     assert!(
-        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        !items[0]["via_homeroom_view"]
+            .as_bool()
+            .expect("test assertion"),
         "la nota de un course_subject que el docente imparte NO es homeroom-view"
     );
 }
@@ -2061,7 +2270,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // cs1 la imparte el docente; cs2 NO — solo visible por homeroom-view.
     let (_, subject1) = request_json(
@@ -2072,7 +2285,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject1_id: Uuid = subject1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject2) = request_json(
         &app,
         Method::POST,
@@ -2081,7 +2298,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject2_id: Uuid = subject2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject2_id: Uuid = subject2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -2091,7 +2312,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"subject_id": subject1_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs2) = request_json(
         &app,
         Method::POST,
@@ -2100,7 +2325,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"subject_id": subject2_id})),
     )
     .await;
-    let cs2_id: Uuid = cs2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs2_id: Uuid = cs2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (ta_status, _) = request_json(
         &app,
@@ -2128,7 +2357,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -2141,7 +2374,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Nota en cs1 (base scope) y nota en cs2 (homeroom-view).
     let (_, ev1) = request_json(
@@ -2158,7 +2395,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let ev1_id: Uuid = ev1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ev1_id: Uuid = ev1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, ev2) = request_json(
         &app,
         Method::POST,
@@ -2173,7 +2414,11 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let ev2_id: Uuid = ev2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let ev2_id: Uuid = ev2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     request_json(
         &app,
@@ -2202,22 +2447,22 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
     )
     .await;
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &teacher_token,
-        None,
-    )
-    .await;
+    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
-    assert_eq!(items.len(), 2, "docente guía debe ver 2 notas (base + homeroom-view)");
+    assert_eq!(
+        items.len(),
+        2,
+        "docente guía debe ver 2 notas (base + homeroom-view)"
+    );
 
     // Indexamos por course_subject_id porque el orden por graded_at DESC
     // no garantiza una posición estable al insertar en milisegundos próximos.
     let mut by_cs: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
     for item in items {
-        let cs_id = item["course_subject_id"].as_str().expect("test assertion").to_string();
+        let cs_id = item["course_subject_id"]
+            .as_str()
+            .expect("test assertion")
+            .to_string();
         let via = item["via_homeroom_view"].as_bool().expect("test assertion");
         by_cs.insert(cs_id, via);
     }
@@ -2240,18 +2485,14 @@ async fn director_seeing_a_grade_has_via_homeroom_view_false() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_course_fixture(&app).await;
 
-    let (_, body) = request_json(
-        &app,
-        Method::GET,
-        "/api/v1/grades",
-        &f.director_token,
-        None,
-    )
-    .await;
+    let (_, body) =
+        request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert!(
-        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        !items[0]["via_homeroom_view"]
+            .as_bool()
+            .expect("test assertion"),
         "director (no es Teacher) → via_homeroom_view siempre false"
     );
 }
@@ -2290,7 +2531,11 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject1) = request_json(
         &app,
@@ -2300,7 +2545,11 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject1_id: Uuid = subject1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -2310,7 +2559,11 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         Some(json!({"subject_id": subject1_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (ta_status, _) = request_json(
         &app,
@@ -2338,7 +2591,11 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -2351,7 +2608,11 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     request_json(
         &app,
@@ -2376,9 +2637,15 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
     )
     .await;
     let items = body["items"].as_array().expect("test assertion");
-    assert_eq!(items.len(), 1, "docente con asignación en base scope debe ver 1 resultado");
+    assert_eq!(
+        items.len(),
+        1,
+        "docente con asignación en base scope debe ver 1 resultado"
+    );
     assert!(
-        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        !items[0]["via_homeroom_view"]
+            .as_bool()
+            .expect("test assertion"),
         "el resultado de un course_subject que el docente imparte NO es homeroom-view"
     );
 }
@@ -2417,7 +2684,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, subject1) = request_json(
         &app,
@@ -2427,7 +2698,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject1_id: Uuid = subject1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, subject2) = request_json(
         &app,
         Method::POST,
@@ -2436,7 +2711,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
     )
     .await;
-    let subject2_id: Uuid = subject2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let subject2_id: Uuid = subject2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (_, cs1) = request_json(
         &app,
@@ -2446,7 +2725,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"subject_id": subject1_id})),
     )
     .await;
-    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs1_id: Uuid = cs1["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, cs2) = request_json(
         &app,
         Method::POST,
@@ -2455,7 +2738,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         Some(json!({"subject_id": subject2_id})),
     )
     .await;
-    let cs2_id: Uuid = cs2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let cs2_id: Uuid = cs2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     let (ta_status, _) = request_json(
         &app,
@@ -2483,7 +2770,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
     let (_, enr) = request_json(
         &app,
         Method::POST,
@@ -2496,7 +2787,11 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
 
     // Resultado de lapso en cs1 (base) y en cs2 (homeroom-view).
     request_json(
@@ -2535,11 +2830,18 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
     )
     .await;
     let items = body["items"].as_array().expect("test assertion");
-    assert_eq!(items.len(), 2, "docente guía debe ver 2 resultados (base + homeroom-view)");
+    assert_eq!(
+        items.len(),
+        2,
+        "docente guía debe ver 2 resultados (base + homeroom-view)"
+    );
 
     let mut by_cs: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
     for item in items {
-        let cs_id = item["course_subject_id"].as_str().expect("test assertion").to_string();
+        let cs_id = item["course_subject_id"]
+            .as_str()
+            .expect("test assertion")
+            .to_string();
         let via = item["via_homeroom_view"].as_bool().expect("test assertion");
         by_cs.insert(cs_id, via);
     }
