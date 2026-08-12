@@ -36,6 +36,11 @@ pub struct LoginResponse {
     pub token: String,
     pub expires_at: chrono::DateTime<chrono::Utc>,
     pub user_id: Uuid,
+    /// `employee_id` asociado al usuario. `None` cuando el usuario no está
+    /// vinculado a un empleado (casos administrativos sin perfil laboral).
+    /// El frontend lo usa para filtrar alcances homeroom en `enrollment`
+    /// cuando el rol es `Teacher`.
+    pub employee_id: Option<Uuid>,
     pub email: String,
     pub role: String,
 }

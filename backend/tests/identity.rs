@@ -125,6 +125,7 @@ async fn login_should_return_token_and_role_when_credentials_valid() {
     assert!(json["token"].is_string());
     assert!(json["expires_at"].is_string());
     assert_eq!(json["role"], "director");
+    assert!(json["employee_id"].is_string());
 }
 
 // AC-4: credenciales incorrectas responde 401 invalid_credentials sin distinguir
