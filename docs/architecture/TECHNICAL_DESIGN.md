@@ -224,24 +224,20 @@ expiración predeterminada de 8 horas y máxima de 24, además de claims
 etapa.
 
 La autorización objetivo combinará roles y permisos. **El modelo de
-alcance por docente está parcialmente resuelto:**
+alcance por docente está implementado** (Iteración 10 del roadmap):
 [ADR-0009](../decisions/0009-teacher-scope-model.md) (Accepted,
-2026-08-10) concreta el filtro de alcance para `Role::Teacher` sobre
-`Grade*` (`evaluations`, `student_evaluation_grades`,
-`term_subject_results`) y `schedule_slots`, manteniendo `Director` y
-`Coordinator` como superusuarios idénticos y un solo
-`EmployeeType::Teacher`. [ADR-0010](../decisions/0010-teacher-scope-revision.md)
-(Accepted, 2026-08-11) sustituye D3 del ADR-0009: la distinción
-docente-guía vs especialista se materializa de forma explícita en la
-columna `courses.homeroom_teacher_id` (descarta la inferencia por
-query sobre `teacher_assignments`), y extiende D5 con un
-permiso-de-scope read-only (homeroom-view) que permite al guía ver
-`student_evaluation_grades` y `term_subject_results` de sus
-homeroom-students en materias que no imparte, sin introducir un nuevo
-`PermissionMarker` en `authz.rs`. La implementación efectiva del
-filtro (D4 + D5 + D5-bis) queda para una iteración posterior de
-código. El resto del ABAC (alcance sobre `Enrollment*`, `Student*`,
-u otros recursos) queda abierto.
+2026-08-10) y [ADR-0010](../decisions/0010-teacher-scope-revision.md)
+(Accepted, 2026-08-11) fijan la superficie y la semántica;
+`core/scope.rs` implementa la extracción `TeacherScope` que para
+`Role::Teacher` resuelve `employee_id` y computa el alcance sobre
+`Grade*` y `schedule_slots`. `Director` y `Coordinator` conservan
+visión global por su rol; `Administrative` no se filtra. La matriz
+RBAC se mantiene en 30 marcadores (sin nuevos `PermissionMarker`);
+el filtro homeroom-view es un filtro de scope read-only sobre
+`student_evaluation_grades` y `term_subject_results` para los
+estudiantes con `enrollments` activa en el curso homeroom del guía.
+El resto del ABAC (alcance sobre `Enrollment*`, `Student*`, u otros
+recursos) queda abierto.
 
 No debe inferirse autorización únicamente desde un texto enviado por el
 cliente. El módulo `directory` implementa permisos separados para
@@ -434,9 +430,9 @@ documento no fija una cobertura porcentual.
   `Grade*` + `schedule_slots`, con la extensión read-only
   homeroom-view sobre `student_evaluation_grades` y
   `term_subject_results` para los homeroom-students del guía. La
-  implementación efectiva del filtro (D4 + D5 + D5-bis), y la decisión
-  de ampliarlo a `Enrollment*` / `Student*` u otros recursos, son
-  decisiones abiertas de iteraciones futuras.
+  implementación efectiva del filtro (D4 + D5 + D5-bis) está
+  cerrada en Iteración 10; queda abierta la decisión de ampliarlo a
+  `Enrollment*` / `Student*` u otros recursos.
 - Servir Angular con Axum o con un servidor dedicado.
 - Política de rate limiting y timeouts.
 - Métricas y correlación de solicitudes.

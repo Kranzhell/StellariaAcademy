@@ -849,6 +849,102 @@ iteración de implementación posterior tenga una superficie firme.
 
 ---
 
+### Iteración 10 — Implementación del filtro D4 + D5 + D5-bis (con código, cerrada ✅)
+
+Razón de ser: ADR-0009 + ADR-0010 dejaron el "qué" del filtro de alcance
+para docentes, pero la implementación efectiva se difería.
+Esta iteración implementa el "cómo" sobre `Grade*` y `schedule_slots`,
+mantiene la matriz RBAC en 30 marcadores (sin nuevos `PermissionMarker`),
+y añade el endpoint `PATCH /courses/{id}` para que la visibilidad
+homeroom-view pueda actualizarse operativamente sin recrear cursos.
+
+**Track Backend**
+
+- `core/scope.rs` (nuevo): `TeacherScope` con `employee_id`,
+  `base_course_subject_ids`, `homeroom_only_course_subject_ids`. Para
+  roles distintos de `Teacher` devuelve `empty()` (sin filtro); para
+  `Teacher` resuelve `employee_id` vía
+  `find_employee_by_user_id` y delega el cómputo a
+  `compute_teacher_scope`. Estrategias: extractor de Axum (no
+  middleware, no extension).
+- `modules/scope/repositories.rs` (nuevo): `compute_teacher_scope`
+  calcula D5 base (teacher_assignments activas + año activo) y D5-bis
+  (courses.homeroom_teacher_id = T + año activo). Defensivo: si no
+  hay año activo, devuelve `TeacherScope` con conjuntos vacíos.
+- `modules/identity/repositories.rs`: `find_employee_by_user_id`.
+- `modules/grading/repositories.rs`,
+  `modules/grading/services.rs`, `modules/grading/controllers.rs`:
+  `list_evaluations`, `list_grades`, `list_term_results` y los tres
+  GET aceptan `scope_course_subject_ids: Option<&[Uuid]>`. `evaluations`
+  usa solo base (per D4); `grades` y `term_results` usan base ∪
+  homeroom-view. `grades`/`term_results` aplican además
+  `filter_homeroom_view_grades/term_results` que cierran ADR-0010
+  D5-bis.2 (el guía saliente pierde visibilidad al cambiar el
+  estudiante de curso).
+- `modules/scheduling/repositories.rs`/`services.rs`/`controllers.rs`:
+  `list_schedule_slots` y `get_schedule_slot` aceptan el scope.
+  `schedule_slots` queda fuera de homeroom-view per ADR-0010 D5-bis.
+- `modules/enrollments/`: `PatchCourseRequest` + endpoint
+  `PATCH /api/v1/courses/{id}` para actualizar `homeroom_teacher_id`
+  (con null explícito para desvincular) más `section` y
+  `max_capacity`. Validación anticipada de empleado activo y
+  capacidad > 0.
+
+**Track Tests**
+
+- Nuevo `tests/teacher_scope.rs` con 27 specs: 17 de grading (casos
+  a, b, c, e, h), 3 de scheduling (a, b, exclusión homeroom-view), 4
+  del nuevo PATCH, 2 de los casos (f) y (g).
+- Migración de 4 specs existentes (`tests/evaluations.rs`,
+  `grades.rs`, `term_subject_results.rs`, `schedule_slots.rs`) de
+  `mint_token` a `bootstrap_teacher`: la nueva extracción
+  `TeacherScope` requiere un usuario real en la DB.
+
+**Track Sync**
+
+- `AGENTS.md` añade bloque "Iteración 10" en el resumen del estado.
+- `docs/architecture/MAP.md` actualiza la nota sobre `AuthUser`.
+- `docs/architecture/TECHNICAL_DESIGN.md` reescribe la nota en
+  "Autenticación y autorización" y ajusta Decisiones abiertas.
+- `docs/security/hardening.md` actualiza ABAC parcial y la sección
+  "Autorización".
+- `CONTEXT.md` actualiza la entrada de "Decisiones abiertas" sobre
+  alcance ABAC.
+- `docs/architecture/ROADMAP.md` (este archivo) registra la
+  iteración.
+
+**Criterios de salida cumplidos**
+
+- 27 specs de integración del filtro verdes.
+- `cargo test` y `pnpm test` (este último no aplica en backend)
+  siguen verdes.
+- `cargo clippy --all-targets -- -D warnings` limpio.
+- `git log --oneline` muestra 5 commits atómicos con prefijos
+  `feat(backend):`, `feat(grading):`, `feat(scheduling):`,
+  `feat(enrollments):`, `docs:`.
+- La matriz RBAC se mantiene en 30 marcadores; `authz.rs` sin
+  cambios.
+
+**Fuera de alcance (para iteración posterior)**
+
+- Caché en memoria para `find_employee_by_user_id` (ADR-0009 D7):
+  medir latencia tras un período en producción antes de añadir.
+- Validación cruzada "docente con `homeroom_teacher_id` debe tener al
+  menos una `teacher_assignments` activa en un `course_subject` del
+  curso" (ADR-0010 R2): CHECK constraint o validación de servicio.
+- Snapshot histórico del guía en `term_subject_results` (ADR-0010
+  R3): si producto decide preservar la visibilidad sobre notas ya
+  cerradas tras un cambio de guía.
+- Ampliación futura de D5-bis a `evaluations` y/o `schedule_slots`
+  (ADR-0010 D5-bis).
+- Migración del rol `Coordinator` si producto lo pide.
+- Diseño y construcción de los features `enrollment`, `grading` y
+  `scheduling` en el frontend (siguen en `coming-soon`); el primer
+  candidato natural es el frontend de `grading` ahora que el filtro
+  de alcance está implementado.
+
+---
+
 ### Iteración 9b — Re-decisión D3 (fuente de verdad) y extensión D5 (homeroom-view) (documental, cerrada ✅)
 
 Razón de ser: la regla de inferencia D3 de ADR-0009
@@ -1018,8 +1114,8 @@ módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
 | Decisión | Fase | Documento de soporte |
 |---|---|---|
 | Modelo de cuenta para estudiantes y representantes | Cerrada (2026-08-09) | [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md) |
-| Combinación de roles y permisos (alcance del modelo) | Cerrada parcialmente (2026-08-10) y revisada (2026-08-11) | [`docs/decisions/0009-teacher-scope-model.md`](../decisions/0009-teacher-scope-model.md) + [`docs/decisions/0010-teacher-scope-revision.md`](../decisions/0010-teacher-scope-revision.md) (D3-bis fuente de verdad + D5-bis homeroom-view read-only) |
-| Implementación del filtro de alcance ABAC para `Teacher` (D4 + D5 base + D5-bis) | Iteración posterior sin fecha | ADR-0009 §D6 + ADR-0010 §"Pendiente a futuro" (capacidades declaradas; estrategia de implementación diferida) |
+| Combinación de roles y permisos (alcance del modelo) | Cerrada parcialmente (2026-08-10) y revisada (2026-08-11); implementación cerrada en Iteración 10 (2026-08-11) | [`docs/decisions/0009-teacher-scope-model.md`](../decisions/0009-teacher-scope-model.md) + [`docs/decisions/0010-teacher-scope-revision.md`](../decisions/0010-teacher-scope-revision.md) (D3-bis fuente de verdad + D5-bis homeroom-view read-only) + Iteración 10 del roadmap |
+| Caché en memoria para `find_employee_by_user_id` (ADR-0009 D7) | Iteración posterior sin fecha | Medir latencia tras un período en producción antes de añadir |
 | Destino de la auditoría de seguridad | Fase 5 | `docs/proposals/` + posible ADR |
 | Topología de producción del frontend | Fase 4 | `docs/proposals/` |
 | Rate limiting y timeouts | Fase 5 | `docs/proposals/` + endurecimiento |
