@@ -1,0 +1,61 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/scheduling/schedule-slots" class="hover:underline">Horarios / Bloques horarios</a>
+    </p>
+    @if (slot(); as s) {
+      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
+        {{ dayLabel() }} · {{ startsAtLabel() }}–{{ endsAtLabel() }}
+      </h1>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">schedule</span>
+      <p class="font-medium text-(--color-text)">No se encontró el bloque horario solicitado.</p>
+      <p class="text-sm mt-1">Puede que haya sido eliminado o que no tengas acceso a su materia.</p>
+      <a routerLink="/scheduling/schedule-slots" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (slot(); as s) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Día</dt>
+        <dd class="text-sm text-(--color-text)">{{ dayLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Franja horaria</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ startsAtLabel() }} – {{ endsAtLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
+        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
+        <dd class="text-sm text-(--color-text)">{{ termLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
+        <dd class="text-sm text-(--color-text)">Sección {{ sectionLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Aula</dt>
+        <dd class="text-sm text-(--color-text)">{{ classroomLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creado</dt>
+        <dd class="text-sm text-(--color-text)">{{ createdAtLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizado</dt>
+        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+      </div>
+    </dl>
+  }
+</section>
