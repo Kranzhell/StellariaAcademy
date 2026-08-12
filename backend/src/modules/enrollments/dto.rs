@@ -92,6 +92,25 @@ pub struct ListCoursesQuery {
     pub academic_level_id: Option<Uuid>,
 }
 
+/// PATCH parcial de un curso. Todos los campos son opcionales; el
+/// ausente se conserva. `None` explícito en `homeroom_teacher_id` (o
+/// `Some(null)` en JSON) desvincula al docente-guía.
+#[derive(Debug, Deserialize)]
+pub struct PatchCourseRequest {
+    pub section: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_uuid")]
+    pub homeroom_teacher_id: Option<Option<Uuid>>,
+    pub max_capacity: Option<i32>,
+}
+
+fn deserialize_optional_uuid<'de, D>(deserializer: D) -> Result<Option<Option<Uuid>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    Ok(Some(Option::<Uuid>::deserialize(deserializer)?))
+}
+
 // ── Course subjects (sub-recurso de courses) ──────────────────────────
 
 #[derive(Debug, Deserialize)]

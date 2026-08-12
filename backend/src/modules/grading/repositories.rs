@@ -332,6 +332,47 @@ pub async fn list_grades_paginated<C: ConnectionTrait>(
     Ok(rows)
 }
 
+/// Devuelve los IDs de `enrollments` cuya fila está vigente (`status` en
+/// `('active', 'promoted')`, `deleted_at IS NULL`) y pertenece a un
+/// curso del año escolar activo cuyo `homeroom_teacher_id` es el
+/// empleado dado. Usado por el filtro de homeroom-view en `Grade*`:
+/// una nota o consolidado cuya `course_subject_id` solo entra por
+/// homeroom-view debe pasar también por esta verificación, porque la
+/// visibilidad del guía se desvanece si el estudiante cambia de
+/// curso (ADR-0010 D5-bis.2).
+pub async fn list_active_enrollments_in_teacher_courses<C: ConnectionTrait>(
+    db: &C,
+    enrollment_ids: Vec<Uuid>,
+    teacher_employee_id: Uuid,
+) -> Result<Vec<Uuid>, AppError> {
+    use crate::entities::sea_orm_active_enums::EnrollmentStatus;
+    use crate::entities::{courses, enrollments};
+
+    if enrollment_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let ids = enrollments::Entity::find()
+        .select_only()
+        .column(enrollments::Column::Id)
+        .filter(enrollments::Column::Id.is_in(enrollment_ids))
+        .filter(
+            enrollments::Column::Status.is_in([
+                EnrollmentStatus::Active,
+                EnrollmentStatus::Promoted,
+            ]),
+        )
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .inner_join(courses::Entity)
+        .filter(courses::Column::HomeroomTeacherId.eq(teacher_employee_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .into_tuple::<Uuid>()
+        .all(db)
+        .await?;
+
+    Ok(ids)
+}
+
 pub async fn list_evaluations_by_ids<C: ConnectionTrait>(
     db: &C,
     ids: Vec<Uuid>,
