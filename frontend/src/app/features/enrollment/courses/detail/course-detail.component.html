@@ -1,0 +1,84 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/enrollment/courses" class="hover:underline">Matrícula / Cursos</a>
+    </p>
+    @if (course(); as c) {
+      <div class="flex items-end justify-between gap-3">
+        <div class="flex flex-col gap-1 min-w-0">
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
+            {{ levelLabel() }} — Sección {{ c.section }}
+          </h1>
+          <p class="text-sm text-(--color-text-muted)">{{ schoolYearLabel() }}</p>
+        </div>
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">school</span>
+      <p class="font-medium text-(--color-text)">No se encontró el curso solicitado.</p>
+      <p class="text-sm mt-1">Puede que haya sido eliminado.</p>
+      <a routerLink="/enrollment/courses" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (course(); as c) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
+        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Nivel académico</dt>
+        <dd class="text-sm text-(--color-text)">{{ levelLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Sección</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ c.section }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad máxima</dt>
+        <dd class="text-sm text-(--color-text)">{{ c.max_capacity }}</dd>
+      </div>
+      <div class="flex flex-col gap-1 sm:col-span-2">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente-guía</dt>
+        <dd class="text-sm text-(--color-text)">
+          @if (c.homeroom_teacher_id) {
+            Asignado
+            <span class="font-mono text-xs text-(--color-text-muted)">({{ c.homeroom_teacher_id }})</span>
+          } @else {
+            <span class="text-(--color-text-muted)">Sin asignar</span>
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizado</dt>
+        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+      </div>
+    </dl>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
+      @if (csLoading()) {
+        <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+      } @else if (courseSubjects().length === 0) {
+        <p class="text-sm text-(--color-text-muted)">Este curso aún no tiene materias asignadas.</p>
+      } @else {
+        <ul class="grid gap-2 sm:grid-cols-2">
+          @for (cs of courseSubjects(); track cs.id) {
+            <li class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+              <span class="font-mono text-xs text-(--color-text-muted) shrink-0">{{ cs.code ?? '—' }}</span>
+              <span class="font-medium text-(--color-text) truncate flex-1">{{ cs.name ?? '—' }}</span>
+              <span class="text-xs text-(--color-text-muted) shrink-0">{{ cs.weekly_hours }}h/sem</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</section>
