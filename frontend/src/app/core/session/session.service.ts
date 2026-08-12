@@ -18,6 +18,7 @@ import { LoginResponse } from '@features/identity/identity.types';
 
 export interface SessionUser {
   readonly id: string;
+  readonly employee_id: string | null;
   readonly email: string;
   readonly role: Role;
 }
@@ -38,6 +39,7 @@ export class SessionService {
     this._token.set(response.token);
     this._user.set({
       id: response.user_id,
+      employee_id: response.employee_id,
       email: response.email,
       role: response.role,
     });

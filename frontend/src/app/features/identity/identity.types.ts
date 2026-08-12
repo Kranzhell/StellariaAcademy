@@ -36,6 +36,10 @@ export interface LoginResponse {
   token: string;
   expires_at: string;
   user_id: string;
+  /// `employee_id` asociado al usuario. `null` cuando el usuario no está
+  /// vinculado a un empleado. El frontend lo usa para filtrar alcances
+  /// homeroom en `enrollment` cuando el rol es `Teacher`.
+  employee_id: string | null;
   email: string;
   role: Role;
 }

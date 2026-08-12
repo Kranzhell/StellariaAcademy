@@ -1,15 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { ComingSoonComponent } from '@shared/coming-soon/coming-soon.component';
+import { Role } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 
 @Component({
   selector: 'stl-enrollment-home',
-  imports: [ComingSoonComponent],
-  template: `
-    <stl-coming-soon
-      featureName="Matrícula"
-      featureDescription="Asignaturas, cursos, asignaciones docentes y matrículas de estudiantes. Próximamente podrás abrir periodos de inscripción y dar seguimiento al estado de cada matrícula."
-      icon="how_to_reg" />
-  `,
+  imports: [RouterLink],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss',
 })
-export class HomeComponent {}
+export class HomeComponent {
+  private readonly session = inject(SessionService);
+
+  protected readonly showScopeBanner = computed(() => this.session.role() === Role.Teacher);
+}
