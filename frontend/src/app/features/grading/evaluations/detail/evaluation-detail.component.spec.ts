@@ -1,0 +1,95 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { EvaluationResponse } from '@features/grading/grading.types';
+import { environment } from '@env/environment';
+
+import { EvaluationDetailComponent } from './evaluation-detail.component';
+
+const evaluation: EvaluationResponse = {
+  id: '00000000-0000-0000-0000-000000000001',
+  course_subject_id: '00000000-0000-0000-0000-000000000010',
+  term_id: '00000000-0000-0000-0000-000000000020',
+  teacher_assignment_id: null,
+  evaluation_number: 1,
+  title: 'Examen 1',
+  description: 'Descripción de prueba',
+  status: 'published',
+  weight_percentage: '30.00',
+  due_on: '2026-09-01',
+  published_at: '2026-08-12T00:00:00Z',
+  closed_at: null,
+  created_at: '2026-08-10T00:00:00Z',
+  updated_at: '2026-08-12T00:00:00Z',
+  course_subject: null,
+  term: { id: '00000000-0000-0000-0000-000000000020', term_number: 1, name: 'Primer lapso' },
+};
+
+describe('EvaluationDetailComponent', () => {
+  let fixture: ComponentFixture<EvaluationDetailComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
+
+  async function createComponent(id: string): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [EvaluationDetailComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(EvaluationDetailComponent);
+    fixture.componentRef.setInput('id', id);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('loads the evaluation by id on init', async () => {
+    await createComponent(evaluation.id);
+    const req = http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`);
+    expect(req.request.method).toBe('GET');
+    req.flush(evaluation);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('h1')).nativeElement.textContent).toContain('Examen 1');
+  });
+
+  it('shows a not-found state when the evaluation does not exist', async () => {
+    await createComponent('00000000-0000-0000-0000-000000000999');
+    http.expectOne(`${environment.apiBaseUrl}/evaluations/00000000-0000-0000-0000-000000000999`).flush(
+      { error: 'not_found', message: 'evaluation not found' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    fixture.detectChanges();
+
+    const notFound = fixture.debugElement.query(By.css('[data-testid="not-found"]'));
+    expect(notFound).not.toBeNull();
+    expect(notFound.nativeElement.textContent).toContain('No se encontró la evaluación');
+  });
+
+  it('does NOT show a homeroom badge (evaluations are never homeroom-view)', async () => {
+    await createComponent(evaluation.id);
+    http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`).flush(evaluation);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="homeroom-badge"]'))).toBeNull();
+  });
+});
