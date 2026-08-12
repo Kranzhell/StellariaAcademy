@@ -537,6 +537,51 @@ contrato D5-bis.3 añadiendo el campo `via_homeroom_view: bool` en
 - este docs sync (AGENTS, ROADMAP, MAP, TECHNICAL_DESIGN, hardening,
   CONTEXT).
 
+**Iteración 12 (2026-08-12) — Frontend `enrollment` + `scheduling` read-only MVP + filtro homeroom Teacher.**
+Cierra la última gran pieza de Fase 4 (junto con la migración de
+alcance Teacher que ya está consolidada en `grading`). Once commits
+atómicos:
+
+- `feat(enrollments): añadir filtro homeroom_teacher_id en GET /api/v1/courses + 2 specs testcontainers`:
+  el filtro se thread dto → service → repository, opcional y
+  combinable con los existentes (`school_year_id`, `academic_level_id`).
+  Soporta la visibilidad homeroom-view del docente en `enrollment`
+  (el docente ve solo los cursos donde es guía). 11 → 13 specs verdes
+  en `tests/courses.rs`.
+- `docs(enrollments): documentar filtro homeroom_teacher_id en MAP/API/TESTING`.
+- `feat(identity): exponer employee_id en LoginResponse para filtro homeroom`:
+  el frontend necesita conocer el `employee_id` del usuario autenticado
+  para filtrar alcances homeroom cuando el rol es `Teacher`. Se añade
+  como `Option<Uuid>` (refleja que `users.employee_id` es opcional a
+  nivel de esquema). Spec de identidad AC-3 lo verifica.
+- `feat(frontend): añadir enrollment types, service, home con sub-nav + banner Teacher + soporte employee_id en sesión`:
+  `enrollment.types.ts` espejo de `dto.rs` (5 entidades + tipos
+  auxiliares GradingScale, EnrollmentStatus, EmployeeType + constantes
+  de labels/tones); `enrollment.service.ts` con 9 métodos read-only;
+  `enrollment.routes.ts` con 9 rutas protegidas por `authGuard`;
+  `home/home.component.*` con banner contextual Teacher; utils de
+  presentación es-VE. LoginResponse/SessionUser extienden con
+  `employee_id`.
+- `feat(enrollment-list): subjects y courses con paginación cursor + filtro homeroom Teacher`:
+  subjects + courses (con `myEmployeeId` computed que filtra cursos
+  client-side cuando el rol es Teacher).
+- `feat(enrollment-list): teacher-assignments y enrollments con paginación cursor + filtro homeroom Teacher`:
+  enrollments carga primero homeroom-courses y filtra matrículas a ese
+  set en cliente; banner contextual explica el alcance.
+- `feat(enrollment-detail): subject detail` + `course detail con sub-card de materias del curso`
+  + `teacher-assignment y enrollment details` read-only con estado 404.
+- `feat(scheduling): añadir types, service, home con sub-nav y utils de presentación`:
+  `scheduling.types.ts` con `DAY_OF_WEEK_LABEL` (1 = lunes … 7 = domingo);
+  `scheduling.service.ts` con 4 métodos read-only; home con banner
+  TeacherScope.
+- `feat(scheduling-list/detail): classrooms + schedule slots con list + detail read-only`.
+- `test(enrollment): specs para las 4 listas y los 4 details (33 specs nuevas)` +
+  `test(scheduling): specs para las 2 listas y los 2 details (15 specs nuevas)`:
+  total 49 archivos / 334 tests (antes 31/259 con grading + directory
+  + academic-calendar + identity).
+- este docs sync (AGENTS, ROADMAP, MAP, API, TESTING, CONTEXT,
+  hardening).
+
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
 
