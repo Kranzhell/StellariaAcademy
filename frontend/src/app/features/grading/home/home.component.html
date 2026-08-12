@@ -1,0 +1,55 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Calificaciones</h1>
+    <p class="text-sm text-(--color-text-muted) max-w-prose">
+      Evaluaciones, registro de notas y consulta de resultados por periodo.
+    </p>
+  </header>
+
+  @if (showScopeBanner()) {
+    <aside
+      data-testid="scope-banner"
+      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
+      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      <div class="flex flex-col gap-1 text-sm">
+        <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
+        <p class="text-(--color-text-muted)">
+          El backend filtra los resultados a las evaluaciones, notas y resultados de lapso donde
+          impartes la materia <strong>o</strong> eres docente-guía del curso. El resto del colegio
+          no es visible para tu rol.
+        </p>
+      </div>
+    </aside>
+  }
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
+    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
+  </nav>
+
+  <div class="grid gap-3 sm:grid-cols-3">
+    <a
+      routerLink="/grading/evaluations"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">edit_note</span>
+      <h2 class="font-medium text-(--color-text)">Evaluaciones</h2>
+      <p class="text-sm text-(--color-text-muted)">Listado paginado de evaluaciones por materia y lapso.</p>
+    </a>
+    <a
+      routerLink="/grading/grades"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">grade</span>
+      <h2 class="font-medium text-(--color-text)">Notas</h2>
+      <p class="text-sm text-(--color-text-muted)">Registro de calificaciones por evaluación y estudiante.</p>
+    </a>
+    <a
+      routerLink="/grading/term-results"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">summarize</span>
+      <h2 class="font-medium text-(--color-text)">Resultados por lapso</h2>
+      <p class="text-sm text-(--color-text-muted)">Cálculo final de cada materia al cierre del lapso.</p>
+    </a>
+  </div>
+</section>
