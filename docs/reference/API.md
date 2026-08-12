@@ -724,7 +724,10 @@ ante duplicado. `400 validation_error` ante FK inválido, `max_capacity <= 0` o
 
 Lista cursos activos con paginación cursor. Requiere `CourseRead`.
 
-**Query:** `cursor`, `limit`, `school_year_id?`, `academic_level_id?`.
+**Query:** `cursor`, `limit`, `school_year_id?`, `academic_level_id?`,
+`homeroom_teacher_id?` (UUID del empleado; filtra cursos cuyo
+`homeroom_teacher_id` coincide con el valor dado; usado por la UI de
+`enrollment` para que el docente vea solo los cursos donde es guía).
 
 ### `GET /api/v1/courses/{id}`
 

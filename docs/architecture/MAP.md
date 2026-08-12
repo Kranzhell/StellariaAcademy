@@ -519,7 +519,7 @@ siguientes commits de Fase 1.
 | Método y ruta | Función | Protección | Responsabilidad |
 |---|---|---|---|
 | `POST /api/v1/courses` | `create_course` | `CourseManage` | Crea un curso (sección) para año y nivel. |
-| `GET /api/v1/courses` | `list_courses` | `CourseRead` | Lista cursos con paginación cursor y filtros `?school_year_id=&academic_level_id=`. |
+| `GET /api/v1/courses` | `list_courses` | `CourseRead` | Lista cursos con paginación cursor y filtros `?school_year_id=&academic_level_id=&homeroom_teacher_id=`. |
 | `GET /api/v1/courses/{id}` | `get_course` | `CourseRead` | Devuelve un curso activo con `school_year` y `academic_level` anidados. |
 | `DELETE /api/v1/courses/{id}` | `delete_course` | `CourseManage` | Borrado lógico. |
 
@@ -552,7 +552,7 @@ siguientes commits de Fase 1.
 | `find_school_year_active` | Busca año escolar no archivado. |
 | `find_academic_level` | Busca nivel académico por id. |
 | `find_employee_active` | Busca empleado activo por id. |
-| `list_courses_paginated` | Lista cursos activos con cursor y filtros opcionales. |
+| `list_courses_paginated` | Lista cursos activos con cursor y filtros opcionales (`school_year_id`, `academic_level_id`, `homeroom_teacher_id`). |
 | `list_school_years_by_ids` | Batch fetch de años escolares por id. |
 | `list_academic_levels_by_ids` | Batch fetch de niveles académicos por id. |
 | `soft_delete_course` | Soft delete de un curso. |

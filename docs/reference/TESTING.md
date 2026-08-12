@@ -154,6 +154,9 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
    validation_error`.
 6. `GET /api/v1/courses?school_year_id=…` filtra correctamente.
 7. `GET /api/v1/courses?academic_level_id=…` filtra correctamente.
+12. `GET /api/v1/courses?homeroom_teacher_id=<uuid>` filtra cursos cuyo
+    `homeroom_teacher_id` coincide con el UUID; sin filtro se devuelven
+    todos los cursos activos (incluyendo cursos sin guía asignado).
 8. `GET /api/v1/courses/{id}` con id existente responde `200` con
    `school_year` y `academic_level` poblados.
 9. `DELETE /api/v1/courses/{id}` responde `204`; `GET` posterior
