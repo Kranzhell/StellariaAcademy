@@ -132,6 +132,7 @@ pub async fn list_courses_paginated<C: ConnectionTrait>(
     fetch_limit: u64,
     school_year_id: Option<Uuid>,
     academic_level_id: Option<Uuid>,
+    homeroom_teacher_id: Option<Uuid>,
 ) -> Result<Vec<courses::Model>, AppError> {
     let mut condition = courses::Column::DeletedAt.is_null().into_condition();
 
@@ -149,6 +150,9 @@ pub async fn list_courses_paginated<C: ConnectionTrait>(
     }
     if let Some(al) = academic_level_id {
         condition = condition.add(courses::Column::AcademicLevelId.eq(al));
+    }
+    if let Some(ht) = homeroom_teacher_id {
+        condition = condition.add(courses::Column::HomeroomTeacherId.eq(ht));
     }
 
     let rows = courses::Entity::find()

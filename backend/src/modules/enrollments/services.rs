@@ -262,6 +262,7 @@ pub async fn list_courses(
         fetch_limit,
         query.school_year_id,
         query.academic_level_id,
+        query.homeroom_teacher_id,
     )
     .await?;
 
