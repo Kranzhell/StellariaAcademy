@@ -941,7 +941,103 @@ homeroom-view pueda actualizarse operativamente sin recrear cursos.
 - Diseño y construcción de los features `enrollment`, `grading` y
   `scheduling` en el frontend (siguen en `coming-soon`); el primer
   candidato natural es el frontend de `grading` ahora que el filtro
-  de alcance está implementado.
+  de alcance está implementado. *(Cerrado en Iteración 11: feature
+  `grading` frontend scope-aware.)*
+
+---
+
+### Iteración 11 (2026-08-11/12) — Frontend `grading` scope-aware + etiqueta explícita homeroom-view (cerrada ✅)
+
+Construye el feature read-only `grading` en el frontend sobre la
+base del filtro `TeacherScope` ya cerrado en Iteración 10, y cierra
+ADR-0010 §D5-bis.3 ("explícitamente etiquetado como homeroom-view")
+añadiendo el campo booleano `via_homeroom_view` en `GradeResponse` y
+`TermResultResponse`.
+
+**Track Backend**
+
+- `grading/dto.rs`: añade `via_homeroom_view: bool` en `GradeResponse`
+  y `TermResultResponse` con doc-comment explicando el contrato.
+- `grading/services.rs`: helper `compute_via_homeroom_view(scope, cs_id)`
+  que devuelve `true` solo cuando el solicitante es `Teacher` y el
+  `course_subject_id` está en `homeroom_only_course_subject_ids`.
+  Threaded por `to_grade_response` / `to_term_result_response` y
+  sus wrappers. `list_grades` / `get_grade` / `list_term_results` /
+  `get_term_result` pasan el flag; los write paths pasan `false`
+  (los docentes no escriben, así que nunca entran por homeroom-view).
+
+**Track Tests**
+
+- 5 specs nuevas en `tests/teacher_scope.rs` (`grade_in_base_scope_has_*`,
+  `grade_in_homeroom_only_scope_has_*`, `term_result_in_base_scope_has_*`,
+  `term_result_in_homeroom_only_scope_has_*`, `director_seeing_a_grade_has_*`).
+  Total acumulado: 32 specs verdes en `tests/teacher_scope.rs`.
+
+**Track Frontend**
+
+- `features/grading/grading.types.ts`: espejo de `dto.rs` (incluye
+  `via_homeroom_view`).
+- `features/grading/grading.service.ts`: 12 endpoints HTTP (3 listas,
+  3 gets, 3 creates, 1 supersede, 1 void, 1 delete-eval).
+- `features/grading/grading.routes.ts`: `canActivate: [authGuard]` +
+  7 rutas (`''`, 3 listas, 3 details).
+- `features/grading/home/*`: landing con sub-nav estilo directorio y
+  banner contextual para `Teacher` explicando el alcance restringido.
+- `features/grading/utils/grading-presentation.ts`: helpers de display
+  compartidos (status label/tone, qualitative label/tone, quantitative
+  tone por rango VE 0–20, `formatGrade` compuesto, `formatDate` /
+  `formatDateTime` es-VE).
+- 3 listas (`evaluations/list/*`, `grades/list/*`, `term-results/list/*`)
+  con paginación cursor, búsqueda client-side, load-more, empty / no-matches
+  diferenciado, badge `data-testid="homeroom-badge"` cuando
+  `via_homeroom_view` es true.
+- 3 details (`evaluations/detail/*`, `grades/detail/*`, `term-results/detail/*`).
+  `grades/detail` soporta supersede (form-dialog con toggle cuantitativa /
+  cualitativa + observación + reason required) y void (form-dialog
+  con footer custom danger). Las acciones se ocultan cuando el rol
+  no tiene `EvaluationManage` / `GradeManage`.
+
+**Track Tests**
+
+- 6 archivos de spec (listas + details): 27 specs nuevas cubriendo
+  happy paths + presencia/ausencia del badge homeroom-view + estado
+  404. Total acumulado: 37 archivos / 286 tests (antes 31/259).
+
+**Track Sync**
+
+- `AGENTS.md` añade bloque "Iteración 11".
+- `docs/architecture/MAP.md` actualiza la nota sobre el feature
+  `grading` y la sección de frontend.
+- `docs/architecture/TECHNICAL_DESIGN.md` ajusta Decisiones
+  confirmadas.
+- `docs/security/hardening.md` ajusta la entrada de autorización.
+- `docs/reference/API.md` documenta el nuevo campo `via_homeroom_view`.
+- `docs/architecture/ROADMAP.md` (este archivo) registra la iteración.
+
+**Criterios de salida cumplidos**
+
+- 32 specs de integración del filtro verdes (incluyendo las 5 nuevas
+  de la etiqueta).
+- `cargo clippy --all-targets -- -D warnings` limpio.
+- `ng build --configuration development` y `npx ng test` verde
+  (37 archivos / 286 tests).
+- `git log --oneline` muestra 6 commits atómicos con prefijos
+  `feat(grading):`, `feat(frontend):`, `feat(grading-list):`,
+  `feat(grading-detail):`, `test(grading):`, `docs:`.
+- La matriz RBAC se mantiene en 30 marcadores; `authz.rs` sin
+  cambios.
+
+**Fuera de alcance (para iteración posterior)**
+
+- Creación de evaluaciones / notas / term-results en el frontend
+  (los `*Manage` solo existen para superusuarios y administrativos).
+- Wizard de creación multi-step para evaluaciones (la creación es
+  corta pero requiere carga de `course_subjects`, `teacher_assignments`,
+  `terms` y `enrollments` con sus dependencias; preferencias
+  diferidas hasta que se cierre el módulo de selección de filtros).
+- La etiqueta homeroom-view no se replica en la UI de detalles cuando
+  el solicitante es superusuario (siempre `false`); solo se muestra
+  cuando es `true`.
 
 ---
 

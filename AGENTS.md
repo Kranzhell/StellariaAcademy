@@ -199,11 +199,12 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   teclado completo, min/max, validación typed; reemplaza el `<input
   type='date'>` nativo cuya UX es inconsistente entre SO). Cada
   componente usa el prefijo `stl-<nombre>`.
-- Las tres features restantes (`enrollment`, `scheduling`, `grading`)
-  siguen como scaffolding (las features `directory` y `academic-calendar`
-  ya están implementadas, esta última alineada con el sistema educativo
-  venezolano); sus
-  `HomeComponent`s usan el selector único `stl-<domain>-home` y
+- Las dos features restantes (`enrollment`, `scheduling`) siguen como
+  scaffolding; `grading` cierra el MVP read-only scope-aware en Iteración 11
+  (ver bloque al final del archivo). Las features `directory`,
+  `academic-calendar` y `grading` están implementadas; `academic-calendar`
+  alineada con el sistema educativo venezolano. Las `HomeComponent`s de las
+  features en scaffolding usan el selector único `stl-<domain>-home` y
   renderizan `<stl-coming-soon>` con copy e icono del dominio.
 - Available scripts: `pnpm start` (dev server), `pnpm build` (producción),
   `pnpm test` (Vitest, 25 archivos / 144 casos `it()` al cierre de la Iteración 5).
@@ -486,6 +487,55 @@ files; treat it as a single-use buffer, not a workspace).
 When a task would naturally require editing files outside the repo (for
 example touching global config or installing a system package), stop and
 ask the user first instead of doing it silently.
+
+**Iteración 11 (2026-08-11/12) — Frontend `grading` scope-aware + etiqueta explícita homeroom-view.**
+Sobre la base cerrada en Iteración 10 (filtro `TeacherScope` backend) y
+ADR-0010 §D5-bis.3 ("explícitamente etiquetado como homeroom-view"),
+construye el feature read-only `grading` en el frontend y cierra el
+contrato D5-bis.3 añadiendo el campo `via_homeroom_view: bool` en
+`GradeResponse` y `TermResultResponse`. Seis commits atómicos:
+
+- `feat(grading): exponer via_homeroom_view en GradeResponse y TermResultResponse`:
+  `dto.rs` añade el campo con doc-comment; `services.rs` añade helper
+  `compute_via_homeroom_view(scope, cs_id)` y lo thread por
+  `to_grade_response` / `to_term_result_response` y sus wrappers.
+  `list_grades` / `get_grade` / `list_term_results` / `get_term_result`
+  pasan el flag calculado contra el `TeacherScope` del solicitante;
+  `create_grade` / `supersede_grade` / `create_term_result` pasan
+  `false` (los docentes no escriben, así que nunca entran por
+  homeroom-view). 5 specs nuevas en `tests/teacher_scope.rs` (32 verdes).
+  `API.md` actualizado.
+- `feat(frontend): añadir grading types, service y home con sub-nav`:
+  `frontend/src/app/features/grading/grading.types.ts` espejo de
+  `dto.rs` (incluye `via_homeroom_view`); `grading.service.ts` con 12
+  endpoints HTTP; `grading.routes.ts` añade `canActivate: [authGuard]`
+  (por ahora solo expone la ruta `''`); `home/home.component.*`
+  reemplaza el placeholder `coming-soon` por una landing con sub-nav
+  estilo directorio y banner contextual para `Teacher` explicando el
+  alcance restringido.
+- `feat(grading-list): 3 listas paginadas con búsqueda, empty state y badge homeroom-view`:
+  `utils/grading-presentation.ts` (helpers compartidos: label/tone de
+  status y letra cualitativa, tone por rango cuantitativo VE 0-20,
+  formatGrade compuesto, formatDate/formatDateTime es-VE);
+  `evaluations/list/*`, `grades/list/*`, `term-results/list/*` (3
+  listas × 4 archivos = 12), cada una con paginación cursor,
+  búsqueda client-side, load-more, empty state / no-matches
+  diferenciado, y badge `data-testid="homeroom-badge"` cuando
+  `via_homeroom_view` es true en grades y term-results.
+  `grading.routes.ts` añade 3 rutas de lista.
+- `feat(grading-detail): 3 detail pages con acciones y etiqueta homeroom-view`:
+  `evaluations/detail/*` (delete con confirm-dialog), `grades/detail/*`
+  (supersede vía form-dialog + void vía form-dialog con footer custom
+  danger), `term-results/detail/*` (read-only). Las acciones de
+  escritura se ocultan cuando el rol no tiene el `Permission`
+  correspondiente (`EvaluationManage`, `GradeManage`). 3 rutas `:id`
+  añadidas al `grading.routes.ts`.
+- `test(grading): specs para las 3 listas y los 3 details`: 6 archivos
+  de spec, 27 specs nuevas cubriendo happy paths + presencia/ausencia
+  del badge homeroom-view + estado 404. El suite frontend pasa 37
+  archivos / 286 tests (antes 31/259).
+- este docs sync (AGENTS, ROADMAP, MAP, TECHNICAL_DESIGN, hardening,
+  CONTEXT).
 
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
