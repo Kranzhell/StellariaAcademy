@@ -1,0 +1,135 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { Role } from '@core/auth/permissions';
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SessionService } from '@core/session/session.service';
+import { CourseResponse, EnrollmentResponse, Page } from '@features/enrollment/enrollment.types';
+import { environment } from '@env/environment';
+
+import { EnrollmentsListComponent } from './enrollments-list.component';
+
+const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
+  id,
+  student_id: '00000000-0000-0000-0000-0000000000d1',
+  school_year_id: '00000000-0000-0000-0000-0000000000d2',
+  course_id: courseId,
+  status: 'active',
+  enrollment_date: '2026-09-01',
+  withdrawal_date: null,
+  created_at: '2026-08-12T00:00:00Z',
+  updated_at: '2026-08-12T00:00:00Z',
+  student: { id: '00000000-0000-0000-0000-0000000000d1', student_code: 'EST-1' },
+  course: {
+    id: courseId,
+    section: 'A',
+    school_year_id: '00000000-0000-0000-0000-0000000000d2',
+    academic_level_id: '00000000-0000-0000-0000-0000000000d3',
+  },
+});
+
+const emptyEnrollments: Page<EnrollmentResponse> = { items: [], next_cursor: null };
+const emptyCourses: Page<CourseResponse> = { items: [], next_cursor: null };
+const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
+const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
+const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
+
+describe('EnrollmentsListComponent', () => {
+  let fixture: ComponentFixture<EnrollmentsListComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(role?: Role): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [EnrollmentsListComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    if (role) {
+      TestBed.inject(SessionService).start({
+        token: 'jwt-fake',
+        expires_at: '2030-01-01T00:00:00Z',
+        user_id: '00000000-0000-0000-0000-0000000000b0',
+        employee_id: TEACHER_ID,
+        email: `${role}@example.com`,
+        role,
+      });
+    }
+    fixture = TestBed.createComponent(EnrollmentsListComponent);
+    http = TestBed.inject(HttpTestingController);
+  }
+
+  afterEach(() => http.verify());
+
+  it('fetches enrollments and homeroom-courses on init when role is Teacher', async () => {
+    await createComponent(Role.Teacher);
+    fixture.detectChanges();
+    const homeroomReq = http.expectOne((r) =>
+      r.url === `${environment.apiBaseUrl}/courses` &&
+      r.params.get('homeroom_teacher_id') === TEACHER_ID,
+    );
+    expect(homeroomReq.request.method).toBe('GET');
+    homeroomReq.flush(emptyCourses);
+    const enrollReq = http.expectOne(`${environment.apiBaseUrl}/enrollments`);
+    expect(enrollReq.request.method).toBe('GET');
+    enrollReq.flush(emptyEnrollments);
+  });
+
+  it('does not query homeroom-courses when role is Director', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush(emptyEnrollments);
+  });
+
+  it('shows the homeroom-filter banner when role is Teacher', async () => {
+    await createComponent(Role.Teacher);
+    fixture.detectChanges();
+    http.expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID).flush(emptyCourses);
+    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush(emptyEnrollments);
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
+    ).not.toBeNull();
+  });
+
+  it('filters enrollments client-side to homeroom course_ids when role is Teacher', async () => {
+    await createComponent(Role.Teacher);
+    fixture.detectChanges();
+    http
+      .expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID)
+      .flush({
+        items: [course(MY_COURSE_ID)],
+        next_cursor: null,
+      });
+    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush({
+      items: [
+        enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID),
+        enrollment('00000000-0000-0000-0000-0000000000f2', OTHER_COURSE_ID),
+      ],
+      next_cursor: null,
+    });
+    fixture.detectChanges();
+    const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]'));
+    expect(cards.length).toBe(1);
+  });
+});
+
+function course(id: string): CourseResponse {
+  return {
+    id,
+    school_year_id: '00000000-0000-0000-0000-0000000000d2',
+    academic_level_id: '00000000-0000-0000-0000-0000000000d3',
+    section: 'A',
+    homeroom_teacher_id: TEACHER_ID,
+    max_capacity: 30,
+    created_at: '2026-08-12T00:00:00Z',
+    updated_at: '2026-08-12T00:00:00Z',
+    school_year: { id: '00000000-0000-0000-0000-0000000000d2', code: '2026', name: 'Año 2026' },
+    academic_level: { id: '00000000-0000-0000-0000-0000000000d3', level_number: 1, name: '1er nivel' },
+  };
+}

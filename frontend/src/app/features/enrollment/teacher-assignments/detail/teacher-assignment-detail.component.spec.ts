@@ -1,0 +1,82 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { TeacherAssignmentResponse } from '@features/enrollment/enrollment.types';
+import { environment } from '@env/environment';
+
+import { TeacherAssignmentDetailComponent } from './teacher-assignment-detail.component';
+
+const TA_ID = '00000000-0000-0000-0000-0000000000a1';
+const ta: TeacherAssignmentResponse = {
+  id: TA_ID,
+  course_subject_id: '00000000-0000-0000-0000-0000000000c1',
+  employee_id: '00000000-0000-0000-0000-0000000000c2',
+  role: 'primary',
+  status: 'active',
+  valid_from: '2026-01-01',
+  valid_until: null,
+  workload_percentage: '100.00',
+  created_at: '2026-08-12T00:00:00Z',
+  updated_at: '2026-08-12T00:00:00Z',
+  course_subject: {
+    id: '00000000-0000-0000-0000-0000000000c1',
+    course_id: '00000000-0000-0000-0000-0000000000c3',
+    subject_id: '00000000-0000-0000-0000-0000000000c4',
+  },
+  employee: {
+    id: '00000000-0000-0000-0000-0000000000c2',
+    employee_code: 'EMP-1',
+    employee_type: 'teacher',
+  },
+};
+
+describe('TeacherAssignmentDetailComponent', () => {
+  let fixture: ComponentFixture<TeacherAssignmentDetailComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TeacherAssignmentDetailComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(TeacherAssignmentDetailComponent);
+    fixture.componentRef.setInput('id', TA_ID);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('fetches the assignment by id', async () => {
+    await createComponent();
+    const req = http.expectOne(`${environment.apiBaseUrl}/teacher-assignments/${TA_ID}`);
+    expect(req.request.method).toBe('GET');
+    req.flush(ta);
+  });
+
+  it('renders the role label and workload when loaded', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments/${TA_ID}`).flush(ta);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Principal');
+    expect(fixture.nativeElement.textContent).toContain('100.00%');
+  });
+
+  it('shows a not-found state when GET returns 404', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments/${TA_ID}`).flush(
+      { error: 'not_found', message: 'no existe' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+  });
+});

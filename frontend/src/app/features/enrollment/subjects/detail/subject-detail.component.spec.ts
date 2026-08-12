@@ -1,0 +1,70 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SubjectResponse } from '@features/enrollment/enrollment.types';
+import { environment } from '@env/environment';
+
+import { SubjectDetailComponent } from './subject-detail.component';
+
+const SUBJECT_ID = '00000000-0000-0000-0000-0000000000a1';
+const subject: SubjectResponse = {
+  id: SUBJECT_ID,
+  code: 'MAT-1',
+  name: 'Matemáticas',
+  is_specialty: false,
+  report_card_order: 1,
+  default_grading_scale: 'quantitative_1_20',
+  created_at: '2026-08-12T00:00:00Z',
+  updated_at: '2026-08-12T00:00:00Z',
+};
+
+describe('SubjectDetailComponent', () => {
+  let fixture: ComponentFixture<SubjectDetailComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [SubjectDetailComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SubjectDetailComponent);
+    fixture.componentRef.setInput('id', SUBJECT_ID);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('fetches the subject by id', async () => {
+    await createComponent();
+    const req = http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`);
+    expect(req.request.method).toBe('GET');
+    req.flush(subject);
+  });
+
+  it('renders the subject name and code when loaded', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`).flush(subject);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Matemáticas');
+    expect(fixture.nativeElement.textContent).toContain('MAT-1');
+  });
+
+  it('shows a not-found state when GET returns 404', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`).flush(
+      { error: 'not_found', message: 'no existe' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+  });
+});
