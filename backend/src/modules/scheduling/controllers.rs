@@ -10,6 +10,7 @@ use crate::core::authz::{
 };
 use crate::core::errors::AppError;
 use crate::core::pagination::Page;
+use crate::core::scope::TeacherScope;
 use crate::core::state::AppState;
 use crate::modules::scheduling::dto::{
     ClassroomResponse, CreateClassroomRequest, CreateScheduleSlotRequest, ListClassroomsQuery,
@@ -69,18 +70,20 @@ pub async fn create_schedule_slot(
 pub async fn list_schedule_slots(
     State(state): State<AppState>,
     _: RequirePermission<ScheduleRead>,
+    scope: TeacherScope,
     Query(query): Query<ListScheduleSlotsQuery>,
 ) -> Result<Json<Page<ScheduleSlotResponse>>, AppError> {
-    let response = services::list_schedule_slots(&state, query).await?;
+    let response = services::list_schedule_slots(&state, query, Some(&scope)).await?;
     Ok(Json(response))
 }
 
 pub async fn get_schedule_slot(
     State(state): State<AppState>,
     _: RequirePermission<ScheduleRead>,
+    scope: TeacherScope,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ScheduleSlotResponse>, AppError> {
-    let response = services::get_schedule_slot(&state, id).await?;
+    let response = services::get_schedule_slot(&state, id, Some(&scope)).await?;
     Ok(Json(response))
 }
 

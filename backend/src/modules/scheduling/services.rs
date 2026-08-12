@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::core::errors::{AppError, constraint_name, is_exclusion_violation, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
+use crate::core::scope::TeacherScope;
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus};
 use crate::entities::{
@@ -269,6 +270,7 @@ pub async fn create_schedule_slot(
 pub async fn list_schedule_slots(
     state: &AppState,
     query: ListScheduleSlotsQuery,
+    scope: Option<&TeacherScope>,
 ) -> Result<Page<ScheduleSlotResponse>, AppError> {
     let limit = query.pagination.effective_limit();
     let fetch_limit = (limit as u64).saturating_add(1);
@@ -277,6 +279,18 @@ pub async fn list_schedule_slots(
         Some(c) => Some(crate::core::pagination::decode_cursor(c)?),
         None => None,
     };
+
+    let scope_ids = scope.and_then(|s| {
+        if s.is_teacher() {
+            // ADR-0009 D4: schedule_slots dentro de la superficie del
+            // filtro, sin homeroom-view (ADR-0010 D5-bis deja schedule
+            // explícitamente fuera).
+            Some(s.read_course_subject_ids_no_homeroom())
+        } else {
+            None
+        }
+    });
+    let scope_ref = scope_ids.as_deref();
 
     let rows = repositories::list_schedule_slots_paginated(
         &state.db,
@@ -288,6 +302,7 @@ pub async fn list_schedule_slots(
         query.teacher_employee_id,
         query.classroom_id,
         query.day_of_week,
+        scope_ref,
     )
     .await?;
 
@@ -336,10 +351,18 @@ pub async fn list_schedule_slots(
 pub async fn get_schedule_slot(
     state: &AppState,
     id: Uuid,
+    scope: Option<&TeacherScope>,
 ) -> Result<ScheduleSlotResponse, AppError> {
     let slot = repositories::find_schedule_slot_by_id(&state.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if let Some(s) = scope
+        && s.is_teacher()
+        && !s.base_course_subject_ids.contains(&slot.course_subject_id)
+    {
+        // ADR-0009 D4: schedule_slots no goza de homeroom-view.
+        return Err(AppError::NotFound);
+    }
     assemble_schedule_slot_response(&state.db, &slot, None, None, None, None, None).await
 }
 

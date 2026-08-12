@@ -16,6 +16,12 @@ use crate::entities::sea_orm_active_enums::TeacherAssignmentStatus;
 use crate::entities::{course_subjects, courses, school_years, teacher_assignments};
 
 /// Resuelve el alcance de un docente en el año escolar activo.
+///
+/// Si no hay año escolar activo, devuelve un `TeacherScope` con
+/// `employee_id` presente pero los dos conjuntos vacíos (el docente
+/// no ve filas en `Grade*` ni `schedule_slots`). Esta rama es defensiva
+/// para estados donde la institución aún no ha creado su primer año
+/// escolar; en operación normal siempre habrá uno.
 pub async fn compute_teacher_scope<C: ConnectionTrait>(
     db: &C,
     employee_id: Uuid,
@@ -28,8 +34,15 @@ pub async fn compute_teacher_scope<C: ConnectionTrait>(
         .limit(1)
         .into_tuple::<Uuid>()
         .one(db)
-        .await?
-        .ok_or_else(|| AppError::Internal("no active school year found".into()))?;
+        .await?;
+
+    let Some(active_school_year) = active_school_year else {
+        return Ok(TeacherScope {
+            employee_id: Some(employee_id),
+            base_course_subject_ids: HashSet::new(),
+            homeroom_only_course_subject_ids: HashSet::new(),
+        });
+    };
 
     // D5 base: course_subject_id con teacher_assignments activa del docente.
     // Paso 1: filtramos por empleado + status + deleted_at.

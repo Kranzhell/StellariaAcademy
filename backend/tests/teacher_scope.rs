@@ -1048,3 +1048,301 @@ async fn teacher_attempting_to_create_term_result_gets_403_from_matrix() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+// ── Scheduling: casos a, b, c aplicados a schedule_slots ──────────────
+
+#[tokio::test]
+async fn teacher_with_no_assignments_sees_empty_schedule_slots_list() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_course_fixture(&app).await;
+    let (teacher_token, _) = common::bootstrap_teacher(
+        &app,
+        &f.director_token,
+        "teacher-s-a@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        0,
+        "teacher sin asignaciones debe ver lista de schedule_slots vacía"
+    );
+}
+
+#[tokio::test]
+async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-s-b@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, subject) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (cls_status, classroom) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/classrooms",
+        &director_token,
+        Some(json!({"code": common::short_code("CR"), "name": "Aula A", "capacity": 30})),
+    )
+    .await;
+    assert_eq!(
+        cls_status,
+        StatusCode::CREATED,
+        "create classroom failed: {classroom}"
+    );
+    let classroom_id: Uuid = classroom["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs1) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Crear teacher_assignment sobre cs1 con nuestro docente.
+    let (_, ta1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "employee_id": teacher_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    let ta1_id: Uuid = ta1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // schedule_slot en cs1.
+    let (_, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "term_id": term_id,
+            "course_id": course_id,
+            "course_subject_id": cs1_id,
+            "teacher_assignment_id": ta1_id,
+            "classroom_id": classroom_id,
+            "day_of_week": 1,
+            "starts_at": "08:00:00",
+            "ends_at": "09:00:00"
+        })),
+    )
+    .await;
+
+    // Director ve los schedule_slots.
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots",
+        &director_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        1,
+        "director debe ver el schedule_slot"
+    );
+
+    // Teacher ve el schedule_slot (su única assignment).
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        1,
+        "teacher con assignment sobre cs1 debe ver el schedule_slot"
+    );
+}
+
+#[tokio::test]
+async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-s-e@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    // Curso con el docente como homeroom.
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, subject) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (cls_status, classroom) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/classrooms",
+        &director_token,
+        Some(json!({"code": common::short_code("CR"), "name": "Aula A", "capacity": 30})),
+    )
+    .await;
+    assert_eq!(
+        cls_status,
+        StatusCode::CREATED,
+        "create classroom failed: {classroom}"
+    );
+    let classroom_id: Uuid = classroom["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let cs_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // teacher_assignment con OTRO docente (no el guide).
+    let (_, other_teacher) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/employees",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "Otro", "last_names": "Docente"},
+            "employee_code": common::short_code("EMP"),
+            "employee_type": "teacher"
+        })),
+    )
+    .await;
+    let other_employee_id: Uuid = other_teacher["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, ta) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs_id,
+            "employee_id": other_employee_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    let ta_id: Uuid = ta["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // schedule_slot en cs (el docente guía NO tiene assignment aquí).
+    let (_, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "term_id": term_id,
+            "course_id": course_id,
+            "course_subject_id": cs_id,
+            "teacher_assignment_id": ta_id,
+            "classroom_id": classroom_id,
+            "day_of_week": 1,
+            "starts_at": "08:00:00",
+            "ends_at": "09:00:00"
+        })),
+    )
+    .await;
+
+    // Guía NO debe ver el schedule_slot (ADR-0010 D5-bis excluye schedule_slots).
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/schedule-slots",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        0,
+        "docente-guía sin assignment NO debe ver schedule_slots por homeroom-view (ADR-0010 D5-bis)"
+    );
+}
