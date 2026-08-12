@@ -52,6 +52,33 @@ D6, D7) sobreviven intactas y el cuerpo de ADR-0009 queda intacto con una línea
 migración, cero tests** en esta iteración; la implementación efectiva del filtro
 D4 + D5 base + D5-bis queda para una iteración posterior.
 
+**Iteración 10 (2026-08-11) — Implementación del filtro D4 + D5 + D5-bis (con código).**
+Cierra el alcance de docente declarado en ADR-0009 + ADR-0010 e implementa el
+"cómo" del filtro que las dos iteraciones anteriores dejaron diferido. Cinco
+commits atómicos:
+
+- `feat(backend): extractor TeacherScope y cómputo de alcance para docentes`:
+  `core/scope.rs` (TeacherScope { employee_id, base_course_subject_ids,
+  homeroom_only_course_subject_ids } + FromRequestParts<AppState>); nuevo módulo
+  `modules/scope/` con `compute_teacher_scope` (D5 base + D5-bis compute); helper
+  `find_employee_by_user_id` en `identity/repositories.rs`.
+- `feat(grading): aplicar D4+D5+D5-bis en evaluations/grades/term_results`:
+  nuevos parámetros `scope_course_subject_ids: Option<&[Uuid]>` en los repos
+  de list, helpers de filtro en services (incluyendo
+  `filter_homeroom_view_grades/term_results` que cierran ADR-0010 D5-bis.2 con el
+  check enrollment-status). 17 specs nuevas en `tests/teacher_scope.rs`.
+- `feat(scheduling): aplicar D4 en schedule_slots` (sin homeroom-view per
+  ADR-0010 D5-bis). 3 specs adicionales.
+- `feat(enrollments): PATCH /courses/{id} para homeroom_teacher_id + filtro
+  enrollment-status en homeroom-view`: nuevo endpoint + 9 specs (4 del PATCH,
+  2 de los casos (f) y (g), 3 mixtas).
+- este docs sync.
+
+El test suite pasa: 27 specs en `tests/teacher_scope.rs` + 4 specs migradas
+de `mint_token` a `bootstrap_teacher` en `tests/evaluations.rs`, `grades.rs`,
+`term_subject_results.rs` y `schedule_slots.rs`. La matriz RBAC sigue en 30
+marcadores; ningún `PermissionMarker` nuevo. Cero cambios en `authz.rs`.
+
 Each project is independent: no unified workspace manager. Cargo owns the
 backend deps, pnpm owns the frontend deps. Commands below all
 assume you've `cd`'d into `backend/`.

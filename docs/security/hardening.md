@@ -56,9 +56,11 @@ abiertas. Complementa la política pública
   (homeroom-view) sobre `student_evaluation_grades` y
   `term_subject_results` para los homeroom-students del guía, sin
   añadir un nuevo `PermissionMarker` en `authz.rs`. La implementación
-  efectiva del filtro (D4 + D5 + D5-bis) queda pendiente. Vínculo de
-  cuentas de estudiantes y representantes sigue cerrado por
-  ADR-0008.
+  efectiva del filtro (D4 + D5 + D5-bis) se cerró en Iteración 10
+  (agosto 2026) con 27 specs de integración verdes; el extractor
+  `TeacherScope` (`core/scope.rs`) aplica el filtro sobre los
+  endpoints de `grading` y `schedule_slots`. Vínculo de cuentas de
+  estudiantes y representantes sigue cerrado por ADR-0008.
 - TLS, headers de seguridad, timeouts y rate limiting.
 - Refresh tokens, revocación y logout en servidor.
 - Auditoría de seguridad, recuperación de contraseña y MFA.
@@ -143,17 +145,15 @@ contexto ya comprometido; requiere prevención de XSS y CSP.
 
 El modelo combinado RBAC/ABAC se resuelve por etapas. ADR-0003 fija el
 RBAC mínimo (30 marcadores Manage/Read) y [ADR-0009](../decisions/0009-teacher-scope-model.md)
-concreta la superficie mínima de ABAC para `Role::Teacher` (filtro sobre
-`Grade*` y `schedule_slots`); [ADR-0010](../decisions/0010-teacher-scope-revision.md)
-sustituye D3 (la distinción docente-guía vs especialista se
-materializa de forma explícita en `courses.homeroom_teacher_id`,
-descarta la inferencia por query) y extiende D5 con un
-permiso-de-scope read-only (homeroom-view) sobre
-`student_evaluation_grades` y `term_subject_results` para los
-estudiantes del curso homeroom del guía, sin introducir un nuevo
-`PermissionMarker` en `authz.rs` (la matriz se mantiene en 30
-marcadores). El resto del ABAC queda como decisión abierta para
-iteraciones futuras.
++ [ADR-0010](../decisions/0010-teacher-scope-revision.md) concretan la
+superficie de ABAC para `Role::Teacher` (filtro sobre `Grade*` y
+`schedule_slots`, sin homeroom-view para `schedule_slots`); la matriz
+RBAC se mantiene en 30 marcadores. El extractor `TeacherScope`
+implementa la regla: D5 base (teacher_assignments activas + año
+activo) + D5-bis (homeroom-view sobre `student_evaluation_grades` y
+`term_subject_results` con verificación de enrollment-status). El
+resto del ABAC queda como decisión abierta para iteraciones
+futuras.
 
 - `AuthUser` autentica, pero no concede permisos.
 - Cada endpoint no público autoriza en el backend.
