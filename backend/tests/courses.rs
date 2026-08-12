@@ -336,6 +336,120 @@ async fn list_courses_should_filter_by_academic_level() {
     assert_eq!(items[0]["academic_level_id"], al1.to_string());
 }
 
+// AC-12: GET con ?homeroom_teacher_id= filtra cursos cuyo homeroom_teacher_id
+// coincide con el UUID dado. Soporta la visibilidad del docente en la UI.
+#[tokio::test]
+async fn list_courses_should_filter_by_homeroom_teacher() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+    let sy = create_school_year(&app, &token).await;
+    let al1 = create_academic_level(&app, &token).await;
+    let al2 = common::create_academic_level(&app, &token).await;
+    let teacher_a = create_employee(&app, &token).await;
+    let teacher_b = create_employee(&app, &token).await;
+
+    // Curso con teacher_a como guía
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy,
+            "academic_level_id": al1,
+            "section": "A",
+            "homeroom_teacher_id": teacher_a
+        })),
+    )
+    .await;
+    // Curso con teacher_b como guía
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy,
+            "academic_level_id": al2,
+            "section": "A",
+            "homeroom_teacher_id": teacher_b
+        })),
+    )
+    .await;
+    // Curso sin guía
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy,
+            "academic_level_id": al1,
+            "section": "B"
+        })),
+    )
+    .await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::GET,
+        &format!("/api/v1/courses?homeroom_teacher_id={teacher_a}"),
+        &token,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let items = json["items"].as_array().expect("test assertion");
+    assert_eq!(
+        items.len(),
+        1,
+        "should return only the course with teacher_a as homeroom"
+    );
+    assert_eq!(items[0]["homeroom_teacher_id"], teacher_a.to_string());
+}
+
+// AC-13: GET sin ?homeroom_teacher_id= devuelve todos los cursos activos.
+#[tokio::test]
+async fn list_courses_should_return_all_when_no_homeroom_filter() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+    let sy = create_school_year(&app, &token).await;
+    let al = create_academic_level(&app, &token).await;
+    let teacher = create_employee(&app, &token).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy,
+            "academic_level_id": al,
+            "section": "A",
+            "homeroom_teacher_id": teacher
+        })),
+    )
+    .await;
+    let _ = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy,
+            "academic_level_id": al,
+            "section": "B"
+        })),
+    )
+    .await;
+
+    let (status, json) =
+        request_json(&app, Method::GET, "/api/v1/courses", &token, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let items = json["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 2);
+}
+
 // AC-8: GET /courses/{id} → 200 con school_year y academic_level anidados.
 #[tokio::test]
 async fn get_course_should_return_200_with_relations() {

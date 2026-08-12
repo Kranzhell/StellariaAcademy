@@ -90,6 +90,10 @@ pub struct ListCoursesQuery {
     pub pagination: PaginationParams,
     pub school_year_id: Option<Uuid>,
     pub academic_level_id: Option<Uuid>,
+    /// Filtra cursos cuyo `homeroom_teacher_id` coincida con el UUID dado.
+    /// Si es `None`, el filtro se omite y se devuelven cursos sin importar
+    /// el docente-guía (incluyendo cursos sin guía asignado).
+    pub homeroom_teacher_id: Option<Uuid>,
 }
 
 /// PATCH parcial de un curso. Todos los campos son opcionales; el
