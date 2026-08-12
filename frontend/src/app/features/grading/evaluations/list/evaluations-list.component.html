@@ -1,0 +1,87 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Evaluaciones</h1>
+      </div>
+    </div>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Evaluaciones</a>
+    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
+  </nav>
+
+  <stl-text-input
+    inputId="evaluations-search"
+    label="Buscar"
+    type="search"
+    placeholder="Título de la evaluación"
+    helperText="Filtra sobre los resultados ya cargados. Carga más para ampliar la búsqueda."
+    (input)="onSearch(($any($event.target)).value)" />
+
+  @if (isEmpty()) {
+    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">edit_note</span>
+      <p class="font-medium text-(--color-text)">No hay evaluaciones registradas todavía</p>
+      <p class="text-sm mt-1">Pídele al director o coordinador que cree la primera.</p>
+    </div>
+  } @else if (hasNoMatches()) {
+    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+      <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
+      <button
+        type="button"
+        (click)="clearSearch()"
+        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+        Limpiar búsqueda
+      </button>
+    </div>
+  } @else {
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (evaluation of filtered(); track evaluation.id) {
+        <li>
+          <a
+            [routerLink]="['/grading/evaluations', evaluation.id]"
+            class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <span class="font-medium text-(--color-text) truncate">{{ evaluation.title }}</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(evaluation.status) }}">
+                {{ statusLabel(evaluation.status) }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs text-(--color-text-muted)">
+              <span>#{{ evaluation.evaluation_number }}</span>
+              @if (evaluation.due_on) {
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-base" aria-hidden="true">event</span>
+                  {{ dueOnLabel(evaluation) }}
+                </span>
+              }
+            </div>
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (hasMore()) {
+      <button
+        type="button"
+        data-testid="load-more"
+        (click)="loadMore()"
+        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        [disabled]="loading()">
+        @if (loading()) {
+          <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+          Cargando…
+        } @else {
+          Cargar más
+        }
+      </button>
+    }
+  }
+</section>
