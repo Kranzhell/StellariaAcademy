@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
+use crate::core::scope::TeacherScope;
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{EvaluationStatus, QualitativeGradeType};
 use crate::entities::{
@@ -101,6 +102,7 @@ pub async fn create_evaluation(
 pub async fn list_evaluations(
     state: &AppState,
     query: ListEvaluationsQuery,
+    scope: Option<&TeacherScope>,
 ) -> Result<Page<EvaluationResponse>, AppError> {
     let limit = query.pagination.effective_limit();
     let fetch_limit = (limit as u64).saturating_add(1);
@@ -114,6 +116,18 @@ pub async fn list_evaluations(
         None => None,
     };
 
+    let scope_ids = scope.and_then(|s| {
+        if s.is_teacher() {
+            // ADR-0009 D4: `evaluations` queda dentro de la superficie
+            // del filtro pero NO goza de homeroom-view (ADR-0010 D5-bis).
+            // Por eso usamos base only.
+            Some(s.read_course_subject_ids_no_homeroom())
+        } else {
+            None
+        }
+    });
+    let scope_ref = scope_ids.as_deref();
+
     let rows = repositories::list_evaluations_paginated(
         &state.db,
         cursor,
@@ -121,6 +135,7 @@ pub async fn list_evaluations(
         query.course_subject_id,
         query.term_id,
         status,
+        scope_ref,
     )
     .await?;
 
@@ -146,10 +161,21 @@ pub async fn list_evaluations(
     }))
 }
 
-pub async fn get_evaluation(state: &AppState, id: Uuid) -> Result<EvaluationResponse, AppError> {
+pub async fn get_evaluation(
+    state: &AppState,
+    id: Uuid,
+    scope: Option<&TeacherScope>,
+) -> Result<EvaluationResponse, AppError> {
     let eval = repositories::find_evaluation_by_id(&state.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if let Some(s) = scope
+        && s.is_teacher()
+        && !s.base_course_subject_ids.contains(&eval.course_subject_id)
+    {
+        // ADR-0009 D4: `evaluations` no goza de homeroom-view.
+        return Err(AppError::NotFound);
+    }
     Ok(assemble_evaluation_response(&state.db, &eval, None, None).await)
 }
 
@@ -411,6 +437,7 @@ pub async fn create_grade(
 pub async fn list_grades(
     state: &AppState,
     query: ListGradesQuery,
+    scope: Option<&TeacherScope>,
 ) -> Result<Page<GradeResponse>, AppError> {
     let limit = query.pagination.effective_limit();
     let fetch_limit = (limit as u64).saturating_add(1);
@@ -420,6 +447,15 @@ pub async fn list_grades(
         None => None,
     };
 
+    let scope_ids = scope.and_then(|s| {
+        if s.is_teacher() {
+            Some(s.read_course_subject_ids())
+        } else {
+            None
+        }
+    });
+    let scope_ref = scope_ids.as_deref();
+
     let rows = repositories::list_grades_paginated(
         &state.db,
         cursor,
@@ -427,6 +463,7 @@ pub async fn list_grades(
         query.enrollment_id,
         query.evaluation_id,
         query.course_subject_id,
+        scope_ref,
     )
     .await?;
 
@@ -446,10 +483,19 @@ pub async fn list_grades(
     Ok(build_page(responses, limit, |r| (r.graded_at.into(), r.id)))
 }
 
-pub async fn get_grade(state: &AppState, id: Uuid) -> Result<GradeResponse, AppError> {
+pub async fn get_grade(
+    state: &AppState,
+    id: Uuid,
+    scope: Option<&TeacherScope>,
+) -> Result<GradeResponse, AppError> {
     let grade = repositories::find_grade_by_id(&state.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if let Some(s) = scope
+        && !s.allows_read(grade.course_subject_id)
+    {
+        return Err(AppError::NotFound);
+    }
     Ok(assemble_grade_response(&state.db, &grade, None).await)
 }
 
@@ -850,6 +896,7 @@ pub async fn create_term_result(
 pub async fn list_term_results(
     state: &AppState,
     query: ListTermResultsQuery,
+    scope: Option<&TeacherScope>,
 ) -> Result<Page<TermResultResponse>, AppError> {
     let limit = query.pagination.effective_limit();
     let fetch_limit = (limit as u64).saturating_add(1);
@@ -859,6 +906,15 @@ pub async fn list_term_results(
         None => None,
     };
 
+    let scope_ids = scope.and_then(|s| {
+        if s.is_teacher() {
+            Some(s.read_course_subject_ids())
+        } else {
+            None
+        }
+    });
+    let scope_ref = scope_ids.as_deref();
+
     let rows = repositories::list_term_results_paginated(
         &state.db,
         cursor,
@@ -866,6 +922,7 @@ pub async fn list_term_results(
         query.enrollment_id,
         query.course_subject_id,
         query.term_id,
+        scope_ref,
     )
     .await?;
 
@@ -895,10 +952,19 @@ pub async fn list_term_results(
     }))
 }
 
-pub async fn get_term_result(state: &AppState, id: Uuid) -> Result<TermResultResponse, AppError> {
+pub async fn get_term_result(
+    state: &AppState,
+    id: Uuid,
+    scope: Option<&TeacherScope>,
+) -> Result<TermResultResponse, AppError> {
     let result = repositories::find_term_result_by_id(&state.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
+    if let Some(s) = scope
+        && !s.allows_read(result.course_subject_id)
+    {
+        return Err(AppError::NotFound);
+    }
     Ok(assemble_term_result_response(&state.db, &result, None, None, None).await)
 }
 

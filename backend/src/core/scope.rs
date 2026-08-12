@@ -65,6 +65,17 @@ impl TeacherScope {
         all
     }
 
+    /// Lista de `course_subject_id` visibles en lectura sobre los
+    /// recursos que NO admiten homeroom-view (p. ej. `evaluations`).
+    /// Solo base; el homeroom-view es exclusivo de `Grade*` per
+    /// ADR-0009 D4 + ADR-0010 D5-bis.
+    pub fn read_course_subject_ids_no_homeroom(&self) -> Vec<Uuid> {
+        if !self.is_teacher() {
+            return Vec::new();
+        }
+        self.base_course_subject_ids.iter().copied().collect()
+    }
+
     /// ¿El usuario puede leer filas sobre este `course_subject_id`?
     /// No-docente siempre ve todo.
     pub fn allows_read(&self, course_subject_id: Uuid) -> bool {

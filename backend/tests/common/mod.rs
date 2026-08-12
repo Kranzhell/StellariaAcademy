@@ -297,3 +297,118 @@ pub fn mint_token(state: &AppState, user_id: uuid::Uuid, email: &str, role: &str
     );
     encode_token(&claims, &state.jwt).expect("encode token")
 }
+
+/// Crea un empleado docente y un usuario vinculado, y devuelve el
+/// token de login del docente. El director ya debe estar bootstrapeado
+/// en la app. Helper central para tests del filtro `TeacherScope`.
+#[allow(dead_code)]
+pub async fn bootstrap_teacher(
+    app: &TestApp,
+    director_token: &str,
+    email: &str,
+    password: &str,
+) -> (String, uuid::Uuid) {
+    use axum::body::Body;
+    use axum::http::{Method, Request};
+    use tower::ServiceExt;
+
+    let (_, emp) = {
+        use serde_json::json;
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/employees")
+                    .header("content-type", "application/json")
+                    .header("Authorization", format!("Bearer {director_token}"))
+                    .body(Body::from(
+                        json!({
+                            "person": {"first_names": "Doc", "last_names": "Ente"},
+                            "employee_code": short_code("EMP"),
+                            "employee_type": "teacher"
+                        })
+                        .to_string(),
+                    ))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+        let status = resp.status();
+        let bytes = http_body_util::BodyExt::collect(resp.into_body())
+            .await
+            .expect("test assertion")
+            .to_bytes();
+        let json: serde_json::Value =
+            serde_json::from_slice(&bytes).expect("test assertion");
+        (status, json)
+    };
+    let employee_id: uuid::Uuid = emp["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    {
+        use serde_json::json;
+        let resp = app
+            .router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/v1/users")
+                    .header("content-type", "application/json")
+                    .header("Authorization", format!("Bearer {director_token}"))
+                    .body(Body::from(
+                        json!({
+                            "employee_id": employee_id,
+                            "email": email,
+                            "password": password,
+                            "status": "active"
+                        })
+                        .to_string(),
+                    ))
+                    .expect("test assertion"),
+            )
+            .await
+            .expect("test assertion");
+        assert_eq!(resp.status(), axum::http::StatusCode::CREATED);
+    }
+
+    let login_body = serde_json::json!({
+        "email": email,
+        "password": password
+    });
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(login_body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    assert_eq!(
+        resp.status(),
+        axum::http::StatusCode::OK,
+        "teacher login failed"
+    );
+    let body = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).expect("test assertion");
+    assert_eq!(
+        json["role"].as_str().expect("test assertion"),
+        "teacher",
+        "expected role 'teacher' from login"
+    );
+    let token = json["token"].as_str().expect("test assertion").to_string();
+    (token, employee_id)
+}

@@ -349,8 +349,13 @@ async fn get_term_result_should_return_200_with_relations() {
 async fn teacher_can_read_but_not_create_term_results() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let teacher_token =
-        common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
+    let (teacher_token, _) = common::bootstrap_teacher(
+        &app,
+        &f.token,
+        "teacher@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
 
     let (status, _) = request_json(
         &app,
