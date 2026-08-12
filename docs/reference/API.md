@@ -1099,7 +1099,10 @@ Operación transaccional con auditoría `action = "void"`. Requiere
 (string), `qualitative_grade?` (string), `observation?`, `graded_at`,
 `voided_at?`, `voided_by_employee_id?`, `void_reason?`,
 `supersedes_grade_id?`, `evaluation: EvaluationSummaryForGrade?` (id,
-title, evaluation_number).
+title, evaluation_number), `via_homeroom_view` (bool — `true` cuando la
+nota es visible para el solicitante únicamente porque es docente-guía
+del curso del estudiante; ver [ADR-0010](../decisions/0010-teacher-scope-revision.md)
+§D5-bis.3).
 
 **Auditoría (transaccional):** cada `create`, `supersede` y `void`
 inserta una fila en `academic_audit_logs` con
@@ -1144,7 +1147,9 @@ Requiere `GradeRead`. `404` si no existe.
 `term_id`, `quantitative_final?` (string), `qualitative_final?` (string),
 `calculated_at`, `closed_at?`, `closed_by_employee_id?`,
 `enrollment: EnrollmentSummaryForResult?` (id, student_id),
-`course_subject: CourseSubjectEvalSummary?`, `term: TermEvalSummary?`.
+`course_subject: CourseSubjectEvalSummary?`, `term: TermEvalSummary?`,
+`via_homeroom_view` (bool — mismo contrato que `GradeResponse`; ver
+[ADR-0010](../decisions/0010-teacher-scope-revision.md) §D5-bis.3).
 
 **Auditoría:** cada `create` en `term_subject_results` inserta una fila
 en `academic_audit_logs` con `entity_table = "term_subject_result"` y

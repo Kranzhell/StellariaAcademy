@@ -104,6 +104,13 @@ pub struct GradeResponse {
     pub void_reason: Option<String>,
     pub supersedes_grade_id: Option<Uuid>,
     pub evaluation: Option<EvaluationSummaryForGrade>,
+    /// `true` cuando esta nota es visible para el solicitante únicamente
+    /// porque es docente-guía del curso del estudiante, no porque imparta
+    /// la materia (`course_subject_id` está en `homeroom_only_course_subject_ids`
+    /// del `TeacherScope`). `false` para superusuarios, administrativos o
+    /// docentes cuya materia impartida la incluye en `base_course_subject_ids`.
+    /// Ver ADR-0010 §D5-bis.3.
+    pub via_homeroom_view: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,6 +155,11 @@ pub struct TermResultResponse {
     pub enrollment: Option<EnrollmentSummaryForResult>,
     pub course_subject: Option<CourseSubjectEvalSummary>,
     pub term: Option<TermEvalSummary>,
+    /// `true` cuando este resultado es visible para el solicitante únicamente
+    /// porque es docente-guía del curso del estudiante, no porque imparta la
+    /// materia (`course_subject_id` está en `homeroom_only_course_subject_ids`
+    /// del `TeacherScope`). Ver ADR-0010 §D5-bis.3.
+    pub via_homeroom_view: bool,
 }
 
 #[derive(Debug, Serialize)]

@@ -1866,3 +1866,691 @@ async fn patch_course_should_400_when_homeroom_teacher_id_not_an_employee() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+// ── via_homeroom_view (ADR-0010 D5-bis.3) ────────────────────────────────
+//
+// El flag `via_homeroom_view` en GradeResponse y TermResultResponse se
+// computa así:
+//   - `false` para superusuarios / administrativos (no hay TeacherScope).
+//   - `false` cuando el `course_subject_id` está en `base_course_subject_ids`
+//     (el docente imparte esa materia — la ve por su asignación directa).
+//   - `true` cuando el `course_subject_id` está solo en
+//     `homeroom_only_course_subject_ids` (el docente no imparte la materia
+//     pero es guía del curso del estudiante).
+//
+// Las siguientes specs verifican este contrato sobre los endpoints GET.
+// El helper ya existente `teacher_as_homeroom_guide_sees_homeroom_view_grades`
+// (líneas 500-728) crea un curso con dos `course_subjects` y el docente
+// asignado a uno solo: reusamos ese patrón pero inspeccionando el flag.
+
+#[tokio::test]
+async fn grade_in_base_scope_has_via_homeroom_view_false() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-base@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, subject1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs1) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject1_id})),
+    )
+    .await;
+    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // El docente imparte cs1 (entra en base scope).
+    let (ta_status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "employee_id": teacher_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    assert_eq!(ta_status, StatusCode::CREATED);
+
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "B"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, ev) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/evaluations",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "term_id": term_id,
+            "evaluation_number": 1,
+            "title": "E1",
+            "weight_percentage": 30.0
+        })),
+    )
+    .await;
+    let evaluation_id: Uuid = ev["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs1_id,
+            "evaluation_id": evaluation_id,
+            "quantitative_grade": 18.0
+        })),
+    )
+    .await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/grades",
+        &teacher_token,
+        None,
+    )
+    .await;
+    let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 1, "docente con asignación en base scope debe ver 1 nota");
+    assert!(
+        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        "la nota de un course_subject que el docente imparte NO es homeroom-view"
+    );
+}
+
+#[tokio::test]
+async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-hr@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // cs1 la imparte el docente; cs2 NO — solo visible por homeroom-view.
+    let (_, subject1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, subject2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject2_id: Uuid = subject2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs1) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject1_id})),
+    )
+    .await;
+    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, cs2) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject2_id})),
+    )
+    .await;
+    let cs2_id: Uuid = cs2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (ta_status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "employee_id": teacher_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    assert_eq!(ta_status, StatusCode::CREATED);
+
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "H"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Nota en cs1 (base scope) y nota en cs2 (homeroom-view).
+    let (_, ev1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/evaluations",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "term_id": term_id,
+            "evaluation_number": 1,
+            "title": "E1",
+            "weight_percentage": 30.0
+        })),
+    )
+    .await;
+    let ev1_id: Uuid = ev1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, ev2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/evaluations",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs2_id,
+            "term_id": term_id,
+            "evaluation_number": 1,
+            "title": "E2",
+            "weight_percentage": 30.0
+        })),
+    )
+    .await;
+    let ev2_id: Uuid = ev2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs1_id,
+            "evaluation_id": ev1_id,
+            "quantitative_grade": 18.0
+        })),
+    )
+    .await;
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/grades",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs2_id,
+            "evaluation_id": ev2_id,
+            "quantitative_grade": 12.0
+        })),
+    )
+    .await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/grades",
+        &teacher_token,
+        None,
+    )
+    .await;
+    let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 2, "docente guía debe ver 2 notas (base + homeroom-view)");
+
+    // Indexamos por course_subject_id porque el orden por graded_at DESC
+    // no garantiza una posición estable al insertar en milisegundos próximos.
+    let mut by_cs: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
+    for item in items {
+        let cs_id = item["course_subject_id"].as_str().expect("test assertion").to_string();
+        let via = item["via_homeroom_view"].as_bool().expect("test assertion");
+        by_cs.insert(cs_id, via);
+    }
+    assert_eq!(
+        by_cs.get(&cs1_id.to_string()).copied(),
+        Some(false),
+        "nota de materia impartida → via_homeroom_view=false"
+    );
+    assert_eq!(
+        by_cs.get(&cs2_id.to_string()).copied(),
+        Some(true),
+        "nota de materia que NO imparte → via_homeroom_view=true"
+    );
+}
+
+#[tokio::test]
+async fn director_seeing_a_grade_has_via_homeroom_view_false() {
+    // Para roles distintos de Teacher, el TeacherScope es `empty()`
+    // (employee_id=None) y `via_homeroom_view` siempre es `false`.
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_course_fixture(&app).await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/grades",
+        &f.director_token,
+        None,
+    )
+    .await;
+    let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 1);
+    assert!(
+        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        "director (no es Teacher) → via_homeroom_view siempre false"
+    );
+}
+
+#[tokio::test]
+async fn term_result_in_base_scope_has_via_homeroom_view_false() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-tr-base@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, subject1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs1) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject1_id})),
+    )
+    .await;
+    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (ta_status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "employee_id": teacher_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    assert_eq!(ta_status, StatusCode::CREATED);
+
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "TR"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/term-results",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs1_id,
+            "term_id": term_id,
+            "quantitative_final": 17.0
+        })),
+    )
+    .await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_token,
+        None,
+    )
+    .await;
+    let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 1, "docente con asignación en base scope debe ver 1 resultado");
+    assert!(
+        !items[0]["via_homeroom_view"].as_bool().expect("test assertion"),
+        "el resultado de un course_subject que el docente imparte NO es homeroom-view"
+    );
+}
+
+#[tokio::test]
+async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-tr-hr@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, subject1) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject1_id: Uuid = subject1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, subject2) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject2_id: Uuid = subject2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, cs1) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject1_id})),
+    )
+    .await;
+    let cs1_id: Uuid = cs1["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, cs2) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject2_id})),
+    )
+    .await;
+    let cs2_id: Uuid = cs2["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (ta_status, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &director_token,
+        Some(json!({
+            "course_subject_id": cs1_id,
+            "employee_id": teacher_id,
+            "role": "primary",
+            "workload_percentage": 100.0
+        })),
+    )
+    .await;
+    assert_eq!(ta_status, StatusCode::CREATED);
+
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "TR2"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Resultado de lapso en cs1 (base) y en cs2 (homeroom-view).
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/term-results",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs1_id,
+            "term_id": term_id,
+            "quantitative_final": 17.0
+        })),
+    )
+    .await;
+    request_json(
+        &app,
+        Method::POST,
+        "/api/v1/term-results",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs2_id,
+            "term_id": term_id,
+            "quantitative_final": 13.0
+        })),
+    )
+    .await;
+
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_token,
+        None,
+    )
+    .await;
+    let items = body["items"].as_array().expect("test assertion");
+    assert_eq!(items.len(), 2, "docente guía debe ver 2 resultados (base + homeroom-view)");
+
+    let mut by_cs: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
+    for item in items {
+        let cs_id = item["course_subject_id"].as_str().expect("test assertion").to_string();
+        let via = item["via_homeroom_view"].as_bool().expect("test assertion");
+        by_cs.insert(cs_id, via);
+    }
+    assert_eq!(
+        by_cs.get(&cs1_id.to_string()).copied(),
+        Some(false),
+        "resultado de materia impartida → via_homeroom_view=false"
+    );
+    assert_eq!(
+        by_cs.get(&cs2_id.to_string()).copied(),
+        Some(true),
+        "resultado de materia que NO imparte → via_homeroom_view=true"
+    );
+}

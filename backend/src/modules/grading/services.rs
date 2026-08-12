@@ -431,7 +431,7 @@ pub async fn create_grade(
     let grade = repositories::find_grade_by_id(&state.db, inserted.id)
         .await?
         .ok_or_else(|| AppError::Internal("grade not found after insert".into()))?;
-    Ok(assemble_grade_response(&state.db, &grade, None).await)
+    Ok(assemble_grade_response(&state.db, &grade, None, false).await)
 }
 
 pub async fn list_grades(
@@ -478,7 +478,8 @@ pub async fn list_grades(
         .iter()
         .map(|r| {
             let e = eval_map.get(&r.evaluation_id);
-            to_grade_response(r, e)
+            let via_homeroom_view = compute_via_homeroom_view(scope, r.course_subject_id);
+            to_grade_response(r, e, via_homeroom_view)
         })
         .collect();
 
@@ -543,7 +544,13 @@ pub async fn get_grade(
     {
         return Err(AppError::NotFound);
     }
-    Ok(assemble_grade_response(&state.db, &grade, None).await)
+    Ok(assemble_grade_response(
+        &state.db,
+        &grade,
+        None,
+        compute_via_homeroom_view(scope, grade.course_subject_id),
+    )
+    .await)
 }
 
 /// PATCH de corrección: anula la nota vigente y crea una nueva fila
@@ -661,7 +668,7 @@ pub async fn supersede_grade(
     let new_grade = repositories::find_grade_by_id(&state.db, inserted.id)
         .await?
         .ok_or_else(|| AppError::Internal("grade not found after supersede".into()))?;
-    Ok(assemble_grade_response(&state.db, &new_grade, None).await)
+    Ok(assemble_grade_response(&state.db, &new_grade, None, false).await)
 }
 
 /// DELETE: anula una nota activa. Emite `audit` con action = 'void'.
@@ -708,6 +715,7 @@ async fn assemble_grade_response(
     db: &sea_orm::DatabaseConnection,
     grade: &student_evaluation_grades::Model,
     eval: Option<&evaluations::Model>,
+    via_homeroom_view: bool,
 ) -> GradeResponse {
     let eval = match eval {
         Some(e) => Some(e.clone()),
@@ -716,12 +724,13 @@ async fn assemble_grade_response(
             .ok()
             .flatten(),
     };
-    to_grade_response(grade, eval.as_ref())
+    to_grade_response(grade, eval.as_ref(), via_homeroom_view)
 }
 
 fn to_grade_response(
     m: &student_evaluation_grades::Model,
     eval: Option<&evaluations::Model>,
+    via_homeroom_view: bool,
 ) -> GradeResponse {
     GradeResponse {
         id: m.id,
@@ -742,7 +751,23 @@ fn to_grade_response(
             title: e.title.clone(),
             evaluation_number: e.evaluation_number,
         }),
+        via_homeroom_view,
     }
+}
+
+/// Computa el flag `via_homeroom_view` para una nota/resultado, mirando si
+/// el solicitante es un docente cuya materia está solo en el conjunto
+/// `homeroom_only_course_subject_ids` de su `TeacherScope` (es decir, la ve
+/// únicamente porque es docente-guía del curso del estudiante). Para roles
+/// distintos de `Teacher` siempre devuelve `false`. Ver ADR-0010 §D5-bis.3.
+fn compute_via_homeroom_view(scope: Option<&TeacherScope>, course_subject_id: Uuid) -> bool {
+    scope
+        .map(|s| {
+            s.is_teacher()
+                && s.homeroom_only_course_subject_ids
+                    .contains(&course_subject_id)
+        })
+        .unwrap_or(false)
 }
 
 fn grade_to_audit_json(m: &student_evaluation_grades::Model) -> serde_json::Value {
@@ -979,7 +1004,7 @@ pub async fn create_term_result(
     let result = repositories::find_term_result_by_id(&state.db, inserted.id)
         .await?
         .ok_or_else(|| AppError::Internal("term_result not found after insert".into()))?;
-    Ok(assemble_term_result_response(&state.db, &result, None, None, None).await)
+    Ok(assemble_term_result_response(&state.db, &result, None, None, None, false).await)
 }
 
 pub async fn list_term_results(
@@ -1034,7 +1059,8 @@ pub async fn list_term_results(
             let e = enr_map.get(&r.enrollment_id);
             let c = cs_map.get(&r.course_subject_id);
             let t = t_map.get(&r.term_id);
-            to_term_result_response(r, e, c, t)
+            let via_homeroom_view = compute_via_homeroom_view(scope, r.course_subject_id);
+            to_term_result_response(r, e, c, t, via_homeroom_view)
         })
         .collect();
 
@@ -1056,7 +1082,15 @@ pub async fn get_term_result(
     {
         return Err(AppError::NotFound);
     }
-    Ok(assemble_term_result_response(&state.db, &result, None, None, None).await)
+    Ok(assemble_term_result_response(
+        &state.db,
+        &result,
+        None,
+        None,
+        None,
+        compute_via_homeroom_view(scope, result.course_subject_id),
+    )
+    .await)
 }
 
 async fn assemble_term_result_response(
@@ -1065,6 +1099,7 @@ async fn assemble_term_result_response(
     enr: Option<&enrollments::Model>,
     cs: Option<&course_subjects::Model>,
     t: Option<&academic_terms::Model>,
+    via_homeroom_view: bool,
 ) -> TermResultResponse {
     let enr = match enr {
         Some(v) => Some(v.clone()),
@@ -1087,7 +1122,7 @@ async fn assemble_term_result_response(
             .ok()
             .flatten(),
     };
-    to_term_result_response(r, enr.as_ref(), cs.as_ref(), t.as_ref())
+    to_term_result_response(r, enr.as_ref(), cs.as_ref(), t.as_ref(), via_homeroom_view)
 }
 
 fn to_term_result_response(
@@ -1095,6 +1130,7 @@ fn to_term_result_response(
     enr: Option<&enrollments::Model>,
     cs: Option<&course_subjects::Model>,
     t: Option<&academic_terms::Model>,
+    via_homeroom_view: bool,
 ) -> TermResultResponse {
     TermResultResponse {
         id: m.id,
@@ -1120,6 +1156,7 @@ fn to_term_result_response(
             term_number: t.term_number,
             name: t.name.clone(),
         }),
+        via_homeroom_view,
     }
 }
 
