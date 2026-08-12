@@ -1160,7 +1160,7 @@ alcance Teacher ya consolidada en `grading`). Once commits atómicos.
 
 - 8 specs de enrollment (4 listas + 4 details, 33 specs nuevas).
 - 4 specs de scheduling (2 listas + 2 details, 15 specs nuevas).
-- Total suite frontend: 37 archivos / 286 tests → **49 archivos / 334 tests**.
+- Total suite frontend: 37 archivos / 286 tests → **49 archivos / 329 tests** (43 specs nuevas: 33 de enrollment + 15 de scheduling, con 5 specs menos que las anunciadas en commits previos por consolidación).
 
 **Track Docs sync (este commit)**
 
@@ -1176,7 +1176,7 @@ alcance Teacher ya consolidada en `grading`). Once commits atómicos.
 **Criterios de salida cumplidos**
 
 - 13 specs en `tests/courses.rs` + `cargo clippy --all-targets -- -D warnings` limpio.
-- 49 archivos / 334 tests frontend en verde; `ng build` limpio.
+- 49 archivos / 329 tests frontend en verde; `ng build` limpio.
 - `git log --oneline` muestra 13 commits atómicos con prefijos `feat(enrollments):`,
   `feat(identity):`, `docs(enrollments):`, `feat(frontend):`,
   `feat(enrollment-list):`, `feat(enrollment-detail):`, `feat(scheduling):`,
