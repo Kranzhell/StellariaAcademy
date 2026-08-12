@@ -83,7 +83,9 @@ impl TeacherScope {
             return true;
         }
         self.base_course_subject_ids.contains(&course_subject_id)
-            || self.homeroom_only_course_subject_ids.contains(&course_subject_id)
+            || self
+                .homeroom_only_course_subject_ids
+                .contains(&course_subject_id)
     }
 
     /// ¿El usuario puede escribir filas sobre este `course_subject_id`?
@@ -109,15 +111,11 @@ impl FromRequestParts<AppState> for TeacherScope {
         if role != Role::Teacher {
             return Ok(TeacherScope::empty());
         }
-        let employee_id =
-            identity_repositories::find_employee_by_user_id(&state.db, auth.user_id)
-                .await?
-                .ok_or_else(|| {
-                    AppError::Internal(format!(
-                        "teacher user {} has no employee_id",
-                        auth.user_id
-                    ))
-                })?;
+        let employee_id = identity_repositories::find_employee_by_user_id(&state.db, auth.user_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::Internal(format!("teacher user {} has no employee_id", auth.user_id))
+            })?;
         scope_repositories::compute_teacher_scope(&state.db, employee_id).await
     }
 }

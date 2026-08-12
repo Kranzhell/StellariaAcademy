@@ -151,9 +151,7 @@ pub async fn list_evaluations_paginated<C: ConnectionTrait>(
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        condition = condition.add(
-            evaluations::Column::CourseSubjectId.is_in(ids.iter().copied()),
-        );
+        condition = condition.add(evaluations::Column::CourseSubjectId.is_in(ids.iter().copied()));
     }
 
     let rows = evaluations::Entity::find()
@@ -316,9 +314,8 @@ pub async fn list_grades_paginated<C: ConnectionTrait>(
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        condition = condition.add(
-            student_evaluation_grades::Column::CourseSubjectId.is_in(ids.iter().copied()),
-        );
+        condition = condition
+            .add(student_evaluation_grades::Column::CourseSubjectId.is_in(ids.iter().copied()));
     }
 
     let rows = student_evaluation_grades::Entity::find()
@@ -357,10 +354,8 @@ pub async fn list_active_enrollments_in_teacher_courses<C: ConnectionTrait>(
         .column(enrollments::Column::Id)
         .filter(enrollments::Column::Id.is_in(enrollment_ids))
         .filter(
-            enrollments::Column::Status.is_in([
-                EnrollmentStatus::Active,
-                EnrollmentStatus::Promoted,
-            ]),
+            enrollments::Column::Status
+                .is_in([EnrollmentStatus::Active, EnrollmentStatus::Promoted]),
         )
         .filter(enrollments::Column::DeletedAt.is_null())
         .inner_join(courses::Entity)
@@ -478,9 +473,8 @@ pub async fn list_term_results_paginated<C: ConnectionTrait>(
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        condition = condition.add(
-            term_subject_results::Column::CourseSubjectId.is_in(ids.iter().copied()),
-        );
+        condition =
+            condition.add(term_subject_results::Column::CourseSubjectId.is_in(ids.iter().copied()));
     }
 
     let rows = term_subject_results::Entity::find()

@@ -4,9 +4,7 @@
 //! (base) y [ADR-0010](https://docs/decisions/0010-teacher-scope-revision.md) §D5-bis
 //! (homeroom-view).
 
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
-};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use std::collections::HashSet;
 use uuid::Uuid;
 

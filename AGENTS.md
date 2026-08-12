@@ -582,6 +582,34 @@ atómicos:
 - este docs sync (AGENTS, ROADMAP, MAP, API, TESTING, CONTEXT,
   hardening).
 
+**Iteración 12b (2026-08-12) — Índices de paginación por `created_at` (sin código de aplicación).**
+Cierra el warning `sqlx::query::slow statement` que disparó hoy
+`GET /api/v1/enrollments` (Seq Scan + Sort sobre 1.5 s con 0 filas),
+y audita el resto del repo en busca del mismo patrón latente. Un
+solo commit atómico:
+
+- `feat(backend): añadir índices parciales para paginación created_at en 14 tablas`:
+  nueva migración `m20260812_032213_add_created_at_pagination_indexes`
+  (scaffoldeada con `sea-orm-cli migrate generate`). Crea 14 índices
+  parciales `(created_at DESC, id DESC) WHERE deleted_at IS NULL`
+  (o predicado equivalente) sobre: `enrollments` (la que disparó el
+  warning), `people`, `employees`, `students`, `guardians`, `subjects`,
+  `courses`, `course_subjects`, `teacher_assignments`, `classrooms`,
+  `users` (sin predicado: usa `status`), `evaluations`,
+  `student_evaluation_grades` (ordena por `graded_at`) y
+  `term_subject_results` (ordena por `calculated_at`). Cada índice
+  cubre tanto el `ORDER BY` (Index Only Scan + LIMIT) como el cursor
+  `(created_at, id) < ($1, $2)` (range scan). Verificado contra la DB
+  local con `EXPLAIN ANALYZE`: en `enrollments` con 5 000 filas, la
+  query pasa de Seq Scan + Sort (1.6 ms) a Index Only Scan (0.08 ms);
+  la brecha se amplifica con el tamaño de la tabla. Fuera de alcance
+  por decisión: `schedule_slots` (siempre pasa `school_year_id`,
+  indexado por la vía ya existente) y `school_years` (tabla trivial
+  ≤ ~10 filas). Cero código de aplicación tocado — los repositorios
+  ya emitían la SQL correcta; los specs del suite completo (227
+  integration tests) siguen verdes y `cargo clippy --all-targets`
+  limpio.
+
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
 

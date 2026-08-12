@@ -505,7 +505,10 @@ async fn filter_homeroom_view_grades(
 
     let enrollment_ids: Vec<Uuid> = rows
         .iter()
-        .filter(|r| s.homeroom_only_course_subject_ids.contains(&r.course_subject_id))
+        .filter(|r| {
+            s.homeroom_only_course_subject_ids
+                .contains(&r.course_subject_id)
+        })
         .map(|r| r.enrollment_id)
         .collect();
     if enrollment_ids.is_empty() {
@@ -841,7 +844,10 @@ async fn filter_homeroom_view_term_results(
 
     let enrollment_ids: Vec<Uuid> = rows
         .iter()
-        .filter(|r| s.homeroom_only_course_subject_ids.contains(&r.course_subject_id))
+        .filter(|r| {
+            s.homeroom_only_course_subject_ids
+                .contains(&r.course_subject_id)
+        })
         .map(|r| r.enrollment_id)
         .collect();
     if enrollment_ids.is_empty() {

@@ -192,6 +192,7 @@ de forma explícita y consistente.
 | `m20260628_100000_add_integrity_and_index_constraints` | D11–D14 | Cierra las decisiones D11 (FK compuestas y parciales), D12 (coherencia `enrollments` ↔ `school_years` y `academic_terms`), D13 (índices covering y unicidad parcial) y D14 (GIN sobre `before_data` de auditoría). |
 | `m20260630_120000_relax_grades_void_constraint` | D15 | Relaja `chk_grades_void_data` para que `voided_by_employee_id` pueda ser `NULL`; exige solo que `voided_at` y `void_reason` vayan juntos. Habilita la anulación via `DELETE` con cuerpo `{reason}` del cliente. |
 | `m20260808_120000_venezuelan_academic_calendar` | ADR-0007 | Aplica las reglas VE al calendario académico: truncate + recambio de los enums `academic_stage` (3 valores oficiales) y `grading_scale_type` (2 oficiales + 1 práctica), CHECK `term_number ∈ 1..=3`, columnas `is_default` (lapsos) y `is_active`/`stage_order` (niveles), y sembrado canónico de 14 niveles académicos. La app estaba en desarrollo — la migración es destructiva por acuerdo documentado en el ADR. |
+| `m20260812_032213_add_created_at_pagination_indexes` | — | Cierra el riesgo de `sqlx::query::slow statement` por ordenación sobre `created_at` (y `graded_at` / `calculated_at`) en listados paginados: añade 14 índices parciales `(created_at DESC, id DESC) WHERE deleted_at IS NULL` (o predicado equivalente) sobre `enrollments`, `people`, `employees`, `students`, `guardians`, `subjects`, `courses`, `course_subjects`, `teacher_assignments`, `classrooms`, `users` (sin predicado, usa `status`), `evaluations`, `student_evaluation_grades` y `term_subject_results`. Cada índice cubre tanto el camino sin filtros (Index Only Scan + LIMIT) como el cursor de paginación `(created_at, id) < ($1, $2)` (range scan). No añade ni quita tablas — solo `CREATE INDEX`. |
 
 Cada nueva migración se nombra con la fecha UTC de creación
 (`YYYYMMDD_HHMMSS`) y un slug descriptivo. Las entidades generadas se
@@ -209,6 +210,7 @@ refuerza:
 | Covering | Nota vigente incluye valores y fecha; matrícula vigente incluye curso y fecha; búsqueda de personas incluye documento y correo. |
 | Unicidad parcial | Una nota vigente; una matrícula actual por estudiante/año. |
 | JSONB | GIN sobre `before_data`; la migración inicial ya incluye GIN sobre `after_data`. |
+| Paginación por `created_at` (Iteración 12b) | Parciales `(created_at DESC, id DESC) WHERE deleted_at IS NULL` sobre `enrollments`, `people`, `employees`, `students`, `guardians`, `subjects`, `courses`, `course_subjects`, `teacher_assignments`, `classrooms`, `evaluations`. `users` lleva el mismo índice pleno (sin predicado: usa `status`, no `deleted_at`). `student_evaluation_grades` y `term_subject_results` ordenan por `graded_at` y `calculated_at` respectivamente — sus índices parciales reflejan esos nombres de columna y los predicados `WHERE voided_at IS NULL` / `WHERE closed_at IS NULL`. Cubren el Index Only Scan del `ORDER BY` y el range scan del cursor `(ts, id) < ($1, $2)`. |
 
 Un índice nuevo requiere un patrón de consulta demostrado. Revisar el plan con
 `EXPLAIN`; usar `EXPLAIN ANALYZE` solo sabiendo que ejecuta la consulta. Para
