@@ -1,0 +1,113 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/grading/evaluations" class="hover:underline">Calificaciones / Evaluaciones</a>
+    </p>
+    @if (evaluation(); as e) {
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div class="flex flex-col gap-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">{{ e.title }}</h1>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(e.status) }}">
+              {{ statusLabel(e.status) }}
+            </span>
+          </div>
+          <p class="text-sm text-(--color-text-muted)">Evaluación #{{ e.evaluation_number }}</p>
+        </div>
+        @if (canManage()) {
+          <button
+            type="button"
+            data-testid="delete-evaluation"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (deleteError(); as err) {
+    <p role="alert" data-testid="delete-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
+      {{ err }}
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">edit_note</span>
+      <p class="font-medium text-(--color-text)">No se encontró la evaluación solicitada.</p>
+      <p class="text-sm mt-1">Puede que haya sido eliminada o que no tengas acceso a su materia.</p>
+      <a routerLink="/grading/evaluations" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (evaluation(); as e) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
+        <dd class="text-sm text-(--color-text)">
+          @if (e.term) {
+            Lapso {{ e.term.term_number }}@if (e.term.name) { · {{ e.term.name }} }
+          } @else {
+            —
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ e.course_subject_id }}</dd>
+      </div>
+      @if (e.weight_percentage) {
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Peso</dt>
+          <dd class="text-sm text-(--color-text)">{{ e.weight_percentage }}%</dd>
+        </div>
+      }
+      @if (e.due_on) {
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de entrega</dt>
+          <dd class="text-sm text-(--color-text)">{{ dueOnLabel(e) }}</dd>
+        </div>
+      }
+      @if (e.published_at) {
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Publicada</dt>
+          <dd class="text-sm text-(--color-text)">{{ publishedAtLabel(e) }}</dd>
+        </div>
+      }
+      @if (e.closed_at) {
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrada</dt>
+          <dd class="text-sm text-(--color-text)">{{ closedAtLabel(e) }}</dd>
+        </div>
+      }
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
+        <dd class="text-sm text-(--color-text)">{{ createdAtLabel(e) }}</dd>
+      </div>
+      @if (e.description) {
+        <div class="sm:col-span-2 flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Descripción</dt>
+          <dd class="text-sm text-(--color-text) whitespace-pre-line">{{ e.description }}</dd>
+        </div>
+      }
+    </dl>
+  }
+</section>
+
+@if (evaluation(); as e) {
+  <stl-confirm-dialog
+    [open]="deleteOpen()"
+    title="Eliminar evaluación"
+    [message]="'¿Eliminar «' + e.title + '»? Esta acción es un borrado lógico y se puede consultar más adelante.'"
+    confirmLabel="Eliminar"
+    confirmTone="danger"
+    (openChange)="deleteOpen.set($event)"
+    (cancel)="closeDeleteDialog()"
+    (confirm)="confirmDelete()" />
+}

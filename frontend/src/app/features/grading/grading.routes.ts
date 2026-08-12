@@ -20,15 +20,34 @@ export default [
           ),
       },
       {
+        path: 'evaluations/:id',
+        loadComponent: () =>
+          import('./evaluations/detail/evaluation-detail.component').then(
+            (m) => m.EvaluationDetailComponent,
+          ),
+      },
+      {
         path: 'grades',
         loadComponent: () =>
           import('./grades/list/grades-list.component').then((m) => m.GradesListComponent),
+      },
+      {
+        path: 'grades/:id',
+        loadComponent: () =>
+          import('./grades/detail/grade-detail.component').then((m) => m.GradeDetailComponent),
       },
       {
         path: 'term-results',
         loadComponent: () =>
           import('./term-results/list/term-results-list.component').then(
             (m) => m.TermResultsListComponent,
+          ),
+      },
+      {
+        path: 'term-results/:id',
+        loadComponent: () =>
+          import('./term-results/detail/term-result-detail.component').then(
+            (m) => m.TermResultDetailComponent,
           ),
       },
     ],
