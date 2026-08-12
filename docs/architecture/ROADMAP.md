@@ -1104,6 +1104,108 @@ read-only.
   runtime).
 - `git log --oneline` muestra 1 commit atómico con prefijo `docs:`.
 
+---
+
+### Iteración 12 (2026-08-12) — Frontend `enrollment` + `scheduling` read-only MVP + filtro homeroom Teacher (cerrada ✅)
+
+Cierra la última gran pieza de Fase 4 (junto con la migración de
+alcance Teacher ya consolidada en `grading`). Once commits atómicos.
+
+**Track Pre-work backend (cerrado en commit `881cae7`)**
+
+- Nuevo filtro `?homeroom_teacher_id=` en `GET /api/v1/courses`. Thread
+  dto → service → repository; opcional y combinable con los
+  existentes (`school_year_id`, `academic_level_id`). Soporta la
+  visibilidad homeroom-view del docente en `enrollment`.
+- `tests/courses.rs`: 2 specs nuevas (`list_courses_should_filter_by_homeroom_teacher`,
+  `list_courses_should_return_all_when_no_homeroom_filter`). Total
+  suite courses: 11 → 13.
+
+**Track Pre-work identity (cerrado en commit `4d85619`)**
+
+- `LoginResponse.employee_id: Option<Uuid>` añadido. El frontend
+  necesita el `employee_id` del usuario autenticado para filtrar
+  alcances homeroom cuando el rol es `Teacher`.
+- Test AC-3 (login exitoso) verifica que `employee_id` viene en el body.
+
+**Track Frontend enrollment (cerrado en 7 commits `18e12c8` → `079892c`)**
+
+- `enrollment.types.ts` espejo de `dto.rs` (5 entidades: subjects,
+  courses, course_subjects, teacher_assignments, enrollments + tipos
+  auxiliares GradingScale, EnrollmentStatus, EmployeeType + constantes
+  de labels/tones).
+- `enrollment.service.ts` con 9 métodos read-only.
+- `enrollment.routes.ts` con 9 rutas protegidas por `authGuard`.
+- `home/home.component.{ts,html,scss}` con sub-nav estilo directorio
+  + banner contextual Teacher que explica el alcance restringido.
+- 4 listas (subjects, courses, teacher_assignments, enrollments) con
+  paginación cursor, búsqueda client-side, load-more, empty / no-matches
+  diferenciados. Filtro homeroom Teacher client-side en courses y
+  enrollments.
+- 4 details read-only (subject, course con sub-card de course_subjects,
+  teacher_assignment, enrollment). Estado 404 diferenciado.
+
+**Track Frontend scheduling (cerrado en 4 commits `6a23872` → `994b8a2`)**
+
+- `scheduling.types.ts` con `DAY_OF_WEEK_LABEL` (1 = lunes … 7 = domingo).
+- `scheduling.service.ts` con 4 métodos read-only.
+- `scheduling.routes.ts` con 5 rutas protegidas por `authGuard`.
+- `home/home.component.*` con banner contextual TeacherScope (per
+  ADR-0009 D4 + Iteración 10).
+- 2 listas (classrooms, schedule_slots) con paginación cursor,
+  búsqueda, empty / no-matches.
+- 2 details read-only con estado 404 diferenciado.
+
+**Track Tests (cerrado en 2 commits `8d41706` + `e758b81`)**
+
+- 8 specs de enrollment (4 listas + 4 details, 33 specs nuevas).
+- 4 specs de scheduling (2 listas + 2 details, 15 specs nuevas).
+- Total suite frontend: 37 archivos / 286 tests → **49 archivos / 334 tests**.
+
+**Track Docs sync (este commit)**
+
+- `AGENTS.md` añade bloque "Iteración 12" en el resumen del estado.
+- `MAP.md` actualiza la nota sobre el feature `enrollment` y la
+  sección de frontend.
+- `API.md` documenta el nuevo `?homeroom_teacher_id=` en `GET /api/v1/courses`.
+- `TESTING.md` añade criterios de aceptación numerados (AC-12, AC-13).
+- `CONTEXT.md` refresca la fecha de última revisión manual.
+- `hardening.md` actualiza la entrada de autorización para mencionar
+  el alcance client-side en `enrollment`.
+
+**Criterios de salida cumplidos**
+
+- 13 specs en `tests/courses.rs` + `cargo clippy --all-targets -- -D warnings` limpio.
+- 49 archivos / 334 tests frontend en verde; `ng build` limpio.
+- `git log --oneline` muestra 13 commits atómicos con prefijos `feat(enrollments):`,
+  `feat(identity):`, `docs(enrollments):`, `feat(frontend):`,
+  `feat(enrollment-list):`, `feat(enrollment-detail):`, `feat(scheduling):`,
+  `feat(scheduling-list/detail):`, `test(enrollment):`, `test(scheduling):`,
+  `docs:`.
+
+**Fuera de alcance (para iteraciones futuras)**
+
+- Creación / edición / borrado de las 5 entidades de `enrollment` y
+  de las 2 entidades de `scheduling` (siguen como read-only).
+- Wizard multi-step de creación de enrollment (los `*Manage` solo
+  existen para superusuarios y administrativos; la creación es corta
+  pero requiere carga de school_years + academic_levels + subjects +
+  employees + courses con sus dependencias).
+- Validaciones EXCLUDE GIST de `schedule_slots` (`schedule_no_course_overlap`,
+  `schedule_no_teacher_overlap`, `schedule_no_classroom_overlap`)
+  implementadas a nivel servicio + tests de regresión de concurrencia
+  con `tokio::join!` (Iteración 2 de Fase 2 ya las dejó creadas en
+  schema; falta el flujo de creación).
+- Aplicar `TeacherScope` (backend) sobre `enrollments` para el docente
+  (hoy el filtrado es client-side; el backend no aplica scope sobre
+  `enrollments` per ADR-0009 D4).
+- Decidir si el `teacher` feature debe consolidarse como banner
+  contextual embebido en cada feature (patrón actual) o como página
+  propia con resumen de "mis cursos / mis evaluaciones / mis
+  estudiantes".
+
+---
+
 **Fuera de alcance (para iteración posterior)**
 
 - Implementación efectiva de D4 + D5 base + D5-bis (filtro base +

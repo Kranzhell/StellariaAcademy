@@ -158,10 +158,16 @@ Autentica y devuelve un JWT.
   "token": "eyJ...",
   "expires_at": "2026-06-28T20:00:00Z",
   "user_id": "uuid",
+  "employee_id": "uuid | null",
   "email": "correo@instituto.edu",
   "role": "director"
 }
 ```
+
+`employee_id` se devuelve como `null` cuando el usuario no está
+vinculado a un empleado (casos administrativos sin perfil laboral).
+El frontend lo usa para filtrar alcances homeroom en `enrollment`
+cuando el rol es `Teacher` (Iteración 12).
 
 ## Calendario académico
 

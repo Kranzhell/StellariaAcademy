@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha | 2026-08-11 |
-| Última revisión manual | 2026-08-12 (Iteración 11) |
+| Última revisión manual | 2026-08-12 (Iteración 12) |
 
 ## Propósito
 
