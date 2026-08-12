@@ -1,0 +1,225 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/grading/grades" class="hover:underline">Calificaciones / Notas</a>
+    </p>
+    @if (grade(); as g) {
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center gap-3">
+          <span class="grid place-items-center size-14 shrink-0 rounded-xl text-xl font-semibold {{ gradeTone(g) }}" aria-hidden="true">
+            {{ gradeText(g) }}
+          </span>
+          <div class="flex flex-col gap-1 min-w-0">
+            <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text)">
+              {{ g.evaluation?.title ?? 'Sin evaluación asociada' }}
+            </h1>
+            <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
+              <span>Registrada {{ gradedAtLabel(g) }}</span>
+              @if (g.qualitative_grade) {
+                <span>· {{ qualitativeLabel(g.qualitative_grade) }}</span>
+              }
+              @if (g.supersedes_grade_id) {
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">Corrección</span>
+              }
+              @if (g.via_homeroom_view) {
+                <span
+                  data-testid="homeroom-badge"
+                  title="Visible porque eres docente-guía del curso del estudiante, no porque impartas esta materia"
+                  class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+                  <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+                  Vista como docente-guía
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+        @if (canManage() && !g.voided_at) {
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="open-supersede"
+              (click)="openSupersedeDialog()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
+              Corregir
+            </button>
+            <button
+              type="button"
+              data-testid="open-void"
+              (click)="openVoidDialog()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">block</span>
+              Anular
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grade</span>
+      <p class="font-medium text-(--color-text)">No se encontró la nota solicitada.</p>
+      <p class="text-sm mt-1">Puede que haya sido anulada o que no tengas acceso a esta materia.</p>
+      <a routerLink="/grading/grades" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (grade(); as g) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ g.course_subject_id }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ g.enrollment_id }}</dd>
+      </div>
+      @if (g.observation) {
+        <div class="sm:col-span-2 flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Observación</dt>
+          <dd class="text-sm text-(--color-text) whitespace-pre-line">{{ g.observation }}</dd>
+        </div>
+      }
+      @if (g.supersedes_grade_id) {
+        <div class="sm:col-span-2 flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Sustituye a</dt>
+          <dd class="text-sm text-(--color-text) font-mono">{{ g.supersedes_grade_id }}</dd>
+        </div>
+      }
+      @if (g.voided_at) {
+        <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
+          <p class="text-xs uppercase tracking-wide text-(--color-danger)">Anulada</p>
+          <p class="text-sm text-(--color-text)">El {{ voidedAtLabel(g) }} por <span class="font-mono">{{ g.voided_by_employee_id ?? '—' }}</span></p>
+          @if (g.void_reason) {
+            <p class="text-sm text-(--color-text) italic">«{{ g.void_reason }}»</p>
+          }
+        </div>
+      }
+    </dl>
+  }
+</section>
+
+@if (grade(); as g) {
+  <stl-form-dialog
+    [open]="supersedeOpen()"
+    title="Corregir nota"
+    submitLabel="Registrar corrección"
+    [submitting]="supersedeSubmitting()"
+    [errorMessage]="supersedeError()"
+    [formId]="supersedeFormId"
+    (openChange)="supersedeOpen.set($event)"
+    (cancel)="closeSupersedeDialog()">
+    <form [id]="supersedeFormId" [formGroup]="supersedeForm" (ngSubmit)="submitSupersede()" class="flex flex-col gap-4" novalidate>
+      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Tipo de nota</legend>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="supersede-mode-quantitative"
+            (click)="setMode('quantitative')"
+            [class]="supersedeForm.controls.mode.value === 'quantitative'
+              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
+              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
+            Cuantitativa (0-20)
+          </button>
+          <button
+            type="button"
+            data-testid="supersede-mode-qualitative"
+            (click)="setMode('qualitative')"
+            [class]="supersedeForm.controls.mode.value === 'qualitative'
+              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
+              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
+            Cualitativa (letra)
+          </button>
+        </div>
+
+        @if (supersedeForm.controls.mode.value === 'quantitative') {
+          <stl-text-input
+            inputId="supersede-quantitative"
+            label="Nota cuantitativa"
+            [required]="true"
+            pattern="^(?:[0-9]|1[0-9]|20)(?:\.\d{1,2})?$"
+            helperText="Entre 0 y 20 con hasta 2 decimales."
+            [invalid]="supersedeForm.controls.quantitative_grade.invalid && supersedeForm.controls.quantitative_grade.touched"
+            [touched]="supersedeForm.controls.quantitative_grade.touched"
+            [formControl]="supersedeForm.controls.quantitative_grade" />
+        } @else {
+          <stl-select
+            inputId="supersede-qualitative"
+            label="Nota cualitativa"
+            [options]="qualitativeOptions"
+            [required]="true"
+            [invalid]="supersedeForm.controls.qualitative_grade.invalid && supersedeForm.controls.qualitative_grade.touched"
+            [touched]="supersedeForm.controls.qualitative_grade.touched"
+            [formControl]="supersedeForm.controls.qualitative_grade" />
+        }
+      </fieldset>
+
+      <stl-text-input
+        inputId="supersede-observation"
+        label="Observación"
+        helperText="Opcional. Contexto adicional visible para el equipo."
+        [formControl]="supersedeForm.controls.observation" />
+
+      <stl-text-input
+        inputId="supersede-reason"
+        label="Motivo"
+        [required]="true"
+        helperText="Obligatorio. Queda registrado en la auditoría."
+        [invalid]="supersedeForm.controls.reason.invalid && supersedeForm.controls.reason.touched"
+        [touched]="supersedeForm.controls.reason.touched"
+        [formControl]="supersedeForm.controls.reason" />
+    </form>
+  </stl-form-dialog>
+
+  <stl-form-dialog
+    [open]="voidOpen()"
+    title="Anular nota"
+    [submitting]="voidSubmitting()"
+    [errorMessage]="voidError()"
+    [formId]="voidFormId"
+    (openChange)="voidOpen.set($event)"
+    (cancel)="closeVoidDialog()">
+    <form [id]="voidFormId" [formGroup]="voidForm" (ngSubmit)="submitVoid()" class="flex flex-col gap-4" novalidate>
+      <p class="text-sm text-(--color-text)">
+        Vas a anular la nota actual. Esta acción es transaccional y queda registrada en la auditoría con el motivo que indiques a continuación.
+      </p>
+      <stl-text-input
+        inputId="void-reason"
+        label="Motivo de anulación"
+        [required]="true"
+        helperText="Obligatorio. Queda registrado en la auditoría."
+        [invalid]="voidForm.controls.reason.invalid && voidForm.controls.reason.touched"
+        [touched]="voidForm.controls.reason.touched"
+        [formControl]="voidForm.controls.reason" />
+    </form>
+    <ng-container stlDialogFooter>
+      <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end w-full gap-3">
+        <button
+          type="button"
+          (click)="closeVoidDialog()"
+          class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          data-testid="void-confirm"
+          [disabled]="voidSubmitting()"
+          [attr.form]="voidFormId"
+          class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-danger) text-neutral-0 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
+          @if (voidSubmitting()) {
+            <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+            Anulando…
+          } @else {
+            Anular nota
+          }
+        </button>
+      </div>
+    </ng-container>
+  </stl-form-dialog>
+}

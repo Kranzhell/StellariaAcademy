@@ -1,0 +1,63 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/grading/term-results" class="hover:underline">Calificaciones / Resultados por lapso</a>
+    </p>
+    @if (result(); as r) {
+      <div class="flex items-center gap-3">
+        <span class="grid place-items-center size-14 shrink-0 rounded-xl text-xl font-semibold {{ gradeTone(r) }}" aria-hidden="true">
+          {{ gradeText(r) }}
+        </span>
+        <div class="flex flex-col gap-1 min-w-0">
+          <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text)">{{ termLabel(r) }}</h1>
+          <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
+            <span>Calculado {{ calculatedLabel(r) }}</span>
+            @if (r.qualitative_final) {
+              <span>· {{ qualitativeLabel(r.qualitative_final) }}</span>
+            }
+            @if (r.via_homeroom_view) {
+              <span
+                data-testid="homeroom-badge"
+                title="Visible porque eres docente-guía del curso del estudiante, no porque impartas esta materia"
+                class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+                <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+                Vista como docente-guía
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">summarize</span>
+      <p class="font-medium text-(--color-text)">No se encontró el resultado solicitado.</p>
+      <p class="text-sm mt-1">Puede que haya sido cerrado o que no tengas acceso a esta materia.</p>
+      <a routerLink="/grading/term-results" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (result(); as r) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ r.course_subject_id }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ r.enrollment_id }}</dd>
+      </div>
+      @if (r.closed_at) {
+        <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrado</p>
+          <p class="text-sm text-(--color-text)">El {{ closedAtLabel(r) }} por <span class="font-mono">{{ r.closed_by_employee_id ?? '—' }}</span></p>
+        </div>
+      }
+    </dl>
+  }
+</section>
