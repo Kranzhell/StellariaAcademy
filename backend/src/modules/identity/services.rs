@@ -163,6 +163,7 @@ pub async fn login_user(state: &AppState, req: LoginRequest) -> Result<LoginResp
         token,
         expires_at,
         user_id: found.user.id,
+        employee_id: found.user.employee_id,
         email: found.user.email,
         role: role.as_claim().to_string(),
     })
