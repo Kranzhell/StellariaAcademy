@@ -467,6 +467,8 @@ pub async fn list_grades(
     )
     .await?;
 
+    let rows = filter_homeroom_view_grades(state, rows, scope).await?;
+
     let eval_ids: Vec<Uuid> = rows.iter().map(|r| r.evaluation_id).collect();
     let evals = repositories::list_evaluations_by_ids(&state.db, eval_ids).await?;
     let eval_map: HashMap<Uuid, evaluations::Model> =
@@ -481,6 +483,51 @@ pub async fn list_grades(
         .collect();
 
     Ok(build_page(responses, limit, |r| (r.graded_at.into(), r.id)))
+}
+
+/// Filtra las filas que entran por homeroom-view verificando que la
+/// matrícula siga vigente en un curso cuyo guía es el docente
+/// (ADR-0010 D5-bis.2: cambio de curso del estudiante transfiere la
+/// visibilidad). Las filas en base scope pasan sin verificación.
+async fn filter_homeroom_view_grades(
+    state: &AppState,
+    rows: Vec<student_evaluation_grades::Model>,
+    scope: Option<&TeacherScope>,
+) -> Result<Vec<student_evaluation_grades::Model>, AppError> {
+    let Some(s) = scope.filter(|s| s.is_teacher()) else {
+        return Ok(rows);
+    };
+    if s.homeroom_only_course_subject_ids.is_empty() {
+        return Ok(rows);
+    }
+    let teacher_employee_id = s.employee_id.expect("teacher scope");
+
+    let enrollment_ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| s.homeroom_only_course_subject_ids.contains(&r.course_subject_id))
+        .map(|r| r.enrollment_id)
+        .collect();
+    if enrollment_ids.is_empty() {
+        return Ok(rows);
+    }
+
+    let active_enrollments = repositories::list_active_enrollments_in_teacher_courses(
+        &state.db,
+        enrollment_ids,
+        teacher_employee_id,
+    )
+    .await?;
+    let active: std::collections::HashSet<Uuid> = active_enrollments.into_iter().collect();
+
+    Ok(rows
+        .into_iter()
+        .filter(|r| {
+            if s.base_course_subject_ids.contains(&r.course_subject_id) {
+                return true;
+            }
+            active.contains(&r.enrollment_id)
+        })
+        .collect())
 }
 
 pub async fn get_grade(
@@ -753,6 +800,48 @@ fn qualitative_grade_to_str(g: &QualitativeGradeType) -> String {
     }
 }
 
+/// Equivalente de `filter_homeroom_view_grades` para `term_subject_results`.
+async fn filter_homeroom_view_term_results(
+    state: &AppState,
+    rows: Vec<term_subject_results::Model>,
+    scope: Option<&TeacherScope>,
+) -> Result<Vec<term_subject_results::Model>, AppError> {
+    let Some(s) = scope.filter(|s| s.is_teacher()) else {
+        return Ok(rows);
+    };
+    if s.homeroom_only_course_subject_ids.is_empty() {
+        return Ok(rows);
+    }
+    let teacher_employee_id = s.employee_id.expect("teacher scope");
+
+    let enrollment_ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| s.homeroom_only_course_subject_ids.contains(&r.course_subject_id))
+        .map(|r| r.enrollment_id)
+        .collect();
+    if enrollment_ids.is_empty() {
+        return Ok(rows);
+    }
+
+    let active_enrollments = repositories::list_active_enrollments_in_teacher_courses(
+        &state.db,
+        enrollment_ids,
+        teacher_employee_id,
+    )
+    .await?;
+    let active: std::collections::HashSet<Uuid> = active_enrollments.into_iter().collect();
+
+    Ok(rows
+        .into_iter()
+        .filter(|r| {
+            if s.base_course_subject_ids.contains(&r.course_subject_id) {
+                return true;
+            }
+            active.contains(&r.enrollment_id)
+        })
+        .collect())
+}
+
 fn translate_grade_db_err(e: AppError) -> AppError {
     if !is_unique_violation(e.db_ref()) {
         return e;
@@ -925,6 +1014,8 @@ pub async fn list_term_results(
         scope_ref,
     )
     .await?;
+
+    let rows = filter_homeroom_view_term_results(state, rows, scope).await?;
 
     let enr_ids: Vec<Uuid> = rows.iter().map(|r| r.enrollment_id).collect();
     let cs_ids: Vec<Uuid> = rows.iter().map(|r| r.course_subject_id).collect();

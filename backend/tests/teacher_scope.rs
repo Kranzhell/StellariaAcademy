@@ -1346,3 +1346,523 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         "docente-guía sin assignment NO debe ver schedule_slots por homeroom-view (ADR-0010 D5-bis)"
     );
 }
+
+// ── Caso (f): ex-guía pierde el homeroom-view tras desvincularse ──────
+
+#[tokio::test]
+async fn ex_guide_loses_homeroom_view_after_unassignment() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_token, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-f@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, subject) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, cs) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let cs_id: Uuid = cs["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "T"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/term-results",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs_id,
+            "term_id": term_id,
+            "quantitative_final": 16.0
+        })),
+    )
+    .await;
+
+    // Como guía, el docente ve el term_result.
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        1,
+        "docente-guía debe ver el term_result por homeroom-view"
+    );
+
+    // Desvincular al docente como guía vía PATCH.
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{course_id}"),
+        &director_token,
+        Some(json!({ "homeroom_teacher_id": null })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "PATCH course failed");
+
+    // El docente ya no es guía: no ve nada.
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        0,
+        "ex-guía debe perder el homeroom-view tras desvincularse (ADR-0010 D5-bis.2)"
+    );
+}
+
+// ── Caso (g): cambio de curso del estudiante transfiere la visibilidad ──
+
+#[tokio::test]
+async fn course_change_transfers_student_visibility_to_new_guide() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (teacher_a_token, teacher_a_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-g-a@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (_, teacher_b_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-g-b@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    // Curso A con teacher_a como homeroom.
+    let (_, course_a) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_a_id
+        })),
+    )
+    .await;
+    let course_a_id: Uuid = course_a["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Curso B con teacher_b como homeroom.
+    let (_, course_b) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": common::create_academic_level(&app, &director_token).await,
+            "section": "B",
+            "homeroom_teacher_id": teacher_b_id
+        })),
+    )
+    .await;
+    let course_b_id: Uuid = course_b["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Materia en curso A.
+    let (_, subject) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/subjects",
+        &director_token,
+        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, cs_a) = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_a_id}/subjects"),
+        &director_token,
+        Some(json!({"subject_id": subject_id})),
+    )
+    .await;
+    let cs_a_id: Uuid = cs_a["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    // Estudiante matriculado en A.
+    let (_, student) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/students",
+        &director_token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "T"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    let (_, enr) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_a_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (_, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/term-results",
+        &director_token,
+        Some(json!({
+            "enrollment_id": enrollment_id,
+            "course_subject_id": cs_a_id,
+            "term_id": term_id,
+            "quantitative_final": 16.0
+        })),
+    )
+    .await;
+
+    // teacher_a ve el term_result (su guía).
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_a_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        1,
+        "teacher_a como guía de A debe ver el term_result"
+    );
+
+    // Cambiar al estudiante de A a B.
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/enrollments/{enrollment_id}"),
+        &director_token,
+        Some(json!({"status": "transferred"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "PATCH enrollment failed");
+
+    // Crear nueva matrícula en B.
+    let (_, _) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &director_token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_b_id
+        })),
+    )
+    .await;
+
+    // teacher_a ya no es guía del estudiante: no ve el term_result.
+    let (_, body) = request_json(
+        &app,
+        Method::GET,
+        "/api/v1/term-results",
+        &teacher_a_token,
+        None,
+    )
+    .await;
+    assert_eq!(
+        body["items"].as_array().expect("test assertion").len(),
+        0,
+        "teacher_a debe perder la visibilidad al cambiar el estudiante de curso"
+    );
+}
+
+// ── PATCH /courses/{id}: casos del nuevo endpoint ─────────────────────
+
+#[tokio::test]
+async fn patch_course_should_set_homeroom_teacher_id() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (_, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-patch@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, _lapsos) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    assert!(course["homeroom_teacher_id"].is_null());
+
+    let (status, body) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{course_id}"),
+        &director_token,
+        Some(json!({ "homeroom_teacher_id": teacher_id })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["homeroom_teacher_id"].as_str().expect("test assertion"),
+        teacher_id.to_string()
+    );
+}
+
+#[tokio::test]
+async fn patch_course_should_clear_homeroom_teacher_id_with_null() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (_, teacher_id) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher-patch2@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (sy_id, _lapsos) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A",
+            "homeroom_teacher_id": teacher_id
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+    assert_eq!(
+        course["homeroom_teacher_id"].as_str().expect("test assertion"),
+        teacher_id.to_string()
+    );
+
+    let (status, body) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{course_id}"),
+        &director_token,
+        Some(json!({ "homeroom_teacher_id": null })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body["homeroom_teacher_id"].is_null());
+}
+
+#[tokio::test]
+async fn patch_course_should_return_404_when_course_missing() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{}", Uuid::new_v4()),
+        &director_token,
+        Some(json!({ "section": "Z" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn patch_course_should_400_when_max_capacity_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (sy_id, _lapsos) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{course_id}"),
+        &director_token,
+        Some(json!({ "max_capacity": 0 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn patch_course_should_400_when_homeroom_teacher_id_not_an_employee() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let director_token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (sy_id, _lapsos) =
+        common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
+    let al_id = common::create_academic_level(&app, &director_token).await;
+
+    let (_, course) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/courses",
+        &director_token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"].as_str().expect("test assertion").parse().expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{course_id}"),
+        &director_token,
+        Some(json!({ "homeroom_teacher_id": Uuid::new_v4() })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

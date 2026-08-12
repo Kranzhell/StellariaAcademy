@@ -202,6 +202,35 @@ pub async fn soft_delete_course<C: ConnectionTrait>(
     Ok(result.rows_affected > 0)
 }
 
+/// PATCH parcial: actualiza solo los campos provistos. Devuelve
+/// `true` si la fila se actualizó, `false` si no existe.
+pub async fn patch_course<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    section: Option<String>,
+    homeroom_teacher_id: Option<Option<Uuid>>,
+    max_capacity: Option<i32>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut update = courses::Entity::update_many()
+        .col_expr(courses::Column::UpdatedAt, Expr::value(now))
+        .filter(courses::Column::Id.eq(id))
+        .filter(courses::Column::DeletedAt.is_null());
+
+    if let Some(s) = section {
+        update = update.col_expr(courses::Column::Section, Expr::value(s));
+    }
+    if let Some(h) = homeroom_teacher_id {
+        update = update.col_expr(courses::Column::HomeroomTeacherId, Expr::value(h));
+    }
+    if let Some(c) = max_capacity {
+        update = update.col_expr(courses::Column::MaxCapacity, Expr::value(c));
+    }
+
+    let result = update.exec(db).await?;
+    Ok(result.rows_affected > 0)
+}
+
 // ── Course subjects ────────────────────────────────────────────────────
 
 pub async fn insert_course_subject<C: ConnectionTrait>(

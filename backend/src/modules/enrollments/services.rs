@@ -304,6 +304,52 @@ pub async fn delete_course(state: &AppState, id: Uuid) -> Result<(), AppError> {
     Ok(())
 }
 
+pub async fn patch_course(
+    state: &AppState,
+    id: Uuid,
+    req: PatchCourseRequest,
+) -> Result<CourseResponse, AppError> {
+    // Validación anticipada: si llega max_capacity, debe ser > 0.
+    if let Some(c) = req.max_capacity
+        && c <= 0
+    {
+        return Err(AppError::Validation("max_capacity must be greater than 0".into()));
+    }
+
+    // Validación anticipada: si llega un homeroom_teacher_id nuevo
+    // (no-None), debe ser un empleado activo.
+    if let Some(Some(teacher_id)) = req.homeroom_teacher_id
+        && repositories::find_employee_active(&state.db, teacher_id)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::Validation(
+            "homeroom_teacher_id is not an active employee".into(),
+        ));
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_course(
+        &state.db,
+        id,
+        req.section,
+        req.homeroom_teacher_id,
+        req.max_capacity,
+        now,
+    )
+    .await?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+
+    let course = repositories::find_course_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let sy = repositories::find_school_year_active(&state.db, course.school_year_id).await?;
+    let al = repositories::find_academic_level(&state.db, course.academic_level_id).await?;
+    Ok(to_course_response(&course, sy.as_ref(), al.as_ref()))
+}
+
 // ── Courses helpers ────────────────────────────────────────────────────
 
 fn validate_course_request(req: &CreateCourseRequest) -> Result<(), AppError> {
