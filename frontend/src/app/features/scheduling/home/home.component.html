@@ -1,0 +1,47 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Horarios</h1>
+    <p class="text-sm text-(--color-text-muted) max-w-prose">
+      Aulas y bloques horarios del colegio. Cada bloque vincula un curso, una materia,
+      un docente y un aula en una franja semanal.
+    </p>
+  </header>
+
+  @if (showScopeBanner()) {
+    <aside
+      data-testid="scope-banner"
+      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
+      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      <div class="flex flex-col gap-1 text-sm">
+        <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
+        <p class="text-(--color-text-muted)">
+          El backend filtra los bloques horarios a las materias que impartes este año escolar
+          (per <strong>TeacherScope</strong>). El resto del colegio no es visible para tu rol.
+        </p>
+      </div>
+    </aside>
+  }
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de horarios">
+    <a routerLink="/scheduling/classrooms" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Aulas</a>
+    <a routerLink="/scheduling/schedule-slots" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Bloques horarios</a>
+  </nav>
+
+  <div class="grid gap-3 sm:grid-cols-2">
+    <a
+      routerLink="/scheduling/classrooms"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">meeting_room</span>
+      <h2 class="font-medium text-(--color-text)">Aulas</h2>
+      <p class="text-sm text-(--color-text-muted)">Catálogo de espacios físicos con código, nombre opcional y capacidad.</p>
+    </a>
+    <a
+      routerLink="/scheduling/schedule-slots"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">schedule</span>
+      <h2 class="font-medium text-(--color-text)">Bloques horarios</h2>
+      <p class="text-sm text-(--color-text-muted)">Franjas semanales que combinan curso, materia, docente y aula.</p>
+    </a>
+  </div>
+</section>

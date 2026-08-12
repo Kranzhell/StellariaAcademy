@@ -1,15 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { ComingSoonComponent } from '@shared/coming-soon/coming-soon.component';
+import { Role } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 
 @Component({
   selector: 'stl-scheduling-home',
-  imports: [ComingSoonComponent],
-  template: `
-    <stl-coming-soon
-      featureName="Horario"
-      featureDescription="Aulas y horarios de clase por curso y docente. Próximamente podrás asignar bloques horarios y resolver conflictos de disponibilidad."
-      icon="schedule" />
-  `,
+  imports: [RouterLink],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss',
 })
-export class HomeComponent {}
+export class HomeComponent {
+  private readonly session = inject(SessionService);
+
+  protected readonly showScopeBanner = computed(() => this.session.role() === Role.Teacher);
+}
