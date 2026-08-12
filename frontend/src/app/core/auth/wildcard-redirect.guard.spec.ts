@@ -24,6 +24,7 @@ describe('wildcardRedirectGuard', () => {
       token: 'jwt-fake',
       expires_at: '2026-07-06T12:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: '00000000-0000-0000-0000-000000000002',
       email: 'admin@example.com',
       role: 'director',
     });

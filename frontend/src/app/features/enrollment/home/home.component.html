@@ -1,0 +1,62 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Matrícula</h1>
+    <p class="text-sm text-(--color-text-muted) max-w-prose">
+      Materias, cursos, asignaciones docentes y matrículas de estudiantes.
+    </p>
+  </header>
+
+  @if (showScopeBanner()) {
+    <aside
+      data-testid="scope-banner"
+      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
+      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      <div class="flex flex-col gap-1 text-sm">
+        <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
+        <p class="text-(--color-text-muted)">
+          Como docente, solo verás los cursos donde eres <strong>docente-guía</strong> y las matrículas
+          de tus cursos homeroom. El resto de la oferta académica no es visible para tu rol.
+        </p>
+      </div>
+    </aside>
+  }
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
+    <a routerLink="/enrollment/subjects" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
+  </nav>
+
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <a
+      routerLink="/enrollment/subjects"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">menu_book</span>
+      <h2 class="font-medium text-(--color-text)">Materias</h2>
+      <p class="text-sm text-(--color-text-muted)">Catálogo global de asignaturas impartidas en el colegio.</p>
+    </a>
+    <a
+      routerLink="/enrollment/courses"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">school</span>
+      <h2 class="font-medium text-(--color-text)">Cursos</h2>
+      <p class="text-sm text-(--color-text-muted)">Secciones por año escolar y nivel académico, con su docente-guía.</p>
+    </a>
+    <a
+      routerLink="/enrollment/teacher-assignments"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">assignment_ind</span>
+      <h2 class="font-medium text-(--color-text)">Asignaciones</h2>
+      <p class="text-sm text-(--color-text-muted)">Vínculo entre docente y materia del curso, con carga porcentual.</p>
+    </a>
+    <a
+      routerLink="/enrollment/enrollments"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">how_to_reg</span>
+      <h2 class="font-medium text-(--color-text)">Matrículas</h2>
+      <p class="text-sm text-(--color-text-muted)">Estudiantes matriculados en un curso y año escolar.</p>
+    </a>
+  </div>
+</section>
