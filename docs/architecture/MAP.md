@@ -22,7 +22,7 @@ corresponden a los futuros `DATABASE.md`, `ENVIRONMENT.md` y a `AGENTS.md`.
 | Área | Estado | Descripción |
 |---|---|---|
 | Backend | Implementado | Los seis módulos (`identity`, `academic_calendar`, `directory`, `enrollments`, `scheduling`, `grading`) exponen su router, con CRUD completo, paginación cursor-based y permisos RBAC. |
-| Frontend | Iteración 7 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + setup + account) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos. Iteración 3: theme custom "Stellaria" + Hallmark landing `/dashboard`. Iteración 4: `directory` read-only MVP. Iteración 5: `academic-calendar` read-only MVP. Iteración 6: `academic-calendar` reglas VE. Iteración 7: `directory` write MVP (create/edit/delete/link/unlink) sobre 4 entidades. Quedan cuatro features en scaffolding (`teacher`, `enrollment`, `scheduling`, `grading`). |
+| Frontend | Iteración 11 de Fase 4 | Aplicación Angular standalone. Iteración 1: columna vertebral de auth (SessionService, authInterceptor, authGuard, errorInterceptor con manejo 401), feature `identity` (login + setup + account) y shell role-aware con nav filtrada por permisos. Iteración 2: migración del stack Angular Material + SCSS a Tailwind CSS v4 + `src/styles.css` plano con `@theme` y tokens semánticos. Iteración 3: theme custom "Stellaria" + Hallmark landing `/dashboard`. Iteración 4: `directory` read-only MVP. Iteración 5: `academic-calendar` read-only MVP. Iteración 6: `academic-calendar` reglas VE. Iteración 7: `directory` write MVP (create/edit/delete/link/unlink) sobre 4 entidades. Iteración 11: `grading` read-only scope-aware (3 listas + 3 details, badge `via_homeroom_view` por fila y por detail). Quedan dos features en scaffolding (`teacher`, `enrollment`); `scheduling` también queda en scaffolding (su backend está cerrado pero el frontend no se ha construido). |
 | Integración frontend/backend | Parcial | `identity` consume `/auth/login` y `/auth/bootstrap`. CORS configurado en el backend. La fuente de verdad para URLs HTTP es `docs/reference/API.md`; las rutas del frontend deben derivarse de ahí, nunca de suposiciones sobre el nombre del módulo. |
 | Rutas protegidas | Implementadas | `AuthUser` y `RequirePermission` autentican y autorizan los 73 endpoints de los seis módulos. |
 | Versionado de API | Implementado | La API pública se sirve bajo `/api/v1`; `main.rs` es composition root. |
@@ -42,7 +42,7 @@ se detallan aquí.
 | [`backend/src/modules/`](../../backend/src/modules/) | Parcial | Dominios organizados por controlador, servicio, repositorio y DTO. |
 | [`backend/src/entities/`](../../backend/src/entities/) | Generado | Modelos SeaORM; fuera del alcance detallado del mapa. |
 | [`backend/migration/`](../../backend/migration/) | Implementado | Evolución de la base de datos; fuera del alcance del mapa. |
-| [`frontend/src/`](../../frontend/src/) | Iteración 7 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` (migrada a Tailwind), shell role-aware (migrado a Tailwind + `@angular/cdk/menu`), `directory` write MVP (4 entidades con create/edit/delete/link/unlink sobre `<stl-form-dialog>` + `<stl-confirm-dialog>`) y `academic-calendar` con reglas VE. Quedan cuatro features en scaffolding. |
+| [`frontend/src/`](../../frontend/src/) | Iteración 11 de Fase 4 | Entrada, componente, configuración, rutas, columna vertebral de auth, feature `identity` (migrada a Tailwind), shell role-aware (migrado a Tailwind + `@angular/cdk/menu`), `directory` write MVP (4 entidades con create/edit/delete/link/unlink sobre `<stl-form-dialog>` + `<stl-confirm-dialog>`), `academic-calendar` con reglas VE y `grading` read-only scope-aware (3 listas + 3 details con badge `via_homeroom_view`). Quedan tres features en scaffolding (`teacher`, `enrollment`, `scheduling`). |
 | [`docs/legacy/`](../legacy/) | Histórico | Documentos previos a la reorganización documental; ver `docs/legacy/README.md`. |
 | [`docs/architecture/`](./) | En construcción | Documentación arquitectónica mantenida. |
 | [`docs/decisions/`](../decisions/) | Vigente | ADR numerados; comienza con la estructura documental aceptada. |
@@ -153,7 +153,7 @@ La declaración central está en
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
-| `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. |
+| `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. Los read endpoints (`list_evaluations`, `get_evaluation`, `list_grades`, `get_grade`, `list_term_results`, `get_term_result`) extraen `TeacherScope` y aplican el filtro D4 + D5 + D5-bis cerrado en Iteración 10 (`base_course_subject_ids` para evaluations; `base ∪ homeroom_view` con check de enrollment-status para grades y term-results). Las respuestas exponen `via_homeroom_view: bool` (Iteración 11) para que el frontend pueda etiquetar explícitamente las notas/resultados visibles solo por homeroom-view. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. No queda ningún módulo como stub; la fase 3 cerró `grading` y los
@@ -1029,7 +1029,7 @@ en dos o más features, sube aquí.
 | `shared/wordmark/wordmark.component.{ts,html,scss}` | `WordmarkComponent` (`stl-wordmark`). Isotipo SVG inline de constelación (5 puntos conectados) + wordmark. Tamaños `sm` (header, 28px) y `lg` (hero, 96px). Mismo lockup en ambos: "Stellaria Academy" con texto uniforme, color solo del icono en `--color-accent`. Tier A CSS art, sin assets externos. |
 | `shared/avatar-pill/avatar-pill.component.{ts,html,scss}` | `AvatarPillComponent` (`stl-avatar-pill`). Iniciales derivadas del email y fondo derivado de un hash determinista sobre una paleta cerrada de 4 tonos brand, todos con contraste WCAG AA (≥4.5:1). Tooltip al hover centrado bajo el avatar con tiempo relativo (formato `en X min`, `en X h Y min`, `mañana HH:MM`); atributo `title` HTML con la fecha absoluta completa. |
 | `shared/password-input/password-input.component.{ts,html,scss}` | `PasswordInputComponent` (`stl-password-input`). Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName`. Botón de revelado (icono ojo). |
-| `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las features restantes en scaffolding (`teacher`, `academic-calendar`, `enrollment`, `scheduling`, `grading`). Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
+| `shared/coming-soon/coming-soon.component.{ts,html,scss}` | `ComingSoonComponent` (`stl-coming-soon`). Estado vacío compartido por las features restantes en scaffolding (`teacher`, `enrollment`, `scheduling`). Recibe `@Input() featureName`, `featureDescription`, `icon`. Incluye badge `Próximamente` en `--color-accent-warm` y enlace de vuelta a `/dashboard`. |
 | `shared/text-input/text-input.component.{ts,html,scss}` | `TextInputComponent` (`stl-text-input`). Input base reutilizable. Implementa `ControlValueAccessor` para enchufarse en formularios reactivos via `formControlName` o `[formControl]`. Cubre estados visuales `default` / `focus` / `error` / `disabled` / `required`. Acepta `[invalid]` y `[touched]` como inputs explícitos (el padre tiene acceso al FormControl y evita el ciclo de inyección `ControlValueAccessor <-> NgControl`). A11y automática: `aria-describedby` cuando hay helper text, `aria-invalid` cuando `invalid && touched`. Aparece 4 veces en los listados de `directory` (búsqueda). |
 | `shared/bottom-sheet/bottom-sheet.component.{ts,html,scss}` | `BottomSheetComponent` (`stl-bottom-sheet`). Panel deslizante desde abajo con backdrop semitransparente. Recibe `[open]` y emite `(closed)`. Animaciones fadeIn/slideUp en CSS. Usado por el shell para la nav mobile. Reutilizable para futuros menús mobile (filtros, command palette). |
 
@@ -1087,6 +1087,10 @@ Plantilla por dominio (estado actual, un solo placeholder):
 | `features/<domain>/<domain>.service.ts` | Cliente HTTP del dominio (`<Domain>Service`). Stub; un método por endpoint cuando se implemente. |
 | `features/<domain>/home/home.component.ts` | `HomeComponent` (`stl-<domain>-home`) que renderiza `<stl-coming-soon>` con copy e icono del dominio. Sin HTML/SCSS propios: el componente se declara con un template inline. |
 
+> **Iteración 11**: `grading` sale de scaffolding y se documenta en
+> la siguiente sub-sección. `teacher`, `enrollment` y `scheduling`
+> siguen como scaffolding.
+
 #### `features/directory/` — implementada (write MVP, Iteración 7)
 
 Feature cerrada en Iteración 7: read-only MVP (Iter 4) + flujos de
@@ -1121,6 +1125,28 @@ Contrato alineado con el sistema educativo venezolano — ver
 | `school-years/detail/school-year-detail.component.{ts,html,scss}` | `SchoolYearDetailComponent` (`stl-school-year-detail`). Detalle del año escolar con edición inline: fechas del año (`PATCH /school-years/{id}`) y fechas por lapso (`PATCH /school-years/{id}/terms/{termId}`). Botón "Marcar/Quitar como vigente". Muestra badges `Actual` / `Archivado` / `Inactivo` y `Predeterminado` por lapso. |
 | `academic-levels/list/academic-levels-list.component.{ts,html,scss}` | `AcademicLevelsListComponent` (`stl-academic-levels-list`). Listado paginado con cursor agrupado por etapa (Preescolar → Primaria → Bachillerato) en orden pedagógico. Muestra la etiqueta humana de la escala de calificación (no el enum crudo). Sin form de creación: los niveles son seed canónico. |
 | `academic-levels/detail/academic-level-detail.component.{ts,html,scss}` | `AcademicLevelDetailComponent` (`stl-academic-detail`). Detalle del nivel con `stageLabel[stage]` y `gradingScaleLabel[scale]`. |
+
+#### `features/grading/` — implementada (read-only scope-aware, Iteración 11)
+
+Feature read-only sobre el filtro `TeacherScope` (D4 + D5 + D5-bis)
+cerrado en Iteración 10 en el backend. Sin creación de evaluaciones /
+notas / term-results en el frontend (los `*Manage` siguen siendo de
+superusuarios y administrativos). Decisión y semántica del campo
+`via_homeroom_view` en [`docs/decisions/0010-teacher-scope-revision.md`](../decisions/0010-teacher-scope-revision.md) §D5-bis.3.
+
+| Archivo / carpeta | Responsabilidad |
+|---|---|
+| `grading.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 7 rutas hijas: `''` (home), `evaluations` + `evaluations/:id`, `grades` + `grades/:id`, `term-results` + `term-results/:id`. |
+| `grading.types.ts` | DTOs espejo de `backend/src/modules/grading/dto.rs` con el campo `via_homeroom_view: bool` en `GradeResponse` y `TermResultResponse`. Tipos union `EvaluationStatus` (`draft`/`published`/`closed`/`cancelled`) y `QualitativeGrade` (`E`/`B`/`R`/`A`/`C`/`D`). |
+| `grading.service.ts` | `GradingService` (`@Service()`) con 12 endpoints HTTP: 3 listas (evaluations, grades, term-results), 3 gets, 3 creates, 1 PATCH supersede, 1 DELETE void, 1 DELETE evaluation. Helper `buildParams` que omite `null`/`undefined`/`''`. |
+| `utils/grading-presentation.ts` | Helpers de display compartidos por listas y details: `evaluationStatusLabel/Tone`, `qualitativeGradeLabel/Tone`, `quantitativeGradeTone` (rango VE 0–20: rojo < 10, ámbar 10–14, verde ≥ 15), `formatGrade` compuesto (`15.50 (B)` cuando hay ambas), `formatDate` es-VE, `formatDateTime` es-VE. |
+| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-grading-home`). Landing con sub-nav estilo directorio (3 chips: Evaluaciones / Notas / Resultados por lapso) y banner contextual para `Role::Teacher` con `data-testid="scope-banner"` que explica el alcance restringido. Tres target cards con icono Material Symbols. |
+| `evaluations/list/evaluations-list.component.{ts,html,scss,spec.ts}` | `EvaluationsListComponent` (`stl-evaluations-list`). Listado paginado con cursor, búsqueda client-side sobre título, load-more, empty / no-matches diferenciado. Cada card muestra título, badge de status con tone, `#evaluation_number` y `due_on` (si existe). |
+| `evaluations/detail/evaluation-detail.component.{ts,html,scss,spec.ts}` | `EvaluationDetailComponent` (`stl-evaluation-detail`). Detalle con `dl` (lapso, materia, peso, fechas, descripción). Botón "Eliminar" (solo `EvaluationManage`) con `stl-confirm-dialog` y banner `role="alert"` para errores. Sin badge homeroom-view (per ADR-0010: evaluations son base-only). |
+| `grades/list/grades-list.component.{ts,html,scss,spec.ts}` | `GradesListComponent` (`stl-grades-list`). Listado paginado con cursor, búsqueda client-side sobre título + observación, load-more, empty / no-matches. Cada card muestra la nota en `size-12` con tone cuantitativo o cualitativo, título de evaluación, `graded_at`, observación en cursiva, y badge `data-testid="homeroom-badge"` cuando `grade.via_homeroom_view` es true. |
+| `grades/detail/grade-detail.component.{ts,html,scss,spec.ts}` | `GradeDetailComponent` (`stl-grade-detail`). Detalle con la nota en `size-14`, evaluación, registrada, badge homeroom-view. Acciones (solo `GradeManage` y `!voided_at`): "Corregir" abre `stl-form-dialog` con toggle cuantitativa/cualitativa + observación + motivo required; "Anular" abre `stl-form-dialog` con footer custom danger. Muestra panel `--color-danger-soft` con `void_reason` cuando `voided_at != null`. |
+| `term-results/list/term-results-list.component.{ts,html,scss,spec.ts}` | `TermResultsListComponent` (`stl-term-results-list`). Listado paginado con cursor, búsqueda client-side sobre número/nombre del lapso, load-more, empty / no-matches. Card con la nota, `termLabel` (`Lapso N · name`), `calculated_at` y badge homeroom-view. |
+| `term-results/detail/term-result-detail.component.{ts,html,scss,spec.ts}` | `TermResultDetailComponent` (`stl-term-result-detail`). Detalle con la nota, `termLabel`, badge homeroom-view. Muestra panel "Cerrado" con `closed_by_employee_id` y `closed_at` cuando corresponde. Sin acciones de escritura (la creación se cubre en una iteración futura). |
 
 ### Environments
 

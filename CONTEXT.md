@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha | 2026-08-11 |
-| Última revisión manual | 2026-08-11 (Iteración 10) |
+| Última revisión manual | 2026-08-12 (Iteración 11) |
 
 ## Propósito
 
@@ -165,7 +165,9 @@ Se conservan solo como referencia de auditoría.
   `schedule_slots`, revisada y extendida en ADR-0010 con
   homeroom-view read-only sobre `student_evaluation_grades` y
   `term_subject_results`; la implementación efectiva del filtro
-  D4 + D5 + D5-bis se cerró en Iteración 10 con 27 specs verdes).
+  D4 + D5 + D5-bis se cerró en Iteración 10 con 27 specs verdes, y
+  el frontend `grading` que consume el campo `via_homeroom_view` se
+  cerró en Iteración 11).
 - Almacenamiento de auditoría de seguridad.
 - Habilitar cuentas para estudiantes o representantes en releases futuros
   (reabre la decisión, no destructivo; ver ADR-0008, sección "Reversibilidad").

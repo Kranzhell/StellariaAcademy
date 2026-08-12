@@ -61,6 +61,13 @@ abiertas. Complementa la política pública
   `TeacherScope` (`core/scope.rs`) aplica el filtro sobre los
   endpoints de `grading` y `schedule_slots`. Vínculo de cuentas de
   estudiantes y representantes sigue cerrado por ADR-0008.
+- Etiqueta homeroom-view en el frontend: ADR-0010 §D5-bis.3 exige que
+  las notas / resultados visibles solo por homeroom-view se marquen
+  explícitamente en la UI. Iteración 11 cerró el contrato añadiendo
+  el campo `via_homeroom_view: bool` en `GradeResponse` y
+  `TermResultResponse` (`grading/dto.rs`) y construyendo el feature
+  `grading` en el frontend con badge `data-testid="homeroom-badge"` en
+  las 3 listas y los 3 details cuando el flag es `true`.
 - TLS, headers de seguridad, timeouts y rate limiting.
 - Refresh tokens, revocación y logout en servidor.
 - Auditoría de seguridad, recuperación de contraseña y MFA.
@@ -234,7 +241,7 @@ revelar detalles internos. El objetivo es:
 
 | Riesgo | Severidad | Estado | Componente | Tratamiento |
 |---|---|---|---|---|
-| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC parcial sobre `Grade*` + `schedule_slots` decidido por ADR-0009 (implementación pendiente). |
+| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC parcial sobre `Grade*` + `schedule_slots` decidido por ADR-0009 e implementado en Iteración 10 (filtro D4 + D5 + D5-bis con 27 specs de integración). Frontend `grading` consume el filtro y etiqueta explícitamente las filas visibles solo por homeroom-view (Iteración 11, ADR-0010 §D5-bis.3). |
 | Bootstrap público sin secreto | Alta | Mitigado | Identidad | `BOOTSTRAP_TOKEN` opcional, 404 uniforme y comparación constant-time. |
 | Detalles internos en respuestas | Alta | Mitigado | Errores | `AppError` separa mensaje público de causa interna en logs. |
 | JWT hasta 720 h sin revocación | Alta | Mitigado | JWT | Máximo 24 h, claims `iss/aud/nbf/jti` implementados. |

@@ -239,6 +239,16 @@ estudiantes con `enrollments` activa en el curso homeroom del guía.
 El resto del ABAC (alcance sobre `Enrollment*`, `Student*`, u otros
 recursos) queda abierto.
 
+**Iteración 11** añadió el campo `via_homeroom_view: bool` en
+`GradeResponse` y `TermResultResponse` para que el frontend pueda
+etiquetar explícitamente las notas/resultados visibles solo por
+homeroom-view (ADR-0010 §D5-bis.3) y construyó el feature read-only
+`grading` en el frontend que consume este campo. La detección del
+homeroom-view se hace en backend con `compute_via_homeroom_view(scope, cs_id)`:
+`true` solo para `Role::Teacher` con `course_subject_id` en
+`homeroom_only_course_subject_ids`. Para superusuarios y administrativos
+siempre es `false`.
+
 No debe inferirse autorización únicamente desde un texto enviado por el
 cliente. El módulo `directory` implementa permisos separados para
 personas, empleados, estudiantes y representantes (`PersonManage`,
@@ -431,8 +441,11 @@ documento no fija una cobertura porcentual.
   homeroom-view sobre `student_evaluation_grades` y
   `term_subject_results` para los homeroom-students del guía. La
   implementación efectiva del filtro (D4 + D5 + D5-bis) está
-  cerrada en Iteración 10; queda abierta la decisión de ampliarlo a
-  `Enrollment*` / `Student*` u otros recursos.
+  cerrada en Iteración 10, y el frontend `grading` en Iteración 11
+  consume el campo `via_homeroom_view` para etiquetar explícitamente
+  las notas/resultados visibles solo por homeroom-view. Queda abierta
+  la decisión de ampliar el alcance a `Enrollment*` / `Student*` u
+  otros recursos.
 - Servir Angular con Axum o con un servidor dedicado.
 - Política de rate limiting y timeouts.
 - Métricas y correlación de solicitudes.
