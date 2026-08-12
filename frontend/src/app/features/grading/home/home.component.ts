@@ -1,15 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { ComingSoonComponent } from '@shared/coming-soon/coming-soon.component';
+import { SessionService } from '@core/session/session.service';
+import { Role } from '@core/auth/permissions';
 
 @Component({
   selector: 'stl-grading-home',
-  imports: [ComingSoonComponent],
-  template: `
-    <stl-coming-soon
-      featureName="Calificaciones"
-      featureDescription="Evaluaciones, registro de notas y consulta de resultados por periodo. Próximamente podrás crear evaluaciones y capturar calificaciones."
-      icon="grade" />
-  `,
+  imports: [RouterLink],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss',
 })
-export class HomeComponent {}
+export class HomeComponent {
+  private readonly session = inject(SessionService);
+
+  protected readonly showScopeBanner = computed(() => this.session.role() === Role.Teacher);
+}
