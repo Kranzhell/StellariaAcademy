@@ -1,0 +1,54 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+      <a routerLink="/scheduling/classrooms" class="hover:underline">Horarios / Aulas</a>
+    </p>
+    @if (classroom(); as c) {
+      <div class="flex items-end justify-between gap-3">
+        <div class="flex flex-col gap-1 min-w-0">
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
+            {{ c.name ?? c.code }}
+          </h1>
+          <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
+        </div>
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+  } @else if (notFound()) {
+    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">meeting_room</span>
+      <p class="font-medium text-(--color-text)">No se encontró el aula solicitada.</p>
+      <p class="text-sm mt-1">Puede que haya sido eliminada.</p>
+      <a routerLink="/scheduling/classrooms" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        Volver al listado
+      </a>
+    </div>
+  } @else if (classroom(); as c) {
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ c.code }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Nombre</dt>
+        <dd class="text-sm text-(--color-text)">{{ c.name ?? '—' }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad</dt>
+        <dd class="text-sm text-(--color-text)">{{ capacityLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
+        <dd class="text-sm text-(--color-text)">{{ createdAtLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizada</dt>
+        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+      </div>
+    </dl>
+  }
+</section>
