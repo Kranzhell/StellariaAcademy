@@ -120,6 +120,23 @@ pub async fn find_employee_by_id(
     Ok(employees::Entity::find_by_id(id).one(db).await?)
 }
 
+/// Resuelve el `employee_id` asociado a un `users.id`. Una cuenta de
+/// Teacher sin `employee_id` es un estado de error interno (no se
+/// permite registrar usuarios docentes sin empleado vinculado).
+pub async fn find_employee_by_user_id<C: ConnectionTrait>(
+    db: &C,
+    user_id: Uuid,
+) -> Result<Option<Uuid>, AppError> {
+    let row = users::Entity::find_by_id(user_id)
+        .select_only()
+        .column(users::Column::EmployeeId)
+        .into_tuple::<Option<Uuid>>()
+        .one(db)
+        .await?
+        .flatten();
+    Ok(row)
+}
+
 pub async fn list_users_paginated(
     db: &DatabaseConnection,
     cursor: Option<(DateTime<Utc>, Uuid)>,
