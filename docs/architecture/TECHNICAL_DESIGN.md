@@ -230,9 +230,18 @@ alcance por docente está parcialmente resuelto:**
 `Grade*` (`evaluations`, `student_evaluation_grades`,
 `term_subject_results`) y `schedule_slots`, manteniendo `Director` y
 `Coordinator` como superusuarios idénticos y un solo
-`EmployeeType::Teacher`. La implementación de ese filtro queda para una
-iteración posterior de código. El resto del ABAC (alcance sobre
-`Enrollment*`, `Student*`, u otros recursos) queda abierto.
+`EmployeeType::Teacher`. [ADR-0010](../decisions/0010-teacher-scope-revision.md)
+(Accepted, 2026-08-11) sustituye D3 del ADR-0009: la distinción
+docente-guía vs especialista se materializa de forma explícita en la
+columna `courses.homeroom_teacher_id` (descarta la inferencia por
+query sobre `teacher_assignments`), y extiende D5 con un
+permiso-de-scope read-only (homeroom-view) que permite al guía ver
+`student_evaluation_grades` y `term_subject_results` de sus
+homeroom-students en materias que no imparte, sin introducir un nuevo
+`PermissionMarker` en `authz.rs`. La implementación efectiva del
+filtro (D4 + D5 + D5-bis) queda para una iteración posterior de
+código. El resto del ABAC (alcance sobre `Enrollment*`, `Student*`,
+u otros recursos) queda abierto.
 
 No debe inferirse autorización únicamente desde un texto enviado por el
 cliente. El módulo `directory` implementa permisos separados para
@@ -395,7 +404,9 @@ documento no fija una cobertura porcentual.
 - RBAC mínimo basado en `employee_type` con `RequirePermission` (ADR-0003).
 - Modelo de alcance por docente sobre `Grade*` y `schedule_slots`,
   con `Director` y `Coordinator` idénticos como superusuarios y un solo
-  `Role::Teacher` (ADR-0009).
+  `Role::Teacher` (ADR-0009), revisión D3 (fuente de verdad explícita
+  `courses.homeroom_teacher_id`) y extensión D5 (homeroom-view
+  read-only) según ADR-0010.
 - Pruebas de integración con testcontainers y PostgreSQL real (ADR-0004).
 - Componentes Angular standalone organizados por funcionalidad.
 - PostgreSQL como autoridad final de integridad.
@@ -419,10 +430,13 @@ documento no fija una cobertura porcentual.
 ## Decisiones abiertas
 
 - Modelo RBAC: el RBAC mínimo de ADR-0003 cubre los 30 marcadores y
-  ADR-0009 fija la superficie mínima de alcance por docente sobre
-  `Grade*` + `schedule_slots`. La implementación de ese filtro, y la
-  decisión de ampliarlo a `Enrollment*` / `Student*` u otros recursos,
-  son decisiones abiertas de iteraciones futuras.
+  ADR-0009 + ADR-0010 fijan la superficie de alcance por docente sobre
+  `Grade*` + `schedule_slots`, con la extensión read-only
+  homeroom-view sobre `student_evaluation_grades` y
+  `term_subject_results` para los homeroom-students del guía. La
+  implementación efectiva del filtro (D4 + D5 + D5-bis), y la decisión
+  de ampliarlo a `Enrollment*` / `Student*` u otros recursos, son
+  decisiones abiertas de iteraciones futuras.
 - Servir Angular con Axum o con un servidor dedicado.
 - Política de rate limiting y timeouts.
 - Métricas y correlación de solicitudes.

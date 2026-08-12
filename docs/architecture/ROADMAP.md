@@ -849,6 +849,90 @@ iteración de implementación posterior tenga una superficie firme.
 
 ---
 
+### Iteración 9b — Re-decisión D3 (fuente de verdad) y extensión D5 (homeroom-view) (documental, cerrada ✅)
+
+Razón de ser: la regla de inferencia D3 de ADR-0009
+("`primary` en todos los `course_subjects` del curso implica guía")
+obligaba a derivar la distinción docente-guía vs especialista con un
+`COUNT(*) FILTER` por request. Esa inferencia no era observable en
+la UI, no era indexable, y chocaba con la columna
+`courses.homeroom_teacher_id` que ya existe desde la migración
+inicial. Además, D5 base dejó fuera del alcance al guía que quiere
+ver cómo van sus homeroom-students en materias que no imparte, un
+hueco pedagógico real que esta iteración cierra con una extensión
+read-only.
+
+**Track Decisión**
+
+- `docs/decisions/0010-teacher-scope-revision.md` publicado:
+  - **D3-bis** promueve `courses.homeroom_teacher_id` a fuente de
+    verdad única para "docente-guía del curso" y descarta la
+    inferencia por query sobre `teacher_assignments`. El enum
+    `teacher_assignment_role` conserva su semántica operativa
+    original (responsabilidad sobre la `course_subject` concreta,
+    no la distinción guía/especialista del curso).
+  - **D5-bis** añade un permiso-de-scope read-only
+    (homeroom-view) sobre `student_evaluation_grades` y
+    `term_subject_results` para los estudiantes con `enrollments`
+    activa en el curso homeroom del guía, en materias que el guía
+    no imparte. **No** se introduce un nuevo `PermissionMarker` en
+    `authz.rs`; la matriz RBAC se mantiene en 30 marcadores.
+- `docs/decisions/0009-teacher-scope-model.md` recibe una línea al
+  inicio que marca D3 como sustituido y D5 como extendido; el
+  cuerpo del ADR-0009 no se reescribe (historial preservado). Las
+  demás decisiones de ADR-0009 (D1, D2, D4, D6, D7) sobreviven
+  intactas.
+
+**Track Sync**
+
+- `backend/doc/DATABASE.md` actualiza la fila de `teacher_assignments`
+  para que el enum `teacher_assignment_role` deje de leerse como
+  discriminador guía/especialista y cita ADR-0009 + ADR-0010.
+- `docs/architecture/MAP.md` cita ADR-0010 junto a ADR-0009 en la
+  nota sobre `AuthUser` y deja claro que el filtro D5-base + la
+  extensión homeroom-view se implementan juntos.
+- `docs/architecture/TECHNICAL_DESIGN.md` reescribe la nota en
+  "Autenticación y autorización", la entrada de "Decisiones
+  confirmadas" y la entrada de "Decisiones abiertas" para reflejar
+  D3-bis y D5-bis.
+- `docs/security/hardening.md` actualiza la entrada de ABAC parcial
+  en "No implementado" y la sección "Autorización" con la
+  referencia a ADR-0010.
+- `CONTEXT.md` actualiza la entrada de "Decisiones abiertas" sobre
+  alcance ABAC y refresca la fecha de última revisión manual a
+  2026-08-11.
+- `AGENTS.md` añade un bloque "Iteración 9b (2026-08-11)" en el
+  resumen del estado actual.
+
+**Criterios de salida cumplidos**
+
+- ADR-0010 publicado.
+- ADR-0009 marcado como superseded parcialmente en su inicio.
+- `cargo test` y `pnpm test` siguen verdes (no se tocó código de
+  runtime).
+- `git log --oneline` muestra 1 commit atómico con prefijo `docs:`.
+
+**Fuera de alcance (para iteración posterior)**
+
+- Implementación efectiva de D4 + D5 base + D5-bis (filtro base +
+  extensión homeroom-view) en los repositorios de `grading`.
+- Validación cruzada "docente con `homeroom_teacher_id` debe tener
+  al menos una `teacher_assignments` activa en un `course_subject`
+  del curso" (CHECK constraint o validación de servicio).
+- Snapshot histórico del guía en `term_subject_results` si producto
+  decide preservar visibilidad sobre notas ya cerradas tras un
+  cambio de guía.
+- Tests de integración (testcontainers) con `Teacher` que cubran
+  los casos (e) homeroom-view ve notas de materias que no enseña,
+  (f) ex-guía pierde el homeroom-view tras desvincularse, (g)
+  cambio de curso del estudiante transfiere la visibilidad al nuevo
+  guía, y (h) guía sin asignación activa recibe 403 al intentar
+  POST/PATCH/DELETE en ese recurso.
+- Ampliación futura de D5-bis a `evaluations` y/o `schedule_slots`
+  si producto lo pide.
+
+---
+
 ### Fase 5 — Hardening de seguridad y operacional
 
 **Objetivo:** cerrar pendientes abiertos en `hardening.md` y `DATABASE.md`
@@ -934,8 +1018,8 @@ módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
 | Decisión | Fase | Documento de soporte |
 |---|---|---|
 | Modelo de cuenta para estudiantes y representantes | Cerrada (2026-08-09) | [`docs/decisions/0008-student-guardian-account-model.md`](../decisions/0008-student-guardian-account-model.md) |
-| Combinación de roles y permisos (alcance del modelo) | Cerrada parcialmente (2026-08-10) | [`docs/decisions/0009-teacher-scope-model.md`](../decisions/0009-teacher-scope-model.md) (alcance parcial sobre `Grade*` + `schedule_slots`) |
-| Implementación del filtro de alcance ABAC para `Teacher` | Iteración posterior sin fecha | ADR-0009 §D6 (capacidades declaradas; estrategia de implementación diferida) |
+| Combinación de roles y permisos (alcance del modelo) | Cerrada parcialmente (2026-08-10) y revisada (2026-08-11) | [`docs/decisions/0009-teacher-scope-model.md`](../decisions/0009-teacher-scope-model.md) + [`docs/decisions/0010-teacher-scope-revision.md`](../decisions/0010-teacher-scope-revision.md) (D3-bis fuente de verdad + D5-bis homeroom-view read-only) |
+| Implementación del filtro de alcance ABAC para `Teacher` (D4 + D5 base + D5-bis) | Iteración posterior sin fecha | ADR-0009 §D6 + ADR-0010 §"Pendiente a futuro" (capacidades declaradas; estrategia de implementación diferida) |
 | Destino de la auditoría de seguridad | Fase 5 | `docs/proposals/` + posible ADR |
 | Topología de producción del frontend | Fase 4 | `docs/proposals/` |
 | Rate limiting y timeouts | Fase 5 | `docs/proposals/` + endurecimiento |

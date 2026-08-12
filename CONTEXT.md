@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Estado | Vigente |
-| Fecha | 2026-06-29 |
-| Última revisión manual | 2026-06-29 |
+| Fecha | 2026-08-11 |
+| Última revisión manual | 2026-08-11 |
 
 ## Propósito
 
@@ -162,7 +162,10 @@ Se conservan solo como referencia de auditoría.
 - Política de compatibilidad al migrar rutas actuales a `/api/v1`.
 - Alcance ABAC para `Enrollment*` / `Student*` / otros recursos del rol
   `Teacher` (ADR-0009 fija la superficie mínima sobre `Grade*` +
-  `schedule_slots`; la implementación queda pendiente).
+  `schedule_slots`, revisada y extendida en ADR-0010 con
+  homeroom-view read-only sobre `student_evaluation_grades` y
+  `term_subject_results`; la implementación efectiva del filtro
+  D4 + D5 + D5-bis queda pendiente).
 - Almacenamiento de auditoría de seguridad.
 - Habilitar cuentas para estudiantes o representantes en releases futuros
   (reabre la decisión, no destructivo; ver ADR-0008, sección "Reversibilidad").

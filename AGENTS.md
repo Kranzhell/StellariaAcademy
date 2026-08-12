@@ -36,6 +36,22 @@ capacidades requeridas se declaran pero la estrategia de implementación
 tests** en esta iteración; la implementación efectiva del filtro queda para una
 iteración posterior.
 
+**Iteración 9b (2026-08-11) — Re-decisión D3 (fuente de verdad) y extensión D5 (homeroom-view) (sin código).**
+Publicó [ADR-0010 — Revisión del modelo de alcance para docentes](docs/decisions/0010-teacher-scope-revision.md),
+que sustituye parcialmente ADR-0009. (D3-bis) descarta la inferencia por query sobre
+`teacher_assignments` y promueve la columna ya existente `courses.homeroom_teacher_id`
+a fuente de verdad única para "docente-guía del curso" (el enum `teacher_assignment_role`
+conserva su semántica operativa original — responsabilidad sobre la `course_subject`,
+no la distinción guía/especialista). (D5-bis) añade un permiso-de-scope read-only
+(homeroom-view) sobre `student_evaluation_grades` y `term_subject_results` para los
+estudiantes con `enrollments` activa en el curso homeroom del guía, en materias que
+el guía no imparte; **no** introduce un nuevo `PermissionMarker` en `authz.rs` (la
+matriz se mantiene en 30 marcadores). Las demás decisiones de ADR-0009 (D1, D2, D4,
+D6, D7) sobreviven intactas y el cuerpo de ADR-0009 queda intacto con una línea
+"Superseded parcialmente por ADR-0010" al inicio. **Cero código nuevo, cero
+migración, cero tests** en esta iteración; la implementación efectiva del filtro
+D4 + D5 base + D5-bis queda para una iteración posterior.
+
 Each project is independent: no unified workspace manager. Cargo owns the
 backend deps, pnpm owns the frontend deps. Commands below all
 assume you've `cd`'d into `backend/`.
