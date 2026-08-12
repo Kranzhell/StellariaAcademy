@@ -577,7 +577,7 @@ atómicos:
 - `feat(scheduling-list/detail): classrooms + schedule slots con list + detail read-only`.
 - `test(enrollment): specs para las 4 listas y los 4 details (33 specs nuevas)` +
   `test(scheduling): specs para las 2 listas y los 2 details (15 specs nuevas)`:
-  total 49 archivos / 334 tests (antes 31/259 con grading + directory
+  total 49 archivos / 329 tests (antes 31/259 con grading + directory
   + academic-calendar + identity).
 - este docs sync (AGENTS, ROADMAP, MAP, API, TESTING, CONTEXT,
   hardening).
