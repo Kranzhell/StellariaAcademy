@@ -492,9 +492,14 @@ async fn delete_schedule_slot_should_return_204() {
 #[tokio::test]
 async fn teacher_can_read_but_not_write_schedule_slots() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let _ = bootstrap(&app).await;
-    let teacher_token =
-        common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
+    let director_token = bootstrap(&app).await;
+    let (teacher_token, _) = common::bootstrap_teacher(
+        &app,
+        &director_token,
+        "teacher@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
 
     let (status, _) = request_json(
         &app,

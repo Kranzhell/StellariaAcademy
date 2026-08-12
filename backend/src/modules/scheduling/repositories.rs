@@ -193,6 +193,7 @@ pub async fn list_schedule_slots_paginated<C: ConnectionTrait>(
     teacher_employee_id: Option<Uuid>,
     classroom_id: Option<Uuid>,
     day_of_week: Option<i16>,
+    scope_course_subject_ids: Option<&[Uuid]>,
 ) -> Result<Vec<schedule_slots::Model>, AppError> {
     let mut condition = schedule_slots::Column::DeletedAt.is_null().into_condition();
 
@@ -221,6 +222,14 @@ pub async fn list_schedule_slots_paginated<C: ConnectionTrait>(
     }
     if let Some(d) = day_of_week {
         condition = condition.add(schedule_slots::Column::DayOfWeek.eq(d));
+    }
+    if let Some(ids) = scope_course_subject_ids {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        condition = condition.add(
+            schedule_slots::Column::CourseSubjectId.is_in(ids.iter().copied()),
+        );
     }
 
     let rows = schedule_slots::Entity::find()

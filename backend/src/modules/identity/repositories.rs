@@ -127,14 +127,10 @@ pub async fn find_employee_by_user_id<C: ConnectionTrait>(
     db: &C,
     user_id: Uuid,
 ) -> Result<Option<Uuid>, AppError> {
-    let row = users::Entity::find_by_id(user_id)
-        .select_only()
-        .column(users::Column::EmployeeId)
-        .into_tuple::<Option<Uuid>>()
-        .one(db)
-        .await?
-        .flatten();
-    Ok(row)
+    let user = users::Entity::find_by_id(user_id).one(db).await?;
+    let result = user.and_then(|u| u.employee_id);
+    tracing::debug!(user_id = %user_id, employee_id = ?result, "find_employee_by_user_id");
+    Ok(result)
 }
 
 pub async fn list_users_paginated(
