@@ -1,7 +1,21 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Cursos</h1>
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Cursos</h1>
+      </div>
+      @if (canCreate()) {
+        <button
+          type="button"
+          data-testid="open-create"
+          (click)="openCreateDialog()"
+          class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+          Crear curso
+        </button>
+      }
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
@@ -91,3 +105,54 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Crear curso"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  submitLabel="Crear curso"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <p class="text-sm text-(--color-text-muted)">
+      El docente-guía se asigna después con la edición del curso.
+    </p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <stl-select
+        inputId="course-school-year"
+        label="Año escolar"
+        [options]="schoolYearOptions()"
+        [required]="true"
+        [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
+        [touched]="createForm.controls.school_year_id.touched"
+        [formControl]="createForm.controls.school_year_id" />
+      <stl-select
+        inputId="course-academic-level"
+        label="Nivel académico"
+        [options]="academicLevelOptions()"
+        [required]="true"
+        [invalid]="createForm.controls.academic_level_id.invalid && createForm.controls.academic_level_id.touched"
+        [touched]="createForm.controls.academic_level_id.touched"
+        [formControl]="createForm.controls.academic_level_id" />
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <stl-text-input
+        inputId="course-section"
+        label="Sección"
+        [required]="true"
+        helperText="Hasta 10 caracteres. Única por (año, nivel)."
+        [invalid]="createForm.controls.section.invalid && createForm.controls.section.touched"
+        [touched]="createForm.controls.section.touched"
+        [formControl]="createForm.controls.section" />
+      <stl-text-input
+        inputId="course-max-capacity"
+        label="Capacidad máxima"
+        [required]="true"
+        helperText="Número máximo de estudiantes. Default 30."
+        [invalid]="createForm.controls.max_capacity.invalid && createForm.controls.max_capacity.touched"
+        [touched]="createForm.controls.max_capacity.touched"
+        [formControl]="createForm.controls.max_capacity" />
+    </div>
+  </form>
+</stl-form-dialog>
