@@ -346,3 +346,103 @@ async fn teacher_can_read_but_not_create_course_subjects() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+// AC-9: PATCH weekly_hours actualiza solo weekly_hours.
+#[tokio::test]
+async fn patch_course_subject_should_update_weekly_hours() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{}/subjects", f.course_id),
+        &f.token,
+        Some(json!({"subject_id": f.subject_id, "weekly_hours": 4})),
+    )
+    .await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{}/subjects/{}", f.course_id, f.subject_id),
+        &f.token,
+        Some(json!({"weekly_hours": 6})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["weekly_hours"], 6);
+}
+
+// AC-10: PATCH weekly_hours negativo → 400 validation_error.
+#[tokio::test]
+async fn patch_course_subject_should_return_400_when_hours_negative() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{}/subjects", f.course_id),
+        &f.token,
+        Some(json!({"subject_id": f.subject_id})),
+    )
+    .await;
+
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{}/subjects/{}", f.course_id, f.subject_id),
+        &f.token,
+        Some(json!({"weekly_hours": -1})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        "validation_error"
+    );
+}
+
+// AC-11: PATCH grading_scale inválido → 400.
+#[tokio::test]
+async fn patch_course_subject_should_return_400_when_scale_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let _ = request_json(
+        &app,
+        Method::POST,
+        &format!("/api/v1/courses/{}/subjects", f.course_id),
+        &f.token,
+        Some(json!({"subject_id": f.subject_id})),
+    )
+    .await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{}/subjects/{}", f.course_id, f.subject_id),
+        &f.token,
+        Some(json!({"grading_scale": "bogus"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-12: PATCH en pair (course_id, subject_id) inexistente → 404.
+#[tokio::test]
+async fn patch_course_subject_should_return_404_when_pair_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/courses/{}/subjects/{}", f.course_id, f.subject_id),
+        &f.token,
+        Some(json!({"weekly_hours": 8})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
