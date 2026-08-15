@@ -299,6 +299,15 @@ validación. CORS permitirá el origen del frontend en cada entorno.
 Angular Material y CDK son objetivos pendientes. No deben importarse ni
 documentarse como instalados hasta que aparezcan en el manifiesto.
 
+**Cierre Fase 4 (2026-08-15, Iteración 19):** la sustitución de Angular
+Material + SCSS multi-archivo por Tailwind CSS v4 + `src/styles.css`
+único se cerró en Iter 2 de Fase 4. `@angular/material` y
+`@angular/animations` están desinstalados; `@angular/cdk` se mantiene
+únicamente para `CdkMenu` y `cdk-overlay` base. `provideAnimationsAsync()`
+se quitó de `app.config.ts`. Los iconos se renderizan con la fuente web
+`Material Symbols Outlined` (Google Fonts) vía
+`<span class="material-symbols-outlined">…</span>`.
+
 ## Diseño de datos e integridad
 
 PostgreSQL es la autoridad para:

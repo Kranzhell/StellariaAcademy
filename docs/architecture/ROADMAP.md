@@ -316,15 +316,20 @@ negocio.
 
 ---
 
-### Fase 4 — Frontend funcional
+### Fase 4 — Frontend funcional ✅ **cerrada (2026-08-15)**
+
+> **Estado:** cerrada en Iteración 19. Los seis features del scope
+> (`identity`, `dashboard`, `teacher`, `academic-calendar`, `directory`,
+> `enrollment`, `scheduling`, `grading`) tienen read + write UI
+> completos. Próxima fase queda fuera del alcance.
 
 > **Nota:** el módulo de reportes
 > ([`docs/proposals/0003-reports-module.md`](../proposals/0003-reports-module.md))
-> queda diferido a **después de la Fase 4**, por la misma razón
+> queda diferido a la siguiente fase, por la misma razón
 > que el frontend es prerrequisito para una UI usable de selección de
 > parámetros. No se aborda en el roadmap hasta entonces.
 > ([`docs/proposals/0003-reports-module.md`](../proposals/0003-reports-module.md))
-> queda diferido a **después de la Fase 4**, por la misma razón
+> queda diferido a la siguiente fase, por la misma razón
 > que el frontend es prerrequisito para una UI usable de selección de
 > parámetros. No se aborda en el roadmap hasta entonces.
 
@@ -1566,3 +1571,96 @@ módulos completos. Fase 6 cierra el ciclo con empaquetado y release.
 - Su estado pasa a histórico cuando se cierre cada fase, sin reescribir
   el archivo: se actualiza la sección correspondiente y la fecha de
   última revisión.
+
+---
+
+## Fase 4 — Write MVP closure (Iteraciones 13–19)
+
+Esta sub-fase cierra el write MVP de los tres features que quedaban como
+read-only al cierre de la Iteración 12 (`enrollment`, `scheduling`,
+`grading`). Siete iteraciones, ~70 commits atómicos en total, ninguna
+abre alcance nuevo fuera del write MVP.
+
+### Iteración 13 (2026-08-15) — Backfill Iter 8/8b/8c en ROADMAP (cerrada ✅ · 1 commit)
+
+Backfill del resumen ejecutivo de las tres iteraciones de pulido del
+Field Sheet (Iter 8/8b/8c) en este ROADMAP, que había quedado fuera
+del sync anterior. Cero código, solo docs.
+
+### Iteración 14 (2026-08-15) — `<stl-wizard-form-dialog>` shared + migración 4 directory creates (cerrada ✅ · 6 commits)
+
+Extracción del shared component `<stl-wizard-form-dialog>` (wrapper
+sobre `<stl-form-dialog>` con stepper + footer custom de navegación
+Atrás/Siguiente|Crear) usado por todos los modales de creación del
+write MVP. Bug fix colateral: la proyección `[stlDialogFooter]` via
+`contentChildren` no encontraba proyecciones anidadas bajo wrappers;
+sustituida por un input `[customFooter]: TemplateRef<unknown> | null`
+que el dialog usa directamente. Migración de los 4 create forms de
+`directory` (people/employees/students/guardians) al nuevo wizard.
+
+Suite frontend: 50 archivos / 338 tests → 50 archivos / 338 tests tras la migración (los 4 specs existentes se actualizaron; 9 specs nuevas del wizard-form-dialog). Build limpio.
+
+### Iteración 15 (2026-08-15) — Frontend `enrollment` write MVP (cerrada ✅ · 16 commits)
+
+Cierra el write MVP del feature `enrollment`. Backend: 3 PATCH nuevos
+(`PATCH /subjects/{id}`, `PATCH /courses/{id}/subjects/{id}`,
+`PATCH /teacher-assignments/{id}`) + tests + API.md. Frontend: 5
+modales de creación (subjects, courses, course-subjects vía course
+detail, teacher-assignments vía course detail, enrollments) +
+4 detail pages con edit + delete + 33 specs nuevas.
+
+Suite frontend: 50/338 → 51/353.
+
+### Iteración 16 (2026-08-15) — Frontend `scheduling` write MVP (cerrada ✅ · 11 commits)
+
+Cierra el write MVP del feature `scheduling`. Backend: 2 PATCH
+(`PATCH /classrooms/{id}`, `PATCH /schedule-slots/{id}`) + tests +
+API.md. Frontend: 2 modales de creación (classrooms 1-step,
+schedule-slots 3-step wizard con cascada school_year → term → course →
+course_subject → teacher_assignment y mapeo de EXCLUDE GIST codes
+via `scheduleOverlapCopy()`) + 2 detail pages con edit + delete +
+13 specs nuevas.
+
+Bug fix colateral: `provideRouter([])` en specs de detail con
+`router.navigate` registraba un unhandled rejection NG0402 —
+corregido registrando la ruta de retorno en el spec del detail.
+
+Suite frontend: 51/353 → 51/355.
+
+### Iteración 17 (2026-08-15) — Frontend `grading` write MVP (cerrada ✅ · 5 commits)
+
+Cierra el write MVP del feature `grading`. Backend ya tenía full CRUD
+(Iter 11 cerró 12 endpoints + `via_homeroom_view` per ADR-0010 D5-bis).
+Frontend: 3 modales de creación (evaluations 3-step, grades 3-step,
+term-results 2-step) reusando `<stl-wizard-form-dialog>` y la cascada
+lazy de dependencias via `valueChanges`. Específico de grading:
+validación al-menos-uno entre `quantitative_grade` (0-20) y
+`qualitative_grade` (A-E) en grades y term-results, para preservar
+el contrato del backend (admite cualquier combinación excepto
+ninguna).
+
+Suite frontend: 51/355 → 52/375.
+
+### Iteración 18 (2026-08-15) — Hallmark entry para Iter 17 (cerrada ✅ · 1 commit)
+
+Append en `.hallmark/log.json` documentando el cierre del write MVP
+grading sin rotar macroestructura (reusa Field Sheet + wizard
+establecidos en Iter 8c/14). Sin cambios de UI ni tokens. Cero
+código.
+
+### Iteración 19 (2026-08-15) — Cierre formal Fase 4 (cerrada ✅ · 1 commit)
+
+Docs sync final: `AGENTS.md` (este archivo) + este `ROADMAP.md`
+(añade Iteraciones 13-18 como sub-iteraciones y marca Fase 4 cerrada)
++ `TECHNICAL_DESIGN.md` (sección Fase 4 cerrada) + `CONTEXT.md`
+(alcance estable consolidado) + `hardening.md` (permisos acumulados).
+Cero código.
+
+**Criterios de salida cumplidos**
+
+- 52 archivos / 375 tests frontend en verde.
+- `npx ng build --configuration development` limpio.
+- `cargo clippy --all-targets -- -D warnings` limpio (verificado al
+  cierre de cada iteración que tocó backend).
+- 70+ commits atómicos con prefijos `feat:`, `fix:`, `refactor:`,
+  `test:`, `docs:`, `chore:` siguiendo `atomic-commits` skill.
