@@ -236,6 +236,17 @@ pub struct ListTeacherAssignmentsQuery {
     pub employee_id: Option<Uuid>,
 }
 
+/// PATCH parcial de un teacher_assignment activo. Todos los campos son
+/// opcionales; el ausente se conserva.
+#[derive(Debug, Default, Deserialize)]
+pub struct PatchTeacherAssignmentRequest {
+    pub role: Option<String>,
+    pub status: Option<String>,
+    pub valid_from: Option<NaiveDate>,
+    pub valid_until: Option<NaiveDate>,
+    pub workload_percentage: Option<f64>,
+}
+
 // ── Enrollments ────────────────────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]

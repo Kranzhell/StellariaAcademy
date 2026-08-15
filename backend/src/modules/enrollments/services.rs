@@ -820,6 +820,51 @@ pub async fn delete_teacher_assignment(state: &AppState, id: Uuid) -> Result<(),
     Ok(())
 }
 
+pub async fn patch_teacher_assignment(
+    state: &AppState,
+    id: Uuid,
+    req: PatchTeacherAssignmentRequest,
+) -> Result<TeacherAssignmentResponse, AppError> {
+    let role = if let Some(r) = req.role.as_deref() {
+        Some(parse_teacher_role(Some(r))?)
+    } else {
+        None
+    };
+    let status = if let Some(s) = req.status.as_deref() {
+        Some(parse_teacher_status(Some(s))?)
+    } else {
+        None
+    };
+    let workload = if let Some(p) = req.workload_percentage {
+        Some(parse_workload(Some(p))?)
+    } else {
+        None
+    };
+    validate_teacher_assignment_dates(req.valid_from, req.valid_until)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_teacher_assignment(
+        &state.db,
+        id,
+        role,
+        status,
+        req.valid_from,
+        req.valid_until,
+        workload,
+        now,
+    )
+    .await
+    .map_err(translate_teacher_assignment_db_err)?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+
+    let ta = repositories::find_teacher_assignment(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    assemble_teacher_assignment_response(&state.db, &ta).await
+}
+
 async fn assemble_teacher_assignment_response(
     db: &sea_orm::DatabaseConnection,
     ta: &teacher_assignments::Model,

@@ -477,3 +477,123 @@ async fn teacher_can_read_but_not_create_teacher_assignments() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+// AC-10: PATCH role actualiza el role y conserva el resto.
+#[tokio::test]
+async fn patch_teacher_assignment_should_update_role() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &f.token,
+        Some(json!({
+            "course_subject_id": f.course_subject_id,
+            "employee_id": f.employee_id
+        })),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/teacher-assignments/{id}"),
+        &f.token,
+        Some(json!({"role": "co_teacher"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["role"], "co_teacher");
+}
+
+// AC-11: PATCH role inválido → 400.
+#[tokio::test]
+async fn patch_teacher_assignment_should_return_400_when_role_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &f.token,
+        Some(json!({
+            "course_subject_id": f.course_subject_id,
+            "employee_id": f.employee_id
+        })),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/teacher-assignments/{id}"),
+        &f.token,
+        Some(json!({"role": "bogus"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-12: PATCH workload_percentage fuera de rango → 400.
+#[tokio::test]
+async fn patch_teacher_assignment_should_return_400_when_workload_out_of_range() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/teacher-assignments",
+        &f.token,
+        Some(json!({
+            "course_subject_id": f.course_subject_id,
+            "employee_id": f.employee_id
+        })),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/teacher-assignments/{id}"),
+        &f.token,
+        Some(json!({"workload_percentage": 150.0})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-13: PATCH en id inexistente → 404.
+#[tokio::test]
+async fn patch_teacher_assignment_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/teacher-assignments/{}", Uuid::new_v4()),
+        &token,
+        Some(json!({"role": "co_teacher"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use sea_orm::prelude::Decimal;
 use sea_orm::sea_query::{Expr, IntoCondition, Value};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
@@ -11,7 +12,9 @@ use crate::entities::{
     academic_levels, course_subjects, courses, employees, enrollments, school_years, students,
     subjects, teacher_assignments,
 };
-use crate::entities::sea_orm_active_enums::GradingScaleType;
+use crate::entities::sea_orm_active_enums::{
+    GradingScaleType, TeacherAssignmentRole, TeacherAssignmentStatus,
+};
 
 // ── Subjects ───────────────────────────────────────────────────────────
 
@@ -503,6 +506,47 @@ pub async fn soft_delete_teacher_assignment<C: ConnectionTrait>(
             teacher_assignments::Column::DeletedAt,
             Expr::value(Some(now)),
         )
+        .filter(teacher_assignments::Column::Id.eq(id))
+        .filter(teacher_assignments::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+/// Aplica PATCH parcial sobre un teacher_assignment activo (por id).
+#[allow(clippy::too_many_arguments)]
+pub async fn patch_teacher_assignment<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    role: Option<TeacherAssignmentRole>,
+    status: Option<TeacherAssignmentStatus>,
+    valid_from: Option<chrono::NaiveDate>,
+    valid_until: Option<chrono::NaiveDate>,
+    workload_percentage: Option<Decimal>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut am = teacher_assignments::ActiveModel {
+        id: Set(id),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(r) = role {
+        am.role = Set(r);
+    }
+    if let Some(s) = status {
+        am.status = Set(s);
+    }
+    if let Some(d) = valid_from {
+        am.valid_from = Set(Some(d));
+    }
+    if let Some(d) = valid_until {
+        am.valid_until = Set(Some(d));
+    }
+    if let Some(w) = workload_percentage {
+        am.workload_percentage = Set(w);
+    }
+    let result = teacher_assignments::Entity::update_many()
+        .set(am)
         .filter(teacher_assignments::Column::Id.eq(id))
         .filter(teacher_assignments::Column::DeletedAt.is_null())
         .exec(db)
