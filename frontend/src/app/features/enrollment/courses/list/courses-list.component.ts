@@ -1,21 +1,38 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicLevelResponse, SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse, Page } from '@features/enrollment/enrollment.types';
+import { CourseResponse, CreateCourseInput, Page } from '@features/enrollment/enrollment.types';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
 @Component({
   selector: 'stl-courses-list',
-  imports: [RouterLink, TextInputComponent],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    FormDialogComponent,
+  ],
   templateUrl: './courses-list.component.html',
   styleUrl: './courses-list.component.scss',
 })
 export class CoursesListComponent {
   private readonly enrollment = inject(EnrollmentService);
+  private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -34,6 +51,7 @@ export class CoursesListComponent {
   });
 
   protected readonly showHomeroomBanner = computed(() => this.myEmployeeId() !== null);
+  protected readonly canCreate = computed(() => this.myEmployeeId() === null);
 
   /** Si hay employeeId del docente, filtra a los cursos donde es homeroom. */
   protected readonly filtered = computed(() => {
@@ -58,6 +76,23 @@ export class CoursesListComponent {
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
+
+  // ── Estado del modal de creación ────────────────────────────
+
+  protected readonly createOpen = signal(false);
+  protected readonly createSubmitting = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly createFormId = 'create-course-form';
+
+  protected readonly schoolYearOptions = signal<SelectOption[]>([]);
+  protected readonly academicLevelOptions = signal<SelectOption[]>([]);
+
+  protected readonly createForm = new FormGroup({
+    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
+    max_capacity: new FormControl(30, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+  });
 
   constructor() {
     this.loadPage(null);
@@ -107,5 +142,81 @@ export class CoursesListComponent {
 
   protected levelLabel(c: CourseResponse): string {
     return c.academic_level?.name ?? '—';
+  }
+
+  // ── Wizard de creación ──────────────────────────────────────
+
+  protected openCreateDialog(): void {
+    this.createError.set(null);
+    this.createForm.reset({
+      school_year_id: '',
+      academic_level_id: '',
+      section: '',
+      max_capacity: 30,
+    });
+    this.loadCreateDependencies();
+    this.createOpen.set(true);
+  }
+
+  protected closeCreateDialog(): void {
+    this.createOpen.set(false);
+  }
+
+  protected submitCreate(): void {
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    this.createSubmitting.set(true);
+    this.createError.set(null);
+    const raw = this.createForm.getRawValue();
+    const input: CreateCourseInput = {
+      school_year_id: raw.school_year_id,
+      academic_level_id: raw.academic_level_id,
+      section: raw.section.trim(),
+      max_capacity: raw.max_capacity,
+    };
+    this.enrollment
+      .createCourse(input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.items.update((current) => [created, ...current]);
+          this.createSubmitting.set(false);
+          this.createOpen.set(false);
+        },
+        error: (err) => {
+          this.createSubmitting.set(false);
+          this.createError.set(err?.error?.message ?? 'No se pudo crear el curso.');
+        },
+      });
+  }
+
+  private loadCreateDependencies(): void {
+    // Carga primera página de school_years y academic_levels para alimentar
+    // los selects. Si el operador necesita más, el modal permite seguir
+    // buscando por scroll o, mejor, cargar más cuando se abra.
+    this.academicCalendar
+      .listSchoolYears({ limit: 50 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<SchoolYearResponse>) => {
+          this.schoolYearOptions.set(
+            page.items.map((sy) => ({ value: sy.id, label: sy.name })),
+          );
+        },
+      });
+    this.academicCalendar
+      .listAcademicLevels({ limit: 50 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<AcademicLevelResponse>) => {
+          this.academicLevelOptions.set(
+            page.items
+              .sort((a, b) => a.level_number - b.level_number)
+              .map((al) => ({ value: al.id, label: al.name })),
+          );
+        },
+      });
   }
 }
