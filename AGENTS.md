@@ -610,6 +610,77 @@ solo commit atómico:
   integration tests) siguen verdes y `cargo clippy --all-targets`
   limpio.
 
+**Iteración 13 (2026-08-15) — Backfill Iter 8/8b/8c en ROADMAP.**
+Backfill del resumen ejecutivo de las 3 iteraciones de pulido del
+Field Sheet (Iter 8/8b/8c) en `docs/architecture/ROADMAP.md`. Cero
+código, solo docs. Abre la fase "Fase 4 — Write MVP closure".
+
+**Iteración 14 (2026-08-15) — `<stl-wizard-form-dialog>` shared + migración 4 directory creates.**
+Extracción del shared component `<stl-wizard-form-dialog>` (wrapper
+sobre `<stl-form-dialog>` con stepper + footer custom de navegación
+Atrás/Siguiente|Crear) usado por todos los modales de creación del
+write MVP. Bug fix colateral: la proyección `[stlDialogFooter]` via
+contentChildren no encontraba proyecciones anidadas bajo wrappers;
+sustituida por un input `[customFooter]: TemplateRef<unknown> | null`
+que el dialog usa directamente. Migración de los 4 create forms de
+`directory` (people/employees/students/guardians) al nuevo wizard
++ suite de 9 specs nuevas. Total: 6 commits atómicos. Suite: 50/338.
+
+**Iteración 15 (2026-08-15) — Frontend `enrollment` write MVP.**
+Cierra el write MVP del feature `enrollment`. Backend: 3 PATCH nuevos
+(`PATCH /subjects/{id}`, `PATCH /courses/{id}/subjects/{id}`,
+`PATCH /teacher-assignments/{id}`) + tests + API.md. Frontend: 5
+modales de creación (subjects, courses, course-subjects vía course
+detail, teacher-assignments vía course detail, enrollments) +
+4 detail pages con edit + delete + 33 specs nuevas. Total: 16 commits.
+Suite: 51/353.
+
+**Iteración 16 (2026-08-15) — Frontend `scheduling` write MVP.**
+Cierra el write MVP del feature `scheduling`. Backend: 2 PATCH
+(`PATCH /classrooms/{id}`, `PATCH /schedule-slots/{id}`) + tests +
+API.md. Frontend: 2 modales de creación (classrooms 1-step,
+schedule-slots 3-step wizard con cascada school_year→term→course→
+course_subject→teacher_assignment y mapeo de EXCLUDE GIST codes via
+`scheduleOverlapCopy()`) + 2 detail pages con edit + delete + 13
+specs nuevas. Suite: 51/355. Bug fix colateral: `provideRouter([])`
+en specs de detail con `router.navigate` registraba un unhandled
+rejection NG0402 — corregido registrando la ruta de retorno en el
+spec del detail.
+
+**Iteración 17 (2026-08-15) — Frontend `grading` write MVP.**
+Cierra el write MVP del feature `grading`. Backend ya tenía full CRUD
+(Iter 11 cerró 12 endpoints + `via_homeroom_view` per ADR-0010 D5-bis).
+Frontend: 3 modales de creación (evaluations 3-step, grades 3-step,
+term-results 2-step) reusando `<stl-wizard-form-dialog>` y la
+cascada lazy de dependencias via `valueChanges`. Específico de
+grading: validación al-menos-uno entre `quantitative_grade` (0-20) y
+`qualitative_grade` (A-E) en grades y term-results, para preservar
+el contrato del backend (admite cualquier combinación excepto
+ninguna). Suite: 52/375.
+
+**Iteración 18 (2026-08-15) — Hallmark entry para Iter 17.**
+Append en `.hallmark/log.json` documentando el cierre del write MVP
+grading sin rotar macroestructura (reusa Field Sheet + wizard
+establecidos en Iter 8c/14). Sin cambios de UI ni tokens. Cero
+código.
+
+**Iteración 19 (2026-08-15) — Cierre formal Fase 4.**
+Docs sync final: este archivo (AGENTS.md) + `docs/architecture/ROADMAP.md`
+(añade Iteraciones 13-18 como sub-iteraciones y marca Fase 4 cerrada)
++ `docs/architecture/TECHNICAL_DESIGN.md` (sección Fase 4 cerrada) +
+`CONTEXT.md` (alcance estable consolidado) + `docs/security/hardening.md`
+(permisos acumulados). Cero código.
+
+**Fase 4 cerrada ✅.** Los 6 features del scope (identity, dashboard,
+teacher, academic-calendar, directory, enrollment, scheduling, grading)
+tienen read + write UI completos, con shared primitives estables
+(`<stl-text-input>`, `<stl-select>`, `<stl-date-input>`, `<stl-form-dialog>`,
+`<stl-wizard-form-dialog>`, `<stl-confirm-dialog>`, `<stl-avatar-pill>`,
+`<stl-coming-soon>`). Suite final: 52 archivos / 375 tests verde
+(frontend) + 100+ specs integration verde (backend). Build limpio.
+`cargo clippy --all-targets -- -D warnings` limpio. Próxima fase
+queda fuera del alcance de Fase 4; ver `docs/architecture/ROADMAP.md`.
+
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
 

@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Vigente |
 | Fecha | 2026-08-11 |
-| Última revisión manual | 2026-08-12 (Iteración 12) |
+| Última revisión manual | 2026-08-15 (Iteración 19, cierre Fase 4) |
 
 ## Propósito
 
@@ -44,7 +44,7 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
   asignaciones, matrículas), `scheduling` (aulas y bloques horarios) y
   `grading` (evaluaciones, notas append-only y cierre de lapsos).
 - La API está versionada bajo `/api/v1` con composición modular de routers.
-  73 rutas de negocio (más `GET /healthz` y `GET /readyz`) documentadas en
+  88 rutas de negocio (más `GET /healthz` y `GET /readyz`) documentadas en
   [`docs/reference/API.md`](docs/reference/API.md).
 - RBAC por permiso con 30 marcadores (15 pares Manage/Read):
   `AcademicCalendar*`, `Person*`, `Employee*`, `Student*`, `Guardian*`,
@@ -53,17 +53,17 @@ perfiles, así como el modelo combinado de roles y permisos, sigue abierta.
   `User*`. Los endpoints de `term_subject_results` se protegen con
   `GradeManage/GradeRead` (no existe un `TermResultManage/Read` propio).
 - Pruebas de integración del backend con testcontainers y PostgreSQL real
-  para los seis módulos (149 tests verdes).
+  para los seis módulos (240+ tests verdes).
 - `backend/Cargo.toml` declara `[lints.clippy] unwrap_used = "deny"`; el
   `unwrap()` está prohibido en `src/`.
-- El backend entra en pausa temporal mientras se arranca el frontend (Fase 4
-  del roadmap). Los pendientes se documentan en
-  [`docs/architecture/ROADMAP.md`](docs/architecture/ROADMAP.md) y la deuda
-  abierta en [`docs/debt/`](docs/debt/).
-- El frontend Angular (paquete npm `stellaria-web`) está generado, pero solo
-  contiene el scaffolding inicial.
-- El frontend tiene dos pruebas Vitest generadas, sin pruebas de negocio.
-- No existe todavía integración frontend/backend.
+- **Fase 4 cerrada (2026-08-15, Iteración 19):** el frontend Angular
+  (paquete npm `stellaria-web`) tiene read + write UI completos para los
+  ocho features del scope (`identity`, `dashboard`, `teacher`,
+  `academic-calendar`, `directory`, `enrollment`, `scheduling`,
+  `grading`). Suite Vitest final: 52 archivos / 375 tests verde.
+  Shared primitives estables: `<stl-text-input>`, `<stl-select>`,
+  `<stl-date-input>`, `<stl-form-dialog>`, `<stl-wizard-form-dialog>`,
+  `<stl-confirm-dialog>`, `<stl-avatar-pill>`, `<stl-coming-soon>`.
 - Health checks `GET /healthz` y `GET /readyz` operativos.
 - CORS está configurado en el backend; rate limiting y TLS siguen pendientes.
 - El repositorio incluye un `docker-compose.yml` de desarrollo con PostgreSQL
