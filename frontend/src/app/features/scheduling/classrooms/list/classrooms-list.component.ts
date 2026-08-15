@@ -1,14 +1,25 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SchedulingService } from '@features/scheduling/scheduling.service';
-import { ClassroomResponse, Page } from '@features/scheduling/scheduling.types';
+import {
+  ClassroomResponse,
+  CreateClassroomInput,
+  Page,
+} from '@features/scheduling/scheduling.types';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
 @Component({
   selector: 'stl-classrooms-list',
-  imports: [RouterLink, TextInputComponent],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, FormDialogComponent],
   templateUrl: './classrooms-list.component.html',
   styleUrl: './classrooms-list.component.scss',
 })
@@ -38,6 +49,19 @@ export class ClassroomsListComponent {
       const name = c.name ?? '';
       return `${code} ${name}`.toLowerCase().includes(term);
     });
+  });
+
+  // ── Estado del modal crear ──────────────────────────────
+
+  protected readonly createOpen = signal(false);
+  protected readonly createSubmitting = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly createFormId = 'create-classroom-form';
+
+  protected readonly createForm = new FormGroup({
+    code: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(30)] }),
+    name: new FormControl('', { nonNullable: true }),
+    capacity: new FormControl<number | null>(null),
   });
 
   constructor() {
@@ -78,5 +102,46 @@ export class ClassroomsListComponent {
 
   protected capacityLabel(c: ClassroomResponse): string {
     return c.capacity !== null && c.capacity !== undefined ? `${c.capacity} puestos` : 'Sin capacidad definida';
+  }
+
+  // ── Crear ────────────────────────────────────────────
+
+  protected openCreateDialog(): void {
+    this.createError.set(null);
+    this.createForm.reset({ code: '', name: '', capacity: null });
+    this.createOpen.set(true);
+  }
+
+  protected closeCreateDialog(): void {
+    this.createOpen.set(false);
+  }
+
+  protected submitCreate(): void {
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    this.createSubmitting.set(true);
+    this.createError.set(null);
+    const raw = this.createForm.getRawValue();
+    const input: CreateClassroomInput = {
+      code: raw.code.trim(),
+      name: raw.name.trim() || undefined,
+      capacity: raw.capacity ?? undefined,
+    };
+    this.scheduling
+      .createClassroom(input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.items.update((current) => [created, ...current]);
+          this.createSubmitting.set(false);
+          this.createOpen.set(false);
+        },
+        error: () => {
+          this.createSubmitting.set(false);
+          this.createError.set('No se pudo crear el aula.');
+        },
+      });
   }
 }
