@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use sea_orm::sea_query::{Expr, IntoCondition, Value};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
-    QuerySelect,
+    QuerySelect, Set,
 };
 use uuid::Uuid;
 
@@ -65,6 +65,40 @@ pub async fn soft_delete_classroom<C: ConnectionTrait>(
 ) -> Result<bool, AppError> {
     let result = classrooms::Entity::update_many()
         .col_expr(classrooms::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(classrooms::Column::Id.eq(id))
+        .filter(classrooms::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+/// Aplica PATCH parcial sobre un classroom activo. `name` y `capacity`
+/// pueden ser `Some(None)` para borrar explícitamente.
+#[allow(clippy::too_many_arguments)]
+pub async fn patch_classroom<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    code: Option<String>,
+    name: Option<Option<String>>,
+    capacity: Option<Option<i32>>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut am = classrooms::ActiveModel {
+        id: Set(id),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(c) = code {
+        am.code = Set(c);
+    }
+    if let Some(n) = name {
+        am.name = Set(n);
+    }
+    if let Some(cap) = capacity {
+        am.capacity = Set(cap);
+    }
+    let result = classrooms::Entity::update_many()
+        .set(am)
         .filter(classrooms::Column::Id.eq(id))
         .filter(classrooms::Column::DeletedAt.is_null())
         .exec(db)
@@ -331,6 +365,50 @@ pub async fn soft_delete_schedule_slot<C: ConnectionTrait>(
 ) -> Result<bool, AppError> {
     let result = schedule_slots::Entity::update_many()
         .col_expr(schedule_slots::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(schedule_slots::Column::Id.eq(id))
+        .filter(schedule_slots::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+/// Aplica PATCH parcial sobre un schedule_slot activo. `term_id` y
+/// `classroom_id` admiten `Some(None)` para desvincular explícitamente.
+/// Cambiar time/course/teacher revalida las EXCLUDE GIST del esquema
+/// (la traducción se hace en services.translate_schedule_slot_db_err).
+#[allow(clippy::too_many_arguments)]
+pub async fn patch_schedule_slot<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    term_id: Option<Option<Uuid>>,
+    classroom_id: Option<Option<Uuid>>,
+    day_of_week: Option<i16>,
+    starts_at: Option<chrono::NaiveTime>,
+    ends_at: Option<chrono::NaiveTime>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut am = schedule_slots::ActiveModel {
+        id: Set(id),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(t) = term_id {
+        am.term_id = Set(t);
+    }
+    if let Some(c) = classroom_id {
+        am.classroom_id = Set(c);
+    }
+    if let Some(d) = day_of_week {
+        am.day_of_week = Set(d);
+    }
+    if let Some(s) = starts_at {
+        am.starts_at = Set(s);
+    }
+    if let Some(e) = ends_at {
+        am.ends_at = Set(e);
+    }
+    let result = schedule_slots::Entity::update_many()
+        .set(am)
         .filter(schedule_slots::Column::Id.eq(id))
         .filter(schedule_slots::Column::DeletedAt.is_null())
         .exec(db)

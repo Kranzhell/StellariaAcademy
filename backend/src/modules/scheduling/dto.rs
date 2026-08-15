@@ -29,6 +29,15 @@ pub struct ListClassroomsQuery {
     pub pagination: PaginationParams,
 }
 
+/// PATCH parcial de un classroom activo. Todos los campos son opcionales;
+/// el ausente se conserva.
+#[derive(Debug, Default, Deserialize)]
+pub struct PatchClassroomRequest {
+    pub code: Option<String>,
+    pub name: Option<Option<String>>,
+    pub capacity: Option<Option<i32>>,
+}
+
 // ── Schedule slots ─────────────────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]
@@ -122,4 +131,16 @@ pub struct ListScheduleSlotsQuery {
     pub teacher_employee_id: Option<Uuid>,
     pub classroom_id: Option<Uuid>,
     pub day_of_week: Option<i16>,
+}
+
+/// PATCH parcial de un schedule_slot activo. Todos los campos son
+/// opcionales; el ausente se conserva. Cambiar time/course/teacher
+/// revalida las EXCLUDE GIST del esquema.
+#[derive(Debug, Default, Deserialize)]
+pub struct PatchScheduleSlotRequest {
+    pub term_id: Option<Option<Uuid>>,
+    pub classroom_id: Option<Option<Uuid>>,
+    pub day_of_week: Option<i16>,
+    pub starts_at: Option<chrono::NaiveTime>,
+    pub ends_at: Option<chrono::NaiveTime>,
 }

@@ -8,7 +8,7 @@ pub mod services;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
 use crate::core::state::AppState;
@@ -24,11 +24,16 @@ pub fn router() -> Router<AppState> {
             "/classrooms/{id}",
             axum::routing::delete(controllers::delete_classroom),
         )
+        .route("/classrooms/{id}", patch(controllers::patch_classroom))
         .route("/schedule-slots", post(controllers::create_schedule_slot))
         .route("/schedule-slots", get(controllers::list_schedule_slots))
         .route("/schedule-slots/{id}", get(controllers::get_schedule_slot))
         .route(
             "/schedule-slots/{id}",
             axum::routing::delete(controllers::delete_schedule_slot),
+        )
+        .route(
+            "/schedule-slots/{id}",
+            patch(controllers::patch_schedule_slot),
         )
 }
