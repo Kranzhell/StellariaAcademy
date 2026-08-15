@@ -702,6 +702,26 @@ existe o está borrada lógicamente.
 Borrado lógico. Requiere `SubjectManage`. `204 No Content` en éxito; `404`
 si la materia no existe o ya estaba borrada.
 
+### `PATCH /api/v1/subjects/{id}`
+
+Edita parcialmente una materia activa. Requiere `SubjectManage`. Todos
+los campos son opcionales; el ausente se conserva. `code: null`
+explícito (Some(null) en JSON) borra el código; `code: "X"` actualiza
+(sujeto a la UNIQUE constraint parcial sobre activos).
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `code` | string? | Trim ≤ 30. Único entre activos (constraint `ux_subjects_code_active`). |
+| `name` | string? | Trim no-vacío, ≤ 100. Único entre activos. |
+| `is_specialty` | bool? | — |
+| `report_card_order` | int? | Mayor que 0 si se da. |
+| `default_grading_scale` | string? | `"quantitative_1_20"`, `"qualitative_letters_a_e"` o `"qualitative_descriptive_ebra"`. |
+
+**Respuestas:** `200 OK` con la materia actualizada. `404` si no existe.
+`409 subject_code_taken` / `subject_name_taken` en conflict.
+
 **`SubjectResponse`:** `id`, `code?`, `name`, `is_specialty`, `report_card_order?`,
 `default_grading_scale` (`"quantitative_1_20"`, `"qualitative_letters_a_e"` o
 `"qualitative_descriptive_ebra"`), `created_at`, `updated_at`.
@@ -780,6 +800,22 @@ Lista las materias del curso con paginación cursor. Requiere
 Borrado lógico. Requiere `CourseSubjectManage`. `204` en éxito; `404` si
 la materia no está asignada al curso.
 
+### `PATCH /api/v1/courses/{course_id}/subjects/{subject_id}`
+
+Edita parcialmente la asignación de una materia al curso. Requiere
+`CourseSubjectManage`. Todos los campos son opcionales.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `grading_scale` | string? | `"quantitative_1_20"`, `"qualitative_letters_a_e"` o `"qualitative_descriptive_ebra"`. |
+| `weekly_hours` | smallint? | Mayor o igual a 0. |
+| `report_card_order` | int? | Mayor que 0 si se da. |
+
+**Respuestas:** `200 OK` con el `course_subject` actualizado. `404` si el
+pair (course, subject) no existe o está soft-deleted.
+
 **`CourseSubjectResponse`:** `id`, `course_id`, `subject_id`,
 `grading_scale` (string), `weekly_hours`, `report_card_order?`,
 `created_at`, `updated_at` y `subject: SubjectSummary?` (id, code, name).
@@ -823,6 +859,26 @@ Requiere `TeacherAssignmentRead`. `404` si no existe o está borrada.
 
 Borrado lógico. Requiere `TeacherAssignmentManage`. `204` en éxito;
 `404` si no existe.
+
+### `PATCH /api/v1/teacher-assignments/{id}`
+
+Edita parcialmente una asignación activa. Requiere
+`TeacherAssignmentManage`. Todos los campos son opcionales.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `role` | string? | `"primary"`, `"co_teacher"`, `"assistant"` o `"substitute"`. |
+| `status` | string? | `"active"` o `"inactive"`. |
+| `valid_from` | date? | — |
+| `valid_until` | date? | Si se da junto con `valid_from`, debe ser ≥ `valid_from`. |
+| `workload_percentage` | float? | 0.0–100.0. |
+
+**Respuestas:** `200 OK` con la asignación actualizada. `404` si no
+existe. `409 teacher_assignment_multiple_primary` /
+`teacher_assignment_duplicate` si el cambio rompe las UNIQUE constraints
+parciales del esquema.
 
 **`TeacherAssignmentResponse`:** `id`, `course_subject_id`, `employee_id`,
 `role` (string), `status` (string), `valid_from?`, `valid_until?`,
