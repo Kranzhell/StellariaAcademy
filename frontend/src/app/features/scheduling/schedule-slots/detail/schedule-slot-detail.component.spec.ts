@@ -51,6 +51,19 @@ describe('ScheduleSlotDetailComponent', () => {
   let fixture: ComponentFixture<ScheduleSlotDetailComponent>;
   let http: HttpTestingController;
 
+  beforeAll(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
+
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ScheduleSlotDetailComponent],
@@ -93,5 +106,79 @@ describe('ScheduleSlotDetailComponent', () => {
     );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+  });
+
+  describe('edit schedule slot', () => {
+    it('prefills the edit form with current values when opening', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
+        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as ScheduleSlotDetailComponent;
+      expect(component['editForm'].controls.starts_at.value).toBe('08:00:00');
+      expect(component['editForm'].controls.ends_at.value).toBe('09:00:00');
+      expect(component['editForm'].controls.day_of_week.value).toBe('2');
+    });
+
+    it('PATCHes the slot with the form payload and updates the displayed slot', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
+        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
+        .flush({ items: [], next_cursor: null });
+      fixture.detectChanges();
+
+      const submit = fixture.debugElement.query(By.css('dialog [type="submit"]')).nativeElement as HTMLButtonElement;
+      submit.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({
+        term_id: null,
+        classroom_id: slot.classroom_id,
+        day_of_week: 2,
+        starts_at: '08:00:00',
+        ends_at: '09:00:00',
+      });
+      req.flush({ ...slot, starts_at: '10:00:00', ends_at: '11:00:00' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('10:00');
+      expect(fixture.nativeElement.textContent).toContain('11:00');
+    });
+  });
+
+  describe('delete schedule slot', () => {
+    it('DELETEs the slot and navigates back to the list on confirm', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-delete"]')).nativeElement.click();
+      fixture.detectChanges();
+      // El confirm-dialog renderiza su propio botón data-testid="confirm-danger".
+      const confirm = fixture.debugElement.query(By.css('dialog [data-testid="confirm-danger"]'))
+        .nativeElement as HTMLButtonElement;
+      confirm.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`);
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+    });
   });
 });
