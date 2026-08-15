@@ -17,8 +17,8 @@ use crate::modules::enrollments::dto::{
     CourseResponse, CourseSubjectResponse, CreateCourseRequest, CreateCourseSubjectRequest,
     CreateEnrollmentRequest, CreateSubjectRequest, CreateTeacherAssignmentRequest,
     EnrollmentResponse, ListCourseSubjectsQuery, ListCoursesQuery, ListEnrollmentsQuery,
-    ListSubjectsQuery, ListTeacherAssignmentsQuery, PatchCourseRequest, SubjectResponse,
-    TeacherAssignmentResponse, UpdateEnrollmentStatusRequest,
+    ListSubjectsQuery, ListTeacherAssignmentsQuery, PatchCourseRequest, PatchSubjectRequest,
+    SubjectResponse, TeacherAssignmentResponse, UpdateEnrollmentStatusRequest,
 };
 use crate::modules::enrollments::services;
 
@@ -58,6 +58,16 @@ pub async fn delete_subject(
 ) -> Result<StatusCode, AppError> {
     services::delete_subject(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn patch_subject(
+    State(state): State<AppState>,
+    _: RequirePermission<SubjectManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PatchSubjectRequest>,
+) -> Result<Json<SubjectResponse>, AppError> {
+    let response = services::patch_subject(&state, id, req).await?;
+    Ok(Json(response))
 }
 
 // ── Courses ────────────────────────────────────────────────────────────

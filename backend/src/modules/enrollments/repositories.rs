@@ -11,6 +11,7 @@ use crate::entities::{
     academic_levels, course_subjects, courses, employees, enrollments, school_years, students,
     subjects, teacher_assignments,
 };
+use crate::entities::sea_orm_active_enums::GradingScaleType;
 
 // ── Subjects ───────────────────────────────────────────────────────────
 
@@ -73,6 +74,49 @@ pub async fn soft_delete_subject<C: ConnectionTrait>(
 ) -> Result<bool, AppError> {
     let result = subjects::Entity::update_many()
         .col_expr(subjects::Column::DeletedAt, Expr::value(Some(now)))
+        .filter(subjects::Column::Id.eq(id))
+        .filter(subjects::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
+/// Aplica PATCH parcial sobre un subject activo. Los argumentos `None`
+/// conservan el valor actual; `Some(Some(x))` actualiza; `Some(None)`
+/// en `code` borra el código explícitamente.
+#[allow(clippy::too_many_arguments)]
+pub async fn patch_subject<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    code: Option<Option<String>>,
+    name: Option<String>,
+    is_specialty: Option<bool>,
+    report_card_order: Option<i32>,
+    default_grading_scale: Option<GradingScaleType>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    let mut am = subjects::ActiveModel {
+        id: Set(id),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(c) = code {
+        am.code = Set(c);
+    }
+    if let Some(n) = name {
+        am.name = Set(n);
+    }
+    if let Some(s) = is_specialty {
+        am.is_specialty = Set(s);
+    }
+    if let Some(o) = report_card_order {
+        am.report_card_order = Set(Some(o));
+    }
+    if let Some(s) = default_grading_scale {
+        am.default_grading_scale = Set(s);
+    }
+    let result = subjects::Entity::update_many()
+        .set(am)
         .filter(subjects::Column::Id.eq(id))
         .filter(subjects::Column::DeletedAt.is_null())
         .exec(db)

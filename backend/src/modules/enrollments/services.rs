@@ -88,6 +88,60 @@ pub async fn delete_subject(state: &AppState, id: Uuid) -> Result<(), AppError> 
     Ok(())
 }
 
+pub async fn patch_subject(
+    state: &AppState,
+    id: Uuid,
+    req: PatchSubjectRequest,
+) -> Result<SubjectResponse, AppError> {
+    // Validación anticipada: si llega name, debe ser no-vacío y ≤100 chars.
+    if let Some(name) = req.name.as_deref() {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation("name must not be empty".into()));
+        }
+        if trimmed.chars().count() > 100 {
+            return Err(AppError::Validation(
+                "name must be at most 100 characters".into(),
+            ));
+        }
+    }
+    // Validación anticipada: report_card_order, si llega, debe ser > 0.
+    if let Some(order) = req.report_card_order
+        && order <= 0
+    {
+        return Err(AppError::Validation(
+            "report_card_order must be greater than 0".into(),
+        ));
+    }
+    // Validación anticipada: default_grading_scale, si llega, debe ser válido.
+    let new_scale = if let Some(scale) = req.default_grading_scale.as_deref() {
+        Some(parse_grading_scale(Some(scale))?)
+    } else {
+        None
+    };
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_subject(
+        &state.db,
+        id,
+        req.code,
+        req.name,
+        req.is_specialty,
+        req.report_card_order,
+        new_scale,
+        now,
+    )
+    .await
+    .map_err(translate_subject_db_err)?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+    let subject = repositories::find_subject_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(to_subject_response(&subject))
+}
+
 // ── Subjects helpers ───────────────────────────────────────────────────
 
 fn validate_subject_request(req: &CreateSubjectRequest) -> Result<(), AppError> {
