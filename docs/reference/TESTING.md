@@ -165,6 +165,13 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 11. `POST` con `homeroom_teacher_id` válido persiste el campo en la
     respuesta.
 
+12. `PATCH /api/v1/courses/{id}` con section/max_capacity/
+    homeroom_teacher_id actualiza los campos provistos;
+    `homeroom_teacher_id=null` desvincula.
+13. `PATCH` con `max_capacity<=0` responde `400 validation_error`.
+14. `PATCH` con `homeroom_teacher_id` que no es empleado activo
+    responde `400 validation_error`.
+
 ### Course subjects (`enrollments`, sub-recurso de courses)
 
 1. `POST /api/v1/courses/{id}/subjects` con `subject_id` válido responde
@@ -180,7 +187,12 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
    `GET` posterior no incluye esa materia.
 7. `DELETE` con pareja inexistente responde `404 not_found`.
 8. Un token con `role=teacher` recibe `200` en `GET` y `403` en
-    `POST`.
+   `POST`.
+
+9. `PATCH /api/v1/courses/{course_id}/subjects/{subject_id}` con
+   weekly_hours/grading_scale/report_card_order actualiza los campos.
+10. `PATCH` con `weekly_hours<0` responde `400 validation_error`.
+11. `PATCH` con `grading_scale` inválido responde `400`.
 
 ### Users (`identity`)
 
@@ -222,6 +234,11 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 8. `DELETE /api/v1/teacher-assignments/{id}` responde `204`.
 9. Un token con `role=teacher` recibe `200` en `GET` y `403` en
     `POST`.
+
+10. `PATCH /api/v1/teacher-assignments/{id}` con role/status/
+    workload_percentage actualiza solo los campos provistos.
+11. `PATCH` con `role` inválido responde `400 validation_error`.
+12. `PATCH` con `workload_percentage=150` responde `400 validation_error`.
 
 ### Enrollments (`enrollments`)
 
