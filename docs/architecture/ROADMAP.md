@@ -773,12 +773,220 @@ frontend cerrada (después de `academic-calendar` en Iter 6). La próxima
 iteración de frontend será `enrollment` read-only MVP sobre
 `backend/src/modules/enrollments`.
 
-Las Iteraciones 8, 8b y 8c (refresh del Field Sheet macrostructure,
-pulado de dialogs y date picker, fix del bug de modal + wizard de
-2-3 pasos en los 4 create forms) se documentaron en `AGENTS.md:10`
-y en `.hallmark/log.json` pero no en este roadmap; son refrescos de UX
-sin cambios de modelo ni de permisos. Este roadmap continúa ahora con
-la Iteración 9.
+---
+
+### Iteración 8 (2026-08-09) — Refresh Field Sheet: date picker custom, fieldsets por sección, validación inline, avatar-pill en cards (cerrada ✅)
+
+Razón de ser: tras Iter 7 el Field Sheet (macroestructura vigente) había
+acumulado tres problemas concretos: (1) el `<input type='date'>` nativo
+tiene UX inconsistente entre SO (algunos muestran `mm/dd/yyyy`, otros
+`dd/mm/yyyy`, el teclado es pobre); (2) el form era una pared plana de
+9 inputs sin jerarquía visual ni validación por campo; (3) las cards
+del listado no tenían identidad personal. La macroestructura sigue
+siendo Field Sheet (no rota a otra — la rotación se difiere a la feature
+que la pida), pero su voz cambia en profundidad.
+
+**Track Shared**
+
+- `<stl-date-input>` (`shared/date-input/`): `ControlValueAccessor` con
+  calendario popover custom. Locale es-VE; modelo ISO `YYYY-MM-DD`
+  ↔ display `DD/MM/AAAA`. Teclado completo (flechas, PageUp/Down
+  mes, Shift+PageUp/Down año, Enter confirma, Esc cierra). Soporta
+  `min` y `max` como inputs. Validación typed (`DateInputValue`):
+  `empty | valid | invalid` — el form puede leer `invalid` sin
+  parsear. Reemplaza al `<input type='date'>` nativo.
+- `<stl-dialog>`: introduce animación de entrada/salida con
+  `prefers-reduced-motion` respetado. El backdrop pulsa con
+  `--duration-200` y el panel con `--ease-out-soft`.
+- Banner de error del dialog se mueve del body al header para que el
+  usuario lo vea incluso cuando el body tiene scroll largo.
+
+**Track Frontend `directory` (la única feature afectada por Iter 8)**
+
+- Validación per-field con `[invalid] + [touched]` cableada en los
+  4 list (al pulsar Siguiente/Crear) y los 4 detail (al pulsar
+  Guardar). Antes solo se validaba al submit, mostrando errores
+  en bloque.
+- Fieldsets por sección en los 4 modales de creación: **Identidad** /
+  **Documento y contacto** / **Entidad** (Empleado | Estudiante |
+  Representante). Cada `<fieldset>` con `<legend>` y separador visual
+  sutil. Aclara la jerarquía visual sin rotura del Field Sheet.
+- Cards del listado (4 entidades): avatar-pill pequeño a la izquierda
+  + chevron a la derecha + nombre + email + sub-línea contextual.
+- Cards del detalle (4 entidades): avatar-pill grande centrado en la
+  cabecera + nombre + email + badge del tipo.
+- Empty state diferenciado: total vacío (cuando no hay registros)
+  vs búsqueda sin matches (cuando el filtro client-side no encuentra).
+- Load-more con spinner inline (`<span class="material-symbols-outlined animate-spin">progress_activity</span>`)
+  en lugar de texto estático "Cargando...".
+- Gender localizado en el detail: `Femenino` / `Masculino` / `Otro`
+  (antes el enum crudo `Female` / `Male` / `Other`).
+- Document label formateado: `Venezolano 12345678` en lugar del
+  crudo `{type: "Venezolano", number: "12345678"}`.
+
+**Track Tokens (`:root` light + dark)**
+
+- Semánticos nuevos: `--color-danger`, `--color-danger-soft`,
+  `--color-danger-border`, `--color-overlay`, `--duration-*`,
+  `--ease-*` para reemplazar valores hardcoded que habían quedado
+  en `*.scss` de los componentes.
+
+**Track Docs**
+
+- `AGENTS.md` actualiza el resumen del estado con el bloque
+  "Iteración 8".
+- `.hallmark/log.json` registra el build (macrostructure, theme,
+  features, audit findings, fixes).
+- `docs/architecture/MAP.md` cita `<stl-date-input>` y los tokens
+  semánticos nuevos.
+
+**Criterios de salida cumplidos**
+
+- `pnpm test` 30 archivos / 253 casos verde (antes 28 archivos /
+  211 casos al cierre de Iter 7).
+- `pnpm build` limpio.
+- `ng build --configuration development` sin warnings de template.
+- Validación per-field visible en los 4 list y los 4 detail.
+- Calendario custom reemplaza al input nativo en los 4 modales de
+  creación y los 4 detail (birth_date).
+- Cero referencias a `--tw-*` o hex hardcoded en los `*.scss`
+  de los 4 list + 4 detail.
+
+**Diferido**
+
+- Rotación de macrostructure a Workbench / Data Atlas / Schedule Board
+  — se difiere a las features nuevas (enrollment, scheduling,
+  grading) en iteraciones posteriores. Field Sheet sigue siendo la
+  voz por defecto del directorio.
+
+---
+
+### Iteración 8b (2026-08-09) — Modal centering + mobile sheet + date picker drill-down + density compaction (cerrada ✅)
+
+Razón de ser: tres frentes de pulido detectados en el refresh de
+Iter 8: (1) el modal de creación/edición se alineaba al tope del
+viewport en tablet (768px) y producía scroll interno no deseado;
+(2) el date picker no permitía saltar a un mes/año lejano
+rápidamente; (3) la densidad del form dejaba ~30-40 px de altura
+que ayudaban a que el modal cupiera en tablet.
+
+**Track Shared**
+
+- Modal centering: `max-height: calc(100dvh - 2rem)`, `flex-col`
+  con header / body / footer separados y `overflow-y: auto` solo en
+  el body. Header y footer siempre visibles; el body absorbe el
+  scroll cuando el form excede el alto disponible.
+- Mobile bottom-sheet: a `< 640 px` el dialog pasa a
+  `border-radius: 1rem 1rem 0 0`, `align-self: flex-end`, animación
+  `slide-up` en lugar de fade.
+- Date picker drill-down de 3 niveles (días → meses → años),
+  clickable en el título del header estilo Material UI:
+  click en "Agosto 2026" → grid de meses; click en "2026" →
+  grid de décadas (±1 año). Padding explícito del año en el grid
+  de década.
+
+**Track Tokens**
+
+- Densidad del form compactada: `p-5 → p-4`, `gap-5 → gap-4`,
+  `gap-4 → gap-3`. Aplica a los 4 list + 4 detail + 4 create modales
+  + 4 edit modales.
+
+**Track Docs**
+
+- `AGENTS.md` actualiza el resumen con el bloque "Iteración 8b".
+- `.hallmark/log.json` registra la segunda entrada newest-first.
+
+**Criterios de salida cumplidos**
+
+- Modal centrado verticalmente en tablet (768px), con header/footer
+  siempre visibles y body scrolleable.
+- Mobile (< 640px) renderiza como bottom-sheet con slide-up.
+- Date picker drill-down funcional: días → meses → años con un
+  click por nivel; el botón back (`←`) en el header retrocede un
+  nivel; click fuera del popover cierra sin seleccionar.
+- `pnpm test` sigue verde (mismos 253 casos; sin specs nuevas —
+  pulido sin nueva superficie).
+
+**Diferido**
+
+- Persistencia de zona horaria del usuario (el date picker asume
+  es-VE sin TZ).
+
+---
+
+### Iteración 8c (2026-08-09) — Fix modal rendering bug + wizard de 2-3 pasos en los 4 create forms (cerrada ✅)
+
+Razón de ser: dos frentes. (1) Bug crítico del modal que se
+renderizaba en el document flow antes de abrirse — causa raíz:
+el SCSS del dialog declaraba `display: flex` directamente sobre
+`dialog.stl-dialog`, sobreescribiendo el `display: none` por
+defecto del UA para `<dialog>` cerrados. Resultado: el dialog
+aparecía como una caja vacía debajo del grid antes de pulsar
+"Crear", rompiendo la jerarquía visual. (2) Los 4 create forms
+tenían 9 inputs en una sola pared, difícil de escanear y validar
+en bloque. Se convierten a wizards de 2-3 pasos con validación
+por bloque y navegación Atrás / Siguiente.
+
+**Track Shared**
+
+- `<stl-wizard-steps>`: stepper presentacional dumb con
+  `[steps]` (input) + `[currentIndex]` (input). Renderiza
+  `<ol>` con círculos numerados, labels y conectores `-`. El
+  step activo tiene `bg-(--color-accent)` y
+  `aria-current="step"`. Cero lógica de navegación — el consumer
+  decide cuándo avanzar.
+- `<stl-form-dialog>`: slot `[stlDialogFooter]` expuesto vía
+  `contentChildren`. Si el consumer proyecta este atributo, el
+  dialog oculta el footer default (Cancel + Submit) y deja pasar
+  el contenido proyectado; si no proyecta nada, renderiza el
+  footer default (back-compat con consumers existentes).
+
+**Track Fix bug modal**
+
+- `form-dialog.component.scss` y `confirm-dialog.component.scss`:
+  `display: flex` movido de `dialog.stl-dialog` a
+  `dialog.stl-dialog[open]`. Antes el dialog aparecía renderizado
+  debajo del grid antes de pulsar "Crear".
+
+**Track Frontend `directory`**
+
+- `people/list`: wizard de 3 pasos (Identidad / Documento /
+  Contacto). `nextStep()` valida per-step; `openCreateDialog()`
+  resetea `currentStep` a 0.
+- `employees/list`: wizard de 3 pasos (Persona Identidad / Persona
+  Documento y contacto / Empleado).
+- `students/list`: wizard de 3 pasos (Persona Identidad / Persona
+  Documento y contacto / Estudiante).
+- `guardians/list`: wizard de 2 pasos (Persona Identidad / Persona
+  Documento y contacto — incluye Ocupación en el step 2).
+- Submit button visible solo en el último step
+  (`@if (!isLastStep()) { Siguiente } @else { Crear }`).
+
+**Track Docs**
+
+- `AGENTS.md` actualiza el resumen con el bloque "Iteración 8c".
+- `.hallmark/log.json` registra la entrada newest-first con
+  `audit_findings.critical: 1`.
+
+**Criterios de salida cumplidos**
+
+- Bug del modal cerrado: ya no aparece el dialog renderizado en
+  el document flow antes de pulsar "Crear". Verificado en los
+  4 list + 4 detail.
+- 4 create forms con wizard funcional: stepper visible, nav
+  Atrás / Siguiente / Cancelar / Crear correcta, validación
+  per-step bloquea Siguiente hasta que los required estén
+  completos, reset de `currentStep` al reabrir el dialog.
+- `pnpm test` 30 archivos / 253 casos verde (las specs de los 4
+  create forms se actualizaron, no se añadieron nuevas — el
+  cambio fue de estructura interna).
+
+**Diferido**
+
+- Extracción de `<stl-wizard-form-dialog>` como wrapper reusable
+  shared (hoy el patrón está acoplado a los 4 creates de
+  directory). Se difiere a iteración posterior cuando una feature
+  nueva necesite un wizard (Iter 14 lo extrae).
 
 ---
 
