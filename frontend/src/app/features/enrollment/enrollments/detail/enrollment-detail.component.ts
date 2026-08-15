@@ -1,19 +1,50 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { EnrollmentResponse } from '@features/enrollment/enrollment.types';
+import {
+  EnrollmentResponse,
+  EnrollmentStatus,
+  UpdateEnrollmentStatusInput,
+} from '@features/enrollment/enrollment.types';
 import {
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
   formatDateTime,
 } from '@features/enrollment/utils/enrollment-presentation';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+
+const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'active', label: 'Activa' },
+  { value: 'repeating', label: 'Repite' },
+  { value: 'withdrawn', label: 'Retirada' },
+  { value: 'transferred', label: 'Trasladada' },
+  { value: 'promoted', label: 'Promovida' },
+  { value: 'graduated', label: 'Graduada' },
+  { value: 'cancelled', label: 'Cancelada' },
+];
 
 @Component({
   selector: 'stl-enrollment-detail',
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    SelectComponent,
+    DateInputComponent,
+    FormDialogComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './enrollment-detail.component.html',
   styleUrl: './enrollment-detail.component.scss',
 })
@@ -21,11 +52,29 @@ export class EnrollmentDetailComponent {
   protected readonly id = input('');
 
   private readonly enrollment = inject(EnrollmentService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly enrollmentData = signal<EnrollmentResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
+
+  // ── Estado del modal editar status (state machine) ─────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editFormId = 'edit-enrollment-form';
+  protected readonly statusOptions = STATUS_OPTIONS;
+
+  protected readonly editForm = new FormGroup({
+    status: new FormControl<EnrollmentStatus>('active', { nonNullable: true, validators: [Validators.required] }),
+    withdrawal_date: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Estado del confirm delete ──────────────────────────
+
+  protected readonly deleteOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -71,6 +120,79 @@ export class EnrollmentDetailComponent {
 
   protected sectionLabel(): string {
     return this.enrollmentData()?.course?.section ?? '—';
+  }
+
+  // ── Editar (PATCH status, máquina de estados) ───────────
+
+  protected openEditDialog(): void {
+    const e = this.enrollmentData();
+    if (!e) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      status: e.status as EnrollmentStatus,
+      withdrawal_date: e.withdrawal_date ?? '',
+    });
+    this.editOpen.set(true);
+  }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const e = this.enrollmentData();
+    if (!e || this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const input: UpdateEnrollmentStatusInput = {
+      status: raw.status,
+      withdrawal_date: raw.withdrawal_date || undefined,
+    };
+    this.enrollment
+      .updateEnrollmentStatus(e.id, input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.enrollmentData.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: () => {
+          this.editSubmitting.set(false);
+          this.editError.set('No se pudo actualizar el estado de la matrícula.');
+        },
+      });
+  }
+
+  // ── Eliminar ──────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const e = this.enrollmentData();
+    if (!e) return;
+    this.enrollment
+      .deleteEnrollment(e.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteOpen.set(false);
+          this.router.navigate(['/enrollment/enrollments']);
+        },
+        error: () => {
+          this.editError.set('No se pudo eliminar la matrícula.');
+        },
+      });
   }
 
   private load(id: string): void {
