@@ -33,6 +33,19 @@ describe('TermResultsListComponent', () => {
   let http: HttpTestingController;
   let initialRequest: import('@angular/common/http/testing').TestRequest;
 
+  beforeAll(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
+
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [TermResultsListComponent],
@@ -94,5 +107,55 @@ describe('TermResultsListComponent', () => {
     });
     fixture.detectChanges();
     expect(fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]')).length).toBe(0);
+  });
+
+  describe('create term result modal', () => {
+    function expectCreateDependencies(): void {
+      http.expectOne(`${environment.apiBaseUrl}/school-years?limit=50`).flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/courses?limit=100`).flush({ items: [], next_cursor: null });
+    }
+
+    it('opens the dialog when the create button is clicked', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('[data-testid="wizard-next"]'))).not.toBeNull();
+      expectCreateDependencies();
+    });
+
+    it('blocks advancement at step 0 when required fields are empty', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as TermResultsListComponent;
+      expect(component['currentStep']()).toBe(0);
+    });
+
+    it('Atrás is disabled on step 0', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]'))
+        .nativeElement as HTMLButtonElement;
+      expect(prev.disabled).toBe(true);
+    });
   });
 });
