@@ -1,18 +1,54 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicTermResponse } from '@features/academic-calendar/academic-calendar.types';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
-import { ScheduleSlotResponse } from '@features/scheduling/scheduling.types';
+import {
+  ClassroomResponse,
+  DAY_OF_WEEK_LABEL,
+  Page,
+  ScheduleSlotResponse,
+  UpdateScheduleSlotInput,
+  scheduleOverlapCopy,
+} from '@features/scheduling/scheduling.types';
 import {
   dayOfWeekLabel,
   formatDateTime,
   timeLabel,
 } from '@features/scheduling/utils/scheduling-presentation';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
+
+const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: '1', label: DAY_OF_WEEK_LABEL[1] },
+  { value: '2', label: DAY_OF_WEEK_LABEL[2] },
+  { value: '3', label: DAY_OF_WEEK_LABEL[3] },
+  { value: '4', label: DAY_OF_WEEK_LABEL[4] },
+  { value: '5', label: DAY_OF_WEEK_LABEL[5] },
+  { value: '6', label: DAY_OF_WEEK_LABEL[6] },
+  { value: '7', label: DAY_OF_WEEK_LABEL[7] },
+];
 
 @Component({
   selector: 'stl-schedule-slot-detail',
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    FormDialogComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './schedule-slot-detail.component.html',
   styleUrl: './schedule-slot-detail.component.scss',
 })
@@ -20,11 +56,33 @@ export class ScheduleSlotDetailComponent {
   protected readonly id = input('');
 
   private readonly scheduling = inject(SchedulingService);
+  private readonly academicCalendar = inject(AcademicCalendarService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly slot = signal<ScheduleSlotResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
+
+  // ── Estado del modal editar ────────────────────────────
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editFormId = 'edit-schedule-slot-form';
+  protected readonly dayOfWeekOptions = DAY_OF_WEEK_OPTIONS;
+  protected readonly termOptions = signal<SelectOption[]>([]);
+  protected readonly classroomOptions = signal<SelectOption[]>([]);
+
+  protected readonly editForm = new FormGroup({
+    term_id: new FormControl(''),
+    classroom_id: new FormControl(''),
+    day_of_week: new FormControl<string>('1', { nonNullable: true, validators: [Validators.required] }),
+    starts_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    ends_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
+
+  // ── Estado del modal eliminar ──────────────────────────
+  protected readonly deleteOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -77,6 +135,124 @@ export class ScheduleSlotDetailComponent {
   protected updatedAtLabel(): string {
     const s = this.slot();
     return s ? formatDateTime(s.updated_at) : '—';
+  }
+
+  // ── Editar ─────────────────────────────────────────────
+
+  protected openEditDialog(): void {
+    const s = this.slot();
+    if (!s) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      term_id: s.term_id ?? '',
+      classroom_id: s.classroom_id ?? '',
+      day_of_week: String(s.day_of_week),
+      starts_at: s.starts_at,
+      ends_at: s.ends_at,
+    });
+    this.loadEditDependencies(s.school_year_id);
+    this.editOpen.set(true);
+  }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    if (this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    const id = this.slot()?.id;
+    if (!id) return;
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const input: UpdateScheduleSlotInput = {
+      term_id: raw.term_id || null,
+      classroom_id: raw.classroom_id || null,
+      day_of_week: Number(raw.day_of_week),
+      starts_at: raw.starts_at,
+      ends_at: raw.ends_at,
+    };
+    this.scheduling
+      .updateScheduleSlot(id, input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.slot.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: (err) => {
+          this.editSubmitting.set(false);
+          const code = err?.error?.error;
+          const msg = code
+            ? scheduleOverlapCopy(code)
+            : (err?.error?.message ?? 'No se pudo actualizar el bloque horario.');
+          this.editError.set(msg);
+        },
+      });
+  }
+
+  // ── Eliminar ───────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const id = this.slot()?.id;
+    if (!id) return;
+    this.scheduling
+      .deleteScheduleSlot(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteOpen.set(false);
+          this.router.navigate(['/scheduling/schedule-slots']);
+        },
+        error: (err) => {
+          this.deleteOpen.set(false);
+          const code = err?.error?.error;
+          if (code) {
+            // eslint-disable-next-line no-console
+            console.error(scheduleOverlapCopy(code));
+          }
+        },
+      });
+  }
+
+  private loadEditDependencies(schoolYearId: string): void {
+    if (schoolYearId) {
+      this.academicCalendar
+        .listTerms(schoolYearId, { limit: 10 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (page: Page<AcademicTermResponse>) => {
+            this.termOptions.set(
+              page.items.map((t) => ({
+                value: t.id,
+                label: t.name ?? `Lapso ${t.term_number}`,
+              })),
+            );
+          },
+        });
+    }
+    this.scheduling
+      .listClassrooms({ limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<ClassroomResponse>) => {
+          this.classroomOptions.set(
+            page.items.map((cl) => ({ value: cl.id, label: cl.code })),
+          );
+        },
+      });
   }
 
   private load(id: string): void {

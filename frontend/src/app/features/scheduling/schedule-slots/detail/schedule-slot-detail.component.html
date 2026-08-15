@@ -4,9 +4,32 @@
       <a routerLink="/scheduling/schedule-slots" class="hover:underline">Horarios / Bloques horarios</a>
     </p>
     @if (slot(); as s) {
-      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
-        {{ dayLabel() }} · {{ startsAtLabel() }}–{{ endsAtLabel() }}
-      </h1>
+      <div class="flex items-end justify-between gap-3">
+        <div class="flex flex-col gap-1 min-w-0">
+          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
+            {{ dayLabel() }} · {{ startsAtLabel() }}–{{ endsAtLabel() }}
+          </h1>
+          <p class="text-sm text-(--color-text-muted)">Sección {{ sectionLabel() }}</p>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="open-edit"
+            (click)="openEditDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            Editar
+          </button>
+          <button
+            type="button"
+            data-testid="open-delete"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        </div>
+      </div>
     }
   </header>
 
@@ -59,3 +82,72 @@
     </dl>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar bloque horario"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  [formId]="editFormId"
+  submitLabel="Guardar cambios"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Aula y horario</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="edit-term"
+          label="Lapso (opcional)"
+          helperText="Vacío para usar el año escolar completo."
+          [options]="termOptions()"
+          [formControl]="editForm.controls.term_id" />
+        <stl-select
+          inputId="edit-classroom"
+          label="Aula (opcional)"
+          [options]="classroomOptions()"
+          [formControl]="editForm.controls.classroom_id" />
+      </div>
+      <stl-select
+        inputId="edit-day-of-week"
+        label="Día de la semana"
+        [required]="true"
+        [options]="dayOfWeekOptions"
+        [invalid]="editForm.controls.day_of_week.invalid && editForm.controls.day_of_week.touched"
+        [touched]="editForm.controls.day_of_week.touched"
+        [formControl]="editForm.controls.day_of_week" />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="edit-starts-at"
+          label="Hora de inicio"
+          [required]="true"
+          helperText="Formato HH:MM:SS, p. ej. 08:00 o 08:00:00."
+          [invalid]="editForm.controls.starts_at.invalid && editForm.controls.starts_at.touched"
+          [touched]="editForm.controls.starts_at.touched"
+          [formControl]="editForm.controls.starts_at" />
+        <stl-text-input
+          inputId="edit-ends-at"
+          label="Hora de fin"
+          [required]="true"
+          helperText="Debe ser estrictamente posterior a la hora de inicio."
+          [invalid]="editForm.controls.ends_at.invalid && editForm.controls.ends_at.touched"
+          [touched]="editForm.controls.ends_at.touched"
+          [formControl]="editForm.controls.ends_at" />
+      </div>
+    </fieldset>
+    <p class="text-xs text-(--color-text-muted)">
+      El año escolar, curso, materia y asignación de docente son inmutables en esta vista;
+      elimina y crea otro bloque para cambiarlos.
+    </p>
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  title="Eliminar bloque horario"
+  message="¿Eliminar este bloque horario? Esta acción no se puede deshacer."
+  confirmLabel="Eliminar"
+  confirmTone="danger"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
