@@ -3,6 +3,23 @@ import { Routes } from '@angular/router';
 import { wildcardRedirectGuard } from './core/auth/wildcard-redirect.guard';
 
 export const routes: Routes = [
+  // Rutas públicas de identidad: viven FUERA del shell autenticado
+  // para que login y setup tengan el viewport completo disponible
+  // (el shell come ~112px entre header sticky + padding del main,
+  // y eso estaba clipeando el form del setup y el marker inferior
+  // del brand panel en login). Iteración 20b.
+  {
+    path: 'identity/login',
+    loadComponent: () =>
+      import('./features/identity/login/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'identity/setup',
+    loadComponent: () =>
+      import('./features/identity/setup/setup.component').then((m) => m.SetupComponent),
+  },
+  // Rutas autenticadas envueltas por el shell (header sticky con
+  // wordmark + nav + avatar pill + menú de usuario).
   {
     path: '',
     loadComponent: () =>
