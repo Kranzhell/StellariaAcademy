@@ -11,6 +11,24 @@
           </h1>
           <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
         </div>
+        <div class="flex gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="open-edit"
+            (click)="openEditDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            Editar
+          </button>
+          <button
+            type="button"
+            data-testid="open-delete"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        </div>
       </div>
     }
   </header>
@@ -52,3 +70,47 @@
     </dl>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar aula"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  submitLabel="Guardar cambios"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <stl-text-input
+      inputId="classroom-edit-code"
+      label="Código"
+      [required]="true"
+      helperText="Vacío para borrar (no recomendado)."
+      [invalid]="editForm.controls.code.invalid && editForm.controls.code.touched"
+      [touched]="editForm.controls.code.touched"
+      [formControl]="editForm.controls.code" />
+    <stl-text-input
+      inputId="classroom-edit-name"
+      label="Nombre"
+      helperText="Vacío para borrar el nombre."
+      [invalid]="editForm.controls.name.invalid && editForm.controls.name.touched"
+      [touched]="editForm.controls.name.touched"
+      [formControl]="editForm.controls.name" />
+    <stl-text-input
+      inputId="classroom-edit-capacity"
+      label="Capacidad"
+      helperText="Vacío para borrar la capacidad."
+      [invalid]="editForm.controls.capacity.invalid && editForm.controls.capacity.touched"
+      [touched]="editForm.controls.capacity.touched"
+      [formControl]="editForm.controls.capacity" />
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  confirmTone="danger"
+  title="Eliminar aula"
+  message="¿Eliminar esta aula? La acción es reversible solo mediante reinserción manual desde base de datos."
+  confirmLabel="Eliminar"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
