@@ -63,7 +63,17 @@
     </dl>
 
     <section class="flex flex-col gap-3">
-      <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
+        <button
+          type="button"
+          data-testid="open-add-subject"
+          (click)="openAddSubjectDialog()"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+          Agregar materia
+        </button>
+      </div>
       @if (csLoading()) {
         <p class="text-sm text-(--color-text-muted)">Cargando…</p>
       } @else if (courseSubjects().length === 0) {
@@ -82,3 +92,38 @@
     </section>
   }
 </section>
+
+<stl-form-dialog
+  [open]="addOpen()"
+  title="Agregar materia al curso"
+  [submitting]="addSubmitting()"
+  [errorMessage]="addError()"
+  submitLabel="Agregar"
+  (openChange)="addOpen.set($event)"
+  (cancel)="closeAddSubjectDialog()">
+  <form [id]="addFormId" [formGroup]="addForm" (ngSubmit)="submitAddSubject()" class="flex flex-col gap-4" novalidate>
+    <stl-select
+      inputId="cs-subject"
+      label="Materia"
+      [options]="subjectOptions()"
+      [required]="true"
+      [invalid]="addForm.controls.subject_id.invalid && addForm.controls.subject_id.touched"
+      [touched]="addForm.controls.subject_id.touched"
+      helperText="Solo materias activas del catálogo."
+      [formControl]="addForm.controls.subject_id" />
+    <div class="grid gap-3 sm:grid-cols-2">
+      <stl-select
+        inputId="cs-grading-scale"
+        label="Escala"
+        [options]="gradingScaleOptions"
+        [formControl]="addForm.controls.grading_scale" />
+      <stl-text-input
+        inputId="cs-weekly-hours"
+        label="Horas semanales"
+        helperText="Carga horaria. Default 0."
+        [invalid]="addForm.controls.weekly_hours.invalid && addForm.controls.weekly_hours.touched"
+        [touched]="addForm.controls.weekly_hours.touched"
+        [formControl]="addForm.controls.weekly_hours" />
+    </div>
+  </form>
+</stl-form-dialog>
