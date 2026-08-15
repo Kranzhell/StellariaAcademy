@@ -1,26 +1,50 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { DirectoryService } from '@features/directory/directory.service';
+import { StudentResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { EnrollmentResponse, Page } from '@features/enrollment/enrollment.types';
+import {
+  CourseResponse,
+  CreateEnrollmentInput,
+  EnrollmentResponse,
+  Page,
+} from '@features/enrollment/enrollment.types';
 import {
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
 } from '@features/enrollment/utils/enrollment-presentation';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
 @Component({
   selector: 'stl-enrollments-list',
-  imports: [RouterLink, TextInputComponent],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    DateInputComponent,
+    FormDialogComponent,
+  ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
 })
 export class EnrollmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
+  private readonly directory = inject(DirectoryService);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -34,6 +58,7 @@ export class EnrollmentsListComponent {
   protected readonly searchTerm = signal('');
 
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
+  protected readonly canCreate = computed(() => !this.isTeacher());
 
   /** Filtra client-side: si el rol es Teacher, deja solo las matrículas
    * cuyo `course_id` está en `myHomeroomCourseIds` (los cursos donde el
@@ -60,9 +85,37 @@ export class EnrollmentsListComponent {
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
 
+  // ── Estado del modal crear matrícula ──────────────────────────
+
+  protected readonly createOpen = signal(false);
+  protected readonly createSubmitting = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly createFormId = 'create-enrollment-form';
+  protected readonly studentOptions = signal<SelectOption[]>([]);
+  protected readonly courseOptions = signal<SelectOption[]>([]);
+
+  protected readonly createForm = new FormGroup({
+    student_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    enrollment_date: new FormControl('', { nonNullable: true }),
+  });
+
+  /** Map courseId → school_year_id para auto-rellenar al seleccionar curso. */
+  protected readonly courseSchoolYearMap = new Map<string, string>();
+
   constructor() {
     this.loadHomeroomCourseIdsIfTeacher();
     this.loadPage(null);
+    // Auto-rellena school_year_id cuando cambia course_id.
+    this.createForm.controls.course_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseId) => {
+        if (courseId) {
+          const syId = this.courseSchoolYearMap.get(courseId) ?? '';
+          this.createForm.controls.school_year_id.setValue(syId, { emitEvent: false });
+        }
+      });
   }
 
   private loadHomeroomCourseIdsIfTeacher(): void {
@@ -137,5 +190,92 @@ export class EnrollmentsListComponent {
 
   protected enrollmentDateLabel(e: EnrollmentResponse): string {
     return formatDate(e.enrollment_date);
+  }
+
+  // ── Wizard de creación ──────────────────────────────────────
+
+  protected openCreateDialog(): void {
+    this.createError.set(null);
+    this.createForm.reset({
+      student_id: '',
+      course_id: '',
+      school_year_id: '',
+      enrollment_date: '',
+    });
+    this.loadCreateDependencies();
+    this.createOpen.set(true);
+  }
+
+  /** Al cambiar el curso, autocompleta school_year_id desde el course
+   * cargado en el Map (poblado en loadCreateDependencies). */
+  protected onCourseSelected(courseId: string): void {
+    const syId = this.courseSchoolYearMap.get(courseId) ?? '';
+    this.createForm.controls.school_year_id.setValue(syId);
+  }
+
+  protected closeCreateDialog(): void {
+    this.createOpen.set(false);
+  }
+
+  protected submitCreate(): void {
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    this.createSubmitting.set(true);
+    this.createError.set(null);
+    const raw = this.createForm.getRawValue();
+    const input: CreateEnrollmentInput = {
+      student_id: raw.student_id,
+      course_id: raw.course_id,
+      school_year_id: raw.school_year_id,
+      enrollment_date: raw.enrollment_date || undefined,
+    };
+    this.enrollment
+      .createEnrollment(input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.items.update((current) => [created, ...current]);
+          this.createSubmitting.set(false);
+          this.createOpen.set(false);
+        },
+        error: () => {
+          this.createSubmitting.set(false);
+          this.createError.set('No se pudo crear la matrícula.');
+        },
+      });
+  }
+
+  private loadCreateDependencies(): void {
+    this.directory
+      .listStudents({ limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<StudentResponse>) => {
+          this.studentOptions.set(
+            page.items.map((s) => ({
+              value: s.id,
+              label: `${s.person.first_names} ${s.person.last_names}${s.student_code ? ` (${s.student_code})` : ''}`,
+            })),
+          );
+        },
+      });
+    this.enrollment
+      .listCourses({ limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<CourseResponse>) => {
+          this.courseOptions.set(
+            page.items.map((c) => ({
+              value: c.id,
+              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}${c.school_year?.name ? ` (${c.school_year.name})` : ''}`,
+            })),
+          );
+          for (const c of page.items) {
+            this.courseSchoolYearMap.set(c.id, c.school_year_id);
+          }
+        },
+      });
   }
 }
