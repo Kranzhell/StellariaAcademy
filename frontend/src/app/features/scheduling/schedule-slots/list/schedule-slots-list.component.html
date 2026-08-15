@@ -1,7 +1,19 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Bloques horarios</h1>
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Bloques horarios</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Crear bloque
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de horarios">
@@ -75,3 +87,109 @@
     }
   }
 </section>
+
+<stl-wizard-form-dialog
+  [open]="createOpen()"
+  title="Crear bloque horario"
+  [steps]="steps"
+  [currentStep]="currentStep()"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  submitLabel="Crear bloque"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()"
+  (next)="onNext()"
+  (previous)="onPrevious()"
+  (submit)="submitCreate()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Año y curso</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="slot-school-year"
+          label="Año escolar"
+          [required]="true"
+          [options]="schoolYearOptions()"
+          [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
+          [touched]="createForm.controls.school_year_id.touched"
+          [formControl]="createForm.controls.school_year_id" />
+        <stl-select
+          inputId="slot-term"
+          label="Lapso (opcional)"
+          [options]="termOptions()"
+          [invalid]="createForm.controls.term_id.invalid && createForm.controls.term_id.touched"
+          [touched]="createForm.controls.term_id.touched"
+          [formControl]="createForm.controls.term_id" />
+      </div>
+      <stl-select
+        inputId="slot-course"
+        label="Curso"
+        [required]="true"
+        helperText="Cargará las materias del curso en el siguiente paso."
+        [options]="courseOptions()"
+        [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
+        [touched]="createForm.controls.course_id.touched"
+        [formControl]="createForm.controls.course_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Materia y docente</legend>
+      <stl-select
+        inputId="slot-course-subject"
+        label="Materia del curso"
+        [required]="true"
+        helperText="Selecciona primero un curso para cargar las materias."
+        [options]="courseSubjectOptions()"
+        [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
+        [touched]="createForm.controls.course_subject_id.touched"
+        [formControl]="createForm.controls.course_subject_id" />
+      <stl-select
+        inputId="slot-teacher-assignment"
+        label="Asignación de docente"
+        [required]="true"
+        helperText="Selecciona primero una materia para cargar las asignaciones activas."
+        [options]="teacherAssignmentOptions()"
+        [invalid]="createForm.controls.teacher_assignment_id.invalid && createForm.controls.teacher_assignment_id.touched"
+        [touched]="createForm.controls.teacher_assignment_id.touched"
+        [formControl]="createForm.controls.teacher_assignment_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Aula y horario</legend>
+      <stl-select
+        inputId="slot-classroom"
+        label="Aula (opcional)"
+        [options]="classroomOptions()"
+        [invalid]="createForm.controls.classroom_id.invalid && createForm.controls.classroom_id.touched"
+        [touched]="createForm.controls.classroom_id.touched"
+        [formControl]="createForm.controls.classroom_id" />
+      <stl-select
+        inputId="slot-day-of-week"
+        label="Día de la semana"
+        [required]="true"
+        [options]="dayOfWeekOptions"
+        [invalid]="createForm.controls.day_of_week.invalid && createForm.controls.day_of_week.touched"
+        [touched]="createForm.controls.day_of_week.touched"
+        [formControl]="createForm.controls.day_of_week" />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="slot-starts-at"
+          label="Hora de inicio"
+          [required]="true"
+          helperText="Formato HH:MM:SS, p. ej. 08:00 o 08:00:00."
+          [invalid]="createForm.controls.starts_at.invalid && createForm.controls.starts_at.touched"
+          [touched]="createForm.controls.starts_at.touched"
+          [formControl]="createForm.controls.starts_at" />
+        <stl-text-input
+          inputId="slot-ends-at"
+          label="Hora de fin"
+          [required]="true"
+          helperText="Debe ser estrictamente posterior a la hora de inicio."
+          [invalid]="createForm.controls.ends_at.invalid && createForm.controls.ends_at.touched"
+          [touched]="createForm.controls.ends_at.touched"
+          [formControl]="createForm.controls.ends_at" />
+      </div>
+    </fieldset>
+  </form>
+</stl-wizard-form-dialog>
