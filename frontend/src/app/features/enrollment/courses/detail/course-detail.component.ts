@@ -8,13 +8,18 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { DirectoryService } from '@features/directory/directory.service';
+import { EmployeeResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
   CreateCourseSubjectInput,
+  CreateTeacherAssignmentInput,
   GradingScale,
   Page,
   SubjectResponse,
+  TeacherAssignmentRole,
+  TeacherAssignmentStatus,
 } from '@features/enrollment/enrollment.types';
 import { formatDateTime } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -26,6 +31,25 @@ const GRADING_SCALE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'qualitative_letters_a_e', label: 'Cualitativa A–E' },
   { value: 'qualitative_descriptive_ebra', label: 'Cualitativa E/B/R/A' },
 ];
+
+const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'primary', label: 'Principal' },
+  { value: 'co_teacher', label: 'Co-docente' },
+  { value: 'assistant', label: 'Asistente' },
+  { value: 'substitute', label: 'Suplente' },
+];
+
+const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'active', label: 'Activa' },
+  { value: 'inactive', label: 'Inactiva' },
+];
+
+interface CourseSubjectSummary {
+  id: string;
+  name: string | null;
+  code: string | null;
+  weekly_hours: number;
+}
 
 @Component({
   selector: 'stl-course-detail',
@@ -43,6 +67,7 @@ export class CourseDetailComponent {
   protected readonly id = input('');
 
   private readonly enrollment = inject(EnrollmentService);
+  private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly course = signal<CourseResponse | null>(null);
@@ -50,12 +75,7 @@ export class CourseDetailComponent {
   protected readonly notFound = signal(false);
 
   /// Materias del curso (course_subjects). Se cargan al renderizar el detail.
-  protected readonly courseSubjects = signal<Array<{
-    id: string;
-    name: string | null;
-    code: string | null;
-    weekly_hours: number;
-  }>>([]);
+  protected readonly courseSubjects = signal<CourseSubjectSummary[]>([]);
   protected readonly csLoading = signal(false);
 
   // ── Estado del modal agregar materia ─────────────────────────
@@ -71,6 +91,24 @@ export class CourseDetailComponent {
     subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
     weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
+  });
+
+  // ── Estado del modal asignar docente ────────────────────────
+
+  protected readonly assignOpen = signal(false);
+  protected readonly assignSubmitting = signal(false);
+  protected readonly assignError = signal<string | null>(null);
+  protected readonly assignFormId = 'assign-teacher-form';
+  protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly teacherOptions = signal<SelectOption[]>([]);
+
+  protected readonly assignForm = new FormGroup({
+    course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    role: new FormControl<TeacherAssignmentRole>('primary', { nonNullable: true }),
+    status: new FormControl<TeacherAssignmentStatus>('active', { nonNullable: true }),
+    workload_percentage: new FormControl(100, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
   });
 
   constructor() {
@@ -93,6 +131,13 @@ export class CourseDetailComponent {
   protected updatedAtLabel(): string {
     const c = this.course();
     return c ? formatDateTime(c.updated_at) : '—';
+  }
+
+  protected courseSubjectOptions(): SelectOption[] {
+    return this.courseSubjects().map((cs) => ({
+      value: cs.id,
+      label: `${cs.name ?? '—'}${cs.code ? ` (${cs.code})` : ''}`,
+    }));
   }
 
   private load(id: string): void {
@@ -188,6 +233,53 @@ export class CourseDetailComponent {
       });
   }
 
+  protected openAssignDialog(): void {
+    this.assignError.set(null);
+    this.assignForm.reset({
+      course_subject_id: '',
+      employee_id: '',
+      role: 'primary',
+      status: 'active',
+      workload_percentage: 100,
+    });
+    this.loadTeacherOptions();
+    this.assignOpen.set(true);
+  }
+
+  protected closeAssignDialog(): void {
+    this.assignOpen.set(false);
+  }
+
+  protected submitAssign(): void {
+    if (this.assignForm.invalid) {
+      this.assignForm.markAllAsTouched();
+      return;
+    }
+    this.assignSubmitting.set(true);
+    this.assignError.set(null);
+    const raw = this.assignForm.getRawValue();
+    const input: CreateTeacherAssignmentInput = {
+      course_subject_id: raw.course_subject_id,
+      employee_id: raw.employee_id,
+      role: raw.role,
+      status: raw.status,
+      workload_percentage: raw.workload_percentage,
+    };
+    this.enrollment
+      .createTeacherAssignment(input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.assignSubmitting.set(false);
+          this.assignOpen.set(false);
+        },
+        error: () => {
+          this.assignSubmitting.set(false);
+          this.assignError.set('No se pudo crear la asignación docente.');
+        },
+      });
+  }
+
   private loadSubjectOptions(): void {
     this.enrollment
       .listSubjects({ limit: 100 })
@@ -198,6 +290,22 @@ export class CourseDetailComponent {
             page.items.map((s) => ({
               value: s.id,
               label: s.code ? `${s.code} · ${s.name}` : s.name,
+            })),
+          );
+        },
+      });
+  }
+
+  private loadTeacherOptions(): void {
+    this.directory
+      .listEmployees({ employee_type: 'teacher', limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<EmployeeResponse>) => {
+          this.teacherOptions.set(
+            page.items.map((e) => ({
+              value: e.id,
+              label: `${e.person.first_names} ${e.person.last_names}${e.employee_code ? ` (${e.employee_code})` : ''}`,
             })),
           );
         },
