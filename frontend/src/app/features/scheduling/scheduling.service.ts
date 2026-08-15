@@ -4,23 +4,30 @@ import { Observable } from 'rxjs';
 
 import {
   ClassroomResponse,
+  CreateClassroomInput,
+  CreateScheduleSlotInput,
   ListClassroomsParams,
   ListScheduleSlotsParams,
   Page,
   ScheduleSlotResponse,
+  UpdateClassroomInput,
+  UpdateScheduleSlotInput,
 } from './scheduling.types';
 
 // =============================================================================
 // SchedulingService
 // =============================================================================
-// Cliente HTTP del feature scheduling. Cubre los 6 endpoints GET del backend
-// (read-only MVP, Iteración 12): 2 listados paginados, 2 gets por id, 2
-// sub-recursos (vacío en esta iteración; los POST/PATCH/DELETE se difieren
-// junto con las validaciones EXCLUDE GIST).
+// Cliente HTTP del feature scheduling. Cubre los 12 endpoints del backend
+// (Iteración 16 write MVP): 2 listados paginados, 2 gets por id, 2 POST,
+// 2 PATCH, 2 DELETE.
 //
 // El docente (Teacher) ve los slots donde tiene teacher_assignments activas
 // (per ADR-0009 D4 + Iteración 10): el backend filtra por TeacherScope. La
 // UI solo renderiza lo que el backend devuelve.
+//
+// Los 4 códigos de error de EXCLUDE GIST se mapean en el frontend via
+// scheduleOverlapCopy() (exportado en scheduling.types.ts) para mostrar
+// mensajes localized al usuario cuando hay solape.
 // =============================================================================
 
 @Service()
@@ -39,6 +46,18 @@ export class SchedulingService {
     return this.http.get<ClassroomResponse>(`/classrooms/${id}`);
   }
 
+  createClassroom(input: CreateClassroomInput): Observable<ClassroomResponse> {
+    return this.http.post<ClassroomResponse>('/classrooms', input);
+  }
+
+  updateClassroom(id: string, input: UpdateClassroomInput): Observable<ClassroomResponse> {
+    return this.http.patch<ClassroomResponse>(`/classrooms/${id}`, input);
+  }
+
+  deleteClassroom(id: string): Observable<void> {
+    return this.http.delete<void>(`/classrooms/${id}`);
+  }
+
   // ── Schedule slots ────────────────────────────────────────────────────────
 
   listScheduleSlots(params?: ListScheduleSlotsParams): Observable<Page<ScheduleSlotResponse>> {
@@ -49,6 +68,21 @@ export class SchedulingService {
 
   getScheduleSlot(id: string): Observable<ScheduleSlotResponse> {
     return this.http.get<ScheduleSlotResponse>(`/schedule-slots/${id}`);
+  }
+
+  createScheduleSlot(input: CreateScheduleSlotInput): Observable<ScheduleSlotResponse> {
+    return this.http.post<ScheduleSlotResponse>('/schedule-slots', input);
+  }
+
+  updateScheduleSlot(
+    id: string,
+    input: UpdateScheduleSlotInput,
+  ): Observable<ScheduleSlotResponse> {
+    return this.http.patch<ScheduleSlotResponse>(`/schedule-slots/${id}`, input);
+  }
+
+  deleteScheduleSlot(id: string): Observable<void> {
+    return this.http.delete<void>(`/schedule-slots/${id}`);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
