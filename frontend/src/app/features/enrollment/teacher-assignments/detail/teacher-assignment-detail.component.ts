@@ -1,17 +1,51 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { TeacherAssignmentResponse } from '@features/enrollment/enrollment.types';
+import {
+  TeacherAssignmentResponse,
+  TeacherAssignmentRole,
+  TeacherAssignmentStatus,
+  UpdateTeacherAssignmentInput,
+} from '@features/enrollment/enrollment.types';
 import {
   formatDate,
   formatDateTime,
 } from '@features/enrollment/utils/enrollment-presentation';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+
+const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'primary', label: 'Principal' },
+  { value: 'co_teacher', label: 'Co-docente' },
+  { value: 'assistant', label: 'Asistente' },
+  { value: 'substitute', label: 'Suplente' },
+];
+
+const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'active', label: 'Activa' },
+  { value: 'inactive', label: 'Inactiva' },
+];
 
 @Component({
   selector: 'stl-teacher-assignment-detail',
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    FormDialogComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './teacher-assignment-detail.component.html',
   styleUrl: './teacher-assignment-detail.component.scss',
 })
@@ -19,11 +53,31 @@ export class TeacherAssignmentDetailComponent {
   protected readonly id = input('');
 
   private readonly enrollment = inject(EnrollmentService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly assignment = signal<TeacherAssignmentResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
+
+  // ── Estado del modal editar ─────────────────────────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editFormId = 'edit-ta-form';
+  protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly statusOptions = STATUS_OPTIONS;
+
+  protected readonly editForm = new FormGroup({
+    role: new FormControl<TeacherAssignmentRole>('primary', { nonNullable: true }),
+    status: new FormControl<TeacherAssignmentStatus>('active', { nonNullable: true }),
+    workload_percentage: new FormControl(100, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
+  });
+
+  // ── Estado del confirm delete ──────────────────────────
+
+  protected readonly deleteOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -87,6 +141,81 @@ export class TeacherAssignmentDetailComponent {
   protected workloadLabel(): string {
     const w = this.assignment()?.workload_percentage;
     return w ? `${w}%` : '—';
+  }
+
+  // ── Editar ────────────────────────────────────────────
+
+  protected openEditDialog(): void {
+    const a = this.assignment();
+    if (!a) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      role: a.role as TeacherAssignmentRole,
+      status: a.status as TeacherAssignmentStatus,
+      workload_percentage: Number(a.workload_percentage),
+    });
+    this.editOpen.set(true);
+  }
+
+  protected closeEditDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const a = this.assignment();
+    if (!a || this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const input: UpdateTeacherAssignmentInput = {
+      role: raw.role,
+      status: raw.status,
+      workload_percentage: raw.workload_percentage,
+    };
+    this.enrollment
+      .updateTeacherAssignment(a.id, input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.assignment.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: () => {
+          this.editSubmitting.set(false);
+          this.editError.set('No se pudo actualizar la asignación.');
+        },
+      });
+  }
+
+  // ── Eliminar ──────────────────────────────────────────
+
+  protected openDeleteDialog(): void {
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const a = this.assignment();
+    if (!a) return;
+    this.enrollment
+      .deleteTeacherAssignment(a.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteOpen.set(false);
+          this.router.navigate(['/enrollment/teacher-assignments']);
+        },
+        error: () => {
+          this.editError.set('No se pudo eliminar la asignación.');
+        },
+      });
   }
 
   private load(id: string): void {
