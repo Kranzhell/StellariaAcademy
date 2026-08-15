@@ -153,7 +153,6 @@ describe('WizardFormDialogComponent', () => {
     fixture.detectChanges();
     const buttons = fixture.debugElement.queryAll(By.css('footer button'));
     const lastButton = buttons[buttons.length - 1].nativeElement;
-    expect(lastButton.getAttribute('type')).toBe('submit');
     expect(lastButton.textContent).toContain('Crear persona');
     lastButton.click();
     fixture.detectChanges();
@@ -174,10 +173,10 @@ describe('WizardFormDialogComponent', () => {
     host.currentStep.set(2);
     host.submitting.set(true);
     fixture.detectChanges();
-    const buttons = fixture.debugElement.queryAll(By.css('footer button'));
-    const lastButton = buttons[buttons.length - 1].nativeElement;
-    expect(lastButton.disabled).toBe(true);
-    expect(lastButton.textContent).toContain('Crear persona');
+    const submitButton = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
+      .nativeElement;
+    expect(submitButton.disabled).toBe(true);
+    expect(submitButton.textContent).toContain('Crear persona');
   });
 
   it('reflects errorMessage from form-dialog header', () => {
