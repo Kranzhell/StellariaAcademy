@@ -5,6 +5,11 @@ import { Observable } from 'rxjs';
 import {
   CourseResponse,
   CourseSubjectResponse,
+  CreateCourseInput,
+  CreateCourseSubjectInput,
+  CreateEnrollmentInput,
+  CreateSubjectInput,
+  CreateTeacherAssignmentInput,
   EnrollmentResponse,
   ListCourseSubjectsParams,
   ListCoursesParams,
@@ -14,15 +19,20 @@ import {
   Page,
   SubjectResponse,
   TeacherAssignmentResponse,
+  UpdateCourseInput,
+  UpdateCourseSubjectInput,
+  UpdateEnrollmentStatusInput,
+  UpdateSubjectInput,
+  UpdateTeacherAssignmentInput,
 } from './enrollment.types';
 
 // =============================================================================
 // EnrollmentService
 // =============================================================================
-// Cliente HTTP del feature enrollment. Cubre los 17 endpoints GET del backend
-// (read-only MVP, Iteración 12): 5 listados paginados, 5 gets por id, 1
-// sub-recurso de course_subjects. La creación, edición, borrado y el flujo
-// de PATCH (state machine de enrollments) se difieren a iteraciones futuras.
+// Cliente HTTP del feature enrollment. Cubre los 32 endpoints del backend
+// (Iteración 15 write MVP): 5 listados paginados, 5 gets por id, 5 POST, 4
+// PATCH (courses/course_subjects/subjects/teacher_assignments +
+// update_enrollment_status que es un PATCH semántico), 5 DELETE.
 //
 // El docente (Teacher) ve los cursos donde es homeroom-teacher y los
 // listados asociados (course_subjects, teacher_assignments, enrollments de
@@ -48,6 +58,18 @@ export class EnrollmentService {
     return this.http.get<SubjectResponse>(`/subjects/${id}`);
   }
 
+  createSubject(input: CreateSubjectInput): Observable<SubjectResponse> {
+    return this.http.post<SubjectResponse>('/subjects', input);
+  }
+
+  updateSubject(id: string, input: UpdateSubjectInput): Observable<SubjectResponse> {
+    return this.http.patch<SubjectResponse>(`/subjects/${id}`, input);
+  }
+
+  deleteSubject(id: string): Observable<void> {
+    return this.http.delete<void>(`/subjects/${id}`);
+  }
+
   // ── Courses ────────────────────────────────────────────────────────────────
 
   listCourses(params?: ListCoursesParams): Observable<Page<CourseResponse>> {
@@ -60,6 +82,18 @@ export class EnrollmentService {
     return this.http.get<CourseResponse>(`/courses/${id}`);
   }
 
+  createCourse(input: CreateCourseInput): Observable<CourseResponse> {
+    return this.http.post<CourseResponse>('/courses', input);
+  }
+
+  updateCourse(id: string, input: UpdateCourseInput): Observable<CourseResponse> {
+    return this.http.patch<CourseResponse>(`/courses/${id}`, input);
+  }
+
+  deleteCourse(id: string): Observable<void> {
+    return this.http.delete<void>(`/courses/${id}`);
+  }
+
   // ── Course subjects (sub-recurso de /courses/{id}/subjects) ──────────────
 
   listCourseSubjects(
@@ -69,6 +103,28 @@ export class EnrollmentService {
     return this.http.get<Page<CourseSubjectResponse>>(`/courses/${courseId}/subjects`, {
       params: this.buildParams(params),
     });
+  }
+
+  createCourseSubject(
+    courseId: string,
+    input: CreateCourseSubjectInput,
+  ): Observable<CourseSubjectResponse> {
+    return this.http.post<CourseSubjectResponse>(`/courses/${courseId}/subjects`, input);
+  }
+
+  updateCourseSubject(
+    courseId: string,
+    subjectId: string,
+    input: UpdateCourseSubjectInput,
+  ): Observable<CourseSubjectResponse> {
+    return this.http.patch<CourseSubjectResponse>(
+      `/courses/${courseId}/subjects/${subjectId}`,
+      input,
+    );
+  }
+
+  deleteCourseSubject(courseId: string, subjectId: string): Observable<void> {
+    return this.http.delete<void>(`/courses/${courseId}/subjects/${subjectId}`);
   }
 
   // ── Teacher assignments ──────────────────────────────────────────────────
@@ -85,6 +141,23 @@ export class EnrollmentService {
     return this.http.get<TeacherAssignmentResponse>(`/teacher-assignments/${id}`);
   }
 
+  createTeacherAssignment(
+    input: CreateTeacherAssignmentInput,
+  ): Observable<TeacherAssignmentResponse> {
+    return this.http.post<TeacherAssignmentResponse>('/teacher-assignments', input);
+  }
+
+  updateTeacherAssignment(
+    id: string,
+    input: UpdateTeacherAssignmentInput,
+  ): Observable<TeacherAssignmentResponse> {
+    return this.http.patch<TeacherAssignmentResponse>(`/teacher-assignments/${id}`, input);
+  }
+
+  deleteTeacherAssignment(id: string): Observable<void> {
+    return this.http.delete<void>(`/teacher-assignments/${id}`);
+  }
+
   // ── Enrollments ───────────────────────────────────────────────────────────
 
   listEnrollments(params?: ListEnrollmentsParams): Observable<Page<EnrollmentResponse>> {
@@ -95,6 +168,21 @@ export class EnrollmentService {
 
   getEnrollment(id: string): Observable<EnrollmentResponse> {
     return this.http.get<EnrollmentResponse>(`/enrollments/${id}`);
+  }
+
+  createEnrollment(input: CreateEnrollmentInput): Observable<EnrollmentResponse> {
+    return this.http.post<EnrollmentResponse>('/enrollments', input);
+  }
+
+  updateEnrollmentStatus(
+    id: string,
+    input: UpdateEnrollmentStatusInput,
+  ): Observable<EnrollmentResponse> {
+    return this.http.patch<EnrollmentResponse>(`/enrollments/${id}`, input);
+  }
+
+  deleteEnrollment(id: string): Observable<void> {
+    return this.http.delete<void>(`/enrollments/${id}`);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

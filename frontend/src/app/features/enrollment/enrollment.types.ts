@@ -4,10 +4,10 @@
 // Espejo de `backend/src/modules/enrollments/dto.rs`. Mantener sincronizado
 // cuando el backend añada o cambie campos.
 //
-// Iteración 12: read-only MVP. Cubre subjects, courses, course_subjects,
-// teacher_assignments y enrollments. La creación / edición / borrado +
-// el flujo de PATCH (state machine) se difieren a iteraciones futuras;
-// esta iteración solo expone GETs.
+// Iteración 15: write MVP. Cubre POST + PATCH + DELETE para las 5 entidades
+// (subjects, courses, course_subjects, teacher_assignments, enrollments).
+// Los PATCH de enrollments siguen siendo update_enrollment_status (la entidad
+// no permite edición libre — máquina de estados en backend).
 // =============================================================================
 
 export interface Page<T> {
@@ -37,6 +37,22 @@ export interface SubjectResponse {
   default_grading_scale: GradingScale | string;
   created_at: string;
   updated_at: string;
+}
+
+export interface CreateSubjectInput {
+  code?: string;
+  name: string;
+  is_specialty?: boolean;
+  report_card_order?: number;
+  default_grading_scale?: GradingScale;
+}
+
+export interface UpdateSubjectInput {
+  code?: string | null;
+  name?: string;
+  is_specialty?: boolean;
+  report_card_order?: number;
+  default_grading_scale?: GradingScale;
 }
 
 export interface ListSubjectsParams {
@@ -72,6 +88,20 @@ export interface CourseResponse {
   academic_level: AcademicLevelSummary | null;
 }
 
+export interface CreateCourseInput {
+  school_year_id: string;
+  academic_level_id: string;
+  section: string;
+  homeroom_teacher_id?: string | null;
+  max_capacity?: number;
+}
+
+export interface UpdateCourseInput {
+  section?: string;
+  homeroom_teacher_id?: string | null;
+  max_capacity?: number;
+}
+
 export interface ListCoursesParams {
   cursor?: string;
   limit?: number;
@@ -100,6 +130,19 @@ export interface CourseSubjectResponse {
   created_at: string;
   updated_at: string;
   subject: SubjectSummary | null;
+}
+
+export interface CreateCourseSubjectInput {
+  subject_id: string;
+  grading_scale?: GradingScale;
+  weekly_hours?: number;
+  report_card_order?: number;
+}
+
+export interface UpdateCourseSubjectInput {
+  grading_scale?: GradingScale;
+  weekly_hours?: number;
+  report_card_order?: number;
 }
 
 export interface ListCourseSubjectsParams {
@@ -138,6 +181,24 @@ export interface TeacherAssignmentResponse {
   updated_at: string;
   course_subject: CourseSubjectSummary | null;
   employee: EmployeeSummary | null;
+}
+
+export interface CreateTeacherAssignmentInput {
+  course_subject_id: string;
+  employee_id: string;
+  role?: TeacherAssignmentRole;
+  status?: TeacherAssignmentStatus;
+  valid_from?: string;
+  valid_until?: string;
+  workload_percentage?: number;
+}
+
+export interface UpdateTeacherAssignmentInput {
+  role?: TeacherAssignmentRole;
+  status?: TeacherAssignmentStatus;
+  valid_from?: string;
+  valid_until?: string;
+  workload_percentage?: number;
 }
 
 export interface ListTeacherAssignmentsParams {
@@ -202,6 +263,18 @@ export interface EnrollmentResponse {
   updated_at: string;
   student: EnrollmentStudentSummary | null;
   course: EnrollmentCourseSummary | null;
+}
+
+export interface CreateEnrollmentInput {
+  student_id: string;
+  school_year_id: string;
+  course_id: string;
+  enrollment_date?: string;
+}
+
+export interface UpdateEnrollmentStatusInput {
+  status: EnrollmentStatus;
+  withdrawal_date?: string;
 }
 
 export interface ListEnrollmentsParams {
