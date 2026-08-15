@@ -11,9 +11,27 @@
           </h1>
           <p class="text-sm text-(--color-text-muted)">Estudiante {{ studentCode() }}</p>
         </div>
-        <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone() }}">
-          {{ statusLabel() }}
-        </span>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone() }}">
+            {{ statusLabel() }}
+          </span>
+          <button
+            type="button"
+            data-testid="open-edit"
+            (click)="openEditDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            Cambiar status
+          </button>
+          <button
+            type="button"
+            data-testid="open-delete"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        </div>
       </div>
     }
   </header>
@@ -67,3 +85,43 @@
     </dl>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Cambiar status de matrícula"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  submitLabel="Guardar cambios"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <p class="text-sm text-(--color-text-muted)">
+      La transición se valida con la máquina de estados del backend.
+      Desde estados terminales (retirada, trasladada, graduada, cancelada)
+      solo se puede re-crear la matrícula manualmente.
+    </p>
+    <stl-select
+      inputId="enrollment-edit-status"
+      label="Nuevo status"
+      [options]="statusOptions"
+      [required]="true"
+      [invalid]="editForm.controls.status.invalid && editForm.controls.status.touched"
+      [touched]="editForm.controls.status.touched"
+      [formControl]="editForm.controls.status" />
+    <stl-date-input
+      inputId="enrollment-edit-withdrawal"
+      label="Fecha de retiro"
+      helperText="Requerido si el nuevo status es 'Retirada'."
+      [formControl]="editForm.controls.withdrawal_date" />
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  confirmTone="danger"
+  title="Eliminar matrícula"
+  message="¿Eliminar esta matrícula? La acción es reversible solo mediante reinserción manual desde base de datos."
+  confirmLabel="Eliminar"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
