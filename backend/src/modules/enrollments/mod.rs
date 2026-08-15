@@ -25,6 +25,7 @@ pub fn router() -> Router<AppState> {
             "/subjects/{id}",
             axum::routing::delete(controllers::delete_subject),
         )
+        .route("/subjects/{id}", patch(controllers::patch_subject))
         .route("/courses", post(controllers::create_course))
         .route("/courses", get(controllers::list_courses))
         .route("/courses/{id}", get(controllers::get_course))

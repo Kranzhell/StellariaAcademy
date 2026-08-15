@@ -40,6 +40,27 @@ pub struct ListSubjectsQuery {
     pub is_specialty: Option<bool>,
 }
 
+/// PATCH parcial de un subject. Todos los campos son opcionales; el
+/// ausente se conserva. `code = None` (ausente) deja el code actual;
+/// `code = Some("")` lo borra explícitamente.
+#[derive(Debug, Default, Deserialize)]
+pub struct PatchSubjectRequest {
+    #[serde(default, deserialize_with = "deserialize_optional_string")]
+    pub code: Option<Option<String>>,
+    pub name: Option<String>,
+    pub is_specialty: Option<bool>,
+    pub report_card_order: Option<i32>,
+    pub default_grading_scale: Option<String>,
+}
+
+fn deserialize_optional_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    Ok(Some(Option::<String>::deserialize(deserializer)?))
+}
+
 // ── Courses ────────────────────────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]

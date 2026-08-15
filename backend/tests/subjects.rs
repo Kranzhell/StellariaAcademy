@@ -125,6 +125,35 @@ async fn delete_subject(app: &common::TestApp, token: &str, id: Uuid) -> StatusC
     resp.status()
 }
 
+async fn patch_subject(app: &common::TestApp, token: &str, id: Uuid, body: Value) -> (StatusCode, Value) {
+    let (hk, hv) = auth_header(token);
+    let resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/subjects/{id}"))
+                .header("content-type", "application/json")
+                .header(hk, hv)
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+    let status = resp.status();
+    let bytes = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).expect("test assertion")
+    };
+    (status, json)
+}
+
 // AC-1: POST con code + name + scale válidos → 201 con id.
 #[tokio::test]
 async fn create_subject_should_return_201_when_valid() {
@@ -500,4 +529,134 @@ async fn list_subjects_should_filter_by_is_specialty() {
     let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["name"], "Especial");
+}
+
+// AC-17: PATCH name actualiza solo el nombre, conserva el resto.
+#[tokio::test]
+async fn patch_subject_should_update_name_and_preserve_rest() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (_, created) = create_subject(
+        &app,
+        &token,
+        json!({"code": "MAT", "name": "Matemáticas"}),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) =
+        patch_subject(&app, &token, id, json!({"name": "Matemáticas I"})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["name"], "Matemáticas I");
+    assert_eq!(json["code"], "MAT");
+}
+
+// AC-18: PATCH code a un code ya tomado → 409 subject_code_taken.
+#[tokio::test]
+async fn patch_subject_should_return_409_when_code_taken() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let _ = create_subject(&app, &token, json!({"code": "MAT", "name": "Matemáticas"})).await;
+    let (_, created) =
+        create_subject(&app, &token, json!({"name": "Física"})).await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) =
+        patch_subject(&app, &token, id, json!({"code": "MAT"})).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        "subject_code_taken"
+    );
+}
+
+// AC-19: PATCH report_card_order = 0 → 400 validation_error.
+#[tokio::test]
+async fn patch_subject_should_return_400_when_report_order_zero() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (_, created) = create_subject(&app, &token, json!({"name": "Química"})).await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) =
+        patch_subject(&app, &token, id, json!({"report_card_order": 0})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        "validation_error"
+    );
+}
+
+// AC-20: PATCH default_grading_scale inválido → 400.
+#[tokio::test]
+async fn patch_subject_should_return_400_when_scale_invalid() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (_, created) = create_subject(&app, &token, json!({"name": "Biología"})).await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = patch_subject(
+        &app,
+        &token,
+        id,
+        json!({"default_grading_scale": "bogus"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-21: PATCH subject inexistente → 404.
+#[tokio::test]
+async fn patch_subject_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+
+    let (status, _) =
+        patch_subject(&app, &token, Uuid::new_v4(), json!({"name": "X"})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
