@@ -1,8 +1,12 @@
 :host {
-  display: grid;
-  place-items: center;
+  display: block;
   min-block-size: 100dvh;
-  padding: 1.5rem 1rem;
+  background-color: var(--color-surface);
+  position: relative;
+  z-index: 0;
+}
+
+.login__brand {
   background-color: var(--color-surface-sunken);
   background-image: radial-gradient(
     circle,
@@ -10,11 +14,20 @@
     transparent 1px
   );
   background-size: 24px 24px;
-  position: relative;
-  z-index: 0;
+  overflow: hidden;
 }
 
-:host > * {
-  position: relative;
-  z-index: 1;
+.login__form {
+  background-color: var(--color-surface);
+}
+
+@media (max-width: 1023px) {
+  .login__form {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklch, var(--color-accent) 8%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 24px 24px;
+  }
 }

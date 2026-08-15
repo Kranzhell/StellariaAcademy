@@ -1,6 +1,92 @@
 [
   {
     "date": "2026-08-15",
+    "scope": "Iteracion 20b - Sacar login y setup del shell autenticado (standalone)",
+    "macrostructure": "Split Panel (N3 side-rail) — sin rotacion",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent_secondary": "warm-amber",
+    "rationale": "Fix arquitectonico del bug expuesto por Iter 20: el shell autenticado (ShellComponent) envolvia TODAS las rutas via loadComponent en app.routes.ts, incluidas /identity/login y /identity/setup que son publicas. El shell consume ~112px del viewport (header sticky min-h-16 + padding p-4 md:p-6 del main), y eso clipeaba el marker inferior del brand panel de login y — mas grave — el header completo del card del wizard de setup (el usuario no veia 'Crear la primera cuenta del Director' hasta scrollear). Solucion: extraer /identity/login y /identity/setup como rutas top-level en app.routes.ts ANTES del shell, para que vivan standalone con el viewport completo. /identity/account se queda dentro del shell (es autenticada). La coleccion de rutas del feature identity (identity.routes.ts) se reduce a solo `account` + wildcard que redirige a `account`. Sin cambios en componentes, servicios, RBAC, JWT, theme, tokens, authGuard, errorInterceptor o auth flow. Verificado con browsermcp a 1280x720: login muestra brand panel completo + form panel sin clipping; setup muestra el wizard completo (header + stepper + fieldset + footer) sin scroll.",
+    "audit_findings": {
+      "critical": 0,
+      "important": 1,
+      "polish": 0
+    },
+    "fixes_applied": [
+      "I1 shell comia ~112px del viewport en login y setup. Resuelto sacando las dos rutas publicas a top-level en app.routes.ts, dejando el shell para rutas autenticadas unicamente."
+    ],
+    "features_added": [
+      "app.routes.ts: rutas top-level `identity/login` y `identity/setup` (loadComponent directos) ANTES del bloque shell-wrapped; mantienes especificidad de matching porque vienen antes",
+      "identity.routes.ts: reducido a solo `account` (authGuard) + wildcard que redirige a account (en lugar de login, que ahora vive fuera)"
+    ],
+    "tests": {
+      "files_before": 53,
+      "files_after": 53,
+      "cases_before": 386,
+      "cases_after": 386,
+      "new_specs": [],
+      "updated_specs": []
+    },
+    "build": "limpio",
+    "out_of_scope": [
+      "refactor del shell para detectar rutas publicas via data flag (alternativa descartada: introduce un acoplamiento shell<->routing que ensucia la arquitectura; rutas top-level explicitas son mas limpias)",
+      "aplicar el mismo patron a /wildcard que redirige a /identity/login (ya funciona via wildcardRedirectGuard, no requiere cambios)",
+      "audit del shell para detectar otros componentes que podrian necesitar standalone (e.g. /api/v1/* errores en paginas autenticadas)"
+    ]
+  },
+  {
+    "date": "2026-08-15",
+    "scope": "Iteracion 20 - Redisenio Split Panel en login y setup (1366x768 friendly)",
+    "macrostructure": "Split Panel (N3 side-rail)",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent_secondary": "warm-amber",
+    "rationale": "Rotacion macroestructural despues de 5 entradas consecutivas en Field Sheet. El problema a resolver: login y setup usaban host full-screen con display:grid + place-items:center sobre un fondo decorativo de 3 capas (constellation backdrop + starfield + radial gradient). A 1366x768 el card (440px) quedaba visualmente pequeno en una pantalla que pedia algo mas amplio, dejando ~390px de espacio muerto arr/aba y un hero decorative que competia con un formulario de utilidad (email + password). Tres frentes: (1) login adopta un split-panel de 2 columnas (50/50): brand panel izquierda con wordmark lg + tagline + frase de atmosfera + constellation + marker 'Stellaria Academy' (mantiene el componente constellation-backdrop con variant='login' reusado tal cual); form panel derecha con card compacto (max-w-sm) sin host background decorativo. (2) setup recibe el mismo split estructural sin cambiar la semantica del wizard de 3 pasos — el stepper + fieldset + navigation footer migran intactos al form panel derecho, solo cambia el wrapper y el wordmark desaparece del header del form (se mudo al brand panel). (3) < lg colapsa a columna unica con brand panel compacto (wordmark lg arriba, headline + atmosfera, marker abajo) seguido del form panel. Tokens sin cambios: --color-surface-sunken y radial-gradient se mantienen como fondo solo del brand panel (diferenciacion sutil con el form panel que va sobre --color-surface puro). Sin animaciones nuevas; respeta prefers-reduced-motion via el dialog pattern previo. Sin afectacion al backend, authz, JWT, RBAC o rutas: cambio puramente visual del componente y de su scss.",
+    "audit_findings": {
+      "critical": 0,
+      "important": 1,
+      "polish": 0
+    },
+    "fixes_applied": [
+      "I1 login centrado vertical con card compacto dejaba ~390px de espacio muerto a 1366x768 sobre un host con decoracion atmosferica. Resuelto con Split Panel horizontal que reparte viewport brand|form en lugar de centrar vertical.",
+      "I2 setup tenia el mismo problema porque compartia el mismo wrapper (display:grid + place-items:start center sobre 100dvh) — migrado al mismo Split Panel para coherencia visual dentro del feature identity."
+    ],
+    "features_added": [
+      "identity/login: brand panel izquierdo (.login__brand) con <stl-wordmark size='lg'> + headline font-display 'Gestion escolar sin friccion.' + parrafo de atmosfera (lapsos oficiales / documentos en cedula|escolar / modelo de alcance por docente) + marker 'Stellaria Academy' en tracked uppercase warm-amber; form panel derecho (.login__form) con card max-w-sm que conserva form, password toggle, submit con spinner y los dos links del footer",
+      "identity/setup: brand panel izquierdo (.setup__brand) reutilizando <stl-constellation-backdrop variant='setup'> + <stl-starfield> existentes + <stl-wordmark size='lg'> + headline 'Configuracion inicial del sistema' + atmosfera 'Tres pasos para crear la primera cuenta del Director'; form panel derecho con wizard de 3 pasos intacto (header acortado, stepper, fieldset Identidad|Contacto|Cuenta, navigation footer Atras/Siguiente|Crear, link 'Ya tengo cuenta')",
+      "responsive: breakpoint lg (1024px) activa grid-cols-2; por debajo colapsa a columna unica, brand panel queda encima con marcas lg arriba y headline | atmosfera debajo (justify-between no aplica sin flex-col)"
+    ],
+    "tests": {
+      "files_before": 52,
+      "files_after": 53,
+      "cases_before": 375,
+      "cases_after": 386,
+      "new_specs": [
+        "identity/login/login.component.spec.ts (+11 casos: 5 estructurales Split Panel — paneles como hermanos, inputs dentro del form panel, constellation presente, link /identity/setup, wordmark NO dentro del form panel — + 3 de validacion — submit vacio marca touched, submit disabled mientras invalid, submit enabled con campos llenos — + 2 happy path — POST /auth/login con start() en 200, errorMessage localizado en 401 invalid_credentials — + 1 sanity de returnUrl default /dashboard)"
+      ],
+      "updated_specs": []
+    },
+    "build": "limpio",
+    "out_of_scope": [
+      "migrar el <input type='email'> del login a <stl-text-input> shared (deuda menor, pendiente — el cambio actual es solo visual estructural)",
+      "rotar el password-input para que use la nueva densidad (gap-4 → gap-1.5 ya esta consistente)",
+      "audit WCAG completa",
+      "i18n",
+      "tests E2E con Playwright",
+      "animations de entrada del card",
+      "variantes de marca en el brand panel para bilingual"
+    ]
+  },
+  {
+    "date": "2026-08-15",
     "scope": "Iteracion 17 - Cierre write MVP grading (3 modales de creacion)",
     "macrostructure": "Field Sheet (sin rotacion)",
     "theme": "Stellaria (custom)",

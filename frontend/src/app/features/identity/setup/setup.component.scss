@@ -1,7 +1,12 @@
 :host {
-  display: grid;
-  place-items: start center;
-  padding: 1.5rem 1rem;
+  display: block;
+  min-block-size: 100dvh;
+  background-color: var(--color-surface);
+  position: relative;
+  z-index: 0;
+}
+
+.setup__brand {
   background-color: var(--color-surface-sunken);
   background-image: radial-gradient(
     circle,
@@ -9,12 +14,20 @@
     transparent 1px
   );
   background-size: 24px 24px;
-  min-block-size: 100dvh;
-  position: relative;
-  z-index: 0;
+  overflow: hidden;
 }
 
-:host > * {
-  position: relative;
-  z-index: 1;
+.setup__form {
+  background-color: var(--color-surface);
+}
+
+@media (max-width: 1023px) {
+  .setup__form {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklch, var(--color-accent) 8%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 24px 24px;
+  }
 }

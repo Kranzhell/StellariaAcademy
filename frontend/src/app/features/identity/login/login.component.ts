@@ -7,23 +7,24 @@ import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
 import { ConstellationBackdropComponent } from '@shared/constellation-backdrop/constellation-backdrop.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
-import { StarfieldComponent } from '@shared/starfield/starfield.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
 
 // =============================================================================
 // LoginComponent
 // =============================================================================
-// Pantalla publica de inicio de sesion. Iteracion 3 (Hallmark
-// rediseño): hero con wordmark SVG + tagline, formulario
-// compactado, link de 'olvide mi contrasena' como placeholder
-// deshabilitado (el backend no lo soporta todavia). Tras login
-// exitoso, navega al 'returnUrl' o al panel.
+// Pantalla publica de inicio de sesion. Iteracion 20 (Hallmark
+// rediseño): adopta la macroestructura Split Panel (N3 side-rail)
+// — brand panel izquierdo con wordmark SVG + tagline + atmosfera
+// + constellation backdrop, form panel derecho con el card compacto
+// del formulario. En < 1024px colapsa a columna unica. Tras login
+// exitoso navega al 'returnUrl' o al panel. Link 'olvide mi
+// contrasena' permanece como placeholder deshabilitado.
 // =============================================================================
 
 @Component({
   selector: 'stl-identity-login',
-  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent, StarfieldComponent, ConstellationBackdropComponent],
+  imports: [ReactiveFormsModule, RouterLink, WordmarkComponent, PasswordInputComponent, ConstellationBackdropComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })

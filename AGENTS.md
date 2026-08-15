@@ -168,12 +168,18 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   (`**`) a `/dashboard` si hay sesión o `/identity/login` si no. Ningún
   guard o interceptor del frontend es frontera de seguridad.
 - `features/identity/` está implementada: `IdentityService` consume
-  `/auth/bootstrap` y `/auth/login`; `login/` muestra un form Tailwind y al
-  éxito llama `session.start(response)` y navega al `returnUrl` o a
-  `/dashboard`; `setup/` (antes `bootstrap/`) es la pantalla one-shot del
-  primer Director, estructurada como wizard de 3 pasos (Identidad /
-  Contacto / Cuenta) con stepper y validación por step; al éxito
-  redirige a login con `bootstrapped=1`;
+  `/auth/bootstrap` y `/auth/login`; `login/` y `setup/` adoptan la
+  macroestructura **Split Panel** (Iteración 20) — brand panel
+  izquierdo con `<stl-wordmark size="lg">` + tagline + `<stl-constellation-backdrop>`
+  (variant `login` o `setup`) + marker "Stellaria Academy", y form
+  panel derecho con card compacto (max-w-sm / max-w-md). En < 1024px
+  colapsa a columna única con brand panel compacto arriba y form abajo.
+  El login (`/identity/login`) envía credenciales y al éxito llama
+  `session.start(response)` y navega al `returnUrl` o a `/dashboard`;
+  el setup (`/identity/setup`, antes `bootstrap/`) es la pantalla
+  one-shot del primer Director, estructurada como wizard de 3 pasos
+  (Identidad / Contacto / Cuenta) con stepper y validación por step;
+  al éxito redirige a login con `bootstrapped=1`;
   `account/` (antes `home/`) muestra email, rol y expiración de sesión
   — aquí vivirá el CRUD de usuarios en iteraciones futuras.
   `identity.routes.ts` deja `account` protegido por `authGuard` y deja
@@ -671,12 +677,81 @@ Docs sync final: este archivo (AGENTS.md) + `docs/architecture/ROADMAP.md`
 `CONTEXT.md` (alcance estable consolidado) + `docs/security/hardening.md`
 (permisos acumulados). Cero código.
 
+**Iteración 20 (2026-08-15) — Rediseño Split Panel en login y setup (1366×768 friendly).**
+Cierra la queja del usuario de que el login ocupaba demasiado espacio vertical
+a 1366×768. Rota macroestructura por primera vez desde Iteración 5 después de
+5 entradas consecutivas en "Field Sheet" (lo que el `.hallmark/log.json` ya
+estaba pidiendo). Un solo commit temático sobre `features/identity/`:
+
+- `feat(identity): rediseño Split Panel del login`: `login.component.html`
+  reescrito como grid 2 columnas (`lg:grid-cols-2`). `.login__brand` (50%)
+  lleva `<stl-wordmark size="lg">` + headline `font-display` "Gestión escolar
+  sin fricción." + frase de atmósfera "Pensado para escuelas venezolanas:
+  lapsos oficiales, documentos en cédula/escolar, y un modelo de alcance por
+  docente" + `<stl-constellation-backdrop variant="login" [opacity]="0.10">`
+  + marker tracked uppercase warm-amber "Stellaria Academy". `.login__form`
+  (50%) lleva el card compacto (max-w-sm) con el form intacto (email,
+  password, submit con spinner, links de "olvidé" disabled y "configurar
+  por primera vez"). En < lg colapsa a columna única con brand panel arriba.
+- `feat(identity): rediseño Split Panel del setup` (mismo patrón): el
+  wizard de 3 pasos (Identidad / Contacto / Cuenta) se mantiene
+  semánticamente intacto, solo se mueve del wrapper `max-w-2xl` al form
+  panel derecho del split grid (max-w-md); el wordmark + tagline del
+  header del form se eliminó (ahora vive en el brand panel). El stepper,
+  fieldsets y navegación del wizard funcionan idénticos — el spec
+  existente de setup (16 casos) pasa verde sin cambios. Background del
+  brand panel: `--color-surface-sunken` + radial-gradient con
+  `--color-accent` al 8% (el mismo patrón del host anterior). Form
+  panel sobre `--color-surface` puro para diferenciar visualmente el
+  "espacio de trabajo" del "espacio de marca".
+- `test(identity): spec del LoginComponent` — 11 casos nuevos
+  organizados en 4 describes: render del Split Panel (5 estructurales —
+  paneles como hermanos, inputs dentro del form, constellation presente,
+  link `/identity/setup`, wordmark NO dentro del form), validación (3
+  — submit vacío marca touched, submit disabled mientras invalid, submit
+  enabled con campos llenos), happy path (2 — POST a `/auth/login` y
+  `SessionService.start` en 200, errorMessage localizado en 401
+  `invalid_credentials`), y un sanity de `returnUrl` default
+  `/dashboard`.
+- este docs sync (AGENTS + `.hallmark/log.json`).
+
+**Iteración 20b (2026-08-15) — Sacar login y setup del shell autenticado.**
+Bug arquitectónico expuesto por Iter 20: el `ShellComponent` autenticado
+envolvía TODAS las rutas vía `loadComponent` en `app.routes.ts`, incluidas
+`/identity/login` y `/identity/setup` que son públicas. El shell come
+~112px del viewport (header sticky `min-h-16` + padding `p-4 md:p-6`
+del `<main>`), lo que clipeaba (a) el marker inferior del brand panel
+del login y (b) — más grave — el header completo del card del wizard
+de setup (el usuario no veía "Crear la primera cuenta del Director" sin
+scrollear). Fix:
+
+- `refactor(routing): login y setup a top-level fuera del shell`: en
+  `app.routes.ts`, antes del bloque shell-wrapped, se añaden dos rutas
+  top-level `identity/login` y `identity/setup` con `loadComponent`
+  directo al componente. `identity.routes.ts` se reduce a solo
+  `account` (authGuard) + wildcard que redirige a `account` (antes
+  redirigía a `login`, que ahora vive fuera del feature). Sin cambios
+  en componentes, servicios, RBAC, JWT, theme, tokens, authGuard,
+  errorInterceptor ni auth flow.
+- este docs sync (AGENTS + `.hallmark/log.json`).
+
+Verificado con browsermcp a 1280×720 (viewport Playwright default):
+login muestra brand panel completo (incluido marker "STELLARIA ACADEMY"
+inferior) + form panel sin clipping; setup muestra el wizard completo
+(header "Crear la primera cuenta del Director" + subtítulo + stepper +
+fieldset + footer + "Ya tengo cuenta") sin scroll.
+
+Suite final: **53 archivos / 386 tests verde** (frontend), 100+ specs
+integration verde (backend). Sin cambios en backend, authz, JWT, RBAC,
+rutas autenticadas, tokens, theme o wizard. Hallmark registra rotación a
+**Split Panel (N3 side-rail)** como nueva macroestructura.
+
 **Fase 4 cerrada ✅.** Los 6 features del scope (identity, dashboard,
 teacher, academic-calendar, directory, enrollment, scheduling, grading)
 tienen read + write UI completos, con shared primitives estables
 (`<stl-text-input>`, `<stl-select>`, `<stl-date-input>`, `<stl-form-dialog>`,
 `<stl-wizard-form-dialog>`, `<stl-confirm-dialog>`, `<stl-avatar-pill>`,
-`<stl-coming-soon>`). Suite final: 52 archivos / 375 tests verde
+`<stl-coming-soon>`). Suite final: 53 archivos / 386 tests verde
 (frontend) + 100+ specs integration verde (backend). Build limpio.
 `cargo clippy --all-targets -- -D warnings` limpio. Próxima fase
 queda fuera del alcance de Fase 4; ver `docs/architecture/ROADMAP.md`.
