@@ -591,6 +591,59 @@ pub async fn delete_course_subject(
     Ok(())
 }
 
+pub async fn patch_course_subject(
+    state: &AppState,
+    course_id: Uuid,
+    subject_id: Uuid,
+    req: PatchCourseSubjectRequest,
+) -> Result<CourseSubjectResponse, AppError> {
+    // Validación anticipada: weekly_hours, si llega, debe ser >= 0.
+    if let Some(h) = req.weekly_hours
+        && h < 0
+    {
+        return Err(AppError::Validation(
+            "weekly_hours must be >= 0".into(),
+        ));
+    }
+    // Validación anticipada: report_card_order, si llega, debe ser > 0.
+    if let Some(o) = req.report_card_order
+        && o <= 0
+    {
+        return Err(AppError::Validation(
+            "report_card_order must be greater than 0".into(),
+        ));
+    }
+    let new_scale = if let Some(scale) = req.grading_scale.as_deref() {
+        Some(parse_grading_scale(Some(scale))?)
+    } else {
+        None
+    };
+
+    let cs = repositories::find_course_subject_by_pair(&state.db, course_id, subject_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_course_subject(
+        &state.db,
+        cs.id,
+        new_scale,
+        req.weekly_hours,
+        req.report_card_order,
+        now,
+    )
+    .await?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+
+    let cs = repositories::find_course_subject(&state.db, cs.id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let subject = repositories::find_subject_by_id(&state.db, cs.subject_id).await?;
+    Ok(to_course_subject_response(&cs, subject.as_ref()))
+}
+
 // ── Course subjects helpers ────────────────────────────────────────────
 
 fn validate_course_subject_request(req: &CreateCourseSubjectRequest) -> Result<(), AppError> {

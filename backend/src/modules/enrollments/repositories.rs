@@ -375,6 +375,39 @@ pub async fn soft_delete_course_subject<C: ConnectionTrait>(
     Ok(result.rows_affected > 0)
 }
 
+/// Aplica PATCH parcial sobre un course_subject activo (por id interno).
+pub async fn patch_course_subject<C: ConnectionTrait>(
+    db: &C,
+    id: Uuid,
+    grading_scale: Option<GradingScaleType>,
+    weekly_hours: Option<i16>,
+    report_card_order: Option<i32>,
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<bool, AppError> {
+    use crate::entities::course_subjects;
+    let mut am = course_subjects::ActiveModel {
+        id: Set(id),
+        updated_at: Set(now),
+        ..Default::default()
+    };
+    if let Some(s) = grading_scale {
+        am.grading_scale = Set(s);
+    }
+    if let Some(h) = weekly_hours {
+        am.weekly_hours = Set(h);
+    }
+    if let Some(o) = report_card_order {
+        am.report_card_order = Set(Some(o));
+    }
+    let result = course_subjects::Entity::update_many()
+        .set(am)
+        .filter(course_subjects::Column::Id.eq(id))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .exec(db)
+        .await?;
+    Ok(result.rows_affected > 0)
+}
+
 // ── Teacher assignments ────────────────────────────────────────────────
 
 pub async fn insert_teacher_assignment<C: ConnectionTrait>(

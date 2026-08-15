@@ -172,6 +172,15 @@ pub struct ListCourseSubjectsQuery {
     pub pagination: PaginationParams,
 }
 
+/// PATCH parcial de un course_subject activo. Todos los campos son
+/// opcionales; el ausente se conserva.
+#[derive(Debug, Default, Deserialize)]
+pub struct PatchCourseSubjectRequest {
+    pub grading_scale: Option<String>,
+    pub weekly_hours: Option<i16>,
+    pub report_card_order: Option<i32>,
+}
+
 // ── Teacher assignments ────────────────────────────────────────────────
 
 #[derive(Debug, Deserialize)]

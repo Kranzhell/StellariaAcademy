@@ -47,6 +47,10 @@ pub fn router() -> Router<AppState> {
             axum::routing::delete(controllers::delete_course_subject),
         )
         .route(
+            "/courses/{course_id}/subjects/{subject_id}",
+            patch(controllers::patch_course_subject),
+        )
+        .route(
             "/teacher-assignments",
             post(controllers::create_teacher_assignment),
         )
