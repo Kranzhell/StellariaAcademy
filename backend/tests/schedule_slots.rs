@@ -424,6 +424,100 @@ async fn list_schedule_slots_should_filter_by_day_of_week() {
     assert_eq!(items[0]["day_of_week"], 1);
 }
 
+// AC-13: PATCH day_of_week actualiza el día.
+#[tokio::test]
+async fn patch_schedule_slot_should_update_day_of_week() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/schedule-slots/{id}"),
+        &f.token,
+        Some(json!({"day_of_week": 3})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["day_of_week"], 3);
+}
+
+// AC-14: PATCH day_of_week fuera de 1..=7 → 400.
+#[tokio::test]
+async fn patch_schedule_slot_should_return_400_when_day_out_of_range() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/schedule-slots/{id}"),
+        &f.token,
+        Some(json!({"day_of_week": 8})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-15: PATCH starts_at/ends_at inválido → 400.
+#[tokio::test]
+async fn patch_schedule_slot_should_return_400_when_end_before_start() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_full_fixture(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/schedule-slots",
+        &f.token,
+        Some(slot_body(&f, 1, "08:00:00", "09:00:00")),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/schedule-slots/{id}"),
+        &f.token,
+        Some(json!({"starts_at": "10:00:00", "ends_at": "09:00:00"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
 // AC-7: GET /schedule-slots/{id} → 200 con relaciones.
 #[tokio::test]
 async fn get_schedule_slot_should_return_200_with_relations() {
