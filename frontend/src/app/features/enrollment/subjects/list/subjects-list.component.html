@@ -1,7 +1,19 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Materias</h1>
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Materias</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Crear materia
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
@@ -80,3 +92,37 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Crear materia"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  submitLabel="Crear materia"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <stl-text-input
+      inputId="subject-name"
+      label="Nombre"
+      [required]="true"
+      [invalid]="createForm.controls.name.invalid && createForm.controls.name.touched"
+      [touched]="createForm.controls.name.touched"
+      helperText="Como aparece en el catálogo oficial. Único entre materias activas."
+      [formControl]="createForm.controls.name" />
+    <div class="grid gap-3 sm:grid-cols-2">
+      <stl-text-input
+        inputId="subject-code"
+        label="Código"
+        helperText="Opcional. Si lo omites, el backend puede auto-generarlo."
+        [invalid]="createForm.controls.code.invalid && createForm.controls.code.touched"
+        [touched]="createForm.controls.code.touched"
+        [formControl]="createForm.controls.code" />
+      <stl-select
+        inputId="subject-scale"
+        label="Escala por defecto"
+        [options]="gradingScaleOptions"
+        [formControl]="createForm.controls.default_grading_scale" />
+    </div>
+  </form>
+</stl-form-dialog>
