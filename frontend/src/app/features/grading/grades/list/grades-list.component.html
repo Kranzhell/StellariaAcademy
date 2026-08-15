@@ -5,6 +5,14 @@
         <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Notas</h1>
       </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Crear nota
+      </button>
     </div>
   </header>
 
@@ -97,3 +105,95 @@
     }
   }
 </section>
+
+<stl-wizard-form-dialog
+  [open]="createOpen()"
+  title="Crear nota"
+  [steps]="steps"
+  [currentStep]="currentStep()"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  submitLabel="Crear nota"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()"
+  (next)="onNext()"
+  (previous)="onPrevious()"
+  (submit)="submitCreate()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Año y curso</legend>
+      <stl-select
+        inputId="grade-school-year"
+        label="Año escolar"
+        [required]="true"
+        [options]="schoolYearOptions()"
+        [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
+        [touched]="createForm.controls.school_year_id.touched"
+        [formControl]="createForm.controls.school_year_id" />
+      <stl-select
+        inputId="grade-course"
+        label="Curso"
+        [required]="true"
+        helperText="Cargará las materias y matrículas del curso."
+        [options]="courseOptions()"
+        [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
+        [touched]="createForm.controls.course_id.touched"
+        [formControl]="createForm.controls.course_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Materia</legend>
+      <stl-select
+        inputId="grade-course-subject"
+        label="Materia del curso"
+        [required]="true"
+        helperText="Cargará las evaluaciones activas en el siguiente paso."
+        [options]="courseSubjectOptions()"
+        [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
+        [touched]="createForm.controls.course_subject_id.touched"
+        [formControl]="createForm.controls.course_subject_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Estudiante, evaluación y nota</legend>
+      <stl-select
+        inputId="grade-evaluation"
+        label="Evaluación"
+        [required]="true"
+        [options]="evaluationOptions()"
+        [invalid]="createForm.controls.evaluation_id.invalid && createForm.controls.evaluation_id.touched"
+        [touched]="createForm.controls.evaluation_id.touched"
+        [formControl]="createForm.controls.evaluation_id" />
+      <stl-select
+        inputId="grade-enrollment"
+        label="Estudiante (matrícula)"
+        [required]="true"
+        helperText="Solo matrículas activas del curso seleccionado."
+        [options]="enrollmentOptions()"
+        [invalid]="createForm.controls.enrollment_id.invalid && createForm.controls.enrollment_id.touched"
+        [touched]="createForm.controls.enrollment_id.touched"
+        [formControl]="createForm.controls.enrollment_id" />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="grade-quantitative"
+          label="Nota cuantitativa (0–20)"
+          type="text"
+          helperText="Escala venezolana. Opcional si ingresas cualitativa."
+          [invalid]="createForm.controls.quantitative_grade.invalid && createForm.controls.quantitative_grade.touched"
+          [touched]="createForm.controls.quantitative_grade.touched"
+          [formControl]="createForm.controls.quantitative_grade" />
+        <stl-select
+          inputId="grade-qualitative"
+          label="Letra cualitativa (opcional)"
+          [options]="qualitativeOptions"
+          [formControl]="createForm.controls.qualitative_grade" />
+      </div>
+      <stl-text-input
+        inputId="grade-observation"
+        label="Observación (opcional)"
+        helperText="Nota corta sobre el desempeño del estudiante."
+        [formControl]="createForm.controls.observation" />
+    </fieldset>
+  </form>
+</stl-wizard-form-dialog>
