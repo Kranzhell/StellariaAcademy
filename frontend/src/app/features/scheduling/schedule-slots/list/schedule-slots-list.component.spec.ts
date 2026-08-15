@@ -51,6 +51,20 @@ const emptyPage: Page<ScheduleSlotResponse> = { items: [], next_cursor: null };
 describe('ScheduleSlotsListComponent', () => {
   let fixture: ComponentFixture<ScheduleSlotsListComponent>;
   let http: HttpTestingController;
+  let initialRequest: import('@angular/common/http/testing').TestRequest;
+
+  beforeAll(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
 
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
@@ -64,27 +78,33 @@ describe('ScheduleSlotsListComponent', () => {
     fixture = TestBed.createComponent(ScheduleSlotsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    initialRequest = http.expectOne(`${environment.apiBaseUrl}/schedule-slots`);
+  }
+
+  function expectCreateDependencies(): void {
+    http.expectOne(`${environment.apiBaseUrl}/school-years?limit=50`).flush({ items: [], next_cursor: null });
+    http.expectOne(`${environment.apiBaseUrl}/courses?limit=100`).flush({ items: [], next_cursor: null });
+    http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`).flush({ items: [], next_cursor: null });
   }
 
   afterEach(() => http.verify());
 
   it('fetches the first page on init without query params', async () => {
     await createComponent();
-    const req = http.expectOne(`${environment.apiBaseUrl}/schedule-slots`);
-    expect(req.request.method).toBe('GET');
-    req.flush(emptyPage);
+    expect(initialRequest.request.method).toBe('GET');
+    initialRequest.flush(emptyPage);
   });
 
   it('shows an empty state when no slots are returned', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/schedule-slots`).flush(emptyPage);
+    initialRequest.flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
   it('renders one card per slot with link to the detail and weekday label', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/schedule-slots`).flush({
+    initialRequest.flush({
       items: [slot('00000000-0000-0000-0000-000000000001')],
       next_cursor: null,
     });
@@ -99,11 +119,68 @@ describe('ScheduleSlotsListComponent', () => {
 
   it('shows a Load more button when next_cursor is non-null', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/schedule-slots`).flush({
+    initialRequest.flush({
       items: [slot('00000000-0000-0000-0000-000000000001')],
       next_cursor: 'opaque-token',
     });
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
+  });
+
+  describe('create schedule slot modal', () => {
+    it('opens the dialog when the create button is clicked', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
+      expect(dialog).not.toBeNull();
+      expectCreateDependencies();
+    });
+
+    it('loads school_years, courses and classrooms on create dialog open', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      expectCreateDependencies();
+    });
+
+    it('blocks advancement at step 0 when required fields are empty', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as ScheduleSlotsListComponent;
+      expect(component['currentStep']()).toBe(0);
+      expect(component['createForm'].controls.school_year_id.touched).toBe(true);
+    });
+
+    it('Atrás is disabled on step 0', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]'))
+        .nativeElement as HTMLButtonElement;
+      expect(prev.disabled).toBe(true);
+    });
   });
 });
