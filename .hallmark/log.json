@@ -1,5 +1,49 @@
 [
   {
+    "date": "2026-08-15",
+    "scope": "Iteracion 17 - Cierre write MVP grading (3 modales de creacion)",
+    "macrostructure": "Field Sheet (sin rotacion)",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent_secondary": "warm-amber",
+    "rationale": "No se rota macroestructura ni theme: los 3 modales de creacion en grading (evaluations/grades/term-results) reusan el patron Field Sheet establecido en Iteracion 8c + shared <stl-wizard-form-dialog> de Iter 14 + customFooter de Iter 14. Los 3 wizards son homogeneos con los de enrollment (Iter 15) y scheduling (Iter 16): cascada school_year+course+term en step 1, course_subject en step 2, detalles/notas en step 3. El unico ajuste especifico de grading es el campo de nota final con dos inputs opcionales (quantitative 0-20 + qualitative A-E) donde la UI exige al menos uno antes de submit, para preservar el contrato del backend que admite cualquiera de las dos pero no ninguna. El badge homeroom-view del Iter 11 (ADR-0010 D5-bis.3) ya esta implementado en grades y term-results, no es una adicion.",
+    "audit_findings": {
+      "critical": 0,
+      "important": 0,
+      "polish": 0
+    },
+    "fixes_applied": [],
+    "features_added": [
+      "grading/evaluations/list: modal crear evaluacion - wizard 3 pasos (ano+curso / materia+docente+lapso / detalles) con <stl-date-input> para due_on",
+      "grading/grades/list: modal crear nota - wizard 3 pasos (ano+curso / materia / estudiante+evaluacion+nota) con validacion cuantitativa|cualitativa",
+      "grading/term-results/list: modal crear resultado por lapso - wizard 2 pasos (ano+lapso+curso / materia+estudiante+nota final) con misma validacion al-menos-uno",
+      "carga lazy en cascada: school_years, courses, terms (por year), course_subjects (por course), enrollments (por course), evaluations (por course_subject), teacher_assignments (por course_subject) via valueChanges + takeUntilDestroyed"
+    ],
+    "tests": {
+      "files_before": 52,
+      "files_after": 52,
+      "cases_before": 366,
+      "cases_after": 375,
+      "new_specs": [
+        "evaluations-list: +3 (abre dialog, bloquea step 0 con required vacios, Atrás disabled step 0)",
+        "grades-list: +3 (abre dialog, bloquea step 0, marca touched sin patchear)",
+        "term-results-list: +3 (abre dialog, bloquea step 0, Atrás disabled step 0)"
+      ],
+      "updated_specs": []
+    },
+    "build": "limpio",
+    "out_of_scope": [
+      "edicion inline de notas existentes (supersede/void ya cubren el flujo de cambio)",
+      "bulk-import de notas desde CSV",
+      "visualizacion de la curva de distribucion de notas",
+      "firma digital del docente por evaluacion (publication_at)"
+    ]
+  },
+  {
     "date": "2026-08-09",
     "scope": "Iteración 8c - Fix modal bug + wizard de 2-3 pasos en 4 create forms",
     "macrostructure": "Field Sheet (refresh v3)",
