@@ -439,7 +439,29 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
    posterior con el mismo `(course_subject_id, term_id,
    evaluation_number)` responde `201` (soft delete libera el slot
    único parcial).
-9. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+ 9. Un token con `role=teacher` recibe `200` en `GET` y `403` en `POST`.
+
+### Write UI grading (`grading`, Iteración 17)
+
+10. Wizard de creación de evaluación (frontend) cubre los 3 pasos
+    vía `<stl-wizard-form-dialog>`: año+curso → materia+docente+lapso →
+    detalles (title + evaluation_number + weight + due_on + status +
+    description). `currentStep` no avanza si los required del step
+    están vacíos.
+11. Wizard de creación de nota (frontend) en `GradesListComponent`:
+    año+curso → materia → estudiante+evaluación+nota. El cliente
+    exige al menos `quantitative_grade` (0–20) o `qualitative_grade`
+    (A–E) antes de emitir POST; ambos vacíos producen un
+    `errorMessage` localized en el banner del dialog.
+12. Wizard de creación de resultado por lapso (frontend) en
+    `TermResultsListComponent`: año+lapso+curso → materia+estudiante+nota
+    final. Misma validación al menos-uno entre cuantitativa y
+    cualitativa. El campo `enrollment_id` se filtra client-side por
+    `course_id` activo (sin pasar el id en el payload).
+13. Las 3 listas (`evaluations`, `grades`, `term-results`) muestran
+    el badge `data-testid="homeroom-badge"` cuando el ítem trae
+    `via_homeroom_view: true` (ADR-0010 §D5-bis.3); las 3 lo ocultan
+    en caso contrario.
 
 ## Referencias
 
