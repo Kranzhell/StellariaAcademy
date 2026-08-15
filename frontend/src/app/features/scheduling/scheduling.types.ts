@@ -4,9 +4,8 @@
 // Espejo de `backend/src/modules/scheduling/dto.rs`. Mantener sincronizado
 // cuando el backend añada o cambie campos.
 //
-// Iteración 12: read-only MVP. Cubre classrooms y schedule_slots. La
-// creación, edición y borrado + las validaciones EXCLUDE GIST se difieren
-// a iteraciones futuras; esta iteración solo expone GETs.
+// Iteración 16: write MVP. Cubre classrooms y schedule_slots con POST/PATCH/
+// DELETE. Incluye types auxiliares para la UI (Create/Update inputs).
 // =============================================================================
 
 export interface Page<T> {
@@ -23,6 +22,18 @@ export interface ClassroomResponse {
   capacity: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CreateClassroomInput {
+  code: string;
+  name?: string;
+  capacity?: number;
+}
+
+export interface UpdateClassroomInput {
+  code?: string;
+  name?: string | null;
+  capacity?: number | null;
 }
 
 export interface ListClassroomsParams {
@@ -102,6 +113,26 @@ export interface ScheduleSlotResponse {
   classroom: ClassroomSlotSummary | null;
 }
 
+export interface CreateScheduleSlotInput {
+  school_year_id: string;
+  term_id?: string;
+  course_id: string;
+  course_subject_id: string;
+  teacher_assignment_id: string;
+  classroom_id?: string;
+  day_of_week: number;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface UpdateScheduleSlotInput {
+  term_id?: string | null;
+  classroom_id?: string | null;
+  day_of_week?: number;
+  starts_at?: string;
+  ends_at?: string;
+}
+
 export interface ListScheduleSlotsParams {
   cursor?: string;
   limit?: number;
@@ -111,4 +142,20 @@ export interface ListScheduleSlotsParams {
   teacher_employee_id?: string;
   classroom_id?: string;
   day_of_week?: number;
+}
+
+// ── Mensajes localized de errores EXCLUDE GIST ──────────────────────
+
+/** Mapea los códigos estables del backend a copy localized es-VE. Usado
+ * por la UI para mostrar mensajes claros cuando un schedule_slot viola
+ * una de las 3 EXCLUDE USING gist del esquema. */
+export const SCHEDULE_OVERLAP_COPY: Readonly<Record<string, string>> = {
+  schedule_course_overlap: 'Ya hay un bloque horario que se solapa con este para el mismo curso.',
+  schedule_teacher_overlap: 'El docente ya tiene un bloque horario que se solapa con este.',
+  schedule_classroom_overlap: 'El aula ya está reservada para un bloque que se solapa con este.',
+  schedule_conflict: 'Conflicto de horario no especificado.',
+};
+
+export function scheduleOverlapCopy(code: string): string {
+  return SCHEDULE_OVERLAP_COPY[code] ?? code;
 }
