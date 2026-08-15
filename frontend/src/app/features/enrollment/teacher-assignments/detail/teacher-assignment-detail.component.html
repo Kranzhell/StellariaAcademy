@@ -4,9 +4,29 @@
       <a routerLink="/enrollment/teacher-assignments" class="hover:underline">Matrícula / Asignaciones</a>
     </p>
     @if (assignment(); as a) {
-      <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
-        {{ roleLabel() }}
-      </h1>
+      <div class="flex items-end justify-between gap-3">
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
+          {{ roleLabel() }}
+        </h1>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="open-edit"
+            (click)="openEditDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            Editar
+          </button>
+          <button
+            type="button"
+            data-testid="open-delete"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        </div>
+      </div>
     }
   </header>
 
@@ -59,3 +79,44 @@
     </dl>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar asignación"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  submitLabel="Guardar cambios"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <div class="grid gap-3 sm:grid-cols-3">
+      <stl-select
+        inputId="ta-edit-role"
+        label="Rol"
+        [options]="roleOptions"
+        [formControl]="editForm.controls.role" />
+      <stl-select
+        inputId="ta-edit-status"
+        label="Estado"
+        [options]="statusOptions"
+        [formControl]="editForm.controls.status" />
+      <stl-text-input
+        inputId="ta-edit-workload"
+        label="Carga (%)"
+        helperText="0–100."
+        [invalid]="editForm.controls.workload_percentage.invalid && editForm.controls.workload_percentage.touched"
+        [touched]="editForm.controls.workload_percentage.touched"
+        [formControl]="editForm.controls.workload_percentage" />
+    </div>
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  confirmTone="danger"
+  title="Eliminar asignación"
+  message="¿Eliminar esta asignación docente? La acción es reversible solo mediante reinserción manual desde base de datos."
+  confirmLabel="Eliminar"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
