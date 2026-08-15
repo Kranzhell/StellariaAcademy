@@ -1,7 +1,19 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Aulas</h1>
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Aulas</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Crear aula
+      </button>
+    </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de horarios">
@@ -73,3 +85,37 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Crear aula"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  submitLabel="Crear aula"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <stl-text-input
+      inputId="classroom-code"
+      label="Código"
+      [required]="true"
+      helperText="1-30 caracteres. Único entre aulas activas."
+      [invalid]="createForm.controls.code.invalid && createForm.controls.code.touched"
+      [touched]="createForm.controls.code.touched"
+      [formControl]="createForm.controls.code" />
+    <stl-text-input
+      inputId="classroom-name"
+      label="Nombre"
+      helperText="Opcional. Hasta 100 caracteres."
+      [invalid]="createForm.controls.name.invalid && createForm.controls.name.touched"
+      [touched]="createForm.controls.name.touched"
+      [formControl]="createForm.controls.name" />
+    <stl-text-input
+      inputId="classroom-capacity"
+      label="Capacidad"
+      helperText="Opcional. Número de puestos del aula. Mayor que 0 si se da."
+      [invalid]="createForm.controls.capacity.invalid && createForm.controls.capacity.touched"
+      [touched]="createForm.controls.capacity.touched"
+      [formControl]="createForm.controls.capacity" />
+  </form>
+</stl-form-dialog>
