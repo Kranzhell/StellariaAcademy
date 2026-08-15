@@ -1,0 +1,60 @@
+<stl-form-dialog
+  [open]="open()"
+  [title]="title()"
+  [submitting]="submitting()"
+  [errorMessage]="errorMessage()"
+  [formId]="formId()"
+  [submitLabel]="submitLabel()"
+  [cancelLabel]="cancelLabel()"
+  [customFooter]="footerTpl"
+  (openChange)="openChange.emit($event)"
+  (cancel)="cancel.emit()">
+  <stl-wizard-steps [steps]="steps()" [currentIndex]="currentStep()" />
+  <ng-content></ng-content>
+</stl-form-dialog>
+
+<ng-template #footerTpl>
+  <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between w-full gap-3">
+    <button
+      type="button"
+      data-testid="wizard-prev"
+      (click)="onPrevious()"
+      [disabled]="isFirstStep()"
+      class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+      <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+      Atrás
+    </button>
+    <div class="flex flex-col-reverse sm:flex-row gap-3">
+      <button
+        type="button"
+        (click)="cancel.emit()"
+        class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+        {{ cancelLabel() }}
+      </button>
+      @if (!isLastStep()) {
+        <button
+          type="button"
+          data-testid="wizard-next"
+          (click)="onNext()"
+          class="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          Siguiente
+          <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+        </button>
+      } @else {
+        <button
+          type="submit"
+          data-testid="wizard-submit"
+          [disabled]="submitting()"
+          [attr.form]="formId()"
+          class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          @if (submitting()) {
+            <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+            {{ submitLabel() }}…
+          } @else {
+            {{ submitLabel() }}
+          }
+        </button>
+      }
+    </div>
+  </div>
+</ng-template>
