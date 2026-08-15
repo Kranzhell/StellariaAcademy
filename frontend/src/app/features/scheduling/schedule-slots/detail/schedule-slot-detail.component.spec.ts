@@ -70,7 +70,11 @@ describe('ScheduleSlotDetailComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        // Se provee la ruta de retorno para que router.navigate() del
+        // delete no emita NG04002 "Cannot match any routes".
+        provideRouter([
+          { path: 'scheduling/schedule-slots', children: [] },
+        ]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ScheduleSlotDetailComponent);
