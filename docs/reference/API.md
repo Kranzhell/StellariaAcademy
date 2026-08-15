@@ -984,6 +984,24 @@ existe o está soft-deleted.
 Borrado lógico. Requiere `ClassroomManage`. `204` en éxito; `404` si no
 existe.
 
+### `PATCH /api/v1/classrooms/{id}`
+
+Edita parcialmente un aula activa. Requiere `ClassroomManage`. Todos
+los campos son opcionales; el ausente se conserva. `name: null` y
+`capacity: null` explícitos borran el campo.
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `code` | string? | Trim no-vacío, ≤ 30 caracteres. Único entre activos. |
+| `name` | string? | Trim ≤ 100 caracteres. Null borra. |
+| `capacity` | int? | Mayor que 0. Null borra. |
+
+**Respuestas:** `200 OK` con `ClassroomResponse` actualizada. `404` si no
+existe. `409 classroom_code_taken` si el `code` choca con UNIQUE
+constraint.
+
 **`ClassroomResponse`:** `id`, `code`, `name?`, `capacity?`, `created_at`,
 `updated_at`.
 
@@ -1035,6 +1053,28 @@ relaciones se cargan con un query batch cada una (no N+1).
 ### `DELETE /api/v1/schedule-slots/{id}`
 
 Borrado lógico. `ScheduleManage`. `204` en éxito; `404` si no existe.
+
+### `PATCH /api/v1/schedule-slots/{id}`
+
+Edita parcialmente un bloque horario activo. Requiere `ScheduleManage`.
+Todos los campos son opcionales; el ausente se conserva. Cambiar
+`starts_at`/`ends_at`/`day_of_week` revalida las `EXCLUDE USING gist`
+del esquema (mismas reglas que en POST).
+
+**Body:**
+
+| Campo | Tipo | Validaciones |
+|---|---|---|
+| `term_id` | uuid? | Debe pertenecer al `school_year_id` del slot si se da. Null desvincula. |
+| `classroom_id` | uuid? | Aula activa. Null desvincula. |
+| `day_of_week` | smallint? | 1 (lunes) – 7 (domingo). |
+| `starts_at` | time? | `HH:MM:SS`. Si llega junto con `ends_at`, debe ser menor. |
+| `ends_at` | time? | `HH:MM:SS`. Mayor que `starts_at` si llega junto. |
+
+**Errores anticipados:** `400` por validaciones (ver `POST`),
+`404` si no existe, `409 schedule_course_overlap` /
+`schedule_teacher_overlap` / `schedule_classroom_overlap` si el cambio
+rompe alguna de las `EXCLUDE USING gist`.
 
 **`ScheduleSlotResponse`:** `id`, `school_year_id`, `term_id?`,
 `course_id`, `course_subject_id`, `teacher_assignment_id`, `classroom_id?`,
