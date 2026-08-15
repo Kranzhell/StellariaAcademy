@@ -293,6 +293,22 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
 11. Un token con `role=teacher` recibe `200` en `GET`, `403` en `POST`
     y `403` en `DELETE`.
 
+### PATCH edición classrooms (`scheduling`, Iteración 16)
+
+12. `PATCH /api/v1/classrooms/{id}` con `code` válido y único responde
+    `200` con el aula actualizada; los campos no enviados permanecen
+    iguales.
+13. `PATCH /api/v1/classrooms/{id}` con body `{}` responde `400
+    validation_error` ("at least one field must be provided").
+14. `PATCH /api/v1/classrooms/{id}` con `capacity: 0` o negativo
+    responde `400 validation_error`.
+15. `PATCH /api/v1/classrooms/{id}` con `code` que choca con el de otro
+    aula activa responde `409 classroom_code_taken`.
+16. `PATCH /api/v1/classrooms/{id}` con `name: ""` o `name: null`
+    responde `200` y limpia el nombre (`set_classroom_name(None)`).
+17. `PATCH /api/v1/classrooms/{id}` sobre id inexistente responde `404
+    not_found`.
+
 ### Schedule slots (`scheduling`)
 
 1. `POST /api/v1/schedule-slots` con `school_year_id`, `term_id`,
@@ -318,6 +334,29 @@ documento cuando sean estables. Ejemplo para `academic_calendar`:
     `teacher_employee_id`, esperando `409 schedule_teacher_overlap`.
 12. **Concurrencia (classroom):** análogo a (10) sobre `classroom_id`,
     esperando `409 schedule_classroom_overlap`.
+
+### PATCH edición schedule slots (`scheduling`, Iteración 16)
+
+13. `PATCH /api/v1/schedule-slots/{id}` con `day_of_week` y `starts_at`/
+    `ends_at` válidos responde `200` con el bloque actualizado; los
+    campos no enviados permanecen iguales.
+14. `PATCH /api/v1/schedule-slots/{id}` con body `{}` responde `400
+    validation_error` ("at least one field must be provided").
+15. `PATCH /api/v1/schedule-slots/{id}` con `day_of_week` fuera de
+    `[1, 7]` responde `400 validation_error`.
+16. `PATCH /api/v1/schedule-slots/{id}` con `ends_at <= starts_at`
+    responde `400 validation_error`.
+17. `PATCH /api/v1/schedule-slots/{id}` con `term_id: null` o
+    `classroom_id: null` responde `200` y limpia el campo
+    correspondiente.
+18. `PATCH /api/v1/schedule-slots/{id}` que genera solape contra el
+    EXCLUDE GIST responde `409` con código `schedule_*_overlap`; los
+    cuatro códigos estables (`schedule_course_overlap`,
+    `schedule_teacher_overlap`, `schedule_classroom_overlap`,
+    `schedule_conflict`) se mapean en el frontend via
+    `scheduleOverlapCopy()` en `scheduling.types.ts`.
+19. `PATCH /api/v1/schedule-slots/{id}` sobre id inexistente responde
+    `404 not_found`.
 
 ### People (`directory`, paginación cursor-based — propuesta 0004)
 
