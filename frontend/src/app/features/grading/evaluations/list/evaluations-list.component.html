@@ -5,6 +5,14 @@
         <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Evaluaciones</h1>
       </div>
+      <button
+        type="button"
+        data-testid="open-create"
+        (click)="openCreateDialog()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Crear evaluación
+      </button>
     </div>
   </header>
 
@@ -85,3 +93,115 @@
     }
   }
 </section>
+
+<stl-wizard-form-dialog
+  [open]="createOpen()"
+  title="Crear evaluación"
+  [steps]="steps"
+  [currentStep]="currentStep()"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  submitLabel="Crear evaluación"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()"
+  (next)="onNext()"
+  (previous)="onPrevious()"
+  (submit)="submitCreate()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Año y curso</legend>
+      <stl-select
+        inputId="eval-school-year"
+        label="Año escolar"
+        [required]="true"
+        [options]="schoolYearOptions()"
+        [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
+        [touched]="createForm.controls.school_year_id.touched"
+        [formControl]="createForm.controls.school_year_id" />
+      <stl-select
+        inputId="eval-course"
+        label="Curso"
+        [required]="true"
+        helperText="Cargará las materias del curso en el siguiente paso."
+        [options]="courseOptions()"
+        [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
+        [touched]="createForm.controls.course_id.touched"
+        [formControl]="createForm.controls.course_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Materia, docente y lapso</legend>
+      <stl-select
+        inputId="eval-course-subject"
+        label="Materia del curso"
+        [required]="true"
+        helperText="Selecciona primero un curso para cargar las materias."
+        [options]="courseSubjectOptions()"
+        [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
+        [touched]="createForm.controls.course_subject_id.touched"
+        [formControl]="createForm.controls.course_subject_id" />
+      <stl-select
+        inputId="eval-teacher-assignment"
+        label="Asignación de docente (opcional)"
+        helperText="Si se omite, la evaluación queda sin asignación específica."
+        [options]="teacherAssignmentOptions()"
+        [formControl]="createForm.controls.teacher_assignment_id" />
+      <stl-select
+        inputId="eval-term"
+        label="Lapso"
+        [required]="true"
+        helperText="Selecciona primero un año escolar para cargar los lapsos."
+        [options]="termOptions()"
+        [invalid]="createForm.controls.term_id.invalid && createForm.controls.term_id.touched"
+        [touched]="createForm.controls.term_id.touched"
+        [formControl]="createForm.controls.term_id" />
+    </fieldset>
+
+    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Detalles</legend>
+      <stl-text-input
+        inputId="eval-title"
+        label="Título"
+        [required]="true"
+        helperText="Describe brevemente la evaluación."
+        [invalid]="createForm.controls.title.invalid && createForm.controls.title.touched"
+        [touched]="createForm.controls.title.touched"
+        [formControl]="createForm.controls.title" />
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="eval-number"
+          label="Número"
+          type="text"
+          [required]="true"
+          helperText="Único por (materia, lapso)."
+          [invalid]="createForm.controls.evaluation_number.invalid && createForm.controls.evaluation_number.touched"
+          [touched]="createForm.controls.evaluation_number.touched"
+          [formControl]="createForm.controls.evaluation_number" />
+        <stl-text-input
+          inputId="eval-weight"
+          label="Peso % (opcional)"
+          type="text"
+          helperText="0–100; suma del curso ≤ 100."
+          [invalid]="createForm.controls.weight_percentage.invalid && createForm.controls.weight_percentage.touched"
+          [touched]="createForm.controls.weight_percentage.touched"
+          [formControl]="createForm.controls.weight_percentage" />
+      </div>
+      <stl-date-input
+        inputId="eval-due-on"
+        label="Fecha de entrega (opcional)"
+        helperText="Formato DD/MM/AAAA."
+        [formControl]="createForm.controls.due_on" />
+      <stl-select
+        inputId="eval-status"
+        label="Estado"
+        [options]="statusOptions"
+        [formControl]="createForm.controls.status" />
+      <stl-text-input
+        inputId="eval-description"
+        label="Descripción (opcional)"
+        helperText="Detalle o instrucciones para el estudiante."
+        [formControl]="createForm.controls.description" />
+    </fieldset>
+  </form>
+</stl-wizard-form-dialog>
