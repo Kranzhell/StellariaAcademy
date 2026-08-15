@@ -11,6 +11,24 @@
             <p class="text-sm text-(--color-text-muted) font-mono">{{ s.code }}</p>
           }
         </div>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="open-edit"
+            (click)="openEditDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            Editar
+          </button>
+          <button
+            type="button"
+            data-testid="open-delete"
+            (click)="openDeleteDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            Eliminar
+          </button>
+        </div>
       </div>
     }
   </header>
@@ -63,3 +81,46 @@
     </dl>
   }
 </section>
+
+<stl-form-dialog
+  [open]="editOpen()"
+  title="Editar materia"
+  [submitting]="editSubmitting()"
+  [errorMessage]="editError()"
+  submitLabel="Guardar cambios"
+  (openChange)="editOpen.set($event)"
+  (cancel)="closeEditDialog()">
+  <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+    <stl-text-input
+      inputId="subject-edit-name"
+      label="Nombre"
+      [required]="true"
+      [invalid]="editForm.controls.name.invalid && editForm.controls.name.touched"
+      [touched]="editForm.controls.name.touched"
+      [formControl]="editForm.controls.name" />
+    <div class="grid gap-3 sm:grid-cols-2">
+      <stl-text-input
+        inputId="subject-edit-code"
+        label="Código"
+        helperText="Vacío para borrar el código. Único entre activas."
+        [invalid]="editForm.controls.code.invalid && editForm.controls.code.touched"
+        [touched]="editForm.controls.code.touched"
+        [formControl]="editForm.controls.code" />
+      <stl-select
+        inputId="subject-edit-scale"
+        label="Escala por defecto"
+        [options]="gradingScaleOptions"
+        [formControl]="editForm.controls.default_grading_scale" />
+    </div>
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="deleteOpen()"
+  [confirmTone]="deleteTone"
+  title="Eliminar materia"
+  message="¿Eliminar esta materia del catálogo? La acción es reversible solo mediante reinserción manual desde base de datos."
+  confirmLabel="Eliminar"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
