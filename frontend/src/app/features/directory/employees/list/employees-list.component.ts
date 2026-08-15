@@ -11,10 +11,10 @@ import {
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
-import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
-import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
+import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
 // =============================================================================
 // EmployeesListComponent
@@ -22,9 +22,9 @@ import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-st
 // Listado paginado de empleados con filtro por tipo, busqueda client-side,
 // carga incremental y wizard de creacion en 3 pasos:
 // Persona Identidad / Persona Documento y contacto / Empleado. El modal
-// reutiliza <stl-form-dialog> + <stl-text-input> + <stl-select> +
-// <stl-date-input> + <stl-wizard-steps>; crea la persona inline junto
-// con el empleado en una sola peticion POST.
+// reutiliza <stl-wizard-form-dialog> + <stl-text-input> + <stl-select> +
+// <stl-date-input>; crea la persona inline junto con el empleado en una
+// sola peticion POST.
 // =============================================================================
 
 const EMPLOYEE_TYPES: ReadonlyArray<SelectOption> = [
@@ -66,10 +66,9 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     ReactiveFormsModule,
     RouterLink,
     DateInputComponent,
-    FormDialogComponent,
     TextInputComponent,
     SelectComponent,
-    WizardStepsComponent,
+    WizardFormDialogComponent,
   ],
   templateUrl: './employees-list.component.html',
   styleUrl: './employees-list.component.scss',
@@ -218,22 +217,22 @@ export class EmployeesListComponent {
     this.createOpen.set(false);
   }
 
-  protected nextStep(): void {
+  protected onNext(): void {
+    if (!this.validateCurrentStep()) return;
+    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
+  }
+
+  protected onPrevious(): void {
+    this.currentStep.update((n) => Math.max(n - 1, 0));
+  }
+
+  private validateCurrentStep(): boolean {
     const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
     const allValid = fields.every((name) => this.createForm.get(name)?.valid);
     if (!allValid) {
       fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
-      return;
     }
-    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
-  }
-
-  protected prevStep(): void {
-    this.currentStep.update((n) => Math.max(n - 1, 0));
-  }
-
-  protected isLastStep(): boolean {
-    return this.currentStep() === this.steps.length - 1;
+    return allValid;
   }
 
   protected submitCreate(): void {
