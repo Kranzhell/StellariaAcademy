@@ -81,6 +81,51 @@ pub async fn delete_classroom(state: &AppState, id: Uuid) -> Result<(), AppError
     Ok(())
 }
 
+pub async fn patch_classroom(
+    state: &AppState,
+    id: Uuid,
+    req: PatchClassroomRequest,
+) -> Result<ClassroomResponse, AppError> {
+    // Validación anticipada: code no vacío y ≤30 chars si llega.
+    if let Some(code) = req.code.as_deref() {
+        let trimmed = code.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::Validation("code must not be empty".into()));
+        }
+        if trimmed.chars().count() > 30 {
+            return Err(AppError::Validation(
+                "code must be at most 30 characters".into(),
+            ));
+        }
+    }
+    if let Some(Some(capacity)) = req.capacity
+        && capacity <= 0
+    {
+        return Err(AppError::Validation(
+            "capacity must be greater than 0".into(),
+        ));
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_classroom(
+        &state.db,
+        id,
+        req.code,
+        req.name,
+        req.capacity,
+        now,
+    )
+    .await
+    .map_err(translate_classroom_db_err)?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+    let classroom = repositories::find_classroom_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    Ok(to_classroom_response(&classroom))
+}
+
 // ── Classrooms helpers ──────────────────────────────────────────────────
 
 fn validate_classroom_request(req: &CreateClassroomRequest) -> Result<(), AppError> {
@@ -373,6 +418,50 @@ pub async fn delete_schedule_slot(state: &AppState, id: Uuid) -> Result<(), AppE
         return Err(AppError::NotFound);
     }
     Ok(())
+}
+
+pub async fn patch_schedule_slot(
+    state: &AppState,
+    id: Uuid,
+    req: PatchScheduleSlotRequest,
+) -> Result<ScheduleSlotResponse, AppError> {
+    // Validación anticipada: day_of_week 1..=7 si llega.
+    if let Some(d) = req.day_of_week
+        && !(1..=7).contains(&d)
+    {
+        return Err(AppError::Validation(
+            "day_of_week must be between 1 (monday) and 7 (sunday)".into(),
+        ));
+    }
+    // Validación anticipada: ends_at > starts_at si llegan ambos.
+    if let (Some(s), Some(e)) = (req.starts_at, req.ends_at)
+        && e <= s
+    {
+        return Err(AppError::Validation(
+            "ends_at must be greater than starts_at".into(),
+        ));
+    }
+
+    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
+    let updated = repositories::patch_schedule_slot(
+        &state.db,
+        id,
+        req.term_id,
+        req.classroom_id,
+        req.day_of_week,
+        req.starts_at,
+        req.ends_at,
+        now,
+    )
+    .await
+    .map_err(translate_schedule_slot_db_err)?;
+    if !updated {
+        return Err(AppError::NotFound);
+    }
+    let slot = repositories::find_schedule_slot_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    assemble_schedule_slot_response(&state.db, &slot, None, None, None, None, None).await
 }
 
 async fn assemble_schedule_slot_response(

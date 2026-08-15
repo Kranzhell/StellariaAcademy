@@ -292,6 +292,86 @@ async fn get_classroom_should_return_404_when_not_found() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
+// AC-11: PATCH capacity actualiza solo el campo.
+#[tokio::test]
+async fn patch_classroom_should_update_capacity() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/classrooms",
+        &token,
+        Some(json!({"code": short_code("P"), "capacity": 20})),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, json) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/classrooms/{id}"),
+        &token,
+        Some(json!({"capacity": 40})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["capacity"], 40);
+}
+
+// AC-12: PATCH capacity = 0 → 400 validation_error.
+#[tokio::test]
+async fn patch_classroom_should_return_400_when_capacity_zero() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+
+    let (_, created) = request_json(
+        &app,
+        Method::POST,
+        "/api/v1/classrooms",
+        &token,
+        Some(json!({"code": short_code("Z")})),
+    )
+    .await;
+    let id: Uuid = created["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/classrooms/{id}"),
+        &token,
+        Some(json!({"capacity": 0})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+// AC-13: PATCH sobre classroom inexistente → 404.
+#[tokio::test]
+async fn patch_classroom_should_return_404_when_not_found() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let token = bootstrap(&app).await;
+
+    let (status, _) = request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/classrooms/{}", Uuid::new_v4()),
+        &token,
+        Some(json!({"capacity": 30})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
 // AC-10: DELETE → 204; siguiente GET → 404; permite crear con el mismo code.
 #[tokio::test]
 async fn delete_classroom_should_return_204_and_free_code() {

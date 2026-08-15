@@ -14,7 +14,7 @@ use crate::core::scope::TeacherScope;
 use crate::core::state::AppState;
 use crate::modules::scheduling::dto::{
     ClassroomResponse, CreateClassroomRequest, CreateScheduleSlotRequest, ListClassroomsQuery,
-    ListScheduleSlotsQuery, ScheduleSlotResponse,
+    ListScheduleSlotsQuery, PatchClassroomRequest, PatchScheduleSlotRequest, ScheduleSlotResponse,
 };
 use crate::modules::scheduling::services;
 
@@ -56,6 +56,16 @@ pub async fn delete_classroom(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub async fn patch_classroom(
+    State(state): State<AppState>,
+    _: RequirePermission<ClassroomManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PatchClassroomRequest>,
+) -> Result<Json<ClassroomResponse>, AppError> {
+    let response = services::patch_classroom(&state, id, req).await?;
+    Ok(Json(response))
+}
+
 // ── Schedule slots ─────────────────────────────────────────────────────
 
 pub async fn create_schedule_slot(
@@ -94,4 +104,14 @@ pub async fn delete_schedule_slot(
 ) -> Result<StatusCode, AppError> {
     services::delete_schedule_slot(&state, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn patch_schedule_slot(
+    State(state): State<AppState>,
+    _: RequirePermission<ScheduleManage>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<PatchScheduleSlotRequest>,
+) -> Result<Json<ScheduleSlotResponse>, AppError> {
+    let response = services::patch_schedule_slot(&state, id, req).await?;
+    Ok(Json(response))
 }
