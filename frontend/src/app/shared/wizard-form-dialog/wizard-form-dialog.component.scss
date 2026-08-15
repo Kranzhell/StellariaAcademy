@@ -1,0 +1,6 @@
+/* Sin estilos adicionales: hereda el shell, el header, el body y el footer
+ * del <stl-form-dialog>. El bloque stlDialogFooter se proyecta dentro del
+ * footer del dialog padre sin requerir estilos propios. Si en el futuro
+ * se necesita ajustar padding/separación del stepper respecto al primer
+ * fieldset, hacerlo aquí como override puntual.
+ */

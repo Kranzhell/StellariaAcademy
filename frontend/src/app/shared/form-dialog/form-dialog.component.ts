@@ -2,14 +2,15 @@ import {
   Component,
   ElementRef,
   HostListener,
+  TemplateRef,
   computed,
-  contentChildren,
   effect,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
@@ -33,15 +34,15 @@ import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 // popovers CDK proyectados (p. ej. <stl-date-input>) vivan en el mismo
 // top-layer del modal y escapen al overflow del body.
 //
-// Footer slot: el consumidor puede proyectar un `<ng-container
-// stlDialogFooter>` para reemplazar el footer default (Cancel + Submit)
-// por su propio contenido (e.g. navegación de wizard). Si no proyecta
-// nada, el dialog renderiza el footer default.
+// Footer override: el consumer puede pasar `[customFooter]` como
+// TemplateRef para reemplazar el footer default (Cancelar + Submit) por
+// su propio contenido (p. ej. navegación de wizard). Si no se pasa, se
+// renderiza el footer default.
 // =============================================================================
 
 @Component({
   selector: 'stl-form-dialog',
-  imports: [],
+  imports: [NgTemplateOutlet],
   templateUrl: './form-dialog.component.html',
   styleUrl: './form-dialog.component.scss',
 })
@@ -59,8 +60,13 @@ export class FormDialogComponent {
   readonly cancel = output<void>();
 
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly projectedFooter = contentChildren<ElementRef>('[stlDialogFooter]');
-  protected readonly hasCustomFooter = computed(() => this.projectedFooter().length > 0);
+  // Footer override via TemplateRef. Se prefiere TemplateRef sobre
+  // `[stlDialogFooter]` content projection porque Angular's contentChildren
+  // no encuentra proyecciones anidadas bajo wrappers (form, ng-container)
+  // de forma fiable — patrón usado por directory y por <stl-wizard-form-dialog>.
+  // Si se proyecta, oculta el footer default (Cancelar + Submit).
+  readonly customFooter = input<TemplateRef<unknown> | null>(null);
+  protected readonly hasCustomFooter = computed(() => this.customFooter() !== null);
   private readonly overlayHost = inject(OverlayHostService);
 
   constructor() {
