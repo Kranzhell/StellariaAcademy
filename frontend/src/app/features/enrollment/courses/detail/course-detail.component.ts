@@ -1,5 +1,5 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -20,11 +20,14 @@ import {
   SubjectResponse,
   TeacherAssignmentRole,
   TeacherAssignmentStatus,
+  UpdateCourseInput,
+  UpdateCourseSubjectInput,
 } from '@features/enrollment/enrollment.types';
 import { formatDateTime } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 
 const GRADING_SCALE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'quantitative_1_20', label: 'Cuantitativa 1–20' },
@@ -46,6 +49,7 @@ const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
 
 interface CourseSubjectSummary {
   id: string;
+  subject_id: string;
   name: string | null;
   code: string | null;
   weekly_hours: number;
@@ -59,6 +63,7 @@ interface CourseSubjectSummary {
     TextInputComponent,
     SelectComponent,
     FormDialogComponent,
+    ConfirmDialogComponent,
   ],
   templateUrl: './course-detail.component.html',
   styleUrl: './course-detail.component.scss',
@@ -68,6 +73,7 @@ export class CourseDetailComponent {
 
   private readonly enrollment = inject(EnrollmentService);
   private readonly directory = inject(DirectoryService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly course = signal<CourseResponse | null>(null);
@@ -111,6 +117,44 @@ export class CourseDetailComponent {
     workload_percentage: new FormControl(100, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
   });
 
+  // ── Estado del modal editar curso ─────────────────────────
+
+  protected readonly editOpen = signal(false);
+  protected readonly editSubmitting = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editFormId = 'edit-course-form';
+  protected readonly teacherOptionsForEdit = signal<SelectOption[]>([]);
+
+  protected readonly editForm = new FormGroup({
+    section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
+    max_capacity: new FormControl(30, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    homeroom_teacher_id: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Estado del modal editar course_subject ─────────────────
+
+  protected readonly editSubjectOpen = signal(false);
+  protected readonly editSubjectSubmitting = signal(false);
+  protected readonly editSubjectError = signal<string | null>(null);
+  protected readonly editSubjectFormId = 'edit-course-subject-form';
+  protected readonly editingCourseSubject = signal<CourseSubjectSummary | null>(null);
+
+  protected readonly editSubjectForm = new FormGroup({
+    grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
+    weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
+  });
+
+  // ── Estado del confirm delete ────────────────────────────
+
+  protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+
+  protected readonly removeSubjectOpen = signal(false);
+  protected readonly removeSubjectSubmitting = signal(false);
+  protected readonly removeSubjectError = signal<string | null>(null);
+  protected readonly removingCourseSubject = signal<CourseSubjectSummary | null>(null);
+
   constructor() {
     effect(() => {
       const id = this.id();
@@ -138,6 +182,184 @@ export class CourseDetailComponent {
       value: cs.id,
       label: `${cs.name ?? '—'}${cs.code ? ` (${cs.code})` : ''}`,
     }));
+  }
+
+  // ── Editar curso ──────────────────────────────────────
+
+  protected openEditCourseDialog(): void {
+    const c = this.course();
+    if (!c) return;
+    this.editError.set(null);
+    this.editForm.reset({
+      section: c.section,
+      max_capacity: c.max_capacity,
+      homeroom_teacher_id: c.homeroom_teacher_id ?? '',
+    });
+    this.loadTeacherOptionsForEdit();
+    this.editOpen.set(true);
+  }
+
+  protected closeEditCourseDialog(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEditCourse(): void {
+    const c = this.course();
+    if (!c || this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    this.editSubmitting.set(true);
+    this.editError.set(null);
+    const raw = this.editForm.getRawValue();
+    const input: UpdateCourseInput = {
+      section: raw.section.trim(),
+      max_capacity: raw.max_capacity,
+      homeroom_teacher_id: raw.homeroom_teacher_id || null,
+    };
+    this.enrollment
+      .updateCourse(c.id, input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.course.set(updated);
+          this.editSubmitting.set(false);
+          this.editOpen.set(false);
+        },
+        error: () => {
+          this.editSubmitting.set(false);
+          this.editError.set('No se pudo actualizar el curso.');
+        },
+      });
+  }
+
+  // ── Editar course_subject ───────────────────────────────
+
+  protected openEditCourseSubjectDialog(cs: CourseSubjectSummary): void {
+    this.editSubjectError.set(null);
+    this.editingCourseSubject.set(cs);
+    this.editSubjectForm.reset({
+      grading_scale: 'quantitative_1_20',
+      weekly_hours: cs.weekly_hours,
+    });
+    this.editSubjectOpen.set(true);
+  }
+
+  protected closeEditCourseSubjectDialog(): void {
+    this.editSubjectOpen.set(false);
+  }
+
+  protected submitEditCourseSubject(): void {
+    const course = this.course();
+    const cs = this.editingCourseSubject();
+    if (!course || !cs || this.editSubjectForm.invalid) {
+      this.editSubjectForm.markAllAsTouched();
+      return;
+    }
+    this.editSubjectSubmitting.set(true);
+    this.editSubjectError.set(null);
+    const raw = this.editSubjectForm.getRawValue();
+    const input: UpdateCourseSubjectInput = {
+      grading_scale: raw.grading_scale,
+      weekly_hours: raw.weekly_hours,
+    };
+    this.enrollment
+      .updateCourseSubject(course.id, cs.subject_id, input)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.editSubjectSubmitting.set(false);
+          this.editSubjectOpen.set(false);
+          this.loadCourseSubjects(course.id);
+        },
+        error: () => {
+          this.editSubjectSubmitting.set(false);
+          this.editSubjectError.set('No se pudo actualizar la materia del curso.');
+        },
+      });
+  }
+
+  // ── Eliminar curso ──────────────────────────────────────
+
+  protected openDeleteCourseDialog(): void {
+    this.deleteError.set(null);
+    this.deleteOpen.set(true);
+  }
+
+  protected closeDeleteCourseDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDeleteCourse(): void {
+    const c = this.course();
+    if (!c) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
+    this.enrollment
+      .deleteCourse(c.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteOpen.set(false);
+          this.router.navigate(['/enrollment/courses']);
+        },
+        error: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteError.set('No se pudo eliminar el curso.');
+        },
+      });
+  }
+
+  // ── Eliminar course_subject ────────────────────────────
+
+  protected openRemoveCourseSubjectDialog(cs: CourseSubjectSummary): void {
+    this.removeSubjectError.set(null);
+    this.removingCourseSubject.set(cs);
+    this.removeSubjectOpen.set(true);
+  }
+
+  protected closeRemoveCourseSubjectDialog(): void {
+    this.removeSubjectOpen.set(false);
+  }
+
+  protected confirmRemoveCourseSubject(): void {
+    const course = this.course();
+    const cs = this.removingCourseSubject();
+    if (!course || !cs) return;
+    this.removeSubjectSubmitting.set(true);
+    this.removeSubjectError.set(null);
+    this.enrollment
+      .deleteCourseSubject(course.id, cs.subject_id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.removeSubjectSubmitting.set(false);
+          this.removeSubjectOpen.set(false);
+          this.loadCourseSubjects(course.id);
+        },
+        error: () => {
+          this.removeSubjectSubmitting.set(false);
+          this.removeSubjectError.set('No se pudo eliminar la materia del curso.');
+        },
+      });
+  }
+
+  private loadTeacherOptionsForEdit(): void {
+    this.directory
+      .listEmployees({ employee_type: 'teacher', limit: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<EmployeeResponse>) => {
+          this.teacherOptionsForEdit.set([
+            { value: '', label: 'Sin asignar' },
+            ...page.items.map((e) => ({
+              value: e.id,
+              label: `${e.person.first_names} ${e.person.last_names}${e.employee_code ? ` (${e.employee_code})` : ''}`,
+            })),
+          ]);
+        },
+      });
   }
 
   private load(id: string): void {
@@ -169,12 +391,14 @@ export class CourseDetailComponent {
       .subscribe({
         next: (page: Page<{
           id: string;
+          subject_id: string;
           weekly_hours: number;
           subject: { id: string; code: string | null; name: string } | null;
         }>) => {
           this.courseSubjects.set(
             page.items.map((cs) => ({
               id: cs.id,
+              subject_id: cs.subject_id,
               name: cs.subject?.name ?? null,
               code: cs.subject?.code ?? null,
               weekly_hours: cs.weekly_hours,
