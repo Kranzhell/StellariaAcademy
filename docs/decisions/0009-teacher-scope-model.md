@@ -13,6 +13,14 @@
 > `student_evaluation_grades` y `term_subject_results` para los
 > estudiantes del curso homeroom del guía. Las demás decisiones de
 > este ADR (D1, D2, D4, D6, D7) sobreviven intactas.
+>
+> **Extendido por [ADR-0011](./0011-teacher-can-write-grades.md)
+> (2026-08-23):** el rol `Teacher` recibe `EvaluationManage` y
+> `GradeManage` para sus `course_subjects`, sujeto a las restricciones
+> de `TeacherScope.base_course_subject_ids` y de
+> `evaluation.status = 'published'`. La regla del alcance de lectura
+> (D5 + D5-bis) no se modifica; ADR-0011 sólo añade la superficie de
+> escritura y la validación de `scale_mismatch`.
 
 ## Contexto
 

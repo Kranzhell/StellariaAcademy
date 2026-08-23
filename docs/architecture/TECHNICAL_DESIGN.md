@@ -249,6 +249,20 @@ homeroom-view se hace en backend con `compute_via_homeroom_view(scope, cs_id)`:
 `homeroom_only_course_subject_ids`. Para superusuarios y administrativos
 siempre es `false`.
 
+**Iteración 22** extiende la superficie del docente: el rol `Teacher`
+recibe `EvaluationManage` y `GradeManage` para sus
+`course_subjects`, sujeto a `TeacherScope.base_course_subject_ids` y
+a `evaluation.status = 'published'`. Esta pieza la cierra
+[ADR-0011](../decisions/0011-teacher-can-write-grades.md)
+(Accepted, 2026-08-23) sin introducir un nuevo `PermissionMarker`
+(la matriz RBAC sigue en 30 marcadores; sólo se reasignan dos
+celdas rol→permiso). El backend además valida que el contenido de la
+nota coincida con `course_subjects.grading_scale` y rechaza con
+`400 scale_mismatch` los envíos inconsistentes. El homeroom-view
+sigue siendo estrictamente read-only: un docente que ve una materia
+sólo por guía pero no la imparte recibe `403 forbidden_homeroom_only`
+si intenta escribir.
+
 No debe inferirse autorización únicamente desde un texto enviado por el
 cliente. El módulo `directory` implementa permisos separados para
 personas, empleados, estudiantes y representantes (`PersonManage`,

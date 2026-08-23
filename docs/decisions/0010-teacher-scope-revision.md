@@ -5,6 +5,7 @@
 - Decisor: Producto + dirección técnica
 - Contexto: Supersede parcial de [ADR-0009](./0009-teacher-scope-model.md) (D3 se sustituye, D5 se extiende).
 - Relación: corrige y amplía ADR-0009; no invalida sus demás decisiones (D1, D2, D4, D6, D7).
+- **Extendido por [ADR-0011](./0011-teacher-can-write-grades.md) (2026-08-23):** la regla del homeroom-view (D5-bis.1) se mantiene estrictamente read-only; ADR-0011 D2 lo explicita como `forbidden_homeroom_only`. La matriz RBAC sigue en 30 `PermissionMarker`; la fila del rol `Teacher` en `Role::has_permission` gana `EvaluationManage` + `GradeManage` en `authz.rs`.
 
 ## Contexto
 

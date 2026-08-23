@@ -153,7 +153,7 @@ La declaración central está en
 | `directory` | Implementado | Personas, empleados, estudiantes y representantes. |
 | `enrollments` | Implementado | Subjects, courses, course_subjects, teacher_assignments y enrollments. |
 | `scheduling` | Implementado | Classrooms y schedule_slots. |
-| `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. Los read endpoints (`list_evaluations`, `get_evaluation`, `list_grades`, `get_grade`, `list_term_results`, `get_term_result`) extraen `TeacherScope` y aplican el filtro D4 + D5 + D5-bis cerrado en Iteración 10 (`base_course_subject_ids` para evaluations; `base ∪ homeroom_view` con check de enrollment-status para grades y term-results). Las respuestas exponen `via_homeroom_view: bool` (Iteración 11) para que el frontend pueda etiquetar explícitamente las notas/resultados visibles solo por homeroom-view. |
+| `grading` | Implementado | Evaluations, student_evaluation_grades y term_subject_results. Los read endpoints (`list_evaluations`, `get_evaluation`, `list_grades`, `get_grade`, `list_term_results`, `get_term_result`) extraen `TeacherScope` y aplican el filtro D4 + D5 + D5-bis cerrado en Iteración 10 (`base_course_subject_ids` para evaluations; `base ∪ homeroom_view` con check de enrollment-status para grades y term-results). Las respuestas exponen `via_homeroom_view: bool` (Iteración 11) para que el frontend pueda etiquetar explícitamente las notas/resultados visibles solo por homeroom-view. Iteración 22 extiende la superficie de escritura del docente (ADR-0011): `create_grade`, `supersede_grade`, `create_term_result` validan que el contenido de la nota coincida con `course_subjects.grading_scale` (`400 scale_mismatch`) y que `evaluation.status = 'published'` para docentes (`403 evaluation_not_published`; `403 forbidden_homeroom_only` si la materia sólo entra por homeroom-view). Nuevo endpoint `GET /gradebook?course_subject_id&term_id` devuelve `{ course_subject, term, evaluations, enrollments, grades, term_result }` en una sola carga. |
 
 Los módulos implementados exponen `pub fn router() -> Router<AppState>` desde su
 `mod.rs`. No queda ningún módulo como stub; la fase 3 cerró `grading` y los
@@ -1132,33 +1132,43 @@ Contrato alineado con el sistema educativo venezolano — ver
 | `academic-levels/list/academic-levels-list.component.{ts,html,scss}` | `AcademicLevelsListComponent` (`stl-academic-levels-list`). Listado paginado con cursor agrupado por etapa (Preescolar → Primaria → Bachillerato) en orden pedagógico. Muestra la etiqueta humana de la escala de calificación (no el enum crudo). Sin form de creación: los niveles son seed canónico. |
 | `academic-levels/detail/academic-level-detail.component.{ts,html,scss}` | `AcademicLevelDetailComponent` (`stl-academic-detail`). Detalle del nivel con `stageLabel[stage]` y `gradingScaleLabel[scale]`. |
 
-#### `features/grading/` — implementada (write MVP, Iteración 17)
+#### `features/grading/` — implementada (write MVP, Iteración 17) + gradebook (Iteración 22)
 
 Feature cerrada en Iter 17 sobre la base scope-aware del backend (Iter 11
 con `via_homeroom_view` per ADR-0010 §D5-bis.3). Backend ya tenía full
 CRUD (12 endpoints en `grading` controllers); frontend añade los 3 modales
 de creación (evaluations 3-step, grades 3-step, term-results 2-step)
 reusando `<stl-wizard-form-dialog>` y la cascada lazy de dependencias
-vía `valueChanges`. Los `*Manage` siguen siendo de superusuarios y
-administrativos; las acciones de escritura se ocultan en la UI cuando
-el rol no tiene el `Permission` correspondiente. Específico de grading:
-validación al-menos-uno entre `quantitative_grade` (0–20) y
-`qualitative_grade` (A–E) en grades y term-results, para preservar el
-contrato del backend que admite cualquier combinación excepto ninguna.
+vía `valueChanges`. Iteración 22 (ADR-0011) extiende la superficie del
+docente: `create_grade`, `supersede_grade` y `create_term_result` validan
+`course_subjects.grading_scale` (rechazan `400 scale_mismatch` ante
+inconsistencias) y restringen la escritura a `evaluation.status =
+'published'` (devuelven `403 evaluation_not_published` a un docente que
+intenta cargar contra una evaluación en `draft`/`closed`/`cancelled`).
+Se añade además el endpoint `GET /api/v1/grading/gradebook` que devuelve
+la matriz `{ course_subject, term, evaluations, enrollments, grades,
+term_result }` en una sola carga. El home del feature se vuelve
+stage-aware (banner contextual según la(s) etapa(s) del alcance del
+docente) y añade un CTA primario "Abrir libro de calificaciones" que
+abre un picker de `course_subject + term` y navega a la ruta
+`gradebook`. Iteración 23 reemplaza el placeholder de `gradebook/` por
+el componente compartido `<stl-gradebook>` con matriz editable y
+retira las 6 components de listas/details.
 
 | Archivo / carpeta | Responsabilidad |
 |---|---|
-| `grading.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz y 7 rutas hijas: `''` (home), `evaluations` + `evaluations/:id`, `grades` + `grades/:id`, `term-results` + `term-results/:id`. |
-| `grading.types.ts` | DTOs espejo de `backend/src/modules/grading/dto.rs` con el campo `via_homeroom_view: bool` en `GradeResponse` y `TermResultResponse`. Tipos union `EvaluationStatus` (`draft`/`published`/`closed`/`cancelled`) y `QualitativeGrade` (`E`/`B`/`R`/`A`/`C`/`D`). |
-| `grading.service.ts` | `GradingService` (`@Service()`) con 12 endpoints HTTP: 3 listas (evaluations, grades, term-results), 3 gets, 3 creates, 1 PATCH supersede, 1 DELETE void, 1 DELETE evaluation. Helper `buildParams` que omite `null`/`undefined`/`''`. |
-| `utils/grading-presentation.ts` | Helpers de display compartidos por listas y details: `evaluationStatusLabel/Tone`, `qualitativeGradeLabel/Tone`, `quantitativeGradeTone` (rango VE 0–20: rojo < 10, ámbar 10–14, verde ≥ 15), `formatGrade` compuesto (`15.50 (B)` cuando hay ambas), `formatDate` es-VE, `formatDateTime` es-VE. |
-| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-grading-home`). Landing con sub-nav estilo directorio (3 chips: Evaluaciones / Notas / Resultados por lapso) y banner contextual para `Role::Teacher` con `data-testid="scope-banner"` que explica el alcance restringido. Tres target cards con icono Material Symbols. |
-| `evaluations/list/evaluations-list.component.{ts,html,scss,spec.ts}` | `EvaluationsListComponent` (`stl-evaluations-list`). Listado paginado con cursor, búsqueda client-side sobre título, load-more, empty / no-matches diferenciado. Cada card muestra título, badge de status con tone, `#evaluation_number` y `due_on` (si existe). |
-| `evaluations/detail/evaluation-detail.component.{ts,html,scss,spec.ts}` | `EvaluationDetailComponent` (`stl-evaluation-detail`). Detalle con `dl` (lapso, materia, peso, fechas, descripción). Botón "Eliminar" (solo `EvaluationManage`) con `stl-confirm-dialog` y banner `role="alert"` para errores. Sin badge homeroom-view (per ADR-0010: evaluations son base-only). |
-| `grades/list/grades-list.component.{ts,html,scss,spec.ts}` | `GradesListComponent` (`stl-grades-list`). Listado paginado con cursor, búsqueda client-side sobre título + observación, load-more, empty / no-matches. Cada card muestra la nota en `size-12` con tone cuantitativo o cualitativo, título de evaluación, `graded_at`, observación en cursiva, y badge `data-testid="homeroom-badge"` cuando `grade.via_homeroom_view` es true. |
-| `grades/detail/grade-detail.component.{ts,html,scss,spec.ts}` | `GradeDetailComponent` (`stl-grade-detail`). Detalle con la nota en `size-14`, evaluación, registrada, badge homeroom-view. Acciones (solo `GradeManage` y `!voided_at`): "Corregir" abre `stl-form-dialog` con toggle cuantitativa/cualitativa + observación + motivo required; "Anular" abre `stl-form-dialog` con footer custom danger. Muestra panel `--color-danger-soft` con `void_reason` cuando `voided_at != null`. |
-| `term-results/list/term-results-list.component.{ts,html,scss,spec.ts}` | `TermResultsListComponent` (`stl-term-results-list`). Listado paginado con cursor, búsqueda client-side sobre número/nombre del lapso, load-more, empty / no-matches. Card con la nota, `termLabel` (`Lapso N · name`), `calculated_at` y badge homeroom-view. |
-| `term-results/detail/term-result-detail.component.{ts,html,scss,spec.ts}` | `TermResultDetailComponent` (`stl-term-result-detail`). Detalle con la nota, `termLabel`, badge homeroom-view. Muestra panel "Cerrado" con `closed_by_employee_id` y `closed_at` cuando corresponde. Sin acciones de escritura (la creación se cubre en una iteración futura). |
+| `grading.routes.ts` | `default export` de `Routes` con `canActivate: [authGuard]` en la raíz. Iter 22: rutas `''` (home) y `'gradebook'`. Iter 23 retiene las dos anteriores y retira `evaluations`/`evaluations/:id`, `grades`/`grades/:id`, `term-results`/`term-results/:id`. |
+| `grading.types.ts` | DTOs espejo de `backend/src/modules/grading/dto.rs` con el campo `via_homeroom_view: bool` en `GradeResponse` y `TermResultResponse`, y los nuevos tipos `Stage` + `GradingScale` propagados desde `enrollment.types.ts`. Tipos union `EvaluationStatus` (`draft`/`published`/`closed`/`cancelled`) y `QualitativeGrade` (`E`/`B`/`R`/`A`/`C`/`D`). |
+| `grading.service.ts` | `GradingService` (`@Service()`) con 13 endpoints HTTP (Iter 22 añade `getGradebook`). Helper `buildParams` que omite `null`/`undefined`/`''`. |
+| `utils/grading-presentation.ts` | Helpers de display compartidos por listas y details: `evaluationStatusLabel/Tone`, `qualitativeGradeLabel/Tone`, `quantitativeGradeTone` (rango VE 0–20: rojo < 10, ámbar 10–14, verde ≥ 15), `formatGrade` compuesto (`15.50 (B)` cuando hay ambas), `formatDate` es-VE, `formatDateTime` es-VE. Iter 22 añade `STAGE_LABEL_VE` y `STAGE_TONE` que también viven en `academic-calendar.types.ts`. |
+| `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-grading-home`). Landing con banner contextual stage-aware (`data-testid="scope-banner"` + `data-testid="stage-banner"`) y CTA primario "Abrir libro de calificaciones" que abre un picker inline (selects de `course_subject` + `term`) y navega a `/grading/gradebook`. Sub-nav estilo directorio (3 chips: Evaluaciones / Notas / Resultados por lapso) con `data-testid` para los specs. Tres target cards con icono Material Symbols. |
+| `gradebook/gradebook.component.{ts,html,scss,spec.ts}` | `GradebookComponent` (`stl-gradebook`). Iter 22: placeholder que carga `grading.getGradebook(...)` y renderiza un `<pre>` JSON con el payload para validar el contrato backend. Iter 23: matriz editable con sticky header (estudiantes), sticky left column (evaluaciones + "Resultado del lapso"), celdas según `course_subject.grading_scale` (`<input type="number">` para `quantitative_1_20`, `<stl-select>` para `qualitative_*`), autosave por celda en `(blur)` o `(keydown.enter)`, `Esc` revierte, estados `idle/dirty/saving/saved/error` vía `data-state`. ARIA grid pattern (`role="grid"`/`row`/`gridcell`); sin `<table>`. |
+| `evaluations/list/evaluations-list.component.{ts,html,scss,spec.ts}` | `EvaluationsListComponent` (`stl-evaluations-list`). Listado paginado con cursor, búsqueda client-side sobre título, load-more, empty / no-matches diferenciado. Cada card muestra título, badge de status con tone, `#evaluation_number` y `due_on` (si existe). **Iter 23 retira este archivo.** |
+| `evaluations/detail/evaluation-detail.component.{ts,html,scss,spec.ts}` | `EvaluationDetailComponent` (`stl-evaluation-detail`). Detalle con `dl` (lapso, materia, peso, fechas, descripción). Botón "Eliminar" (solo `EvaluationManage`) con `stl-confirm-dialog` y banner `role="alert"` para errores. Sin badge homeroom-view (per ADR-0010: evaluations son base-only). **Iter 23 retira este archivo.** |
+| `grades/list/grades-list.component.{ts,html,scss,spec.ts}` | `GradesListComponent` (`stl-grades-list`). Listado paginado con cursor, búsqueda client-side sobre título + observación, load-more, empty / no-matches. Cada card muestra la nota en `size-12` con tone cuantitativo o cualitativo, título de evaluación, `graded_at`, observación en cursiva, y badge `data-testid="homeroom-badge"` cuando `grade.via_homeroom_view` es true. **Iter 23 retira este archivo.** |
+| `grades/detail/grade-detail.component.{ts,html,scss,spec.ts}` | `GradeDetailComponent` (`stl-grade-detail`). Detalle con la nota en `size-14`, evaluación, registrada, badge homeroom-view. Acciones (solo `GradeManage` y `!voided_at`): "Corregir" abre `stl-form-dialog` con toggle cuantitativa/cualitativa + observación + motivo required; "Anular" abre `stl-form-dialog` con footer custom danger. Muestra panel `--color-danger-soft` con `void_reason` cuando `voided_at != null`. **Iter 23 retira este archivo.** |
+| `term-results/list/term-results-list.component.{ts,html,scss,spec.ts}` | `TermResultsListComponent` (`stl-term-results-list`). Listado paginado con cursor, búsqueda client-side sobre número/nombre del lapso, load-more, empty / no-matches. Card con la nota, `termLabel` (`Lapso N · name`), `calculated_at` y badge homeroom-view. **Iter 23 retira este archivo.** |
+| `term-results/detail/term-result-detail.component.{ts,html,scss,spec.ts}` | `TermResultDetailComponent` (`stl-term-result-detail`). Detalle con la nota, `termLabel`, badge homeroom-view. Muestra panel "Cerrado" con `closed_by_employee_id` y `closed_at` cuando corresponde. Sin acciones de escritura (la creación se cubre en una iteración futura). **Iter 23 retira este archivo.** |
 
 ### Environments
 
