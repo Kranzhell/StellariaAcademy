@@ -59,8 +59,19 @@ abiertas. Complementa la política pública
   efectiva del filtro (D4 + D5 + D5-bis) se cerró en Iteración 10
   (agosto 2026) con 27 specs de integración verdes; el extractor
   `TeacherScope` (`core/scope.rs`) aplica el filtro sobre los
-  endpoints de `grading` y `schedule_slots`. Vínculo de cuentas de
-  estudiantes y representantes sigue cerrado por ADR-0008.
+  endpoints de `grading` y `schedule_slots`.
+- Escritura de docente: ADR-0011 (Accepted, 2026-08-23) concede
+  `EvaluationManage` y `GradeManage` al rol `Teacher` para sus
+  `course_subjects`, acotado por `TeacherScope.base_course_subject_ids`
+  y por `evaluation.status = 'published'`. La matriz RBAC se mantiene
+  en 30 marcadores (sólo se reasignan dos celdas). El backend además
+  valida que el contenido de la nota coincida con
+  `course_subjects.grading_scale` y rechaza con `400 scale_mismatch`
+  los envíos inconsistentes. Iteración 22 implementa el contrato;
+  el homeroom-view sigue siendo read-only (`403 forbidden_homeroom_only`
+  si un docente intenta escribir sobre una materia que sólo entra por
+  homeroom-view). Vínculo de cuentas de estudiantes y representantes
+  sigue cerrado por ADR-0008.
 - Etiqueta homeroom-view en el frontend: ADR-0010 §D5-bis.3 exige que
   las notas / resultados visibles solo por homeroom-view se marquen
   explícitamente en la UI. Iteración 11 cerró el contrato añadiendo
@@ -241,7 +252,7 @@ revelar detalles internos. El objetivo es:
 
 | Riesgo | Severidad | Estado | Componente | Tratamiento |
 |---|---|---|---|---|
-| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC parcial sobre `Grade*` + `schedule_slots` decidido por ADR-0009 e implementado en Iteración 10 (filtro D4 + D5 + D5-bis con 27 specs de integración). Frontend `grading` consume el filtro y etiqueta explícitamente las filas visibles solo por homeroom-view (Iteración 11, ADR-0010 §D5-bis.3). |
+| Ausencia de autorización | Crítica | Mitigado | Backend | RBAC mínimo implementado (ADR-0003); ABAC parcial sobre `Grade*` + `schedule_slots` decidido por ADR-0009 e implementado en Iteración 10 (filtro D4 + D5 + D5-bis con 27 specs de integración). Frontend `grading` consume el filtro y etiqueta explícitamente las filas visibles solo por homeroom-view (Iteración 11, ADR-0010 §D5-bis.3). El docente con `Role::Teacher` puede escribir evaluaciones y notas en sus `course_subjects` desde Iteración 22 (ADR-0011), acotado por `TeacherScope.base_course_subject_ids` y por `evaluation.status = 'published'`; las solicitudes inconsistentes con `course_subjects.grading_scale` reciben `400 scale_mismatch` y las que entran sólo por homeroom-view reciben `403 forbidden_homeroom_only`. La matriz RBAC sigue en 30 marcadores. |
 | Bootstrap público sin secreto | Alta | Mitigado | Identidad | `BOOTSTRAP_TOKEN` opcional, 404 uniforme y comparación constant-time. |
 | Detalles internos en respuestas | Alta | Mitigado | Errores | `AppError` separa mensaje público de causa interna en logs. |
 | JWT hasta 720 h sin revocación | Alta | Mitigado | JWT | Máximo 24 h, claims `iss/aud/nbf/jti` implementados. |

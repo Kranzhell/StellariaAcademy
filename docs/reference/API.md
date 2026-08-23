@@ -1159,6 +1159,14 @@ Crea una nota activa. Requiere `GradeManage`.
 
 **Respuestas:** `201 Created` con `GradeResponse`. `409 grade_already_exists`
 si ya hay nota activa para la misma pareja (usar PATCH para supersede).
+`400 scale_mismatch` si `course_subjects.grading_scale` no coincide
+con el contenido enviado (`quantitative_grade` para una escala
+cualitativa, o viceversa). `403 evaluation_not_published` si la
+evaluación está en `draft`, `closed` o `cancelled` y el solicitante
+es un docente que sólo puede escribir sobre evaluaciones `published`.
+`403 forbidden_homeroom_only` si el solicitante es un docente y la
+materia sólo entra en su alcance por homeroom-view (no por
+asignación directa).
 
 ### `GET /api/v1/grades`
 
@@ -1187,9 +1195,12 @@ auditoría `action = "supersede"`. Requiere `GradeManage`.
 | `reason` | string | Sí | Motivo no vacío. Se registra en `void_reason` y en `academic_audit_logs.reason`. |
 
 **Errores:** `400 validation_error` si falta `reason` o si el payload no
-incluye un valor cuantitativo o cualitativo. `409 grade_already_voided`
+incluye un valor cuantitativo o cualitativo. `400 scale_mismatch` si
+el contenido de la corrección no coincide con
+`course_subjects.grading_scale`. `409 grade_already_voided`
 si la nota ya está anulada. `409 grade_concurrent_modification` si otra
-operación la modificó.
+operación la modificó. `403 evaluation_not_published` /
+`403 forbidden_homeroom_only` análogos al `POST /grades`.
 
 ### `DELETE /api/v1/grades/{id}`
 
@@ -1236,7 +1247,12 @@ Crea un resultado de materia por lapso. Requiere `GradeManage`.
 
 **Respuestas:** `201 Created` con `TermResultResponse`. `409
 term_result_already_exists` si ya existe un resultado para la misma
-triple `(enrollment_id, course_subject_id, term_id)`.
+triple `(enrollment_id, course_subject_id, term_id)`. `400
+scale_mismatch` si el contenido enviado no coincide con
+`course_subjects.grading_scale`. **Nota de RBAC**: el rol `Teacher`
+no recibe `GradeManage` sobre `term_subject_results`; sólo
+`Director`/`Coordinator` (que ya lo poseían) pueden crear este
+recurso.
 
 ### `GET /api/v1/term-results`
 
@@ -1261,6 +1277,116 @@ en `academic_audit_logs` con `entity_table = "term_subject_result"` y
 `action = "create"`. La decisión de extender `academic_audit_logs` (vs.
 una tabla nueva) está justificada en
 [`docs/proposals/0002-grading-pre-work.md`](../proposals/0002-grading-pre-work.md).
+
+## Grading — Gradebook (matriz para carga de notas)
+
+Endpoint agregado en Iteración 22 que devuelve en una sola carga
+toda la información necesaria para renderizar la matriz del
+[`<stl-gradebook>`](../architecture/MAP.md#featuresgrading--implementada-write-mvp-iteración-17--gradebook-iteración-22)
+del frontend (estudiantes × evaluaciones × notas + el resultado del
+lapso si existe). Cierra el N+1 que el cliente tendría si
+compusiera la matriz con tres llamadas separadas.
+
+### `GET /api/v1/grading/gradebook`
+
+Devuelve la vista agregada del `course_subject` en el `term`
+indicado. Requiere `GradeRead`. El docente sólo ve datos cuyo
+`course_subject_id` esté en su `TeacherScope.base_course_subject_ids`;
+si el `course_subject_id` solicitado no está en su alcance, devuelve
+`404 not_found` (mismo patrón que `GET /evaluations/{id}`).
+
+**Query params:**
+
+| Param | Tipo | Requerido | Validaciones |
+|---|---|---|---|
+| `course_subject_id` | uuid | Sí | `course_subject` activo. |
+| `term_id` | uuid | Sí | Lapso existente. |
+
+**Respuestas:** `200 OK` con `GradebookResponse` (ver forma abajo).
+`404 not_found` si el `course_subject_id` no está en el alcance del
+solicitante (en el caso de `Teacher`) o no existe.
+
+**Forma de `GradebookResponse`:**
+
+```json
+{
+  "course_subject": {
+    "id": "…",
+    "course_id": "…",
+    "subject_id": "…",
+    "course_section": "A",
+    "subject_name": "Matemática",
+    "grading_scale": "quantitative_1_20",
+    "course_stage": "primary"
+  },
+  "term": { "id": "…", "term_number": 1, "name": "Primer lapso" },
+  "evaluations": [
+    {
+      "id": "…",
+      "course_subject_id": "…",
+      "term_id": "…",
+      "evaluation_number": 1,
+      "title": "Examen 1",
+      "status": "published",
+      "weight_percentage": "20.00",
+      "due_on": "2026-09-15",
+      "created_at": "…",
+      "updated_at": "…"
+    }
+  ],
+  "enrollments": [
+    {
+      "id": "…",
+      "student_id": "…",
+      "student_code": "EST-001",
+      "status": "active"
+    }
+  ],
+  "grades": [
+    {
+      "id": "…",
+      "enrollment_id": "…",
+      "course_subject_id": "…",
+      "evaluation_id": "…",
+      "quantitative_grade": "15.50",
+      "qualitative_grade": null,
+      "observation": null,
+      "graded_at": "…",
+      "voided_at": null,
+      "voided_by_employee_id": null,
+      "void_reason": null,
+      "supersedes_grade_id": null,
+      "evaluation": { "id": "…", "title": "Examen 1", "evaluation_number": 1 },
+      "via_homeroom_view": false
+    }
+  ],
+  "term_result": null
+}
+```
+
+**Filtros aplicados:**
+
+- `evaluations`: filtra `deleted_at IS NULL` y los status
+  `cancelled` se excluyen; `draft` sólo se incluyen si
+  `created_by_employee_id = me` y el solicitante es `Teacher` (los
+  drafts propios del docente; los drafts ajenos quedan ocultos).
+- `enrollments`: filtra `status IN ('active', 'promoted')` y
+  `deleted_at IS NULL`. El docente que ve la materia sólo por
+  homeroom-view ve el mismo conjunto (el filtrado por
+  `homeroom_only_course_subject_ids` ya ocurrió antes — si no entra
+  en el alcance, el endpoint devuelve 404).
+- `grades`: una sola query batch que devuelve todas las notas
+  activas para `(course_subject_id, term_id, enrollment_id IN
+  enrollments)`. Las notas se exponen con `via_homeroom_view`
+  calculado por el helper existente `compute_via_homeroom_view`.
+- `term_result`: opcional; presente sólo si existe fila en
+  `term_subject_results` para `(course_subject_id, term_id)`. Para
+  docente es read-only.
+
+**Auditoría:** el endpoint es de lectura; no genera entradas en
+`academic_audit_logs`. La auditoría sigue aplicándose a las
+operaciones de escritura (`POST /grades`, `PATCH /grades`,
+`DELETE /grades`, `POST /evaluations`).
 
 ## Identity — Users (gestión administrativa)
 
