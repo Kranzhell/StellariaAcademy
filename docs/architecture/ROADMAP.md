@@ -1664,3 +1664,125 @@ Cero código.
   cierre de cada iteración que tocó backend).
 - 70+ commits atómicos con prefijos `feat:`, `fix:`, `refactor:`,
   `test:`, `docs:`, `chore:` siguiendo `atomic-commits` skill.
+
+### Iteración 20 (2026-08-15) — Rediseño Split Panel del login + setup (cerrada ✅ · 3 commits)
+
+Cierra la queja de que el login ocupaba demasiado espacio vertical a
+1366×768. Rota macroestructura por primera vez desde Iter 5 después de
+5 entradas consecutivas en "Field Sheet" (lo que el `.hallmark/log.json`
+ya estaba pidiendo). Un solo commit temático sobre `features/identity/`:
+
+- `feat(identity): rediseño Split Panel del login`: `login.component.html`
+  reescrito como grid 2 columnas (`lg:grid-cols-2`). `.login__brand` (50%)
+  lleva `<stl-wordmark size="lg">` + headline `font-display` "Gestión escolar
+  sin fricción." + frase de atmósfera "Pensado para escuelas venezolanas:
+  lapsos oficiales, documentos en cédula/escolar, y un modelo de alcance por
+  docente" + `<stl-constellation-backdrop variant="login" [opacity]="0.10">`
+  + marker tracked uppercase warm-amber "Stellaria Academy". `.login__form`
+  (50%) lleva el card compacto (max-w-sm) con el form intacto (email,
+  password, submit con spinner, links de "olvidé" disabled y "configurar
+  por primera vez"). En < lg colapsa a columna única con brand panel arriba.
+- `feat(identity): rediseño Split Panel del setup` (mismo patrón): el
+  wizard de 3 pasos (Identidad / Contacto / Cuenta) se mantiene
+  semánticamente intacto, solo se mueve del wrapper `max-w-2xl` al form
+  panel derecho del split grid (max-w-md); el wordmark + tagline del
+  header del form se eliminó (ahora vive en el brand panel). El stepper,
+  fieldsets y navegación del wizard funcionan idénticos — el spec
+  existente de setup (16 casos) pasa verde sin cambios. Background del
+  brand panel: `--color-surface-sunken` + radial-gradient con
+  `--color-accent` al 8% (el mismo patrón del host anterior). Form
+  panel sobre `--color-surface` puro para diferenciar visualmente el
+  "espacio de trabajo" del "espacio de marca".
+- `test(identity): spec del LoginComponent` — 11 casos nuevos
+  organizados en 4 describes: render del Split Panel (5 estructurales —
+  paneles como hermanos, inputs dentro del form, constellation presente,
+  link `/identity/setup`, wordmark NO dentro del form), validación (3
+  — submit vacío marca touched, submit disabled mientras invalid, submit
+  enabled con campos llenos), happy path (2 — POST a `/auth/login` y
+  `SessionService.start` en 200, errorMessage localizado en 401
+  `invalid_credentials`), y un sanity de `returnUrl` default
+  `/dashboard`.
+
+### Iteración 20b (2026-08-15) — Login y setup fuera del shell autenticado (cerrada ✅ · 1 commit)
+
+Bug arquitectónico expuesto por Iter 20: el `ShellComponent` autenticado
+envolvía TODAS las rutas vía `loadComponent` en `app.routes.ts`,
+incluidas `/identity/login` y `/identity/setup` que son públicas. El
+shell come ~112px del viewport (header sticky `min-h-16` + padding
+`p-4 md:p-6` del `<main>`), lo que clipeaba (a) el marker inferior del
+brand panel del login y (b) — más grave — el header completo del card del
+wizard de setup (el usuario no veía "Crear la primera cuenta del Director"
+sin scrollear). Fix:
+
+- `refactor(routing): login y setup a top-level fuera del shell`: en
+  `app.routes.ts`, antes del bloque shell-wrapped, se añaden dos rutas
+  top-level `identity/login` y `identity/setup` con `loadComponent`
+  directo al componente. `identity.routes.ts` se reduce a solo `account`
+  (authGuard) + wildcard que redirige a `account` (antes redirigía a
+  `login`, que ahora vive fuera del feature). Sin cambios en
+  componentes, servicios, RBAC, JWT, theme, tokens, authGuard,
+  errorInterceptor ni auth flow.
+
+Verificado con browsermcp a 1280×720 (viewport Playwright default):
+login muestra brand panel completo (incluido marker "STELLARIA ACADEMY"
+inferior) + form panel sin clipping; setup muestra el wizard completo
+(header "Crear la primera cuenta del Director" + subtítulo + stepper +
+fieldset + footer + "Ya tengo cuenta") sin scroll.
+
+Suite final: 53 archivos / 386 tests verde (frontend). Sin cambios en
+backend, authz, JWT, RBAC, rutas autenticadas, tokens, theme o wizard.
+Hallmark registra rotación a **Split Panel (N3 side-rail)** como nueva
+macroestructura.
+
+---
+
+## Fase 4½ — Dev tooling (Iteración 21)
+
+Iteración corta, sin código de aplicación, que cierra la fricción de
+arrancar un entorno local nuevo. Hasta hoy, la DB de dev sólo tenía el
+bootstrap del Director y los 14 niveles canónicos, lo que obligaba a
+navegar a la fuerza por el wizard de `/identity/setup` y luego crear
+todo a mano (empleados, materias, cursos, …) para tener algo que ver
+en la UI.
+
+### Iteración 21 (2026-08-15) — Dev seeder idempotente (cerrada ✅ · 3 commits)
+
+- `feat(tools): seeder idempotente de datos demo vía la API pública`:
+  `tools/scripts/seed-dev-data.mjs` (Node 24, fetch nativo, ~1100 LOC).
+  Inserta vía HTTP solo lo que falte — busca por clave natural
+  (`code`, `(school_year_id, academic_level_id, section)`,
+  `student_code`, `(first_names, last_names)`, etc.) y reutiliza el id.
+  Re-correr el script nunca duplica filas; los conflictos por unicidad
+  se tragan en silencio. Cero SQL crudo, cero crate Rust nuevo, cero
+  migración.
+- `docs(tools): README de scripts/seed-dev-data.mjs`: uso, env overrides
+  (`API_BASE`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DB_CONTAINER`,
+  `DB_USER`, `DB_NAME`), flag `--reset-bootstrap`, tabla de credenciales
+  resultantes, ejemplo de verificación de `TeacherScope` con
+  `carlos.lopez@…` como homeroom de 5° año A.
+- `docs(agents): sync AGENTS.md` — añade la sección "Dev seeder" en el
+  bloque de comandos backend, tabla de cobertura, uso desde repo root.
+  Este `ROADMAP.md` también añade la Fase 4½ y la Iteración 21.
+
+Detalle clave: el reset de la contraseña del bootstrap **no toca la
+tabla `users` con un hash precomputado hardcodeado** — el script invoca
+`uv run --with argon2-cffi python -c 'from argon2 import PasswordHasher;
+print(PasswordHasher().hash("CambiaMe-2026!"))'` para generar el
+Argon2id con los mismos parámetros que el backend (`m=19456, t=2, p=1`
+por defecto de la crate Rust) y luego hace un `UPDATE users SET
+password_hash = ...` directo por `docker exec psql`. El flag
+`--reset-bootstrap` se requiere para que ese UPDATE ocurra; sin él, si
+la password conocida no funciona, el script aborta limpio en vez de
+machacar el hash.
+
+Verificación end-to-end: tras `node tools/scripts/seed-dev-data.mjs`, la
+DB tiene 78 people, 10 employees, 12 subjects, 4 classrooms, 5 courses,
+32 course_subjects, 32 teacher_assignments, 28 guardians, 40 students,
+50 student_guardians, 40 enrollments, 12 schedule_slots, 43 evaluations
+(35 published + 8 draft), 175 student_evaluation_grades, 96
+term_subject_results, 8 users, 278 audit_logs. Login con cada uno de los
+7 nuevos emails funciona y devuelve el `role` esperado. El filtro
+`TeacherScope` se observa correctamente: `carlos.lopez@…` ve 20 grades
+(0 homeroom-view, 20 directas de Inglés) y 20 term_results (18
+homeroom-view + 2 directas), coherente con ser docente de Inglés de 5°
+año A y homeroom de 5° año A (ADR-0010 D5-bis).
