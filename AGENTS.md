@@ -105,6 +105,54 @@ The Cargo workspace at `backend/Cargo.toml` has two binary members: `stellaria-c
   `features/identity/identity.service.spec.ts`) plus the default
   `app.spec.ts` (30 archivos / 253 casos `it()` al cierre de la Iteración 8c).
 
+## Dev seeder
+
+`tools/scripts/seed-dev-data.mjs` (Node 24, fetch nativo) llena la base
+de desarrollo con datos demo realistas vía la API pública — sin tocar
+SQL, sin recompilar el backend, y sin instalar dependencias globales
+(usa `uv run --with argon2-cffi` sólo para hashear el reset de la
+contraseña del Director). Idempotente: cada paso busca por una clave
+natural (`code`, `(school_year_id, academic_level_id, section)`,
+`student_code`, `(first_names, last_names)`, etc.) y reutiliza el id.
+Re-correr el script nunca duplica filas; los conflictos por unicidad
+se tragan en silencio.
+
+Cobertura tras una corrida limpia (sobre el bootstrap + los 14 niveles
+canónicos):
+
+| Entidad | Cantidad |
+|---|---|
+| `employees` (1 coord + 5 docentes + 1 admin) | 7 nuevos |
+| `subjects` | 12 |
+| `classrooms` | 4 |
+| `courses` (1° grado A/B, 3° grado A, 1° año A, 5° año A) | 5 |
+| `course_subjects` | 32 |
+| `teacher_assignments` | 32 |
+| `students` | 40 |
+| `guardians` | 28 |
+| `student_guardians` | 50 |
+| `enrollments` | 40 |
+| `schedule_slots` | 12 |
+| `evaluations` (35 published + 8 draft) | 43 |
+| `student_evaluation_grades` | 175 |
+| `term_subject_results` | 96 |
+| `users` | 7 nuevos |
+
+Uso (asume `docker compose up` corriendo + backend en `:3000` +
+bootstrap ya hecho):
+
+```bash
+node tools/scripts/seed-dev-data.mjs                # usa CambiaMe-2026!
+node tools/scripts/seed-dev-data.mjs --reset-bootstrap  # también resetea el hash del Director
+```
+
+Credenciales resultantes (todas con password `CambiaMe-2026!`):
+`prueba@prueba` (Director), `pedro.suarez@…` (Coord),
+`maria.rodriguez@…`, `jose.perez@…`, `luis.martinez@…`,
+`ana.gonzalez@…`, `carlos.lopez@…` (Docentes),
+`rosa.castillo@…` (Administrativa). Detalle y env overrides en
+[`tools/scripts/README.md`](tools/scripts/README.md).
+
 ## Frontend
 
 - Lives in `frontend/` (npm package name `stellaria-web`, Angular project
@@ -755,6 +803,53 @@ tienen read + write UI completos, con shared primitives estables
 (frontend) + 100+ specs integration verde (backend). Build limpio.
 `cargo clippy --all-targets -- -D warnings` limpio. Próxima fase
 queda fuera del alcance de Fase 4; ver `docs/architecture/ROADMAP.md`.
+
+**Iteración 21 (2026-08-15) — Dev seeder idempotente (sin código de aplicación).**
+Cierra la fricción de arrancar un entorno local nuevo: hasta hoy, la DB
+de dev sólo tenía el bootstrap del Director y los 14 niveles canónicos,
+lo que obligaba a navegar a la fuerza por el wizard de `/identity/setup`
+y luego crear todo a mano (empleados, materias, cursos, …) para tener
+algo que ver en la UI. Tres commits atómicos:
+
+- `feat(tools): seeder idempotente de datos demo vía la API pública`:
+  `tools/scripts/seed-dev-data.mjs` (Node 24, fetch nativo, ~1100 LOC).
+  Inserta vía HTTP solo lo que falte — busca por clave natural
+  (`code`, `(school_year_id, academic_level_id, section)`, `student_code`,
+  `(first_names, last_names)`) y reutiliza el id. Cobertura total en la
+  tabla de la sección "Dev seeder" arriba. Cero SQL crudo, cero crate
+  Rust nuevo, cero migración.
+- `docs(tools): README de scripts/seed-dev-data.mjs`: uso, env
+  overrides (`API_BASE`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+  `DB_CONTAINER`, `DB_USER`, `DB_NAME`), flag `--reset-bootstrap`,
+  tabla de credenciales resultantes, ejemplo de verificación de
+  `TeacherScope` con `carlos.lopez@…` como homeroom de 5° año A.
+- `docs(agents): sync AGENTS.md` (este archivo) — añade la sección
+  "Dev seeder" arriba, tabla de cobertura, uso desde repo root.
+
+Detalle clave: el reset de la contraseña del bootstrap **no toca la
+tabla `users` con un hash precomputado hardcodeado** — el script invoca
+`uv run --with argon2-cffi python -c 'from argon2 import PasswordHasher;
+print(PasswordHasher().hash("CambiaMe-2026!"))'` para generar el
+Argon2id con los mismos parámetros que el backend (`m=19456, t=2, p=1`
+por defecto de la crate Rust) y luego hace un `UPDATE users SET
+password_hash = ...` directo por `docker exec psql`. El flag
+`--reset-bootstrap` se requiere para que ese UPDATE ocurra; sin él, si
+la password conocida no funciona, el script aborta limpio en vez de
+machacar el hash.
+
+Verificación end-to-end: tras `node tools/scripts/seed-dev-data.mjs`, la
+DB tiene 78 people, 10 employees, 12 subjects, 4 classrooms, 5 courses,
+32 course_subjects, 32 teacher_assignments, 28 guardians, 40 students,
+50 student_guardians, 40 enrollments, 12 schedule_slots, 43 evaluations
+(35 published + 8 draft), 175 student_evaluation_grades, 96
+term_subject_results, 8 users, 278 audit_logs. Login con cada uno de los
+7 nuevos emails funciona y devuelve el `role` esperado. El filtro
+`TeacherScope` se observa correctamente: `carlos.lopez@…` ve 20 grades
+(0 homeroom-view, 20 directas de Inglés) y 20 term_results (18
+homeroom-view + 2 directas), coherente con ser docente de Inglés de 5°
+año A y homeroom de 5° año A (ADR-0010 D5-bis). Sin cambios en
+backend, frontend, RBAC, migraciones, schema, authz, theme, tokens ni
+ningún endpoint.
 
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
