@@ -804,6 +804,57 @@ tienen read + write UI completos, con shared primitives estables
 `cargo clippy --all-targets -- -D warnings` limpio. Próxima fase
 queda fuera del alcance de Fase 4; ver `docs/architecture/ROADMAP.md`.
 
+**Iteración 22 (2026-08-23) — Docente escribe notas + gradebook placeholder + banner stage-aware.**
+
+Sobre la base cerrada en Iter 10 (filtro `TeacherScope` backend) +
+ADR-0010 §D5-bis.3 (homeroom-view) + Iter 11 (etiqueta `via_homeroom_view`),
+cierra el flujo "el docente carga notas en sus `course_subjects`" y la
+primera pieza del gradebook. **Seis commits atómicos (5 backend + 1
+docs):**
+
+- `feat(errors): variantes BusinessRule + RuleViolation` —
+  cierran los códigos estables `scale_mismatch` (400), `evaluation_not_published`
+  (403), `forbidden_homeroom_only` (403), `term_result_teacher_forbidden`
+  (403). El frontend los localiza sin parsear `message`.
+- `feat(grading): exponer stage + default_grading_scale + grading_scale`
+  en wire DTOs aditivo (ADR-0011 §D6). Cero breaking change para callers
+  existentes; pre-exporta `AcademicStage`, `STAGE_LABEL`, `STAGE_TONE`,
+  `STAGE_DEFAULT_GRADING_SCALE` desde `enrollment.types.ts` para que
+  el frontend reusen sin acoplamiento circular.
+- `feat(authz): docente gana GradeManage + EvaluationManage` —
+  matriz sigue en 30 `PermissionMarker`; dos celdas rol→permiso se
+  reasignan. `term_subject_results` queda fuera del alcance docente
+  por `term_result_teacher_forbidden` (Regla en servicio, no matriz).
+- `feat(grading): enforce scale_mismatch + evaluation_not_published +
+  forbidden_homeroom_only` en los 4 endpoints de escritura
+  (`create_evaluation`, `create_grade`, `supersede_grade`,
+  `create_term_result`) + `void_grade`. Backend es autoridad del
+  invariante.
+- `feat(grading): GET /gradebook + GET /my-scope` —
+  `GradebookResponse` agrega `evaluations + enrollments + grades +
+  term_result` en una sola carga (N+1 cerrado por construcción con
+  queries batcheadas). `MyScopeResponse` resume el alcance del docente
+  con `stages[]` + `course_subjects[]` + `available_terms[]` por
+  curso-materia. El docente ve solo si la materia está en su alcance
+  base (homeroom-only sigue read-only, no escala el filtro).
+- `test(grading): 10 specs nuevas en `tests/teacher_writes.rs` +
+  2 fixtures cualitativos en `tests/grades.rs` /
+  `tests/term_subject_results.rs` (la regla `scale_mismatch` obliga a
+  explicitar la escala en el `course_subject` cuando el test quiere
+  validar una nota cualitativa). Suite backend completa: 256 specs
+  verdes across 17 binaries.
+
+Cero cambios en `frontend/` ni en migraciones en este commit —
+se entregan en commits separados (`feat(enrollment)`,
+`feat(grading)` x3, `feat(home)`).
+
+**Iter 23** (pendiente) cierra la matriz editable del gradebook con
+`<stl-gradebook>` shared component (autosave por celda, ARIA grid
+pattern, sticky header/left-column) + retire de los 6 components de
+listas/details + `PATCH /evaluations/{id}` + `PATCH /term-results/{id}`
+para cerrar el write flow de evaluaciones y resultados por lapso desde
+el gradebook.
+
 **Iteración 21 (2026-08-15) — Dev seeder idempotente (sin código de aplicación).**
 Cierra la fricción de arrancar un entorno local nuevo: hasta hoy, la DB
 de dev sólo tenía el bootstrap del Director y los 14 niveles canónicos,
