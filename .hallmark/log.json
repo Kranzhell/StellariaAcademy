@@ -1,5 +1,72 @@
 [
   {
+    "date": "2026-08-23",
+    "scope": "Iteracion 22 - Docente puede escribir + gradebook placeholder + banner stage-aware",
+    "macrostructure": "Field Sheet (sin rotacion)",
+    "theme": "Stellaria (custom)",
+    "theme_axes": {
+      "paper-band": "tinted",
+      "display-style": "classical-serif",
+      "accent-hue": "cool"
+    },
+    "accent_secondary": "warm-amber",
+    "rationale": "No se rota macroestructura ni theme: el work de esta iter es backend + UX mecanico sobre Field Sheet ya establecido. La superficie nueva (gradebook placeholder) reusa la misma voz visual del resto del feature grading (banner superior + toolbar horizontal + cards/chips debajo). Tres frentes sin movimiento macroestructural: (1) ADR-0011 cierra el permiso docente-write sobre Evaluations + Grades sin introducir PermissionMarkers nuevos — solo dos celdas rol->permiso se reasignan en authz.rs (Teacher gana EvaluationManage + GradeManage); cuatro guards nuevos cierran el invariante scale_mismatch / evaluation_not_published / forbidden_homeroom_only / term_result_teacher_forbidden en backend/src/core/errors.rs (variantes BusinessRule para 400 estables + RuleViolation para 403 estables con codigo). (2) Diferenciacion por etapa cell-level + banner: el backend expone stage + default_grading_scale + grading_scale como strings en los wire DTOs (AcademicLevelSummary, CourseSubjectSummary, GradebookResponse) para que el wire use el string_value del enum canónico sin sorpresas; el frontend trae STAGE_LABEL/STAGE_TONE/STAGE_DEFAULT_GRADING_SCALE y un banner que itera my-scope.stages con un badge por etapa. (3) Superficie gradebook placeholder en /grading/gradebook: consume GET /api/v1/gradebook (matriz agregada en una sola carga — N+1 cerrado por construcción con queries batcheadas) + /api/v1/my-scope (resumen del alcance del docente), renderiza el payload en <pre data-testid='payload'> para validar el contrato. El picker inline con 2 selects (course_subject + term con cascada via effect) + CTA 'Abrir libro de calificaciones' navega a la nueva ruta. La matriz editable con autosave por celda queda para Iter 23 — placeholder intencional para reducir blast radius.",
+    "audit_findings": {
+      "critical": 0,
+      "important": 0,
+      "polish": 0
+    },
+    "fixes_applied": [],
+    "features_added": [
+      "docs/decisions/0011-teacher-can-write-grades.md (ADR nuevo): 7 decisiones D1-D7; matriz RBAC sigue en 30 marcadores",
+      "docs/proposals/0005-gradebook-entry-surface.md: describe la matriz con autosave por celda que esta iter deja como placeholder",
+      "backend/src/core/errors.rs: variantes BusinessRule (400 + codigo) y RuleViolation (403 + codigo)",
+      "backend/src/core/authz.rs: rol Teacher gana EvaluationManage + GradeManage",
+      "backend/src/entities/sea_orm_active_enums.rs: AcademicStage derive Hash para deduplicacion por etapa",
+      "backend/src/modules/enrollments/dto.rs + services.rs: AcademicLevelSummary.stage + default_grading_scale (strings), CourseSubjectSummary.grading_scale (string)",
+      "backend/src/modules/grading/dto.rs: nuevos tipos GradebookResponse, CourseSubjectGradebookSummary, GradebookEnrollmentSummary, GradebookQuery, MyScopeResponse, MyScopeCourseSubject",
+      "backend/src/modules/grading/repositories.rs: 11 helpers nuevos para el gradebook (find_course_subject_grading_scale, list_grades_for_gradebook, list_active_enrollments_for_course, list_student_person_data_for_enrollments, list_course_subjects_in_scope, list_courses_meta_by_ids, list_subjects_meta_by_ids, list_academic_levels_meta_by_ids, list_evaluations_for_gradebook, find_term_result_for_gradebook, list_terms_for_course_subject)",
+      "backend/src/modules/grading/services.rs: enforce_scale_match helper + guards (forbidden_homeroom_only, evaluation_not_published, scale_mismatch, term_result_teacher_forbidden) en create_grade/supersede_grade/create_term_result/create_evaluation; nuevos get_gradebook y my_scope",
+      "backend/src/modules/grading/controllers.rs: extract TeacherScope en los 4 write endpoints; nuevos handlers get_gradebook + my_scope",
+      "backend/src/modules/grading/mod.rs: rutas /gradebook y /my-scope",
+      "frontend/src/app/features/enrollment/enrollment.types.ts: nuevos exports AcademicStage + STAGE_LABEL + STAGE_TONE + STAGE_DEFAULT_GRADING_SCALE; AcademicLevelSummary.stage/default_grading_scale (aditivo); CourseSubjectSummary.grading_scale (aditivo)",
+      "frontend/src/app/features/grading/grading.types.ts: nuevos tipos GradebookResponse / CourseSubjectGradebookSummary / GradebookEnrollmentSummary / GradebookQuery / MyScopeResponse / MyScopeCourseSubject; GradingErrorCode union",
+      "frontend/src/app/features/grading/grading.service.ts: getGradebook + getMyScope",
+      "frontend/src/app/features/grading/utils/grading-presentation.ts: gradingScaleLabel helper",
+      "frontend/src/app/features/grading/gradebook/gradebook.component.{ts,html,scss,spec.ts} (nuevo, 4 archivos)",
+      "frontend/src/app/features/grading/grading.routes.ts: ruta 'gradebook' bajo authGuard",
+      "frontend/src/app/features/grading/home/home.component.{ts,html} + spec.ts: banner stage-aware + picker gradebook + CTA primario"
+    ],
+    "tests": {
+      "files_before": 53,
+      "files_after": 56,
+      "cases_before": 386,
+      "cases_after": 394,
+      "new_specs": [
+        "backend/tests/teacher_writes.rs (10 specs nuevos: 2 scale_mismatch — cuantitativa a cualitativa y viceversa —, evaluation_not_published — docente sobre draft —, director puede sobre draft —, forbidden_homeroom_only — docente sin assignment —, happy path docente con assignment crea nota, term_result_teacher_forbidden, GET /gradebook happy path, GET /gradebook 404 fuera de scope, GET /my-scope con stages + course_subjects + available_terms)",
+        "frontend/src/app/features/grading/gradebook/gradebook.component.spec.ts (3 specs: payload rendered con escala + materia, 404 dispara copy 'no esta en tu alcance', params faltantes disparan error inline)",
+        "frontend/src/app/features/grading/home/home.component.spec.ts (3 specs: banner stage-aware con multiples etapas, picker render con course_subjects + terms + CTA, error al fallar GET /my-scope)",
+        "frontend/src/app/features/grading/grading.service.spec.ts (2 specs: getGradebook arma el GET con params correctos, getMyScope sin params)"
+      ],
+      "updated_specs": [
+        "backend/tests/grades.rs: create_grade_should_return_201_when_qualitative usa make_fixture_with_qualitative_scale (el backend ahora enforce scale_mismatch)",
+        "backend/tests/term_subject_results.rs: create_term_result_should_return_201_when_qualitative usa make_fixture_with_qualitative_scale (misma razon)"
+      ]
+    },
+    "build": "limpio (cargo clippy --all-targets -- -D warnings verde; 256 specs backend + 394 specs frontend)",
+    "out_of_scope": [
+      "componente <stl-gradebook> editable con autosave por celda (matriz con sticky header + ARIA grid pattern): queda para Iter 23",
+      "retire de los 6 components de listas/details (evaluations/grades/term-results list + detail) y sus rutas: queda para Iter 23",
+      "PATCH /evaluations/{id} y PATCH /term-results/{id}: queda para Iter 23",
+      "audit WCAG completa del placeholder",
+      "i18n",
+      "tests E2E con Playwright",
+      "rotacion macroestructural: el placeholder reusa Field Sheet intencionalmente; la siguiente rotacion se difiere a una feature que la justifique (e.g. el gradebook editable en Iter 23)",
+      "toast/snackbar de éxito post-creación de evaluación o nota desde el gradebook",
+      "firma digital del docente por evaluación (publication_at ya se setea; la firma es metadata separada)"
+    ]
+  },
+  {
     "date": "2026-08-15",
     "scope": "Iteracion 20b - Sacar login y setup del shell autenticado (standalone)",
     "macrostructure": "Split Panel (N3 side-rail) — sin rotacion",
