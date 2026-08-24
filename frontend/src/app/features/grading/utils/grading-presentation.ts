@@ -17,6 +17,7 @@ import {
   EvaluationStatus,
   QualitativeGrade,
 } from '../grading.types';
+import { GradingScale, GRADING_SCALE_LABEL } from '@features/enrollment/enrollment.types';
 
 const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
   draft: 'Borrador',
@@ -113,4 +114,14 @@ export function formatDateTime(iso: string | null): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mi = String(date.getMinutes()).padStart(2, '0');
   return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+}
+
+/** Etiqueta humana de la escala de calificación (string que viene del
+ *  wire — Iter 22 lo expone el backend por `course_subject.grading_scale`
+ *  y `academic_levels.default_grading_scale`).
+ *  Devuelve el string crudo si no es uno de los 3 valores conocidos
+ *  para no perder información. */
+export function gradingScaleLabel(scale: string | null | undefined): string {
+  if (!scale) return '—';
+  return GRADING_SCALE_LABEL[scale as GradingScale] ?? scale;
 }

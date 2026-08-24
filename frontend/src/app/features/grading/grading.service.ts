@@ -8,9 +8,11 @@ import {
   CreateTermResultRequest,
   EvaluationResponse,
   GradeResponse,
+  GradebookResponse,
   ListEvaluationsParams,
   ListGradesParams,
   ListTermResultsParams,
+  MyScopeResponse,
   Page,
   SupersedeGradeRequest,
   TermResultResponse,
@@ -20,9 +22,10 @@ import {
 // =============================================================================
 // GradingService
 // =============================================================================
-// Cliente HTTP del feature grading. Cubre los 12 endpoints del backend
+// Cliente HTTP del feature grading. Cubre los 14 endpoints del backend
 // (filtrados por el TeacherScope del solicitante cuando el rol es Teacher):
-// 3 listados paginados, 3 gets, 3 creates, 1 supersede, 1 void, 1 delete-eval.
+// 3 listados paginados, 3 gets, 3 creates, 1 supersede, 1 void, 1 delete-eval,
+// 1 gradebook (matriz agregada), 1 my-scope (resumen del alcance del docente).
 // NO guarda estado: la paginación la gestiona cada componente.
 // =============================================================================
 
@@ -88,6 +91,27 @@ export class GradingService {
 
   createTermResult(input: CreateTermResultRequest): Observable<TermResultResponse> {
     return this.http.post<TermResultResponse>('/term-results', input);
+  }
+
+  // ── Gradebook + my-scope (Iter 22) ────────────────────────────────────────
+
+  /// Devuelve la matriz agregada del gradebook para
+  /// `(course_subject_id, term_id)`. Filtra por `TeacherScope` cuando
+  /// el solicitante es docente: 404 si la materia está fuera del alcance.
+  getGradebook(courseSubjectId: string, termId: string): Observable<GradebookResponse> {
+    return this.http.get<GradebookResponse>('/gradebook', {
+      params: this.buildParams({
+        course_subject_id: courseSubjectId,
+        term_id: termId,
+      }),
+    });
+  }
+
+  /// Resumen del alcance del solicitante (etapas + course_subjects con
+  /// sus lapsos). El docente lo consume para alimentar el picker del
+  /// gradebook y el banner stage-aware del home.
+  getMyScope(): Observable<MyScopeResponse> {
+    return this.http.get<MyScopeResponse>('/my-scope');
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
