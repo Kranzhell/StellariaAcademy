@@ -13,6 +13,13 @@ export default [
         loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
       },
       {
+        // Iter 22: gradebook placeholder. Iter 23 sustituye el componente
+        // por la matriz editable.
+        path: 'gradebook',
+        loadComponent: () =>
+          import('./gradebook/gradebook.component').then((m) => m.GradebookComponent),
+      },
+      {
         path: 'evaluations',
         loadComponent: () =>
           import('./evaluations/list/evaluations-list.component').then(
@@ -34,7 +41,9 @@ export default [
       {
         path: 'grades/:id',
         loadComponent: () =>
-          import('./grades/detail/grade-detail.component').then((m) => m.GradeDetailComponent),
+          import('./grades/detail/grade-detail.component').then(
+            (m) => m.GradeDetailComponent,
+          ),
       },
       {
         path: 'term-results',
