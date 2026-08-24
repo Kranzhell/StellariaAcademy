@@ -1,0 +1,55 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
+    <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+      <div class="flex flex-col gap-1">
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
+          Libro de calificaciones
+        </h1>
+        @if (payload(); as p) {
+          <p class="text-sm text-(--color-text-muted)">
+            {{ p.course_subject.subject_name }} · {{ stageLabel() }} ·
+            <span data-testid="scale-badge">{{ scaleLabel() }}</span>
+          </p>
+        }
+      </div>
+      <a
+        routerLink="/grading"
+        class="self-start text-sm text-(--color-text-muted) hover:text-(--color-text) underline underline-offset-4">
+        ← Volver al inicio de Calificaciones
+      </a>
+    </div>
+  </header>
+
+  <aside
+    class="flex items-start gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-sm text-(--color-text-muted)">
+    <span class="material-symbols-outlined mt-0.5" aria-hidden="true">construction</span>
+    <div class="flex flex-col gap-1">
+      <p class="font-medium text-(--color-text)">
+        Iteración 22 — placeholder del gradebook
+      </p>
+      <p>
+        Este componente consume <code>GET /api/v1/gradebook</code> y
+        muestra el payload del backend para validar el contrato.
+        La matriz editable con autosave por celda llega en Iteración 23.
+      </p>
+    </div>
+  </aside>
+
+  @if (loading()) {
+    <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando gradebook…</p>
+  }
+
+  @if (errorMessage(); as msg) {
+    <p class="text-sm text-(--color-danger)" role="alert" data-testid="error">{{ msg }}</p>
+  }
+
+  @if (payload(); as p) {
+    <details open>
+      <summary class="cursor-pointer text-sm font-medium text-(--color-text)">
+        Payload del endpoint (debug)
+      </summary>
+      <pre class="mt-3 overflow-x-auto bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-xs" data-testid="payload">{{ p | json }}</pre>
+    </details>
+  }
+</section>
