@@ -103,6 +103,18 @@ pub struct AcademicLevelSummary {
     pub id: Uuid,
     pub level_number: i16,
     pub name: String,
+    /// Etapa pedagógica del nivel (`"preschool"`, `"primary"`,
+    /// `"high_school"`). Aditivo: el campo no estaba en versiones
+    /// previas del wire. Permite al cliente derivar la etapa sin tener
+    /// que mapear `name` → etapa. Ver ADR-0007 §"Etapas oficiales" y
+    /// ADR-0011 §"Decisión".
+    pub stage: String,
+    /// Escala de calificación por defecto del nivel
+    /// (`"quantitative_1_20"`, `"qualitative_letters_a_e"`,
+    /// `"qualitative_descriptive_ebra"`). El cliente puede usarla como
+    /// hint de UI; la autoridad del `course_subject.grading_scale`
+    /// activo es la del `course_subject` concreto, no la del nivel.
+    pub default_grading_scale: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -219,6 +231,11 @@ pub struct CourseSubjectSummary {
     pub id: Uuid,
     pub course_id: Uuid,
     pub subject_id: Uuid,
+    /// Escala de calificación efectiva del par curso-materia. Aditivo:
+    /// el backend es autoridad del invariante (ADR-0011 §D4) y el
+    /// cliente puede usarlo para hint de UI; el rechazo `400
+    /// scale_mismatch` sigue siendo server-side.
+    pub grading_scale: String,
 }
 
 #[derive(Debug, Serialize)]
