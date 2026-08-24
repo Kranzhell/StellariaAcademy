@@ -28,6 +28,26 @@ export const GRADING_SCALE_LABEL: Readonly<Record<GradingScale, string>> = {
   qualitative_descriptive_ebra: 'Cualitativa E/B/R/A',
 };
 
+export type AcademicStage = 'preschool' | 'primary' | 'high_school';
+
+export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
+  preschool: 'Preescolar',
+  primary: 'Primaria',
+  high_school: 'Bachillerato',
+};
+
+export const STAGE_TONE: Readonly<Record<AcademicStage, string>> = {
+  preschool: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  primary: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  high_school: 'bg-(--color-accent) text-(--color-accent-contrast)',
+};
+
+export const STAGE_DEFAULT_GRADING_SCALE: Readonly<Record<AcademicStage, GradingScale>> = {
+  preschool: 'qualitative_letters_a_e',
+  primary: 'qualitative_letters_a_e',
+  high_school: 'quantitative_1_20',
+};
+
 export interface SubjectResponse {
   id: string;
   code: string | null;
@@ -73,6 +93,13 @@ export interface AcademicLevelSummary {
   id: string;
   level_number: number;
   name: string;
+  /// Aditivo en Iter 22 (ADR-0011): etapa pedagógica del nivel.
+  /// `"preschool"`, `"primary"` o `"high_school"`.
+  stage?: AcademicStage | string;
+  /// Aditivo en Iter 22 (ADR-0011): escala por defecto del nivel.
+  /// Hint de UI; la autoridad del `course_subject.grading_scale` es
+  /// la del par curso-materia concreto.
+  default_grading_scale?: GradingScale | string;
 }
 
 export interface CourseResponse {
@@ -160,6 +187,9 @@ export interface CourseSubjectSummary {
   id: string;
   course_id: string;
   subject_id: string;
+  /// Aditivo en Iter 22 (ADR-0011). El backend es autoridad del
+  /// invariante `scale_mismatch` per ADR-0011 §D4.
+  grading_scale?: GradingScale | string;
 }
 
 export interface EmployeeSummary {
