@@ -3,6 +3,7 @@ use sea_orm::Set;
 use sea_orm::TransactionTrait;
 use sea_orm::prelude::Decimal;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::str::FromStr;
 use uuid::Uuid;
 
@@ -10,19 +11,23 @@ use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::scope::TeacherScope;
 use crate::core::state::AppState;
-use crate::entities::sea_orm_active_enums::{EvaluationStatus, QualitativeGradeType};
+use crate::entities::sea_orm_active_enums::{
+    AcademicStage, EvaluationStatus, GradingScaleType, QualitativeGradeType,
+};
 use crate::entities::{
     academic_terms, course_subjects, enrollments, evaluations, student_evaluation_grades,
     term_subject_results,
 };
 use crate::modules::grading::dto::*;
 use crate::modules::grading::repositories;
+use crate::modules::grading::repositories::StudentForGradebook;
 
 // ── Evaluations ────────────────────────────────────────────────────────
 
 pub async fn create_evaluation(
     state: &AppState,
     req: CreateEvaluationRequest,
+    scope: Option<&TeacherScope>,
 ) -> Result<EvaluationResponse, AppError> {
     validate_evaluation_request(&req)?;
     let status = match req.status.as_deref() {
@@ -30,6 +35,19 @@ pub async fn create_evaluation(
         None => EvaluationStatus::Draft,
     };
     let weight = parse_evaluation_weight(req.weight_percentage)?;
+
+    // Validación de scope (ADR-0011 §D2): un docente sólo puede crear
+    // evaluaciones en `course_subjects` que estén en su alcance base
+    // (no en homeroom-only, no en otros cursos).
+    if scope.is_some_and(|s| {
+        s.is_teacher() && !s.base_course_subject_ids.contains(&req.course_subject_id)
+    }) {
+        return Err(AppError::RuleViolation {
+            code: "forbidden_homeroom_only",
+            message: "Teachers can only create evaluations in their assigned course subjects."
+                .into(),
+        });
+    }
 
     if repositories::find_course_subject_active(&state.db, req.course_subject_id)
         .await?
@@ -336,6 +354,7 @@ fn evaluation_status_to_str(s: EvaluationStatus) -> String {
 pub async fn create_grade(
     state: &AppState,
     req: CreateGradeRequest,
+    scope: Option<&TeacherScope>,
 ) -> Result<GradeResponse, AppError> {
     let quantitative = parse_grade_value(req.quantitative_grade, "quantitative_grade")?;
     let qualitative = match req.qualitative_grade.as_deref() {
@@ -351,6 +370,18 @@ pub async fn create_grade(
         return Err(AppError::Validation(
             "only one of quantitative_grade or qualitative_grade is allowed".into(),
         ));
+    }
+
+    // Validación de scope (ADR-0011 §D2): un docente no puede escribir
+    // contra un `course_subject_id` que sólo está en su alcance vía
+    // homeroom-view.
+    if scope.is_some_and(|s| {
+        s.is_teacher() && !s.base_course_subject_ids.contains(&req.course_subject_id)
+    }) {
+        return Err(AppError::RuleViolation {
+            code: "forbidden_homeroom_only",
+            message: "Teachers can only write grades in their assigned course subjects.".into(),
+        });
     }
 
     if repositories::find_enrollment_active(&state.db, req.enrollment_id)
@@ -369,6 +400,23 @@ pub async fn create_grade(
             "course_subject_id does not match the evaluation's course_subject".into(),
         ));
     }
+
+    // Validación de status (ADR-0011 §D3): un docente sólo puede
+    // escribir contra evaluaciones en `published`. Las evaluaciones
+    // en `draft`/`closed`/`cancelled` devuelven
+    // `evaluation_not_published`. El `Director` y `Coordinator` no
+    // tienen esta restricción.
+    if scope.is_some_and(|s| s.is_teacher()) && evaluation.status != EvaluationStatus::Published {
+        return Err(AppError::RuleViolation {
+            code: "evaluation_not_published",
+            message: "Teachers can only write grades against published evaluations.".into(),
+        });
+    }
+
+    // Validación de escala (ADR-0011 §D4): el contenido de la nota
+    // debe coincidir con `course_subjects.grading_scale`.
+    enforce_scale_match(state, req.course_subject_id, quantitative.is_some(), qualitative.is_some())
+        .await?;
 
     if let Some(emp_id) = req.graded_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
@@ -563,6 +611,7 @@ pub async fn supersede_grade(
     state: &AppState,
     id: Uuid,
     req: SupersedeGradeRequest,
+    scope: Option<&TeacherScope>,
 ) -> Result<GradeResponse, AppError> {
     if req.reason.trim().is_empty() {
         return Err(AppError::Validation("reason is required".into()));
@@ -582,11 +631,6 @@ pub async fn supersede_grade(
             "only one of quantitative_grade or qualitative_grade is allowed".into(),
         ));
     }
-    if quantitative.is_none() && qualitative.is_none() {
-        return Err(AppError::Validation(
-            "either quantitative_grade or qualitative_grade is required".into(),
-        ));
-    }
 
     let current = repositories::find_grade_by_id(&state.db, id)
         .await?
@@ -597,6 +641,28 @@ pub async fn supersede_grade(
             message: "Cannot supersede a voided grade.".into(),
         });
     }
+
+    // Mismas guardas que `create_grade` (ADR-0011): homeroom-only /
+    // evaluation_not_published / scale_mismatch.
+    if scope.is_some_and(|s| {
+        s.is_teacher() && !s.base_course_subject_ids.contains(&current.course_subject_id)
+    }) {
+        return Err(AppError::RuleViolation {
+            code: "forbidden_homeroom_only",
+            message: "Teachers can only supersede grades in their assigned course subjects.".into(),
+        });
+    }
+    let evaluation = repositories::find_evaluation_by_id(&state.db, current.evaluation_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("evaluation not found for grade".into()))?;
+    if scope.is_some_and(|s| s.is_teacher()) && evaluation.status != EvaluationStatus::Published {
+        return Err(AppError::RuleViolation {
+            code: "evaluation_not_published",
+            message: "Teachers can only supersede grades against published evaluations.".into(),
+        });
+    }
+    enforce_scale_match(state, current.course_subject_id, quantitative.is_some(), qualitative.is_some())
+        .await?;
 
     if let Some(emp_id) = req.graded_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
@@ -675,7 +741,14 @@ pub async fn supersede_grade(
 }
 
 /// DELETE: anula una nota activa. Emite `audit` con action = 'void'.
-pub async fn void_grade_endpoint(state: &AppState, id: Uuid, reason: &str) -> Result<(), AppError> {
+/// Valida que el solicitante (si es docente) tenga la materia en su
+/// alcance base (ADR-0011 §D2 — el homeroom-view no habilita escritura).
+pub async fn void_grade_endpoint(
+    state: &AppState,
+    id: Uuid,
+    reason: &str,
+    scope: Option<&TeacherScope>,
+) -> Result<(), AppError> {
     if reason.trim().is_empty() {
         return Err(AppError::Validation("reason is required".into()));
     }
@@ -686,6 +759,14 @@ pub async fn void_grade_endpoint(state: &AppState, id: Uuid, reason: &str) -> Re
         return Err(AppError::Conflict {
             code: "grade_already_voided",
             message: "Grade is already voided.".into(),
+        });
+    }
+    if let Some(s) = scope.filter(|s| s.is_teacher())
+        && !s.base_course_subject_ids.contains(&current.course_subject_id)
+    {
+        return Err(AppError::RuleViolation {
+            code: "forbidden_homeroom_only",
+            message: "Teachers can only void grades in their assigned course subjects.".into(),
         });
     }
     let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
@@ -803,6 +884,60 @@ fn parse_grade_value(value: Option<f64>, field: &str) -> Result<Option<Decimal>,
     }
 }
 
+/// Verifica que el contenido de la nota (cuantitativa o cualitativa)
+/// coincida con `course_subjects.grading_scale` per ADR-0011 §D4.
+/// Devuelve `AppError::BusinessRule { code: "scale_mismatch", ... }`
+/// si hay inconsistencia.
+async fn enforce_scale_match(
+    state: &AppState,
+    course_subject_id: Uuid,
+    has_quantitative: bool,
+    has_qualitative: bool,
+) -> Result<(), AppError> {
+    let Some(scale) =
+        repositories::find_course_subject_grading_scale(&state.db, course_subject_id).await?
+    else {
+        return Err(AppError::Validation(
+            "course_subject_id not found or deleted".into(),
+        ));
+    };
+    let ok = match scale {
+        GradingScaleType::Quantitative1_20 => has_quantitative && !has_qualitative,
+        GradingScaleType::QualitativeLettersAE
+        | GradingScaleType::QualitativeDescriptiveEbra => has_qualitative && !has_quantitative,
+    };
+    if !ok {
+        return Err(AppError::BusinessRule {
+            code: "scale_mismatch",
+            message: format!(
+                "grade payload does not match the course subject's grading scale ({})",
+                grading_scale_to_str(scale)
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn grading_scale_to_str(s: GradingScaleType) -> &'static str {
+    match s {
+        GradingScaleType::Quantitative1_20 => "quantitative_1_20",
+        GradingScaleType::QualitativeLettersAE => "qualitative_letters_a_e",
+        GradingScaleType::QualitativeDescriptiveEbra => "qualitative_descriptive_ebra",
+    }
+}
+
+fn grading_scale_to_owned(s: GradingScaleType) -> String {
+    grading_scale_to_str(s).to_string()
+}
+
+fn stage_to_str(s: AcademicStage) -> String {
+    match s {
+        AcademicStage::Preschool => "preschool".to_string(),
+        AcademicStage::Primary => "primary".to_string(),
+        AcademicStage::HighSchool => "high_school".to_string(),
+    }
+}
+
 fn parse_qualitative_grade(s: &str) -> Result<QualitativeGradeType, AppError> {
     match s {
         "E" => Ok(QualitativeGradeType::E),
@@ -898,7 +1033,23 @@ fn translate_grade_db_err(e: AppError) -> AppError {
 pub async fn create_term_result(
     state: &AppState,
     req: CreateTermResultRequest,
+    scope: Option<&TeacherScope>,
 ) -> Result<TermResultResponse, AppError> {
+    // ADR-0011 §D2: el docente tiene `GradeManage` (matriz RBAC), pero
+    // la creación de `term_subject_results` sigue siendo potestad de
+    // la administración. Esto preserva el principio de "el cierre del
+    // lapso lo firma la dirección". La regla opera a nivel servicio
+    // para no introducir un nuevo `PermissionMarker` (per ADR-0010
+    // D5-bis.1).
+    if scope.is_some_and(|s| s.is_teacher()) {
+        return Err(AppError::RuleViolation {
+            code: "term_result_teacher_forbidden",
+            message:
+                "Teachers cannot create term subject results; this is reserved for administrators."
+                    .into(),
+        });
+    }
+
     let quantitative = match req.quantitative_final {
         Some(v) if !(0.0..=20.0).contains(&v) => {
             return Err(AppError::Validation(
@@ -948,6 +1099,11 @@ pub async fn create_term_result(
     {
         return Err(AppError::Validation("term_id not found".into()));
     }
+
+    // ADR-0011 §D4: validación de escala.
+    enforce_scale_match(state, req.course_subject_id, quantitative.is_some(), qualitative.is_some())
+        .await?;
+
     if let Some(emp_id) = req.closed_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
             .await?
@@ -1197,5 +1353,250 @@ fn translate_term_result_db_err(e: AppError) -> AppError {
             }
             _ => "Term subject result conflict.".into(),
         },
+    }
+}
+
+// ── Gradebook (matriz agregada, Iter 22) ────────────────────────────────
+
+/// Devuelve la matriz del gradebook para el par
+/// `(course_subject_id, term_id)`. Aplica el filtro de scope (el
+/// docente sólo ve si la materia está en su `TeacherScope`). Una sola
+/// carga con queries batcheadas — no N+1. Ver ADR-0011 + propuesta
+/// `0005-gradebook-entry-surface.md`.
+pub async fn get_gradebook(
+    state: &AppState,
+    course_subject_id: Uuid,
+    term_id: Uuid,
+    scope: Option<&TeacherScope>,
+) -> Result<GradebookResponse, AppError> {
+    // Validación de scope (per `get_evaluation`): el docente que sólo ve
+    // la materia por homeroom-view NO puede ver la grilla completa
+    // (sigue pudiendo ver notas individuales por homeroom-view).
+    if let Some(s) = scope.filter(|s| s.is_teacher())
+        && !s.base_course_subject_ids.contains(&course_subject_id)
+    {
+        return Err(AppError::NotFound);
+    }
+
+    // Cargar `course_subject` para resolver `course_id` y `grading_scale`.
+    let cs = repositories::find_course_subject_active(&state.db, course_subject_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    let course_id = cs.course_id;
+
+    // Cargar `course` + `academic_level` + `subject` en 3 queries
+    // batcheadas (no N+1).
+    let course_meta = repositories::list_courses_meta_by_ids(&state.db, &[course_id]).await?;
+    let Some(course_row) = course_meta.first() else {
+        return Err(AppError::NotFound);
+    };
+    let level_meta =
+        repositories::list_academic_levels_meta_by_ids(&state.db, &[course_row.academic_level_id])
+            .await?;
+    let Some(level_row) = level_meta.first() else {
+        return Err(AppError::NotFound);
+    };
+    let subject_meta = repositories::list_subjects_meta_by_ids(&state.db, &[cs.subject_id]).await?;
+    let Some(subject_row) = subject_meta.first() else {
+        return Err(AppError::NotFound);
+    };
+
+    // `term` debe existir.
+    let term_model = repositories::find_term_by_id(&state.db, term_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    // Evaluations del par (filtradas: cancelled excluido; draft sólo
+    // propios del docente).
+    let teacher_employee_id = scope.and_then(|s| s.employee_id);
+    let evaluations =
+        repositories::list_evaluations_for_gradebook(&state.db, course_subject_id, term_id, teacher_employee_id)
+            .await?;
+
+    // Enrollments activos del curso.
+    let enrollments = repositories::list_active_enrollments_for_course(&state.db, course_id).await?;
+    let enrollment_ids: Vec<Uuid> = enrollments.iter().map(|e| e.id).collect();
+
+    // Student + person data en una sola query con JOINs.
+    let student_data = repositories::list_student_person_data_for_enrollments(
+        &state.db,
+        &enrollment_ids,
+    )
+    .await?;
+    let student_map: HashMap<Uuid, StudentForGradebook> =
+        student_data.into_iter().map(|s| (s.id, s)).collect();
+
+    // Grades activas para todas las (evaluation_id × enrollment_id).
+    let evaluation_ids: Vec<Uuid> = evaluations.iter().map(|e| e.id).collect();
+    let grades = repositories::list_grades_for_gradebook(
+        &state.db,
+        course_subject_id,
+        &evaluation_ids,
+        &enrollment_ids,
+    )
+    .await?;
+    let grade_eval_ids: Vec<Uuid> = grades.iter().map(|g| g.evaluation_id).collect();
+    let eval_models_for_grades =
+        repositories::list_evaluations_by_ids(&state.db, grade_eval_ids).await?;
+    let eval_map: HashMap<Uuid, evaluations::Model> =
+        eval_models_for_grades.into_iter().map(|m| (m.id, m)).collect();
+
+    // Term result abierto (si existe).
+    let term_result_model =
+        repositories::find_term_result_for_gradebook(&state.db, course_subject_id, term_id).await?;
+
+    // Construir `EvaluationResponse[]`.
+    let eval_responses: Vec<EvaluationResponse> = evaluations
+        .iter()
+        .map(|e| to_evaluation_response(e, Some(&cs), Some(&term_model)))
+        .collect();
+
+    // Construir `GradeResponse[]` con `via_homeroom_view` calculado.
+    let grade_responses: Vec<GradeResponse> = grades
+        .iter()
+        .map(|g| {
+            let eval = eval_map.get(&g.evaluation_id);
+            let via = compute_via_homeroom_view(scope, g.course_subject_id);
+            to_grade_response(g, eval, via)
+        })
+        .collect();
+
+    // Construir `GradebookEnrollmentSummary[]`.
+    let enrollment_responses: Vec<GradebookEnrollmentSummary> = enrollments
+        .iter()
+        .map(|e| {
+            let sd = student_map.get(&e.student_id);
+            GradebookEnrollmentSummary {
+                id: e.id,
+                student_id: e.student_id,
+                student_code: sd.and_then(|s| s.student_code.clone()),
+                student_first_names: sd.and_then(|s| s.first_names.clone()),
+                student_last_names: sd.and_then(|s| s.last_names.clone()),
+                status: enrollment_status_to_str(e.status.clone()),
+            }
+        })
+        .collect();
+
+    // Construir `TermResultResponse?`.
+    let term_result_response: Option<TermResultResponse> =
+        term_result_model.map(|m| to_term_result_response(&m, None, Some(&cs), Some(&term_model), false));
+
+    Ok(GradebookResponse {
+        course_subject: CourseSubjectGradebookSummary {
+            id: cs.id,
+            course_id: cs.course_id,
+            subject_id: cs.subject_id,
+            course_section: course_row.section.clone(),
+            subject_name: subject_row.name.clone(),
+            grading_scale: grading_scale_to_owned(cs.grading_scale.clone()),
+            course_stage: stage_to_str(level_row.stage.clone()),
+        },
+        term: TermEvalSummary {
+            id: term_model.id,
+            term_number: term_model.term_number,
+            name: term_model.name.clone(),
+        },
+        evaluations: eval_responses,
+        enrollments: enrollment_responses,
+        grades: grade_responses,
+        term_result: term_result_response,
+    })
+}
+
+/// Devuelve el resumen del alcance del docente autenticado: las etapas
+/// (`preschool` / `primary` / `high_school`) que cubre su
+/// `TeacherScope`, y los `course_subjects` que tiene a su disposición
+/// con sus lapsos disponibles. Es la pieza que el banner stage-aware y
+/// el picker del gradebook consumen.
+pub async fn my_scope(state: &AppState, scope: &TeacherScope) -> Result<MyScopeResponse, AppError> {
+    let Some(_emp_id) = scope.employee_id else {
+        // No es docente: devolvemos respuesta vacía (los chips del
+        // dashboard filtran por permisos, así que en la práctica esta
+        // rama sólo se ejecuta para el rol `Teacher`).
+        return Ok(MyScopeResponse {
+            stages: Vec::new(),
+            course_subjects: Vec::new(),
+        });
+    };
+
+    let scope_ids: Vec<Uuid> = scope.read_course_subject_ids().into_iter().collect();
+    let course_subjects =
+        repositories::list_course_subjects_in_scope(&state.db, &scope_ids).await?;
+
+    let course_ids: Vec<Uuid> = course_subjects.iter().map(|c| c.course_id).collect();
+    let subject_ids: Vec<Uuid> = course_subjects.iter().map(|c| c.subject_id).collect();
+    let courses = repositories::list_courses_meta_by_ids(&state.db, &course_ids).await?;
+    let subjects = repositories::list_subjects_meta_by_ids(&state.db, &subject_ids).await?;
+
+    let course_map: HashMap<Uuid, _> = courses.into_iter().map(|c| (c.id, c)).collect();
+    let subject_map: HashMap<Uuid, _> = subjects.into_iter().map(|s| (s.id, s)).collect();
+
+    let academic_level_ids: Vec<Uuid> = course_map
+        .values()
+        .map(|c| c.academic_level_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let academic_levels =
+        repositories::list_academic_levels_meta_by_ids(&state.db, &academic_level_ids).await?;
+    let level_map: HashMap<Uuid, _> =
+        academic_levels.into_iter().map(|a| (a.id, a)).collect();
+
+    let stages: Vec<AcademicStage> = course_map
+        .values()
+        .filter_map(|c| level_map.get(&c.academic_level_id).map(|l| l.stage.clone()))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+
+    let mut items: Vec<MyScopeCourseSubject> = Vec::with_capacity(course_subjects.len());
+    for cs in &course_subjects {
+        let course = course_map.get(&cs.course_id);
+        let subject = subject_map.get(&cs.subject_id);
+        let level = course.and_then(|c| level_map.get(&c.academic_level_id));
+        let Some((course, subject, level)) =
+            course.zip(subject).zip(level).map(|((c, s), l)| (c, s, l))
+        else {
+            continue;
+        };
+        let terms = repositories::list_terms_for_course_subject(&state.db, cs.id).await?;
+        let available_terms: Vec<TermEvalSummary> = terms
+            .iter()
+            .map(|t| TermEvalSummary {
+                id: t.id,
+                term_number: t.term_number,
+                name: t.name.clone(),
+            })
+            .collect();
+        items.push(MyScopeCourseSubject {
+            id: cs.id,
+            course_id: cs.course_id,
+            course_section: course.section.clone(),
+            subject_id: cs.subject_id,
+            subject_name: subject.name.clone(),
+            grading_scale: grading_scale_to_owned(cs.grading_scale.clone()),
+            course_stage: stage_to_str(level.stage.clone()),
+            available_terms,
+        });
+    }
+
+    let stages: Vec<String> = stages.into_iter().map(stage_to_str).collect();
+
+    Ok(MyScopeResponse {
+        stages,
+        course_subjects: items,
+    })
+}
+
+fn enrollment_status_to_str(s: crate::entities::sea_orm_active_enums::EnrollmentStatus) -> String {
+    use crate::entities::sea_orm_active_enums::EnrollmentStatus;
+    match s {
+        EnrollmentStatus::Active => "active".to_string(),
+        EnrollmentStatus::Withdrawn => "withdrawn".to_string(),
+        EnrollmentStatus::Transferred => "transferred".to_string(),
+        EnrollmentStatus::Promoted => "promoted".to_string(),
+        EnrollmentStatus::Repeating => "repeating".to_string(),
+        EnrollmentStatus::Graduated => "graduated".to_string(),
+        EnrollmentStatus::Cancelled => "cancelled".to_string(),
     }
 }

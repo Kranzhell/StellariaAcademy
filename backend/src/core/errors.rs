@@ -32,6 +32,25 @@ pub enum AppError {
     #[error("Conflict ({code}): {message}")]
     Conflict { code: &'static str, message: String },
 
+    /// A domain-level rule violated by the request payload. Used when
+    /// the frontend should not normally be able to reach the state
+    /// (e.g. `scale_mismatch`: a teacher sends a quantitative grade
+    /// against a course_subject whose `grading_scale` is qualitative).
+    /// Maps to 400 with a stable `code` so the UI can show a localized
+    /// message.
+    #[error("Business rule violated ({code}): {message}")]
+    BusinessRule { code: &'static str, message: String },
+
+    /// The user is authenticated but the requested operation is
+    /// rejected by a specific business rule that is not RBAC. Examples:
+    /// `evaluation_not_published` (a docente tries to write a grade
+    /// against an evaluation that is not in `published` status),
+    /// `forbidden_homeroom_only` (a docente tries to write against a
+    /// course_subject they only see via homeroom-view). Maps to 403
+    /// with a stable `code`.
+    #[error("Operation rejected ({code}): {message}")]
+    RuleViolation { code: &'static str, message: String },
+
     #[error("Database error: {0}")]
     Db(#[from] DbErr),
 
@@ -77,6 +96,12 @@ impl IntoResponse for AppError {
             ),
             AppError::Validation(msg) => (StatusCode::BAD_REQUEST, "validation_error", msg.clone()),
             AppError::Conflict { code, message } => (StatusCode::CONFLICT, code, message.clone()),
+            AppError::BusinessRule { code, message } => {
+                (StatusCode::BAD_REQUEST, code, message.clone())
+            }
+            AppError::RuleViolation { code, message } => {
+                (StatusCode::FORBIDDEN, code, message.clone())
+            }
             AppError::Db(e) => {
                 tracing::error!(error = %e, "database error");
                 (

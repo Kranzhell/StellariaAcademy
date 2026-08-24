@@ -105,7 +105,9 @@ impl Role {
                     | Permission::ScheduleRead
                     | Permission::ClassroomRead
                     | Permission::EvaluationRead
+                    | Permission::EvaluationManage
                     | Permission::GradeRead
+                    | Permission::GradeManage
             ),
         }
     }

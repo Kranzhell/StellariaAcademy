@@ -14,8 +14,11 @@ use axum::{
 
 use crate::core::state::AppState;
 
-/// Router de Fase 3. Las rutas son relativas; el prefijo `/api/v1`
-/// lo añade `main.rs` al componer el router raíz.
+/// Router del módulo `grading`. Las rutas son relativas; el prefijo
+/// `/api/v1` lo añade `main.rs` al componer el router raíz.
+///
+/// Iter 22 añade `GET /gradebook` y `GET /my-scope` para alimentar la
+/// matriz del gradebook y el banner stage-aware del home.
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/evaluations", post(controllers::create_evaluation))
@@ -39,4 +42,6 @@ pub fn router() -> Router<AppState> {
         .route("/term-results", post(controllers::create_term_result))
         .route("/term-results", get(controllers::list_term_results))
         .route("/term-results/{id}", get(controllers::get_term_result))
+        .route("/gradebook", get(controllers::get_gradebook))
+        .route("/my-scope", get(controllers::my_scope))
 }

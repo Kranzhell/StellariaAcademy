@@ -9,7 +9,7 @@ use crate::core::errors::{AppError, constraint_name, is_unique_violation};
 use crate::core::pagination::{Page, build_page};
 use crate::core::state::AppState;
 use crate::entities::sea_orm_active_enums::{
-    EmployeeType, EnrollmentStatus, GradingScaleType, TeacherAssignmentRole,
+    AcademicStage, EmployeeType, EnrollmentStatus, GradingScaleType, TeacherAssignmentRole,
     TeacherAssignmentStatus,
 };
 use crate::entities::{
@@ -234,6 +234,14 @@ fn grading_scale_to_str(s: GradingScaleType) -> String {
         GradingScaleType::Quantitative1_20 => "quantitative_1_20".to_string(),
         GradingScaleType::QualitativeLettersAE => "qualitative_letters_a_e".to_string(),
         GradingScaleType::QualitativeDescriptiveEbra => "qualitative_descriptive_ebra".to_string(),
+    }
+}
+
+fn stage_to_str(s: AcademicStage) -> String {
+    match s {
+        AcademicStage::Preschool => "preschool".to_string(),
+        AcademicStage::Primary => "primary".to_string(),
+        AcademicStage::HighSchool => "high_school".to_string(),
     }
 }
 
@@ -470,6 +478,8 @@ fn to_course_response(
             id: a.id,
             level_number: a.level_number,
             name: a.name.clone(),
+            stage: stage_to_str(a.stage.clone()),
+            default_grading_scale: grading_scale_to_str(a.default_grading_scale.clone()),
         }),
     }
 }
@@ -969,6 +979,7 @@ fn to_teacher_assignment_response(
             id: c.id,
             course_id: c.course_id,
             subject_id: c.subject_id,
+            grading_scale: grading_scale_to_str(c.grading_scale.clone()),
         }),
         employee: emp.map(|e| EmployeeSummary {
             id: e.id,

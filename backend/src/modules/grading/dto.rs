@@ -190,3 +190,88 @@ pub struct AuditEntry<'a> {
     pub after_data: Option<serde_json::Value>,
     pub reason: Option<&'a str>,
 }
+
+// ── Gradebook (matriz agregada) ───────────────────────────────────────
+
+/// Summary enriquecido de `course_subject` para la grilla del gradebook
+/// y el endpoint `my-scope`. Incluye el nombre legible de la materia y
+/// del curso, además de la escala y la etapa, para que el cliente
+/// renderice el picker sin pedir joins adicionales.
+#[derive(Debug, Serialize)]
+pub struct CourseSubjectGradebookSummary {
+    pub id: Uuid,
+    pub course_id: Uuid,
+    pub subject_id: Uuid,
+    pub course_section: String,
+    pub subject_name: String,
+    /// `"quantitative_1_20"`, `"qualitative_letters_a_e"` o
+    /// `"qualitative_descriptive_ebra"` (string canónico). String en
+    /// vez de `GradingScaleType` para que la serialización JSON use el
+    /// `string_value` del enum (el `DeriveActiveEnum` de SeaORM sólo
+    /// controla el round-trip DB, no el wire).
+    pub grading_scale: String,
+    /// `"preschool"`, `"primary"` o `"high_school"`.
+    pub course_stage: String,
+}
+
+/// Resumen de un enrollment para la columna "estudiante" de la grilla
+/// del gradebook. `student_first_names` / `student_last_names` /
+/// `student_code` son `Option` porque la fuente (`people`,
+/// `students`) puede no tenerlos en algún corner case de seed.
+#[derive(Debug, Serialize)]
+pub struct GradebookEnrollmentSummary {
+    pub id: Uuid,
+    pub student_id: Uuid,
+    pub student_code: Option<String>,
+    pub student_first_names: Option<String>,
+    pub student_last_names: Option<String>,
+    pub status: String,
+}
+
+/// Query params para `GET /api/v1/grading/gradebook`.
+#[derive(Debug, Deserialize)]
+pub struct GradebookQuery {
+    pub course_subject_id: Uuid,
+    pub term_id: Uuid,
+}
+
+/// Respuesta agregada del gradebook. Devuelve todo lo necesario para
+/// renderizar la matriz `(evaluaciones × estudiantes)` en una sola
+/// carga. Cierra el N+1 que tendría el cliente si compusiera la
+/// matriz con tres llamadas separadas. Ver ADR-0011 y
+/// `docs/proposals/0005-gradebook-entry-surface.md`.
+#[derive(Debug, Serialize)]
+pub struct GradebookResponse {
+    pub course_subject: CourseSubjectGradebookSummary,
+    pub term: TermEvalSummary,
+    pub evaluations: Vec<EvaluationResponse>,
+    pub enrollments: Vec<GradebookEnrollmentSummary>,
+    pub grades: Vec<GradeResponse>,
+    pub term_result: Option<TermResultResponse>,
+}
+
+/// Respuesta del endpoint `GET /api/v1/grading/my-scope`. Lista los
+/// `course_subjects` que el solicitante tiene en su `TeacherScope`
+/// (base + homeroom-view) en el año escolar activo, junto con los
+/// lapsos disponibles por cada uno. El campo `stages` agregado es lo
+/// que el banner stage-aware del home consume para decidir el copy.
+#[derive(Debug, Serialize)]
+pub struct MyScopeResponse {
+    /// Etapas presentes en el alcance del docente (e.g.
+    /// `["preschool", "primary"]`). Strings en vez de `AcademicStage`
+    /// para que el wire use el `string_value`.
+    pub stages: Vec<String>,
+    pub course_subjects: Vec<MyScopeCourseSubject>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MyScopeCourseSubject {
+    pub id: Uuid,
+    pub course_id: Uuid,
+    pub course_section: String,
+    pub subject_id: Uuid,
+    pub subject_name: String,
+    pub grading_scale: String,
+    pub course_stage: String,
+    pub available_terms: Vec<TermEvalSummary>,
+}
