@@ -23,6 +23,93 @@
     </aside>
   }
 
+  <!-- Stage-aware banner (Iter 22 / ADR-0011) -->
+  @if (stages().length > 0) {
+    <aside
+      data-testid="stage-banner"
+      class="flex items-start gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+      <span class="material-symbols-outlined text-(--color-accent) mt-0.5" aria-hidden="true">school</span>
+      <div class="flex flex-col gap-1 text-sm">
+        <p class="font-medium text-(--color-text)">Etapas en tu alcance</p>
+        <div class="flex flex-wrap gap-2">
+          @for (stage of stages(); track stage; let i = $index) {
+            <span
+              [class]="stageTone(stage)"
+              class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+              [attr.data-testid]="'stage-badge-' + i">
+              {{ stageLabel(stage) }}
+            </span>
+          }
+        </div>
+      </div>
+    </aside>
+  }
+
+  <!-- Picker del gradebook (Iter 22) -->
+  @if (courseSubjects().length > 0) {
+    <section
+      data-testid="gradebook-picker"
+      class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      <header class="flex flex-col gap-1">
+        <h2 class="font-medium text-(--color-text)">Abrir libro de calificaciones</h2>
+        <p class="text-sm text-(--color-text-muted)">
+          Elige la materia y el lapso; el libro se abrirá en una matriz con todos los estudiantes.
+        </p>
+      </header>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Materia</span>
+          <select
+            data-testid="course-subject-select"
+            class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+            [(ngModel)]="selectedCourseSubjectId">
+            @for (cs of courseSubjects(); track cs.id) {
+              <option [value]="cs.id">
+                {{ cs.subject_name }} · {{ cs.course_section }}
+              </option>
+            }
+          </select>
+          @if (selectedScaleLabel(); as lbl) {
+            <span class="text-xs text-(--color-text-muted)">Escala: {{ lbl }}</span>
+          }
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Lapso</span>
+          <select
+            data-testid="term-select"
+            class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+            [(ngModel)]="selectedTermId">
+            @for (t of availableTerms(); track t.id) {
+              <option [value]="t.id">
+                Lapso {{ t.term_number }}{{ t.name ? ' · ' + t.name : '' }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
+      <div>
+        <button
+          type="button"
+          data-testid="open-gradebook"
+          class="inline-flex items-center gap-2 bg-(--color-accent) text-(--color-accent-contrast) rounded-lg px-4 py-2 text-sm font-medium hover:bg-(--color-accent-hover) disabled:opacity-50"
+          [disabled]="!selectedCourseSubjectId() || !selectedTermId()"
+          (click)="openGradebook()">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">grid_on</span>
+          Abrir libro de calificaciones
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (loadingMyScope()) {
+    <p class="text-sm text-(--color-text-muted)" data-testid="loading-my-scope">
+      Cargando tu alcance…
+    </p>
+  }
+  @if (loadError(); as err) {
+    <p class="text-sm text-(--color-danger)" role="alert" data-testid="load-error">{{ err }}</p>
+  }
+
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
     <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
     <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
