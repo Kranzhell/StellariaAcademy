@@ -220,11 +220,11 @@ async fn create_grade_should_return_201_when_quantitative() {
     assert!(json["supersedes_grade_id"].is_null());
 }
 
-// AC-2: POST con qualitative_grade válido → 201.
+// AC-2: POST con qualitative_grade válido → 201 (en un course_subject con escala cualitativa).
 #[tokio::test]
 async fn create_grade_should_return_201_when_qualitative() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let f = make_fixture(&app).await;
+    let f = make_fixture_with_qualitative_scale(&app).await;
 
     let (status, json) = request_json(
         &app,
@@ -236,6 +236,129 @@ async fn create_grade_should_return_201_when_qualitative() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(json["qualitative_grade"], "A");
+}
+
+/// Variante del fixture base con `course_subject.grading_scale =
+/// qualitative_letters_a_e`. Necesaria para que el contrato
+/// `scale_mismatch` introducido en [ADR-0011](../../docs/decisions/0011-teacher-can-write-grades.md)
+/// permita notas cualitativas.
+async fn make_fixture_with_qualitative_scale(app: &common::TestApp) -> Fixture {
+    let token = common::bootstrap_and_login(
+        &app.router,
+        "director-grade-q@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await;
+    let (sy_id, [term_id, _t2, _t3]) =
+        common::create_school_year_with_lapsos(app, &token, 2026).await;
+    let al_id = common::create_academic_level(app, &token).await;
+    let (_, course) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/courses",
+        &token,
+        Some(json!({
+            "school_year_id": sy_id,
+            "academic_level_id": al_id,
+            "section": "A"
+        })),
+    )
+    .await;
+    let course_id: Uuid = course["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    let (_, subject) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/subjects",
+        &token,
+        Some(json!({
+            "name": format!("Cual {}", Uuid::new_v4()),
+            "default_grading_scale": "qualitative_letters_a_e"
+        })),
+    )
+    .await;
+    let subject_id: Uuid = subject["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    let (_, cs) = request_json(
+        app,
+        Method::POST,
+        &format!("/api/v1/courses/{course_id}/subjects"),
+        &token,
+        Some(json!({
+            "subject_id": subject_id,
+            "grading_scale": "qualitative_letters_a_e"
+        })),
+    )
+    .await;
+    let course_subject_id: Uuid = cs["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    let (_, student) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/students",
+        &token,
+        Some(json!({
+            "person": {"first_names": "S", "last_names": "T"},
+            "student_code": format!("STU-{}", Uuid::new_v4())
+        })),
+    )
+    .await;
+    let student_id: Uuid = student["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    let (_, enr) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/enrollments",
+        &token,
+        Some(json!({
+            "student_id": student_id,
+            "school_year_id": sy_id,
+            "course_id": course_id
+        })),
+    )
+    .await;
+    let enrollment_id: Uuid = enr["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    let (_, ev) = request_json(
+        app,
+        Method::POST,
+        "/api/v1/evaluations",
+        &token,
+        Some(json!({
+            "course_subject_id": course_subject_id,
+            "term_id": term_id,
+            "evaluation_number": 1,
+            "title": "Examen 1",
+            "weight_percentage": 30.0
+        })),
+    )
+    .await;
+    let evaluation_id: Uuid = ev["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+    Fixture {
+        token,
+        enrollment_id,
+        course_subject_id,
+        evaluation_id,
+    }
 }
 
 // AC-3: POST sin ninguno → 400.
