@@ -7,15 +7,6 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
 // AC-1: Crear persona válida → 201
 #[tokio::test]
 async fn create_person_should_return_201_when_valid() {
@@ -36,7 +27,7 @@ async fn create_person_should_return_201_when_valid() {
         "email": "juan.perez@test.edu"
     });
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -73,7 +64,7 @@ async fn create_person_should_return_409_when_document_taken() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body1 = json!({
         "first_names": "Juan",
@@ -121,7 +112,7 @@ async fn create_person_should_return_409_when_document_taken() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "person_document_taken");
+    assert_eq!(common::extract_error_code(&body), "person_document_taken");
 }
 
 // AC-3: Documento tipo sin número (o viceversa) → 400 validation_error
@@ -134,7 +125,7 @@ async fn create_person_should_return_400_when_document_pair_incomplete() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "first_names": "Juan",
@@ -161,7 +152,7 @@ async fn create_person_should_return_400_when_document_pair_incomplete() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-4: Crear estudiante (persona + estudiante en transacción) → 201
@@ -174,7 +165,7 @@ async fn create_student_should_return_201_when_valid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "person": {
@@ -219,7 +210,7 @@ async fn create_student_should_return_409_when_code_taken() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "person": {"first_names": "Maria", "last_names": "Lopez"},
@@ -263,7 +254,7 @@ async fn create_student_should_return_409_when_code_taken() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "student_code_taken");
+    assert_eq!(common::extract_error_code(&body), "student_code_taken");
 }
 
 // AC-6: Crear empleado teacher → 201
@@ -276,7 +267,7 @@ async fn create_employee_should_return_201_when_valid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "person": {
@@ -324,7 +315,7 @@ async fn create_employee_should_return_409_when_code_taken() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "person": {"first_names": "Carlos", "last_names": "Mendoza"},
@@ -370,7 +361,7 @@ async fn create_employee_should_return_409_when_code_taken() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "employee_code_taken");
+    assert_eq!(common::extract_error_code(&body), "employee_code_taken");
 }
 
 // AC-8: Crear representante → 201
@@ -383,7 +374,7 @@ async fn create_guardian_should_return_201_when_valid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "person": {
@@ -428,7 +419,7 @@ async fn link_guardian_should_return_201_when_valid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     // Crear estudiante
     let student_body = json!({
@@ -527,7 +518,7 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     // Crear estudiante
     let student_body = json!({
@@ -611,7 +602,7 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
             .await
             .expect("test assertion")
             .to_bytes();
-        assert_eq!(extract_error_code(&body), "duplicate_primary_guardian");
+        assert_eq!(common::extract_error_code(&body), "duplicate_primary_guardian");
     }
 }
 
@@ -645,7 +636,7 @@ async fn list_students_should_return_200_with_person_data() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     // Crear un estudiante
     let body = json!({
@@ -704,7 +695,7 @@ async fn delete_person_should_soft_delete_and_then_404() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     // Crear persona
     let body = json!({
@@ -779,7 +770,7 @@ async fn list_people_should_return_page_when_under_limit() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     for i in 0..3 {
         let body = json!({
@@ -851,7 +842,7 @@ async fn list_people_should_return_next_cursor_when_over_limit() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     for i in 0..20 {
         let body = json!({
@@ -919,7 +910,7 @@ async fn list_people_should_return_next_page_when_cursor_provided() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     for i in 0..20 {
         let body = json!({
@@ -1014,7 +1005,7 @@ async fn list_people_should_paginate_with_custom_limit() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     for i in 0..2 {
         let body = json!({
@@ -1100,7 +1091,7 @@ async fn list_people_should_return_400_when_cursor_invalid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let resp = app
         .router
@@ -1120,7 +1111,7 @@ async fn list_people_should_return_400_when_cursor_invalid() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-P7: Personas soft-deleted no aparecen en el listado (deleted_at IS NULL).
@@ -1133,7 +1124,7 @@ async fn list_people_should_exclude_soft_deleted() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let body = json!({
         "first_names": "ToDelete",
@@ -1211,7 +1202,7 @@ async fn list_employees_should_return_page_when_under_limit() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let resp = app
         .router
@@ -1249,7 +1240,7 @@ async fn list_employees_should_filter_by_employee_type() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     for i in 0..2 {
         let body = json!({
@@ -1329,7 +1320,7 @@ async fn list_employees_should_return_400_when_employee_type_invalid() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let resp = app
         .router
@@ -1349,7 +1340,7 @@ async fn list_employees_should_return_400_when_employee_type_invalid() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-SG1: GET /api/v1/students/{id}/guardians responde Page<T> con los
@@ -1363,7 +1354,7 @@ async fn list_student_guardians_should_return_page_when_under_limit() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let student_body = json!({
         "person": {"first_names": "Nino", "last_names": "Paginacion"},
@@ -1480,7 +1471,7 @@ async fn list_students_should_return_page_shape() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let resp = app
         .router
@@ -1515,7 +1506,7 @@ async fn list_guardians_should_return_page_shape() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
 
     let resp = app
         .router
@@ -1546,7 +1537,7 @@ async fn list_guardians_should_return_page_shape() {
 
 /// Crea una persona y devuelve su id. Helper para los tests de PATCH.
 async fn create_person_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -1588,7 +1579,7 @@ async fn update_person_should_return_200_when_valid_fields() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -1652,7 +1643,7 @@ async fn update_person_should_return_400_when_body_empty() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1672,7 +1663,7 @@ async fn update_person_should_return_400_when_body_empty() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-P3: PATCH con email inválido → 400 validation_error.
@@ -1693,7 +1684,7 @@ async fn update_person_should_return_400_when_email_invalid() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1713,7 +1704,7 @@ async fn update_person_should_return_400_when_email_invalid() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-P4: PATCH sobre id inexistente → 404.
@@ -1727,7 +1718,7 @@ async fn update_person_should_return_404_when_not_found() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1767,7 +1758,7 @@ async fn update_person_should_clear_email_when_empty_string() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1791,7 +1782,7 @@ async fn update_person_should_clear_email_when_empty_string() {
 
 /// Crea un empleado y devuelve su id. Helper para los tests de PATCH.
 async fn create_employee_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -1836,7 +1827,7 @@ async fn update_employee_should_return_200_when_valid_fields() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -1889,7 +1880,7 @@ async fn update_employee_should_return_400_when_body_empty() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1909,7 +1900,7 @@ async fn update_employee_should_return_400_when_body_empty() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-E-PATCH-3: PATCH con código ya en uso por otro empleado → 409.
@@ -1947,7 +1938,7 @@ async fn update_employee_should_return_409_when_code_taken_by_other() {
     .await;
 
     // PATCH del segundo para usar "EMP-A" → 409.
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -1967,7 +1958,7 @@ async fn update_employee_should_return_409_when_code_taken_by_other() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "employee_code_taken");
+    assert_eq!(common::extract_error_code(&body), "employee_code_taken");
 }
 
 // AC-E-PATCH-4: PATCH sobre id inexistente → 404.
@@ -1981,7 +1972,7 @@ async fn update_employee_should_return_404_when_not_found() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -2004,7 +1995,7 @@ async fn update_employee_should_return_404_when_not_found() {
 // =============================================================================
 
 async fn create_student_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -2047,7 +2038,7 @@ async fn update_student_should_return_200_when_valid_fields() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -2092,7 +2083,7 @@ async fn update_student_should_return_400_when_body_empty() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -2139,7 +2130,7 @@ async fn update_student_should_return_409_when_code_taken_by_other() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -2159,7 +2150,7 @@ async fn update_student_should_return_409_when_code_taken_by_other() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "student_code_taken");
+    assert_eq!(common::extract_error_code(&body), "student_code_taken");
 }
 
 #[tokio::test]
@@ -2172,7 +2163,7 @@ async fn update_student_should_return_404_when_not_found() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -2197,7 +2188,7 @@ async fn update_student_should_return_404_when_not_found() {
 // =============================================================================
 
 async fn create_guardian_and_get_id(app: &common::TestApp, token: &str, body: Value) -> String {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -2241,7 +2232,7 @@ async fn update_guardian_should_return_200_when_valid_field() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -2284,7 +2275,7 @@ async fn update_guardian_should_return_400_when_body_empty() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(
@@ -2312,7 +2303,7 @@ async fn update_guardian_should_return_404_when_not_found() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .oneshot(

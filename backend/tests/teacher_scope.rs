@@ -10,53 +10,10 @@
 
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
-use tower::ServiceExt;
+use serde_json::json;
 use uuid::Uuid;
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
 
 #[allow(dead_code)]
 struct CourseFixture {
@@ -85,7 +42,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         common::create_school_year_with_lapsos(app, &director_token, 2026).await;
     let al_id = common::create_academic_level(app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         app,
         Method::POST,
         "/api/v1/courses",
@@ -103,12 +60,12 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -117,7 +74,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -131,14 +88,14 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "T"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -148,7 +105,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         app,
         Method::POST,
         "/api/v1/enrollments",
@@ -166,7 +123,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, ev) = request_json(
+    let (_, ev) = common::request_json(
         app,
         Method::POST,
         "/api/v1/evaluations",
@@ -186,7 +143,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, grade) = request_json(
+    let (_, grade) = common::request_json(
         app,
         Method::POST,
         "/api/v1/grades",
@@ -205,7 +162,7 @@ async fn make_course_fixture(app: &common::TestApp) -> CourseFixture {
         .parse()
         .expect("test assertion");
 
-    let (_, term_result) = request_json(
+    let (_, term_result) = common::request_json(
         app,
         Method::POST,
         "/api/v1/term-results",
@@ -251,7 +208,7 @@ async fn teacher_with_no_assignments_sees_empty_evaluations_list() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/evaluations",
@@ -278,7 +235,7 @@ async fn teacher_with_no_assignments_sees_empty_grades_list() {
     )
     .await;
 
-    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     assert_eq!(
         body["items"].as_array().expect("test assertion").len(),
         0,
@@ -298,7 +255,7 @@ async fn teacher_with_no_assignments_sees_empty_term_results_list() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -328,7 +285,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_evaluations() {
     .await;
 
     // Crea teacher_assignments para el docente.
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -343,7 +300,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_evaluations() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/evaluations",
@@ -377,7 +334,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_grades() {
     )
     .await;
 
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -392,7 +349,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_grades() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1, "teacher con asignación debe ver 1 nota");
     assert_eq!(
@@ -415,7 +372,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_term_results() {
     )
     .await;
 
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -430,7 +387,7 @@ async fn teacher_with_assignment_sees_only_own_course_subject_term_results() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -453,7 +410,7 @@ async fn director_sees_all_evaluations() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_course_fixture(&app).await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/evaluations",
@@ -474,7 +431,7 @@ async fn director_sees_all_grades() {
     let f = make_course_fixture(&app).await;
 
     let (_, body) =
-        request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
+        common::request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
     assert_eq!(
         body["items"].as_array().expect("test assertion").len(),
         1,
@@ -487,7 +444,7 @@ async fn director_sees_all_term_results() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_course_fixture(&app).await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -530,7 +487,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     let al_id = common::create_academic_level(&app, &director_token).await;
 
     // Curso con el docente como homeroom-teacher.
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -550,12 +507,12 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion");
 
     // Dos materias en el curso.
-    let (_, subject1) = request_json(
+    let (_, subject1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M1")})),
     )
     .await;
     let subject1_id: Uuid = subject1["id"]
@@ -563,12 +520,12 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject2) = request_json(
+    let (_, subject2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M2")})),
     )
     .await;
     let subject2_id: Uuid = subject2["id"]
@@ -577,7 +534,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -590,7 +547,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs2) = request_json(
+    let (_, cs2) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -605,14 +562,14 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion");
 
     // Estudiante + matrícula.
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "T"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -621,7 +578,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -640,7 +597,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion");
 
     // Evaluación + nota en cs1 (el docente SÍ tiene asignación aquí).
-    let (_, ev1) = request_json(
+    let (_, ev1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -659,7 +616,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, _grade1) = request_json(
+    let (_, _grade1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -674,7 +631,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     .await;
 
     // Evaluación + nota en cs2 (el docente NO tiene asignación aquí).
-    let (_, ev2) = request_json(
+    let (_, ev2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -693,7 +650,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, _grade2) = request_json(
+    let (_, _grade2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -708,7 +665,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     .await;
 
     // teacher_assignments solo sobre cs1 (base).
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -724,7 +681,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     assert_eq!(ta_status, StatusCode::CREATED);
 
     // El docente ve ambas notas: cs1 por base, cs2 por homeroom-view.
-    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -765,7 +722,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -784,12 +741,12 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         .parse()
         .expect("test assertion");
 
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -797,7 +754,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -811,14 +768,14 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         .parse()
         .expect("test assertion");
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "T"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -827,7 +784,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -846,7 +803,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
         .expect("test assertion");
 
     // term_result en cs (NO hay teacher_assignments, solo homeroom-view).
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -860,7 +817,7 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_term_results() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -898,7 +855,7 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
     let al_id = common::create_academic_level(&app, &director_token).await;
 
     // Curso con el docente como homeroom-teacher.
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -917,12 +874,12 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         .parse()
         .expect("test assertion");
 
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -930,7 +887,7 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -945,7 +902,7 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
         .expect("test assertion");
 
     // Evaluación en cs (no hay teacher_assignments; solo homeroom-view).
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -963,7 +920,7 @@ async fn teacher_as_homeroom_guide_does_not_see_evaluations_outside_scope() {
     // El docente NO debe ver la evaluación (ADR-0009 D4: las
     // evaluaciones quedan fuera del homeroom-view, son planificación
     // del docente de la materia).
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/evaluations",
@@ -993,7 +950,7 @@ async fn teacher_attempting_to_create_grade_gets_403_from_matrix() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -1025,7 +982,7 @@ async fn teacher_attempting_to_supersede_grade_gets_403_from_matrix() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/grades/{}", f.grade_id),
@@ -1055,7 +1012,7 @@ async fn teacher_attempting_to_void_grade_gets_403_from_matrix() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/grades/{}", f.grade_id),
@@ -1082,7 +1039,7 @@ async fn teacher_attempting_to_create_evaluation_gets_403_from_matrix() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -1111,7 +1068,7 @@ async fn teacher_attempting_to_create_term_result_gets_403_from_matrix() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -1141,7 +1098,7 @@ async fn teacher_with_no_assignments_sees_empty_schedule_slots_list() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/schedule-slots",
@@ -1176,7 +1133,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
     let (sy_id, [term_id, _t2, _t3]) =
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1193,12 +1150,12 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -1206,7 +1163,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (cls_status, classroom) = request_json(
+    let (cls_status, classroom) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -1225,7 +1182,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -1240,7 +1197,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         .expect("test assertion");
 
     // Crear teacher_assignment sobre cs1 con nuestro docente.
-    let (_, ta1) = request_json(
+    let (_, ta1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -1260,7 +1217,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
         .expect("test assertion");
 
     // schedule_slot en cs1.
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/schedule-slots",
@@ -1280,7 +1237,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
     .await;
 
     // Director ve los schedule_slots.
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/schedule-slots",
@@ -1295,7 +1252,7 @@ async fn teacher_with_assignment_only_sees_own_course_subject_schedule_slots() {
     );
 
     // Teacher ve el schedule_slot (su única assignment).
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/schedule-slots",
@@ -1332,7 +1289,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
     let al_id = common::create_academic_level(&app, &director_token).await;
 
     // Curso con el docente como homeroom.
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1350,12 +1307,12 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -1363,7 +1320,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (cls_status, classroom) = request_json(
+    let (cls_status, classroom) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -1382,7 +1339,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -1397,7 +1354,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .expect("test assertion");
 
     // teacher_assignment con OTRO docente (no el guide).
-    let (_, other_teacher) = request_json(
+    let (_, other_teacher) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/employees",
@@ -1414,7 +1371,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, ta) = request_json(
+    let (_, ta) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -1434,7 +1391,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
         .expect("test assertion");
 
     // schedule_slot en cs (el docente guía NO tiene assignment aquí).
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/schedule-slots",
@@ -1454,7 +1411,7 @@ async fn teacher_as_homeroom_guide_does_not_see_schedule_slots_outside_scope() {
     .await;
 
     // Guía NO debe ver el schedule_slot (ADR-0010 D5-bis excluye schedule_slots).
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/schedule-slots",
@@ -1492,7 +1449,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1510,12 +1467,12 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -1523,7 +1480,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -1537,14 +1494,14 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         .parse()
         .expect("test assertion");
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "T"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -1553,7 +1510,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -1571,7 +1528,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
         .parse()
         .expect("test assertion");
 
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -1586,7 +1543,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
     .await;
 
     // Como guía, el docente ve el term_result.
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -1601,7 +1558,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
     );
 
     // Desvincular al docente como guía vía PATCH.
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{course_id}"),
@@ -1612,7 +1569,7 @@ async fn ex_guide_loses_homeroom_view_after_unassignment() {
     assert_eq!(status, StatusCode::OK, "PATCH course failed");
 
     // El docente ya no es guía: no ve nada.
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -1658,7 +1615,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
     let al_id = common::create_academic_level(&app, &director_token).await;
 
     // Curso A con teacher_a como homeroom.
-    let (_, course_a) = request_json(
+    let (_, course_a) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1678,7 +1635,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .expect("test assertion");
 
     // Curso B con teacher_b como homeroom.
-    let (_, course_b) = request_json(
+    let (_, course_b) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1698,12 +1655,12 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .expect("test assertion");
 
     // Materia en curso A.
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -1711,7 +1668,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs_a) = request_json(
+    let (_, cs_a) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_a_id}/subjects"),
@@ -1726,14 +1683,14 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .expect("test assertion");
 
     // Estudiante matriculado en A.
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "T"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -1742,7 +1699,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -1760,7 +1717,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
         .parse()
         .expect("test assertion");
 
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -1775,7 +1732,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
     .await;
 
     // teacher_a ve el term_result (su guía).
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -1790,7 +1747,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
     );
 
     // Cambiar al estudiante de A a B.
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/enrollments/{enrollment_id}"),
@@ -1801,7 +1758,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
     assert_eq!(status, StatusCode::OK, "PATCH enrollment failed");
 
     // Crear nueva matrícula en B.
-    let (_, _) = request_json(
+    let (_, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -1815,7 +1772,7 @@ async fn course_change_transfers_student_visibility_to_new_guide() {
     .await;
 
     // teacher_a ya no es guía del estudiante: no ve el term_result.
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -1853,7 +1810,7 @@ async fn patch_course_should_set_homeroom_teacher_id() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1873,7 +1830,7 @@ async fn patch_course_should_set_homeroom_teacher_id() {
 
     assert!(course["homeroom_teacher_id"].is_null());
 
-    let (status, body) = request_json(
+    let (status, body) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{course_id}"),
@@ -1911,7 +1868,7 @@ async fn patch_course_should_clear_homeroom_teacher_id_with_null() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -1936,7 +1893,7 @@ async fn patch_course_should_clear_homeroom_teacher_id_with_null() {
         teacher_id.to_string()
     );
 
-    let (status, body) = request_json(
+    let (status, body) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{course_id}"),
@@ -1958,7 +1915,7 @@ async fn patch_course_should_return_404_when_course_missing() {
     )
     .await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{}", Uuid::new_v4()),
@@ -1982,7 +1939,7 @@ async fn patch_course_should_400_when_max_capacity_invalid() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2000,7 +1957,7 @@ async fn patch_course_should_400_when_max_capacity_invalid() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{course_id}"),
@@ -2024,7 +1981,7 @@ async fn patch_course_should_400_when_homeroom_teacher_id_not_an_employee() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2042,7 +1999,7 @@ async fn patch_course_should_400_when_homeroom_teacher_id_not_an_employee() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/courses/{course_id}"),
@@ -2090,7 +2047,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2109,12 +2066,12 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (_, subject1) = request_json(
+    let (_, subject1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M1")})),
     )
     .await;
     let subject1_id: Uuid = subject1["id"]
@@ -2123,7 +2080,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2138,7 +2095,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .expect("test assertion");
 
     // El docente imparte cs1 (entra en base scope).
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -2153,14 +2110,14 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "B"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -2169,7 +2126,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -2187,7 +2144,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (_, ev) = request_json(
+    let (_, ev) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -2207,7 +2164,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -2221,7 +2178,7 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
     )
     .await;
 
-    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -2257,7 +2214,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2277,12 +2234,12 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion");
 
     // cs1 la imparte el docente; cs2 NO — solo visible por homeroom-view.
-    let (_, subject1) = request_json(
+    let (_, subject1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M1")})),
     )
     .await;
     let subject1_id: Uuid = subject1["id"]
@@ -2290,12 +2247,12 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject2) = request_json(
+    let (_, subject2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M2")})),
     )
     .await;
     let subject2_id: Uuid = subject2["id"]
@@ -2304,7 +2261,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2317,7 +2274,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs2) = request_json(
+    let (_, cs2) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2331,7 +2288,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -2346,14 +2303,14 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "H"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -2362,7 +2319,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -2381,7 +2338,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion");
 
     // Nota en cs1 (base scope) y nota en cs2 (homeroom-view).
-    let (_, ev1) = request_json(
+    let (_, ev1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -2400,7 +2357,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, ev2) = request_json(
+    let (_, ev2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/evaluations",
@@ -2420,7 +2377,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -2433,7 +2390,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -2447,7 +2404,7 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
     )
     .await;
 
-    let (_, body) = request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -2486,7 +2443,7 @@ async fn director_seeing_a_grade_has_via_homeroom_view_false() {
     let f = make_course_fixture(&app).await;
 
     let (_, body) =
-        request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
+        common::request_json(&app, Method::GET, "/api/v1/grades", &f.director_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1);
     assert!(
@@ -2518,7 +2475,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2537,12 +2494,12 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (_, subject1) = request_json(
+    let (_, subject1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M1")})),
     )
     .await;
     let subject1_id: Uuid = subject1["id"]
@@ -2551,7 +2508,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2565,7 +2522,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -2580,14 +2537,14 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "TR"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -2596,7 +2553,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -2614,7 +2571,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
         .parse()
         .expect("test assertion");
 
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -2628,7 +2585,7 @@ async fn term_result_in_base_scope_has_via_homeroom_view_false() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",
@@ -2671,7 +2628,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         common::create_school_year_with_lapsos(&app, &director_token, 2026).await;
     let al_id = common::create_academic_level(&app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -2690,12 +2647,12 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    let (_, subject1) = request_json(
+    let (_, subject1) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M1 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M1")})),
     )
     .await;
     let subject1_id: Uuid = subject1["id"]
@@ -2703,12 +2660,12 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, subject2) = request_json(
+    let (_, subject2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
-        Some(json!({"name": format!("M2 {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M2")})),
     )
     .await;
     let subject2_id: Uuid = subject2["id"]
@@ -2717,7 +2674,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    let (_, cs1) = request_json(
+    let (_, cs1) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2730,7 +2687,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, cs2) = request_json(
+    let (_, cs2) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -2744,7 +2701,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .parse()
         .expect("test assertion");
 
-    let (ta_status, _) = request_json(
+    let (ta_status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -2759,14 +2716,14 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "TR2"},
-            "student_code": format!("STU-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU")
         })),
     )
     .await;
@@ -2775,7 +2732,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion")
         .parse()
         .expect("test assertion");
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/enrollments",
@@ -2794,7 +2751,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         .expect("test assertion");
 
     // Resultado de lapso en cs1 (base) y en cs2 (homeroom-view).
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -2807,7 +2764,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
         })),
     )
     .await;
-    request_json(
+    common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -2821,7 +2778,7 @@ async fn term_result_in_homeroom_only_scope_has_via_homeroom_view_true() {
     )
     .await;
 
-    let (_, body) = request_json(
+    let (_, body) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/term-results",

@@ -1,27 +1,18 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Request, Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
 use http_body_util::BodyExt;
-use serde_json::{Value, json};
 use tower::ServiceExt;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
+use serde_json::{Value, json};
 
 async fn create_school_year(
     app: &common::TestApp,
     token: &str,
     body: Value,
 ) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -82,7 +73,7 @@ async fn create_school_year_should_auto_create_three_terms() {
     assert_eq!(status, StatusCode::CREATED);
     let year_id = year_json["id"].as_str().expect("test assertion");
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -144,7 +135,7 @@ async fn create_school_year_should_return_400_when_year_out_of_range() {
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
-        extract_error_code(json.to_string().as_bytes()),
+        common::extract_error_code(json.to_string().as_bytes()),
         "validation_error"
     );
 }
@@ -213,7 +204,7 @@ async fn create_school_year_should_return_409_when_dates_overlap() {
     .await;
     assert_eq!(status2, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(json2.to_string().as_bytes()),
+        common::extract_error_code(json2.to_string().as_bytes()),
         "school_year_overlap"
     );
 }
@@ -259,7 +250,7 @@ async fn create_school_year_should_atomic_switch_when_override_current() {
 
     // El primer año debe haber perdido el flag
     let first_id = json1["id"].as_str().expect("test assertion");
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -297,7 +288,7 @@ async fn create_academic_term_should_return_400_when_term_number_out_of_range() 
     assert_eq!(status, StatusCode::CREATED);
     let year_id = year_json["id"].as_str().expect("test assertion");
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -325,7 +316,7 @@ async fn create_academic_term_should_return_400_when_term_number_out_of_range() 
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&bytes), "validation_error");
+    assert_eq!(common::extract_error_code(&bytes), "validation_error");
 }
 
 // AC-8: GET /academic-levels devuelve los 14 niveles canónicos (3 + 6 + 5).
@@ -339,7 +330,7 @@ async fn list_academic_levels_should_return_14_seeded_levels() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -398,7 +389,7 @@ async fn create_academic_level_should_return_400_when_stage_invalid() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -427,7 +418,7 @@ async fn create_academic_level_should_return_400_when_stage_invalid() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&bytes), "validation_error");
+    assert_eq!(common::extract_error_code(&bytes), "validation_error");
 }
 
 // AC-10: POST /academic-levels con stage+level_number ya sembrado devuelve 409.
@@ -441,7 +432,7 @@ async fn create_academic_level_should_return_409_when_stage_level_taken() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -470,7 +461,7 @@ async fn create_academic_level_should_return_409_when_stage_level_taken() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&bytes), "academic_level_taken");
+    assert_eq!(common::extract_error_code(&bytes), "academic_level_taken");
 }
 
 // AC-11: PATCH /school-years/{id} actualiza fechas.
@@ -488,7 +479,7 @@ async fn update_school_year_should_change_dates() {
     assert_eq!(status, StatusCode::CREATED);
     let year_id = year_json["id"].as_str().expect("test assertion");
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -535,7 +526,7 @@ async fn update_academic_term_should_change_dates() {
     let year_id = year_json["id"].as_str().expect("test assertion");
 
     // Listar lapsos y elegir el primero por número de lapso (orden estable).
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -608,7 +599,7 @@ async fn get_school_year_should_return_404_when_not_found() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -663,7 +654,7 @@ async fn teacher_can_read_but_not_write_academic_calendar() {
         "teacher@test.edu",
         "teacher",
     );
-    let (hk, hv) = auth_header(&teacher_token);
+    let (hk, hv) = common::auth_header(&teacher_token);
 
     // GET → 200
     let resp = app
@@ -723,7 +714,7 @@ async fn list_school_years_should_paginate_with_cursor() {
         assert_eq!(status, StatusCode::CREATED);
     }
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -781,7 +772,7 @@ async fn list_school_years_should_return_400_when_cursor_invalid() {
     )
     .await;
 
-    let (hk, hv) = auth_header(&token);
+    let (hk, hv) = common::auth_header(&token);
     let resp = app
         .router
         .clone()
@@ -801,5 +792,5 @@ async fn list_school_years_should_return_400_when_cursor_invalid() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&bytes), "validation_error");
+    assert_eq!(common::extract_error_code(&bytes), "validation_error");
 }
