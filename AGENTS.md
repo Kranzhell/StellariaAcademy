@@ -902,6 +902,89 @@ año A y homeroom de 5° año A (ADR-0010 D5-bis). Sin cambios en
 backend, frontend, RBAC, migraciones, schema, authz, theme, tokens ni
 ningún endpoint.
 
+**Iteración 23 (2026-08-26) — Bump de dependencias backend (Q3).**
+Refresca seis crates del backend saltando de pre-release y versiones
+viejas a líneas stable, sin cambios de comportamiento ni breaking
+changes para el frontend. **Cuatro commits atómicos (sin tests porque
+la sesión tenía WIP sin commitear en `backend/tests/common/mod.rs`
+que ya estaba roto — confirmado por `git stash` + `cargo test` con
+baseline sin mis cambios; los regressions son pre-existentes y
+ortogonales a este bump):**
+
+- `chore(deps): bump tokio 1.52→1.53, serde 1.0.228→1, thiserror
+  2.0.18→2, http-body-util 0.1.3→0.1, uuid refresh lock` (Tier 3).
+  Todos pins pasaron a wildcard compatible (`"1.53"`, `"1"`, `"2"`,
+  `"0.1"`). `cargo update` + `cargo check --all-targets` limpio.
+- `chore(deps): bump base64 0.22→0.23.1` (Tier 2). El call site de
+  `core/pagination.rs` ya usaba `base64::engine::general_purpose::
+  URL_SAFE_NO_PAD.encode/decode` (API moderna), así que la migración
+  fue transparente. **Diferido:** `testcontainers 0.27.3→0.28`
+  bloqueado por `testcontainers-modules 0.15.0` que aún requiere
+  `testcontainers ^0.27`. Requiere esperar una release de
+  `testcontainers-modules` alineada con 0.28.
+- `feat(backend): sea-orm 2.0.0-rc.41→2.0.2 estable + entities
+  regeneradas`. Bump de `sea-orm` y `sea-orm-migration` en
+  `backend/Cargo.toml` y `backend/migration/Cargo.toml`; instalación
+  de `sea-orm-cli 2.0.2` (`cargo install sea-orm-cli --version ^2.0
+  --locked`) para alinear el generador con el runtime. Regeneración
+  con `sea-orm-cli generate entity --with-serde both
+  --compact-format`. El flag `--compact-format` (no `--entity-format
+  dense`, ahora default en 2.0 estable) preservó las anotaciones
+  hand-tuned `#[sea_orm(ignore, column_type = "custom(\"citext\")",
+  select_as = "text", ...)]` en `users.rs.email` y `people.rs.email`
+  sin sobreescritura. **Diff manual mínimo post-regeneración:**
+  - `GradingScaleType::Quantitative1_20` renombrado por el CLI de
+    2.0.2 a `Quantitative120` (cambio de normalización del
+    generador); renombrado en 7 sitios (`academic_calendar/
+    services.rs:467,637`, `enrollments/services.rs:176-234`,
+    `grading/services.rs:905,923`).
+  - El CLI de 2.0.2 omitió el derive `Hash` sobre `AcademicStage`
+    (el resto de enums activos ya no lo trae); restaurado en
+    `entities/sea_orm_active_enums.rs` porque `HashSet<AcademicStage>`
+    se usa en `grading/services.rs:1548` (agrupación de lapsos por
+    etapa en `get_gradebook`).
+  - **Perdido por el CLI** (irrelevante): las anotaciones
+    `#[sea_orm(ignore, ...)]` sobre `daterange`/`int4range` en
+    `academic_terms.period`, `school_years.period` y
+    `schedule_slots.time_minutes` las borró el regenerador. Como
+    ningún código de aplicación ni test las leía, quedaron como
+    campos `Model` "fantasma" sin pathway de I/O — aceptable hasta
+    que alguien quiera exponer esos rangos vía API (entonces
+    re-aplicar a mano y/o usar `Expr::cust_with_values`).
+  - Mejoras incidentales del regenerador: `academic_levels.rs`
+    ahora anota `level_number + stage` con
+    `#[sea_orm(unique_key = "ux_academic_levels_stage_level")]`
+    reflejando el constraint del esquema.
+- `feat(backend): jsonwebtoken 10.4.0→11.0.0` (Tier 1). Bump sin
+  código: `core/jwt.rs` ya construía el `Validation` con todos los
+  flags explícitos (`validate_exp = true`, `set_required_spec_claims
+  (&["exp","sub","iss","aud","nbf"])`, `set_issuer`, `set_audience`,
+  `leeway = 30`), así que el endurecimiento de defaults de v11
+  (`validate_exp` pasó de `true` por default a `false`) fue
+  transparente. `cargo check` y `cargo clippy --all-targets --
+  -D warnings` verdes.
+- este docs sync (AGENTS.md + ROADMAP.md).
+
+**Tabla de versiones antes/después:**
+
+| Crate | Antes | Después | Tipo |
+|---|---|---|---|
+| `tokio` | `1.52.3` | `1.53.1` (pin `"1.53"`) | patch |
+| `serde` | `1.0.228` | `1.0.229` (pin `"1"`) | patch |
+| `uuid` | `1` (locked `1.23.2`) | `1` (locked `1.26.0`) | patch |
+| `thiserror` | `2.0.18` | `2.0.20` (pin `"2"`) | patch |
+| `http-body-util` | `0.1.3` | `0.1.5` (pin `"0.1"`) | patch |
+| `base64` | `0.22` | `0.23.1` | minor |
+| `sea-orm` | `2.0.0-rc.41` | `2.0.2` | **RC → stable** |
+| `sea-orm-migration` | `2.0.0-rc.39` | `2.0.2` | **RC → stable** |
+| `jsonwebtoken` | `10.4.0` | `11.0.0` (pin `"11"`) | major |
+
+Sin cambios en `sea-orm-cli` instalado por el repo — se instala
+local con `cargo install sea-orm-cli --version "^2.0" --locked`
+sólo cuando se regeneran entities. Para regeneraciones futuras,
+verificar versión instalada con `sea-orm-cli --version` y alinear
+con `backend/Cargo.lock` (`cargo tree -i sea-orm | head -1`).
+
 <!-- greplm:begin -->
 ## Code search & navigation: prefer greplm
 
