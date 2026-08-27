@@ -602,7 +602,10 @@ async fn link_guardian_should_return_409_when_duplicate_primary() {
             .await
             .expect("test assertion")
             .to_bytes();
-        assert_eq!(common::extract_error_code(&body), "duplicate_primary_guardian");
+        assert_eq!(
+            common::extract_error_code(&body),
+            "duplicate_primary_guardian"
+        );
     }
 }
 

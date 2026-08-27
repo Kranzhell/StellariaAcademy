@@ -1,11 +1,11 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Request, Method, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use common::{ConfigOverrides, spawn_app};
 use http_body_util::BodyExt;
-use tower::ServiceExt;
 use serde_json::{Value, json};
+use tower::ServiceExt;
 use uuid::Uuid;
 
 async fn create_subject(app: &common::TestApp, token: &str, body: Value) -> (StatusCode, Value) {
@@ -116,7 +116,12 @@ async fn delete_subject(app: &common::TestApp, token: &str, id: Uuid) -> StatusC
     resp.status()
 }
 
-async fn patch_subject(app: &common::TestApp, token: &str, id: Uuid, body: Value) -> (StatusCode, Value) {
+async fn patch_subject(
+    app: &common::TestApp,
+    token: &str,
+    id: Uuid,
+    body: Value,
+) -> (StatusCode, Value) {
     let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
@@ -533,20 +538,15 @@ async fn patch_subject_should_update_name_and_preserve_rest() {
     )
     .await;
 
-    let (_, created) = create_subject(
-        &app,
-        &token,
-        json!({"code": "MAT", "name": "Matemáticas"}),
-    )
-    .await;
+    let (_, created) =
+        create_subject(&app, &token, json!({"code": "MAT", "name": "Matemáticas"})).await;
     let id: Uuid = created["id"]
         .as_str()
         .expect("test assertion")
         .parse()
         .expect("test assertion");
 
-    let (status, json) =
-        patch_subject(&app, &token, id, json!({"name": "Matemáticas I"})).await;
+    let (status, json) = patch_subject(&app, &token, id, json!({"name": "Matemáticas I"})).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json["name"], "Matemáticas I");
     assert_eq!(json["code"], "MAT");
@@ -564,16 +564,14 @@ async fn patch_subject_should_return_409_when_code_taken() {
     .await;
 
     let _ = create_subject(&app, &token, json!({"code": "MAT", "name": "Matemáticas"})).await;
-    let (_, created) =
-        create_subject(&app, &token, json!({"name": "Física"})).await;
+    let (_, created) = create_subject(&app, &token, json!({"name": "Física"})).await;
     let id: Uuid = created["id"]
         .as_str()
         .expect("test assertion")
         .parse()
         .expect("test assertion");
 
-    let (status, json) =
-        patch_subject(&app, &token, id, json!({"code": "MAT"})).await;
+    let (status, json) = patch_subject(&app, &token, id, json!({"code": "MAT"})).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
         common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
@@ -599,8 +597,7 @@ async fn patch_subject_should_return_400_when_report_order_zero() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) =
-        patch_subject(&app, &token, id, json!({"report_card_order": 0})).await;
+    let (status, json) = patch_subject(&app, &token, id, json!({"report_card_order": 0})).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
         common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
@@ -626,13 +623,8 @@ async fn patch_subject_should_return_400_when_scale_invalid() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = patch_subject(
-        &app,
-        &token,
-        id,
-        json!({"default_grading_scale": "bogus"}),
-    )
-    .await;
+    let (status, _) =
+        patch_subject(&app, &token, id, json!({"default_grading_scale": "bogus"})).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
@@ -647,7 +639,6 @@ async fn patch_subject_should_return_404_when_not_found() {
     )
     .await;
 
-    let (status, _) =
-        patch_subject(&app, &token, Uuid::new_v4(), json!({"name": "X"})).await;
+    let (status, _) = patch_subject(&app, &token, Uuid::new_v4(), json!({"name": "X"})).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }

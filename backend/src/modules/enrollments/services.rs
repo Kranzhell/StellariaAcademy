@@ -611,9 +611,7 @@ pub async fn patch_course_subject(
     if let Some(h) = req.weekly_hours
         && h < 0
     {
-        return Err(AppError::Validation(
-            "weekly_hours must be >= 0".into(),
-        ));
+        return Err(AppError::Validation("weekly_hours must be >= 0".into()));
     }
     // Validación anticipada: report_card_order, si llega, debe ser > 0.
     if let Some(o) = req.report_card_order

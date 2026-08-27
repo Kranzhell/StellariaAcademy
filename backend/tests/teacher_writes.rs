@@ -340,10 +340,7 @@ async fn assign_teacher(
 /// que `bootstrap_teacher` ya devuelve `(token, employee_id)` y los
 /// tests usan el segundo elemento directamente.
 #[allow(dead_code)]
-async fn teacher_employee_id_from_token(
-    _app: &common::TestApp,
-    _teacher_token: &str,
-) -> Uuid {
+async fn teacher_employee_id_from_token(_app: &common::TestApp, _teacher_token: &str) -> Uuid {
     unimplemented!("bootstrap_teacher ya devuelve el employee_id en la tupla")
 }
 
@@ -351,11 +348,7 @@ async fn teacher_employee_id_from_token(
 /// El endpoint `PATCH /evaluations/{id}` se introduce en Iter 23 — en
 /// Iter 22 se cambia el status creando una nueva evaluación con
 /// `status = "published"` directamente.
-async fn publish_evaluations(
-    app: &common::TestApp,
-    director_token: &str,
-    f: &TeacherWriteFixture,
-) {
+async fn publish_evaluations(app: &common::TestApp, director_token: &str, f: &TeacherWriteFixture) {
     // Crea una segunda evaluación con status = "published".
     let (status, _) = common::request_json(
         app,
@@ -388,14 +381,23 @@ async fn teacher_cannot_send_quantitative_grade_to_qualitative_subject() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
     // La evaluación creada por `publish_evaluations` es la #2 (published).
     let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
-        &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
+        &format!(
+            "/api/v1/evaluations?course_subject_id={}",
+            f.course_subject_id
+        ),
         &f.director_token,
         None,
     )
@@ -444,13 +446,22 @@ async fn teacher_cannot_send_qualitative_grade_to_quantitative_subject() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
     let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
-        &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
+        &format!(
+            "/api/v1/evaluations?course_subject_id={}",
+            f.course_subject_id
+        ),
         &f.director_token,
         None,
     )
@@ -496,7 +507,13 @@ async fn teacher_cannot_create_grade_on_draft_evaluation() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
 
     // La evaluación #1 quedó en `draft` (status por defecto).
     let (status, json) = common::request_json(
@@ -556,7 +573,10 @@ async fn teacher_without_assignment_cannot_create_grade_in_course_subject() {
     let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
-        &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
+        &format!(
+            "/api/v1/evaluations?course_subject_id={}",
+            f.course_subject_id
+        ),
         &f.director_token,
         None,
     )
@@ -603,13 +623,22 @@ async fn teacher_with_assignment_can_create_grade_in_published_evaluation() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
     let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
-        &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
+        &format!(
+            "/api/v1/evaluations?course_subject_id={}",
+            f.course_subject_id
+        ),
         &f.director_token,
         None,
     )
@@ -656,7 +685,13 @@ async fn teacher_cannot_create_term_result_even_with_assignment() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
 
     let (status, json) = common::request_json(
         &app,
@@ -688,7 +723,13 @@ async fn gradebook_returns_matrix_for_course_subject_in_scope() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
+    assign_teacher(
+        &app,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
+    )
+    .await;
 
     let (status, json) = common::request_json(
         &app,
@@ -702,7 +743,10 @@ async fn gradebook_returns_matrix_for_course_subject_in_scope() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(json["course_subject"]["id"], f.course_subject_id.to_string());
+    assert_eq!(
+        json["course_subject"]["id"],
+        f.course_subject_id.to_string()
+    );
     assert_eq!(json["course_subject"]["grading_scale"], "quantitative_1_20");
     assert_eq!(json["course_subject"]["course_stage"], "primary");
     assert!(json["term"]["term_number"].is_number());
@@ -752,16 +796,16 @@ async fn my_scope_returns_course_subjects_with_stage_and_terms() {
         "una-contrasenia-segura-2026",
     )
     .await;
-    assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
-
-    let (status, json) = common::request_json(
+    assign_teacher(
         &app,
-        Method::GET,
-        "/api/v1/my-scope",
-        &teacher_token,
-        None,
+        &f.director_token,
+        teacher_employee_id,
+        f.course_subject_id,
     )
     .await;
+
+    let (status, json) =
+        common::request_json(&app, Method::GET, "/api/v1/my-scope", &teacher_token, None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(json["stages"].is_array());
     let stages = json["stages"].as_array().expect("test assertion");
@@ -774,5 +818,11 @@ async fn my_scope_returns_course_subjects_with_stage_and_terms() {
     assert_eq!(first["course_stage"], "primary");
     assert_eq!(first["grading_scale"], "quantitative_1_20");
     assert!(first["available_terms"].is_array());
-    assert_eq!(first["available_terms"].as_array().expect("test assertion").len(), 3);
+    assert_eq!(
+        first["available_terms"]
+            .as_array()
+            .expect("test assertion")
+            .len(),
+        3
+    );
 }

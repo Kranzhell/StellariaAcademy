@@ -131,7 +131,8 @@ async fn list_classrooms_should_return_200_with_page_structure() {
     )
     .await;
 
-    let (status, json) = common::request_json(&app, Method::GET, "/api/v1/classrooms", &token, None).await;
+    let (status, json) =
+        common::request_json(&app, Method::GET, "/api/v1/classrooms", &token, None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(json["items"].is_array());
     assert!(json["next_cursor"].is_null());

@@ -1,11 +1,11 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Request, Method, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use common::{ConfigOverrides, spawn_app};
 use http_body_util::BodyExt;
-use tower::ServiceExt;
 use serde_json::{Value, json};
+use tower::ServiceExt;
 
 async fn create_school_year(
     app: &common::TestApp,
