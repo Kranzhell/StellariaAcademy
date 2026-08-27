@@ -21,7 +21,7 @@ contradicción, prevalece `environment.rs`.
 
 | Variable | Requerido | Default | Descripción |
 |---|---|---|---|
-| `DATABASE_URL` | Sí | — | Connection string de PostgreSQL. Debe apuntar a una base con las extensiones `pgcrypto`, `citext` y `btree_gist` (creadas por la migración). |
+| `DATABASE_URL` | Sí | — | Connection string de PostgreSQL. La base requiere la extensión `btree_gist` (creada por la migración). `gen_random_uuid()` es built-in desde PG 13. |
 | `DB_MAX_CONNECTIONS` | No | `20` | Conexiones máximas del pool. |
 | `DB_MIN_CONNECTIONS` | No | `2` | Conexiones mínimas del pool. Error si supera `DB_MAX_CONNECTIONS`. |
 | `DB_CONNECT_TIMEOUT_SECS` | No | `10` | Timeout de conexión en segundos. |

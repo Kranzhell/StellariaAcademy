@@ -3,10 +3,6 @@
 // =============================================================================
 // Espejo de `backend/src/modules/directory/dto.rs`. Mantener sincronizado
 // cuando el backend anada o cambie campos.
-//
-// Nota: `PersonResponse.email` siempre llega `null` del backend
-// (people.email es `citext` y la entidad lo marca `#[sea_orm(ignore)]`);
-// se mantiene como `string | null` aqui para reflejar el contrato.
 // =============================================================================
 
 export interface Page<T> {

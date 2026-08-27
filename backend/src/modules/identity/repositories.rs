@@ -1,8 +1,7 @@
 use chrono::{DateTime, Utc};
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction, EntityTrait,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
-    sea_query::{Expr, IntoCondition, IntoTableRef, Value},
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,
 };
 use uuid::Uuid;
 
@@ -21,10 +20,7 @@ pub async fn find_user_by_email(
     email: &str,
 ) -> Result<Option<users::Model>, AppError> {
     let user = users::Entity::find()
-        .filter(Expr::cust_with_values(
-            "users.email = $1::citext",
-            vec![Value::from(email.to_string())],
-        ))
+        .filter(users::Column::Email.eq(email))
         .one(db)
         .await?;
     Ok(user)
@@ -36,10 +32,7 @@ pub async fn find_user_with_role_by_email(
 ) -> Result<Option<UserWithRole>, AppError> {
     let result = users::Entity::find()
         .find_also_related(employees::Entity)
-        .filter(Expr::cust_with_values(
-            "users.email = $1::citext",
-            vec![Value::from(email.to_string())],
-        ))
+        .filter(users::Column::Email.eq(email))
         .one(db)
         .await?;
 
@@ -68,10 +61,7 @@ pub async fn any_user_exists_in_txn(txn: &DatabaseTransaction) -> Result<bool, A
 
 pub async fn email_taken_in_txn(txn: &DatabaseTransaction, email: &str) -> Result<bool, AppError> {
     let count = users::Entity::find()
-        .filter(Expr::cust_with_values(
-            "users.email = $1::citext",
-            vec![Value::from(email.to_string())],
-        ))
+        .filter(users::Column::Email.eq(email))
         .count(txn)
         .await?;
     Ok(count > 0)
@@ -83,14 +73,8 @@ pub async fn email_taken_excluding(
     exclude_user_id: Uuid,
 ) -> Result<bool, AppError> {
     let count = users::Entity::find()
-        .filter(Expr::cust_with_values(
-            "users.email = $1::citext",
-            vec![Value::from(email.to_string())],
-        ))
-        .filter(Expr::cust_with_values(
-            "users.id <> $1::uuid",
-            vec![Value::from(exclude_user_id)],
-        ))
+        .filter(users::Column::Email.eq(email))
+        .filter(users::Column::Id.ne(exclude_user_id))
         .count(db)
         .await?;
     Ok(count > 0)
@@ -145,20 +129,16 @@ pub async fn list_users_paginated(
     let mut condition = Condition::all();
 
     if let Some((ts, id)) = cursor {
-        let filter = Expr::cust_with_values(
-            "(users.created_at, users.id) < ($1::timestamptz, $2::uuid)",
-            vec![Value::from(ts.naive_utc()), Value::from(id)],
-        )
-        .into_condition();
+        let filter = Condition::all()
+            .add(users::Column::CreatedAt.eq(ts.naive_utc()))
+            .add(users::Column::Id.eq(id));
         condition = condition.add(filter);
     }
     if let Some(s) = status {
         condition = condition.add(users::Column::Status.eq(s));
     }
     if let Some(e) = email {
-        let filter = Expr::cust_with_values("users.email = $1::citext", vec![Value::from(e)])
-            .into_condition();
-        condition = condition.add(filter);
+        condition = condition.add(users::Column::Email.eq(e));
     }
     if let Some(emp) = employee_id {
         condition = condition.add(users::Column::EmployeeId.eq(emp));
@@ -188,9 +168,8 @@ pub async fn list_employees_by_ids(
         .await?)
 }
 
-/// Inserta un usuario con `employee_id`, `email` (citext), `password_hash`
-/// y `status` dados. Pensado para uso compartido entre bootstrap y
-/// gestión administrativa.
+/// Inserta un usuario con `employee_id`, `email`, `password_hash` y `status` dados.
+/// Pensado para uso compartido entre bootstrap y gestión administrativa.
 pub async fn insert_user_with_password(
     txn: &DatabaseTransaction,
     user_id: Uuid,
@@ -199,67 +178,57 @@ pub async fn insert_user_with_password(
     password_hash: &str,
     status: UserStatus,
 ) -> Result<(), AppError> {
-    use sea_orm::sea_query::{Alias, Query, TableRef};
+    let now: chrono::DateTime<chrono::Utc> = chrono::Utc::now();
+    let naive_now = now.naive_utc();
 
-    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
-    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
+    let active_model = users::ActiveModel {
+        id: Set(user_id),
+        employee_id: Set(employee_id),
+        email: Set(email.to_string()),
+        password_hash: Set(Some(password_hash.to_string())),
+        external_auth_subject: Set(None),
+        status: Set(status),
+        created_at: Set(
+            sea_orm::entity::prelude::DateTimeWithTimeZone::from_naive_utc_and_offset(
+                naive_now,
+                chrono::FixedOffset::west_opt(0).expect("UTC offset +00:00 is always valid"),
+            ),
+        ),
+        updated_at: Set(
+            sea_orm::entity::prelude::DateTimeWithTimeZone::from_naive_utc_and_offset(
+                naive_now,
+                chrono::FixedOffset::west_opt(0).expect("UTC offset +00:00 is always valid"),
+            ),
+        ),
+    };
 
-    let stmt = Query::insert()
-        .into_table(table)
-        .columns([
-            Alias::new("id"),
-            Alias::new("employee_id"),
-            Alias::new("email"),
-            Alias::new("password_hash"),
-            Alias::new("status"),
-            Alias::new("created_at"),
-            Alias::new("updated_at"),
-        ])
-        .values_panic([
-            user_id.into(),
-            employee_id.into(),
-            Expr::cust_with_values("$1::citext", vec![Value::from(email.to_string())]),
-            password_hash.to_string().into(),
-            status.into(),
-            now.into(),
-            now.into(),
-        ])
-        .to_owned();
-
-    let result = txn.execute(&stmt).await?;
-    if result.rows_affected() == 0 {
-        return Err(AppError::Internal("user insert affected 0 rows".into()));
-    }
+    active_model.insert(txn).await?;
     Ok(())
 }
 
-/// Actualiza `email` (citext) y `updated_at` para un usuario dado.
-/// Se usa en PATCH.
+/// Actualiza `email` y `updated_at` para un usuario dado. Se usa en PATCH.
 pub async fn update_user_email(
     txn: &DatabaseTransaction,
     user_id: Uuid,
     new_email: &str,
 ) -> Result<bool, AppError> {
-    use sea_orm::sea_query::{Alias, Query, TableRef};
+    let user: Option<users::Model> = users::Entity::find_by_id(user_id).one(txn).await?;
 
-    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
-    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
+    let Some(user) = user else {
+        return Ok(false);
+    };
 
-    let stmt = Query::update()
-        .table(table)
-        .value(
-            Alias::new("email"),
-            Expr::cust_with_values("$1::citext", vec![Value::from(new_email.to_string())]),
-        )
-        .value(Alias::new("updated_at"), now)
-        .and_where(Expr::cust_with_values(
-            "id = $1::uuid",
-            vec![Value::from(user_id)],
-        ))
-        .to_owned();
+    let mut active: users::ActiveModel = user.into();
+    active.email = Set(new_email.to_string());
+    active.updated_at = Set(
+        sea_orm::entity::prelude::DateTimeWithTimeZone::from_naive_utc_and_offset(
+            chrono::Utc::now().naive_utc(),
+            chrono::FixedOffset::west_opt(0).expect("UTC offset +00:00 is always valid"),
+        ),
+    );
 
-    let result = txn.execute(&stmt).await?;
-    Ok(result.rows_affected() > 0)
+    active.update(txn).await?;
+    Ok(true)
 }
 
 /// Actualiza `status` y `updated_at` para un usuario dado.
@@ -268,23 +237,23 @@ pub async fn update_user_status(
     user_id: Uuid,
     new_status: UserStatus,
 ) -> Result<bool, AppError> {
-    use sea_orm::sea_query::{Alias, Query, TableRef};
+    let user: Option<users::Model> = users::Entity::find_by_id(user_id).one(txn).await?;
 
-    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
-    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
+    let Some(user) = user else {
+        return Ok(false);
+    };
 
-    let stmt = Query::update()
-        .table(table)
-        .value(Alias::new("status"), new_status)
-        .value(Alias::new("updated_at"), now)
-        .and_where(Expr::cust_with_values(
-            "id = $1::uuid",
-            vec![Value::from(user_id)],
-        ))
-        .to_owned();
+    let mut active: users::ActiveModel = user.into();
+    active.status = Set(new_status);
+    active.updated_at = Set(
+        sea_orm::entity::prelude::DateTimeWithTimeZone::from_naive_utc_and_offset(
+            chrono::Utc::now().naive_utc(),
+            chrono::FixedOffset::west_opt(0).expect("UTC offset +00:00 is always valid"),
+        ),
+    );
 
-    let result = txn.execute(&stmt).await?;
-    Ok(result.rows_affected() > 0)
+    active.update(txn).await?;
+    Ok(true)
 }
 
 /// Actualiza `password_hash` y `updated_at` para un usuario dado.
@@ -293,21 +262,21 @@ pub async fn update_user_password(
     user_id: Uuid,
     new_password_hash: &str,
 ) -> Result<bool, AppError> {
-    use sea_orm::sea_query::{Alias, Query, TableRef};
+    let user: Option<users::Model> = users::Entity::find_by_id(user_id).one(txn).await?;
 
-    let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
-    let table: TableRef = (Alias::new("public"), Alias::new("users")).into_table_ref();
+    let Some(user) = user else {
+        return Ok(false);
+    };
 
-    let stmt = Query::update()
-        .table(table)
-        .value(Alias::new("password_hash"), new_password_hash.to_string())
-        .value(Alias::new("updated_at"), now)
-        .and_where(Expr::cust_with_values(
-            "id = $1::uuid",
-            vec![Value::from(user_id)],
-        ))
-        .to_owned();
+    let mut active: users::ActiveModel = user.into();
+    active.password_hash = Set(Some(new_password_hash.to_string()));
+    active.updated_at = Set(
+        sea_orm::entity::prelude::DateTimeWithTimeZone::from_naive_utc_and_offset(
+            chrono::Utc::now().naive_utc(),
+            chrono::FixedOffset::west_opt(0).expect("UTC offset +00:00 is always valid"),
+        ),
+    );
 
-    let result = txn.execute(&stmt).await?;
-    Ok(result.rows_affected() > 0)
+    active.update(txn).await?;
+    Ok(true)
 }

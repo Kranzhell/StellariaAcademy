@@ -333,9 +333,8 @@ Obtiene un nivel académico por su ID. Requiere `AcademicCalendarRead`.
 
 ## Directorio
 
-> El campo `email` de `PersonInput` y de `PersonResponse` es `citext` en
-> PostgreSQL y la entidad `people` lo marca `#[sea_orm(ignore)]`; la respuesta
-> siempre devuelve `email: null` aunque el cliente lo haya enviado.
+> El campo `email` de `PersonInput` se normaliza a minúsculas antes de persistir.
+> `PersonResponse.email` devuelve el email normalizado del registro.
 
 ### `POST /api/v1/people`
 
@@ -638,7 +637,7 @@ existe.
 | `gender` | string | `male`, `female`, `other`, `unspecified` |
 | `address` | string? | — |
 | `phone` | string? | — |
-| `email` | string? | Siempre `null` (citext no expuesto en el modelo) |
+| `email` | string? | Email normalizado (minúsculas) del registro. |
 
 **`EmployeeResponse`:** `id`, `person_id`, `employee_code?`, `employee_type`,
 `position?`, `specialty?`, `hired_on?`, `ended_on?` y `person: PersonResponse`.

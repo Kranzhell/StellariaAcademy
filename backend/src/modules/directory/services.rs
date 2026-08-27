@@ -10,6 +10,10 @@ use crate::entities::{employees, guardians, people, student_guardians, students}
 use crate::modules::directory::dto::*;
 use crate::modules::directory::repositories;
 
+fn normalize_email(raw: &str) -> String {
+    raw.trim().to_lowercase()
+}
+
 // ── Personas ──────────────────────────────────────────────────────────
 
 pub async fn create_person(
@@ -44,6 +48,7 @@ pub async fn create_person(
         gender: Set(gender),
         address: Set(input.address.clone()),
         phone: Set(input.phone.clone()),
+        email: Set(input.email.as_ref().map(|e| normalize_email(e))),
         created_at: Set(now),
         updated_at: Set(now),
         deleted_at: Set(None),
@@ -53,11 +58,12 @@ pub async fn create_person(
         .await
         .map_err(translate_person_db_err)?;
 
-    // Email es citext (#[sea_orm(ignore)]): se setea con Expr::cust_with_values
-    if let Some(email) = input.email.as_deref()
-        && !email.is_empty()
+    // Email se normaliza a minúsculas antes de persistir.
+    if let Some(raw_email) = input.email.as_deref()
+        && !raw_email.is_empty()
     {
-        repositories::set_person_email(&txn, inserted.id, Some(email)).await?;
+        repositories::set_person_email(&txn, inserted.id, Some(&normalize_email(raw_email)))
+            .await?;
     }
 
     txn.commit().await?;
@@ -142,10 +148,13 @@ pub async fn update_person(
         .await
         .map_err(translate_person_db_err)?;
 
-    // `email` es `citext` (`#[sea_orm(ignore)]`): se persiste con `Expr::cust_with_values`.
-    // `Some("")` lo borra; `None` no lo toca (decidido por el consumidor con el body).
-    if let Some(email) = req.email.as_deref() {
-        let email_value: Option<&str> = if email.is_empty() { None } else { Some(email) };
+    // Email se normaliza a minúsculas. `Some("")` lo borra; `None` no lo toca.
+    if let Some(raw_email) = req.email.as_deref() {
+        let email_value: Option<&str> = if raw_email.is_empty() {
+            None
+        } else {
+            Some(&normalize_email(raw_email))
+        };
         repositories::set_person_email(&txn, id, email_value).await?;
     }
 
@@ -761,6 +770,7 @@ async fn resolve_or_create_person(
         gender: Set(gender),
         address: Set(input.address.clone()),
         phone: Set(input.phone.clone()),
+        email: Set(input.email.as_ref().map(|e| normalize_email(e))),
         created_at: Set(now),
         updated_at: Set(now),
         deleted_at: Set(None),
@@ -769,12 +779,6 @@ async fn resolve_or_create_person(
     let inserted = repositories::insert_person(txn, model)
         .await
         .map_err(translate_person_db_err)?;
-
-    if let Some(email) = input.email.as_deref()
-        && !email.is_empty()
-    {
-        repositories::set_person_email(txn, inserted.id, Some(email)).await?;
-    }
 
     Ok(inserted.id)
 }
@@ -1100,7 +1104,7 @@ fn to_person_response(p: &people::Model) -> PersonResponse {
         .to_string(),
         address: p.address.clone(),
         phone: p.phone.clone(),
-        email: None, // citext: #[sea_orm(ignore)] — no disponible en el modelo
+        email: p.email.clone(),
     }
 }
 

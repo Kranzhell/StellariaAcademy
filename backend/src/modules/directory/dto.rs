@@ -6,8 +6,8 @@ use crate::core::pagination::PaginationParams;
 
 // ── Personas ──────────────────────────────────────────────────────────
 
-/// Datos de persona para crear o actualizar. `email` es `citext` en PostgreSQL
-/// y se maneja con SQL parametrizado, no mediante `ActiveModel`.
+/// Datos de persona para crear o actualizar. El email se normaliza a minúsculas
+/// antes de persistir.
 #[derive(Debug, Deserialize)]
 pub struct PersonInput {
     pub first_names: String,

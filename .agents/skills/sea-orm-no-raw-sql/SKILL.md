@@ -46,28 +46,12 @@ The following exceptions are allowed when no SeaORM API can express the
 required PostgreSQL semantics. They must be accompanied by a comment
 explaining why.
 
-### 1. `citext` casts for ignored columns
+### 1. Email normalization
 
-Columns typed `citext` that are marked `#[sea_orm(ignore)]` cannot be used
-in `ActiveModel` or `Column::*`. Use `Expr::cust_with_values` with a
-parameterized cast:
-
-```rust
-// users.email is citext and #[sea_orm(ignore)].
-users::Entity::find()
-    .filter(Expr::cust_with_values(
-        "users.email = $1::citext",
-        vec![Value::from(email.to_string())],
-    ))
-    .one(db)
-    .await?;
-```
-
-Allowed cast patterns:
-
-- `"$1::citext"` for reading or writing a `citext` ignored column.
-- `"$1::user_status"` is **not** allowed; use the Rust enum directly
-  (`UserStatus::Active.into()`).
+Email is stored as `text` and normalized to lowercase in the application layer.
+Use `Column::Email.eq(normalized_email)` directly — no cast needed.
+The functional unique index `ux_users_email_lower ON users (LOWER(email))`
+provides case-insensitive uniqueness enforcement at the schema level.
 
 ### 2. Health checks
 
@@ -90,7 +74,7 @@ let row = UserRow::find_by_statement(Statement::from_sql_and_values(
     "SELECT u.id, u.status, e.employee_type \
      FROM users u \
      JOIN employees e ON e.id = u.employee_id \
-     WHERE u.email = $1::citext",
+     WHERE LOWER(u.email) = LOWER($1)",
     [Value::from(email.to_string())],
 ))
 .one(db)
@@ -102,10 +86,7 @@ let row = UserRow::find_by_statement(Statement::from_sql_and_values(
 ```rust
 let result = users::Entity::find()
     .find_also_related(employees::Entity)
-    .filter(Expr::cust_with_values(
-        "users.email = $1::citext",
-        vec![Value::from(email.to_string())],
-    ))
+    .filter(users::Column::Email.eq(email.to_string()))
     .one(db)
     .await?;
 
@@ -144,25 +125,17 @@ let stmt = if let Some(em) = email {
 ### Correct: factor out the varying value
 
 ```rust
-let email_value = if let Some(em) = email {
-    Expr::cust_with_values("$1::citext", vec![Value::from(em.to_string())])
-} else {
-    Expr::value(Option::<String>::None)
-};
-
-let stmt = Query::update()
-    .table(table)
-    .value(Alias::new("email"), email_value)
-    .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
-    .to_owned();
+// Email is stored as text; use ActiveModel directly.
+let mut active: people::ActiveModel = person.into();
+active.email = Set(email.map(|e| e.to_lowercase()));
+active.update(db).await?;
 ```
 
 ## Decision tree
 
 1. Can the operation be expressed with `EntityTrait` / `ActiveModel`? **Use it.**
 2. Do you need a join? **Use `find_also_related` / `find_with_related`.**
-3. Do you need a custom filter on a `citext` ignored column? **Use
-   `Expr::cust_with_values` with `::citext` cast and a comment.**
+3. Do you need a custom filter on an email column? **Normalize the input to lowercase and use `Column::Email.eq()`.**
 4. Do you need a custom filter on any other column? **Use `ColumnTrait`
    (`Column::X.eq(...)`) or `Expr`.**
 5. Do you need to write an enum column? **Use the Rust enum `.into()`.**
