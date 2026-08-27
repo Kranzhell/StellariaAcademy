@@ -81,7 +81,7 @@ pub enum GenderType {
 #[sea_orm(rs_type = "Enum", db_type = "Enum", enum_name = "grading_scale_type")]
 pub enum GradingScaleType {
     #[sea_orm(string_value = "quantitative_1_20")]
-    Quantitative1_20,
+    Quantitative120,
     #[sea_orm(string_value = "qualitative_letters_a_e")]
     QualitativeLettersAE,
     #[sea_orm(string_value = "qualitative_descriptive_ebra")]
