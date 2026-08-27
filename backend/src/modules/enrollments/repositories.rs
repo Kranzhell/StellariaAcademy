@@ -8,12 +8,12 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::core::errors::AppError;
+use crate::entities::sea_orm_active_enums::{
+    GradingScaleType, TeacherAssignmentRole, TeacherAssignmentStatus,
+};
 use crate::entities::{
     academic_levels, course_subjects, courses, employees, enrollments, school_years, students,
     subjects, teacher_assignments,
-};
-use crate::entities::sea_orm_active_enums::{
-    GradingScaleType, TeacherAssignmentRole, TeacherAssignmentStatus,
 };
 
 // ── Subjects ───────────────────────────────────────────────────────────

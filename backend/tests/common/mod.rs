@@ -421,22 +421,15 @@ pub fn auth_header(token: &str) -> (&'static str, String) {
 /// Lee el campo `error` del cuerpo JSON de error de la API.
 #[allow(dead_code)]
 pub fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: serde_json::Value =
-        serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"]
-        .as_str()
-        .expect("test assertion")
-        .to_string()
+    let json: serde_json::Value = serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 /// Variante de `extract_error_code` para cuando ya se tiene el body
 /// parseado como `serde_json::Value` (típico al usar `request_json`).
 #[allow(dead_code)]
 pub fn extract_error_code_value(json: &serde_json::Value) -> String {
-    json["error"]
-        .as_str()
-        .expect("test assertion")
-        .to_string()
+    json["error"].as_str().expect("test assertion").to_string()
 }
 
 /// Helper central para emitir una petición HTTP autenticada contra el
@@ -519,9 +512,5 @@ pub fn unique_name(prefix: &str) -> String {
 /// Pensado para campos `code` o `student_code` que no admiten `@`.
 #[allow(dead_code)]
 pub fn unique_slug(prefix: &str) -> String {
-    format!(
-        "{}-{}",
-        prefix,
-        &uuid::Uuid::new_v4().to_string()[..8]
-    )
+    format!("{}-{}", prefix, &uuid::Uuid::new_v4().to_string()[..8])
 }

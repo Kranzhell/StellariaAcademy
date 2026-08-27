@@ -1,10 +1,10 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Request, Method, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use tower::ServiceExt;
 use serde_json::{Value, json};
+use tower::ServiceExt;
 use uuid::Uuid;
 
 #[allow(dead_code)]

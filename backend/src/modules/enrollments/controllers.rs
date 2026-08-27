@@ -17,9 +17,9 @@ use crate::modules::enrollments::dto::{
     CourseResponse, CourseSubjectResponse, CreateCourseRequest, CreateCourseSubjectRequest,
     CreateEnrollmentRequest, CreateSubjectRequest, CreateTeacherAssignmentRequest,
     EnrollmentResponse, ListCourseSubjectsQuery, ListCoursesQuery, ListEnrollmentsQuery,
-    ListSubjectsQuery, ListTeacherAssignmentsQuery, PatchCourseRequest,
-    PatchCourseSubjectRequest, PatchSubjectRequest, PatchTeacherAssignmentRequest,
-    SubjectResponse, TeacherAssignmentResponse, UpdateEnrollmentStatusRequest,
+    ListSubjectsQuery, ListTeacherAssignmentsQuery, PatchCourseRequest, PatchCourseSubjectRequest,
+    PatchSubjectRequest, PatchTeacherAssignmentRequest, SubjectResponse, TeacherAssignmentResponse,
+    UpdateEnrollmentStatusRequest,
 };
 use crate::modules::enrollments::services;
 

@@ -386,7 +386,8 @@ async fn list_courses_should_return_all_when_no_homeroom_filter() {
     )
     .await;
 
-    let (status, json) = common::request_json(&app, Method::GET, "/api/v1/courses", &token, None).await;
+    let (status, json) =
+        common::request_json(&app, Method::GET, "/api/v1/courses", &token, None).await;
     assert_eq!(status, StatusCode::OK);
     let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 2);

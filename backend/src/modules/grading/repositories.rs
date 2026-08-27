@@ -537,8 +537,12 @@ pub async fn list_grades_for_gradebook<C: ConnectionTrait>(
     }
     Ok(student_evaluation_grades::Entity::find()
         .filter(student_evaluation_grades::Column::CourseSubjectId.eq(course_subject_id))
-        .filter(student_evaluation_grades::Column::EvaluationId.is_in(evaluation_ids.iter().copied()))
-        .filter(student_evaluation_grades::Column::EnrollmentId.is_in(enrollment_ids.iter().copied()))
+        .filter(
+            student_evaluation_grades::Column::EvaluationId.is_in(evaluation_ids.iter().copied()),
+        )
+        .filter(
+            student_evaluation_grades::Column::EnrollmentId.is_in(enrollment_ids.iter().copied()),
+        )
         .filter(student_evaluation_grades::Column::VoidedAt.is_null())
         .all(db)
         .await?)

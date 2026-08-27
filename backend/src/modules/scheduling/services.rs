@@ -107,16 +107,10 @@ pub async fn patch_classroom(
     }
 
     let now: sea_orm::entity::prelude::DateTimeWithTimeZone = Utc::now().into();
-    let updated = repositories::patch_classroom(
-        &state.db,
-        id,
-        req.code,
-        req.name,
-        req.capacity,
-        now,
-    )
-    .await
-    .map_err(translate_classroom_db_err)?;
+    let updated =
+        repositories::patch_classroom(&state.db, id, req.code, req.name, req.capacity, now)
+            .await
+            .map_err(translate_classroom_db_err)?;
     if !updated {
         return Err(AppError::NotFound);
     }

@@ -235,7 +235,8 @@ async fn teacher_with_no_assignments_sees_empty_grades_list() {
     )
     .await;
 
-    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     assert_eq!(
         body["items"].as_array().expect("test assertion").len(),
         0,
@@ -349,7 +350,8 @@ async fn teacher_with_assignment_sees_only_own_course_subject_grades() {
     .await;
     assert_eq!(ta_status, StatusCode::CREATED);
 
-    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 1, "teacher con asignación debe ver 1 nota");
     assert_eq!(
@@ -681,7 +683,8 @@ async fn teacher_as_homeroom_guide_sees_homeroom_view_grades() {
     assert_eq!(ta_status, StatusCode::CREATED);
 
     // El docente ve ambas notas: cs1 por base, cs2 por homeroom-view.
-    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -2178,7 +2181,8 @@ async fn grade_in_base_scope_has_via_homeroom_view_false() {
     )
     .await;
 
-    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),
@@ -2404,7 +2408,8 @@ async fn grade_in_homeroom_only_scope_has_via_homeroom_view_true() {
     )
     .await;
 
-    let (_, body) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (_, body) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     let items = body["items"].as_array().expect("test assertion");
     assert_eq!(
         items.len(),

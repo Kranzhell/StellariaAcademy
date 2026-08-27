@@ -415,8 +415,13 @@ pub async fn create_grade(
 
     // Validación de escala (ADR-0011 §D4): el contenido de la nota
     // debe coincidir con `course_subjects.grading_scale`.
-    enforce_scale_match(state, req.course_subject_id, quantitative.is_some(), qualitative.is_some())
-        .await?;
+    enforce_scale_match(
+        state,
+        req.course_subject_id,
+        quantitative.is_some(),
+        qualitative.is_some(),
+    )
+    .await?;
 
     if let Some(emp_id) = req.graded_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
@@ -645,7 +650,10 @@ pub async fn supersede_grade(
     // Mismas guardas que `create_grade` (ADR-0011): homeroom-only /
     // evaluation_not_published / scale_mismatch.
     if scope.is_some_and(|s| {
-        s.is_teacher() && !s.base_course_subject_ids.contains(&current.course_subject_id)
+        s.is_teacher()
+            && !s
+                .base_course_subject_ids
+                .contains(&current.course_subject_id)
     }) {
         return Err(AppError::RuleViolation {
             code: "forbidden_homeroom_only",
@@ -661,8 +669,13 @@ pub async fn supersede_grade(
             message: "Teachers can only supersede grades against published evaluations.".into(),
         });
     }
-    enforce_scale_match(state, current.course_subject_id, quantitative.is_some(), qualitative.is_some())
-        .await?;
+    enforce_scale_match(
+        state,
+        current.course_subject_id,
+        quantitative.is_some(),
+        qualitative.is_some(),
+    )
+    .await?;
 
     if let Some(emp_id) = req.graded_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
@@ -762,7 +775,9 @@ pub async fn void_grade_endpoint(
         });
     }
     if let Some(s) = scope.filter(|s| s.is_teacher())
-        && !s.base_course_subject_ids.contains(&current.course_subject_id)
+        && !s
+            .base_course_subject_ids
+            .contains(&current.course_subject_id)
     {
         return Err(AppError::RuleViolation {
             code: "forbidden_homeroom_only",
@@ -903,8 +918,9 @@ async fn enforce_scale_match(
     };
     let ok = match scale {
         GradingScaleType::Quantitative120 => has_quantitative && !has_qualitative,
-        GradingScaleType::QualitativeLettersAE
-        | GradingScaleType::QualitativeDescriptiveEbra => has_qualitative && !has_quantitative,
+        GradingScaleType::QualitativeLettersAE | GradingScaleType::QualitativeDescriptiveEbra => {
+            has_qualitative && !has_quantitative
+        }
     };
     if !ok {
         return Err(AppError::BusinessRule {
@@ -1101,8 +1117,13 @@ pub async fn create_term_result(
     }
 
     // ADR-0011 §D4: validación de escala.
-    enforce_scale_match(state, req.course_subject_id, quantitative.is_some(), qualitative.is_some())
-        .await?;
+    enforce_scale_match(
+        state,
+        req.course_subject_id,
+        quantitative.is_some(),
+        qualitative.is_some(),
+    )
+    .await?;
 
     if let Some(emp_id) = req.closed_by_employee_id
         && repositories::find_employee_active(&state.db, emp_id)
@@ -1409,20 +1430,22 @@ pub async fn get_gradebook(
     // Evaluations del par (filtradas: cancelled excluido; draft sólo
     // propios del docente).
     let teacher_employee_id = scope.and_then(|s| s.employee_id);
-    let evaluations =
-        repositories::list_evaluations_for_gradebook(&state.db, course_subject_id, term_id, teacher_employee_id)
-            .await?;
+    let evaluations = repositories::list_evaluations_for_gradebook(
+        &state.db,
+        course_subject_id,
+        term_id,
+        teacher_employee_id,
+    )
+    .await?;
 
     // Enrollments activos del curso.
-    let enrollments = repositories::list_active_enrollments_for_course(&state.db, course_id).await?;
+    let enrollments =
+        repositories::list_active_enrollments_for_course(&state.db, course_id).await?;
     let enrollment_ids: Vec<Uuid> = enrollments.iter().map(|e| e.id).collect();
 
     // Student + person data en una sola query con JOINs.
-    let student_data = repositories::list_student_person_data_for_enrollments(
-        &state.db,
-        &enrollment_ids,
-    )
-    .await?;
+    let student_data =
+        repositories::list_student_person_data_for_enrollments(&state.db, &enrollment_ids).await?;
     let student_map: HashMap<Uuid, StudentForGradebook> =
         student_data.into_iter().map(|s| (s.id, s)).collect();
 
@@ -1438,8 +1461,10 @@ pub async fn get_gradebook(
     let grade_eval_ids: Vec<Uuid> = grades.iter().map(|g| g.evaluation_id).collect();
     let eval_models_for_grades =
         repositories::list_evaluations_by_ids(&state.db, grade_eval_ids).await?;
-    let eval_map: HashMap<Uuid, evaluations::Model> =
-        eval_models_for_grades.into_iter().map(|m| (m.id, m)).collect();
+    let eval_map: HashMap<Uuid, evaluations::Model> = eval_models_for_grades
+        .into_iter()
+        .map(|m| (m.id, m))
+        .collect();
 
     // Term result abierto (si existe).
     let term_result_model =
@@ -1478,8 +1503,8 @@ pub async fn get_gradebook(
         .collect();
 
     // Construir `TermResultResponse?`.
-    let term_result_response: Option<TermResultResponse> =
-        term_result_model.map(|m| to_term_result_response(&m, None, Some(&cs), Some(&term_model), false));
+    let term_result_response: Option<TermResultResponse> = term_result_model
+        .map(|m| to_term_result_response(&m, None, Some(&cs), Some(&term_model), false));
 
     Ok(GradebookResponse {
         course_subject: CourseSubjectGradebookSummary {
@@ -1539,8 +1564,7 @@ pub async fn my_scope(state: &AppState, scope: &TeacherScope) -> Result<MyScopeR
         .collect();
     let academic_levels =
         repositories::list_academic_levels_meta_by_ids(&state.db, &academic_level_ids).await?;
-    let level_map: HashMap<Uuid, _> =
-        academic_levels.into_iter().map(|a| (a.id, a)).collect();
+    let level_map: HashMap<Uuid, _> = academic_levels.into_iter().map(|a| (a.id, a)).collect();
 
     let stages: Vec<AcademicStage> = course_map
         .values()

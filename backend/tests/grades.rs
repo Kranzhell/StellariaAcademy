@@ -616,7 +616,8 @@ async fn teacher_can_read_but_not_create_grades() {
     )
     .await;
 
-    let (status, _) = common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
+    let (status, _) =
+        common::request_json(&app, Method::GET, "/api/v1/grades", &teacher_token, None).await;
     assert_eq!(status, StatusCode::OK);
 
     let (status, _) = common::request_json(

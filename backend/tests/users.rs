@@ -377,10 +377,7 @@ async fn teacher_cannot_create_user() {
         Method::POST,
         "/api/v1/users",
         &teacher_token,
-        Some(create_user_body(
-            f.employee_id,
-            &common::unique_email("t"),
-        )),
+        Some(create_user_body(f.employee_id, &common::unique_email("t"))),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
