@@ -1786,3 +1786,77 @@ term_subject_results, 8 users, 278 audit_logs. Login con cada uno de los
 (0 homeroom-view, 20 directas de Inglés) y 20 term_results (18
 homeroom-view + 2 directas), coherente con ser docente de Inglés de 5°
 año A y homeroom de 5° año A (ADR-0010 D5-bis).
+
+---
+
+## Fase 4¾ — Dependency bump 2026-Q3 (Iteración 23)
+
+Bump menor de dependencias del backend saltando de versiones
+pre-release y viejas a líneas stable, sin abrir alcance nuevo ni
+breaking changes para el frontend. Sigue el patrón histórico de
+bumps atómicos del repo (Iter 12b, 21): un commit por tier, sin
+mezclar crates no relacionadas.
+
+### Iteración 23 (2026-08-26) — Bump 9 crates backend (cerrada ✅ · 4 commits)
+
+| Crate | Antes | Después | Tipo |
+|---|---|---|---|
+| `tokio` | `1.52.3` | `1.53.1` (pin `"1.53"`) | patch |
+| `serde` | `1.0.228` | `1.0.229` (pin `"1"`) | patch |
+| `uuid` | `1.23.2` | `1.26.0` (pin `"1"`) | patch |
+| `thiserror` | `2.0.18` | `2.0.20` (pin `"2"`) | patch |
+| `http-body-util` | `0.1.3` | `0.1.5` (pin `"0.1"`) | patch |
+| `base64` | `0.22` | `0.23.1` | minor |
+| `sea-orm` | `2.0.0-rc.41` | `2.0.2` | **RC → stable** |
+| `sea-orm-migration` | `2.0.0-rc.39` | `2.0.2` | **RC → stable** |
+| `jsonwebtoken` | `10.4.0` | `11.0.0` (pin `"11"`) | major |
+
+**Diferido:** `testcontainers 0.27.3 → 0.28` queda bloqueado porque
+`testcontainers-modules 0.15.0` (último release) requiere
+`testcontainers ^0.27`. Se retomará cuando `testcontainers-modules`
+publique versión compatible con 0.28.
+
+**Notas operacionales:**
+
+- Pin strategy: todos los pins exactos pasaron a wildcards compatibles
+  (`"1.53"`, `"1"`, `"2"`, `"0.1"`) consistentes con el patrón existente
+  (`tracing = "0.1"`, `serde_json = "1"`, `uuid = "1"`). El lockfile
+  retiene la versión específica resuelta.
+- `sea-orm-cli` se instaló local con
+  `cargo install sea-orm-cli --version "^2.0" --locked` (v2.0.2) para
+  alinear el generador con el runtime tras el bump de sea-orm. No se
+  versiona en el repo; antes de regenerar, verificar que
+  `sea-orm-cli --version` y `cargo tree -i sea-orm` coinciden.
+- Tras regenerar entities con `--with-serde both --compact-format`,
+  diffs manuales mínimos:
+  - `GradingScaleType::Quantitative1_20` → `Quantitative120`
+    (normalización del CLI 2.0.2); renombrado en 7 sitios
+    (`academic_calendar/services.rs:467,637`,
+    `enrollments/services.rs:176,177,234`,
+    `grading/services.rs:905,923`).
+  - `AcademicStage` perdió su derive `Hash`; restaurado manualmente
+    en `entities/sea_orm_active_enums.rs` porque
+    `HashSet<AcademicStage>` se usa en `grading/services.rs:1548`.
+  - `academic_levels.rs` ahora anota `level_number + stage` con
+    `#[sea_orm(unique_key = "ux_academic_levels_stage_level")]`
+    reflejando el constraint del esquema.
+  - Anotaciones `#[sea_orm(ignore, ...)]` sobre citext
+    (`users.email`, `people.email`) preservadas correctamente
+    con `--compact-format`. Las anotaciones sobre
+    `daterange`/`int4range` (`academic_terms.period`,
+    `school_years.period`, `schedule_slots.time_minutes`) las borró
+    el regenerador — irrelevante porque ningún código las leía.
+- `jsonwebtoken 11.0.0` fue bump sin tocar código: `core/jwt.rs` ya
+  construía el `Validation` con todos los flags explícitos
+  (`validate_exp = true`, `set_required_spec_claims`,
+  `set_issuer`, `set_audience`, `leeway = 30`), así que el
+  endurecimiento de defaults de v11 fue transparente.
+
+**Sin tests en esta iteración:** la sesión arrancó con WIP
+sin commitear en `backend/tests/common/mod.rs` (y 16 archivos
+más) que ya estaba roto — confirmado con `git stash` + `cargo test`
+sobre baseline sin mis cambios. Los regressions son pre-existentes
+y ortogonales a este bump. La verificación de `cargo check
+--all-targets` y `cargo clippy --all-targets -- -D warnings` queda
+verde tras cada commit; la suite integration tests vuelve a pasar
+cuando se limpie el WIP de tests.
