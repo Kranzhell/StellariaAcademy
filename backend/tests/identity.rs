@@ -1,16 +1,11 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Request, Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
 use http_body_util::BodyExt;
-use serde_json::{Value, json};
 use tower::ServiceExt;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
+use serde_json::{Value, json};
 
 // AC-1: bootstrap crea el primer usuario y responde 201.
 #[tokio::test]
@@ -84,7 +79,7 @@ async fn bootstrap_should_return_409_when_user_already_exists() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "bootstrap_done");
+    assert_eq!(common::extract_error_code(&body), "bootstrap_done");
 }
 
 // AC-3: login exitoso devuelve un token y el rol.
@@ -158,7 +153,7 @@ async fn login_should_return_401_when_password_wrong() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "invalid_credentials");
+    assert_eq!(common::extract_error_code(&body), "invalid_credentials");
 }
 
 #[tokio::test]
@@ -188,7 +183,7 @@ async fn login_should_return_401_when_user_not_found() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "invalid_credentials");
+    assert_eq!(common::extract_error_code(&body), "invalid_credentials");
 }
 
 // AC-5: password menor a 8 caracteres responde 400 validation_error.
@@ -221,7 +216,7 @@ async fn bootstrap_should_return_400_when_password_too_short() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "validation_error");
+    assert_eq!(common::extract_error_code(&body), "validation_error");
 }
 
 // AC-5b: password de exactamente 8 caracteres cumple el mínimo y responde 201.
@@ -285,7 +280,7 @@ async fn bootstrap_should_return_404_when_token_configured_but_missing() {
         .await
         .expect("test assertion")
         .to_bytes();
-    assert_eq!(extract_error_code(&body), "not_found");
+    assert_eq!(common::extract_error_code(&body), "not_found");
 }
 
 // AC-7: bootstrap con token correcto responde 201.

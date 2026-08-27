@@ -246,7 +246,7 @@ pub async fn create_academic_level(app: &TestApp, token: &str) -> uuid::Uuid {
 
     let body = serde_json::json!({
         "level_number": 1000 + (uuid::Uuid::new_v4().as_u128() % 9000) as i16,
-        "name": format!("Nivel {}", uuid::Uuid::new_v4()),
+        "name": unique_name("Nivel"),
         "stage": "primary",
         "default_grading_scale": "quantitative_1_20"
     });
@@ -410,4 +410,118 @@ pub async fn bootstrap_teacher(
     );
     let token = json["token"].as_str().expect("test assertion").to_string();
     (token, employee_id)
+}
+
+/// Cabecera `Authorization: Bearer <token>` reutilizable.
+#[allow(dead_code)]
+pub fn auth_header(token: &str) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {token}"))
+}
+
+/// Lee el campo `error` del cuerpo JSON de error de la API.
+#[allow(dead_code)]
+pub fn extract_error_code(body_bytes: &[u8]) -> String {
+    let json: serde_json::Value =
+        serde_json::from_slice(body_bytes).expect("test assertion");
+    json["error"]
+        .as_str()
+        .expect("test assertion")
+        .to_string()
+}
+
+/// Variante de `extract_error_code` para cuando ya se tiene el body
+/// parseado como `serde_json::Value` (típico al usar `request_json`).
+#[allow(dead_code)]
+pub fn extract_error_code_value(json: &serde_json::Value) -> String {
+    json["error"]
+        .as_str()
+        .expect("test assertion")
+        .to_string()
+}
+
+/// Helper central para emitir una petición HTTP autenticada contra el
+/// router de pruebas y parsear la respuesta a `(StatusCode, Value)`.
+/// Si `body` es `None`, envía body vacío (p. ej. GET/DELETE).
+#[allow(dead_code)]
+pub async fn request_json(
+    app: &TestApp,
+    method: axum::http::Method,
+    uri: &str,
+    token: &str,
+    body: Option<serde_json::Value>,
+) -> (axum::http::StatusCode, serde_json::Value) {
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    let (hk, hv) = auth_header(token);
+    let builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .header(hk, hv);
+    let body = match body {
+        Some(b) => Body::from(b.to_string()),
+        None => Body::empty(),
+    };
+    let resp = app
+        .router
+        .clone()
+        .oneshot(builder.body(body).expect("test assertion"))
+        .await
+        .expect("test assertion");
+    let status = resp.status();
+    let bytes = http_body_util::BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: serde_json::Value = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).expect("test assertion")
+    };
+    (status, json)
+}
+
+/// Bootstrap del director por defecto usado por la mayoría de specs.
+/// Centraliza email + password para que cambiarlo sea un solo punto.
+#[allow(dead_code)]
+pub async fn bootstrap(app: &TestApp) -> String {
+    bootstrap_and_login(
+        &app.router,
+        "director@test.edu",
+        "una-contrasenia-segura-2026",
+    )
+    .await
+}
+
+/// Genera un email único con formato `<prefix><8hex>@test.edu`.
+/// Suficiente para evitar colisiones entre specs paralelos que ejecutan
+/// cada uno con su propio contenedor PostgreSQL.
+#[allow(dead_code)]
+pub fn unique_email(prefix: &str) -> String {
+    format!(
+        "{}{}@test.edu",
+        prefix,
+        &uuid::Uuid::new_v4().to_string()[..8]
+    )
+}
+
+/// Genera un nombre único con formato `<prefix> <uuid>`. Pensado para
+/// pasar al campo `name` de entidades con constraints UNIQUE
+/// (`subjects.name`, `classrooms.name`, etc.).
+#[allow(dead_code)]
+pub fn unique_name(prefix: &str) -> String {
+    format!("{prefix} {}", uuid::Uuid::new_v4())
+}
+
+/// Genera un slug único con formato `<prefix>-<8hex>` (sin `@`).
+/// Pensado para campos `code` o `student_code` que no admiten `@`.
+#[allow(dead_code)]
+pub fn unique_slug(prefix: &str) -> String {
+    format!(
+        "{}-{}",
+        prefix,
+        &uuid::Uuid::new_v4().to_string()[..8]
+    )
 }

@@ -1,57 +1,9 @@
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use tower::ServiceExt;
 use uuid::Uuid;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
 
 #[allow(dead_code)]
 struct Fixture {
@@ -62,14 +14,13 @@ struct Fixture {
     employee_id: Uuid,
 }
 
-async fn bootstrap(app: &common::TestApp) -> (String, Uuid, Uuid) {
-    let token = common::bootstrap_and_login(
-        &app.router,
-        "director@test.edu",
-        "una-contrasenia-segura-2026",
-    )
-    .await;
-    let (_, users_list) = request_json(app, Method::GET, "/api/v1/users", &token, None).await;
+/// Bootstrap del director + lookup de su `user_id` y `director_employee_id`
+/// vía la lista de usuarios. Variante local de `common::bootstrap` que
+/// devuelve además esos dos ids.
+async fn bootstrap_director(app: &common::TestApp) -> (String, Uuid, Uuid) {
+    let token = common::bootstrap(app).await;
+    let (_, users_list) =
+        common::request_json(app, Method::GET, "/api/v1/users", &token, None).await;
     let user_id: Uuid = users_list["items"][0]["id"]
         .as_str()
         .expect("test assertion")
@@ -84,10 +35,10 @@ async fn bootstrap(app: &common::TestApp) -> (String, Uuid, Uuid) {
 }
 
 async fn make_fixture(app: &common::TestApp) -> Fixture {
-    let (token, director_user_id, director_employee_id) = bootstrap(app).await;
+    let (token, director_user_id, director_employee_id) = bootstrap_director(app).await;
 
     // Crear un segundo empleado (sin usuario todavía) para asociarle uno.
-    let (_, employee) = request_json(
+    let (_, employee) = common::request_json(
         app,
         Method::POST,
         "/api/v1/employees",
@@ -128,14 +79,14 @@ async fn create_user_should_return_201_when_valid() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
         &f.token,
         Some(create_user_body(
             f.employee_id,
-            &format!("teacher{}@test.edu", Uuid::new_v4()),
+            &common::unique_email("teacher"),
         )),
     )
     .await;
@@ -149,9 +100,9 @@ async fn create_user_should_return_201_when_valid() {
 async fn create_user_should_return_409_when_email_taken() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email = format!("dup{}@test.edu", Uuid::new_v4());
+    let email = common::unique_email("dup");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -162,7 +113,7 @@ async fn create_user_should_return_409_when_email_taken() {
     assert_eq!(status, StatusCode::CREATED);
 
     // Crear otro empleado para reusar el email
-    let (_, employee2) = request_json(
+    let (_, employee2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/employees",
@@ -180,7 +131,7 @@ async fn create_user_should_return_409_when_email_taken() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -190,7 +141,7 @@ async fn create_user_should_return_409_when_email_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_email_taken"
     );
 }
@@ -200,10 +151,10 @@ async fn create_user_should_return_409_when_email_taken() {
 async fn create_user_should_return_409_when_employee_already_linked() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email1 = format!("a{}@test.edu", Uuid::new_v4());
-    let email2 = format!("b{}@test.edu", Uuid::new_v4());
+    let email1 = common::unique_email("a");
+    let email2 = common::unique_email("b");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -213,7 +164,7 @@ async fn create_user_should_return_409_when_employee_already_linked() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -223,7 +174,7 @@ async fn create_user_should_return_409_when_employee_already_linked() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_employee_already_linked"
     );
 }
@@ -235,12 +186,12 @@ async fn list_users_should_paginate() {
     let f = make_fixture(&app).await;
 
     let (status, json) =
-        request_json(&app, Method::GET, "/api/v1/users?limit=1", &f.token, None).await;
+        common::request_json(&app, Method::GET, "/api/v1/users?limit=1", &f.token, None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json["items"].as_array().expect("test assertion").len(), 1);
     let cursor = json["next_cursor"].as_str();
     if let Some(c) = cursor {
-        let (status, _) = request_json(
+        let (status, _) = common::request_json(
             &app,
             Method::GET,
             &format!("/api/v1/users?limit=10&cursor={c}"),
@@ -257,9 +208,9 @@ async fn list_users_should_paginate() {
 async fn get_user_should_return_200_with_employee() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email = format!("g{}@test.edu", Uuid::new_v4());
+    let email = common::unique_email("g");
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -273,7 +224,7 @@ async fn get_user_should_return_200_with_employee() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/users/{id}"),
@@ -290,9 +241,9 @@ async fn get_user_should_return_200_with_employee() {
 async fn update_user_should_return_200_when_status_changes() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email = format!("p{}@test.edu", Uuid::new_v4());
+    let email = common::unique_email("p");
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -306,7 +257,7 @@ async fn update_user_should_return_200_when_status_changes() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/users/{id}"),
@@ -324,7 +275,7 @@ async fn delete_user_should_return_409_when_self_block_for_director() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/users/{}", f.director_user_id),
@@ -334,7 +285,7 @@ async fn delete_user_should_return_409_when_self_block_for_director() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "user_cannot_remove_self"
     );
 }
@@ -344,9 +295,9 @@ async fn delete_user_should_return_409_when_self_block_for_director() {
 async fn delete_user_should_return_204_when_blocking_other() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email = format!("d{}@test.edu", Uuid::new_v4());
+    let email = common::unique_email("d");
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -360,7 +311,7 @@ async fn delete_user_should_return_204_when_blocking_other() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/users/{id}"),
@@ -370,7 +321,7 @@ async fn delete_user_should_return_204_when_blocking_other() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (_, json) = request_json(
+    let (_, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/users/{id}"),
@@ -386,9 +337,9 @@ async fn delete_user_should_return_204_when_blocking_other() {
 async fn admin_reset_password_should_return_204() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
-    let email = format!("r{}@test.edu", Uuid::new_v4());
+    let email = common::unique_email("r");
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
@@ -402,7 +353,7 @@ async fn admin_reset_password_should_return_204() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         &format!("/api/v1/users/{id}/password"),
@@ -421,14 +372,14 @@ async fn teacher_cannot_create_user() {
     let teacher_token =
         common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/users",
         &teacher_token,
         Some(create_user_body(
             f.employee_id,
-            &format!("t{}@test.edu", Uuid::new_v4()),
+            &common::unique_email("t"),
         )),
     )
     .await;

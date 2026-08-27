@@ -1,87 +1,23 @@
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
-use tower::ServiceExt;
+use serde_json::json;
 use uuid::Uuid;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
-
-async fn bootstrap(app: &common::TestApp) -> String {
-    common::bootstrap_and_login(
-        &app.router,
-        "director@test.edu",
-        "una-contrasenia-segura-2026",
-    )
-    .await
-}
-
-/// Genera un código de aula con prefijo + 8 hex chars del UUID.
-/// Resultado: 10 chars (prefijo 1-3 + guion + 8), dentro del límite
-/// `varchar(30)` del schema `classrooms.code`.
-fn short_code(prefix: &str) -> String {
-    format!("{}-{}", prefix, &Uuid::new_v4().to_string()[..8])
-}
 
 // AC-1: POST con code + name + capacity válidos → 201.
 #[tokio::test]
 async fn create_classroom_should_return_201_when_valid() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
         Some(json!({
-            "code": short_code("A"),
+            "code": common::short_code("A"),
             "name": "Aula 101",
             "capacity": 30
         })),
@@ -98,10 +34,10 @@ async fn create_classroom_should_return_201_when_valid() {
 #[tokio::test]
 async fn create_classroom_should_return_409_when_code_taken() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let code = short_code("DUP");
-    let (status, _) = request_json(
+    let code = common::short_code("DUP");
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -111,7 +47,7 @@ async fn create_classroom_should_return_409_when_code_taken() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -121,7 +57,7 @@ async fn create_classroom_should_return_409_when_code_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "classroom_code_taken"
     );
 }
@@ -130,15 +66,15 @@ async fn create_classroom_should_return_409_when_code_taken() {
 #[tokio::test]
 async fn create_classroom_should_return_400_when_capacity_zero() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
         Some(json!({
-            "code": short_code("Z"),
+            "code": common::short_code("Z"),
             "capacity": 0
         })),
     )
@@ -150,9 +86,9 @@ async fn create_classroom_should_return_400_when_capacity_zero() {
 #[tokio::test]
 async fn create_classroom_should_return_400_when_code_too_long() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -167,9 +103,9 @@ async fn create_classroom_should_return_400_when_code_too_long() {
 #[tokio::test]
 async fn create_classroom_should_return_400_when_code_empty() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -184,18 +120,18 @@ async fn create_classroom_should_return_400_when_code_empty() {
 #[tokio::test]
 async fn list_classrooms_should_return_200_with_page_structure() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": short_code("C")})),
+        Some(json!({"code": common::short_code("C")})),
     )
     .await;
 
-    let (status, json) = request_json(&app, Method::GET, "/api/v1/classrooms", &token, None).await;
+    let (status, json) = common::request_json(&app, Method::GET, "/api/v1/classrooms", &token, None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(json["items"].is_array());
     assert!(json["next_cursor"].is_null());
@@ -205,20 +141,20 @@ async fn list_classrooms_should_return_200_with_page_structure() {
 #[tokio::test]
 async fn list_classrooms_should_paginate_with_cursor() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
     for _ in 0..3 {
-        let _ = request_json(
+        let _ = common::request_json(
             &app,
             Method::POST,
             "/api/v1/classrooms",
             &token,
-            Some(json!({"code": short_code("P")})),
+            Some(json!({"code": common::short_code("P")})),
         )
         .await;
     }
 
-    let (status, page1) = request_json(
+    let (status, page1) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/classrooms?limit=2",
@@ -230,7 +166,7 @@ async fn list_classrooms_should_paginate_with_cursor() {
     assert_eq!(page1["items"].as_array().expect("test assertion").len(), 2);
     let cursor = page1["next_cursor"].as_str().expect("test assertion");
 
-    let (status, page2) = request_json(
+    let (status, page2) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/classrooms?limit=2&cursor={cursor}"),
@@ -247,14 +183,14 @@ async fn list_classrooms_should_paginate_with_cursor() {
 #[tokio::test]
 async fn get_classroom_should_return_200_when_exists() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": short_code("G")})),
+        Some(json!({"code": common::short_code("G")})),
     )
     .await;
     let id: Uuid = created["id"]
@@ -263,7 +199,7 @@ async fn get_classroom_should_return_200_when_exists() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/classrooms/{id}"),
@@ -279,9 +215,9 @@ async fn get_classroom_should_return_200_when_exists() {
 #[tokio::test]
 async fn get_classroom_should_return_404_when_not_found() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/classrooms/{}", Uuid::new_v4()),
@@ -296,14 +232,14 @@ async fn get_classroom_should_return_404_when_not_found() {
 #[tokio::test]
 async fn patch_classroom_should_update_capacity() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": short_code("P"), "capacity": 20})),
+        Some(json!({"code": common::short_code("P"), "capacity": 20})),
     )
     .await;
     let id: Uuid = created["id"]
@@ -312,7 +248,7 @@ async fn patch_classroom_should_update_capacity() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/classrooms/{id}"),
@@ -328,14 +264,14 @@ async fn patch_classroom_should_update_capacity() {
 #[tokio::test]
 async fn patch_classroom_should_return_400_when_capacity_zero() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &token,
-        Some(json!({"code": short_code("Z")})),
+        Some(json!({"code": common::short_code("Z")})),
     )
     .await;
     let id: Uuid = created["id"]
@@ -344,7 +280,7 @@ async fn patch_classroom_should_return_400_when_capacity_zero() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/classrooms/{id}"),
@@ -359,9 +295,9 @@ async fn patch_classroom_should_return_400_when_capacity_zero() {
 #[tokio::test]
 async fn patch_classroom_should_return_404_when_not_found() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/classrooms/{}", Uuid::new_v4()),
@@ -376,10 +312,10 @@ async fn patch_classroom_should_return_404_when_not_found() {
 #[tokio::test]
 async fn delete_classroom_should_return_204_and_free_code() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let code = short_code("F");
-    let (_, created) = request_json(
+    let code = common::short_code("F");
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -393,7 +329,7 @@ async fn delete_classroom_should_return_204_and_free_code() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/classrooms/{id}"),
@@ -403,7 +339,7 @@ async fn delete_classroom_should_return_204_and_free_code() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/classrooms/{id}"),
@@ -416,7 +352,7 @@ async fn delete_classroom_should_return_204_and_free_code() {
     // Reutilizar el code (no hay índice parcial; code es UNIQUE global sobre la tabla,
     // pero soft delete lo deja en la fila; por tanto crear con el mismo code falla.
     // Verificamos que el 409 ocurre por unique, no por soft delete.
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
@@ -431,11 +367,11 @@ async fn delete_classroom_should_return_204_and_free_code() {
 #[tokio::test]
 async fn teacher_can_read_but_not_write_classrooms() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let _ = bootstrap(&app).await;
+    let _ = common::bootstrap(&app).await;
     let teacher_token =
         common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/classrooms",
@@ -445,12 +381,12 @@ async fn teacher_can_read_but_not_write_classrooms() {
     .await;
     assert_eq!(status, StatusCode::OK);
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/classrooms",
         &teacher_token,
-        Some(json!({"code": short_code("T")})),
+        Some(json!({"code": common::short_code("T")})),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);

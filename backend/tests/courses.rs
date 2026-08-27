@@ -1,66 +1,9 @@
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
-use tower::ServiceExt;
+use serde_json::json;
 use uuid::Uuid;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
-
-async fn bootstrap(app: &common::TestApp) -> String {
-    common::bootstrap_and_login(
-        &app.router,
-        "director@test.edu",
-        "una-contrasenia-segura-2026",
-    )
-    .await
-}
 
 async fn create_school_year(app: &common::TestApp, token: &str) -> Uuid {
     common::create_school_year_with_lapsos(app, token, 2026)
@@ -83,7 +26,7 @@ async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
         "position": "Titular"
     });
     let (status, json) =
-        request_json(app, Method::POST, "/api/v1/employees", token, Some(body)).await;
+        common::request_json(app, Method::POST, "/api/v1/employees", token, Some(body)).await;
     assert_eq!(
         status,
         StatusCode::CREATED,
@@ -100,11 +43,11 @@ async fn create_employee(app: &common::TestApp, token: &str) -> Uuid {
 #[tokio::test]
 async fn create_course_should_return_201_when_valid() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -129,11 +72,11 @@ async fn create_course_should_return_201_when_valid() {
 #[tokio::test]
 async fn create_course_should_return_409_when_section_taken() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -147,7 +90,7 @@ async fn create_course_should_return_409_when_section_taken() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -161,7 +104,7 @@ async fn create_course_should_return_409_when_section_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "course_year_level_section_taken"
     );
 }
@@ -170,10 +113,10 @@ async fn create_course_should_return_409_when_section_taken() {
 #[tokio::test]
 async fn create_course_should_return_400_when_school_year_not_found() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -192,11 +135,11 @@ async fn create_course_should_return_400_when_school_year_not_found() {
 #[tokio::test]
 async fn create_course_should_return_400_when_homeroom_teacher_invalid() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -216,11 +159,11 @@ async fn create_course_should_return_400_when_homeroom_teacher_invalid() {
 #[tokio::test]
 async fn create_course_should_return_400_when_max_capacity_zero() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -240,7 +183,7 @@ async fn create_course_should_return_400_when_max_capacity_zero() {
 #[tokio::test]
 async fn list_courses_should_filter_by_school_year() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy1 = create_school_year(&app, &token).await;
     // Crear segundo school_year con fechas distintas para evitar overlap
     let sy2 = common::create_school_year_with_lapsos(&app, &token, 2027)
@@ -248,7 +191,7 @@ async fn list_courses_should_filter_by_school_year() {
         .0;
     let al = create_academic_level(&app, &token).await;
 
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -260,7 +203,7 @@ async fn list_courses_should_filter_by_school_year() {
         })),
     )
     .await;
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -273,7 +216,7 @@ async fn list_courses_should_filter_by_school_year() {
     )
     .await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/courses?school_year_id={sy1}"),
@@ -291,13 +234,13 @@ async fn list_courses_should_filter_by_school_year() {
 #[tokio::test]
 async fn list_courses_should_filter_by_academic_level() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al1 = create_academic_level(&app, &token).await;
     // Crear segundo academic_level con level_number distinto para evitar duplicate
     let al2 = common::create_academic_level(&app, &token).await;
 
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -309,7 +252,7 @@ async fn list_courses_should_filter_by_academic_level() {
         })),
     )
     .await;
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -322,7 +265,7 @@ async fn list_courses_should_filter_by_academic_level() {
     )
     .await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/courses?academic_level_id={al1}"),
@@ -341,7 +284,7 @@ async fn list_courses_should_filter_by_academic_level() {
 #[tokio::test]
 async fn list_courses_should_filter_by_homeroom_teacher() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al1 = create_academic_level(&app, &token).await;
     let al2 = common::create_academic_level(&app, &token).await;
@@ -349,7 +292,7 @@ async fn list_courses_should_filter_by_homeroom_teacher() {
     let teacher_b = create_employee(&app, &token).await;
 
     // Curso con teacher_a como guía
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -363,7 +306,7 @@ async fn list_courses_should_filter_by_homeroom_teacher() {
     )
     .await;
     // Curso con teacher_b como guía
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -377,7 +320,7 @@ async fn list_courses_should_filter_by_homeroom_teacher() {
     )
     .await;
     // Curso sin guía
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -390,7 +333,7 @@ async fn list_courses_should_filter_by_homeroom_teacher() {
     )
     .await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/courses?homeroom_teacher_id={teacher_a}"),
@@ -412,12 +355,12 @@ async fn list_courses_should_filter_by_homeroom_teacher() {
 #[tokio::test]
 async fn list_courses_should_return_all_when_no_homeroom_filter() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
     let teacher = create_employee(&app, &token).await;
 
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -430,7 +373,7 @@ async fn list_courses_should_return_all_when_no_homeroom_filter() {
         })),
     )
     .await;
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -443,7 +386,7 @@ async fn list_courses_should_return_all_when_no_homeroom_filter() {
     )
     .await;
 
-    let (status, json) = request_json(&app, Method::GET, "/api/v1/courses", &token, None).await;
+    let (status, json) = common::request_json(&app, Method::GET, "/api/v1/courses", &token, None).await;
     assert_eq!(status, StatusCode::OK);
     let items = json["items"].as_array().expect("test assertion");
     assert_eq!(items.len(), 2);
@@ -453,11 +396,11 @@ async fn list_courses_should_return_all_when_no_homeroom_filter() {
 #[tokio::test]
 async fn get_course_should_return_200_with_relations() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -476,7 +419,7 @@ async fn get_course_should_return_200_with_relations() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/courses/{id}"),
@@ -493,11 +436,11 @@ async fn get_course_should_return_200_with_relations() {
 #[tokio::test]
 async fn delete_course_should_return_204_and_soft_delete() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -515,7 +458,7 @@ async fn delete_course_should_return_204_and_soft_delete() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/courses/{id}"),
@@ -525,7 +468,7 @@ async fn delete_course_should_return_204_and_soft_delete() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/courses/{id}"),
@@ -540,15 +483,15 @@ async fn delete_course_should_return_204_and_soft_delete() {
 #[tokio::test]
 async fn teacher_can_read_but_not_create_courses() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let _ = bootstrap(&app).await;
+    let _ = common::bootstrap(&app).await;
     let teacher_token =
         common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
 
     let (status, _) =
-        request_json(&app, Method::GET, "/api/v1/courses", &teacher_token, None).await;
+        common::request_json(&app, Method::GET, "/api/v1/courses", &teacher_token, None).await;
     assert_eq!(status, StatusCode::OK);
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",
@@ -567,12 +510,12 @@ async fn teacher_can_read_but_not_create_courses() {
 #[tokio::test]
 async fn create_course_should_persist_homeroom_teacher() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
     let sy = create_school_year(&app, &token).await;
     let al = create_academic_level(&app, &token).await;
     let teacher = create_employee(&app, &token).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/courses",

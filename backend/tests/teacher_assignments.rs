@@ -1,57 +1,9 @@
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
-use tower::ServiceExt;
+use serde_json::json;
 use uuid::Uuid;
-
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
 
 struct Fixture {
     token: String,
@@ -59,22 +11,13 @@ struct Fixture {
     employee_id: Uuid,
 }
 
-async fn bootstrap(app: &common::TestApp) -> String {
-    common::bootstrap_and_login(
-        &app.router,
-        "director@test.edu",
-        "una-contrasenia-segura-2026",
-    )
-    .await
-}
-
 async fn make_fixture(app: &common::TestApp) -> Fixture {
-    let token = bootstrap(app).await;
+    let token = common::bootstrap(app).await;
 
     let (sy_id, _lapsos) = common::create_school_year_with_lapsos(app, &token, 2026).await;
     let al_id = common::create_academic_level(app, &token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         app,
         Method::POST,
         "/api/v1/courses",
@@ -92,12 +35,12 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         .parse()
         .expect("test assertion");
 
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         app,
         Method::POST,
         "/api/v1/subjects",
         &token,
-        Some(json!({"name": format!("M {}", Uuid::new_v4())})),
+        Some(json!({"name": common::unique_name("M")})),
     )
     .await;
     let subject_id: Uuid = subject["id"]
@@ -106,7 +49,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         .parse()
         .expect("test assertion");
 
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -120,7 +63,7 @@ async fn make_fixture(app: &common::TestApp) -> Fixture {
         .parse()
         .expect("test assertion");
 
-    let (_, employee) = request_json(
+    let (_, employee) = common::request_json(
         app,
         Method::POST,
         "/api/v1/employees",
@@ -151,7 +94,7 @@ async fn create_teacher_assignment_should_return_201_when_valid() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -178,7 +121,7 @@ async fn create_teacher_assignment_should_return_409_when_multiple_primary() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, employee2) = request_json(
+    let (_, employee2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/employees",
@@ -196,7 +139,7 @@ async fn create_teacher_assignment_should_return_409_when_multiple_primary() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -210,7 +153,7 @@ async fn create_teacher_assignment_should_return_409_when_multiple_primary() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -224,7 +167,7 @@ async fn create_teacher_assignment_should_return_409_when_multiple_primary() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "teacher_assignment_multiple_primary"
     );
 }
@@ -235,7 +178,7 @@ async fn create_teacher_assignment_should_return_409_when_duplicate() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -249,7 +192,7 @@ async fn create_teacher_assignment_should_return_409_when_duplicate() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -263,7 +206,7 @@ async fn create_teacher_assignment_should_return_409_when_duplicate() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "teacher_assignment_duplicate"
     );
 }
@@ -274,7 +217,7 @@ async fn create_teacher_assignment_should_return_400_when_workload_out_of_range(
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -295,7 +238,7 @@ async fn create_teacher_assignment_should_return_400_when_dates_invalid() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -317,7 +260,7 @@ async fn list_teacher_assignments_should_filter_by_employee() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, employee2) = request_json(
+    let (_, employee2) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/employees",
@@ -335,7 +278,7 @@ async fn list_teacher_assignments_should_filter_by_employee() {
         .parse()
         .expect("test assertion");
 
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -346,7 +289,7 @@ async fn list_teacher_assignments_should_filter_by_employee() {
         })),
     )
     .await;
-    let _ = request_json(
+    let _ = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -359,7 +302,7 @@ async fn list_teacher_assignments_should_filter_by_employee() {
     )
     .await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/teacher-assignments?employee_id={}", f.employee_id),
@@ -379,7 +322,7 @@ async fn get_teacher_assignment_should_return_200_with_relations() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -396,7 +339,7 @@ async fn get_teacher_assignment_should_return_200_with_relations() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/teacher-assignments/{id}"),
@@ -418,7 +361,7 @@ async fn delete_teacher_assignment_should_return_204() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -435,7 +378,7 @@ async fn delete_teacher_assignment_should_return_204() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::DELETE,
         &format!("/api/v1/teacher-assignments/{id}"),
@@ -454,7 +397,7 @@ async fn teacher_can_read_but_not_create_teacher_assignments() {
     let teacher_token =
         common::mint_token(&app.state, Uuid::new_v4(), "teacher@test.edu", "teacher");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/teacher-assignments",
@@ -464,7 +407,7 @@ async fn teacher_can_read_but_not_create_teacher_assignments() {
     .await;
     assert_eq!(status, StatusCode::OK);
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -484,7 +427,7 @@ async fn patch_teacher_assignment_should_update_role() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -501,7 +444,7 @@ async fn patch_teacher_assignment_should_update_role() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/teacher-assignments/{id}"),
@@ -519,7 +462,7 @@ async fn patch_teacher_assignment_should_return_400_when_role_invalid() {
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -536,7 +479,7 @@ async fn patch_teacher_assignment_should_return_400_when_role_invalid() {
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/teacher-assignments/{id}"),
@@ -553,7 +496,7 @@ async fn patch_teacher_assignment_should_return_400_when_workload_out_of_range()
     let app = spawn_app(ConfigOverrides::default()).await;
     let f = make_fixture(&app).await;
 
-    let (_, created) = request_json(
+    let (_, created) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -570,7 +513,7 @@ async fn patch_teacher_assignment_should_return_400_when_workload_out_of_range()
         .parse()
         .expect("test assertion");
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/teacher-assignments/{id}"),
@@ -585,9 +528,9 @@ async fn patch_teacher_assignment_should_return_400_when_workload_out_of_range()
 #[tokio::test]
 async fn patch_teacher_assignment_should_return_404_when_not_found() {
     let app = spawn_app(ConfigOverrides::default()).await;
-    let token = bootstrap(&app).await;
+    let token = common::bootstrap(&app).await;
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::PATCH,
         &format!("/api/v1/teacher-assignments/{}", Uuid::new_v4()),

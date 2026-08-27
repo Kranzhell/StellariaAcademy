@@ -26,53 +26,10 @@
 
 mod common;
 
-use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
-use http_body_util::BodyExt;
-use serde_json::{Value, json};
-use tower::ServiceExt;
+use serde_json::json;
 use uuid::Uuid;
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
-async fn request_json(
-    app: &common::TestApp,
-    method: Method,
-    uri: &str,
-    token: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
-    let builder = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .header(hk, hv);
-    let body = match body {
-        Some(b) => Body::from(b.to_string()),
-        None => Body::empty(),
-    };
-    let resp = app
-        .router
-        .clone()
-        .oneshot(builder.body(body).expect("test assertion"))
-        .await
-        .expect("test assertion");
-    let status = resp.status();
-    let bytes = BodyExt::collect(resp.into_body())
-        .await
-        .expect("test assertion")
-        .to_bytes();
-    let json: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).expect("test assertion")
-    };
-    (status, json)
-}
 
 /// Fixture base: año activo + nivel + curso + materia + estudiante +
 /// matrícula + evaluación + nota + resultado de lapso. **Variante
@@ -100,7 +57,7 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         common::create_school_year_with_lapsos(app, &director_token, 2026).await;
     let al_id = common::create_academic_level(app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         app,
         Method::POST,
         "/api/v1/courses",
@@ -119,13 +76,13 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         .expect("test assertion");
 
     // Materia con escala cualitativa forzada.
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
         Some(json!({
-            "name": format!("Cual {}", Uuid::new_v4()),
+            "name": common::unique_name("Cual"),
             "default_grading_scale": "qualitative_letters_a_e"
         })),
     )
@@ -136,10 +93,10 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         .parse()
         .expect("test assertion");
 
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         app,
         Method::POST,
-        &format!("/api/v1/courses/{course_id}/subjects"),
+        &common::unique_slug("/api/v1/courses/{course_id}/subjects"),
         &director_token,
         Some(json!({
             "subject_id": subject_id,
@@ -153,14 +110,14 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         .parse()
         .expect("test assertion");
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "C"},
-            "student_code": format!("STU-C-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU-C")
         })),
     )
     .await;
@@ -170,7 +127,7 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         .parse()
         .expect("test assertion");
 
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         app,
         Method::POST,
         "/api/v1/enrollments",
@@ -188,7 +145,7 @@ async fn make_qualitative_fixture(app: &common::TestApp) -> TeacherWriteFixture 
         .parse()
         .expect("test assertion");
 
-    let (_, ev) = request_json(
+    let (_, ev) = common::request_json(
         app,
         Method::POST,
         "/api/v1/evaluations",
@@ -234,7 +191,7 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         common::create_school_year_with_lapsos(app, &director_token, 2026).await;
     let al_id = common::create_academic_level(app, &director_token).await;
 
-    let (_, course) = request_json(
+    let (_, course) = common::request_json(
         app,
         Method::POST,
         "/api/v1/courses",
@@ -252,13 +209,13 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         .parse()
         .expect("test assertion");
 
-    let (_, subject) = request_json(
+    let (_, subject) = common::request_json(
         app,
         Method::POST,
         "/api/v1/subjects",
         &director_token,
         Some(json!({
-            "name": format!("Cuant {}", Uuid::new_v4()),
+            "name": common::unique_name("Cuant"),
             "default_grading_scale": "quantitative_1_20"
         })),
     )
@@ -269,7 +226,7 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         .parse()
         .expect("test assertion");
 
-    let (_, cs) = request_json(
+    let (_, cs) = common::request_json(
         app,
         Method::POST,
         &format!("/api/v1/courses/{course_id}/subjects"),
@@ -286,14 +243,14 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         .parse()
         .expect("test assertion");
 
-    let (_, student) = request_json(
+    let (_, student) = common::request_json(
         app,
         Method::POST,
         "/api/v1/students",
         &director_token,
         Some(json!({
             "person": {"first_names": "S", "last_names": "N"},
-            "student_code": format!("STU-N-{}", Uuid::new_v4())
+            "student_code": common::unique_slug("STU-N")
         })),
     )
     .await;
@@ -303,7 +260,7 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         .parse()
         .expect("test assertion");
 
-    let (_, enr) = request_json(
+    let (_, enr) = common::request_json(
         app,
         Method::POST,
         "/api/v1/enrollments",
@@ -321,7 +278,7 @@ async fn make_quantitative_fixture(app: &common::TestApp) -> TeacherWriteFixture
         .parse()
         .expect("test assertion");
 
-    let (_, ev) = request_json(
+    let (_, ev) = common::request_json(
         app,
         Method::POST,
         "/api/v1/evaluations",
@@ -362,7 +319,7 @@ async fn assign_teacher(
     teacher_employee_id: Uuid,
     course_subject_id: Uuid,
 ) {
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         app,
         Method::POST,
         "/api/v1/teacher-assignments",
@@ -400,7 +357,7 @@ async fn publish_evaluations(
     f: &TeacherWriteFixture,
 ) {
     // Crea una segunda evaluación con status = "published".
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         app,
         Method::POST,
         "/api/v1/evaluations",
@@ -435,7 +392,7 @@ async fn teacher_cannot_send_quantitative_grade_to_qualitative_subject() {
     publish_evaluations(&app, &f.director_token, &f).await;
 
     // La evaluación creada por `publish_evaluations` es la #2 (published).
-    let (_, ev_published) = request_json(
+    let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
@@ -455,7 +412,7 @@ async fn teacher_cannot_send_quantitative_grade_to_qualitative_subject() {
         .expect("test assertion");
 
     // El docente intenta mandar un valor cuantitativo en una materia cualitativa.
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -490,7 +447,7 @@ async fn teacher_cannot_send_qualitative_grade_to_quantitative_subject() {
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
-    let (_, ev_published) = request_json(
+    let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
@@ -509,7 +466,7 @@ async fn teacher_cannot_send_qualitative_grade_to_quantitative_subject() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -542,7 +499,7 @@ async fn teacher_cannot_create_grade_on_draft_evaluation() {
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
 
     // La evaluación #1 quedó en `draft` (status por defecto).
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -565,7 +522,7 @@ async fn director_can_create_grade_on_draft_evaluation() {
     let f = make_quantitative_fixture(&app).await;
 
     // El director NO tiene la restricción evaluation_not_published.
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -596,7 +553,7 @@ async fn teacher_without_assignment_cannot_create_grade_in_course_subject() {
     .await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
-    let (_, ev_published) = request_json(
+    let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
@@ -616,7 +573,7 @@ async fn teacher_without_assignment_cannot_create_grade_in_course_subject() {
         .expect("test assertion");
 
     // Sin asignación, el docente no está en base scope.
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -649,7 +606,7 @@ async fn teacher_with_assignment_can_create_grade_in_published_evaluation() {
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
     publish_evaluations(&app, &f.director_token, &f).await;
 
-    let (_, ev_published) = request_json(
+    let (_, ev_published) = common::request_json(
         &app,
         Method::GET,
         &format!("/api/v1/evaluations?course_subject_id={}", f.course_subject_id),
@@ -668,7 +625,7 @@ async fn teacher_with_assignment_can_create_grade_in_published_evaluation() {
         .parse()
         .expect("test assertion");
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/grades",
@@ -701,7 +658,7 @@ async fn teacher_cannot_create_term_result_even_with_assignment() {
     .await;
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::POST,
         "/api/v1/term-results",
@@ -733,7 +690,7 @@ async fn gradebook_returns_matrix_for_course_subject_in_scope() {
     .await;
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         &format!(
@@ -768,7 +725,7 @@ async fn gradebook_returns_404_for_course_subject_outside_scope() {
     .await;
     // No se llama assign_teacher → el docente no tiene la materia en su scope.
 
-    let (status, _) = request_json(
+    let (status, _) = common::request_json(
         &app,
         Method::GET,
         &format!(
@@ -797,7 +754,7 @@ async fn my_scope_returns_course_subjects_with_stage_and_terms() {
     .await;
     assign_teacher(&app, &f.director_token, teacher_employee_id, f.course_subject_id).await;
 
-    let (status, json) = request_json(
+    let (status, json) = common::request_json(
         &app,
         Method::GET,
         "/api/v1/my-scope",

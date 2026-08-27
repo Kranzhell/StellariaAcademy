@@ -1,24 +1,15 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Request, Method, StatusCode};
 use common::{ConfigOverrides, spawn_app};
 use http_body_util::BodyExt;
-use serde_json::{Value, json};
 use tower::ServiceExt;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
-fn extract_error_code(body_bytes: &[u8]) -> String {
-    let json: Value = serde_json::from_slice(body_bytes).expect("test assertion");
-    json["error"].as_str().expect("test assertion").to_string()
-}
-
-fn auth_header(token: &str) -> (&'static str, String) {
-    ("Authorization", format!("Bearer {token}"))
-}
-
 async fn create_subject(app: &common::TestApp, token: &str, body: Value) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -47,7 +38,7 @@ async fn create_subject(app: &common::TestApp, token: &str, body: Value) -> (Sta
 }
 
 async fn list_subjects(app: &common::TestApp, token: &str, query: &str) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let uri = if query.is_empty() {
         "/api/v1/subjects".to_string()
     } else {
@@ -80,7 +71,7 @@ async fn list_subjects(app: &common::TestApp, token: &str, query: &str) -> (Stat
 }
 
 async fn get_subject(app: &common::TestApp, token: &str, id: Uuid) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -108,7 +99,7 @@ async fn get_subject(app: &common::TestApp, token: &str, id: Uuid) -> (StatusCod
 }
 
 async fn delete_subject(app: &common::TestApp, token: &str, id: Uuid) -> StatusCode {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -126,7 +117,7 @@ async fn delete_subject(app: &common::TestApp, token: &str, id: Uuid) -> StatusC
 }
 
 async fn patch_subject(app: &common::TestApp, token: &str, id: Uuid, body: Value) -> (StatusCode, Value) {
-    let (hk, hv) = auth_header(token);
+    let (hk, hv) = common::auth_header(token);
     let resp = app
         .router
         .clone()
@@ -206,7 +197,7 @@ async fn create_subject_should_return_409_when_code_taken() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "subject_code_taken"
     );
 }
@@ -229,7 +220,7 @@ async fn create_subject_should_return_409_when_name_taken() {
         create_subject(&app, &token, json!({"code": "HIST", "name": "Historia"})).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "subject_name_taken"
     );
 }
@@ -253,7 +244,7 @@ async fn create_subject_should_return_400_when_report_order_zero() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "validation_error"
     );
 }
@@ -585,7 +576,7 @@ async fn patch_subject_should_return_409_when_code_taken() {
         patch_subject(&app, &token, id, json!({"code": "MAT"})).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "subject_code_taken"
     );
 }
@@ -612,7 +603,7 @@ async fn patch_subject_should_return_400_when_report_order_zero() {
         patch_subject(&app, &token, id, json!({"report_card_order": 0})).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
-        extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
+        common::extract_error_code(&serde_json::to_vec(&json).expect("test assertion")),
         "validation_error"
     );
 }
