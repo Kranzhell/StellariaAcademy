@@ -18,13 +18,6 @@ pub struct Model {
     pub day_of_week: i16,
     pub starts_at: Time,
     pub ends_at: Time,
-    #[sea_orm(
-        ignore,
-        column_type = "custom(\"int4range\")",
-        select_as = "text",
-        nullable
-    )]
-    pub time_minutes: Option<String>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     pub deleted_at: Option<DateTimeWithTimeZone>,

@@ -19,18 +19,11 @@ pub struct Model {
     pub name: Option<String>,
     pub start_date: Date,
     pub end_date: Date,
-    #[sea_orm(
-        ignore,
-        column_type = "custom(\"daterange\")",
-        select_as = "text",
-        nullable
-    )]
-    pub period: Option<String>,
     pub is_open: bool,
     pub force_open: bool,
-    pub is_default: bool,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
+    pub is_default: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

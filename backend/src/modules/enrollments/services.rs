@@ -173,8 +173,8 @@ fn validate_subject_request(req: &CreateSubjectRequest) -> Result<(), AppError> 
 
 fn parse_grading_scale(s: Option<&str>) -> Result<GradingScaleType, AppError> {
     match s {
-        None => Ok(GradingScaleType::Quantitative1_20),
-        Some("quantitative_1_20") => Ok(GradingScaleType::Quantitative1_20),
+        None => Ok(GradingScaleType::Quantitative120),
+        Some("quantitative_1_20") => Ok(GradingScaleType::Quantitative120),
         Some("qualitative_letters_a_e") => Ok(GradingScaleType::QualitativeLettersAE),
         Some("qualitative_descriptive_ebra") => Ok(GradingScaleType::QualitativeDescriptiveEbra),
         Some(other) => Err(AppError::Validation(format!(
@@ -231,7 +231,7 @@ fn to_subject_response(m: &subjects::Model) -> SubjectResponse {
 
 fn grading_scale_to_str(s: GradingScaleType) -> String {
     match s {
-        GradingScaleType::Quantitative1_20 => "quantitative_1_20".to_string(),
+        GradingScaleType::Quantitative120 => "quantitative_1_20".to_string(),
         GradingScaleType::QualitativeLettersAE => "qualitative_letters_a_e".to_string(),
         GradingScaleType::QualitativeDescriptiveEbra => "qualitative_descriptive_ebra".to_string(),
     }

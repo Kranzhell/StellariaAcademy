@@ -902,7 +902,7 @@ async fn enforce_scale_match(
         ));
     };
     let ok = match scale {
-        GradingScaleType::Quantitative1_20 => has_quantitative && !has_qualitative,
+        GradingScaleType::Quantitative120 => has_quantitative && !has_qualitative,
         GradingScaleType::QualitativeLettersAE
         | GradingScaleType::QualitativeDescriptiveEbra => has_qualitative && !has_quantitative,
     };
@@ -920,7 +920,7 @@ async fn enforce_scale_match(
 
 fn grading_scale_to_str(s: GradingScaleType) -> &'static str {
     match s {
-        GradingScaleType::Quantitative1_20 => "quantitative_1_20",
+        GradingScaleType::Quantitative120 => "quantitative_1_20",
         GradingScaleType::QualitativeLettersAE => "qualitative_letters_a_e",
         GradingScaleType::QualitativeDescriptiveEbra => "qualitative_descriptive_ebra",
     }

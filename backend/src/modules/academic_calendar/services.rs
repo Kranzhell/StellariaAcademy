@@ -464,7 +464,7 @@ fn parse_academic_stage(s: &str) -> Result<AcademicStage, AppError> {
 
 fn parse_grading_scale(s: &str) -> Result<GradingScaleType, AppError> {
     match s {
-        "quantitative_1_20" => Ok(GradingScaleType::Quantitative1_20),
+        "quantitative_1_20" => Ok(GradingScaleType::Quantitative120),
         "qualitative_letters_a_e" => Ok(GradingScaleType::QualitativeLettersAE),
         "qualitative_descriptive_ebra" => Ok(GradingScaleType::QualitativeDescriptiveEbra),
         _ => Err(AppError::Validation(format!(
@@ -634,7 +634,7 @@ fn stage_to_string(s: &AcademicStage) -> String {
 
 fn grading_scale_to_string(g: &GradingScaleType) -> String {
     match g {
-        GradingScaleType::Quantitative1_20 => "quantitative_1_20",
+        GradingScaleType::Quantitative120 => "quantitative_1_20",
         GradingScaleType::QualitativeLettersAE => "qualitative_letters_a_e",
         GradingScaleType::QualitativeDescriptiveEbra => "qualitative_descriptive_ebra",
     }

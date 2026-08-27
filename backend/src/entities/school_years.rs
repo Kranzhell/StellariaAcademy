@@ -13,13 +13,6 @@ pub struct Model {
     pub name: String,
     pub start_date: Date,
     pub end_date: Date,
-    #[sea_orm(
-        ignore,
-        column_type = "custom(\"daterange\")",
-        select_as = "text",
-        nullable
-    )]
-    pub period: Option<String>,
     #[sea_orm(unique)]
     pub is_current: bool,
     pub is_archived: bool,
