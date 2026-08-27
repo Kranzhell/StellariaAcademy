@@ -21,12 +21,7 @@ pub struct Model {
     #[sea_orm(column_type = "Text", nullable)]
     pub address: Option<String>,
     pub phone: Option<String>,
-    #[sea_orm(
-        ignore,
-        column_type = "custom(\"citext\")",
-        select_as = "text",
-        nullable
-    )]
+    #[sea_orm(column_type = "Text", nullable)]
     pub email: Option<String>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,

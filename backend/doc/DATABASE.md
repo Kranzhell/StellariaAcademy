@@ -47,8 +47,8 @@ Cambiar UUIDv4 por UUIDv7 o sustituir enums por tablas catálogo/columnas con
 
 | Extensión | Uso |
 |---|---|
-| `pgcrypto` | Proporciona `gen_random_uuid()` para identificadores. |
-| `citext` | Comparación y unicidad de correos sin distinguir mayúsculas. |
+| `pgcrypto` | Históricamente proporcionó `gen_random_uuid()`; desde PG 13 es built-in (no requiere extensión). |
+| `citext` | Ya no se usa — email se normaliza a minúsculas en la app y se almacena como `text`. |
 | `btree_gist` | Permite combinar igualdad y solapamiento en restricciones GiST. |
 
 Las extensiones se crean en la migración inicial. El entorno PostgreSQL debe
@@ -83,9 +83,9 @@ entidades. Debe revisarse su compatibilidad con datos existentes y DTOs.
 
 | Tabla | Responsabilidad | Relaciones e invariantes principales |
 |---|---|---|
-| `people` | Identidad personal compartida. | Documento opcional como par tipo/número; unicidad parcial entre registros activos; email `citext` ignorado por SeaORM, se actualiza por SQL con cast explícito. |
+| `people` | Identidad personal compartida. | Documento opcional como par tipo/número; unicidad parcial entre registros activos; email `text` normalizado a minúsculas. |
 | `employees` | Perfil laboral de una persona. | Relación uno a uno con `people`; código único entre activos; fechas laborales coherentes; `employee_type` incluye `staff` y `other`. |
-| `users` | Credenciales y estado de cuenta. | Asociación opcional y única con empleado; correo `citext` único; exige password hash o sujeto externo. |
+| `users` | Credenciales y estado de cuenta. | Asociación opcional y única con empleado; correo `text` único normalizado; exige password hash o sujeto externo. |
 | `students` | Perfil estudiantil de una persona. | Relación uno a uno con `people`; código único entre activos; fechas de ingreso/egreso coherentes. |
 | `guardians` | Perfil de representante. | Relación uno a uno con `people`. |
 | `student_guardians` | Relación estudiante–representante. | Par único; como máximo un representante principal por estudiante. |
@@ -244,9 +244,9 @@ Una nueva regla de negocio debe preferir, en orden:
 
 ### Particularidad de `users.email`
 
-La entidad marca `email` como ignorado por su tipo `citext`. No se puede usar
-`Column::Email` ni asignarlo mediante `users::ActiveModel`. Las consultas e
-inserciones deben seguir el patrón SQL parametrizado de identidad.
+`users.email` y `people.email` son `text` normal. La app normaliza a minúsculas
+en todos los puntos de entrada. El índice funcional `ux_users_email_lower` garantiza
+la unicidad case-insensitive a nivel de schema.
 
 ## Convenciones de consulta
 

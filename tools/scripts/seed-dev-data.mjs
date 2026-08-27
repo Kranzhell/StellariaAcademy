@@ -331,8 +331,7 @@ const STAFF = [
 
 async function seedDirectory() {
   const employees = await paged("GET", "/employees?limit=100");
-  // The API doesn't expose person.email (citext ignore), so we look up by
-  // (first_names, last_names) tuple. Document_number would also work but
+  // We look up persons by (first_names, last_names) tuple. Document_number would also work but
   // collides with pre-existing employees (Prueba Director = V 12345678).
   const byName = new Map();
   for (const e of employees) {

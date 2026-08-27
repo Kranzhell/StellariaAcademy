@@ -24,11 +24,8 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 // PersonDetailComponent
 // =============================================================================
 // Vista de lectura de una persona con edición inline (modal) y borrado
-// lógico. `email` siempre llega null del backend (people.email es citext
-// y la entidad esta marcada #[sea_orm(ignore)]); se muestra como "no
-// disponible" en lugar de inventar valor. La edición de
-// `document_type` / `document_number` se difiere a una iteración corta
-// aparte (ver deuda pendiente).
+// lógico. La edición de `document_type` / `document_number` se difiere a
+// una iteración corta aparte (ver deuda pendiente).
 // =============================================================================
 
 const GENDER_OPTIONS: readonly SelectOption[] = [

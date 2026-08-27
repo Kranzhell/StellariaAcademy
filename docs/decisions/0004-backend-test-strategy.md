@@ -15,10 +15,10 @@ funcionalidades nuevas partan de criterios de aceptación numerados y que las
 pruebas verifiquen comportamiento mediante interfaces públicas, pero no fija
 herramientas ni layout.
 
-El esquema PostgreSQL depende de extensiones (`pgcrypto`, `citext`,
-`btree_gist`), tipos range (`daterange`), columnas generadas (`period`) y
-restricciones de exclusión GiST. Estas características no pueden reproducirse con
-una base embebida como SQLite ni con un esquema mock; requieren PostgreSQL real.
+El esquema PostgreSQL depende de la extensión `btree_gist`, tipos range
+(`daterange`), columnas generadas (`period`) y restricciones de exclusión GiST.
+Estas características no pueden reproducirse con una base embebida como SQLite ni
+con un esquema mock; requieren PostgreSQL real.
 
 La skill TDD del repositorio prescribe verificación por interfaces públicas,
 ciclos verticales (un test → una implementación) y evitar mocks de
@@ -49,7 +49,7 @@ ese principio mejor que pruebas unitarias con repositorios mockeados.
   - Ejecución rápida sin contenedor.
   - No requiere Docker en CI.
 - Disadvantages:
-  - No valida el esquema real, las restricciones GiST, `citext` ni las FK
+  - No valida el esquema real, las restricciones GiST ni las FK
     compuestas.
   - Acopla las pruebas a la estructura interna de servicios/repositorios.
   - Las pruebas pasan aunque la base rechace operaciones que deberían fallar.
@@ -88,7 +88,7 @@ ese principio mejor que pruebas unitarias con repositorios mockeados.
 
 ### Positive
 
-- Las pruebas validan las invariantes reales de PostgreSQL (GiST, `citext`, FK
+- Las pruebas validan las invariantes reales de PostgreSQL (GiST, FK
   compuestas, exclusiones).
 - El router se prueba por su interfaz HTTP pública, alineado con la skill TDD.
 - El entorno es reproducible: cualquier máquina con Docker ejecuta las pruebas.

@@ -360,7 +360,7 @@ Archivo:
 | `ListStudentsQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/students`. |
 | `ListGuardiansQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/guardians`. |
 | `ListStudentGuardiansQuery` | Query | Embebe `PaginationParams` para `GET /api/v1/students/{id}/guardians`. |
-| `PersonResponse` | Salida | Persona serializada. El campo `email` se devuelve como `None` por limitaciones de SeaORM con `citext`/`#[sea_orm(ignore)]`. |
+| `PersonResponse` | Salida | Persona serializada con `email` normalizado (minúsculas). |
 | `EmployeeResponse` | Salida | Empleado con persona anidada. |
 | `StudentResponse` | Salida | Estudiante con persona anidada. |
 | `GuardianResponse` | Salida | Representante con persona anidada. |
@@ -376,7 +376,7 @@ Archivo:
 | `list_people` | Pública | Lista personas no eliminadas lógicamente. |
 | `get_person` | Pública | Devuelve una persona activa por id. |
 | `delete_person` | Pública | Borrado lógico de persona por id. |
-| `update_person` | Pública | Edita una persona; valida campos opcionales y delega email a `set_person_email` (citext) dentro de la misma transacción. |
+| `update_person` | Pública | Edita una persona; normaliza email a minúsculas antes de persistir. |
 | `create_employee` | Pública | Crea persona + empleado en transacción. |
 | `list_employees` | Pública | Lista empleados activos con persona, filtrando opcionalmente por `employee_type`. |
 | `get_employee` | Pública | Devuelve un empleado activo con su persona. |
@@ -406,7 +406,7 @@ Archivo:
 | `translate_employee_db_err` | Privada | Traduce violaciones únicas a `employee_code_taken`. |
 | `translate_student_db_err` | Privada | Traduce violaciones únicas a `student_code_taken`. |
 | `translate_student_guardian_db_err` | Privada | Traduce violaciones únicas a `student_guardian_exists`. |
-| `to_person_response` | Privada | Convierte `people::Model` a `PersonResponse`; el email queda `None` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `to_person_response` | Privada | Convierte `people::Model` a `PersonResponse` con email normalizado. |
 | `to_employee_response` | Privada | Compone `EmployeeResponse` con la persona anidada. |
 | `to_student_response` | Privada | Compone `StudentResponse` con la persona anidada. |
 | `to_guardian_response` | Privada | Compone `GuardianResponse` con la persona anidada. |
@@ -420,7 +420,7 @@ Archivo:
 | Función | Responsabilidad |
 |---|---|
 | `insert_person` | Inserta persona. |
-| `set_person_email` | Actualiza el email usando `Expr::cust_with_values("$1::citext", ...)` por ser `citext`/`#[sea_orm(ignore)]`. |
+| `set_person_email` | Actualiza el email de persona normalizado a minúsculas. |
 | `find_person_by_id` | Busca persona activa por id. |
 | `list_people` | Lista personas no eliminadas lógicamente. |
 | `soft_delete_person` | Borrado lógico de persona por id. |
@@ -451,9 +451,8 @@ Archivo:
 | `count_primary_guardians_for_student` | Cuenta los representantes principales activos de un estudiante. |
 
 Los repositorios usan exclusivamente SeaORM (`EntityTrait`, `QuerySelect`,
-`find_also_related`, `update_many`, `delete_many`, `PaginatorTrait`, etc.). El
-único `Expr::cust_with_values` es el cast a `citext` del email en
-`set_person_email`, documentado en línea.
+`find_also_related`, `update_many`, `delete_many`, `PaginatorTrait`, etc.).
+Email se maneja como `text` normal con normalización a minúsculas en la app.
 
 ### Matrícula (enrollments): subjects — rutas y DTOs
 
@@ -958,7 +957,7 @@ separada) queda pendiente para Fase 5.
 
 | Función | Visibilidad | Responsabilidad |
 |---|---|---|
-| `create_user` | Pública | Valida email y contraseña, valida `employee_id` activo, inserta con `citext` para email, emite `audit action="create"`. |
+| `create_user` | Pública | Normaliza email a minúsculas, valida contraseña, valida `employee_id` activo, inserta, emite `audit action="create"`. |
 | `list_users` | Pública | Lista paginada con hasta tres filtros; carga `employees` con query batch. |
 | `get_user` | Pública | Devuelve con `employee` anidado. |
 | `update_user` | Pública | PATCH: dentro de una transacción, actualiza `email` o `status` y emite `audit action="update"` con `before_data` y `after_data`. |
@@ -969,7 +968,7 @@ separada) queda pendiente para Fase 5.
 
 | Función | Responsabilidad |
 |---|---|
-| `insert_user_with_password` | Inserta con `citext` para email. Reutilizada por `bootstrap_user` y `create_user`. |
+| `insert_user_with_password` | Inserta usuario con email normalizado. Reutilizada por `bootstrap_user` y `create_user`. |
 | `find_user_by_id` | Busca por id. |
 | `email_taken_excluding` | Verifica unicidad de email excluyendo un id (para PATCH). |
 | `find_employee_active` | Valida FK. |
@@ -1113,7 +1112,7 @@ alcance y contratos PATCH en
 | `directory.service.spec.ts` | Spec con `HttpTestingController` cubriendo los 21 endpoints + el helper de params. |
 | `home/home.component.{ts,html,scss}` | `HomeComponent` (`stl-directory-home`). Landing con macroestructura Ecosystem Index: 4 superficies de descubrimiento (Personas / Empleados / Estudiantes / Representantes) cada una con icono Material Symbols, copy honesto (sin métricas inventadas) y `routerLink` a su listado. Header con banda tintada en `--color-accent-warm-soft`. |
 | `<entity>/list/<entity>-list.component.{ts,html,scss}` | Listado paginado de la entidad con cabecera `+ Crear <entidad>` que abre `<stl-form-dialog>` (creación inline con FormGroup reactivo). Carga la primera página en el constructor, soporta `Load more` con cursor, filtra client-side por `<stl-text-input>`. Sub-nav de 4 tabs con la activa en warm-amber. |
-| `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura con cabecera de acciones: `Editar` (PATCH vía `<stl-form-dialog>` con form prefillado) y `Eliminar` (`<stl-confirm-dialog>` `confirmTone='danger'` → soft-delete + navegación al listado). Recibe `id` por signal input (`input<string>`); el `effect` interno recarga al cambiar `id`. `StudentDetailComponent` añade gestión de representantes vinculados (Vincular + lista con botón unlink). El campo `email` se muestra como `no disponible` (el backend siempre devuelve `null` por `citext`/`#[sea_orm(ignore)]`). |
+| `<entity>/detail/<entity>-detail.component.{ts,html,scss}` | Vista de lectura con cabecera de acciones: `Editar` (PATCH vía `<stl-form-dialog>` con form prefillado) y `Eliminar` (`<stl-confirm-dialog>` `confirmTone='danger'` → soft-delete + navegación al listado). Recibe `id` por signal input (`input<string>`); el `effect` interno recarga al cambiar `id`. `StudentDetailComponent` añade gestión de representantes vinculados (Vincular + lista con botón unlink). El campo `email` muestra el email normalizado del registro. |
 
 #### `features/academic-calendar/` — implementada (Iteración 6, reglas VE)
 

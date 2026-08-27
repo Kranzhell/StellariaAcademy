@@ -21,7 +21,7 @@ convenciones operativas.
 - Se trabajan en **ciclos verticales** (un test → una implementación → repetir),
   no en bloques horizontales.
 - Las pruebas de integración del backend usan PostgreSQL real, no mocks, porque
-  las invariantes del esquema (GiST, `citext`, FK compuestas) son el núcleo de
+  las invariantes del esquema (GiST, FK compuestas) son el núcleo de
   integridad.
 - Cada funcionalidad nueva parte de criterios de aceptación numerados.
 

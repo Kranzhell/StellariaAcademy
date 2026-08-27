@@ -307,7 +307,7 @@ Credenciales resultantes (todas con password `CambiaMe-2026!`):
 
 `backend/.env` is gitignored and loaded via `dotenvy::dotenv()` in `main.rs`. Contract (`backend/src/config/environment.rs`):
 
-- `DATABASE_URL` — required, non-empty. PostgreSQL (needs extensions `pgcrypto`, `citext`, `btree_gist`, all created by the migration).
+- `DATABASE_URL` — required, non-empty. PostgreSQL (needs extension `btree_gist`, created by the migration). `gen_random_uuid()` es built-in desde PG 13; no requiere extensión. Email se normaliza a minúsculas en la app.
 - `JWT_SECRET` — required, **≥ 32 chars**, and rejected if it matches known placeholders (`changeme`, `secret`, `supersecret`, `replace-this-with-a-random-secret-of-at-least-32-chars`, empty). HS256.
 - `JWT_ISSUER` — required, non-empty. Used as `iss` claim and validated on decode.
 - `JWT_AUDIENCE` — required, non-empty. Used as `aud` claim and validated on decode.
@@ -505,8 +505,7 @@ sección "Sistema de estilos — Tailwind v4 + tokens semánticos" de
   required by PostgreSQL-specific types that SeaORM cannot represent, and only
   when documented. See the `sea-orm-no-raw-sql` skill for the full rule,
   exceptions and examples.
-- **`users.email` is `citext` and the entity marks it `#[sea_orm(ignore, ...)]`** (`src/entities/users.rs`). You cannot use `Column::Email` in filters or set `email` on `users::ActiveModel`. Lookups use `Expr::cust_with_values("users.email = $1::citext", ...)` (see `src/modules/identity/repositories.rs`), and inserts use a `Query::insert()` with `$1::citext` for the email and `UserStatus::Active.into()` for the status enum (see `insert_user_in_txn` in `src/modules/identity/services.rs`). Follow that pattern for any new `users` write/query.
-- **`people.email` is also `citext` and `#[sea_orm(ignore)]`** (`src/entities/people.rs`). Repositories can insert the rest of the columns with SeaORM `ActiveModel`, then update the email using `Expr::cust_with_values("email = $1::citext", ...)` on a `Query::update()` (see `insert_person` in `src/modules/directory/repositories.rs`). Responses return `email: None` because the generated `people::Model` does not include the field.
+- **`users.email` y `people.email`** son `text` normal (no más `citext`). La app normaliza a minúsculas en todos los puntos de entrada (login, bootstrap, create_user, update_user, set_person_email). El schema tiene un índice funcional `ux_users_email_lower ON users (LOWER(email))` como red de seguridad. No se usa `Expr::cust_with_values` para email.
 - **Schema source of truth is the migration**, `backend/migration/src/m20260531_220000_create_schema.rs` (1132 lines of raw SQL, not sea-query builders). It creates the extensions, enums, and tables. `docs/legacy/educore_schema_redisenado.sql` and `docs/legacy/educore_schema_explicacion.md` document the redesign intent; `docs/legacy/api.md` is the historical API reference (superseded by `docs/reference/API.md`). If docs conflict with the migration, trust the migration.
 - **Bootstrap is one-shot**: `POST /api/v1/auth/bootstrap` only succeeds when zero users exist (`any_user_exists_in_txn`), and creates person + employee (`EmployeeType::Director`) + user in a single DB transaction. If `BOOTSTRAP_TOKEN` is configured, requires `X-Bootstrap-Token` header (constant-time comparison). After the first user it returns `409 bootstrap_done`. Token absent/invalid or bootstrap disabled returns `404 not_found`.
 - **Login is timing-safe against user enumeration**: it verifies against a dummy Argon2 hash when the user is missing, then only succeeds if the password matches and `status == UserStatus::Active`; otherwise `401 invalid_credentials` (no distinction between "no such user" and "bad password"). Login also joins `users → employees` to derive the `role` claim from `employee_type`.
@@ -930,9 +929,10 @@ ortogonales a este bump):**
   con `sea-orm-cli generate entity --with-serde both
   --compact-format`. El flag `--compact-format` (no `--entity-format
   dense`, ahora default en 2.0 estable) preservó las anotaciones
-  hand-tuned `#[sea_orm(ignore, column_type = "custom(\"citext\")",
-  select_as = "text", ...)]` en `users.rs.email` y `people.rs.email`
-  sin sobreescritura. **Diff manual mínimo post-regeneración:**
+  hand-tuned para `users.email` (simple `#[sea_orm(unique)]`) y
+  `people.email` (simple `column_type = "Text", nullable`) que fueron
+  editadas a mano post-regeneración tras drop de citext.
+  **Diff manual mínimo post-regeneración:**
   - `GradingScaleType::Quantitative1_20` renombrado por el CLI de
     2.0.2 a `Quantitative120` (cambio de normalización del
     generador); renombrado en 7 sitios (`academic_calendar/

@@ -382,3 +382,117 @@ async fn teacher_cannot_create_user() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+// ── Case-insensitive email regression tests ─────────────────────────────────
+
+// AC-X: crear usuario con variant mayúscula de email existente → 409.
+#[tokio::test]
+async fn create_user_should_return_409_when_email_uppercase_variant_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+    let email_lowercase = common::unique_email("bob");
+
+    let (status, _) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/users",
+        &f.token,
+        Some(create_user_body(f.employee_id, &email_lowercase)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    // Crear otro empleado para asignarle el usuario con email variant.
+    let (_, employee2) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/employees",
+        &f.token,
+        Some(json!({
+            "person": {"first_names": "Otro", "last_names": "Usuario"},
+            "employee_code": common::short_code("EMP2"),
+            "employee_type": "teacher"
+        })),
+    )
+    .await;
+    let emp2_id: Uuid = employee2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status2, _) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/users",
+        &f.token,
+        Some(create_user_body(emp2_id, &email_lowercase.to_uppercase())),
+    )
+    .await;
+    assert_eq!(status2, StatusCode::CONFLICT);
+}
+
+// AC-X: actualizar email de usuario a variant mayúscula de otro → 409.
+#[tokio::test]
+async fn update_user_should_return_409_when_email_uppercase_variant_exists() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let f = make_fixture(&app).await;
+    let email1 = common::unique_email("user1");
+    let email2 = common::unique_email("user2");
+
+    // Crear usuario 1.
+    let (status1, _) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/users",
+        &f.token,
+        Some(create_user_body(f.employee_id, &email1)),
+    )
+    .await;
+    assert_eq!(status1, StatusCode::CREATED);
+
+    // Crear empleado 2 + usuario 2.
+    let (_, employee2) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/employees",
+        &f.token,
+        Some(json!({
+            "person": {"first_names": "Segundo", "last_names": "Usuario"},
+            "employee_code": common::short_code("EMP2"),
+            "employee_type": "teacher"
+        })),
+    )
+    .await;
+    let emp2_id: Uuid = employee2["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    let (status2, user2_json) = common::request_json(
+        &app,
+        Method::POST,
+        "/api/v1/users",
+        &f.token,
+        Some(create_user_body(emp2_id, &email2)),
+    )
+    .await;
+    assert_eq!(status2, StatusCode::CREATED);
+    let user2_id: Uuid = user2_json["id"]
+        .as_str()
+        .expect("test assertion")
+        .parse()
+        .expect("test assertion");
+
+    // Intentar actualizar email de usuario 2 al email variant mayúscula del usuario 1.
+    let (status3, _) = common::request_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/v1/users/{}", user2_id),
+        &f.token,
+        Some(json!({"email": email1.to_uppercase()})),
+    )
+    .await;
+    assert_eq!(status3, StatusCode::CONFLICT);
+}

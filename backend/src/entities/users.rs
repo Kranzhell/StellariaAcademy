@@ -11,7 +11,7 @@ pub struct Model {
     pub id: Uuid,
     #[sea_orm(unique)]
     pub employee_id: Option<Uuid>,
-    #[sea_orm(ignore, column_type = "custom(\"citext\")", select_as = "text", unique)]
+    #[sea_orm(unique)]
     pub email: String,
     #[sea_orm(column_type = "Text", nullable)]
     pub password_hash: Option<String>,

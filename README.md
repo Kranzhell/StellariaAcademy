@@ -18,8 +18,8 @@ gestiona sus dependencias con Cargo, Angular con pnpm.
 
 ## Requisitos
 
-- **Backend**: Rust ≥ 1.85, PostgreSQL con extensiones `pgcrypto`, `citext`,
-  `btree_gist`.
+- **Backend**: Rust ≥ 1.85, PostgreSQL con extensión `btree_gist`
+  (`gen_random_uuid()` es built-in desde PG 13).
 - **Frontend** (cuando se scaffoldee): Node.js ≥ 20, pnpm ≥ 9.
 
 ## Quick start

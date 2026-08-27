@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
-use sea_orm::sea_query::{Alias, Expr, IntoTableRef, Query, TableRef, Value};
+use sea_orm::sea_query::{Expr, Value};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, Order,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
+    IntoActiveModel, Order, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
 };
 use uuid::Uuid;
 
@@ -19,30 +19,23 @@ pub async fn insert_person<C: ConnectionTrait>(
     Ok(model.insert(db).await?)
 }
 
-/// Setea el email de una persona. El email es `citext` y la entidad lo marca
-/// `#[sea_orm(ignore)]`, por lo que se usa `Expr::cust_with_values` con cast
-/// `$1::citext` (parámetro parametrizado, mismo patrón que `identity` para
-/// `users.email`).
+/// Setea el email de una persona. El email se pasa ya normalizado a minúsculas.
 pub async fn set_person_email<C: ConnectionTrait>(
     db: &C,
     person_id: Uuid,
     email: Option<&str>,
 ) -> Result<(), AppError> {
-    let table: TableRef = (Alias::new("public"), Alias::new("people")).into_table_ref();
-    let id_expr = Expr::value(person_id);
+    let person: Option<people::Model> = people::Entity::find_by_id(person_id)
+        .filter(people::Column::DeletedAt.is_null())
+        .one(db)
+        .await?;
 
-    let email_value = if let Some(em) = email {
-        Expr::cust_with_values("$1::citext", vec![Value::from(em.to_string())])
-    } else {
-        Expr::value(Option::<String>::None)
+    let Some(mut person) = person else {
+        return Ok(());
     };
 
-    let stmt = Query::update()
-        .table(table)
-        .value(Alias::new("email"), email_value)
-        .and_where(Expr::col(Alias::new("id")).eq(&id_expr).into())
-        .to_owned();
-    db.execute(&stmt).await?;
+    person.email = email.map(|e| e.to_string());
+    person.into_active_model().update(db).await?;
     Ok(())
 }
 pub async fn find_person_by_id<C: ConnectionTrait>(

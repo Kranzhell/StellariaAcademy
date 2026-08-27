@@ -714,7 +714,7 @@ Decisiones de alcance:
 - La edición de `document_type` + `document_number` se **difiera a una
   iteración corta aparte**: choca con la UNIQUE constraint
   `ux_people_document_active` y necesita flujo de confirmación separado.
-- Email en `people` se persiste vía `set_person_email` (citext) dentro de
+- Email en `people` se persiste vía `set_person_email` (email normalizado a minúsculas) dentro de
   la misma transacción que el UPDATE principal; `""` borra el email.
 - `employee_code` y `student_code` se validan contra UNIQUE antes del UPDATE
   para emitir `409 employee_code_taken` / `409 student_code_taken` con

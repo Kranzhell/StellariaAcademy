@@ -343,3 +343,72 @@ async fn bootstrap_should_return_201_when_no_token_configured() {
 
     assert_eq!(resp.status(), StatusCode::CREATED);
 }
+
+// ── Case-insensitive email regression tests ──────────────────────────────────
+
+// AC-X: login exitoso con email en mayúsculas cuando se registró en minúsculas.
+#[tokio::test]
+async fn login_should_succeed_when_email_uppercase_after_lowercase_registration() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let email_lowercase = "alice@test.edu";
+    let password = "una-contrasenia-segura-2026";
+
+    common::bootstrap_and_login(&app.router, email_lowercase, password).await;
+
+    let body = json!({
+        "email": "ALICE@TEST.EDU",
+        "password": password
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = BodyExt::collect(resp.into_body())
+        .await
+        .expect("test assertion")
+        .to_bytes();
+    let json: Value = serde_json::from_slice(&body).expect("test assertion");
+    assert!(json["token"].is_string());
+    assert_eq!(json["role"], "director");
+}
+
+// AC-X: login exitoso con email en minúsculas cuando se registró en mayúsculas.
+#[tokio::test]
+async fn login_should_succeed_when_email_lowercase_after_uppercase_registration() {
+    let app = spawn_app(ConfigOverrides::default()).await;
+    let email_uppercase = "BOB@TEST.EDU";
+    let password = "una-contrasenia-segura-2026";
+
+    common::bootstrap_and_login(&app.router, email_uppercase, password).await;
+
+    let body = json!({
+        "email": "bob@test.edu",
+        "password": password
+    });
+
+    let resp = app
+        .router
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .expect("test assertion"),
+        )
+        .await
+        .expect("test assertion");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+}

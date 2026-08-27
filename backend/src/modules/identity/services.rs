@@ -19,6 +19,11 @@ use crate::modules::identity::repositories;
 
 const PASSWORD_MIN_LENGTH: usize = 8;
 const PASSWORD_MAX_LENGTH: usize = 128;
+const EMAIL_MAX_LENGTH: usize = 254;
+
+fn normalize_email(raw: &str) -> String {
+    raw.trim().to_lowercase()
+}
 
 fn dummy_hash() -> &'static str {
     static HASH: OnceLock<String> = OnceLock::new();
@@ -61,13 +66,14 @@ pub async fn bootstrap_user(
     let now = Utc::now();
     let now_dtwtz: sea_orm::entity::prelude::DateTimeWithTimeZone = now.into();
     let today = now.date_naive();
+    let normalized_email = normalize_email(&req.email);
 
     let txn = state.db.begin().await?;
 
     if repositories::any_user_exists_in_txn(&txn).await? {
         return Err(AppError::BootstrapDone);
     }
-    if repositories::email_taken_in_txn(&txn, &req.email).await? {
+    if repositories::email_taken_in_txn(&txn, &normalized_email).await? {
         return Err(AppError::EmailTaken);
     }
 
@@ -81,6 +87,7 @@ pub async fn bootstrap_user(
         gender: Set(gender),
         address: Set(req.address.clone()),
         phone: Set(req.phone.clone()),
+        email: Set(Some(normalized_email.clone())),
         created_at: Set(now_dtwtz),
         updated_at: Set(now_dtwtz),
         deleted_at: Set(None),
@@ -108,7 +115,7 @@ pub async fn bootstrap_user(
         &txn,
         user_id,
         Some(employee_id),
-        &req.email,
+        &normalized_email,
         &password_hash,
         UserStatus::Active,
     )
@@ -127,7 +134,8 @@ pub async fn bootstrap_user(
 pub async fn login_user(state: &AppState, req: LoginRequest) -> Result<LoginResponse, AppError> {
     validate_login_request(&req)?;
 
-    let found = repositories::find_user_with_role_by_email(&state.db, &req.email).await?;
+    let email = normalize_email(&req.email);
+    let found = repositories::find_user_with_role_by_email(&state.db, &email).await?;
 
     let hash_to_verify = found
         .as_ref()
@@ -185,7 +193,7 @@ fn validate_bootstrap_request(req: &BootstrapRequest) -> Result<(), AppError> {
     if req.email.trim().is_empty() {
         return Err(AppError::Validation("email is required".into()));
     }
-    if !req.email.contains('@') || req.email.len() > 254 {
+    if !req.email.contains('@') || req.email.len() > EMAIL_MAX_LENGTH {
         return Err(AppError::Validation("invalid email format".into()));
     }
     if req.password.len() < PASSWORD_MIN_LENGTH {
@@ -302,13 +310,14 @@ pub async fn create_user(
     };
     let status_str = user_status_to_str(status.clone());
     let password_hash = hash_password(&req.password)?;
+    let normalized_email = normalize_email(&req.email);
 
     let employee = repositories::find_employee_active(&state.db, req.employee_id)
         .await?
         .ok_or_else(|| AppError::Validation("employee_id not found or deleted".into()))?;
 
     let txn = state.db.begin().await?;
-    if repositories::email_taken_in_txn(&txn, &req.email).await? {
+    if repositories::email_taken_in_txn(&txn, &normalized_email).await? {
         return Err(AppError::Conflict {
             code: "user_email_taken",
             message: "A user with this email already exists.".into(),
@@ -320,7 +329,7 @@ pub async fn create_user(
         &txn,
         user_id,
         Some(req.employee_id),
-        &req.email,
+        &normalized_email,
         &password_hash,
         status,
     )
@@ -330,7 +339,7 @@ pub async fn create_user(
     let after_value = serde_json::json!({
         "id": user_id,
         "employee_id": req.employee_id,
-        "email": req.email,
+        "email": normalized_email,
         "status": status_str,
     });
     let entry = AuditEntry {
