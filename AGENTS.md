@@ -39,9 +39,11 @@ gestiona el backend, pnpm el frontend.
   genera **y cablea** el código (Rust no tiene autoloading).
 - `cargo loco routes` / `cargo loco doctor` (este último diagnostica DB/entorno).
 - `cargo fmt --all` / `cargo clippy --all-targets -- -D warnings`.
-- Tests de integración en `backend-loco/tests/` contra PostgreSQL:
-  `cargo test` (usa `TEST_DATABASE_URL`; `config/test.yaml` recrea el schema).
-  Requiere una base de test separada — nunca apuntar a la base de desarrollo.
+- Tests de integración en `backend-loco/tests/`: `cargo test`. Cada test crea
+  una base efímera `test_<uuid>` desde la plantilla
+  `stellaria_test_template` (migrada una sola vez por proceso y recreada si
+  cambian las migraciones). Variables: `TEST_ADMIN_DATABASE_URL` (base de
+  administración `postgres`; requiere permiso `CREATEDB`).
 - Lint: `unwrap_used = "deny"` — usar `.expect("…")` con mensaje en vez de
   `.unwrap()`.
 
@@ -70,8 +72,10 @@ contrato nuevo (paginación `page/page_size`, `ErrorDetail`) en Fase 7.
 Contrato completo en `backend-loco/.env.example` y `config/*.yaml`:
 
 - `DATABASE_URL` — PostgreSQL de desarrollo.
-- `TEST_DATABASE_URL` — base aislada para tests (se recrea en cada boot).
-- `JWT_SECRET` — **obligatoria en producción**, ≥ 32 chars, sin placeholders.
+- `TEST_ADMIN_DATABASE_URL` — base de administración para tests (crea las
+  bases efímeras `test_<uuid>`; default: `postgres://stellaria:stellaria@localhost:5432/postgres`).
+- `JWT_SECRET` — **obligatoria en producción**, ≥ 32 chars y **base64 válido**
+  (Loco lo decodifica con base64 ESTÁNDAR; generar con `openssl rand -base64 32`).
   `JWT_EXPIRATION_SECONDS` — default `28800` (8 h).
 - `HOST`, `PORT` (default `3000`), `BINDING` (default `0.0.0.0`),
   `CORS_ALLOWED_ORIGIN` (default `http://localhost:4200`).
