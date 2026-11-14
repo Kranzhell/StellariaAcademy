@@ -16,7 +16,7 @@ use crate::{
     models::{
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
-        enrollments, teacher_assignments,
+        enrollments, school_years, teacher_assignments,
     },
     services::directory::unique_violation_constraint,
     services::enrollments::{
@@ -39,7 +39,7 @@ use crate::{
 /// `409 course_year_level_section_taken`.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
-    ensure_year_open(&ctx.db, req.school_year_id).await?;
+    let school_year = ensure_year_open(&ctx.db, req.school_year_id).await?;
     if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
         ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
     }
@@ -71,7 +71,11 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     }
 
     txn.commit().await?;
-    Ok(CourseResponse::from_parts(&model, &level))
+    Ok(CourseResponse::from_parts(
+        &model,
+        &level,
+        Some(&school_year),
+    ))
 }
 
 /// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
@@ -84,9 +88,21 @@ pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<Cou
         query.homeroom_teacher_id,
     )
     .await?;
+    let year_ids: Vec<Uuid> = page
+        .page
+        .iter()
+        .map(|(course, _level)| course.school_year_id)
+        .collect();
+    let years = school_years::Entity::find()
+        .filter(school_years::Column::Id.is_in(year_ids))
+        .all(&ctx.db)
+        .await?;
+    let year_map: std::collections::HashMap<Uuid, school_years::Model> =
+        years.into_iter().map(|year| (year.id, year)).collect();
+
     Ok(Page::map(page, |(course, level)| {
         let level = level.expect("course.academic_level_id is NOT NULL and FK-enforced");
-        CourseResponse::from_parts(&course, &level)
+        CourseResponse::from_parts(&course, &level, year_map.get(&course.school_year_id))
     }))
 }
 
@@ -97,7 +113,14 @@ pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<Cou
 /// `404` si no existe o está borrado.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
-    Ok(CourseResponse::from_parts(&course, &level))
+    let school_year = school_years::Entity::find_by_id(course.school_year_id)
+        .one(&ctx.db)
+        .await?;
+    Ok(CourseResponse::from_parts(
+        &course,
+        &level,
+        school_year.as_ref(),
+    ))
 }
 
 /// Edita un curso activo.
@@ -118,7 +141,7 @@ pub async fn update(
     req: &UpdateCourseRequest,
 ) -> Result<CourseResponse> {
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
-    ensure_year_open(&ctx.db, course.school_year_id).await?;
+    let school_year = ensure_year_open(&ctx.db, course.school_year_id).await?;
 
     let new_homeroom = req
         .homeroom_teacher_id
@@ -173,7 +196,11 @@ pub async fn update(
     }
 
     txn.commit().await?;
-    Ok(CourseResponse::from_parts(&updated, &level))
+    Ok(CourseResponse::from_parts(
+        &updated,
+        &level,
+        Some(&school_year),
+    ))
 }
 
 /// Aplica soft-delete a un curso y a sus materias activas, inactivando sus
