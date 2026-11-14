@@ -1,7 +1,7 @@
 use axum::http::{HeaderName, HeaderValue};
 use stellaria_core::{
-    models::users::{self, RegisterParams},
-    views::auth::LoginResponse,
+    models::users,
+    views::auth::{BootstrapResponse, LoginResponse},
 };
 
 use crate::common::TestApp;
@@ -14,23 +14,38 @@ pub struct LoggedInUser {
     pub token: String,
 }
 
-pub async fn init_user_login(app: &TestApp) -> LoggedInUser {
-    let params = RegisterParams {
-        name: "Director Test".to_string(),
-        email: USER_EMAIL.to_string(),
-        password: USER_PASSWORD.to_string(),
-    };
+/// Crea la cuenta inicial por el endpoint público de bootstrap y valida el 201.
+pub async fn bootstrap(
+    app: &TestApp,
+    name: &str,
+    email: &str,
+    password: &str,
+) -> BootstrapResponse {
+    let response = app
+        .server
+        .post("/api/v1/auth/bootstrap")
+        .json(&serde_json::json!({
+            "name": name,
+            "email": email,
+            "password": password,
+        }))
+        .await;
 
-    users::Model::create_with_password(&app.app_context.db, &params)
-        .await
-        .expect("test user should be created");
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "bootstrap failed ({status}): {body}");
 
+    serde_json::from_str(&body).expect("bootstrap response should be valid JSON")
+}
+
+/// Inicia sesión por HTTP y devuelve el usuario persistido + el token.
+pub async fn login(app: &TestApp, email: &str, password: &str) -> LoggedInUser {
     let response = app
         .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
-            "email": USER_EMAIL,
-            "password": USER_PASSWORD
+            "email": email,
+            "password": password,
         }))
         .await;
 
@@ -40,11 +55,16 @@ pub async fn init_user_login(app: &TestApp) -> LoggedInUser {
         .unwrap_or_else(|err| panic!("login failed (status {status}): {body} — {err}"));
 
     LoggedInUser {
-        user: users::Model::find_by_email(&app.app_context.db, USER_EMAIL)
+        user: users::Model::find_by_email(&app.app_context.db, email)
             .await
-            .expect("test user should exist"),
+            .expect("logged in user should exist"),
         token: login_response.token,
     }
+}
+
+pub async fn init_user_login(app: &TestApp) -> LoggedInUser {
+    bootstrap(app, "Director Test", USER_EMAIL, USER_PASSWORD).await;
+    login(app, USER_EMAIL, USER_PASSWORD).await
 }
 
 pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
