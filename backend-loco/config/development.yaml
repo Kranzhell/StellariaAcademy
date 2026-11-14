@@ -52,6 +52,8 @@ database:
 auth:
   jwt:
     # En producción JWT_SECRET es obligatorio y debe tener >= 32 caracteres.
-    secret: <%= get_env(name="JWT_SECRET", default="dev-only-jwt-secret-change-me-please") %>
+    # IMPORTANTE: Loco decodifica el secreto como base64 (ESTÁNDAR); no usar
+    # strings arbitrarios con guiones. Generar con: openssl rand -base64 32
+    secret: <%= get_env(name="JWT_SECRET", default="OG9hkL6PYvoDQlgV5NaUjkL9wmGjjYo17SAJjxtlHo4=") %>
     # Expiración en segundos. Default 8h (rango sugerido 1h..24h).
     expiration: <%= get_env(name="JWT_EXPIRATION_SECONDS", default="28800") %>
