@@ -211,8 +211,9 @@ pub async fn current(ctx: &AppContext, user_id: Uuid, role: &str) -> Result<Curr
 
 /// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.
 ///
-/// Sin empleado vinculado (`employee_id = null`) el usuario es el Director de
-/// facto del estado pre-wizard.
+/// Sin empleado vinculado (`employee_id = null`) se conserva el fallback de
+/// Director: el bootstrap actual siempre vincula, pero el claim sigue siendo
+/// nullable por compatibilidad del contrato.
 ///
 /// # Errors
 ///
