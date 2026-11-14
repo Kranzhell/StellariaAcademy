@@ -28,7 +28,7 @@ pub struct LoginParams {
 ///
 /// El bootstrap crea en una sola transacción la persona, el empleado
 /// (`employee_type = 'director'`) y el usuario ya vinculado por `employee_id`:
-/// el Director nace completo y no existe estado intermedio pre-wizard.
+/// el Director nace completo y no existe estado intermedio.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BootstrapParams {
     pub username: String,

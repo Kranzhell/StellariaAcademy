@@ -22,7 +22,8 @@ pub struct AuthClaims {
     /// Rol RBAC derivado de `employees.employee_type`
     /// (`director`, `coordinator`, `teacher`, `administrative`).
     pub role: String,
-    /// Empleado vinculado; `None` solo durante el estado pre-wizard del director.
+    /// Empleado vinculado. El bootstrap siempre lo crea; se conserva nullable
+    /// por compatibilidad del contrato del JWT.
     pub employee_id: Option<Uuid>,
 }
 
