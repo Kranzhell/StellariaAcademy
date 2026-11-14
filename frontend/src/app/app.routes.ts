@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { authGuard } from './core/auth/auth.guard';
 import { wildcardRedirectGuard } from './core/auth/wildcard-redirect.guard';
 
 export const routes: Routes = [
@@ -32,9 +33,14 @@ export const routes: Routes = [
   // wordmark + nav + avatar pill + menú de usuario).
   {
     path: '',
+    canActivate: [authGuard],
     loadComponent: () =>
       import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [
+      // La raíz no tiene componente propio: redirige al panel. Sin esto el
+      // shell se activa con el outlet vacío y el usuario queda "pegado" en
+      // "/" (la ruta "**" nunca se evalúa porque el shell sí matchea).
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',
         loadChildren: () => import('./features/dashboard/dashboard.routes'),

@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { Role } from '@core/auth/permissions';
+import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
 import { LoginResponse } from '../identity.types';
 
@@ -38,7 +39,13 @@ describe('LoginComponent — Split Panel (Iteración 20)', () => {
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor, errorInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([{ path: 'dashboard', children: [] }], withComponentInputBinding()),
+        provideRouter(
+          [
+            { path: 'dashboard', children: [] },
+            { path: 'grading', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: SessionService, useValue: mockSession },
       ],
     }).compileComponents();
@@ -174,8 +181,10 @@ describe('LoginComponent — Split Panel (Iteración 20)', () => {
     });
   });
 
-  describe('returnUrl default', () => {
-    it('navigates to /dashboard after successful login when no returnUrl is provided', () => {
+  describe('destino tras login', () => {
+    it('navigates to /dashboard after successful login when no destination is pending', async () => {
+      const router = TestBed.inject(Router);
+
       fixture.componentInstance.form.patchValue({
         identifier: 'ada@example.com',
         password: 'a-very-long-password-1234',
@@ -186,8 +195,29 @@ describe('LoginComponent — Split Panel (Iteración 20)', () => {
 
       const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
       req.flush(loginResponse);
+      await fixture.whenStable();
 
       expect(mockSession.start).toHaveBeenCalledWith(loginResponse);
+      expect(router.url).toBe('/dashboard');
+    });
+
+    it('navigates to the pending destination after successful login', async () => {
+      const router = TestBed.inject(Router);
+      TestBed.inject(PendingRedirectService).remember('/grading');
+
+      fixture.componentInstance.form.patchValue({
+        identifier: 'ada@example.com',
+        password: 'a-very-long-password-1234',
+      });
+      fixture.detectChanges();
+
+      fixture.componentInstance.onSubmit();
+
+      const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
+      req.flush(loginResponse);
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/grading');
     });
   });
 });

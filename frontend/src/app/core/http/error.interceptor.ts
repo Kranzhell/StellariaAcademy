@@ -5,6 +5,7 @@ import { catchError, throwError } from 'rxjs';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
+import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 
 // =============================================================================
 // errorInterceptor
@@ -20,14 +21,14 @@ const AUTH_BYPASS_PATHS = ['/auth/login', '/auth/bootstrap'];
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const session = inject(SessionService);
   const router = inject(Router);
+  const pendingRedirect = inject(PendingRedirectService);
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
       if (err.status === 401 && !AUTH_BYPASS_PATHS.some((p) => req.url.includes(p))) {
         session.clear();
-        void router.navigate(['/identity/login'], {
-          queryParams: { returnUrl: router.url },
-        });
+        pendingRedirect.remember(router.url);
+        void router.navigate(['/identity/login']);
       }
 
       const body = err.error as
