@@ -6,17 +6,16 @@ import { AcademicCalendarService } from '@features/academic-calendar/academic-ca
 import {
   AcademicLevelResponse,
   AcademicStage,
-  GRADING_SCALE_LABEL,
-  Page,
+  GRADING_REGIME_LABEL,
   STAGE_LABEL,
 } from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // AcademicLevelsListComponent
 // =============================================================================
-// Listado read-only de los niveles académicos canónicos. Los niveles se siembran
-// en el seed de la migración y no se crean desde el frontend. La lista se
-// agrupa por etapa (Preescolar / Primaria / Bachillerato) según ADR-0007.
+// Listado de los 15 niveles sembrados por la migración. No se crean ni se
+// borran: solo se habilita/deshabilita `is_active` (PATCH). La lista se agrupa
+// por etapa en orden pedagógico.
 // =============================================================================
 
 interface StageGroup {
@@ -36,11 +35,13 @@ export class AcademicLevelsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<AcademicLevelResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
   protected readonly loading = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly isEmpty = computed(
+    () => this.items().length === 0 && !this.loading(),
+  );
 
   /** Agrupa los niveles por etapa, en el orden pedagógico (Preescolar → Primaria → Bachillerato). */
   protected readonly groups = computed<readonly StageGroup[]>(() => {
@@ -58,23 +59,20 @@ export class AcademicLevelsListComponent {
   });
 
   protected readonly stageLabel = STAGE_LABEL;
-  protected readonly gradingScaleLabel = GRADING_SCALE_LABEL;
+  protected readonly gradingRegimeLabel = GRADING_REGIME_LABEL;
 
   constructor() {
-    this.loadPage(null);
+    this.load();
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected load(): void {
     this.loading.set(true);
     this.academicCalendar
-      .listAcademicLevels(cursor === null ? undefined : { cursor })
+      .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<AcademicLevelResponse>) => {
-          this.items.update((current) =>
-            cursor === null ? page.items : [...current, ...page.items],
-          );
-          this.nextCursor.set(page.next_cursor);
+        next: (levels) => {
+          this.items.set(levels);
           this.loading.set(false);
         },
         error: () => {
@@ -83,10 +81,25 @@ export class AcademicLevelsListComponent {
       });
   }
 
-  protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
-    }
+  protected toggleActive(level: AcademicLevelResponse): void {
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.academicCalendar
+      .updateAcademicLevel(level.id, { is_active: !level.is_active })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((current) =>
+            current.map((l) => (l.id === updated.id ? updated : l)),
+          );
+          this.saving.set(false);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.errorMessage.set(
+            err?.message ?? 'No se pudo cambiar la disponibilidad del nivel.',
+          );
+        },
+      });
   }
 }

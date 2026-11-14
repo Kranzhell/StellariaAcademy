@@ -5,14 +5,11 @@ import { Observable } from 'rxjs';
 import {
   AcademicLevelResponse,
   AcademicTermResponse,
-  CreateAcademicLevelRequest,
-  CreateAcademicTermRequest,
   CreateSchoolYearRequest,
-  ListAcademicLevelsParams,
-  ListAcademicTermsParams,
   ListSchoolYearsParams,
   Page,
   SchoolYearResponse,
+  UpdateAcademicLevelRequest,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
 } from './academic-calendar.types';
@@ -20,25 +17,25 @@ import {
 // =============================================================================
 // AcademicCalendarService
 // =============================================================================
-// Cliente HTTP del feature academic-calendar. Cubre los endpoints del backend:
-//   * Años escolares: list, get, create, update.
-//   * Lapsos: list, create, update (nested bajo el año escolar).
-//   * Niveles académicos: list, get, create (solo admin).
-//
-// Contrato alineado con el sistema educativo venezolano — ver ADR-0007.
+// Cliente HTTP del feature academic-calendar contra el backend Loco:
+//   * Años escolares: list paginado (page/page_size), get, create, update.
+//   * Lapsos: list (array de 3), get y update (nested bajo el año).
+//     No se crean ni se borran: vienen con el año.
+//   * Niveles académicos: list (array sembrado), get y update de `is_active`.
+//     No se crean ni se borran.
 // =============================================================================
 
 @Service()
 export class AcademicCalendarService {
   private readonly http = inject(HttpClient);
 
-  private buildParams(params?: object): HttpParams {
+  private buildParams(params?: ListSchoolYearsParams): HttpParams {
     let httpParams = new HttpParams();
     if (!params) {
       return httpParams;
     }
     for (const [key, value] of Object.entries(params)) {
-      if (value === undefined || value === null || value === '') {
+      if (value === undefined || value === null) {
         continue;
       }
       httpParams = httpParams.set(key, String(value));
@@ -70,31 +67,23 @@ export class AcademicCalendarService {
     id: string,
     body: UpdateSchoolYearRequest,
   ): Observable<SchoolYearResponse> {
-    return this.http.patch<SchoolYearResponse>(
-      `/school-years/${id}`,
-      body,
-    );
+    return this.http.patch<SchoolYearResponse>(`/school-years/${id}`, body);
   }
 
   // ── Academic terms (nested under school-year) ───────────────────────────
 
-  listTerms(
-    schoolYearId: string,
-    params?: ListAcademicTermsParams,
-  ): Observable<Page<AcademicTermResponse>> {
-    return this.http.get<Page<AcademicTermResponse>>(
+  listTerms(schoolYearId: string): Observable<AcademicTermResponse[]> {
+    return this.http.get<AcademicTermResponse[]>(
       `/school-years/${schoolYearId}/terms`,
-      { params: this.buildParams(params) },
     );
   }
 
-  createTerm(
+  getTerm(
     schoolYearId: string,
-    body: CreateAcademicTermRequest,
+    termId: string,
   ): Observable<AcademicTermResponse> {
-    return this.http.post<AcademicTermResponse>(
-      `/school-years/${schoolYearId}/terms`,
-      body,
+    return this.http.get<AcademicTermResponse>(
+      `/school-years/${schoolYearId}/terms/${termId}`,
     );
   }
 
@@ -111,21 +100,21 @@ export class AcademicCalendarService {
 
   // ── Academic levels ─────────────────────────────────────────────────────
 
-  listAcademicLevels(
-    params?: ListAcademicLevelsParams,
-  ): Observable<Page<AcademicLevelResponse>> {
-    return this.http.get<Page<AcademicLevelResponse>>('/academic-levels', {
-      params: this.buildParams(params),
-    });
+  listAcademicLevels(): Observable<AcademicLevelResponse[]> {
+    return this.http.get<AcademicLevelResponse[]>('/academic-levels');
   }
 
   getAcademicLevel(id: string): Observable<AcademicLevelResponse> {
     return this.http.get<AcademicLevelResponse>(`/academic-levels/${id}`);
   }
 
-  createAcademicLevel(
-    body: CreateAcademicLevelRequest,
+  updateAcademicLevel(
+    id: string,
+    body: UpdateAcademicLevelRequest,
   ): Observable<AcademicLevelResponse> {
-    return this.http.post<AcademicLevelResponse>('/academic-levels', body);
+    return this.http.patch<AcademicLevelResponse>(
+      `/academic-levels/${id}`,
+      body,
+    );
   }
 }

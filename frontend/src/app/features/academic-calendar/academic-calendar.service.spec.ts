@@ -8,8 +8,6 @@ import { environment } from '@env/environment';
 import {
   AcademicLevelResponse,
   AcademicTermResponse,
-  CreateAcademicLevelRequest,
-  CreateAcademicTermRequest,
   CreateSchoolYearRequest,
   Page,
   SchoolYearResponse,
@@ -34,16 +32,15 @@ describe('AcademicCalendarService', () => {
 
   afterEach(() => http.verify());
 
-  // ── Fixtures alineadas con el contrato VE (ADR-0007) ─────────────────────
+  // ── Fixtures alineadas con el contrato del backend Loco ─────────────────
 
   const schoolYearFixture: SchoolYearResponse = {
     id: '00000000-0000-0000-0000-000000000001',
-    code: 'SY2025',
-    name: '2025-2026',
+    code: '2025-2026',
+    name: 'Año Escolar 2025-2026',
     start_date: '2025-09-01',
     end_date: '2026-07-31',
-    is_current: true,
-    is_archived: false,
+    status: 'planned',
   };
 
   const termFixture: AcademicTermResponse = {
@@ -55,7 +52,6 @@ describe('AcademicCalendarService', () => {
     end_date: '2025-12-15',
     is_open: true,
     force_open: false,
-    is_default: true,
   };
 
   const academicLevelFixture: AcademicLevelResponse = {
@@ -63,7 +59,7 @@ describe('AcademicCalendarService', () => {
     level_number: 1,
     name: 'Preescolar I',
     stage: 'preschool',
-    default_grading_scale: 'qualitative_letters_a_e',
+    grading_regime: 'descriptive',
     stage_order: 1,
     is_active: true,
   };
@@ -75,32 +71,38 @@ describe('AcademicCalendarService', () => {
       service.listSchoolYears().subscribe();
       const req = http.expectOne(`${environment.apiBaseUrl}/school-years`);
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      req.flush({
+        items: [],
+        page: 1,
+        page_size: 25,
+        total_pages: 0,
+        total_items: 0,
+      });
     });
 
-    it('listSchoolYears forwards cursor and limit as query params', () => {
-      service.listSchoolYears({ cursor: 'abc', limit: 5 }).subscribe();
+    it('listSchoolYears forwards page and page_size as query params', () => {
+      service.listSchoolYears({ page: 2, page_size: 5 }).subscribe();
       const req = http.expectOne(
         (r) => r.url === `${environment.apiBaseUrl}/school-years`,
       );
-      expect(req.request.params.get('cursor')).toBe('abc');
-      expect(req.request.params.get('limit')).toBe('5');
-      req.flush({ items: [], next_cursor: null });
-    });
-
-    it('listSchoolYears omits empty optional params', () => {
-      service.listSchoolYears({}).subscribe();
-      const req = http.expectOne(
-        (r) => r.url === `${environment.apiBaseUrl}/school-years`,
-      );
-      expect(req.request.params.keys().length).toBe(0);
-      req.flush({ items: [], next_cursor: null });
+      expect(req.request.params.get('page')).toBe('2');
+      expect(req.request.params.get('page_size')).toBe('5');
+      req.flush({
+        items: [],
+        page: 2,
+        page_size: 5,
+        total_pages: 0,
+        total_items: 0,
+      });
     });
 
     it('listSchoolYears returns Page<SchoolYearResponse>', () => {
       const page: Page<SchoolYearResponse> = {
         items: [schoolYearFixture],
-        next_cursor: null,
+        page: 1,
+        page_size: 12,
+        total_pages: 1,
+        total_items: 1,
       };
       let actual: Page<SchoolYearResponse> | undefined;
       service.listSchoolYears().subscribe((p) => (actual = p));
@@ -117,10 +119,11 @@ describe('AcademicCalendarService', () => {
       req.flush(schoolYearFixture);
     });
 
-    it('createSchoolYear issues POST /school-years with the year_start contract', () => {
+    it('createSchoolYear issues POST /school-years with year_start', () => {
       const req: CreateSchoolYearRequest = {
         year_start: 2026,
-        override_is_current: false,
+        start_date: '2026-09-01',
+        end_date: '2027-07-31',
       };
       service.createSchoolYear(req).subscribe();
       const httpReq = http.expectOne(`${environment.apiBaseUrl}/school-years`);
@@ -131,8 +134,7 @@ describe('AcademicCalendarService', () => {
 
     it('updateSchoolYear issues PATCH /school-years/{id}', () => {
       const body: UpdateSchoolYearRequest = {
-        start_date: '2026-10-01',
-        end_date: '2027-06-30',
+        status: 'active',
       };
       service.updateSchoolYear(schoolYearFixture.id, body).subscribe();
       const req = http.expectOne(
@@ -140,70 +142,39 @@ describe('AcademicCalendarService', () => {
       );
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual(body);
-      req.flush(schoolYearFixture);
+      req.flush({ ...schoolYearFixture, status: 'active' });
     });
   });
 
   // ── Academic terms ───────────────────────────────────────────────────────
 
   describe('terms', () => {
-    it('listTerms issues GET /school-years/{id}/terms', () => {
-      service.listTerms(schoolYearFixture.id).subscribe();
+    it('listTerms issues GET /school-years/{id}/terms and returns an array', () => {
+      let actual: AcademicTermResponse[] | undefined;
+      service.listTerms(schoolYearFixture.id).subscribe((terms) => (actual = terms));
       const req = http.expectOne(
         `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
       );
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      const terms = [termFixture];
+      req.flush(terms);
+      expect(actual).toEqual(terms);
     });
 
-    it('listTerms forwards cursor and limit as query params', () => {
-      service
-        .listTerms(schoolYearFixture.id, { cursor: 'xyz', limit: 10 })
-        .subscribe();
+    it('getTerm issues GET /school-years/{id}/terms/{termId}', () => {
+      service.getTerm(schoolYearFixture.id, termFixture.id).subscribe();
       const req = http.expectOne(
-        (r) =>
-          r.url ===
-          `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
+        `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}`,
       );
-      expect(req.request.params.get('cursor')).toBe('xyz');
-      expect(req.request.params.get('limit')).toBe('10');
-      req.flush({ items: [], next_cursor: null });
-    });
-
-    it('listTerms returns Page<AcademicTermResponse>', () => {
-      const page: Page<AcademicTermResponse> = {
-        items: [termFixture],
-        next_cursor: null,
-      };
-      let actual: Page<AcademicTermResponse> | undefined;
-      service.listTerms(schoolYearFixture.id).subscribe((p) => (actual = p));
-      http
-        .expectOne(
-          `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
-        )
-        .flush(page);
-      expect(actual).toEqual(page);
-    });
-
-    it('createTerm issues POST /school-years/{id}/terms with the VE contract', () => {
-      const req: CreateAcademicTermRequest = {
-        term_number: 2,
-        start_date: '2026-01-05',
-        end_date: '2026-04-17',
-      };
-      service.createTerm(schoolYearFixture.id, req).subscribe();
-      const httpReq = http.expectOne(
-        `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
-      );
-      expect(httpReq.request.method).toBe('POST');
-      expect(httpReq.request.body).toEqual(req);
-      httpReq.flush(termFixture);
+      expect(req.request.method).toBe('GET');
+      req.flush(termFixture);
     });
 
     it('updateTerm issues PATCH /school-years/{id}/terms/{termId}', () => {
       const body: UpdateAcademicTermRequest = {
         start_date: '2026-09-15',
         end_date: '2026-12-20',
+        is_open: true,
       };
       service
         .updateTerm(schoolYearFixture.id, termFixture.id, body)
@@ -220,34 +191,14 @@ describe('AcademicCalendarService', () => {
   // ── Academic levels ─────────────────────────────────────────────────────
 
   describe('academicLevels', () => {
-    it('listAcademicLevels issues GET /academic-levels', () => {
-      service.listAcademicLevels().subscribe();
-      const req = http.expectOne(
-        `${environment.apiBaseUrl}/academic-levels`,
-      );
+    it('listAcademicLevels issues GET /academic-levels and returns an array', () => {
+      let actual: AcademicLevelResponse[] | undefined;
+      service.listAcademicLevels().subscribe((levels) => (actual = levels));
+      const req = http.expectOne(`${environment.apiBaseUrl}/academic-levels`);
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
-    });
-
-    it('listAcademicLevels forwards cursor and limit as query params', () => {
-      service.listAcademicLevels({ cursor: 'def', limit: 5 }).subscribe();
-      const req = http.expectOne(
-        (r) => r.url === `${environment.apiBaseUrl}/academic-levels`,
-      );
-      expect(req.request.params.get('cursor')).toBe('def');
-      expect(req.request.params.get('limit')).toBe('5');
-      req.flush({ items: [], next_cursor: null });
-    });
-
-    it('listAcademicLevels returns Page<AcademicLevelResponse>', () => {
-      const page: Page<AcademicLevelResponse> = {
-        items: [academicLevelFixture],
-        next_cursor: null,
-      };
-      let actual: Page<AcademicLevelResponse> | undefined;
-      service.listAcademicLevels().subscribe((p) => (actual = p));
-      http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush(page);
-      expect(actual).toEqual(page);
+      const levels = [academicLevelFixture];
+      req.flush(levels);
+      expect(actual).toEqual(levels);
     });
 
     it('getAcademicLevel issues GET /academic-levels/{id}', () => {
@@ -259,20 +210,16 @@ describe('AcademicCalendarService', () => {
       req.flush(academicLevelFixture);
     });
 
-    it('createAcademicLevel issues POST /academic-levels with the VE contract', () => {
-      const req: CreateAcademicLevelRequest = {
-        level_number: 2,
-        name: 'Preescolar II',
-        stage: 'preschool',
-        default_grading_scale: 'qualitative_letters_a_e',
-      };
-      service.createAcademicLevel(req).subscribe();
-      const httpReq = http.expectOne(
-        `${environment.apiBaseUrl}/academic-levels`,
+    it('updateAcademicLevel issues PATCH /academic-levels/{id} with is_active', () => {
+      service
+        .updateAcademicLevel(academicLevelFixture.id, { is_active: false })
+        .subscribe();
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/academic-levels/${academicLevelFixture.id}`,
       );
-      expect(httpReq.request.method).toBe('POST');
-      expect(httpReq.request.body).toEqual(req);
-      httpReq.flush(academicLevelFixture);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ is_active: false });
+      req.flush({ ...academicLevelFixture, is_active: false });
     });
   });
 });

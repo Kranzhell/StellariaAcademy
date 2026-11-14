@@ -18,40 +18,52 @@
           <input
             id="sy-start"
             type="date"
+            [disabled]="!canEditDates()"
             [value]="schoolYearDraft()?.start_date ?? y.start_date"
             (input)="onSchoolYearStartChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
         </div>
         <div class="flex flex-col gap-1">
           <label for="sy-end" class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fin</label>
           <input
             id="sy-end"
             type="date"
+            [disabled]="!canEditDates()"
             [value]="schoolYearDraft()?.end_date ?? y.end_date"
             (input)="onSchoolYearEndChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
         </div>
       </div>
       <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex flex-wrap items-center gap-2">
-          @if (y.is_current) {
-            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Actual</span>
-          }
-          @if (y.is_archived) {
-            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Archivado</span>
-          }
-          @if (!y.is_current && !y.is_archived) {
-            <span class="text-xs text-(--color-text-muted)">Inactivo</span>
-          }
-        </div>
+        <span
+          class="text-xs px-2 py-0.5 rounded-full"
+          [class.bg-(--color-accent-warm-soft)]="y.status === 'active'"
+          [class.text-(--color-accent-warm)]="y.status === 'active'"
+          [class.bg-(--color-surface-sunken)]="y.status !== 'active'"
+          [class.text-(--color-text-muted)]="y.status !== 'active'">
+          {{ statusLabel[y.status] }}
+        </span>
         <div class="flex gap-2">
-          <button
-            type="button"
-            (click)="toggleCurrent()"
-            [disabled]="saving()"
-            class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
-            {{ y.is_current ? 'Quitar como vigente' : 'Marcar como vigente' }}
-          </button>
+          @if (y.status === 'planned') {
+            <button
+              type="button"
+              data-testid="activate-year"
+              (click)="transitionTo('active')"
+              [disabled]="saving()"
+              class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+              Activar año
+            </button>
+          }
+          @if (y.status === 'active') {
+            <button
+              type="button"
+              data-testid="close-year"
+              (click)="transitionTo('closed')"
+              [disabled]="saving()"
+              class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+              Cerrar año
+            </button>
+          }
           <button
             type="button"
             (click)="saveSchoolYear()"
@@ -62,6 +74,11 @@
           </button>
         </div>
       </div>
+      @if (!canEditDates()) {
+        <p class="text-xs text-(--color-text-muted)">
+          Las fechas solo se editan mientras el año está planificado.
+        </p>
+      }
     </div>
 
     <div class="flex flex-col gap-3">
@@ -82,11 +99,10 @@
                   <p class="text-xs text-(--color-text-muted)">Lapso {{ term.term_number }}</p>
                 </div>
                 <div class="flex flex-col items-end gap-1 shrink-0">
-                  @if (term.is_default) {
-                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Predeterminado</span>
-                  }
                   @if (term.is_open) {
                     <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Abierto</span>
+                  } @else {
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Cerrado</span>
                   }
                 </div>
               </div>
@@ -96,21 +112,31 @@
                   <label class="text-xs uppercase tracking-wide text-(--color-text-muted)">Inicio</label>
                   <input
                     type="date"
+                    [disabled]="!canEditTerms()"
                     [value]="termDrafts().get(term.id)?.start_date ?? term.start_date"
                     (input)="onTermStartChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
                 </div>
                 <div class="flex flex-col gap-1">
                   <label class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fin</label>
                   <input
                     type="date"
+                    [disabled]="!canEditTerms()"
                     [value]="termDrafts().get(term.id)?.end_date ?? term.end_date"
                     (input)="onTermEndChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent)" />
+                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
                 </div>
               </div>
 
               <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  (click)="toggleTermOpen(term)"
+                  [disabled]="!canEditTerms() || saving()"
+                  [attr.data-testid]="'toggle-term-' + term.term_number"
+                  class="px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                  {{ term.is_open ? 'Cerrar lapso' : 'Abrir lapso' }}
+                </button>
                 @if (termDrafts().get(term.id)?.dirty) {
                   <button
                     type="button"
