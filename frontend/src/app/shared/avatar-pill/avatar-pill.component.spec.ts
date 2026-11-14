@@ -1,12 +1,6 @@
 import { formatRelative } from './avatar-pill.component';
 
 describe('formatRelative', () => {
-  // Margen generoso: formatRelative usa Date.now() internamente, asi
-  // que entre la captura del 'now' del test y la ejecucion hay algunos
-  // milisegundos. Sumamos 1 minuto de holgura para que las aserciones
-  // no dependan del reloj.
-  const now = Date.now() + 60_000;
-
   it('returns null for null input', () => {
     expect(formatRelative(null)).toBeNull();
   });
@@ -28,8 +22,10 @@ describe('formatRelative', () => {
   });
 
   it('formats under 48 hours as "mañana HH:MM"', () => {
+    // now + 30 h cae siempre en la ventana [24 h, 48 h). Fijar una hora
+    // concreta (p. ej. 17:30) podia dejar el destino a menos de 24 h
+    // segun la hora local de ejecucion, cambiando de rama.
     const tomorrow = new Date(Date.now() + 30 * 60 * 60_000);
-    tomorrow.setHours(17, 30, 0, 0);
     const label = formatRelative(tomorrow);
     expect(label).toMatch(/^mañana \d{2}:\d{2}$/);
   });
