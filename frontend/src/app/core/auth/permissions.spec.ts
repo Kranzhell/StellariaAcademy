@@ -73,7 +73,7 @@ describe('roleHasPermission', () => {
   });
 
   describe('Teacher', () => {
-    it('should be read-only across the board', () => {
+    it('should read across the board', () => {
       const readPermissions: Permission[] = [
         Permission.AcademicCalendarRead,
         Permission.PersonRead,
@@ -94,11 +94,16 @@ describe('roleHasPermission', () => {
       }
     });
 
-    it('should not have any manage permission', () => {
-      const allManage: Permission[] = Object.values(Permission).filter((p) =>
-        p.endsWith('.manage'),
+    it('should manage only evaluations and grades', () => {
+      expect(roleHasPermission(Role.Teacher, Permission.EvaluationManage)).toBe(true);
+      expect(roleHasPermission(Role.Teacher, Permission.GradeManage)).toBe(true);
+    });
+
+    it('should not have any other manage permission', () => {
+      const otherManage: Permission[] = Object.values(Permission).filter(
+        (p) => p.endsWith('.manage') && !['evaluation.manage', 'grade.manage'].includes(p),
       );
-      for (const permission of allManage) {
+      for (const permission of otherManage) {
         expect(roleHasPermission(Role.Teacher, permission)).toBe(false);
       }
     });

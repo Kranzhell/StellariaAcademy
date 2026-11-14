@@ -1,0 +1,85 @@
+<div class="grid lg:grid-cols-2 min-h-[100dvh]">
+  <aside class="forgot__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
+    <stl-constellation-backdrop variant="login" [opacity]="0.10" />
+
+    <div class="relative z-10 lg:hidden">
+      <stl-wordmark size="lg" />
+    </div>
+
+    <div class="relative z-10 mt-10 lg:mt-0 lg:max-w-md">
+      <stl-wordmark size="lg" class="hidden lg:inline-flex" />
+      <p class="font-display text-2xl lg:text-3xl text-(--color-text) mt-8 leading-tight">
+        Recupera tu acceso.
+      </p>
+      <p class="text-sm lg:text-base text-(--color-text-muted) mt-3 max-w-sm leading-relaxed">
+        Te enviaremos un enlace para restablecer tu contraseña. El enlace vence
+        a los 30 minutos por seguridad.
+      </p>
+    </div>
+
+    <div class="relative z-10 mt-10 lg:mt-0">
+      <p class="text-xs uppercase tracking-[0.18em] text-(--color-accent-warm)">Stellaria Academy</p>
+    </div>
+  </aside>
+
+  <main class="forgot__form flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-12">
+    <section class="w-full max-w-sm rounded-2xl p-px bg-gradient-to-b from-(--color-border) to-(--color-border)/40 shadow-sm">
+      <div class="bg-(--color-surface) rounded-[calc(theme(borderRadius.2xl)-1px)] p-5 sm:p-6">
+        <header class="mb-5">
+          <h1 class="text-lg font-semibold text-(--color-text)">Olvidé mi contraseña</h1>
+          <p class="text-xs text-(--color-text-muted) mt-1">
+            Escribe el correo de tu cuenta y te enviaremos un enlace de recuperación.
+          </p>
+        </header>
+
+        @if (sent()) {
+          <p class="text-sm text-(--color-text) leading-relaxed" role="status">
+            Si el correo está registrado, recibirás un enlace para restablecer tu
+            contraseña. Revisa también la carpeta de spam.
+          </p>
+        } @else {
+          <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="forgot-email" class="text-sm font-medium text-(--color-text)">Correo electrónico</label>
+              <input
+                id="forgot-email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                required
+                class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+                <p class="text-xs text-danger-500">El correo es obligatorio</p>
+              }
+              @if (form.controls.email.hasError('email') && form.controls.email.touched) {
+                <p class="text-xs text-danger-500">Formato de correo inválido</p>
+              }
+            </div>
+
+            @if (errorMessage(); as msg) {
+              <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
+            }
+
+            <button
+              type="submit"
+              [disabled]="loading() || form.invalid"
+              class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] flex items-center justify-center gap-2 min-h-11">
+              @if (loading()) {
+                <span>Enviando…</span>
+              } @else {
+                <span>Enviar enlace</span>
+              }
+            </button>
+          </form>
+        }
+
+        <div class="mt-5 pt-4 border-t border-(--color-border) text-center text-sm">
+          <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">
+            <span class="material-symbols-outlined text-base">arrow_back</span>
+            Volver a iniciar sesión
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
