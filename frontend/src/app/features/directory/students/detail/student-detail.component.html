@@ -75,7 +75,7 @@
           @for (link of links(); track link.id) {
             <li class="bg-(--color-surface) border border-(--color-border) rounded-lg p-3 flex items-baseline justify-between gap-3">
               <div>
-                <p class="font-medium text-(--color-text)">{{ link.relationship }}</p>
+                <p class="font-medium text-(--color-text)">{{ relationshipLabel(link.relationship) }}</p>
                 <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--color-accent) hover:underline">
                   Ver representante →
                 </a>
@@ -200,10 +200,11 @@
           [touched]="linkForm.controls.guardian_id.touched"
           [formControl]="linkForm.controls.guardian_id" />
       }
-      <stl-text-input
+      <stl-select
         inputId="link-relationship"
         label="Relación"
-        placeholder="Madre, Padre, Tía, Representante legal…"
+        placeholder="Selecciona el parentesco"
+        [options]="relationshipOptions"
         [required]="true"
         [invalid]="linkForm.controls.relationship.invalid && linkForm.controls.relationship.touched"
         [touched]="linkForm.controls.relationship.touched"

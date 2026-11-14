@@ -12,6 +12,10 @@ export interface BootstrapRequest {
   username: string;
   email: string;
   password: string;
+  first_names: string;
+  last_names: string;
+  document_type?: 'V' | 'E' | 'P';
+  document_number?: string;
 }
 
 /** Respuesta 201 del bootstrap. No incluye token: se inicia sesión después. */
@@ -35,8 +39,8 @@ export interface LoginResponse {
   user_id: string;
   username: string;
   email: string;
-  /// `employee_id` asociado al usuario. `null` mientras el Director no
-  /// complete el wizard (estado pre-wizard de Fase 3).
+  /// `employee_id` asociado al usuario. El bootstrap del Director ya lo crea
+  /// vinculado; se conserva nullable por el contrato del JWT.
   employee_id: string | null;
   role: Role;
 }

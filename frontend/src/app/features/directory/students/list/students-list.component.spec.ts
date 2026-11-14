@@ -30,7 +30,21 @@ const student = (id: string, last: string): StudentResponse => ({
   },
 });
 
-const emptyPage: Page<StudentResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: StudentResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<StudentResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('StudentsListComponent', () => {
   let fixture: ComponentFixture<StudentsListComponent>;
@@ -49,7 +63,9 @@ describe('StudentsListComponent', () => {
     fixture = TestBed.createComponent(StudentsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/students`);
+    initialRequest = http.expectOne(
+      `${environment.apiBaseUrl}/students?page=1&page_size=25`,
+    );
   }
 
   afterEach(() => http.verify());
@@ -62,10 +78,7 @@ describe('StudentsListComponent', () => {
 
   it('renders one card per student', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [student('00000000-0000-0000-0000-000000000001', 'Lovelace')],
-      next_cursor: null,
-    });
+    initialRequest.flush(pageOf([student('00000000-0000-0000-0000-000000000001', 'Lovelace')]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/students/"]'));
     expect(cards.length).toBe(1);

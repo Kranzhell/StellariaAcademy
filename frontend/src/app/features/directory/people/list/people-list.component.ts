@@ -4,13 +4,21 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
-import { Page, PersonInput, PersonResponse } from '@features/directory/directory.types';
+import {
+  DocumentType,
+  GenderType,
+  Page,
+  PersonInput,
+  PersonResponse,
+} from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+
+const PAGE_SIZE = 25;
 
 // =============================================================================
 // PeopleListComponent
@@ -70,11 +78,12 @@ export class PeopleListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<PersonResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -110,18 +119,21 @@ export class PeopleListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.directory
-      .listPeople(cursor === null ? undefined : { cursor })
+      .listPeople({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<PersonResponse>) => {
-          this.items.update((current) => cursor === null ? page.items : [...current, ...page.items]);
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<PersonResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -131,9 +143,8 @@ export class PeopleListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -204,9 +215,9 @@ export class PeopleListComponent {
     const input: PersonInput = {
       first_names: raw.first_names.trim(),
       last_names: raw.last_names.trim(),
-      document_type: raw.document_type || undefined,
+      document_type: (raw.document_type || undefined) as DocumentType | undefined,
       document_number: raw.document_number.trim() || undefined,
-      gender: raw.gender || undefined,
+      gender: (raw.gender || undefined) as GenderType | undefined,
       birth_date: raw.birth_date || undefined,
       address: raw.address.trim() || undefined,
       phone: raw.phone.trim() || undefined,

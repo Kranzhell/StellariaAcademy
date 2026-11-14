@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   EmployeeResponse,
+  EmployeeType,
   UpdateEmployeeRequest,
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
@@ -173,7 +174,7 @@ export class EmployeeDetailComponent {
     const raw = this.editForm.getRawValue();
     const body: UpdateEmployeeRequest = {
       employee_code: raw.employee_code.trim() || undefined,
-      employee_type: raw.employee_type,
+      employee_type: raw.employee_type as EmployeeType,
       position: raw.position.trim() || undefined,
       specialty: raw.specialty.trim() || undefined,
       hired_on: raw.hired_on || undefined,

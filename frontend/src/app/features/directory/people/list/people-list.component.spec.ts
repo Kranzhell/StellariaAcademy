@@ -24,7 +24,21 @@ const person = (id: string, last: string): PersonResponse => ({
   email: null,
 });
 
-const emptyPage: Page<PersonResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: PersonResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<PersonResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('PeopleListComponent', () => {
   let fixture: ComponentFixture<PeopleListComponent>;
@@ -43,16 +57,18 @@ describe('PeopleListComponent', () => {
     fixture = TestBed.createComponent(PeopleListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/people`);
+    initialRequest = http.expectOne(
+      `${environment.apiBaseUrl}/people?page=1&page_size=25`,
+    );
   }
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
-    expect(initialRequest.request.params.has('cursor')).toBe(false);
-    expect(initialRequest.request.params.has('limit')).toBe(false);
+    expect(initialRequest.request.params.get('page')).toBe('1');
+    expect(initialRequest.request.params.get('page_size')).toBe('25');
     initialRequest.flush(emptyPage);
   });
 
@@ -66,10 +82,7 @@ describe('PeopleListComponent', () => {
 
   it('renders one card per person with link to the detail', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [person('00000000-0000-0000-0000-000000000001', 'Lovelace')],
-      next_cursor: null,
-    });
+    initialRequest.flush(pageOf([person('00000000-0000-0000-0000-000000000001', 'Lovelace')]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/people/"]'));
     expect(cards.length).toBe(1);
@@ -78,32 +91,27 @@ describe('PeopleListComponent', () => {
 
   it('hides the empty state when people are returned', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [person('00000000-0000-0000-0000-000000000099', 'Curie')],
-      next_cursor: null,
-    });
+    initialRequest.flush(pageOf([person('00000000-0000-0000-0000-000000000099', 'Curie')]));
     fixture.detectChanges();
     const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
     expect(empty).toBeNull();
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('shows a Load more button when total_pages is greater than page', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [person('00000000-0000-0000-0000-000000000001', 'Lovelace')],
-      next_cursor: 'opaque-token',
-    });
+    initialRequest.flush(
+      pageOf([person('00000000-0000-0000-0000-000000000001', 'Lovelace')], 1, 2),
+    );
     fixture.detectChanges();
     const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
     expect(btn).not.toBeNull();
   });
 
-  it('hides the Load more button when next_cursor is null', async () => {
+  it('hides the Load more button on the last page', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [person('00000000-0000-0000-0000-000000000001', 'Lovelace')],
-      next_cursor: null,
-    });
+    initialRequest.flush(
+      pageOf([person('00000000-0000-0000-0000-000000000001', 'Lovelace')]),
+    );
     fixture.detectChanges();
     const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
     expect(btn).toBeNull();

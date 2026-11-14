@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
 import {
+  GuardianRelationship,
   GuardianResponse,
   LinkGuardianRequest,
   StudentGuardianResponse,
@@ -35,6 +36,19 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 // guardians al abrirse y filtra client-side sobre el `searchTerm`.
 // =============================================================================
 
+const RELATIONSHIP_OPTIONS: readonly SelectOption[] = [
+  { value: 'mother', label: 'Madre' },
+  { value: 'father', label: 'Padre' },
+  { value: 'grandparent', label: 'Abuelo/a' },
+  { value: 'sibling', label: 'Hermano/a' },
+  { value: 'tutor', label: 'Tutor/a' },
+  { value: 'other', label: 'Otro' },
+];
+
+const RELATIONSHIP_LABELS = new Map(
+  RELATIONSHIP_OPTIONS.map((option) => [option.value, option.label]),
+);
+
 @Component({
   selector: 'stl-student-detail',
   imports: [
@@ -54,6 +68,7 @@ export class StudentDetailComponent {
 
   protected readonly editFormId = 'edit-student-form';
   protected readonly linkFormId = 'link-guardian-form';
+  protected readonly relationshipOptions = RELATIONSHIP_OPTIONS;
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -119,6 +134,10 @@ export class StudentDetailComponent {
   protected readonly unlinkTarget = signal<StudentGuardianResponse | null>(null);
   protected readonly unlinkSubmitting = signal(false);
   protected readonly unlinkError = signal<string | null>(null);
+
+  protected relationshipLabel(relationship: GuardianRelationship): string {
+    return RELATIONSHIP_LABELS.get(relationship) ?? relationship;
+  }
 
   protected readonly fullName = computed(() => {
     const s = this.student();
@@ -269,7 +288,7 @@ export class StudentDetailComponent {
     const raw = this.linkForm.getRawValue();
     const body: LinkGuardianRequest = {
       guardian_id: raw.guardian_id,
-      relationship: raw.relationship.trim(),
+      relationship: raw.relationship as GuardianRelationship,
       is_primary: raw.is_primary,
       can_pick_up: raw.can_pick_up,
       receives_notifications: raw.receives_notifications,

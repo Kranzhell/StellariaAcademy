@@ -23,10 +23,10 @@ import { IdentityService } from '../identity.service';
 // Configuración inicial del sistema. Solo se permite crear una cuenta cuando
 // no existen usuarios; esa cuenta será el primer Director.
 //
-// Contrato de Fase 1 (Loco): `POST /api/v1/auth/bootstrap` recibe únicamente
-// `username`, `email` y `password`. `username` es el alias de acceso (no el
-// nombre de la persona); los datos de persona/empleado se completan después
-// con el Wizard del Director (Fase 3).
+// Contrato (Loco): `POST /api/v1/auth/bootstrap` recibe `username`, `email`,
+// `password`, el nombre legal (`first_names`/`last_names`) y opcionalmente el
+// par de documento. El backend crea en una sola transacción la persona, el
+// empleado director y el usuario ya vinculado: no hay wizard posterior.
 // =============================================================================
 
 /** Regla canónica de `users.username`, espejo de `validate_username` en Rust. */
@@ -68,8 +68,12 @@ export class SetupComponent {
   readonly errorMessage = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
+    first_names: ['', [Validators.required, Validators.maxLength(100)]],
+    last_names: ['', [Validators.required, Validators.maxLength(100)]],
     username: ['', [Validators.required, usernameValidator]],
     email: ['', [Validators.required, Validators.email]],
+    document_type: ['V'],
+    document_number: [''],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
   });
 
@@ -89,11 +93,18 @@ export class SetupComponent {
     this.errorMessage.set(null);
 
     const raw = this.form.getRawValue();
+    const documentNumber = raw.document_number.trim();
     this.identity
       .bootstrap({
+        first_names: raw.first_names.trim(),
+        last_names: raw.last_names.trim(),
         username: raw.username.trim().toLowerCase(),
         email: raw.email.trim(),
         password: raw.password,
+        document_type: documentNumber
+          ? (raw.document_type as 'V' | 'E' | 'P')
+          : undefined,
+        document_number: documentNumber || undefined,
       })
       .subscribe({
         next: () => {

@@ -1,22 +1,40 @@
 // =============================================================================
 // Directory DTOs
 // =============================================================================
-// Espejo de `backend/src/modules/directory/dto.rs`. Mantener sincronizado
-// cuando el backend anada o cambie campos.
+// Espejo de `backend-loco/src/views/directory.rs`. Contrato HTTP nuevo:
+//   * Paginación Loco: `page` / `page_size` con metadata aplanada.
+//   * Enums estables de la base (`V`, `E`, `P`, `teacher`, `mother`, …).
+//   * Personas con documento normalizado en el backend (V/E solo dígitos,
+//     P mayúsculas); el cliente no normaliza.
+//   * Soft-delete vía DELETE; los listados excluyen borrados.
 // =============================================================================
 
 export interface Page<T> {
   items: T[];
-  next_cursor: string | null;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
 }
+
+export type DocumentType = 'V' | 'E' | 'P';
+export type GenderType = 'male' | 'female' | 'other' | 'unspecified';
+export type EmployeeType = 'director' | 'coordinator' | 'teacher' | 'administrative';
+export type GuardianRelationship =
+  | 'mother'
+  | 'father'
+  | 'grandparent'
+  | 'sibling'
+  | 'tutor'
+  | 'other';
 
 export interface PersonInput {
   first_names: string;
   last_names: string;
-  document_type?: string;
+  document_type?: DocumentType;
   document_number?: string;
   birth_date?: string;
-  gender?: string;
+  gender?: GenderType;
   address?: string;
   phone?: string;
   email?: string;
@@ -26,10 +44,10 @@ export interface PersonResponse {
   id: string;
   first_names: string;
   last_names: string;
-  document_type: string | null;
+  document_type: DocumentType | null;
   document_number: string | null;
   birth_date: string | null;
-  gender: string;
+  gender: GenderType;
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -39,7 +57,7 @@ export interface CreateEmployeeRequest {
   person_id?: string;
   person?: PersonInput;
   employee_code?: string;
-  employee_type: string;
+  employee_type: EmployeeType;
   position?: string;
   specialty?: string;
   hired_on?: string;
@@ -49,7 +67,7 @@ export interface EmployeeResponse {
   id: string;
   person_id: string;
   employee_code: string | null;
-  employee_type: string;
+  employee_type: EmployeeType;
   position: string | null;
   specialty: string | null;
   hired_on: string | null;
@@ -86,23 +104,23 @@ export interface GuardianResponse {
   person: PersonResponse;
 }
 
-/// PATCH /api/v1/people/{id}. Todos los campos son opcionales; el
-/// servicio del backend exige al menos uno. `email: ''` borra el email.
+/// PATCH /api/v1/people/{id}. Todos los campos son opcionales; el servicio
+/// del backend exige al menos uno. `email: ''` borra el email.
 export interface UpdatePersonRequest {
   first_names?: string;
   last_names?: string;
   birth_date?: string;
-  gender?: string;
+  gender?: GenderType;
   address?: string;
   phone?: string;
   email?: string;
 }
 
-/// PATCH /api/v1/employees/{id}. Todos opcionales; el servicio exige
-/// al menos uno. `employee_code` se valida contra UNIQUE al persistir.
+/// PATCH /api/v1/employees/{id}. Todos opcionales; el servicio exige al
+/// menos uno. Cadena vacía limpia `employee_code`/`position`/`specialty`.
 export interface UpdateEmployeeRequest {
   employee_code?: string;
-  employee_type?: string;
+  employee_type?: EmployeeType;
   position?: string;
   specialty?: string;
   hired_on?: string;
@@ -110,7 +128,7 @@ export interface UpdateEmployeeRequest {
 }
 
 /// PATCH /api/v1/students/{id}. Todos opcionales; el servicio exige al
-/// menos uno. `student_code` se valida contra UNIQUE al persistir.
+/// menos uno.
 export interface UpdateStudentRequest {
   student_code?: string;
   admission_date?: string;
@@ -125,7 +143,7 @@ export interface UpdateGuardianRequest {
 
 export interface LinkGuardianRequest {
   guardian_id: string;
-  relationship: string;
+  relationship: GuardianRelationship;
   is_primary?: boolean;
   can_pick_up?: boolean;
   receives_notifications?: boolean;
@@ -135,38 +153,38 @@ export interface StudentGuardianResponse {
   id: string;
   student_id: string;
   guardian_id: string;
-  relationship: string;
+  relationship: GuardianRelationship;
   is_primary: boolean;
   can_pick_up: boolean;
   receives_notifications: boolean;
 }
 
 // =============================================================================
-// Query params para los listados paginados (cursor-based, ver propuesta 0004)
+// Query params de los listados paginados (page/page_size de Loco)
 // =============================================================================
 
 export interface ListPeopleParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 export interface ListEmployeesParams {
-  cursor?: string;
-  limit?: number;
-  employee_type?: string;
+  page?: number;
+  page_size?: number;
+  employee_type?: EmployeeType;
 }
 
 export interface ListStudentsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 export interface ListGuardiansParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 export interface ListStudentGuardiansParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }

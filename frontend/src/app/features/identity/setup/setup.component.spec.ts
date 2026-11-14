@@ -47,9 +47,13 @@ describe('SetupComponent — formulario único de bootstrap', () => {
       .nativeElement as HTMLButtonElement;
   }
 
-  it('renders username, email and password fields', () => {
+  it('renders name, username, email, document and password fields', () => {
+    expect(fixture.debugElement.query(By.css('#setup-first-names'))).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('#setup-last-names'))).toBeTruthy();
     expect(fixture.debugElement.query(By.css('#setup-username'))).toBeTruthy();
     expect(fixture.debugElement.query(By.css('#setup-email'))).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('#setup-document-type'))).toBeTruthy();
+    expect(fixture.debugElement.query(By.css('#setup-document-number'))).toBeTruthy();
     expect(fixture.debugElement.query(By.css('#setup-password'))).toBeTruthy();
   });
 
@@ -65,6 +69,8 @@ describe('SetupComponent — formulario único de bootstrap', () => {
 
   it('enables submit when username, email and password are valid', () => {
     component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
       username: 'ada.lovelace',
       email: 'ada@example.com',
       password: 'securepass123',
@@ -76,6 +82,8 @@ describe('SetupComponent — formulario único de bootstrap', () => {
 
   it('rejects usernames outside the canonical rule', () => {
     component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
       username: 'ada lovelace',
       email: 'ada@example.com',
       password: 'securepass123',
@@ -88,6 +96,8 @@ describe('SetupComponent — formulario único de bootstrap', () => {
 
   it('submits {username,email,password} through IdentityService.bootstrap', () => {
     component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
       username: '  Ada.Lovelace  ',
       email: 'ada@example.com',
       password: 'securepass123',
@@ -97,10 +107,50 @@ describe('SetupComponent — formulario único de bootstrap', () => {
     component.onSubmit();
 
     expect(identity.bootstrap).toHaveBeenCalledWith({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
+      username: 'ada.lovelace',
+      email: 'ada@example.com',
+      password: 'securepass123',
+      document_type: undefined,
+      document_number: undefined,
+    });
+  });
+
+  it('forwards the normalized document pair when a number is provided', () => {
+    component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
+      username: 'ada.lovelace',
+      email: 'ada@example.com',
+      password: 'securepass123',
+      document_type: 'V',
+      document_number: '  V-12.345.678  ',
+    });
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(identity.bootstrap).toHaveBeenCalledWith({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
+      username: 'ada.lovelace',
+      email: 'ada@example.com',
+      password: 'securepass123',
+      document_type: 'V',
+      document_number: 'V-12.345.678',
+    });
+  });
+
+  it('keeps submit disabled when the legal name is missing', () => {
+    component.form.patchValue({
       username: 'ada.lovelace',
       email: 'ada@example.com',
       password: 'securepass123',
     });
+    fixture.detectChanges();
+
+    expect(getSubmitButton().disabled).toBe(true);
   });
 
   it('shows a localized message on 409 bootstrap_done', () => {
@@ -108,6 +158,8 @@ describe('SetupComponent — formulario único de bootstrap', () => {
       throwError(() => ({ status: 409, error: 'bootstrap_done', message: 'Bootstrap has already been completed' })),
     );
     component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
       username: 'ada.lovelace',
       email: 'ada@example.com',
       password: 'securepass123',
@@ -129,6 +181,8 @@ describe('SetupComponent — formulario único de bootstrap', () => {
       })),
     );
     component.form.patchValue({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
       username: 'ada.lovelace',
       email: 'ada@example.com',
       password: 'securepass123',
