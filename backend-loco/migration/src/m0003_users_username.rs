@@ -26,44 +26,52 @@ impl MigrationTrait for Migration {
         .await?;
 
         // Deriva un alias válido de la parte local del email, colapsa puntos
-        // repetidos y resuelve colisiones con un sufijo determinista.
+        // repetidos y resuelve colisiones consultando los valores ya asignados
+        // (incluye las filas aún no procesadas para no chocar con su nombre
+        // anterior). El resultado es determinista y único.
         exec(
             manager,
-            r"WITH derived AS (
-                SELECT id, lower(split_part(email, '@', 1)) AS local_part
-                FROM public.users
-            ), sanitized AS (
-                SELECT id,
-                       regexp_replace(local_part, '[^a-z0-9._]', '', 'g') AS candidate
-                FROM derived
-            ), normalized AS (
-                SELECT id,
-                       trim(both '.' from regexp_replace(candidate, '\.{2,}', '.', 'g')) AS candidate
-                FROM sanitized
-            ), prefixed AS (
-                SELECT id,
-                       trim(both '.' from left(
-                           trim(both '.' from CASE
-                               WHEN candidate ~ '^[a-z]' AND length(candidate) >= 3 THEN candidate
-                               WHEN length(candidate) >= 3 THEN 'u' || candidate
-                               ELSE 'user' || candidate
-                           END),
-                           26
-                       )) AS prefix
-                FROM normalized
-            ), numbered AS (
-                SELECT id,
-                       CASE WHEN prefix = '' THEN 'user' ELSE prefix END AS prefix,
-                       row_number() OVER (PARTITION BY prefix ORDER BY id) AS rn
-                FROM prefixed
-            )
-            UPDATE public.users AS u
-            SET username = CASE
-                WHEN n.rn = 1 THEN n.prefix
-                ELSE left(n.prefix, 26) || '_' || n.rn::text
-            END
-            FROM numbered AS n
-            WHERE u.id = n.id",
+            r"DO $$
+            DECLARE
+                r RECORD;
+                base text;
+                candidate text;
+                suffix integer;
+            BEGIN
+                FOR r IN
+                    SELECT id, lower(split_part(email, '@', 1)) AS local_part
+                    FROM public.users
+                    ORDER BY id
+                LOOP
+                    base := regexp_replace(r.local_part, '[^a-z0-9._]', '', 'g');
+                    base := regexp_replace(base, '\.{2,}', '.', 'g');
+                    base := trim(both '.' from base);
+
+                    IF base !~ '^[a-z]' OR length(base) < 3 THEN
+                        base := 'user' || base;
+                    END IF;
+
+                    base := trim(both '.' from left(base, 26));
+                    IF length(base) < 3 THEN
+                        base := 'user';
+                    END IF;
+
+                    candidate := base;
+                    suffix := 2;
+
+                    WHILE EXISTS (
+                        SELECT 1
+                        FROM public.users AS other
+                        WHERE other.id <> r.id
+                          AND lower(other.username) = lower(candidate)
+                    ) LOOP
+                        candidate := left(base, 30 - length(suffix::text)) || '_' || suffix::text;
+                        suffix := suffix + 1;
+                    END LOOP;
+
+                    UPDATE public.users SET username = candidate WHERE id = r.id;
+                END LOOP;
+            END $$;",
         )
         .await?;
 
