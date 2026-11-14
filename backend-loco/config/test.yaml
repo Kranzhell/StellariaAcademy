@@ -34,7 +34,7 @@ database:
   # Se deja una URI válida para que `Environment::Test.load()` pueda renderizar.
   uri: "postgres://stellaria:stellaria@localhost:5432/stellaria_academy_test"
   enable_logging: false
-  connect_timeout: 500
+  connect_timeout: 2000
   idle_timeout: 500
   min_connections: 1
   max_connections: 5
