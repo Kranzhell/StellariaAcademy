@@ -5,11 +5,44 @@ PostgreSQL) y frontend Angular 22 (`stellaria-web`). Este archivo es la guía de
 convenciones para personas y agentes que trabajan en el repo.
 
 > **Reescritura en curso.** El backend nuevo vive en `backend-loco/` (Loco).
-> El backend Axum anterior (`backend/`) queda como referencia histórica hasta
-> el cierre de la migración (Fase 7); no agregar features allí.
+> El backend Axum anterior (`backend/`) queda como referencia histórica de
+> reglas de negocio —**nunca como plantilla de código**— hasta el cierre de la
+> migración (Fase 7); no agregar features allí.
 >
 > **Fuente de verdad de negocio:**
 > `docs/reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`.
+
+## Principio rector: refactorización arquitectónica, no port literal
+
+La migración a `backend-loco/` **no es un port literal de código**: es una
+refactorización arquitectónica completa cuyo objetivo es eliminar el código
+espagueti del backend anterior. Este principio manda sobre cualquier otra
+convención de este documento.
+
+1. **`backend/` es solo referencia de reglas de negocio, nunca plantilla.**
+   Prohibido copiar y pegar la estructura o el código del backend viejo. Se
+   extraen únicamente las reglas funcionales y se escriben limpias desde cero.
+2. **Separación estricta de responsabilidades por dominio:**
+   - **Controllers (`src/controllers/`)**: finos; solo manejan extracción
+     HTTP/JWT, validación de entrada, invocación al servicio y mapeo de
+     respuesta. Cero lógica de negocio ni consultas directas a la BD.
+   - **Services (`src/services/<dominio>/`)**: contienen toda la lógica de
+     negocio, transacciones, invariantes pedagógicas y validaciones.
+     Independientes de HTTP: no conocen extractores, `CurrentUser` de
+     transporte ni códigos de estado.
+   - **Models (`src/models/`)**: consultas y scopes encapsulados en SeaORM
+     tipado (sin SQL crudo ni queries complejos regados por los controladores).
+3. **DTOs explícitos (`src/views/`)**: nunca serializar ni deserializar
+   entidades directas de SeaORM en los endpoints; siempre usar contratos de
+   entrada/salida explícitos.
+4. **Módulos pequeños y cohesivos**: dividir cada dominio por caso de
+   uso/submódulo (p. ej. `grading/evaluations.rs`, `grading/grades.rs`,
+   `grading/results.rs`, `grading/scope.rs`) en lugar de archivos monolíticos
+   difíciles de mantener.
+
+Criterio de revisión: si un controlador hace algo más que extraer → validar →
+invocar → mapear, si un servicio importa tipos HTTP, o si un endpoint toca una
+entidad SeaORM directamente, el código se reestructura antes del merge.
 
 ## Layout
 
@@ -97,6 +130,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
 - **Loco idiomático**: generar con `cargo loco generate` y luego editar;
   *fat model, slim controller*. Antes de escribir código Loco, consultar
   `.agents/skills/loco/` (`SKILL.md`, `doctrine.md`, `api-index.md`, `recipes/`).
+  Respetar el Principio rector (services de dominio, controllers finos, DTOs
+  en `views/`); el código legacy de `backend/` no se traslada, solo sus reglas.
 - **Cero extensiones en PostgreSQL**: prohibido `CREATE EXTENSION`
   (`pgcrypto`, `citext`, `btree_gist`), `EXCLUDE USING gist` y columnas
   generadas `daterange`/`int4range`. UUIDs con `gen_random_uuid()` o en Rust;
