@@ -1,3 +1,4 @@
+mod academic_calendar;
 mod auth;
 mod health;
 mod identity;
