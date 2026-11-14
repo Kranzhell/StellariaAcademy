@@ -4,7 +4,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { Role } from '@core/auth/permissions';
-import { LoginResponse } from './identity.types';
+import { BootstrapResponse, LoginResponse } from './identity.types';
 import { IdentityService } from './identity.service';
 import { environment } from '@env/environment';
 
@@ -26,21 +26,21 @@ describe('IdentityService', () => {
   afterEach(() => http.verify());
 
   describe('bootstrap', () => {
-    it('should POST to /auth/bootstrap and return the response', () => {
+    it('should POST {username,email,password} to /auth/bootstrap without extra headers', () => {
       const request = {
-        first_names: 'Ada',
-        last_names: 'Lovelace',
+        username: 'ada.lovelace',
         email: 'ada@example.com',
         password: 'a-very-long-password-1234',
       };
-      const response = {
+      const response: BootstrapResponse = {
         user_id: '00000000-0000-0000-0000-000000000001',
-        employee_id: '00000000-0000-0000-0000-000000000002',
-        person_id: '00000000-0000-0000-0000-000000000003',
+        username: 'ada.lovelace',
         email: 'ada@example.com',
+        role: Role.Director,
+        employee_id: null,
       };
 
-      let actual: typeof response | undefined;
+      let actual: BootstrapResponse | undefined;
       service.bootstrap(request).subscribe((r) => (actual = r));
 
       const req = http.expectOne(`${environment.apiBaseUrl}/auth/bootstrap`);
@@ -51,34 +51,14 @@ describe('IdentityService', () => {
 
       expect(actual).toEqual(response);
     });
-
-    it('should send X-Bootstrap-Token header when a token is provided', () => {
-      const request = {
-        first_names: 'Ada',
-        last_names: 'Lovelace',
-        email: 'ada@example.com',
-        password: 'a-very-long-password-1234',
-      };
-      const response = {
-        user_id: '00000000-0000-0000-0000-000000000001',
-        employee_id: '00000000-0000-0000-0000-000000000002',
-        person_id: '00000000-0000-0000-0000-000000000003',
-        email: 'ada@example.com',
-      };
-
-      service.bootstrap(request, 'dev-bootstrap-token').subscribe();
-
-      const req = http.expectOne(`${environment.apiBaseUrl}/auth/bootstrap`);
-      expect(req.request.headers.get('X-Bootstrap-Token')).toBe('dev-bootstrap-token');
-      req.flush(response);
-    });
   });
 
   describe('login', () => {
-    it('should POST to /auth/login and return the response', () => {
-      const request = { email: 'ada@example.com', password: 'a-very-long-password-1234' };
+    it('should POST the identifier to /auth/login and return the response', () => {
+      const request = { identifier: 'ada.lovelace', password: 'a-very-long-password-1234' };
       const response: LoginResponse = {
         token: 'jwt-fake',
+        username: 'ada.lovelace',
         expires_at: '2026-07-06T12:00:00Z',
         user_id: '00000000-0000-0000-0000-000000000001',
         employee_id: '00000000-0000-0000-0000-000000000002',
@@ -95,6 +75,31 @@ describe('IdentityService', () => {
       req.flush(response);
 
       expect(actual).toEqual(response);
+    });
+  });
+
+  describe('forgot', () => {
+    it('should POST the email to /auth/forgot', () => {
+      service.forgot({ email: 'ada@example.com' }).subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/auth/forgot`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ email: 'ada@example.com' });
+      req.flush(null);
+    });
+  });
+
+  describe('reset', () => {
+    it('should POST token and password to /auth/reset', () => {
+      service.reset({ token: 'reset-token', password: 'new-password-123' }).subscribe();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/auth/reset`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        token: 'reset-token',
+        password: 'new-password-123',
+      });
+      req.flush(null);
     });
   });
 });

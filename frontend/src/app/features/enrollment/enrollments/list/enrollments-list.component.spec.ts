@@ -53,6 +53,7 @@ describe('EnrollmentsListComponent', () => {
     if (role) {
       TestBed.inject(SessionService).start({
         token: 'jwt-fake',
+        username: 'teacher',
         expires_at: '2030-01-01T00:00:00Z',
         user_id: '00000000-0000-0000-0000-0000000000b0',
         employee_id: TEACHER_ID,

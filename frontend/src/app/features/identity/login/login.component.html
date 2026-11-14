@@ -39,29 +39,26 @@
         <header class="mb-5">
           <h1 class="text-lg font-semibold text-(--color-text)">Iniciar sesión</h1>
           <p class="text-xs text-(--color-text-muted) mt-1">
-            Tu correo, tu escuela. Empieza una nueva sesión.
+            Entra con tu correo o tu usuario.
           </p>
         </header>
 
         <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
 
           <div class="flex flex-col gap-1.5">
-            <label for="login-email" class="text-sm font-medium text-(--color-text)">
-              Correo electrónico
+            <label for="login-identifier" class="text-sm font-medium text-(--color-text)">
+              Correo o usuario
             </label>
             <input
-              id="login-email"
-              type="email"
-              formControlName="email"
-              autocomplete="email"
+              id="login-identifier"
+              type="text"
+              formControlName="identifier"
+              autocomplete="username"
               required
               class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
 
-            @if (form.controls.email.hasError('required') && form.controls.email.touched) {
-              <p class="text-xs text-danger-500">El correo es obligatorio</p>
-            }
-            @if (form.controls.email.hasError('email') && form.controls.email.touched) {
-              <p class="text-xs text-danger-500">Formato de correo inválido</p>
+            @if (form.controls.identifier.hasError('required') && form.controls.identifier.touched) {
+              <p class="text-xs text-danger-500">El correo o usuario es obligatorio</p>
             }
           </div>
 
@@ -78,6 +75,10 @@
               <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
             }
           </div>
+
+          @if (successMessage(); as msg) {
+            <p class="text-xs text-(--color-success-500)" role="status">{{ msg }}</p>
+          }
 
           @if (errorMessage(); as msg) {
             <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
@@ -102,14 +103,11 @@
 
         <div class="mt-5 pt-4 border-t border-(--color-border) flex flex-col items-center gap-2 text-sm">
 
-          <button
-            type="button"
-            disabled
-            class="text-(--color-text-muted) cursor-not-allowed"
-            title="Disponible próximamente">
-
+          <a
+            routerLink="/identity/forgot"
+            class="text-(--color-text-muted) hover:text-(--color-accent) hover:underline transition-colors">
             ¿Olvidaste tu contraseña?
-          </button>
+          </a>
 
           <a
             routerLink="/identity/setup"
