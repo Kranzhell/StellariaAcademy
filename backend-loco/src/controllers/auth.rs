@@ -26,7 +26,7 @@ pub struct ResetParams {
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BootstrapParams {
-    pub name: String,
+    pub username: String,
     pub email: String,
     pub password: String,
 }
@@ -42,7 +42,7 @@ async fn bootstrap(
     Json(params): Json<BootstrapParams>,
 ) -> Result<Response> {
     let register = users::RegisterParams {
-        name: params.name,
+        username: params.username,
         email: params.email,
         password: params.password,
     };
@@ -62,14 +62,15 @@ async fn bootstrap(
         .json(BootstrapResponse::new(&user, role))
 }
 
-/// Inicia sesión y devuelve un JWT con claims tipados (`sub`, `email`, `role`,
-/// `employee_id`).
+/// Inicia sesión y devuelve un JWT con claims tipados (`sub`, `username`,
+/// `email`, `role`, `employee_id`).
 ///
-/// El rol se deriva de `employees.employee_type`; mientras el Director no
-/// complete el wizard (`employee_id = null`) el claim es `director`.
+/// `identifier` acepta el email o el alias de acceso (`username`). El rol se
+/// deriva de `employees.employee_type`; mientras el Director no complete el
+/// wizard (`employee_id = null`) el claim es `director`.
 #[debug_handler]
 async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    let user = match users::Model::find_by_email(&ctx.db, &params.email).await {
+    let user = match users::Model::find_by_identifier(&ctx.db, &params.identifier).await {
         Ok(user) => user,
         Err(ModelError::EntityNotFound) => {
             // Verificación de relleno: iguala el tiempo con el camino real y

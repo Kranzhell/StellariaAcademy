@@ -21,6 +21,7 @@ async fn can_login_and_read_current_user() {
 
     let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
     assert_eq!(body["email"], prepare_data::USER_EMAIL);
+    assert_eq!(body["username"], prepare_data::USER_USERNAME);
     assert_eq!(body["role"], "director");
     assert_eq!(body["user_id"], login.user.id.to_string());
     assert!(body["employee_id"].is_null());
@@ -35,7 +36,7 @@ async fn login_with_invalid_password_is_rejected() {
         .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
-            "email": prepare_data::USER_EMAIL,
+            "identifier": prepare_data::USER_EMAIL,
             "password": "wrong-password"
         }))
         .await;
@@ -53,7 +54,7 @@ async fn login_with_unknown_email_is_rejected() {
         .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
-            "email": "nobody@stellaria.local",
+            "identifier": "nobody@stellaria.local",
             "password": "password123"
         }))
         .await;
@@ -113,7 +114,7 @@ async fn can_recover_password() {
         .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
-            "email": prepare_data::USER_EMAIL,
+            "identifier": prepare_data::USER_EMAIL,
             "password": new_password
         }))
         .await;

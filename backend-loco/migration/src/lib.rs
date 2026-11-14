@@ -3,6 +3,7 @@
 pub use sea_orm_migration::prelude::*;
 mod m0001_baseline_schema;
 mod m0002_seed_academic_levels;
+mod m0003_users_username;
 
 pub struct Migrator;
 
@@ -12,6 +13,7 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m0001_baseline_schema::Migration),
             Box::new(m0002_seed_academic_levels::Migration),
+            Box::new(m0003_users_username::Migration),
             // inject-above (do not remove this comment)
         ]
     }

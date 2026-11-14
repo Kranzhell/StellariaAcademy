@@ -31,7 +31,7 @@ pub fn invalid_credentials() -> Error {
     custom(
         StatusCode::UNAUTHORIZED,
         "invalid_credentials",
-        "Invalid email or password",
+        "Invalid credentials",
     )
 }
 

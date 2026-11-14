@@ -14,6 +14,9 @@ use uuid::Uuid;
 pub struct AuthClaims {
     /// UUID del usuario (`users.id`).
     pub sub: Uuid,
+    /// Alias de acceso del usuario (`users.username`). Opcional para no
+    /// invalidar tokens emitidos antes de la migración a `username`.
+    pub username: Option<String>,
     /// Email del usuario.
     pub email: String,
     /// Rol RBAC derivado de `employees.employee_type`
@@ -31,6 +34,12 @@ impl AuthClaims {
     /// Cuando `sub` no es un UUID o faltan `email`/`role`.
     pub fn from_user_claims(claims: &loco_rs::auth::jwt::UserClaims) -> Result<Self> {
         let sub = Uuid::parse_str(&claims.pid).map_err(|_| crate::errors::invalid_token())?;
+
+        let username = claims
+            .claims
+            .get("username")
+            .and_then(serde_json::Value::as_str)
+            .map(ToString::to_string);
 
         let email = claims
             .claims
@@ -54,6 +63,7 @@ impl AuthClaims {
 
         Ok(Self {
             sub,
+            username,
             email,
             role,
             employee_id,

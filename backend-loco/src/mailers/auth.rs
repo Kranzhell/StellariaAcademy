@@ -27,7 +27,7 @@ impl AuthMailer {
             mailer::Args {
                 to: user.email.clone(),
                 locals: json!({
-                  "name": user.name,
+                  "username": user.username,
                   "resetToken": user.reset_token,
                   "host": ctx.config.server.full_url()
                 }),
