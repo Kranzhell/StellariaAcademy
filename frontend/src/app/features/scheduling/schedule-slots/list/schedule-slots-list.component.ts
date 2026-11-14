@@ -9,10 +9,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import {
-  AcademicTermResponse,
-  SchoolYearResponse,
-} from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
@@ -293,10 +289,10 @@ export class ScheduleSlotsListComponent {
 
   private loadCreateDependencies(): void {
     this.academicCalendar
-      .listSchoolYears({ limit: 50 })
+      .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (page) => {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
@@ -327,12 +323,12 @@ export class ScheduleSlotsListComponent {
 
   private loadTermsForYear(schoolYearId: string): void {
     this.academicCalendar
-      .listTerms(schoolYearId, { limit: 10 })
+      .listTerms(schoolYearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<AcademicTermResponse>) => {
+        next: (terms) => {
           this.termOptions.set(
-            page.items.map((t) => ({
+            terms.map((t) => ({
               value: t.id,
               label: t.name ?? `Lapso ${t.term_number}`,
             })),

@@ -120,8 +120,8 @@ describe('ScheduleSlotDetailComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
-        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
+        .flush([]);
       http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
         .flush({ items: [], next_cursor: null });
       fixture.detectChanges();
@@ -139,8 +139,8 @@ describe('ScheduleSlotDetailComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
-        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
+        .flush([]);
       http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
         .flush({ items: [], next_cursor: null });
       fixture.detectChanges();

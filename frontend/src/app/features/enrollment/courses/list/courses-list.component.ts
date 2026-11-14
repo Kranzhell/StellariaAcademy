@@ -11,7 +11,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicLevelResponse, SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse, CreateCourseInput, Page } from '@features/enrollment/enrollment.types';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -197,22 +196,22 @@ export class CoursesListComponent {
     // los selects. Si el operador necesita más, el modal permite seguir
     // buscando por scroll o, mejor, cargar más cuando se abra.
     this.academicCalendar
-      .listSchoolYears({ limit: 50 })
+      .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (page) => {
           this.schoolYearOptions.set(
             page.items.map((sy) => ({ value: sy.id, label: sy.name })),
           );
         },
       });
     this.academicCalendar
-      .listAcademicLevels({ limit: 50 })
+      .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<AcademicLevelResponse>) => {
+        next: (levels) => {
           this.academicLevelOptions.set(
-            page.items
+            [...levels]
               .sort((a, b) => a.level_number - b.level_number)
               .map((al) => ({ value: al.id, label: al.name })),
           );

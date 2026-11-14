@@ -9,7 +9,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
@@ -298,10 +297,10 @@ export class GradesListComponent {
 
   private loadCreateDependencies(): void {
     this.academicCalendar
-      .listSchoolYears({ limit: 50 })
+      .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (page) => {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
