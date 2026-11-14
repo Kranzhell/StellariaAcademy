@@ -347,10 +347,10 @@ export class CourseDetailComponent {
 
   private loadTeacherOptionsForEdit(): void {
     this.directory
-      .listEmployees({ employee_type: 'teacher', limit: 100 })
+      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EmployeeResponse>) => {
+        next: (page) => {
           this.teacherOptionsForEdit.set([
             { value: '', label: 'Sin asignar' },
             ...page.items.map((e) => ({
@@ -522,10 +522,10 @@ export class CourseDetailComponent {
 
   private loadTeacherOptions(): void {
     this.directory
-      .listEmployees({ employee_type: 'teacher', limit: 100 })
+      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EmployeeResponse>) => {
+        next: (page) => {
           this.teacherOptions.set(
             page.items.map((e) => ({
               value: e.id,
