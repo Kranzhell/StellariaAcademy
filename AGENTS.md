@@ -1,42 +1,53 @@
 # AGENTS.md
 
-Stellaria Academy — monorepo con backend Rust (Axum + SeaORM + PostgreSQL)
-y frontend Angular 22 (`stellaria-web`). Este archivo es la guía de
+Stellaria Academy — monorepo con backend Rust sobre **Loco 1.3.1** (SeaORM 2 +
+PostgreSQL) y frontend Angular 22 (`stellaria-web`). Este archivo es la guía de
 convenciones para personas y agentes que trabajan en el repo.
 
-> El backend está previsto rehacerse desde 0. La documentación de
-> arquitectura, ADRs y referencia de API se regenerará durante esa fase;
-> el material histórico quedó preservado en `docs/legacy/`.
+> **Reescritura en curso.** El backend nuevo vive en `backend-loco/` (Loco).
+> El backend Axum anterior (`backend/`) queda como referencia histórica hasta
+> el cierre de la migración (Fase 7); no agregar features allí.
+>
+> **Fuente de verdad de negocio:**
+> `docs/reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`.
 
 ## Layout
 
-| Path            | Propósito                                                            |
-|-----------------|----------------------------------------------------------------------|
-| `backend/`      | Servidor Rust (`stellaria-core`) + crate `migration`.                |
-| `frontend/`     | App Angular 22 standalone (pnpm, package `stellaria-web`).           |
-| `tools/`        | Scripts auxiliares (p. ej. seeder de datos demo).                    |
-| `docs/legacy/`  | Diseño histórico de BD y API. Solo referencia; no es fuente de verdad actual. |
-| `SECURITY.md`   | Política pública de reporte de vulnerabilidades.                     |
-| `.agents/`      | Skills locales de OpenCode.                                          |
-| `.github/`      | CI (workflows) y configuración de GitHub Copilot.                    |
-| `.opencode/`    | Configuración de OpenCode (agente greplm-search, skill code-search). |
+| Path             | Propósito                                                            |
+|------------------|----------------------------------------------------------------------|
+| `backend-loco/`  | Backend nuevo: Loco 1.3.1 + SeaORM 2 + PostgreSQL. Crate `stellaria-core` + `migration`. |
+| `backend/`       | Backend Axum legacy. Solo referencia; se elimina en Fase 7.          |
+| `frontend/`      | App Angular 22 standalone (pnpm, package `stellaria-web`).           |
+| `tools/`         | Scripts auxiliares (p. ej. seeder de datos demo).                    |
+| `docs/`          | Reglas de negocio (`reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`) y material histórico (`docs/legacy/`). |
+| `SECURITY.md`    | Política pública de reporte de vulnerabilidades.                     |
+| `.agents/`       | Skills locales de OpenCode (incluye `loco`).                         |
+| `.github/`       | CI (workflows) y configuración de GitHub Copilot.                    |
+| `.opencode/`     | Configuración de OpenCode (agente greplm-search, skill code-search). |
 
 Cada proyecto es independiente: no hay workspace manager unificado. Cargo
 gestiona el backend, pnpm el frontend.
 
 ## Comandos
 
-### Backend (desde `backend/`)
+### Backend Loco (desde `backend-loco/`)
 
-- `cargo run` → levanta el servidor. Requiere `backend/.env` (copiar de
-  `backend/.env.example`); falla rápido si falta `DATABASE_URL`.
-- `cargo run -p migration -- <subcomando>` → migrator (`up`, `down`,
-  `fresh`, `refresh`, `reset`, `status`, `generate <NAME>`).
-- `cargo build` / `cargo check` / `cargo clippy` / `cargo fmt`.
-- Tests de integración en `backend/tests/` contra PostgreSQL real vía
-  testcontainers: `cargo test`.
-- Lint: `[lints.clippy] unwrap_used = "deny"` — usar `.expect("…")` con
-  mensaje en vez de `.unwrap()` (tests: `.expect("test assertion")`).
+- `cargo loco start` → levanta el servidor en `:3000`. Requiere `.env`
+  (copiar de `.env.example`); el binario carga `.env` con `dotenvy`.
+- `cargo loco db migrate` / `cargo loco db entities` / `cargo loco db reset`.
+- `cargo loco generate <model|controller|migration|mailer|task|worker|…>` →
+  genera **y cablea** el código (Rust no tiene autoloading).
+- `cargo loco routes` / `cargo loco doctor` (este último diagnostica DB/entorno).
+- `cargo fmt --all` / `cargo clippy --all-targets -- -D warnings`.
+- Tests de integración en `backend-loco/tests/` contra PostgreSQL:
+  `cargo test` (usa `TEST_DATABASE_URL`; `config/test.yaml` recrea el schema).
+  Requiere una base de test separada — nunca apuntar a la base de desarrollo.
+- Lint: `unwrap_used = "deny"` — usar `.expect("…")` con mensaje en vez de
+  `.unwrap()`.
+
+### Backend legacy (desde `backend/`)
+
+Solo para consultar comportamiento histórico. Se elimina en Fase 7.
 
 ### Frontend (desde `frontend/`)
 
@@ -51,21 +62,26 @@ gestiona el backend, pnpm el frontend.
 node tools/scripts/seed-dev-data.mjs
 ```
 
-Idempotente; llena la DB por la API pública tras el bootstrap.
+Idempotente; llena la DB por la API pública tras el bootstrap. Se adaptará al
+contrato nuevo (paginación `page/page_size`, `ErrorDetail`) en Fase 7.
 
-## Entorno
+## Entorno (`backend-loco/.env`)
 
-Contrato completo en `backend/src/config/environment.rs`. Variables clave:
+Contrato completo en `backend-loco/.env.example` y `config/*.yaml`:
 
-- `DATABASE_URL` — requerida; PostgreSQL.
-- `JWT_SECRET` — requerida, ≥ 32 chars; rechaza placeholders conocidos.
-- `JWT_ISSUER`, `JWT_AUDIENCE` — requeridas. `JWT_EXPIRATION_HOURS` 1..=24 (default 8).
-- `BOOTSTRAP_TOKEN` — opcional; protege `POST /api/v1/auth/bootstrap`.
-- `CORS_ALLOWED_ORIGINS` — lista separada por comas (default `http://localhost:4200`).
-- `APP_ENV` — `development` | `production`.
+- `DATABASE_URL` — PostgreSQL de desarrollo.
+- `TEST_DATABASE_URL` — base aislada para tests (se recrea en cada boot).
+- `JWT_SECRET` — **obligatoria en producción**, ≥ 32 chars, sin placeholders.
+  `JWT_EXPIRATION_SECONDS` — default `28800` (8 h).
+- `HOST`, `PORT` (default `3000`), `BINDING` (default `0.0.0.0`),
+  `CORS_ALLOWED_ORIGIN` (default `http://localhost:4200`).
+- `MAILER_HOST` / `MAILER_PORT` / `MAILER_SECURE` / `MAILER_USER` /
+  `MAILER_PASSWORD` — en dev/test el mailer corre en **modo stub** (sin SMTP).
+- `LOG_LEVEL`, `DB_MIN_CONNECTIONS`, `DB_MAX_CONNECTIONS`,
+  `DB_CONNECT_TIMEOUT_MS`, `DB_IDLE_TIMEOUT_MS`.
 
-Desarrollo local: `docker compose up` + copiar `backend/.env.example` a
-`backend/.env`.
+Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
+`backend-loco/.env.example` a `backend-loco/.env`.
 
 ## Convenciones
 
@@ -74,21 +90,35 @@ Desarrollo local: `docker compose up` + copiar `backend/.env.example` a
   `chore:`); mensajes en español. Ver skill `atomic-commits`.
 - **Sin commits destructivos** (`push`, `rebase`, `reset --hard`) sin
   permiso explícito. Nunca committear secretos ni artefactos de build.
+- **Loco idiomático**: generar con `cargo loco generate` y luego editar;
+  *fat model, slim controller*. Antes de escribir código Loco, consultar
+  `.agents/skills/loco/` (`SKILL.md`, `doctrine.md`, `api-index.md`, `recipes/`).
+- **Cero extensiones en PostgreSQL**: prohibido `CREATE EXTENSION`
+  (`pgcrypto`, `citext`, `btree_gist`), `EXCLUDE USING gist` y columnas
+  generadas `daterange`/`int4range`. UUIDs con `gen_random_uuid()` o en Rust;
+  case-insensitive con normalización en Rust + índices funcionales
+  (`LOWER(col)`); anti-solape **transaccional en el servicio** (ver §0 de las
+  reglas de negocio).
 - **Sin SQL crudo** en repositories/services: builders SeaORM/sea-query
-  (skill `sea-orm-no-raw-sql`). Escape hatch documentado:
-  `Expr::cust_with_values`, solo cuando sea inevitable.
-- **Evitar N+1**: eager-loading/joins o queries batcheadas.
-- **La migración es la fuente de verdad del schema.** Las entities se
-  generan con `sea-orm-cli` (skill `sea-orm-cli`); no editar a mano salvo
-  las anotaciones `#[sea_orm(ignore, ...)]` documentadas.
-- **RBAC**: matriz en `backend/src/core/authz.rs` (`Role`, `Permission`,
-  `RequirePermission<P>`); el rol viaja en el JWT firmado por el servidor.
-- **Errores**: JSON `{ "error": "<code>", "message": "<texto>" }`;
-  traducir constraints de BD a códigos estables.
+  (skill `sea-orm-no-raw-sql`). Las migraciones sí son DDL explícito.
+- **La migración es la fuente de verdad del schema**: `m0001_baseline_schema`
+  (21 tablas) + `m0002_seed_academic_levels` (15 niveles). Regenerar
+  entities con `cargo loco db entities` (skill `sea-orm-cli`).
+- **RBAC**: 4 roles (`director`, `coordinator`, `teacher`, `administrative`)
+  derivados de `employees.employee_type`. El JWT lleva los claims tipados
+  `sub` (UUID), `email`, `role`, `employee_id`; `CurrentUser` los expone.
+- **Auth**: sin registro público. `POST /api/v1/auth/bootstrap` (solo
+  `name`+`email`+`password`, idempotente → 409) crea al director de facto;
+  `login`, `forgot` y `reset` (mailer stub en dev/test). Primer director
+  completa `people`/`employees` con el wizard (Fase 3).
+- **Errores**: `{ "error": "<code>", "description": "<texto>" }` (ErrorDetail
+  de Loco) con códigos estables (`validation_error`, `invalid_credentials`,
+  `forbidden`, `not_found`, `bootstrap_done`, …).
+- **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
+- **Contraseñas**: Argon2, **mínimo 8** caracteres. Login timing-safe contra
+  enumeración de usuarios.
 - Comentarios y strings de log en español; mensajes de error al usuario
   en inglés.
-- Contraseñas: Argon2, mínimo 15 caracteres. Login timing-safe contra
-  enumeración de usuarios.
 
 ## Skills locales (`.agents/skills/`)
 
@@ -97,6 +127,7 @@ Desarrollo local: `docker compose up` + copiar `backend/.env.example` a
 | `atomic-commits`         | Disciplina de commits atómicos.                      |
 | `documentation-and-adrs` | Docs de arquitectura y ADRs.                         |
 | `hallmark`               | Diseño anti-slop para UI (pages y componentes).       |
+| `loco`                   | Doctrina, API index y recetas de Loco 1.3.1.          |
 | `sea-orm-cli`            | Regenerar entities tras cambios de schema.           |
 | `sea-orm-no-raw-sql`     | Regla de builders SeaORM vs SQL crudo.               |
 | `tailwind-4-docs`        | Snapshot de docs oficiales de Tailwind v4.           |
