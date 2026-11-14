@@ -7,7 +7,11 @@ use crate::common::TestApp;
 
 fn register_params(email: &str, password: &str) -> RegisterParams {
     RegisterParams {
-        name: "Test User".to_string(),
+        username: email
+            .split('@')
+            .next()
+            .unwrap_or("test_user")
+            .replace('-', "_"),
         email: email.to_string(),
         password: password.to_string(),
     }
@@ -43,6 +47,68 @@ async fn duplicate_email_conflicts() {
         .expect_err("duplicate email must fail");
 
     assert!(matches!(err, ModelError::EntityAlreadyExists));
+}
+
+#[tokio::test]
+async fn duplicate_username_conflicts_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let first = RegisterParams {
+        username: "kohl".to_string(),
+        email: "first@example.com".to_string(),
+        password: "password123".to_string(),
+    };
+    let second = RegisterParams {
+        username: "  KOHL  ".to_string(),
+        email: "second@example.com".to_string(),
+        password: "password123".to_string(),
+    };
+
+    Model::create_with_password(&app.app_context.db, &first)
+        .await
+        .expect("first user should be created");
+
+    let err = Model::create_with_password(&app.app_context.db, &second)
+        .await
+        .expect_err("duplicate username must fail");
+
+    assert!(matches!(err, ModelError::EntityAlreadyExists));
+}
+
+#[tokio::test]
+async fn find_by_username_is_case_insensitive() {
+    let app = TestApp::spawn().await;
+    Model::create_with_password(
+        &app.app_context.db,
+        &register_params("username@example.com", "password123"),
+    )
+    .await
+    .expect("user should be created");
+
+    let found = Model::find_by_username(&app.app_context.db, "  Username ")
+        .await
+        .expect("user should be found regardless of case");
+    assert_eq!(found.username, "username");
+}
+
+#[tokio::test]
+async fn find_by_identifier_accepts_email_and_username() {
+    let app = TestApp::spawn().await;
+    let user = Model::create_with_password(
+        &app.app_context.db,
+        &register_params("both@example.com", "password123"),
+    )
+    .await
+    .expect("user should be created");
+
+    let by_email = Model::find_by_identifier(&app.app_context.db, "BOTH@example.com")
+        .await
+        .expect("email should resolve");
+    let by_username = Model::find_by_identifier(&app.app_context.db, "BOTH")
+        .await
+        .expect("username should resolve");
+
+    assert_eq!(by_email.id, user.id);
+    assert_eq!(by_username.id, user.id);
 }
 
 #[tokio::test]
@@ -171,4 +237,45 @@ fn email_normalization_trims_and_lowercases() {
         users::normalize_email("  Director@Colegio.Gob.VE "),
         "director@colegio.gob.ve"
     );
+}
+
+#[test]
+fn username_normalization_trims_and_lowercases() {
+    assert_eq!(users::normalize_username("  Kohl.Academy "), "kohl.academy");
+}
+
+#[test]
+fn username_rules_reject_invalid_aliases() {
+    for invalid in [
+        "",
+        "ab",
+        "1kohl",
+        "kohl!",
+        "kohl@home",
+        "kohl..academy",
+        "kohl.",
+        "kohl academy",
+    ] {
+        assert!(
+            users::validate_username(invalid).is_err(),
+            "{invalid:?} should be rejected"
+        );
+    }
+
+    let too_long = "a".repeat(users::USERNAME_MAX_LENGTH + 1);
+    assert!(users::validate_username(&too_long).is_err());
+}
+
+#[test]
+fn username_rules_accept_canonical_aliases() {
+    for valid in ["kohl", "kohl.academy", "kohl_academy", "k0hl", "abc"] {
+        assert!(
+            users::validate_username(valid).is_ok(),
+            "{valid:?} should be accepted"
+        );
+    }
+
+    let max_length = "a".repeat(users::USERNAME_MAX_LENGTH);
+    assert!(users::validate_username(&max_length).is_ok());
+    assert!(users::validate_username("  Kohl.Academy  ").is_ok());
 }

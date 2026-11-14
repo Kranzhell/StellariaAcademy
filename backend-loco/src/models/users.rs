@@ -16,6 +16,10 @@ pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 pub const PASSWORD_MIN_LENGTH: usize = 8;
 pub const PASSWORD_MAX_LENGTH: usize = 128;
 
+/// Longitud mínima y máxima permitida para el alias de acceso.
+pub const USERNAME_MIN_LENGTH: usize = 3;
+pub const USERNAME_MAX_LENGTH: usize = 32;
+
 /// Advisory lock que serializa el bootstrap entre procesos/peticiones.
 ///
 /// Es una primitiva de bloqueo (sin semántica de negocio ni mapeo de entidad),
@@ -31,24 +35,25 @@ static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
         .expect("el hash de relleno Argon2 debe poder calcularse")
 });
 
+/// Credenciales de login. `identifier` acepta email o `username`.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
-    pub email: String,
+    pub identifier: String,
     pub password: String,
 }
 
 /// Parámetros de creación de usuario (bootstrap del director).
 #[derive(Debug, Deserialize, Serialize)]
 pub struct RegisterParams {
-    pub name: String,
+    pub username: String,
     pub email: String,
     pub password: String,
 }
 
 #[derive(Debug, Validate, Deserialize)]
 pub struct Validator {
-    #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
-    pub name: String,
+    #[validate(custom(function = "validate_username_field"))]
+    pub username: String,
     #[validate(email(message = "invalid email"))]
     pub email: String,
 }
@@ -56,7 +61,7 @@ pub struct Validator {
 impl Validatable for ActiveModel {
     fn validator(&self) -> Box<dyn Validate> {
         Box::new(Validator {
-            name: self.name.as_ref().to_owned(),
+            username: self.username.as_ref().to_owned(),
             email: self.email.as_ref().to_owned(),
         })
     }
@@ -67,6 +72,72 @@ impl Validatable for ActiveModel {
 #[must_use]
 pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
+}
+
+/// Normaliza el alias de acceso (minúsculas + sin espacios).
+///
+/// La forma canónica se persiste en `users.username`; el índice único
+/// `ux_users_username_lower` protege la unicidad case-insensitive.
+#[must_use]
+pub fn normalize_username(username: &str) -> String {
+    username.trim().to_lowercase()
+}
+
+/// Valida la regla canónica del alias de acceso:
+///
+/// * 3–32 caracteres tras normalizar.
+/// * Empieza por letra ASCII.
+/// * Solo `[a-z0-9._]`.
+/// * Sin puntos consecutivos ni punto final.
+///
+/// Acepta mayúsculas en la entrada: se normalizan antes de validar.
+///
+/// # Errors
+///
+/// Cuando el alias no cumple la regla; el mensaje está listo para el
+/// contrato HTTP (`400 validation_error`).
+pub fn validate_username(username: &str) -> std::result::Result<(), String> {
+    let candidate = normalize_username(username);
+    let length = candidate.chars().count();
+
+    if !(USERNAME_MIN_LENGTH..=USERNAME_MAX_LENGTH).contains(&length) {
+        return Err(format!(
+            "Username must be between {USERNAME_MIN_LENGTH} and {USERNAME_MAX_LENGTH} characters long"
+        ));
+    }
+
+    let mut chars = candidate.chars();
+    if !chars.next().is_some_and(|first| first.is_ascii_lowercase()) {
+        return Err("Username must start with a letter".to_string());
+    }
+
+    if !candidate
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_')
+    {
+        return Err(
+            "Username may only contain lowercase letters, digits, dots and underscores".to_string(),
+        );
+    }
+
+    if candidate.contains("..") {
+        return Err("Username cannot contain consecutive dots".to_string());
+    }
+
+    if candidate.ends_with('.') {
+        return Err("Username cannot end with a dot".to_string());
+    }
+
+    Ok(())
+}
+
+/// Adaptador de [`validate_username`] para el derive `Validate`.
+fn validate_username_field(value: &str) -> std::result::Result<(), validator::ValidationError> {
+    validate_username(value).map_err(|message| {
+        let mut error = validator::ValidationError::new("username");
+        error.message = Some(message.into());
+        error
+    })
 }
 
 /// Valida la longitud de una contraseña. Devuelve el mensaje de error listo
@@ -89,15 +160,15 @@ pub fn validate_password(password: &str) -> std::result::Result<(), String> {
     Ok(())
 }
 
-/// Valida el payload completo de registro/bootstrap (nombre, email y
+/// Valida el payload completo de registro/bootstrap (alias, email y
 /// contraseña). Devuelve el mensaje listo para `400 validation_error`.
 ///
 /// # Errors
 ///
-/// Cuando el nombre, el email o la contraseña no cumplen las reglas.
+/// Cuando el alias, el email o la contraseña no cumplen las reglas.
 pub fn validate_register_params(params: &RegisterParams) -> std::result::Result<(), String> {
     let validator = Validator {
-        name: params.name.trim().to_string(),
+        username: normalize_username(&params.username),
         email: normalize_email(&params.email),
     };
     validator::Validate::validate(&validator).map_err(|err| err.to_string())?;
@@ -120,7 +191,10 @@ impl ActiveModelBehavior for super::_entities::users::ActiveModel {
     {
         self.validate()?;
 
-        // Normalización defensiva del email en toda escritura.
+        // Normalización defensiva del alias y del email en toda escritura.
+        if let ActiveValue::Set(username) = &self.username {
+            self.username = ActiveValue::Set(normalize_username(username));
+        }
         if let ActiveValue::Set(email) = &self.email {
             self.email = ActiveValue::Set(normalize_email(email));
         }
@@ -164,6 +238,43 @@ impl Model {
             .one(db)
             .await?;
         user.ok_or_else(|| ModelError::EntityNotFound)
+    }
+
+    /// Busca un usuario por su alias de acceso (case-insensitive: el input se
+    /// normaliza antes de consultar).
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe el usuario o hay un error de base de datos.
+    pub async fn find_by_username(db: &DatabaseConnection, username: &str) -> ModelResult<Self> {
+        let normalized = normalize_username(username);
+        let user = users::Entity::find()
+            .filter(
+                model::query::condition()
+                    .eq(users::Column::Username, normalized)
+                    .build(),
+            )
+            .one(db)
+            .await?;
+        user.ok_or_else(|| ModelError::EntityNotFound)
+    }
+
+    /// Resuelve un usuario por identificador de login: si contiene `@` se
+    /// interpreta como email; en caso contrario, como alias de acceso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe el usuario o hay un error de base de datos.
+    pub async fn find_by_identifier(
+        db: &DatabaseConnection,
+        identifier: &str,
+    ) -> ModelResult<Self> {
+        let normalized = identifier.trim();
+        if normalized.contains('@') {
+            Self::find_by_email(db, normalized).await
+        } else {
+            Self::find_by_username(db, normalized).await
+        }
     }
 
     /// Busca un usuario por su UUID público (claim `sub` del JWT).
@@ -243,19 +354,24 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// Cuando el email ya existe o la persistencia falla.
+    /// Cuando el email o el alias ya existen, o la persistencia falla.
     pub async fn create_with_password(
         db: &DatabaseConnection,
         params: &RegisterParams,
     ) -> ModelResult<Self> {
-        let normalized = normalize_email(&params.email);
+        let normalized_email = normalize_email(&params.email);
+        let normalized_username = normalize_username(&params.username);
         let txn = db.begin().await?;
 
-        if Self::email_exists(&txn, &normalized).await? {
+        if Self::email_exists(&txn, &normalized_email).await?
+            || Self::username_exists(&txn, &normalized_username).await?
+        {
             return Err(ModelError::EntityAlreadyExists);
         }
 
-        let user = Self::insert_with_password(&txn, params, &normalized).await?;
+        let user =
+            Self::insert_with_password(&txn, params, &normalized_email, &normalized_username)
+                .await?;
         txn.commit().await?;
 
         Ok(user)
@@ -280,8 +396,11 @@ impl Model {
             return Err(ModelError::EntityAlreadyExists);
         }
 
-        let normalized = normalize_email(&params.email);
-        let user = Self::insert_with_password(&txn, params, &normalized).await?;
+        let normalized_email = normalize_email(&params.email);
+        let normalized_username = normalize_username(&params.username);
+        let user =
+            Self::insert_with_password(&txn, params, &normalized_email, &normalized_username)
+                .await?;
         txn.commit().await?;
 
         Ok(user)
@@ -325,17 +444,30 @@ impl Model {
             .is_some())
     }
 
+    async fn username_exists(db: &impl ConnectionTrait, normalized: &str) -> ModelResult<bool> {
+        Ok(users::Entity::find()
+            .filter(
+                model::query::condition()
+                    .eq(users::Column::Username, normalized)
+                    .build(),
+            )
+            .one(db)
+            .await?
+            .is_some())
+    }
+
     async fn insert_with_password(
         db: &impl ConnectionTrait,
         params: &RegisterParams,
-        normalized: &str,
+        normalized_email: &str,
+        normalized_username: &str,
     ) -> ModelResult<Self> {
         let password_hash =
             hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
 
         users::ActiveModel {
-            name: ActiveValue::set(params.name.trim().to_string()),
-            email: ActiveValue::set(normalized.to_string()),
+            username: ActiveValue::set(normalized_username.to_string()),
+            email: ActiveValue::set(normalized_email.to_string()),
             password_hash: ActiveValue::set(password_hash),
             ..Default::default()
         }
@@ -345,7 +477,7 @@ impl Model {
     }
 
     /// Genera un JWT con los claims tipados del sistema:
-    /// `sub` (UUID del usuario), `email`, `role` y `employee_id`.
+    /// `sub` (UUID del usuario), `username`, `email`, `role` y `employee_id`.
     ///
     /// # Errors
     ///
@@ -358,6 +490,7 @@ impl Model {
         employee_id: Option<Uuid>,
     ) -> ModelResult<String> {
         let mut claims = Map::new();
+        claims.insert("username".to_string(), serde_json::json!(self.username));
         claims.insert("email".to_string(), serde_json::json!(self.email));
         claims.insert("role".to_string(), serde_json::json!(role));
         claims.insert(

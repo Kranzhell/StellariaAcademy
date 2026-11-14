@@ -7,6 +7,7 @@ use stellaria_core::{
 use crate::common::TestApp;
 
 pub const USER_EMAIL: &str = "test@stellaria.local";
+pub const USER_USERNAME: &str = "director_test";
 pub const USER_PASSWORD: &str = "password123";
 
 pub struct LoggedInUser {
@@ -17,7 +18,7 @@ pub struct LoggedInUser {
 /// Crea la cuenta inicial por el endpoint público de bootstrap y valida el 201.
 pub async fn bootstrap(
     app: &TestApp,
-    name: &str,
+    username: &str,
     email: &str,
     password: &str,
 ) -> BootstrapResponse {
@@ -25,7 +26,7 @@ pub async fn bootstrap(
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&serde_json::json!({
-            "name": name,
+            "username": username,
             "email": email,
             "password": password,
         }))
@@ -39,12 +40,12 @@ pub async fn bootstrap(
 }
 
 /// Inicia sesión por HTTP y devuelve el usuario persistido + el token.
-pub async fn login(app: &TestApp, email: &str, password: &str) -> LoggedInUser {
+pub async fn login(app: &TestApp, identifier: &str, password: &str) -> LoggedInUser {
     let response = app
         .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
-            "email": email,
+            "identifier": identifier,
             "password": password,
         }))
         .await;
@@ -55,7 +56,7 @@ pub async fn login(app: &TestApp, email: &str, password: &str) -> LoggedInUser {
         .unwrap_or_else(|err| panic!("login failed (status {status}): {body} — {err}"));
 
     LoggedInUser {
-        user: users::Model::find_by_email(&app.app_context.db, email)
+        user: users::Model::find_by_identifier(&app.app_context.db, identifier)
             .await
             .expect("logged in user should exist"),
         token: login_response.token,
@@ -63,7 +64,7 @@ pub async fn login(app: &TestApp, email: &str, password: &str) -> LoggedInUser {
 }
 
 pub async fn init_user_login(app: &TestApp) -> LoggedInUser {
-    bootstrap(app, "Director Test", USER_EMAIL, USER_PASSWORD).await;
+    bootstrap(app, USER_USERNAME, USER_EMAIL, USER_PASSWORD).await;
     login(app, USER_EMAIL, USER_PASSWORD).await
 }
 

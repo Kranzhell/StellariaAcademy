@@ -10,7 +10,7 @@ pub struct LoginResponse {
     /// Instante de expiración del JWT (calculado de `JWT_EXPIRATION_SECONDS`).
     pub expires_at: DateTime<Utc>,
     pub user_id: Uuid,
-    pub name: String,
+    pub username: String,
     pub email: String,
     pub role: String,
     pub employee_id: Option<Uuid>,
@@ -23,7 +23,7 @@ impl LoginResponse {
             token: token.to_owned(),
             expires_at: Utc::now() + Duration::seconds(expiration_seconds as i64),
             user_id: user.id,
-            name: user.name.clone(),
+            username: user.username.clone(),
             email: user.email.clone(),
             role: role.to_owned(),
             employee_id: user.employee_id,
@@ -34,7 +34,7 @@ impl LoginResponse {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub user_id: Uuid,
-    pub name: String,
+    pub username: String,
     pub email: String,
     pub role: String,
     pub employee_id: Option<Uuid>,
@@ -45,7 +45,7 @@ impl CurrentResponse {
     pub fn new(user: &users::Model, role: &str) -> Self {
         Self {
             user_id: user.id,
-            name: user.name.clone(),
+            username: user.username.clone(),
             email: user.email.clone(),
             role: role.to_owned(),
             employee_id: user.employee_id,
@@ -58,7 +58,7 @@ impl CurrentResponse {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BootstrapResponse {
     pub user_id: Uuid,
-    pub name: String,
+    pub username: String,
     pub email: String,
     pub role: String,
     pub employee_id: Option<Uuid>,
@@ -69,7 +69,7 @@ impl BootstrapResponse {
     pub fn new(user: &users::Model, role: &str) -> Self {
         Self {
             user_id: user.id,
-            name: user.name.clone(),
+            username: user.username.clone(),
             email: user.email.clone(),
             role: role.to_owned(),
             employee_id: user.employee_id,

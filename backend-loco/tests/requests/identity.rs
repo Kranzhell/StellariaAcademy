@@ -57,7 +57,7 @@ async fn create_employee_user(
     let user = users::Model::create_with_password(
         &app.app_context.db,
         &RegisterParams {
-            name: "Empleado Test".to_string(),
+            username: email.split('@').next().unwrap_or("empleado").to_string(),
             email: email.to_string(),
             password: prepare_data::USER_PASSWORD.to_string(),
         },
@@ -83,7 +83,7 @@ async fn bootstrap_returns_201_with_director_role() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Maria Gonzalez",
+            "username": "maria_gonzalez",
             "email": "maria@test.edu",
             "password": "una-contrasenia-segura-2026"
         }))
@@ -92,7 +92,7 @@ async fn bootstrap_returns_201_with_director_role() {
     assert_eq!(response.status_code(), 201);
     let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
     assert!(body["user_id"].is_string());
-    assert_eq!(body["name"], "Maria Gonzalez");
+    assert_eq!(body["username"], "maria_gonzalez");
     assert_eq!(body["email"], "maria@test.edu");
     assert_eq!(body["role"], "director");
     assert!(body["employee_id"].is_null());
@@ -103,13 +103,13 @@ async fn bootstrap_returns_201_with_director_role() {
 #[tokio::test]
 async fn bootstrap_returns_409_when_a_user_already_exists() {
     let app = TestApp::spawn().await;
-    prepare_data::bootstrap(&app, "Director", "admin@test.edu", "password123").await;
+    prepare_data::bootstrap(&app, "director", "admin@test.edu", "password123").await;
 
     let response = app
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Otro",
+            "username": "otro",
             "email": "otro@test.edu",
             "password": "password123"
         }))
@@ -127,7 +127,7 @@ async fn bootstrap_returns_400_when_password_is_too_short() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Maria",
+            "username": "maria",
             "email": "short@test.edu",
             "password": "sevench"
         }))
@@ -145,7 +145,7 @@ async fn bootstrap_accepts_an_eight_character_password() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Maria",
+            "username": "maria",
             "email": "minlen@test.edu",
             "password": "12345678"
         }))
@@ -162,7 +162,7 @@ async fn bootstrap_returns_400_when_email_is_invalid() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Maria",
+            "username": "maria",
             "email": "not-an-email",
             "password": "password123"
         }))
@@ -180,7 +180,7 @@ async fn bootstrap_normalizes_the_email() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
-            "name": "Directora",
+            "username": "Directora",
             "email": "  Directora@Test.EDU ",
             "password": "password123"
         }))
@@ -189,6 +189,7 @@ async fn bootstrap_normalizes_the_email() {
     assert_eq!(response.status_code(), 201);
     let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
     assert_eq!(body["email"], "directora@test.edu");
+    assert_eq!(body["username"], "directora");
 }
 
 #[tokio::test]
@@ -196,31 +197,35 @@ async fn concurrent_bootstraps_create_exactly_one_user() {
     let app = TestApp::spawn().await;
 
     let first = app.server.post("/api/v1/auth/bootstrap").json(&json!({
-        "name": "Primero",
+        "username": "primero",
         "email": "primero@test.edu",
         "password": "password123"
     }));
     let second = app.server.post("/api/v1/auth/bootstrap").json(&json!({
-        "name": "Segundo",
+        "username": "segundo",
         "email": "segundo@test.edu",
         "password": "password123"
     }));
 
     let (first, second) = tokio::join!(first, second);
-    let mut statuses = vec![first.status_code().as_u16(), second.status_code().as_u16()];
+    let first_status = first.status_code();
+    let second_status = second.status_code();
+    let first_body = first.text();
+    let second_body = second.text();
+    let mut statuses = vec![first_status.as_u16(), second_status.as_u16()];
     statuses.sort_unstable();
 
     assert_eq!(
         statuses,
         vec![201, 409],
-        "exactamente un bootstrap debe ganar la carrera"
+        "exactamente un bootstrap debe ganar la carrera (primero={first_status}: {first_body} | segundo={second_status}: {second_body})"
     );
     assert_eq!(count_users(&app).await, 1);
 
-    let loser = if first.status_code() == 409 {
-        first.text()
+    let loser = if first_status == 409 {
+        first_body
     } else {
-        second.text()
+        second_body
     };
     assert_eq!(error_code(&loser), "bootstrap_done");
 }
@@ -236,7 +241,7 @@ async fn login_returns_token_role_expiry_and_null_employee() {
     let response = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "email": "directora@test.edu", "password": "password123" }))
+        .json(&json!({ "identifier": "directora@test.edu", "password": "password123" }))
         .await;
 
     assert_eq!(response.status_code(), 200);
@@ -262,7 +267,7 @@ async fn login_rejects_a_wrong_password() {
     let response = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "email": "user@test.edu", "password": "wrong-password" }))
+        .json(&json!({ "identifier": "user@test.edu", "password": "wrong-password" }))
         .await;
 
     assert_eq!(response.status_code(), 401);
@@ -276,7 +281,7 @@ async fn login_rejects_an_unknown_email() {
     let response = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "email": "nobody@test.edu", "password": "password123" }))
+        .json(&json!({ "identifier": "nobody@test.edu", "password": "password123" }))
         .await;
 
     assert_eq!(response.status_code(), 401);
@@ -286,16 +291,70 @@ async fn login_rejects_an_unknown_email() {
 #[tokio::test]
 async fn login_is_case_insensitive_for_the_email() {
     let app = TestApp::spawn().await;
-    prepare_data::bootstrap(&app, "Alice", "alice@test.edu", "password123").await;
+    prepare_data::bootstrap(&app, "alice", "alice@test.edu", "password123").await;
 
     for email in ["ALICE@TEST.EDU", "Alice@Test.Edu", "alice@test.edu"] {
         let response = app
             .server
             .post("/api/v1/auth/login")
-            .json(&json!({ "email": email, "password": "password123" }))
+            .json(&json!({ "identifier": email, "password": "password123" }))
             .await;
         assert_eq!(response.status_code(), 200, "email {email} debe funcionar");
     }
+}
+
+#[tokio::test]
+async fn login_accepts_the_username_as_identifier() {
+    let app = TestApp::spawn().await;
+    prepare_data::bootstrap(&app, "kohl", "kohl@test.edu", "password123").await;
+
+    for identifier in ["kohl", "  KOHL "] {
+        let response = app
+            .server
+            .post("/api/v1/auth/login")
+            .json(&json!({ "identifier": identifier, "password": "password123" }))
+            .await;
+        assert_eq!(response.status_code(), 200, "identifier {identifier}");
+    }
+}
+
+#[tokio::test]
+async fn bootstrap_rejects_an_invalid_username() {
+    let app = TestApp::spawn().await;
+
+    for username in ["1kohl", "kohl!", "kohl..academy", "ab"] {
+        let response = app
+            .server
+            .post("/api/v1/auth/bootstrap")
+            .json(&json!({
+                "username": username,
+                "email": "invalid@test.edu",
+                "password": "password123"
+            }))
+            .await;
+
+        assert_eq!(response.status_code(), 400, "username {username}");
+        assert_eq!(error_code(&response.text()), "validation_error");
+    }
+}
+
+#[tokio::test]
+async fn bootstrap_normalizes_the_username() {
+    let app = TestApp::spawn().await;
+
+    let response = app
+        .server
+        .post("/api/v1/auth/bootstrap")
+        .json(&json!({
+            "username": "  Maria.Gonzalez  ",
+            "email": "maria@test.edu",
+            "password": "password123"
+        }))
+        .await;
+
+    assert_eq!(response.status_code(), 201);
+    let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
+    assert_eq!(body["username"], "maria.gonzalez");
 }
 
 #[tokio::test]
@@ -316,7 +375,7 @@ async fn login_rejects_a_blocked_user() {
     let response = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "email": "blocked@test.edu", "password": "password123" }))
+        .json(&json!({ "identifier": "blocked@test.edu", "password": "password123" }))
         .await;
 
     assert_eq!(response.status_code(), 403);
@@ -348,7 +407,7 @@ async fn role_is_derived_from_employee_type() {
         let response = app
             .server
             .post("/api/v1/auth/login")
-            .json(&json!({ "email": email, "password": "password123" }))
+            .json(&json!({ "identifier": email, "password": "password123" }))
             .await;
 
         assert_eq!(response.status_code(), 200, "login de {email}");
@@ -453,7 +512,7 @@ async fn forgot_then_reset_through_http() {
     let relogin = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "email": "reset@test.edu", "password": "new-password-123" }))
+        .json(&json!({ "identifier": "reset@test.edu", "password": "new-password-123" }))
         .await;
     assert_eq!(relogin.status_code(), 200);
 }
