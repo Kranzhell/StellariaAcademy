@@ -1,9 +1,10 @@
 use axum::http::{HeaderName, HeaderValue};
-use loco_rs::{TestServer, app::AppContext};
 use stellaria_core::{
     models::users::{self, RegisterParams},
     views::auth::LoginResponse,
 };
+
+use crate::common::TestApp;
 
 pub const USER_EMAIL: &str = "test@stellaria.local";
 pub const USER_PASSWORD: &str = "password123";
@@ -13,18 +14,19 @@ pub struct LoggedInUser {
     pub token: String,
 }
 
-pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedInUser {
+pub async fn init_user_login(app: &TestApp) -> LoggedInUser {
     let params = RegisterParams {
         name: "Director Test".to_string(),
         email: USER_EMAIL.to_string(),
         password: USER_PASSWORD.to_string(),
     };
 
-    users::Model::create_with_password(&ctx.db, &params)
+    users::Model::create_with_password(&app.app_context.db, &params)
         .await
         .expect("test user should be created");
 
-    let response = request
+    let response = app
+        .server
         .post("/api/v1/auth/login")
         .json(&serde_json::json!({
             "email": USER_EMAIL,
@@ -32,11 +34,13 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         }))
         .await;
 
-    let login_response: LoginResponse =
-        serde_json::from_str(&response.text()).expect("login response should be valid JSON");
+    let status = response.status_code();
+    let body = response.text();
+    let login_response: LoginResponse = serde_json::from_str(&body)
+        .unwrap_or_else(|err| panic!("login failed (status {status}): {body} — {err}"));
 
     LoggedInUser {
-        user: users::Model::find_by_email(&ctx.db, USER_EMAIL)
+        user: users::Model::find_by_email(&app.app_context.db, USER_EMAIL)
             .await
             .expect("test user should exist"),
         token: login_response.token,
