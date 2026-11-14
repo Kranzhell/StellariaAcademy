@@ -1,0 +1,245 @@
+//! Contratos del calendario académico: DTOs de entrada y salida.
+//!
+//! Los enums de SeaORM se serializan como variantes Rust (`Planned`, `Primary`,
+//! …), pero el contrato HTTP del frontend usa los valores estables de la base
+//! (`planned`, `primary`, …). Los helpers `*_to_str`/`parse_status` fijan esa
+//! traducción en un solo lugar.
+
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::models::_entities::{
+    academic_levels, academic_terms, school_years,
+    sea_orm_active_enums::{AcademicStage, GradingRegimeType, SchoolYearStatus},
+};
+
+// =============================================================================
+// Helpers enum <-> string
+// =============================================================================
+
+#[must_use]
+pub fn status_to_str(status: SchoolYearStatus) -> &'static str {
+    match status {
+        SchoolYearStatus::Planned => "planned",
+        SchoolYearStatus::Active => "active",
+        SchoolYearStatus::Closed => "closed",
+    }
+}
+
+/// Traduce el `status` recibido por la API al enum de base de datos.
+///
+/// # Errors
+///
+/// Cuando el valor no es uno de los estados oficiales.
+pub fn parse_status(raw: &str) -> Result<SchoolYearStatus, String> {
+    match raw {
+        "planned" => Ok(SchoolYearStatus::Planned),
+        "active" => Ok(SchoolYearStatus::Active),
+        "closed" => Ok(SchoolYearStatus::Closed),
+        other => Err(format!(
+            "invalid status '{other}' (expected planned, active or closed)"
+        )),
+    }
+}
+
+#[must_use]
+pub fn stage_to_str(stage: AcademicStage) -> &'static str {
+    match stage {
+        AcademicStage::Preschool => "preschool",
+        AcademicStage::Primary => "primary",
+        AcademicStage::HighSchool => "high_school",
+    }
+}
+
+#[must_use]
+pub fn regime_to_str(regime: GradingRegimeType) -> &'static str {
+    match regime {
+        GradingRegimeType::Descriptive => "descriptive",
+        GradingRegimeType::QualitativePrimary => "qualitative_primary",
+        GradingRegimeType::Quantitative120 => "quantitative_1_20",
+    }
+}
+
+// =============================================================================
+// DTOs de entrada
+// =============================================================================
+
+/// Payload de `POST /api/v1/school-years`.
+///
+/// `code` (`2026-2027`) y `name` (`Año Escolar 2026-2027`) se derivan de
+/// `year_start`; las fechas son opcionales y por defecto van del 1 de
+/// septiembre al 31 de julio del año siguiente.
+#[derive(Debug, Deserialize)]
+pub struct CreateSchoolYearRequest {
+    pub year_start: i32,
+    pub start_date: Option<NaiveDate>,
+    pub end_date: Option<NaiveDate>,
+}
+
+impl CreateSchoolYearRequest {
+    /// Valida la forma del payload (rango del año y orden de fechas).
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        if !(2010..=2100).contains(&self.year_start) {
+            return Err("year_start must be between 2010 and 2100".to_string());
+        }
+        validate_date_range(self.start_date, self.end_date)
+    }
+}
+
+/// Payload de `PATCH /api/v1/school-years/{id}`.
+///
+/// Las fechas solo pueden cambiar mientras el año está `planned`. El `status`
+/// solo admite transiciones unidireccionales (`planned → active → closed`).
+#[derive(Debug, Deserialize)]
+pub struct UpdateSchoolYearRequest {
+    pub start_date: Option<NaiveDate>,
+    pub end_date: Option<NaiveDate>,
+    pub status: Option<String>,
+}
+
+impl UpdateSchoolYearRequest {
+    /// Valida el orden de las fechas cuando se envían ambas.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        validate_date_range(self.start_date, self.end_date)
+    }
+}
+
+/// Payload de `PATCH /api/v1/school-years/{year_id}/terms/{term_id}`.
+///
+/// Los lapsos se crean junto con el año: solo se editan fechas y apertura.
+#[derive(Debug, Deserialize)]
+pub struct UpdateTermRequest {
+    pub start_date: Option<NaiveDate>,
+    pub end_date: Option<NaiveDate>,
+    pub is_open: Option<bool>,
+    pub force_open: Option<bool>,
+}
+
+impl UpdateTermRequest {
+    /// Valida el orden de las fechas cuando se envían ambas.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        validate_date_range(self.start_date, self.end_date)
+    }
+}
+
+/// Payload de `PATCH /api/v1/academic-levels/{id}`.
+///
+/// Solo permite habilitar o deshabilitar un nivel; los niveles se siembran con
+/// la migración y no se crean ni se borran.
+#[derive(Debug, Deserialize)]
+pub struct UpdateLevelRequest {
+    pub is_active: bool,
+}
+
+fn validate_date_range(start: Option<NaiveDate>, end: Option<NaiveDate>) -> Result<(), String> {
+    if let (Some(start), Some(end)) = (start, end)
+        && end < start
+    {
+        return Err("end_date must be greater than or equal to start_date".to_string());
+    }
+    Ok(())
+}
+
+// =============================================================================
+// DTOs de salida
+// =============================================================================
+
+#[derive(Debug, Serialize)]
+pub struct SchoolYearResponse {
+    pub id: Uuid,
+    pub code: String,
+    pub name: String,
+    pub start_date: NaiveDate,
+    pub end_date: NaiveDate,
+    pub status: String,
+}
+
+impl From<&school_years::Model> for SchoolYearResponse {
+    fn from(model: &school_years::Model) -> Self {
+        Self {
+            id: model.id,
+            code: model.code.clone(),
+            name: model.name.clone(),
+            start_date: model.start_date,
+            end_date: model.end_date,
+            status: status_to_str(model.status).to_string(),
+        }
+    }
+}
+
+impl From<school_years::Model> for SchoolYearResponse {
+    fn from(model: school_years::Model) -> Self {
+        Self::from(&model)
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct AcademicTermResponse {
+    pub id: Uuid,
+    pub school_year_id: Uuid,
+    pub term_number: i16,
+    pub name: Option<String>,
+    pub start_date: NaiveDate,
+    pub end_date: NaiveDate,
+    pub is_open: bool,
+    pub force_open: bool,
+}
+
+impl From<&academic_terms::Model> for AcademicTermResponse {
+    fn from(model: &academic_terms::Model) -> Self {
+        Self {
+            id: model.id,
+            school_year_id: model.school_year_id,
+            term_number: model.term_number,
+            name: model.name.clone(),
+            start_date: model.start_date,
+            end_date: model.end_date,
+            is_open: model.is_open,
+            force_open: model.force_open,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct AcademicLevelResponse {
+    pub id: Uuid,
+    pub level_number: i16,
+    pub name: String,
+    pub stage: String,
+    pub grading_regime: String,
+    pub stage_order: i16,
+    pub is_active: bool,
+}
+
+impl From<&academic_levels::Model> for AcademicLevelResponse {
+    fn from(model: &academic_levels::Model) -> Self {
+        Self {
+            id: model.id,
+            level_number: model.level_number,
+            name: model.name.clone(),
+            stage: stage_to_str(model.stage).to_string(),
+            grading_regime: regime_to_str(model.grading_regime).to_string(),
+            stage_order: model.stage_order,
+            is_active: model.is_active,
+        }
+    }
+}
+
+impl From<academic_levels::Model> for AcademicLevelResponse {
+    fn from(model: academic_levels::Model) -> Self {
+        Self::from(&model)
+    }
+}

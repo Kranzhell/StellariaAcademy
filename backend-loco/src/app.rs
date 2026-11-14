@@ -48,6 +48,7 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes()
+            .add_route(controllers::academic_calendar::routes())
             .add_route(controllers::auth::routes())
             .add_route(controllers::health::routes());
 
