@@ -1,7 +1,7 @@
 <!-- Hallmark · macrostructure: Split Panel (N3 side-rail) · tone: warm-neutral · anchor hue: 270 (brand-purple)
-     Setup (Fase 1): formulario único con el contrato de bootstrap de Loco
-     (name + email + password). El detalle de persona/empleado llega en el
-     Wizard del Director (Fase 3). -->
+     Setup: formulario único con el contrato de bootstrap de Loco
+     (nombre legal + alias + email + documento opcional + password). El backend
+     crea persona, empleado director y usuario vinculado en un solo paso. -->
 <div class="grid lg:grid-cols-2 min-h-[100dvh]">
   <aside class="setup__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
 
@@ -39,13 +39,45 @@
         <header class="mb-5 pb-4 border-b border-(--color-border)">
           <h1 class="text-lg font-semibold text-(--color-text) mb-1">Crear la primera cuenta del Director</h1>
           <p class="text-xs text-(--color-text-muted)">
-            Esta cuenta será la primera del sistema. El alias de acceso es tu
-            usuario para iniciar sesión; podrás completar tus datos personales y
-            de empleado después.
+            Esta cuenta será la primera del sistema. El sistema crea tu persona,
+            tu empleado director y tu usuario en un solo paso; podrás ajustar
+            teléfono, dirección y código de empleado desde Directorio.
           </p>
         </header>
 
         <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-3">
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-first-names" class="text-sm font-medium text-(--color-text)">Nombres</label>
+              <input
+                id="setup-first-names"
+                type="text"
+                formControlName="first_names"
+                autocomplete="given-name"
+                maxlength="100"
+                required
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.first_names.hasError('required') && form.controls.first_names.touched) {
+                <p class="text-xs text-danger-500">Los nombres son obligatorios</p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-last-names" class="text-sm font-medium text-(--color-text)">Apellidos</label>
+              <input
+                id="setup-last-names"
+                type="text"
+                formControlName="last_names"
+                autocomplete="family-name"
+                maxlength="100"
+                required
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+              @if (form.controls.last_names.hasError('required') && form.controls.last_names.touched) {
+                <p class="text-xs text-danger-500">Los apellidos son obligatorios</p>
+              }
+            </div>
+          </div>
 
           <div class="flex flex-col gap-1.5">
             <label for="setup-username" class="text-sm font-medium text-(--color-text)">Alias de acceso</label>
@@ -90,6 +122,30 @@
             @if (form.controls.email.hasError('email') && form.controls.email.touched) {
               <p class="text-xs text-danger-500">Formato de correo inválido</p>
             }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="setup-document-number" class="text-sm font-medium text-(--color-text)">Documento de identidad (opcional)</label>
+            <div class="grid grid-cols-[6.5rem_1fr] gap-2">
+              <select
+                id="setup-document-type"
+                formControlName="document_type"
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
+                <option value="V">V</option>
+                <option value="E">E</option>
+                <option value="P">P</option>
+              </select>
+              <input
+                id="setup-document-number"
+                type="text"
+                formControlName="document_number"
+                maxlength="30"
+                placeholder="12.345.678"
+                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
+            </div>
+            <p class="text-xs text-(--color-text-muted)">
+              Cédula V/E se guarda solo con dígitos; pasaporte P en mayúsculas.
+            </p>
           </div>
 
           <div class="flex flex-col gap-1.5">

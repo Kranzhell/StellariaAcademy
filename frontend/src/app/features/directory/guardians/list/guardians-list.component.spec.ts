@@ -28,7 +28,21 @@ const guardian = (id: string, occupation: string | null): GuardianResponse => ({
   },
 });
 
-const emptyPage: Page<GuardianResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: GuardianResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<GuardianResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('GuardiansListComponent', () => {
   let fixture: ComponentFixture<GuardiansListComponent>;
@@ -47,7 +61,9 @@ describe('GuardiansListComponent', () => {
     fixture = TestBed.createComponent(GuardiansListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+    initialRequest = http.expectOne(
+      `${environment.apiBaseUrl}/guardians?page=1&page_size=25`,
+    );
   }
 
   afterEach(() => http.verify());
@@ -60,10 +76,7 @@ describe('GuardiansListComponent', () => {
 
   it('renders one card per guardian', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [guardian('00000000-0000-0000-0000-000000000001', 'Madre')],
-      next_cursor: null,
-    });
+    initialRequest.flush(pageOf([guardian('00000000-0000-0000-0000-000000000001', 'Madre')]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/guardians/"]'));
     expect(cards.length).toBe(1);

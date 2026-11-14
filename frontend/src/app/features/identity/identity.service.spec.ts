@@ -26,18 +26,22 @@ describe('IdentityService', () => {
   afterEach(() => http.verify());
 
   describe('bootstrap', () => {
-    it('should POST {username,email,password} to /auth/bootstrap without extra headers', () => {
+    it('should POST the director payload to /auth/bootstrap without extra headers', () => {
       const request = {
+        first_names: 'Ada',
+        last_names: 'Lovelace',
         username: 'ada.lovelace',
         email: 'ada@example.com',
         password: 'a-very-long-password-1234',
+        document_type: 'V' as const,
+        document_number: '12345678',
       };
       const response: BootstrapResponse = {
         user_id: '00000000-0000-0000-0000-000000000001',
         username: 'ada.lovelace',
         email: 'ada@example.com',
         role: Role.Director,
-        employee_id: null,
+        employee_id: '00000000-0000-0000-0000-000000000010',
       };
 
       let actual: BootstrapResponse | undefined;

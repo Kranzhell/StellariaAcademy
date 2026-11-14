@@ -6,7 +6,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateEmployeeRequest,
+  DocumentType,
   EmployeeResponse,
+  EmployeeType,
+  GenderType,
   Page,
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
@@ -15,6 +18,8 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+
+const PAGE_SIZE = 25;
 
 // =============================================================================
 // EmployeesListComponent
@@ -85,12 +90,13 @@ export class EmployeesListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<EmployeeResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
-  protected readonly employeeType = signal<string | null>(null);
+  protected readonly employeeType = signal<EmployeeType | null>(null);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -133,28 +139,32 @@ export class EmployeesListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
   protected selectType(value: string | null): void {
-    this.employeeType.set(value);
+    this.employeeType.set(value as EmployeeType | null);
     this.items.set([]);
-    this.nextCursor.set(null);
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
-    const params = cursor === null
-      ? (this.employeeType() ? { employee_type: this.employeeType()! } : undefined)
-      : { cursor, ...(this.employeeType() ? { employee_type: this.employeeType()! } : {}) };
+    const employeeType = this.employeeType();
     this.directory
-      .listEmployees(params)
+      .listEmployees({
+        page,
+        page_size: PAGE_SIZE,
+        ...(employeeType ? { employee_type: employeeType } : {}),
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EmployeeResponse>) => {
-          this.items.update((current) => cursor === null ? page.items : [...current, ...page.items]);
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<EmployeeResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -164,9 +174,8 @@ export class EmployeesListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -244,13 +253,13 @@ export class EmployeesListComponent {
     this.createError.set(null);
     const raw = this.createForm.getRawValue();
     const request: CreateEmployeeRequest = {
-      employee_type: raw.employee_type,
+      employee_type: raw.employee_type as EmployeeType,
       person: {
         first_names: raw.first_names.trim(),
         last_names: raw.last_names.trim(),
-        document_type: raw.document_type || undefined,
+        document_type: (raw.document_type || undefined) as DocumentType | undefined,
         document_number: raw.document_number.trim() || undefined,
-        gender: raw.gender || undefined,
+        gender: (raw.gender || undefined) as GenderType | undefined,
         birth_date: raw.birth_date || undefined,
         phone: raw.phone.trim() || undefined,
         email: raw.email.trim() || undefined,

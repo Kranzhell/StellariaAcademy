@@ -12,7 +12,11 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { DirectoryService } from '@features/directory/directory.service';
-import { PersonResponse, UpdatePersonRequest } from '@features/directory/directory.types';
+import {
+  GenderType,
+  PersonResponse,
+  UpdatePersonRequest,
+} from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -173,7 +177,7 @@ export class PersonDetailComponent {
     const body: UpdatePersonRequest = {
       first_names: raw.first_names.trim(),
       last_names: raw.last_names.trim(),
-      gender: raw.gender || undefined,
+      gender: (raw.gender || undefined) as GenderType | undefined,
       birth_date: raw.birth_date || undefined,
       address: raw.address.trim() || undefined,
       phone: raw.phone.trim() || undefined,
