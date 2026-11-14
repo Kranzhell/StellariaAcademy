@@ -6,7 +6,7 @@
     <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Niveles académicos</h1>
     <p class="text-sm text-(--color-text-muted)">
       Estructura pedagógica oficial del sistema educativo venezolano (ADR-0007).
-      Los niveles no se editan desde el frontend.
+      Los niveles no se crean ni se borran: solo se habilita qué niveles imparte el colegio.
     </p>
   </header>
 
@@ -17,6 +17,12 @@
     </a>
     <span class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Niveles</span>
   </nav>
+
+  @if (errorMessage(); as err) {
+    <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+      {{ err }}
+    </p>
+  }
 
   @if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
@@ -34,10 +40,10 @@
           </header>
           <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @for (level of group.items; track level.id) {
-              <li>
+              <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
                 <a
                   [routerLink]="['/academic-calendar/academic-levels', level.id]"
-                  class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+                  class="flex flex-col gap-2 hover:text-(--color-accent) transition-colors">
                   <div class="flex items-start justify-between gap-2">
                     <div>
                       <h3 class="font-medium text-(--color-text)">{{ level.name }}</h3>
@@ -50,25 +56,22 @@
                     }
                   </div>
                   <p class="text-xs text-(--color-text-muted)">
-                    Escala: {{ gradingScaleLabel[level.default_grading_scale] }}
+                    Régimen: {{ gradingRegimeLabel[level.grading_regime] }}
                   </p>
                 </a>
+                <button
+                  type="button"
+                  data-testid="toggle-level"
+                  (click)="toggleActive(level)"
+                  [disabled]="saving()"
+                  class="self-start px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text-muted) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+                  {{ level.is_active ? 'Deshabilitar' : 'Habilitar' }}
+                </button>
               </li>
             }
           </ul>
         </section>
       }
     </div>
-
-    @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        Cargar más
-      </button>
-    }
   }
 </section>

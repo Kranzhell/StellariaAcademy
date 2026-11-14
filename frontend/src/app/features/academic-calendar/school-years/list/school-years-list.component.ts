@@ -5,16 +5,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   CreateSchoolYearRequest,
-  Page,
+  SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
 } from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // SchoolYearsListComponent
 // =============================================================================
-// Listado paginado de años escolares con creación guiada por selector de año.
-// El modal pre-rellena `code` y `name` a partir del año elegido (contrato VE,
-// ADR-0007) y permite ajustar fechas y marcar como vigente.
+// Listado paginado (page/page_size) de años escolares con creación guiada por
+// selector de año. El backend deriva `code`/`name` del año elegido y crea los
+// 3 lapsos en la misma transacción; el modal solo previsualiza fechas.
 // =============================================================================
 
 interface LapsoPreview {
@@ -23,6 +23,8 @@ interface LapsoPreview {
   readonly start_date: string;
   readonly end_date: string;
 }
+
+const PAGE_SIZE = 12;
 
 @Component({
   selector: 'stl-school-years-list',
@@ -37,13 +39,15 @@ export class SchoolYearsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<SchoolYearResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
   // ── Estado del formulario de creación ───────────────────────────────────
 
@@ -52,8 +56,6 @@ export class SchoolYearsListComponent {
   /** Fechas editables (pre-cargadas con defaults VE). */
   protected readonly formStart = signal<string>('');
   protected readonly formEnd = signal<string>('');
-  /** Forzar año vigente (override explícito). */
-  protected readonly forceCurrent = signal<boolean>(false);
 
   /** Tres opciones de año: actual, +1, +2. */
   protected readonly yearOptions = computed<readonly number[]>(() => {
@@ -61,11 +63,13 @@ export class SchoolYearsListComponent {
     return [base, base + 1, base + 2];
   });
 
-  /** Nombre y código derivados del año seleccionado. */
-  protected readonly generatedName = computed(() =>
-    `${this.selectedYear()}-${this.selectedYear() + 1}`,
+  /** Código y nombre que generará el backend. */
+  protected readonly generatedCode = computed(
+    () => `${this.selectedYear()}-${this.selectedYear() + 1}`,
   );
-  protected readonly generatedCode = computed(() => `SY${this.selectedYear()}`);
+  protected readonly generatedName = computed(
+    () => `Año Escolar ${this.generatedCode()}`,
+  );
 
   /** Defaults oficiales VE: 1 sep → 31 jul del año siguiente. */
   protected readonly defaultDates = computed(() => ({
@@ -73,7 +77,7 @@ export class SchoolYearsListComponent {
     end: `${this.selectedYear() + 1}-07-31`,
   }));
 
-  /** Preview de los 3 lapsos que se crearán (basado en `formStart` / `formEnd`). */
+  /** Preview de los 3 lapsos que creará el backend. */
   protected readonly lapsosPreview = computed<readonly LapsoPreview[]>(() => {
     const startYear = this.selectedYear();
     return [
@@ -86,26 +90,20 @@ export class SchoolYearsListComponent {
       {
         term_number: 2,
         label: '2° Lapso',
-        start_date: `${startYear + 1}-01-05`,
-        end_date: `${startYear + 1}-04-17`,
+        start_date: `${startYear + 1}-01-07`,
+        end_date: `${startYear + 1}-04-15`,
       },
       {
         term_number: 3,
         label: '3° Lapso',
-        start_date: `${startYear + 1}-04-20`,
-        end_date: `${startYear + 1}-07-31`,
+        start_date: `${startYear + 1}-04-16`,
+        end_date: `${startYear + 1}-07-15`,
       },
     ];
   });
 
-  /** Año vigente según el rango actual (referencia informativa). */
-  protected readonly willBeCurrent = computed(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return today >= this.formStart() && today <= this.formEnd();
-  });
-
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
   protected selectYear(year: number): void {
@@ -127,14 +125,9 @@ export class SchoolYearsListComponent {
     this.formEnd.set(value);
   }
 
-  protected toggleForceCurrent(checked: boolean): void {
-    this.forceCurrent.set(checked);
-  }
-
   protected openCreateDialog(): void {
     this.errorMessage.set(null);
     this.applyDefaultDates();
-    this.forceCurrent.set(false);
     const dialog = this.createDialogRef.nativeElement;
     dialog.showModal();
   }
@@ -157,15 +150,14 @@ export class SchoolYearsListComponent {
       this.errorMessage.set('Las fechas son obligatorias.');
       return;
     }
-    if (this.formStart() >= this.formEnd()) {
-      this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
+    if (this.formStart() > this.formEnd()) {
+      this.errorMessage.set('La fecha de inicio no puede ser posterior a la de fin.');
       return;
     }
     const req: CreateSchoolYearRequest = {
       year_start: this.selectedYear(),
       start_date: this.formStart(),
       end_date: this.formEnd(),
-      override_is_current: this.forceCurrent() ? true : null,
     };
     this.onCreateSubmit(req);
   }
@@ -185,23 +177,24 @@ export class SchoolYearsListComponent {
         error: (err) => {
           this.submitting.set(false);
           this.errorMessage.set(
-            err?.error?.message ?? 'No se pudo crear el año escolar.',
+            err?.message ?? 'No se pudo crear el año escolar.',
           );
         },
       });
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.academicCalendar
-      .listSchoolYears(cursor === null ? undefined : { cursor })
+      .listSchoolYears({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (result) => {
           this.items.update((current) =>
-            cursor === null ? page.items : [...current, ...page.items],
+            page === 1 ? result.items : [...current, ...result.items],
           );
-          this.nextCursor.set(page.next_cursor);
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -211,9 +204,8 @@ export class SchoolYearsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 

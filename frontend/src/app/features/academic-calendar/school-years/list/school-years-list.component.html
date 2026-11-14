@@ -40,14 +40,14 @@
                 <h2 class="font-medium text-(--color-text)">{{ year.name }}</h2>
                 <p class="text-sm text-(--color-text-muted)">{{ year.code }}</p>
               </div>
-              <div class="flex flex-col items-end gap-1 shrink-0">
-                @if (year.is_current) {
-                  <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Actual</span>
-                }
-                @if (year.is_archived) {
-                  <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Archivado</span>
-                }
-              </div>
+              <span
+                class="text-xs px-2 py-0.5 rounded-full shrink-0"
+                [class.bg-(--color-accent-warm-soft)]="year.status === 'active'"
+                [class.text-(--color-accent-warm)]="year.status === 'active'"
+                [class.bg-(--color-surface-sunken)]="year.status !== 'active'"
+                [class.text-(--color-text-muted)]="year.status !== 'active'">
+                {{ statusLabel[year.status] }}
+              </span>
             </div>
             <p class="text-sm text-(--color-text-muted)">
               {{ formatDateRange(year.start_date, year.end_date) }}
@@ -173,21 +173,6 @@
         </ul>
         <p class="text-xs text-(--color-text-muted)">Podrás ajustar las fechas de cada lapso después de crearlo.</p>
       </div>
-
-      <!-- Override año vigente -->
-      <label class="flex items-center gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          [checked]="forceCurrent()"
-          (change)="toggleForceCurrent($any($event.target).checked)"
-          class="size-4 rounded border-(--color-border) accent-(--color-accent)" />
-        <span class="text-sm text-(--color-text)">Forzar como año vigente</span>
-      </label>
-      @if (!forceCurrent() && willBeCurrent()) {
-        <p class="text-xs text-(--color-text-muted)">
-          Este año será el vigente porque hoy cae dentro del rango seleccionado.
-        </p>
-      }
 
       @if (errorMessage(); as err) {
         <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">

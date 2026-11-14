@@ -14,12 +14,11 @@ import {
 
 const schoolYearFixture: SchoolYearResponse = {
   id: '00000000-0000-0000-0000-000000000001',
-  code: 'SY2025',
-  name: '2025-2026',
+  code: '2025-2026',
+  name: 'Año Escolar 2025-2026',
   start_date: '2025-09-01',
   end_date: '2026-07-31',
-  is_current: true,
-  is_archived: false,
+  status: 'planned',
 };
 
 const termFixture: AcademicTermResponse = {
@@ -31,7 +30,6 @@ const termFixture: AcademicTermResponse = {
   end_date: '2025-12-15',
   is_open: true,
   force_open: false,
-  is_default: true,
 };
 
 describe('SchoolYearDetailComponent', () => {
@@ -59,9 +57,16 @@ describe('SchoolYearDetailComponent', () => {
     fixture.detectChanges();
   }
 
-  function flushInitialLoad(): void {
-    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
-    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`).flush({ items: [termFixture], next_cursor: null });
+  function flushInitialLoad(
+    year: SchoolYearResponse = schoolYearFixture,
+    terms: AcademicTermResponse[] = [termFixture],
+  ): void {
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`)
+      .flush(year);
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`)
+      .flush(terms);
     fixture.detectChanges();
   }
 
@@ -78,25 +83,68 @@ describe('SchoolYearDetailComponent', () => {
       `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`,
     );
     expect(termsReq.request.method).toBe('GET');
-    termsReq.flush({ items: [termFixture], next_cursor: null });
+    termsReq.flush([termFixture]);
 
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('2025-2026');
+    expect(fixture.nativeElement.textContent).toContain('Año Escolar 2025-2026');
     expect(fixture.nativeElement.textContent).toContain('Primer Lapso');
   });
 
-  it('shows the current badge', () => {
+  it('shows the status label of the school year', () => {
     renderWithId(schoolYearFixture.id);
     flushInitialLoad();
-    expect(fixture.nativeElement.textContent).toContain('Actual');
+    expect(fixture.nativeElement.textContent).toContain('Planificado');
   });
 
   it('shows empty state when no terms', () => {
     renderWithId(schoolYearFixture.id);
-    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`).flush(schoolYearFixture);
-    http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`).flush({ items: [], next_cursor: null });
-    fixture.detectChanges();
+    flushInitialLoad(schoolYearFixture, []);
     expect(fixture.nativeElement.textContent).toContain('No hay lapsos registrados');
+  });
+
+  it('activates a planned year through PATCH status active', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    const activate = fixture.debugElement.query(By.css('[data-testid="activate-year"]'));
+    expect(activate).not.toBeNull();
+    (activate.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`,
+    );
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ status: 'active' });
+    patch.flush({ ...schoolYearFixture, status: 'active' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Vigente');
+  });
+
+  it('closes an active year through PATCH status closed', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad({ ...schoolYearFixture, status: 'active' });
+
+    const close = fixture.debugElement.query(By.css('[data-testid="close-year"]'));
+    expect(close).not.toBeNull();
+    (close.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`,
+    );
+    expect(patch.request.body).toEqual({ status: 'closed' });
+    patch.flush({ ...schoolYearFixture, status: 'closed' });
+    fixture.detectChanges();
+
+    // Al cerrar, el backend cierra los lapsos abiertos: el componente recarga.
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`)
+      .flush([{ ...termFixture, is_open: false, force_open: false }]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Cerrado');
   });
 
   it('PATCHes /school-years/{id} when saving dates', () => {
@@ -158,23 +206,30 @@ describe('SchoolYearDetailComponent', () => {
     patch.flush({ ...termFixture, start_date: '2025-09-15', end_date: '2025-12-20' });
   });
 
-  it('PATCHes is_current when toggling the vigente button', () => {
+  it('PATCHes is_open when toggling the term aperture', () => {
     renderWithId(schoolYearFixture.id);
     flushInitialLoad();
 
-    const buttons = Array.from(
-      fixture.nativeElement.querySelectorAll('button'),
-    ) as HTMLButtonElement[];
-    const toggleBtn = buttons.find((b) =>
-      b.textContent?.includes('Quitar como vigente'),
-    );
-    expect(toggleBtn).toBeDefined();
-    toggleBtn!.click();
+    const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-term-1"]'));
+    expect(toggle).not.toBeNull();
+    (toggle.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const patch = http.expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`);
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}`,
+    );
     expect(patch.request.method).toBe('PATCH');
-    expect(patch.request.body).toEqual({ is_current: false });
-    patch.flush({ ...schoolYearFixture, is_current: false });
+    expect(patch.request.body).toEqual({ is_open: false });
+    patch.flush({ ...termFixture, is_open: false });
+  });
+
+  it('locks date edition once the year left planned', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad({ ...schoolYearFixture, status: 'active' });
+
+    const saveBtn = fixture.debugElement.query(
+      By.css('[data-testid="save-school-year"]'),
+    ).nativeElement as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
   });
 });
