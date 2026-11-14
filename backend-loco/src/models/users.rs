@@ -1,13 +1,11 @@
 use async_trait::async_trait;
 use chrono::{Duration, offset::Local};
-use loco_rs::{auth::jwt, hash, prelude::*};
+use loco_rs::{hash, prelude::*};
 use serde::{Deserialize, Serialize};
-use serde_json::Map;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
-use super::_entities::{academic_audit_logs, employees, sea_orm_active_enums::EmployeeType};
 
 /// Expiración del token de recuperación de contraseña (forgot/reset).
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
@@ -35,14 +33,20 @@ static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
         .expect("el hash de relleno Argon2 debe poder calcularse")
 });
 
-/// Credenciales de login. `identifier` acepta email o `username`.
-#[derive(Debug, Deserialize, Serialize)]
-pub struct LoginParams {
-    pub identifier: String,
-    pub password: String,
+/// Adquiere el advisory lock transaccional que serializa el bootstrap entre
+/// procesos/peticiones (primitiva de bloqueo, sin semántica de entidad).
+///
+/// # Errors
+///
+/// Cuando falla la ejecución del lock en la base de datos.
+pub(crate) async fn acquire_bootstrap_lock(db: &impl ConnectionTrait) -> ModelResult<()> {
+    db.execute_unprepared(BOOTSTRAP_ADVISORY_LOCK_SQL).await?;
+    Ok(())
 }
 
 /// Parámetros de creación de usuario (bootstrap del director).
+///
+/// Los DTOs HTTP viven en `views/auth.rs`; esto es el input del modelo.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct RegisterParams {
     pub username: String,
@@ -277,61 +281,6 @@ impl Model {
         }
     }
 
-    /// Actualiza el alias de acceso de un usuario y registra el cambio en
-    /// `academic_audit_logs` dentro de la misma transacción.
-    ///
-    /// Se valida la regla canónica y la unicidad case-insensitive. No hay
-    /// cooldown en esta fase (ver ADR-0001).
-    ///
-    /// # Errors
-    ///
-    /// Cuando el alias es inválido, ya existe, el usuario no existe o falla la
-    /// persistencia.
-    pub async fn update_username(
-        db: &DatabaseConnection,
-        user_id: Uuid,
-        new_username: &str,
-        actor_user_id: Option<Uuid>,
-    ) -> ModelResult<Self> {
-        validate_username(new_username).map_err(|message| ModelError::msg(&message))?;
-        let normalized = normalize_username(new_username);
-        let txn = db.begin().await?;
-
-        let current = users::Entity::find_by_id(user_id)
-            .one(&txn)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-
-        if current.username == normalized {
-            return Ok(current);
-        }
-
-        if Self::username_exists(&txn, &normalized).await? {
-            return Err(ModelError::EntityAlreadyExists);
-        }
-
-        let before = current.username.clone();
-        let mut active: users::ActiveModel = current.into();
-        active.username = ActiveValue::Set(normalized.clone());
-        let updated = active.update(&txn).await.map_err(ModelError::from)?;
-
-        academic_audit_logs::ActiveModel {
-            actor_user_id: ActiveValue::Set(actor_user_id),
-            entity_table: ActiveValue::Set("users".to_string()),
-            entity_id: ActiveValue::Set(user_id),
-            action: ActiveValue::Set("update_username".to_string()),
-            before_data: ActiveValue::Set(Some(serde_json::json!({ "username": before }))),
-            after_data: ActiveValue::Set(Some(serde_json::json!({ "username": normalized }))),
-            ..Default::default()
-        }
-        .insert(&txn)
-        .await
-        .map_err(ModelError::from)?;
-
-        txn.commit().await?;
-        Ok(updated)
-    }
-
     /// Busca un usuario por su UUID público (claim `sub` del JWT).
     ///
     /// # Errors
@@ -425,66 +374,20 @@ impl Model {
         }
 
         let user =
-            Self::insert_with_password(&txn, params, &normalized_email, &normalized_username)
+            Self::insert_with_password(&txn, &params.username, &params.email, &params.password)
                 .await?;
         txn.commit().await?;
 
         Ok(user)
     }
 
-    /// Crea el primer usuario del sistema (Director de facto) de forma
-    /// idempotente y segura ante concurrencia.
-    ///
-    /// El advisory lock transaccional serializa dos bootstraps simultáneos:
-    /// el segundo espera, ve que ya existe un usuario y devuelve
-    /// `ModelError::EntityAlreadyExists` (el controlador lo traduce a
-    /// `409 bootstrap_done`).
+    /// Indica si existe al menos un usuario.
     ///
     /// # Errors
     ///
-    /// Cuando ya existe al menos un usuario o la persistencia falla.
-    pub async fn bootstrap(db: &DatabaseConnection, params: &RegisterParams) -> ModelResult<Self> {
-        let txn = db.begin().await?;
-        txn.execute_unprepared(BOOTSTRAP_ADVISORY_LOCK_SQL).await?;
-
-        if users::Entity::find().one(&txn).await?.is_some() {
-            return Err(ModelError::EntityAlreadyExists);
-        }
-
-        let normalized_email = normalize_email(&params.email);
-        let normalized_username = normalize_username(&params.username);
-        let user =
-            Self::insert_with_password(&txn, params, &normalized_email, &normalized_username)
-                .await?;
-        txn.commit().await?;
-
-        Ok(user)
-    }
-
-    /// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.
-    ///
-    /// Sin empleado vinculado (`employee_id = null`) el usuario es el Director
-    /// de facto del estado pre-wizard.
-    ///
-    /// # Errors
-    ///
-    /// Cuando el empleado vinculado no existe o falla la consulta.
-    pub async fn resolve_role(&self, db: &DatabaseConnection) -> ModelResult<&'static str> {
-        let Some(employee_id) = self.employee_id else {
-            return Ok("director");
-        };
-
-        let employee = employees::Entity::find_by_id(employee_id)
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-
-        Ok(match employee.employee_type {
-            EmployeeType::Director => "director",
-            EmployeeType::Coordinator => "coordinator",
-            EmployeeType::Teacher => "teacher",
-            EmployeeType::Administrative => "administrative",
-        })
+    /// Cuando falla la consulta.
+    pub(crate) async fn any_exists(db: &impl ConnectionTrait) -> ModelResult<bool> {
+        Ok(users::Entity::find().one(db).await?.is_some())
     }
 
     async fn email_exists(db: &impl ConnectionTrait, normalized: &str) -> ModelResult<bool> {
@@ -499,7 +402,10 @@ impl Model {
             .is_some())
     }
 
-    async fn username_exists(db: &impl ConnectionTrait, normalized: &str) -> ModelResult<bool> {
+    pub(crate) async fn username_exists(
+        db: &impl ConnectionTrait,
+        normalized: &str,
+    ) -> ModelResult<bool> {
         Ok(users::Entity::find()
             .filter(
                 model::query::condition()
@@ -511,54 +417,31 @@ impl Model {
             .is_some())
     }
 
-    async fn insert_with_password(
+    /// Inserta un usuario normalizando alias/email y hasheando la contraseña.
+    ///
+    /// Es una primitiva de persistencia: la orquestación (bootstrap, creación
+    /// con reglas) vive en `services/identity/`.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el hash falla o la inserción viola una restricción.
+    pub(crate) async fn insert_with_password(
         db: &impl ConnectionTrait,
-        params: &RegisterParams,
-        normalized_email: &str,
-        normalized_username: &str,
+        username: &str,
+        email: &str,
+        password: &str,
     ) -> ModelResult<Self> {
-        let password_hash =
-            hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
+        let password_hash = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
 
         users::ActiveModel {
-            username: ActiveValue::set(normalized_username.to_string()),
-            email: ActiveValue::set(normalized_email.to_string()),
+            username: ActiveValue::set(normalize_username(username)),
+            email: ActiveValue::set(normalize_email(email)),
             password_hash: ActiveValue::set(password_hash),
             ..Default::default()
         }
         .insert(db)
         .await
         .map_err(ModelError::from)
-    }
-
-    /// Genera un JWT con los claims tipados del sistema:
-    /// `sub` (UUID del usuario), `username`, `email`, `role` y `employee_id`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no se puede firmar el token.
-    pub fn generate_jwt(
-        &self,
-        secret: &str,
-        expiration: u64,
-        role: &str,
-        employee_id: Option<Uuid>,
-    ) -> ModelResult<String> {
-        let mut claims = Map::new();
-        claims.insert("username".to_string(), serde_json::json!(self.username));
-        claims.insert("email".to_string(), serde_json::json!(self.email));
-        claims.insert("role".to_string(), serde_json::json!(role));
-        claims.insert(
-            "employee_id".to_string(),
-            match employee_id {
-                Some(id) => serde_json::json!(id.to_string()),
-                None => serde_json::Value::Null,
-            },
-        );
-
-        jwt::JWT::new(secret)
-            .generate_token(expiration, self.id.to_string(), claims)
-            .map_err(ModelError::from)
     }
 }
 

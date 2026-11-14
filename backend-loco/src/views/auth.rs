@@ -2,7 +2,72 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::models::_entities::users;
+use crate::models::{
+    _entities::users,
+    users::{self as user_rules, RegisterParams},
+};
+
+// =============================================================================
+// DTOs de entrada
+// =============================================================================
+// (`LoginParams` vivía en `models/users.rs`; la forma y su validación son
+// contrato HTTP, no persistencia.)
+// =============================================================================
+
+/// Credenciales de login. `identifier` acepta email o `username`.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct LoginParams {
+    pub identifier: String,
+    pub password: String,
+}
+
+/// Payload de `POST /api/v1/auth/bootstrap` (Director de facto).
+#[derive(Debug, Deserialize, Serialize)]
+pub struct BootstrapParams {
+    pub username: String,
+    pub email: String,
+    pub password: String,
+}
+
+impl BootstrapParams {
+    /// Valida la forma del alias, el email y la contraseña contra las reglas
+    /// canónicas del dominio.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        user_rules::validate_register_params(&RegisterParams {
+            username: self.username.clone(),
+            email: self.email.clone(),
+            password: self.password.clone(),
+        })
+    }
+}
+
+/// Payload de `POST /api/v1/auth/forgot`.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ForgotParams {
+    pub email: String,
+}
+
+/// Payload de `POST /api/v1/auth/reset`.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ResetParams {
+    pub token: String,
+    pub password: String,
+}
+
+impl ResetParams {
+    /// Valida la longitud de la nueva contraseña.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        user_rules::validate_password(&self.password)
+    }
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginResponse {
