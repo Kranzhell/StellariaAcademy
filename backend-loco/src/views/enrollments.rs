@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_levels, course_subjects, courses, employees, enrollments,
+    academic_levels, course_subjects, courses, employees, enrollments, school_years,
     sea_orm_active_enums::{EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus},
     students, subjects, teacher_assignments,
 };
@@ -364,6 +364,23 @@ impl From<&academic_levels::Model> for AcademicLevelSummary {
 }
 
 #[derive(Debug, Serialize)]
+pub struct SchoolYearSummary {
+    pub id: Uuid,
+    pub code: String,
+    pub name: String,
+}
+
+impl From<&school_years::Model> for SchoolYearSummary {
+    fn from(model: &school_years::Model) -> Self {
+        Self {
+            id: model.id,
+            code: model.code.clone(),
+            name: model.name.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
 pub struct CourseResponse {
     pub id: Uuid,
     pub school_year_id: Uuid,
@@ -374,12 +391,17 @@ pub struct CourseResponse {
     /// Régimen de calificación derivado de la etapa del nivel; nunca se elige
     /// en el formulario.
     pub grading_regime: String,
+    pub school_year: Option<SchoolYearSummary>,
     pub academic_level: AcademicLevelSummary,
 }
 
 impl CourseResponse {
     #[must_use]
-    pub fn from_parts(course: &courses::Model, level: &academic_levels::Model) -> Self {
+    pub fn from_parts(
+        course: &courses::Model,
+        level: &academic_levels::Model,
+        school_year: Option<&school_years::Model>,
+    ) -> Self {
         Self {
             id: course.id,
             school_year_id: course.school_year_id,
@@ -388,6 +410,7 @@ impl CourseResponse {
             homeroom_teacher_id: course.homeroom_teacher_id,
             max_capacity: course.max_capacity,
             grading_regime: regime_to_str(level.grading_regime).to_string(),
+            school_year: school_year.map(SchoolYearSummary::from),
             academic_level: AcademicLevelSummary::from(level),
         }
     }

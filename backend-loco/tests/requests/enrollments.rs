@@ -391,6 +391,10 @@ async fn course_derives_grading_regime_from_stage() {
     let preschool_course = create_course(&app, &token, &year_id, &preschool, "A", None, 30).await;
     assert_eq!(preschool_course["grading_regime"], "descriptive");
     assert_eq!(preschool_course["academic_level"]["stage"], "preschool");
+    assert_eq!(
+        preschool_course["school_year"]["code"],
+        format!("{}-{}", 2026, 2027)
+    );
     assert!(
         preschool_course.get("grading_scale").is_none(),
         "el curso no recibe escala manual"
