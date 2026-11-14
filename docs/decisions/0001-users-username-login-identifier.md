@@ -17,8 +17,8 @@ conceptos distintos:
 - la credencial pública de la cuenta, que necesita unicidad y una forma
   estable para iniciar sesión y mostrarse en la UI;
 - el nombre de la persona, que ya vive —separado y con propósito propio— en
-  `people.first_names` / `people.last_names` y se completa en el Wizard del
-  Director.
+  `people.first_names` / `people.last_names` y se crea junto con la cuenta en
+  el bootstrap del Director.
 
 El login resolvía exclusivamente por email. La ambigüedad de `users.name`
 impedía usarlo como identificador de acceso y hacía imposible garantizar
@@ -35,8 +35,9 @@ unicidad case-insensitive sin una regla canónica.
    más un `CHECK` de forma en PostgreSQL. No se usan extensiones.
 4. `POST /api/v1/auth/login` recibe un único campo `identifier`. Si contiene
    `@` se resuelve como email; en caso contrario, como `username`.
-5. No se agrega `display_name`. La UI muestra el nombre de `people` cuando
-   existe perfil vinculado y cae a `username` antes del wizard.
+5. No se agrega `display_name`. La UI muestra el nombre de `people` (creado
+   junto con la cuenta en el bootstrap) y cae a `username` si no existiera
+   perfil vinculado.
 6. El alias puede actualizarse; cada cambio se registra en
    `academic_audit_logs` (sin cooldown en esta fase).
 7. Las cuentas existentes se migran de forma determinista desde la parte

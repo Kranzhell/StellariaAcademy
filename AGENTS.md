@@ -147,12 +147,13 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   derivados de `employees.employee_type`. El JWT lleva los claims tipados
   `sub` (UUID), `username`, `email`, `role`, `employee_id`; `CurrentUser` los
   expone.
-- **Auth**: sin registro público. `POST /api/v1/auth/bootstrap` (solo
-  `username`+`email`+`password`, idempotente → 409) crea al director de facto;
-  `login` acepta `identifier` (email o `username`), `forgot` y `reset`
-  (mailer stub en dev/test). Primer director completa `people`/`employees` con
-  el wizard (Fase 3). `users.username` es el alias de acceso; el nombre real
-  vive en `people.first_names`/`last_names`.
+- **Auth**: sin registro público. `POST /api/v1/auth/bootstrap` (idempotente →
+  409) crea en una sola transacción la persona, el empleado director y el
+  usuario ya vinculado; recibe `username`+`email`+`password` más
+  `first_names`/`last_names` requeridos y `document_type`/`document_number`
+  opcionales. `login` acepta `identifier` (email o `username`), `forgot` y
+  `reset` (mailer stub en dev/test). `users.username` es el alias de acceso; el
+  nombre real vive en `people.first_names`/`last_names`.
 - **Errores**: `{ "error": "<code>", "description": "<texto>" }` (ErrorDetail
   de Loco) con códigos estables (`validation_error`, `invalid_credentials`,
   `forbidden`, `not_found`, `bootstrap_done`, …).

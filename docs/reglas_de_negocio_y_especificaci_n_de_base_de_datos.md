@@ -25,9 +25,19 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
 
 1. **Colegio único (Sin registro público):** Ningún usuario externo puede auto-registrarse. Se eliminan por completo las rutas de registro, verificación de correo y enlaces mágicos (`register`, `verify`, `resend-verification-mail`, `magic-link`).
 2. **Inicialización del Director (`POST /api/v1/auth/bootstrap`):**
-   * Recibe únicamente `username`, `email` y `password` (mínimo 8 caracteres), sin requerir tokens previos. `username` es el alias de acceso de la cuenta, **no** el nombre de la persona.
-   * Es estrictamente **idempotente**: si ya existe al menos un registro en `users`, devuelve `409 Conflict`.
-   * El primer usuario creado actúa como **Director de facto** en el sistema (el JWT emite `role = "director"` y `employee_id = null`) hasta que complete el **Wizard del Director** (Fase 3), donde crea su registro en `people` y `employees` (`employee_type = 'director'`).
+   * Recibe `username`, `email`, `password` (mínimo 8), `first_names` y
+     `last_names` (requeridos), y opcionalmente el par
+     `document_type` + `document_number` (normalizado). Sin tokens previos.
+     `username` es el alias de acceso de la cuenta, **no** el nombre de la
+     persona.
+   * Es estrictamente **idempotente**: si ya existe al menos un registro en
+     `users`, devuelve `409 Conflict`.
+   * En una sola transacción atómica crea la persona (heredando el email de
+     acceso cuando no se envía otro), el empleado con
+     `employee_type = 'director'` y `hired_on = CURRENT_DATE`, y el usuario ya
+     vinculado por `employee_id`. **No existe wizard ni estado intermedio**: el
+     Director nace completo y su primer login ya emite `role = "director"` con
+     `employee_id`.
 3. **Inicio de sesión (`POST /api/v1/auth/login`):**
    * Recibe `identifier` y `password`. `identifier` acepta el email o el alias de acceso (`username`); si contiene `@` se resuelve como email, en caso contrario como alias.
    * La búsqueda es case-insensitive (normalización en Rust) y mantiene respuesta genérica `401 invalid_credentials` junto con verificación Argon2 de relleno para no permitir enumeración de cuentas por tiempo.
@@ -36,7 +46,7 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
    * En desarrollo y pruebas, el mailer de Loco opera en modo `stub` (sin requerir servidor SMTP externo).
 5. **Derivación de Roles y Alcance (RBAC):**
    * Los 4 roles del sistema (`director`, `coordinator`, `teacher`, `administrative`) se derivan de `employees.employee_type`.
-   * El JWT incluye los claims tipados: `sub` (UUID del usuario), `username`, `email`, `role` y `employee_id` (nullable solo durante el estado pre-wizard del director).
+   * El JWT incluye los claims tipados: `sub` (UUID del usuario), `username`, `email`, `role` y `employee_id` (UUID del empleado vinculado; el bootstrap garantiza que todo usuario nace vinculado).
 
 ### 1.2 Reglas de Base de Datos (`users`)
 
@@ -44,7 +54,7 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
 * **Columnas eliminadas del starter de Loco:** `pid`, `email_verification_token`, `email_verification_sent_at`, `email_verified_at`, `magic_link_token`, `magic_link_expiration`.
 * **Columnas eliminadas del esquema legacy:** `external_auth_subject` y su constraint XOR. `password_hash` es `NOT NULL`.
 * **Alias de acceso (`username`):** sustituye al antiguo `name` libre. Regla canónica: `varchar(32) NOT NULL`, 3–32 caracteres, empieza por letra ASCII y solo admite `[a-z0-9._]`, sin puntos consecutivos ni punto final. La normalización (`trim` + `to_lowercase`) y la validación viven en Rust; la base protege la forma con `chk_users_username_format` y la unicidad case-insensitive con `CREATE UNIQUE INDEX ux_users_username_lower ON users (LOWER(username))`.
-* **Nombre de la persona:** no se almacena en `users`. La identidad legal/contacto vive en `people.first_names` y `people.last_names`; la UI usa `username` como respaldo antes de que el Director complete el wizard.
+* **Nombre de la persona:** no se almacena en `users`. La identidad legal/contacto vive en `people.first_names` y `people.last_names`; el bootstrap del Director la crea junto con la cuenta.
 * **Normalización de email:** Todo email se guarda en minúsculas desde la aplicación y se protege en base de datos con `CREATE UNIQUE INDEX ux_users_email_lower ON users (LOWER(email))`.
 * **Vínculo laboral:** `employee_id uuid UNIQUE NULL REFERENCES employees(id) ON DELETE RESTRICT`.
 
@@ -153,11 +163,11 @@ El sistema implementa tres modelos de evaluación mutuamente excluyentes según 
   * En aplicación: `V` y `E` conservan solo dígitos (sin puntos ni espacios); `P` se convierte a mayúsculas sin espacios.
   * En base de datos: índice único parcial `ux_people_document_active ON people (document_type, LOWER(document_number)) WHERE deleted_at IS NULL AND document_number IS NOT NULL`.
 * **Código de empleado (`employees.employee_code`):**
-  * Se mantiene **nullable** (o autogenerado internamente) con índice único parcial `WHERE deleted_at IS NULL AND employee_code IS NOT NULL`. No debe ser obligatorio manual para no entorpecer el Wizard del Director.
+  * Se mantiene **nullable** (o autogenerado internamente) con índice único parcial `WHERE deleted_at IS NULL AND employee_code IS NOT NULL`. No debe ser obligatorio manual para no entorpecer el alta inicial del Director.
 * **Parentesco (`student_guardians.relationship`):**
   * Se tipa con el enum `guardian_relationship_type`: `mother`, `father`, `grandparent`, `sibling`, `tutor`, `other`.
 * **Emails independientes:**
-  * El Wizard del Director copia inicialmente `users.email` hacia `people.email`; a partir de ahí son independientes (`users.email` es credencial de acceso única, `people.email` es dato de contacto).
+  * El bootstrap del Director copia inicialmente `users.email` hacia `people.email`; a partir de ahí son independientes (`users.email` es credencial de acceso única, `people.email` es dato de contacto).
 * **Alias y nombre de persona independientes:**
   * `users.username` es la credencial pública de acceso (login/UI); `people.first_names` y `people.last_names` son la identidad de la persona. No se reutiliza el alias como nombre legal ni se agrega un `display_name` ambiguo (ver ADR-0001).
 
