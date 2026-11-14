@@ -3,9 +3,11 @@ use chrono::{Duration, offset::Local};
 use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
+use std::sync::LazyLock;
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
+use super::_entities::{employees, sea_orm_active_enums::EmployeeType};
 
 /// Expiración del token de recuperación de contraseña (forgot/reset).
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
@@ -13,6 +15,21 @@ pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 /// Longitud mínima y máxima permitida para contraseñas.
 pub const PASSWORD_MIN_LENGTH: usize = 8;
 pub const PASSWORD_MAX_LENGTH: usize = 128;
+
+/// Advisory lock que serializa el bootstrap entre procesos/peticiones.
+///
+/// Es una primitiva de bloqueo (sin semántica de negocio ni mapeo de entidad),
+/// por lo que se ejecuta como SQL directo — misma excepción justificada que el
+/// `SELECT 1` de los health checks.
+const BOOTSTRAP_ADVISORY_LOCK_SQL: &str =
+    "SELECT pg_advisory_xact_lock(hashtext('stellaria_bootstrap')::bigint)";
+
+/// Hash Argon2 de relleno para que un login con email inexistente tarde lo
+/// mismo que uno con contraseña incorrecta (anti-enumeración por timing).
+static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
+    hash::hash_password("stellaria-dummy-password")
+        .expect("el hash de relleno Argon2 debe poder calcularse")
+});
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
@@ -70,6 +87,29 @@ pub fn validate_password(password: &str) -> std::result::Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Valida el payload completo de registro/bootstrap (nombre, email y
+/// contraseña). Devuelve el mensaje listo para `400 validation_error`.
+///
+/// # Errors
+///
+/// Cuando el nombre, el email o la contraseña no cumplen las reglas.
+pub fn validate_register_params(params: &RegisterParams) -> std::result::Result<(), String> {
+    let validator = Validator {
+        name: params.name.trim().to_string(),
+        email: normalize_email(&params.email),
+    };
+    validator::Validate::validate(&validator).map_err(|err| err.to_string())?;
+    validate_password(&params.password)
+}
+
+/// Ejecuta una verificación Argon2 de relleno cuando el email no existe.
+///
+/// Sin esto, un login con email desconocido responde notablemente más rápido
+/// que uno con contraseña incorrecta y permite enumerar usuarios.
+pub fn verify_dummy_password(password: &str) {
+    let _ = hash::verify_password(password, &DUMMY_PASSWORD_HASH);
 }
 
 #[async_trait::async_trait]
@@ -211,33 +251,97 @@ impl Model {
         let normalized = normalize_email(&params.email);
         let txn = db.begin().await?;
 
-        if users::Entity::find()
-            .filter(
-                model::query::condition()
-                    .eq(users::Column::Email, &normalized)
-                    .build(),
-            )
-            .one(&txn)
-            .await?
-            .is_some()
-        {
-            return Err(ModelError::EntityAlreadyExists {});
+        if Self::email_exists(&txn, &normalized).await? {
+            return Err(ModelError::EntityAlreadyExists);
         }
 
-        let password_hash =
-            hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
-        let user = users::ActiveModel {
-            name: ActiveValue::set(params.name.clone()),
-            email: ActiveValue::set(normalized),
-            password_hash: ActiveValue::set(password_hash),
-            ..Default::default()
-        }
-        .insert(&txn)
-        .await?;
-
+        let user = Self::insert_with_password(&txn, params, &normalized).await?;
         txn.commit().await?;
 
         Ok(user)
+    }
+
+    /// Crea el primer usuario del sistema (Director de facto) de forma
+    /// idempotente y segura ante concurrencia.
+    ///
+    /// El advisory lock transaccional serializa dos bootstraps simultáneos:
+    /// el segundo espera, ve que ya existe un usuario y devuelve
+    /// `ModelError::EntityAlreadyExists` (el controlador lo traduce a
+    /// `409 bootstrap_done`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando ya existe al menos un usuario o la persistencia falla.
+    pub async fn bootstrap(db: &DatabaseConnection, params: &RegisterParams) -> ModelResult<Self> {
+        let txn = db.begin().await?;
+        txn.execute_unprepared(BOOTSTRAP_ADVISORY_LOCK_SQL).await?;
+
+        if users::Entity::find().one(&txn).await?.is_some() {
+            return Err(ModelError::EntityAlreadyExists);
+        }
+
+        let normalized = normalize_email(&params.email);
+        let user = Self::insert_with_password(&txn, params, &normalized).await?;
+        txn.commit().await?;
+
+        Ok(user)
+    }
+
+    /// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.
+    ///
+    /// Sin empleado vinculado (`employee_id = null`) el usuario es el Director
+    /// de facto del estado pre-wizard.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el empleado vinculado no existe o falla la consulta.
+    pub async fn resolve_role(&self, db: &DatabaseConnection) -> ModelResult<&'static str> {
+        let Some(employee_id) = self.employee_id else {
+            return Ok("director");
+        };
+
+        let employee = employees::Entity::find_by_id(employee_id)
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+
+        Ok(match employee.employee_type {
+            EmployeeType::Director => "director",
+            EmployeeType::Coordinator => "coordinator",
+            EmployeeType::Teacher => "teacher",
+            EmployeeType::Administrative => "administrative",
+        })
+    }
+
+    async fn email_exists(db: &impl ConnectionTrait, normalized: &str) -> ModelResult<bool> {
+        Ok(users::Entity::find()
+            .filter(
+                model::query::condition()
+                    .eq(users::Column::Email, normalized)
+                    .build(),
+            )
+            .one(db)
+            .await?
+            .is_some())
+    }
+
+    async fn insert_with_password(
+        db: &impl ConnectionTrait,
+        params: &RegisterParams,
+        normalized: &str,
+    ) -> ModelResult<Self> {
+        let password_hash =
+            hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
+
+        users::ActiveModel {
+            name: ActiveValue::set(params.name.trim().to_string()),
+            email: ActiveValue::set(normalized.to_string()),
+            password_hash: ActiveValue::set(password_hash),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .map_err(ModelError::from)
     }
 
     /// Genera un JWT con los claims tipados del sistema:

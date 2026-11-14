@@ -46,10 +46,17 @@ impl Hooks for App {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes()
+    fn routes(ctx: &AppContext) -> AppRoutes {
+        let routes = AppRoutes::with_default_routes()
             .add_route(controllers::auth::routes())
-            .add_route(controllers::health::routes())
+            .add_route(controllers::health::routes());
+
+        // Sondas de RBAC disponibles únicamente en tests.
+        if ctx.environment == Environment::Test {
+            routes.add_route(controllers::probe::routes())
+        } else {
+            routes
+        }
     }
 
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
