@@ -2,9 +2,12 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::models::{
-    _entities::users,
-    users::{self as user_rules, RegisterParams},
+use crate::{
+    models::{
+        _entities::users,
+        users::{self as user_rules, RegisterParams},
+    },
+    views::directory::{validate_document_pair, validate_names},
 };
 
 // =============================================================================
@@ -22,16 +25,24 @@ pub struct LoginParams {
 }
 
 /// Payload de `POST /api/v1/auth/bootstrap` (Director de facto).
+///
+/// El bootstrap crea en una sola transacción la persona, el empleado
+/// (`employee_type = 'director'`) y el usuario ya vinculado por `employee_id`:
+/// el Director nace completo y no existe estado intermedio pre-wizard.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BootstrapParams {
     pub username: String,
     pub email: String,
     pub password: String,
+    pub first_names: String,
+    pub last_names: String,
+    pub document_type: Option<String>,
+    pub document_number: Option<String>,
 }
 
 impl BootstrapParams {
-    /// Valida la forma del alias, el email y la contraseña contra las reglas
-    /// canónicas del dominio.
+    /// Valida la forma del alias, el email, la contraseña, el nombre legal y el
+    /// par de documento.
     ///
     /// # Errors
     ///
@@ -41,7 +52,12 @@ impl BootstrapParams {
             username: self.username.clone(),
             email: self.email.clone(),
             password: self.password.clone(),
-        })
+        })?;
+        validate_names(&self.first_names, &self.last_names)?;
+        validate_document_pair(
+            self.document_type.as_deref(),
+            self.document_number.as_deref(),
+        )
     }
 }
 

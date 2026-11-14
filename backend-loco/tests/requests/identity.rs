@@ -83,6 +83,8 @@ async fn bootstrap_returns_201_with_director_role() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "maria_gonzalez",
             "email": "maria@test.edu",
             "password": "una-contrasenia-segura-2026"
@@ -95,9 +97,33 @@ async fn bootstrap_returns_201_with_director_role() {
     assert_eq!(body["username"], "maria_gonzalez");
     assert_eq!(body["email"], "maria@test.edu");
     assert_eq!(body["role"], "director");
-    assert!(body["employee_id"].is_null());
+    assert!(
+        body["employee_id"].is_string(),
+        "el bootstrap vincula empleado desde el inicio"
+    );
     assert!(body.get("token").is_none(), "bootstrap no emite token");
     assert_eq!(count_users(&app).await, 1);
+
+    // La persona y el empleado director nacen en la misma transacción.
+    let user = users::Model::find_by_email(&app.app_context.db, "maria@test.edu")
+        .await
+        .expect("user should exist");
+    let employee_id = user.employee_id.expect("bootstrap links employee_id");
+    let employee = employees::Entity::find_by_id(employee_id)
+        .one(&app.app_context.db)
+        .await
+        .expect("employee query should run")
+        .expect("employee should exist");
+    assert_eq!(employee.employee_type, EmployeeType::Director);
+    assert_eq!(employee.hired_on, Some(chrono::Local::now().date_naive()));
+    let person = people::Entity::find_by_id(employee.person_id)
+        .one(&app.app_context.db)
+        .await
+        .expect("person query should run")
+        .expect("person should exist");
+    assert_eq!(person.first_names, "Directora");
+    assert_eq!(person.last_names, "Prueba");
+    assert_eq!(person.email.as_deref(), Some("maria@test.edu"));
 }
 
 #[tokio::test]
@@ -109,6 +135,8 @@ async fn bootstrap_returns_409_when_a_user_already_exists() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "otro",
             "email": "otro@test.edu",
             "password": "password123"
@@ -127,6 +155,8 @@ async fn bootstrap_returns_400_when_password_is_too_short() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "maria",
             "email": "short@test.edu",
             "password": "sevench"
@@ -145,6 +175,8 @@ async fn bootstrap_accepts_an_eight_character_password() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "maria",
             "email": "minlen@test.edu",
             "password": "12345678"
@@ -162,6 +194,8 @@ async fn bootstrap_returns_400_when_email_is_invalid() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "maria",
             "email": "not-an-email",
             "password": "password123"
@@ -180,6 +214,8 @@ async fn bootstrap_normalizes_the_email() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "Directora",
             "email": "  Directora@Test.EDU ",
             "password": "password123"
@@ -197,11 +233,15 @@ async fn concurrent_bootstraps_create_exactly_one_user() {
     let app = TestApp::spawn().await;
 
     let first = app.server.post("/api/v1/auth/bootstrap").json(&json!({
+        "first_names": "Directora",
+        "last_names": "Prueba",
         "username": "primero",
         "email": "primero@test.edu",
         "password": "password123"
     }));
     let second = app.server.post("/api/v1/auth/bootstrap").json(&json!({
+        "first_names": "Directora",
+        "last_names": "Prueba",
         "username": "segundo",
         "email": "segundo@test.edu",
         "password": "password123"
@@ -233,7 +273,7 @@ async fn concurrent_bootstraps_create_exactly_one_user() {
 // ── Login ───────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn login_returns_token_role_expiry_and_null_employee() {
+async fn login_returns_token_role_expiry_and_employee() {
     let app = TestApp::spawn().await;
     prepare_data::bootstrap(&app, "Directora", "directora@test.edu", "password123").await;
 
@@ -248,7 +288,10 @@ async fn login_returns_token_role_expiry_and_null_employee() {
     let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
     assert!(body["token"].as_str().is_some_and(|t| !t.is_empty()));
     assert_eq!(body["role"], "director");
-    assert!(body["employee_id"].is_null());
+    assert!(
+        body["employee_id"].is_string(),
+        "el Director nace vinculado a su empleado"
+    );
     assert!(body["user_id"].is_string());
 
     let expires_at = body["expires_at"]
@@ -327,6 +370,8 @@ async fn bootstrap_rejects_an_invalid_username() {
             .server
             .post("/api/v1/auth/bootstrap")
             .json(&json!({
+                "first_names": "Directora",
+                "last_names": "Prueba",
                 "username": username,
                 "email": "invalid@test.edu",
                 "password": "password123"
@@ -346,6 +391,8 @@ async fn bootstrap_normalizes_the_username() {
         .server
         .post("/api/v1/auth/bootstrap")
         .json(&json!({
+            "first_names": "Directora",
+            "last_names": "Prueba",
             "username": "  Maria.Gonzalez  ",
             "email": "maria@test.edu",
             "password": "password123"

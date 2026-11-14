@@ -24,7 +24,14 @@ async fn can_login_and_read_current_user() {
     assert_eq!(body["username"], prepare_data::USER_USERNAME);
     assert_eq!(body["role"], "director");
     assert_eq!(body["user_id"], login.user.id.to_string());
-    assert!(body["employee_id"].is_null());
+    assert_eq!(
+        body["employee_id"].as_str().expect("employee_id"),
+        login
+            .user
+            .employee_id
+            .expect("bootstrap links employee_id")
+            .to_string()
+    );
 }
 
 #[tokio::test]

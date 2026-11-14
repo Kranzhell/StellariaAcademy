@@ -373,9 +373,14 @@ impl Model {
             return Err(ModelError::EntityAlreadyExists);
         }
 
-        let user =
-            Self::insert_with_password(&txn, &params.username, &params.email, &params.password)
-                .await?;
+        let user = Self::insert_with_password(
+            &txn,
+            &params.username,
+            &params.email,
+            &params.password,
+            None,
+        )
+        .await?;
         txn.commit().await?;
 
         Ok(user)
@@ -420,7 +425,8 @@ impl Model {
     /// Inserta un usuario normalizando alias/email y hasheando la contraseña.
     ///
     /// Es una primitiva de persistencia: la orquestación (bootstrap, creación
-    /// con reglas) vive en `services/identity/`.
+    /// con reglas) vive en `services/identity/`. El `employee_id` se vincula en
+    /// la misma inserción cuando el alta crea persona y empleado (bootstrap).
     ///
     /// # Errors
     ///
@@ -430,6 +436,7 @@ impl Model {
         username: &str,
         email: &str,
         password: &str,
+        employee_id: Option<Uuid>,
     ) -> ModelResult<Self> {
         let password_hash = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
 
@@ -437,6 +444,7 @@ impl Model {
             username: ActiveValue::set(normalize_username(username)),
             email: ActiveValue::set(normalize_email(email)),
             password_hash: ActiveValue::set(password_hash),
+            employee_id: ActiveValue::set(employee_id),
             ..Default::default()
         }
         .insert(db)

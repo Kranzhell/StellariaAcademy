@@ -5,6 +5,7 @@
 //! extrae los claims, valida la forma y renderiza.
 
 use loco_rs::{auth::jwt, model::ModelError, prelude::*};
+use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
 use serde_json::Map;
 use uuid::Uuid;
 
@@ -12,27 +13,41 @@ use crate::{
     errors,
     mailers::auth::AuthMailer,
     models::{
-        _entities::{employees, sea_orm_active_enums::EmployeeType},
+        _entities::{
+            employees,
+            sea_orm_active_enums::{EmployeeType, GenderType},
+        },
+        people,
         users::{self, Model},
     },
-    views::auth::{
-        BootstrapParams, CurrentResponse, ForgotParams, LoginParams, LoginResponse, ResetParams,
+    views::{
+        auth::{
+            BootstrapParams, CurrentResponse, ForgotParams, LoginParams, LoginResponse, ResetParams,
+        },
+        directory::parse_document_type,
     },
 };
 
 /// Crea el primer usuario del sistema (Director de facto) de forma idempotente
 /// y segura ante concurrencia.
 ///
+/// En una sola transacción crea la persona, el empleado
+/// (`employee_type = 'director'`) y el usuario ya vinculado por `employee_id`:
+/// el Director nace completo y no hay estado intermedio pre-wizard. El
+/// `people.email` hereda el email de acceso.
+///
 /// El advisory lock transaccional serializa dos bootstraps simultáneos: el
 /// segundo espera, ve que ya existe un usuario y responde `409 bootstrap_done`.
 ///
 /// # Errors
 ///
-/// Cuando ya existe al menos un usuario o la persistencia falla.
+/// Cuando ya existe al menos un usuario, el documento no es válido o la
+/// persistencia falla.
 pub async fn bootstrap(
     ctx: &AppContext,
     params: &BootstrapParams,
 ) -> Result<(Model, &'static str)> {
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
     users::acquire_bootstrap_lock(&txn).await?;
 
@@ -40,8 +55,59 @@ pub async fn bootstrap(
         return Err(errors::bootstrap_done());
     }
 
-    let user = Model::insert_with_password(&txn, &params.username, &params.email, &params.password)
-        .await?;
+    let document_type = params
+        .document_type
+        .as_deref()
+        .map(parse_document_type)
+        .transpose()
+        .map_err(errors::validation_error)?;
+    let document_number = match (document_type, params.document_number.as_deref()) {
+        (Some(document_type), Some(raw)) => Some(people::normalize_document(document_type, raw)),
+        _ => None,
+    };
+
+    let person = people::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        first_names: ActiveValue::Set(params.first_names.trim().to_string()),
+        last_names: ActiveValue::Set(params.last_names.trim().to_string()),
+        document_type: ActiveValue::Set(document_type),
+        document_number: ActiveValue::Set(document_number),
+        birth_date: ActiveValue::Set(None),
+        gender: ActiveValue::Set(GenderType::Unspecified),
+        address: ActiveValue::Set(None),
+        phone: ActiveValue::Set(None),
+        email: ActiveValue::Set(Some(users::normalize_email(&params.email))),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        deleted_at: ActiveValue::Set(None),
+    }
+    .insert(&txn)
+    .await?;
+
+    let employee = employees::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        person_id: ActiveValue::Set(person.id),
+        employee_code: ActiveValue::Set(None),
+        employee_type: ActiveValue::Set(EmployeeType::Director),
+        position: ActiveValue::Set(None),
+        specialty: ActiveValue::Set(None),
+        hired_on: ActiveValue::Set(Some(chrono::Local::now().date_naive())),
+        ended_on: ActiveValue::Set(None),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        deleted_at: ActiveValue::Set(None),
+    }
+    .insert(&txn)
+    .await?;
+
+    let user = Model::insert_with_password(
+        &txn,
+        &params.username,
+        &params.email,
+        &params.password,
+        Some(employee.id),
+    )
+    .await?;
     txn.commit().await?;
 
     let role = resolve_role(&ctx.db, user.employee_id).await?;

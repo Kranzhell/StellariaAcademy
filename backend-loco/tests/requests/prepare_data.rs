@@ -16,6 +16,9 @@ pub struct LoggedInUser {
 }
 
 /// Crea la cuenta inicial por el endpoint público de bootstrap y valida el 201.
+///
+/// El bootstrap crea persona + empleado (`director`) + usuario vinculado, así
+/// que el payload incluye el nombre legal del Director.
 pub async fn bootstrap(
     app: &TestApp,
     username: &str,
@@ -29,6 +32,8 @@ pub async fn bootstrap(
             "username": username,
             "email": email,
             "password": password,
+            "first_names": "Director",
+            "last_names": "Prueba",
         }))
         .await;
 
