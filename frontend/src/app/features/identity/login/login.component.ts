@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
+import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
 import { ConstellationBackdropComponent } from '@shared/constellation-backdrop/constellation-backdrop.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
@@ -18,8 +19,9 @@ import { IdentityService } from '../identity.service';
 // — brand panel izquierdo con wordmark SVG + tagline + atmosfera
 // + constellation backdrop, form panel derecho con el card compacto
 // del formulario. En < 1024px colapsa a columna unica. Tras login
-// exitoso navega al 'returnUrl' o al panel. Link 'olvide mi
-// contrasena' permanece como placeholder deshabilitado.
+// exitoso navega al destino pendiente recordado en memoria (o al
+// panel). Link 'olvide mi contrasena' permanece como placeholder
+// deshabilitado.
 // =============================================================================
 
 @Component({
@@ -34,6 +36,7 @@ export class LoginComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly pendingRedirect = inject(PendingRedirectService);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -46,7 +49,7 @@ export class LoginComponent {
 
   constructor() {
     if (this.session.isLoggedIn()) {
-      void this.router.navigate([this.returnUrl()]);
+      void this.router.navigateByUrl(this.pendingRedirect.consume());
     }
   }
 
@@ -62,17 +65,13 @@ export class LoginComponent {
     this.identity.login(this.form.getRawValue()).subscribe({
       next: (response) => {
         this.session.start(response);
-        void this.router.navigateByUrl(this.returnUrl());
+        void this.router.navigateByUrl(this.pendingRedirect.consume());
       },
       error: (err: HttpErrorResponse & AppError) => {
         this.loading.set(false);
         this.errorMessage.set(this.translateError(err));
       },
     });
-  }
-
-  private returnUrl(): string {
-    return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
   }
 
   private querySuccess(): string | null {
