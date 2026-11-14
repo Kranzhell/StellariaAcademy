@@ -18,6 +18,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/identity/setup/setup.component').then((m) => m.SetupComponent),
   },
+  {
+    path: 'identity/forgot',
+    loadComponent: () =>
+      import('./features/identity/forgot/forgot.component').then((m) => m.ForgotComponent),
+  },
+  {
+    path: 'identity/reset',
+    loadComponent: () =>
+      import('./features/identity/reset/reset.component').then((m) => m.ResetComponent),
+  },
   // Rutas autenticadas envueltas por el shell (header sticky con
   // wordmark + nav + avatar pill + menú de usuario).
   {

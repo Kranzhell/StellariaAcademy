@@ -1,0 +1,92 @@
+<div class="grid lg:grid-cols-2 min-h-[100dvh]">
+  <aside class="reset__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
+    <stl-constellation-backdrop variant="login" [opacity]="0.10" />
+
+    <div class="relative z-10 lg:hidden">
+      <stl-wordmark size="lg" />
+    </div>
+
+    <div class="relative z-10 mt-10 lg:mt-0 lg:max-w-md">
+      <stl-wordmark size="lg" class="hidden lg:inline-flex" />
+      <p class="font-display text-2xl lg:text-3xl text-(--color-text) mt-8 leading-tight">
+        Nueva contraseña.
+      </p>
+      <p class="text-sm lg:text-base text-(--color-text-muted) mt-3 max-w-sm leading-relaxed">
+        Elige una contraseña de al menos 8 caracteres. Al guardarla, podrás
+        iniciar sesión con ella de inmediato.
+      </p>
+    </div>
+
+    <div class="relative z-10 mt-10 lg:mt-0">
+      <p class="text-xs uppercase tracking-[0.18em] text-(--color-accent-warm)">Stellaria Academy</p>
+    </div>
+  </aside>
+
+  <main class="reset__form flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-12">
+    <section class="w-full max-w-sm rounded-2xl p-px bg-gradient-to-b from-(--color-border) to-(--color-border)/40 shadow-sm">
+      <div class="bg-(--color-surface) rounded-[calc(theme(borderRadius.2xl)-1px)] p-5 sm:p-6">
+        <header class="mb-5">
+          <h1 class="text-lg font-semibold text-(--color-text)">Restablecer contraseña</h1>
+          <p class="text-xs text-(--color-text-muted) mt-1">
+            Ingresa y confirma tu nueva contraseña.
+          </p>
+        </header>
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="reset-password" class="text-sm font-medium text-(--color-text)">
+              Nueva contraseña
+            </label>
+            <stl-password-input
+              inputId="reset-password"
+              autocomplete="new-password"
+              [minlength]="8"
+              [maxlength]="128"
+              formControlName="password" />
+            @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+              <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
+            }
+            @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
+              <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="reset-confirm" class="text-sm font-medium text-(--color-text)">
+              Confirmar contraseña
+            </label>
+            <stl-password-input
+              inputId="reset-confirm"
+              autocomplete="new-password"
+              formControlName="confirm" />
+            @if (form.controls.confirm.hasError('required') && form.controls.confirm.touched) {
+              <p class="text-xs text-danger-500">Confirma tu contraseña</p>
+            }
+          </div>
+
+          @if (errorMessage(); as msg) {
+            <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
+          }
+
+          <button
+            type="submit"
+            [disabled]="loading() || form.invalid || token.length === 0"
+            class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] flex items-center justify-center gap-2 min-h-11">
+            @if (loading()) {
+              <span>Guardando…</span>
+            } @else {
+              <span>Guardar contraseña</span>
+            }
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-(--color-border) text-center text-sm">
+          <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">
+            <span class="material-symbols-outlined text-base">arrow_back</span>
+            Volver a iniciar sesión
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
