@@ -249,10 +249,10 @@ export class EnrollmentsListComponent {
 
   private loadCreateDependencies(): void {
     this.directory
-      .listStudents({ limit: 100 })
+      .listStudents({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<StudentResponse>) => {
+        next: (page) => {
           this.studentOptions.set(
             page.items.map((s) => ({
               value: s.id,
