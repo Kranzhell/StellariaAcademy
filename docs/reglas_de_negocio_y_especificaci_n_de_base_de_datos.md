@@ -192,3 +192,53 @@ El sistema implementa tres modelos de evaluación mutuamente excluyentes según 
 
 * Se eliminan los 14 índices compuestos de paginación por cursor `(created_at DESC, id DESC)` del esquema anterior y se reemplazan por índices simples orientados a paginación `page/page_size` de Loco, conservando los índices parciales `WHERE deleted_at IS NULL` y las cláusulas `INCLUDE` en lecturas críticas.
 * Las tablas inmutables o de reemplazo histórico (`student_guardians`, `student_evaluation_grades`, `term_subject_results`, `annual_subject_results`, `academic_audit_logs`) no llevan `deleted_at` ni trigger `updated_at` por diseño (auditoría append-only).
+
+---
+
+## 5. Modelo Pedagógico Docente, `TeacherScope` y Horarios por Etapa
+
+La distinción operativa depende del `academic_stage` del nivel asociado al curso (`courses.academic_level_id → academic_levels.stage`). Estas reglas **no modifican** `m0001_baseline_schema`: se implementan en la capa de servicios y en las autorizaciones (Fases 4, 5 y 6).
+
+### 5.1 Modelo Pedagógico por Etapa: Docente de Aula, Especialista y Profesor Guía
+
+#### A. Preescolar (`preschool`) y Primaria (`primary`) — Modelo de Docente de Aula + Especialistas
+
+* **Docente de Aula (`courses.homeroom_teacher_id`):** Es el maestro integral titular de la sección.
+* **Auto-asignación en materias regulares (`subjects.is_specialty = false`):**
+  * Al asignar un `homeroom_teacher_id` a un curso de Preescolar o Primaria, el servicio debe crear automáticamente (dentro de la misma transacción) un registro en `teacher_assignments` con `role = 'primary'` y `status = 'active'` para cada `course_subject` activa del curso cuya materia tenga `is_specialty = false` y que aún no tenga un titular `primary` activo.
+  * Igualmente, si el curso ya tiene `homeroom_teacher_id` y se le agrega una nueva `course_subject` con `is_specialty = false` sin especificar docente, se auto-asigna al `homeroom_teacher_id` como `primary`.
+* **Materias de Especialidad (`subjects.is_specialty = true`):**
+  * Asignaturas como Inglés, Educación Física, Música o Informática (`is_specialty = true`) **nunca** se auto-asignan al Docente de Aula. Quedan sin docente titular hasta que se asigne explícitamente al Docente Especialista en `teacher_assignments` (quien puede ser titular de esa materia en múltiples grados y secciones).
+* **Excepciones manuales:**
+  * Aunque una materia sea `is_specialty = false`, un coordinador o director puede reemplazar manualmente el `teacher_assignment` (`primary`) de esa `course_subject` puntual por otro docente sin alterar el `courses.homeroom_teacher_id` de la sección.
+* **Regla de Reemplazo de Docente de Aula a mitad de año:**
+  * Si en un curso de Preescolar o Primaria se cambia el `homeroom_teacher_id` de un empleado `A` a un empleado `B`, el servicio debe ejecutar en una sola transacción:
+    1. Pasar a `status = 'inactive'` (y fijar `valid_until = CURRENT_DATE`) todas las `teacher_assignments` activas donde el empleado `A` sea `primary` dentro de ese curso en materias con `is_specialty = false`.
+    2. Crear las nuevas `teacher_assignments` con `role = 'primary'`, `status = 'active'` y `valid_from = CURRENT_DATE` para el empleado `B` en esas mismas `course_subjects` (preservando intactas las asignaciones de los especialistas).
+
+#### B. Bachillerato (`high_school`) — Modelo Departamental por Asignatura + Profesor Guía
+
+* **Sin auto-asignación:** En Bachillerato nunca se auto-asignan materias al `homeroom_teacher_id`. Toda `course_subject` requiere asignación explícita de su profesor especialista en `teacher_assignments`.
+* **Profesor Guía (`courses.homeroom_teacher_id`):** Cumple funciones de coordinación y seguimiento estudiantil de la sección. Solo puede dictar y calificar materias en esa sección si además tiene su propio registro activo en `teacher_assignments` para la `course_subject` correspondiente.
+
+### 5.2 Alcance de Permisos Docentes (`TeacherScope` y `via_homeroom_view` — Fases 5 y 6)
+
+* **Alcance Base (Lectura y Escritura):**
+  * Determinado exclusivamente por las filas en `teacher_assignments` con `status = 'active'` y `deleted_at IS NULL` para el `employee_id` del usuario autenticado.
+  * Un docente **únicamente** puede crear, publicar, cerrar o cancelar evaluaciones (`evaluations`), cargar o anular calificaciones (`student_evaluation_grades`), registrar evaluaciones descriptivas de preescolar y calcular resultados en las `course_subjects` donde tenga asignación activa.
+* **Alcance de Docente Guía (`via_homeroom_view` — Solo Lectura):**
+  * Si el docente autenticado es el `courses.homeroom_teacher_id` de un curso activo, adquiere permiso de **solo lectura** (`via_homeroom_view = true`) sobre el libro de calificaciones (`gradebook`), resultados por lapso (`term_subject_results`), resultados anuales (`annual_subject_results`) y progreso descriptivo de **todas** las materias (`course_subjects`) de los alumnos inscritos en esa sección, aunque no las dicte.
+  * **Invariante de seguridad:** `via_homeroom_view` jamás habilita escritura sobre evaluaciones, notas ni horarios de materias donde el guía no tenga `teacher_assignment` activo.
+
+### 5.3 Reglas de Horarios y Anti-Solapamiento por Etapa (`schedule_slots` — Fase 5)
+
+* **Desacoplamiento entre Horarios y Evaluación:**
+  * La carga de evaluaciones y notas depende únicamente de `course_subjects` y `teacher_assignments`, nunca de la existencia previa de `schedule_slots`.
+* **Uso de Horarios según Etapa:**
+  * En **Bachillerato**, `schedule_slots` modela todos los bloques horarios de todas las asignaturas de la sección.
+  * En **Preescolar y Primaria**, dado que el Docente de Aula trabaja por jornada continua con su grupo, el registro de `schedule_slots` para materias regulares (`is_specialty = false`) es opcional; el colegio puede cargar solo los bloques horarios donde intervienen **Especialistas** (`is_specialty = true`) o el horario completo si así lo desea.
+* **Validación Transaccional Anti-Solapamiento (`existing.starts_at < new.ends_at AND existing.ends_at > new.starts_at`):**
+  * Se ejecuta en el servicio antes de insertar o actualizar un `schedule_slot` activo (`deleted_at IS NULL`) para el mismo `school_year_id`, `day_of_week` (y `term_id` si ambos tienen lapso o al menos uno es anual `term_id IS NULL`):
+    1. **`course_schedule_conflict`:** El mismo `course_id` no puede tener dos bloques solapados.
+    2. **`teacher_schedule_conflict`:** El mismo `teacher_employee_id` no puede estar asignado a dos bloques solapados en ningún curso del colegio. En Primaria/Preescolar, durante el bloque de un especialista (`is_specialty = true`), el `teacher_employee_id` del slot es el especialista, por lo que el Docente de Aula queda libre en esa franja sin generar falso conflicto.
+    3. **`classroom_schedule_conflict`:** Si `classroom_id IS NOT NULL`, la misma aula física no puede ocuparse en dos bloques solapados.
