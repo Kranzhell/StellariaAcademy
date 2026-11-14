@@ -118,12 +118,13 @@ async function paged(method, path, pageSize = 100) {
 }
 
 async function login() {
+  // `identifier` acepta email o alias de acceso (users.username).
   const res = await api("POST", "/auth/login", {
-    email: ADMIN_EMAIL,
+    identifier: ADMIN_EMAIL,
     password: ADMIN_PASSWORD,
   });
   TOKEN = res.token;
-  ok("login", `${res.email || ADMIN_EMAIL} · role=${res.role}`);
+  ok("login", `${res.username || res.email || ADMIN_EMAIL} · role=${res.role}`);
   return res;
 }
 
@@ -137,7 +138,7 @@ async function ensureAdminPassword() {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+      body: JSON.stringify({ identifier: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
     });
     if (res.ok) {
       ok("password", `admin already on ${ADMIN_PASSWORD}`);
@@ -1119,6 +1120,13 @@ async function seedTermResults({ enrollmentMap, courseSubjectMatrix, term1, staf
 
 const USER_PASSWORD = "CambiaMe-2026!";
 
+/** Deriva un alias válido ([a-z0-9._], empieza por letra) desde el email. */
+function usernameFromEmail(email) {
+  const local = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._]/g, "");
+  if (/^[a-z]/.test(local) && local.length >= 3) return local.slice(0, 32);
+  return `u${local}`.slice(0, 32);
+}
+
 async function seedUsers({ staff }) {
   const existing = await paged("GET", "/users?limit=100");
   const byEmployeeId = new Map(
@@ -1136,6 +1144,7 @@ async function seedUsers({ staff }) {
     try {
       await api("POST", "/users", {
         employee_id: employee.id,
+        username: usernameFromEmail(s.email),
         email: s.email,
         password: USER_PASSWORD,
         status: "active",
