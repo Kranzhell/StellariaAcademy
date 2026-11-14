@@ -10,16 +10,18 @@ use uuid::Uuid;
 
 use crate::{
     core::authz::{
-        CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, RequirePermission,
-        SubjectManage, SubjectRead, TeacherAssignmentManage, TeacherAssignmentRead,
+        CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EnrollmentManage,
+        EnrollmentRead, RequirePermission, SubjectManage, SubjectRead, TeacherAssignmentManage,
+        TeacherAssignmentRead,
     },
     errors,
-    services::enrollments::{course_subjects, courses, subjects, teacher_assignments},
+    services::enrollments::{course_subjects, courses, enrollments, subjects, teacher_assignments},
     views::enrollments::{
-        CreateCourseRequest, CreateCourseSubjectRequest, CreateSubjectRequest,
-        CreateTeacherAssignmentRequest, ListCoursesQuery, ListSubjectsQuery,
-        ListTeacherAssignmentsQuery, UpdateCourseRequest, UpdateCourseSubjectRequest,
-        UpdateSubjectRequest, UpdateTeacherAssignmentRequest,
+        CreateCourseRequest, CreateCourseSubjectRequest, CreateEnrollmentRequest,
+        CreateSubjectRequest, CreateTeacherAssignmentRequest, ListCoursesQuery,
+        ListEnrollmentsQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery, UpdateCourseRequest,
+        UpdateCourseSubjectRequest, UpdateEnrollmentRequest, UpdateSubjectRequest,
+        UpdateTeacherAssignmentRequest,
     },
 };
 
@@ -237,6 +239,58 @@ async fn delete_teacher_assignment(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
+// ── Enrollments ────────────────────────────────────────────────────────────
+
+#[debug_handler]
+async fn create_enrollment(
+    State(ctx): State<AppContext>,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<CreateEnrollmentRequest>,
+) -> Result<Response> {
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(enrollments::create(&ctx, &req).await?)
+}
+
+#[debug_handler]
+async fn list_enrollments(
+    State(ctx): State<AppContext>,
+    Query(query): Query<ListEnrollmentsQuery>,
+    _: RequirePermission<EnrollmentRead>,
+) -> Result<Response> {
+    format::json(enrollments::list(&ctx, &query).await?)
+}
+
+#[debug_handler]
+async fn get_enrollment(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<EnrollmentRead>,
+) -> Result<Response> {
+    format::json(enrollments::get(&ctx, id).await?)
+}
+
+#[debug_handler]
+async fn update_enrollment(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<UpdateEnrollmentRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    format::json(enrollments::update(&ctx, id, &req).await?)
+}
+
+#[debug_handler]
+async fn delete_enrollment(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<EnrollmentManage>,
+) -> Result<Response> {
+    enrollments::delete(&ctx, id).await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
@@ -271,5 +325,15 @@ pub fn routes() -> Routes {
             get(get_teacher_assignment)
                 .patch(update_teacher_assignment)
                 .delete(delete_teacher_assignment),
+        )
+        .add(
+            "/enrollments",
+            get(list_enrollments).post(create_enrollment),
+        )
+        .add(
+            "/enrollments/{id}",
+            get(get_enrollment)
+                .patch(update_enrollment)
+                .delete(delete_enrollment),
         )
 }

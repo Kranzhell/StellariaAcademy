@@ -67,6 +67,19 @@ async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
     body_json(&body)
 }
 
+async fn patch_year_status(app: &TestApp, token: &str, year_id: &str, status: &str) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/school-years/{year_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": status }))
+        .await;
+    let code = response.status_code();
+    let body = response.text();
+    assert_eq!(code, 200, "patch year to {status} failed ({code}): {body}");
+}
+
 /// Devuelve el id del primer nivel activo de una etapa.
 async fn level_id(app: &TestApp, token: &str, stage: &str) -> String {
     let (key, value) = header(token);
@@ -170,6 +183,40 @@ async fn create_employee(app: &TestApp, token: &str, code: &str, employee_type: 
     let status = response.status_code();
     let body = response.text();
     assert_eq!(status, 201, "create employee failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_student(app: &TestApp, token: &str, code: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/students")
+        .add_header(key, value)
+        .json(&json!({
+            "person": {
+                "first_names": format!("Estudiante {code}"),
+                "last_names": "Prueba"
+            },
+            "student_code": code
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create student failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_enrollment(app: &TestApp, token: &str, student_id: &str, course_id: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({ "student_id": student_id, "course_id": course_id }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create enrollment failed ({status}): {body}");
     body_json(&body)
 }
 
@@ -1032,4 +1079,273 @@ async fn teacher_assignment_list_filters_and_soft_delete() {
         .add_header(key, value)
         .await;
     assert_eq!(get.status_code(), 404);
+}
+
+// ── Matrículas ─────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn enroll_in_planned_year_is_created_active() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    assert_eq!(enrollment["status"], "active");
+    assert_eq!(enrollment["student_id"], id_of(&student));
+    assert_eq!(enrollment["course_id"], id_of(&course));
+    assert_eq!(enrollment["school_year_id"], id_of(&year));
+    assert_eq!(enrollment["student"]["student_code"], "EST-001");
+    assert_eq!(enrollment["course"]["section"], "A");
+    assert_eq!(
+        enrollment["enrollment_date"],
+        chrono::Local::now().date_naive().to_string()
+    );
+}
+
+#[tokio::test]
+async fn enrollment_validates_capacity_and_year_uniqueness() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, "A", None, 1).await;
+    let other_course = create_course(&app, &token, &year_id, &primary, "B", None, 30).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+
+    create_enrollment(&app, &token, &id_of(&first), &id_of(&course)).await;
+
+    let (key, value) = header(&token);
+    let over_capacity = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({ "student_id": id_of(&second), "course_id": id_of(&course) }))
+        .await;
+    assert_eq!(over_capacity.status_code(), 409);
+    assert_eq!(
+        error_code(&over_capacity.text()),
+        "course_capacity_exceeded"
+    );
+
+    let (key, value) = header(&token);
+    let same_year = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&first),
+            "course_id": id_of(&other_course)
+        }))
+        .await;
+    assert_eq!(same_year.status_code(), 409);
+    assert_eq!(
+        error_code(&same_year.text()),
+        "student_already_enrolled_in_year"
+    );
+}
+
+#[tokio::test]
+async fn enrollment_rejects_a_mismatched_school_year() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let first_year = create_year(&app, &token, 2026).await;
+    let second_year = create_year(&app, &token, 2027).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&first_year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&student),
+            "course_id": id_of(&course),
+            "school_year_id": id_of(&second_year)
+        }))
+        .await;
+    assert_eq!(response.status_code(), 400);
+    assert_eq!(error_code(&response.text()), "validation_error");
+}
+
+#[tokio::test]
+async fn withdrawn_enrollment_fixes_withdrawal_date_and_is_terminal() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    let enrollment_id = id_of(&enrollment);
+
+    let (key, value) = header(&token);
+    let withdrawn = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{enrollment_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "withdrawn" }))
+        .await;
+    assert_eq!(withdrawn.status_code(), 200);
+    assert_eq!(
+        body_json(&withdrawn.text())["withdrawal_date"],
+        chrono::Local::now().date_naive().to_string()
+    );
+
+    let (key, value) = header(&token);
+    let reopen = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{enrollment_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "active" }))
+        .await;
+    assert_eq!(reopen.status_code(), 409);
+    assert_eq!(
+        error_code(&reopen.text()),
+        "enrollment_invalid_status_transition"
+    );
+}
+
+#[tokio::test]
+async fn deleting_an_enrollment_frees_capacity() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 1).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&first), &id_of(&course)).await;
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/enrollments/{}", id_of(&enrollment)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    create_enrollment(&app, &token, &id_of(&second), &id_of(&course)).await;
+}
+
+#[tokio::test]
+async fn closed_year_blocks_course_and_enrollment_writes() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    patch_year_status(&app, &token, &year_id, "active").await;
+    patch_year_status(&app, &token, &year_id, "closed").await;
+
+    let (key, value) = header(&token);
+    let new_course = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "B"
+        }))
+        .await;
+    assert_eq!(new_course.status_code(), 409);
+    assert_eq!(error_code(&new_course.text()), "school_year_closed");
+
+    let (key, value) = header(&token);
+    let patched_course = app
+        .server
+        .patch(&format!("/api/v1/courses/{}", id_of(&course)))
+        .add_header(key, value)
+        .json(&json!({ "max_capacity": 40 }))
+        .await;
+    assert_eq!(patched_course.status_code(), 409);
+    assert_eq!(error_code(&patched_course.text()), "school_year_closed");
+
+    let subject = create_subject(&app, &token, "Matemática", false).await;
+    let (key, value) = header(&token);
+    let new_course_subject = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&course)))
+        .add_header(key, value)
+        .json(&json!({ "subject_id": id_of(&subject) }))
+        .await;
+    assert_eq!(new_course_subject.status_code(), 409);
+    assert_eq!(error_code(&new_course_subject.text()), "school_year_closed");
+
+    let (key, value) = header(&token);
+    let new_enrollment = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&student),
+            "course_id": id_of(&course)
+        }))
+        .await;
+    assert_eq!(new_enrollment.status_code(), 409);
+    assert_eq!(error_code(&new_enrollment.text()), "school_year_closed");
+}
+
+#[tokio::test]
+async fn enrollment_list_filters_by_course_and_status() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let first_course = create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+    let second_course = create_course(&app, &token, &year_id, &primary, "B", None, 30).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+    create_enrollment(&app, &token, &id_of(&first), &id_of(&first_course)).await;
+    let to_withdraw =
+        create_enrollment(&app, &token, &id_of(&second), &id_of(&second_course)).await;
+
+    let (key, value) = header(&token);
+    let withdrawn = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{}", id_of(&to_withdraw)))
+        .add_header(key, value)
+        .json(&json!({ "status": "withdrawn" }))
+        .await;
+    assert_eq!(withdrawn.status_code(), 200);
+
+    let (key, value) = header(&token);
+    let filtered = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments?course_id={}&status=active&page=1&page_size=10",
+            id_of(&first_course)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(filtered.status_code(), 200);
+    let body = body_json(&filtered.text());
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["course_id"], id_of(&first_course));
+}
+
+#[tokio::test]
+async fn enrollment_endpoints_require_authentication() {
+    let app = TestApp::spawn().await;
+
+    for path in [
+        "/api/v1/subjects",
+        "/api/v1/courses",
+        "/api/v1/enrollments",
+        "/api/v1/teacher-assignments",
+    ] {
+        let response = app.server.get(path).await;
+        assert_eq!(response.status_code(), 401, "GET {path}");
+    }
 }
