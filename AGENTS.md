@@ -110,7 +110,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   entities con `cargo loco db entities` (skill `sea-orm-cli`).
 - **RBAC**: 4 roles (`director`, `coordinator`, `teacher`, `administrative`)
   derivados de `employees.employee_type`. El JWT lleva los claims tipados
-  `sub` (UUID), `email`, `role`, `employee_id`; `CurrentUser` los expone.
+  `sub` (UUID), `username`, `email`, `role`, `employee_id`; `CurrentUser` los
+  expone.
 - **Auth**: sin registro público. `POST /api/v1/auth/bootstrap` (solo
   `username`+`email`+`password`, idempotente → 409) crea al director de facto;
   `login` acepta `identifier` (email o `username`), `forgot` y `reset`
