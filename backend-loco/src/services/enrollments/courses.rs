@@ -1,0 +1,217 @@
+//! Casos de uso de matrículas: cursos.
+//!
+//! Incluye el modelo pedagógico por etapa: en Preescolar y Primaria fijar (o
+//! reemplazar) el Docente de Aula mantiene sus asignaciones `primary` activas
+//! en las materias regulares del curso. En Bachillerato el
+//! `homeroom_teacher_id` es solo Profesor Guía y no se auto-asigna.
+
+use loco_rs::prelude::*;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DbErr, entity::prelude::DateTimeWithTimeZone, sea_query::Expr,
+};
+use uuid::Uuid;
+
+use crate::{
+    errors,
+    models::{
+        academic_levels, course_subjects,
+        courses::{ActiveModel, Model},
+        teacher_assignments,
+    },
+    services::directory::unique_violation_constraint,
+    services::enrollments::{
+        begin_txn, ensure_homeroom_assignments, ensure_teaching_employee, ensure_year_open,
+        load_course_with_level, stage_uses_homeroom,
+    },
+    views::{
+        common::Page,
+        enrollments::{CourseResponse, CreateCourseRequest, ListCoursesQuery, UpdateCourseRequest},
+    },
+};
+
+/// Crea un curso. En Preescolar/Primaria, si trae Docente de Aula, se
+/// auto-asignan en la misma transacción las materias regulares ya existentes.
+///
+/// # Errors
+///
+/// `404` si el año o el nivel no existen; `409 school_year_closed`;
+/// `409 employee_not_active` / `employee_not_eligible_for_teaching`;
+/// `409 course_year_level_section_taken`.
+pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
+    let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
+    ensure_year_open(&ctx.db, req.school_year_id).await?;
+    if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
+        ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
+    }
+
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let today = chrono::Local::now().date_naive();
+    let txn = begin_txn(ctx).await?;
+    ensure_year_open(&txn, req.school_year_id).await?;
+
+    let model = ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        school_year_id: ActiveValue::Set(req.school_year_id),
+        academic_level_id: ActiveValue::Set(req.academic_level_id),
+        section: ActiveValue::Set(req.section.trim().to_string()),
+        homeroom_teacher_id: ActiveValue::Set(req.homeroom_teacher_id),
+        max_capacity: ActiveValue::Set(req.max_capacity),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        deleted_at: ActiveValue::Set(None),
+    }
+    .insert(&txn)
+    .await
+    .map_err(map_course_unique)?;
+
+    if stage_uses_homeroom(level.stage)
+        && let Some(homeroom_teacher_id) = model.homeroom_teacher_id
+    {
+        ensure_homeroom_assignments(&txn, model.id, homeroom_teacher_id, today, now).await?;
+    }
+
+    txn.commit().await?;
+    Ok(CourseResponse::from_parts(&model, &level))
+}
+
+/// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
+pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<CourseResponse>> {
+    let page = Model::paginate_active_with_level(
+        &ctx.db,
+        &query.pagination,
+        query.school_year_id,
+        query.academic_level_id,
+        query.homeroom_teacher_id,
+    )
+    .await?;
+    Ok(Page::map(page, |(course, level)| {
+        let level = level.expect("course.academic_level_id is NOT NULL and FK-enforced");
+        CourseResponse::from_parts(&course, &level)
+    }))
+}
+
+/// Devuelve un curso activo por id.
+///
+/// # Errors
+///
+/// `404` si no existe o está borrado.
+pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
+    let (course, level) = load_course_with_level(&ctx.db, id).await?;
+    Ok(CourseResponse::from_parts(&course, &level))
+}
+
+/// Edita un curso activo.
+///
+/// En Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
+/// una sola transacción las asignaciones `primary` de `A` en materias regulares
+/// (`valid_until = hoy`) y crea las de `B` (`valid_from = hoy`), preservando a
+/// los especialistas. Desvincular el docente de aula inactiva las de `A`.
+///
+/// # Errors
+///
+/// `404` si no existe; `409 school_year_closed`; `409 employee_not_active` /
+/// `employee_not_eligible_for_teaching`; `409 course_year_level_section_taken`;
+/// `409 course_capacity_below_current` si el cupo baja de las matrículas activas.
+pub async fn update(
+    ctx: &AppContext,
+    id: Uuid,
+    req: &UpdateCourseRequest,
+) -> Result<CourseResponse> {
+    let (course, level) = load_course_with_level(&ctx.db, id).await?;
+    ensure_year_open(&ctx.db, course.school_year_id).await?;
+
+    let new_homeroom = req
+        .homeroom_teacher_id
+        .unwrap_or(course.homeroom_teacher_id);
+    if let Some(homeroom_teacher_id) = new_homeroom {
+        ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
+    }
+
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let today = chrono::Local::now().date_naive();
+    let previous_homeroom = course.homeroom_teacher_id;
+    let homeroom_changed = req.homeroom_teacher_id.is_some() && previous_homeroom != new_homeroom;
+
+    let txn = begin_txn(ctx).await?;
+    ensure_year_open(&txn, course.school_year_id).await?;
+
+    let mut active: ActiveModel = course.into();
+    if let Some(section) = req.section.as_deref() {
+        active.section = ActiveValue::Set(section.trim().to_string());
+    }
+    if req.homeroom_teacher_id.is_some() {
+        active.homeroom_teacher_id = ActiveValue::Set(new_homeroom);
+    }
+    let updated = active.update(&txn).await.map_err(map_course_unique)?;
+
+    if stage_uses_homeroom(level.stage) && homeroom_changed {
+        if let Some(previous_homeroom) = previous_homeroom {
+            teacher_assignments::Model::inactivate_primary_for_employee_in_course(
+                &txn,
+                previous_homeroom,
+                updated.id,
+                today,
+                now,
+            )
+            .await?;
+        }
+        if let Some(new_homeroom) = new_homeroom {
+            ensure_homeroom_assignments(&txn, updated.id, new_homeroom, today, now).await?;
+        }
+    }
+
+    txn.commit().await?;
+    Ok(CourseResponse::from_parts(&updated, &level))
+}
+
+/// Aplica soft-delete a un curso y a sus materias activas, inactivando sus
+/// asignaciones docentes en la misma transacción.
+///
+/// # Errors
+///
+/// `404` si no existe o ya estaba borrado; `409 school_year_closed`.
+pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
+    let course = Model::find_active_by_id(&ctx.db, id).await?;
+    ensure_year_open(&ctx.db, course.school_year_id).await?;
+
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let today = chrono::Local::now().date_naive();
+    let txn = begin_txn(ctx).await?;
+    ensure_year_open(&txn, course.school_year_id).await?;
+
+    let course_subjects = course_subjects::Model::list_active_for_course(&txn, course.id).await?;
+    for (course_subject, _subject) in course_subjects {
+        teacher_assignments::Model::inactivate_active_for_course_subject(
+            &txn,
+            course_subject.id,
+            today,
+            now,
+        )
+        .await?;
+    }
+
+    course_subjects::Entity::update_many()
+        .col_expr(course_subjects::Column::DeletedAt, Expr::value(now))
+        .col_expr(course_subjects::Column::UpdatedAt, Expr::value(now))
+        .filter(course_subjects::Column::CourseId.eq(course.id))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .exec(&txn)
+        .await?;
+
+    let mut active: ActiveModel = course.into();
+    active.deleted_at = ActiveValue::Set(Some(now));
+    active.update(&txn).await?;
+    txn.commit().await?;
+    Ok(())
+}
+
+/// Traduce las violaciones del índice único de cursos.
+fn map_course_unique(err: DbErr) -> Error {
+    match unique_violation_constraint(&err) {
+        Some("ux_courses_year_level_section_active") => errors::business_conflict(
+            "course_year_level_section_taken",
+            "A course with this section already exists for the school year and level",
+        ),
+        _ => err.into(),
+    }
+}

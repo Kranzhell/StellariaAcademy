@@ -1,5 +1,15 @@
-pub use super::_entities::course_subjects::{ActiveModel, Entity, Model};
+//! Queries de matrículas: materias de un curso.
+//!
+//! Solo consultas y scopes tipados. La auto-asignación del Docente de Aula al
+//! agregar una materia regular vive en `services/enrollments/course_subjects.rs`.
+
+pub use super::_entities::course_subjects::{ActiveModel, Column, Entity, Model};
+use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
+use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
+
+use super::subjects;
+
 pub type CourseSubjects = Entity;
 
 #[async_trait::async_trait]
@@ -18,11 +28,110 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-// implement your read-oriented logic here
-impl Model {}
+impl Model {
+    /// Busca una materia de curso activa (sin soft-delete) por id.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe o está borrada.
+    pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
 
-// implement your write-oriented logic here
-impl ActiveModel {}
+    /// Busca una materia de curso activa dentro de un curso concreto.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe, está borrada o pertenece a otro curso.
+    pub async fn find_active_in_course(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+        course_subject_id: Uuid,
+    ) -> ModelResult<Self> {
+        Entity::find_by_id(course_subject_id)
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
 
-// implement your custom finders, selectors oriented logic here
-impl Entity {}
+    /// Lista las materias activas de un curso con su materia, paginadas.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_active_for_course(
+        db: &DatabaseConnection,
+        course_id: Uuid,
+        query: &PaginationQuery,
+    ) -> Result<PageResponse<(Self, Option<subjects::Model>)>> {
+        let select = Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(subjects::Entity)
+            .order_by_asc(Column::ReportCardOrder)
+            .order_by_asc(Column::CreatedAt)
+            .order_by_asc(Column::Id);
+        fetch_page(db, select, query).await
+    }
+
+    /// Lista todas las materias activas de un curso junto con su materia.
+    ///
+    /// Se usa en la auto-asignación del Docente de Aula (pocas filas por curso)
+    /// y para el borrado lógico en cascada del curso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_for_course(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+    ) -> ModelResult<Vec<(Self, subjects::Model)>> {
+        let rows = Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(subjects::Entity)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(course_subject, subject)| {
+                subject.map(|subject| (course_subject, subject))
+            })
+            .collect())
+    }
+
+    /// Lista las materias activas de un curso que son regulares
+    /// (`subjects.is_specialty = false`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_regular_for_course(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        let rows = Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(subjects::Entity)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, subject)| {
+                subject
+                    .as_ref()
+                    .is_some_and(|subject| !subject.is_specialty)
+            })
+            .map(|(course_subject, _)| course_subject)
+            .collect())
+    }
+}

@@ -1,5 +1,17 @@
-pub use super::_entities::teacher_assignments::{ActiveModel, Entity, Model};
+//! Queries de matrículas: asignaciones docentes.
+//!
+//! Solo consultas y scopes tipados. Las invariantes (empleado activo y apto,
+//! unicidad de titular primario, reemplazo del Docente de Aula) viven en
+//! `services/enrollments/`.
+
+pub use super::_entities::teacher_assignments::{ActiveModel, Column, Entity, Model};
+use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
+use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
+
+use super::_entities::sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus};
+use super::course_subjects;
+
 pub type TeacherAssignments = Entity;
 
 #[async_trait::async_trait]
@@ -18,11 +30,178 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-// implement your read-oriented logic here
-impl Model {}
+impl Model {
+    /// Busca una asignación viva (sin soft-delete) por id, sea activa o inactiva.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe o está borrada.
+    pub async fn find_live_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
 
-// implement your write-oriented logic here
-impl ActiveModel {}
+    /// Lista asignaciones vivas paginadas, con filtros por materia de curso y
+    /// empleado.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_live(
+        db: &DatabaseConnection,
+        query: &PaginationQuery,
+        course_subject_id: Option<Uuid>,
+        employee_id: Option<Uuid>,
+    ) -> Result<PageResponse<Self>> {
+        let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(course_subject_id) = course_subject_id {
+            select = select.filter(Column::CourseSubjectId.eq(course_subject_id));
+        }
+        if let Some(employee_id) = employee_id {
+            select = select.filter(Column::EmployeeId.eq(employee_id));
+        }
+        select = select
+            .order_by_desc(Column::CreatedAt)
+            .order_by_desc(Column::Id);
+        fetch_page(db, select, query).await
+    }
 
-// implement your custom finders, selectors oriented logic here
-impl Entity {}
+    /// Indica si la materia de curso ya tiene un titular `primary` activo.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn has_active_primary(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+    ) -> ModelResult<bool> {
+        Ok(Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
+            .filter(Column::Role.eq(TeacherAssignmentRole::Primary))
+            .one(db)
+            .await?
+            .is_some())
+    }
+
+    /// Lista los `course_subject_id` con titular `primary` activo en un curso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_primary_ids_in_course(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+    ) -> ModelResult<Vec<Uuid>> {
+        let course_subject_ids: Vec<Uuid> = course_subjects::Entity::find()
+            .select_only()
+            .column(course_subjects::Column::Id)
+            .filter(course_subjects::Column::CourseId.eq(course_id))
+            .filter(course_subjects::Column::DeletedAt.is_null())
+            .into_tuple()
+            .all(db)
+            .await?;
+        if course_subject_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = Entity::find()
+            .filter(Column::CourseSubjectId.is_in(course_subject_ids))
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
+            .filter(Column::Role.eq(TeacherAssignmentRole::Primary))
+            .all(db)
+            .await?;
+        Ok(rows.into_iter().map(|row| row.course_subject_id).collect())
+    }
+
+    /// Lista las asignaciones `primary` activas de un empleado dentro de un
+    /// curso concreto.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_primary_for_employee_in_course(
+        db: &impl ConnectionTrait,
+        employee_id: Uuid,
+        course_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        let course_subject_ids: Vec<Uuid> = course_subjects::Entity::find()
+            .select_only()
+            .column(course_subjects::Column::Id)
+            .filter(course_subjects::Column::CourseId.eq(course_id))
+            .filter(course_subjects::Column::DeletedAt.is_null())
+            .into_tuple()
+            .all(db)
+            .await?;
+        if course_subject_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(Entity::find()
+            .filter(Column::CourseSubjectId.is_in(course_subject_ids))
+            .filter(Column::EmployeeId.eq(employee_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
+            .filter(Column::Role.eq(TeacherAssignmentRole::Primary))
+            .all(db)
+            .await?)
+    }
+
+    /// Inactiva (con `valid_until`) las asignaciones `primary` activas de un
+    /// empleado en un curso. Devuelve cuántas filas se desactivaron.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta o la actualización.
+    pub async fn inactivate_primary_for_employee_in_course(
+        db: &impl ConnectionTrait,
+        employee_id: Uuid,
+        course_id: Uuid,
+        valid_until: chrono::NaiveDate,
+        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+    ) -> ModelResult<u64> {
+        let rows =
+            Self::list_active_primary_for_employee_in_course(db, employee_id, course_id).await?;
+        let count = rows.len() as u64;
+        for row in rows {
+            let mut active: ActiveModel = row.into();
+            active.status = sea_orm::ActiveValue::Set(TeacherAssignmentStatus::Inactive);
+            active.valid_until = sea_orm::ActiveValue::Set(Some(valid_until));
+            active.updated_at = sea_orm::ActiveValue::Set(now);
+            active.update(db).await?;
+        }
+        Ok(count)
+    }
+
+    /// Inactiva (con `valid_until`) todas las asignaciones activas de una
+    /// materia de curso. Devuelve cuántas filas se desactivaron.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta o la actualización.
+    pub async fn inactivate_active_for_course_subject(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+        valid_until: chrono::NaiveDate,
+        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+    ) -> ModelResult<u64> {
+        let rows = Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
+            .all(db)
+            .await?;
+        let count = rows.len() as u64;
+        for row in rows {
+            let mut active: ActiveModel = row.into();
+            active.status = sea_orm::ActiveValue::Set(TeacherAssignmentStatus::Inactive);
+            active.valid_until = sea_orm::ActiveValue::Set(Some(valid_until));
+            active.updated_at = sea_orm::ActiveValue::Set(now);
+            active.update(db).await?;
+        }
+        Ok(count)
+    }
+}
