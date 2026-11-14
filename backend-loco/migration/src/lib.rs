@@ -1,0 +1,18 @@
+#![allow(elided_lifetimes_in_paths)]
+#![allow(clippy::wildcard_imports)]
+pub use sea_orm_migration::prelude::*;
+mod m0001_baseline_schema;
+mod m0002_seed_academic_levels;
+
+pub struct Migrator;
+
+#[async_trait::async_trait]
+impl MigratorTrait for Migrator {
+    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+        vec![
+            Box::new(m0001_baseline_schema::Migration),
+            Box::new(m0002_seed_academic_levels::Migration),
+            // inject-above (do not remove this comment)
+        ]
+    }
+}
