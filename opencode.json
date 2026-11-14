@@ -16,13 +16,8 @@
       "type": "local",
       "command": [
         "greplm-mcp",
-        "/home/kohl/Documentos/proyetos/stellaria-academy"
+        "/home/kohl/Documentos/proyecto/StellariaAcademy"
       ],
-      "enabled": true
-    },
-    "browsermcp": {
-      "type": "local",
-      "command": ["npx", "-y", "@browsermcp/mcp@latest"],
       "enabled": true
     }
   }

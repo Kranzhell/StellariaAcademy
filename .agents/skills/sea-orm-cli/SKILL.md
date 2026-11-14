@@ -113,7 +113,7 @@ Entities live at `backend/src/entities/`. They are regenerated every
 time a new migration is applied. The exact procedure:
 
 1. Edit the new migration under `backend/migration/src/` (the source of
-   truth — see [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md)).
+   truth — see [`docs/legacy/DATABASE.md`](../../docs/legacy/DATABASE.md)).
 2. Apply it locally:
 
     ```bash
@@ -137,7 +137,7 @@ time a new migration is applied. The exact procedure:
 5. Do not hand-edit generated files. If the generated output needs
    adjustments, fix the migration (the schema source of truth) and
    regenerate, or document an exception in
-   `backend/doc/DATABASE.md` when the underlying constraint is in the
+   `docs/legacy/DATABASE.md` when the underlying constraint is in the
    generated entity rather than the schema.
 6. Commit the migration and the regenerated entities in the same
    `feat:`/`refactor:` commit when they describe one logical change.
@@ -229,4 +229,4 @@ sea-orm-cli generate entity \
 - [`sea-orm-cli` on crates.io](https://crates.io/crates/sea-orm-cli)
 - [SeaORM docs: generating entities](https://www.sea-ql.org/SeaORM/docs/generate-entity/sea-orm-cli/)
 - [`backend/migration/README.md`](../../backend/migration/README.md) — migrator CLI
-- [`backend/doc/DATABASE.md`](../../backend/doc/DATABASE.md) — schema policy and codegen workflow
+- [`docs/legacy/DATABASE.md`](../../docs/legacy/DATABASE.md) — schema policy and codegen workflow
