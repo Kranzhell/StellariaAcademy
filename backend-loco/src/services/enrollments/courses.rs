@@ -16,7 +16,7 @@ use crate::{
     models::{
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
-        teacher_assignments,
+        enrollments, teacher_assignments,
     },
     services::directory::unique_violation_constraint,
     services::enrollments::{
@@ -126,6 +126,15 @@ pub async fn update(
     if let Some(homeroom_teacher_id) = new_homeroom {
         ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
     }
+    if let Some(max_capacity) = req.max_capacity {
+        let active = enrollments::Model::count_active_in_course(&ctx.db, course.id).await?;
+        if u64::try_from(max_capacity).unwrap_or(0) < active {
+            return Err(errors::business_conflict(
+                "course_capacity_below_current",
+                "max_capacity cannot be lower than the active enrollments",
+            ));
+        }
+    }
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
@@ -141,6 +150,9 @@ pub async fn update(
     }
     if req.homeroom_teacher_id.is_some() {
         active.homeroom_teacher_id = ActiveValue::Set(new_homeroom);
+    }
+    if let Some(max_capacity) = req.max_capacity {
+        active.max_capacity = ActiveValue::Set(max_capacity);
     }
     let updated = active.update(&txn).await.map_err(map_course_unique)?;
 

@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_levels, course_subjects, courses, employees,
-    sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
-    subjects, teacher_assignments,
+    academic_levels, course_subjects, courses, employees, enrollments,
+    sea_orm_active_enums::{EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus},
+    students, subjects, teacher_assignments,
 };
 
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
@@ -21,6 +21,37 @@ use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 // =============================================================================
 // Helpers enum <-> string
 // =============================================================================
+
+#[must_use]
+pub fn enrollment_status_to_str(status: EnrollmentStatus) -> &'static str {
+    match status {
+        EnrollmentStatus::Active => "active",
+        EnrollmentStatus::Withdrawn => "withdrawn",
+        EnrollmentStatus::Transferred => "transferred",
+        EnrollmentStatus::Promoted => "promoted",
+        EnrollmentStatus::Repeating => "repeating",
+        EnrollmentStatus::Graduated => "graduated",
+        EnrollmentStatus::Cancelled => "cancelled",
+    }
+}
+
+/// Traduce el `status` de matrícula recibido por la API al enum de base.
+///
+/// # Errors
+///
+/// Cuando el valor no es un estado oficial.
+pub fn parse_enrollment_status(raw: &str) -> Result<EnrollmentStatus, String> {
+    match raw.trim().to_lowercase().as_str() {
+        "active" => Ok(EnrollmentStatus::Active),
+        "withdrawn" => Ok(EnrollmentStatus::Withdrawn),
+        "transferred" => Ok(EnrollmentStatus::Transferred),
+        "promoted" => Ok(EnrollmentStatus::Promoted),
+        "repeating" => Ok(EnrollmentStatus::Repeating),
+        "graduated" => Ok(EnrollmentStatus::Graduated),
+        "cancelled" => Ok(EnrollmentStatus::Cancelled),
+        other => Err(format!("invalid status '{other}'")),
+    }
+}
 
 #[must_use]
 pub fn teacher_role_to_str(role: TeacherAssignmentRole) -> &'static str {
@@ -633,6 +664,124 @@ impl TeacherAssignmentResponse {
 pub struct ListTeacherAssignmentsQuery {
     pub course_subject_id: Option<Uuid>,
     pub employee_id: Option<Uuid>,
+    #[serde(flatten)]
+    pub pagination: PaginationQuery,
+}
+
+// =============================================================================
+// Enrollments
+// =============================================================================
+
+/// Payload de `POST /api/v1/enrollments`.
+///
+/// `school_year_id` es opcional: se deriva del curso. Si se envía, debe
+/// coincidir con el año del curso.
+#[derive(Debug, Deserialize)]
+pub struct CreateEnrollmentRequest {
+    pub student_id: Uuid,
+    pub course_id: Uuid,
+    pub school_year_id: Option<Uuid>,
+    pub enrollment_date: Option<NaiveDate>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdateEnrollmentRequest {
+    pub status: Option<String>,
+    pub withdrawal_date: Option<NaiveDate>,
+}
+
+impl UpdateEnrollmentRequest {
+    /// Valida que haya al menos un campo y el estado sea oficial.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.status.is_none() && self.withdrawal_date.is_none() {
+            return Err("at least one field must be provided".to_string());
+        }
+        if let Some(status) = self.status.as_deref() {
+            parse_enrollment_status(status)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentStudentSummary {
+    pub id: Uuid,
+    pub student_code: Option<String>,
+}
+
+impl From<&students::Model> for EnrollmentStudentSummary {
+    fn from(model: &students::Model) -> Self {
+        Self {
+            id: model.id,
+            student_code: model.student_code.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentCourseSummary {
+    pub id: Uuid,
+    pub section: String,
+    pub school_year_id: Uuid,
+    pub academic_level_id: Uuid,
+}
+
+impl From<&courses::Model> for EnrollmentCourseSummary {
+    fn from(model: &courses::Model) -> Self {
+        Self {
+            id: model.id,
+            section: model.section.clone(),
+            school_year_id: model.school_year_id,
+            academic_level_id: model.academic_level_id,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct EnrollmentResponse {
+    pub id: Uuid,
+    pub student_id: Uuid,
+    pub school_year_id: Uuid,
+    pub course_id: Uuid,
+    pub status: String,
+    pub enrollment_date: NaiveDate,
+    pub withdrawal_date: Option<NaiveDate>,
+    pub student: Option<EnrollmentStudentSummary>,
+    pub course: Option<EnrollmentCourseSummary>,
+}
+
+impl EnrollmentResponse {
+    #[must_use]
+    pub fn from_parts(
+        enrollment: &enrollments::Model,
+        student: Option<&students::Model>,
+        course: Option<&courses::Model>,
+    ) -> Self {
+        Self {
+            id: enrollment.id,
+            student_id: enrollment.student_id,
+            school_year_id: enrollment.school_year_id,
+            course_id: enrollment.course_id,
+            status: enrollment_status_to_str(enrollment.status).to_string(),
+            enrollment_date: enrollment.enrollment_date,
+            withdrawal_date: enrollment.withdrawal_date,
+            student: student.map(EnrollmentStudentSummary::from),
+            course: course.map(EnrollmentCourseSummary::from),
+        }
+    }
+}
+
+/// Query string de `GET /api/v1/enrollments`.
+#[derive(Debug, Deserialize)]
+pub struct ListEnrollmentsQuery {
+    pub student_id: Option<Uuid>,
+    pub school_year_id: Option<Uuid>,
+    pub course_id: Option<Uuid>,
+    pub status: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
