@@ -28,8 +28,18 @@ impl<T> Page<T> {
     where
         T: From<M>,
     {
+        Self::map(res, T::from)
+    }
+
+    /// Construye una página mapeando cada elemento con una función, para
+    /// consultas que devuelven tuplas (joins) u otras formas sin `From`.
+    #[must_use]
+    pub fn map<M, F>(res: PageResponse<M>, mut f: F) -> Self
+    where
+        F: FnMut(M) -> T,
+    {
         Self {
-            items: res.page.into_iter().map(T::from).collect(),
+            items: res.page.into_iter().map(&mut f).collect(),
             page: res.meta.page,
             page_size: res.meta.page_size,
             total_pages: res.meta.total_pages,

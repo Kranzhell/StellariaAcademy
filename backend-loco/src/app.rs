@@ -50,6 +50,7 @@ impl Hooks for App {
         let routes = AppRoutes::with_default_routes()
             .add_route(controllers::academic_calendar::routes())
             .add_route(controllers::auth::routes())
+            .add_route(controllers::directory::routes())
             .add_route(controllers::health::routes());
 
         // Sondas de RBAC disponibles únicamente en tests.

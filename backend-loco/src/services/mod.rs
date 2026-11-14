@@ -5,4 +5,5 @@
 //! HTTP ni códigos de estado: esa capa vive en `controllers/`.
 
 pub mod academic_calendar;
+pub mod directory;
 pub mod identity;
