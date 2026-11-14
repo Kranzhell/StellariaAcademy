@@ -59,3 +59,11 @@ debug = false
 
 [lints.clippy]
 unwrap_used = "deny"
+
+# Codegen de entidades: `cargo loco db entities` las genera en formato compacto
+# (DeriveEntityModel), que es el estilo ya usado en `src/models/_entities/`.
+# El formato "dense" de sea-orm-cli 2.x usa `#[sea_orm::model]` y no preserva
+# las anotaciones manuales de columnas.
+[package.metadata.db.entity]
+compact_format = true
+with_serde = "both"
