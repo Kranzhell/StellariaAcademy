@@ -6,42 +6,38 @@ Stellaria Academy.
 
 ## Estructura
 
-| Carpeta      | Contenido                                                                  |
-|--------------|----------------------------------------------------------------------------|
-| `backend/`   | API REST en Rust. Referencia de la API en [`docs/reference/API.md`](docs/reference/API.md). |
-| `frontend/`  | UI en Angular 22 (paquete npm `stellaria-web`). **Pendiente de scaffolding** (ver `frontend/README.md`). |
-| `AGENTS.md`  | Convenciones de desarrollo y comandos detallados.                          |
-| `.agents/`   | Skills de OpenCode configurados para este repo.                            |
+| Carpeta        | Contenido                                                        |
+|----------------|------------------------------------------------------------------|
+| `backend/`     | API REST en Rust (`stellaria-core` + crate `migration`).         |
+| `frontend/`    | App Angular 22 standalone (pnpm, package `stellaria-web`).       |
+| `tools/`       | Scripts auxiliares (p. ej. seeder de datos demo).                |
+| `docs/legacy/` | Documentación histórica de BD y API. Solo referencia.            |
 
-Cada proyecto es independiente: no hay workspace manager unificado. Rust
-gestiona sus dependencias con Cargo, Angular con pnpm.
+Cada proyecto es independiente: Cargo gestiona el backend, pnpm el frontend.
 
 ## Requisitos
 
-- **Backend**: Rust ≥ 1.85, PostgreSQL con extensión `btree_gist`
-  (`gen_random_uuid()` es built-in desde PG 13).
-- **Frontend** (cuando se scaffoldee): Node.js ≥ 20, pnpm ≥ 9.
+- **Backend**: toolchain Rust estable, PostgreSQL con extensión `btree_gist`.
+- **Frontend**: Node.js ≥ 20, pnpm ≥ 9.
 
 ## Quick start
 
-### Backend
-
 ```bash
-cd backend
-# Crear .env con DATABASE_URL y JWT_SECRET (ver AGENTS.md)
-cargo run -p migration -- up   # aplicar migraciones
-cargo run                       # levantar el servidor en :3000
+docker compose up -d
+cp backend/.env.example backend/.env
+cargo run -p migration -- up
+cargo run                       # servidor en :3000
 ```
 
-Más detalles en [`AGENTS.md`](AGENTS.md).
+Datos demo tras el bootstrap:
+
+```bash
+node tools/scripts/seed-dev-data.mjs
+```
+
+Detalles completos en [`AGENTS.md`](AGENTS.md).
 
 ## Seguridad
 
-Reporta vulnerabilidades de forma privada siguiendo
-[`docs/SECURITY.md`](docs/SECURITY.md). No publiques detalles sensibles en un
-issue.
-
-### Frontend
-
-Pendiente de scaffolding. Ver [`frontend/README.md`](frontend/README.md) para
-instrucciones.
+Reporta vulnerabilidades de forma privada siguiendo [`SECURITY.md`](SECURITY.md).
+No publiques detalles sensibles en un issue.
