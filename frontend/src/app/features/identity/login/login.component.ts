@@ -37,9 +37,10 @@ export class LoginComponent {
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(this.querySuccess());
 
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    identifier: ['', [Validators.required]],
     password: ['', [Validators.required]],
   });
 
@@ -74,10 +75,25 @@ export class LoginComponent {
     return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
   }
 
-  private translateError(err: AppError): string {
-    if (err.error === 'invalid_credentials') {
-      return 'Correo o contraseña incorrectos.';
+  private querySuccess(): string | null {
+    const params = this.route.snapshot.queryParamMap;
+    if (params.get('bootstrapped') === '1') {
+      return 'Tu cuenta fue creada. Inicia sesión.';
     }
-    return err.message ?? 'No se pudo iniciar sesión.';
+    if (params.get('reset') === '1') {
+      return 'Tu contraseña fue actualizada. Inicia sesión.';
+    }
+    return null;
+  }
+
+  private translateError(err: AppError): string {
+    switch (err.error) {
+      case 'invalid_credentials':
+        return 'Correo, usuario o contraseña incorrectos.';
+      case 'inactive_user':
+        return 'Tu cuenta no está activa. Contacta al director del colegio.';
+      default:
+        return err.message ?? 'No se pudo iniciar sesión.';
+    }
   }
 }

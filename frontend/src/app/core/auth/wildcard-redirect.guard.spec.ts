@@ -22,6 +22,7 @@ describe('wildcardRedirectGuard', () => {
   it('should redirect to /dashboard when the user is logged in', () => {
     session.start({
       token: 'jwt-fake',
+      username: 'admin',
       expires_at: '2026-07-06T12:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: '00000000-0000-0000-0000-000000000002',
