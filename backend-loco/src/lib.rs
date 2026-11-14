@@ -1,6 +1,7 @@
 pub mod app;
 pub mod auth;
 pub mod controllers;
+pub mod core;
 pub mod data;
 pub mod dtos;
 pub mod errors;

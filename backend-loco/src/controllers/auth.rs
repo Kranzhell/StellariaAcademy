@@ -6,8 +6,10 @@ use crate::{
         _entities::sea_orm_active_enums::UserStatus,
         users::{self, LoginParams},
     },
-    views::auth::{CurrentResponse, LoginResponse},
+    views::auth::{BootstrapResponse, CurrentResponse, LoginResponse},
 };
+use axum::http::StatusCode;
+use loco_rs::model::ModelError;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -22,25 +24,60 @@ pub struct ResetParams {
     pub password: String,
 }
 
-/// Rol provisional del usuario mientras no exista el wizard del director.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct BootstrapParams {
+    pub name: String,
+    pub email: String,
+    pub password: String,
+}
+
+/// Crea el primer usuario del sistema (Director de facto).
 ///
-/// Fase 0: solo puede existir el usuario creado por bootstrap, que es el
-/// Director de facto. En Fase 1 el rol se deriva de `employees.employee_type`
-/// consultando el empleado vinculado (`users.employee_id`).
-fn provisional_role(_user: &users::Model) -> &'static str {
-    "director"
+/// Idempotente: si ya existe al menos un usuario responde `409 bootstrap_done`.
+/// El advisory lock transaccional del modelo cierra la carrera entre dos
+/// bootstrap concurrentes. No devuelve token: el cliente inicia sesión después.
+#[debug_handler]
+async fn bootstrap(
+    State(ctx): State<AppContext>,
+    Json(params): Json<BootstrapParams>,
+) -> Result<Response> {
+    let register = users::RegisterParams {
+        name: params.name,
+        email: params.email,
+        password: params.password,
+    };
+
+    users::validate_register_params(&register).map_err(errors::validation_error)?;
+
+    let user = match users::Model::bootstrap(&ctx.db, &register).await {
+        Ok(user) => user,
+        Err(ModelError::EntityAlreadyExists) => return Err(errors::bootstrap_done()),
+        Err(err) => return Err(err.into()),
+    };
+
+    let role = user.resolve_role(&ctx.db).await?;
+
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(BootstrapResponse::new(&user, role))
 }
 
 /// Inicia sesión y devuelve un JWT con claims tipados (`sub`, `email`, `role`,
 /// `employee_id`).
+///
+/// El rol se deriva de `employees.employee_type`; mientras el Director no
+/// complete el wizard (`employee_id = null`) el claim es `director`.
 #[debug_handler]
 async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        tracing::debug!(
-            email = params.email,
-            "login attempt with non-existent email"
-        );
-        return Err(errors::invalid_credentials());
+    let user = match users::Model::find_by_email(&ctx.db, &params.email).await {
+        Ok(user) => user,
+        Err(ModelError::EntityNotFound) => {
+            // Verificación de relleno: iguala el tiempo con el camino real y
+            // evita enumerar usuarios por timing.
+            users::verify_dummy_password(&params.password);
+            return Err(errors::invalid_credentials());
+        }
+        Err(err) => return Err(err.into()),
     };
 
     if !user.verify_password(&params.password) {
@@ -51,7 +88,7 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
         return Err(errors::inactive_user());
     }
 
-    let role = provisional_role(&user);
+    let role = user.resolve_role(&ctx.db).await?;
     let jwt_secret = ctx.config.get_jwt_config()?;
     let token = user
         .generate_jwt(
@@ -62,7 +99,12 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
         )
         .map_err(|_| errors::internal_error())?;
 
-    format::json(LoginResponse::new(&user, &token, role))
+    format::json(LoginResponse::new(
+        &user,
+        &token,
+        role,
+        jwt_secret.expiration,
+    ))
 }
 
 /// Genera un token de recuperación y envía el email (mailer stub en dev/test).
@@ -113,6 +155,7 @@ async fn current(user: CurrentUser, State(ctx): State<AppContext>) -> Result<Res
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
+        .add("/bootstrap", post(bootstrap))
         .add("/login", post(login))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
