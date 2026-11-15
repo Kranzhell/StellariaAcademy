@@ -172,6 +172,22 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   y todo Bachillerato exigen asignación explícita en `teacher_assignments`.
   `course_subjects` se direcciona por su propio id
   (`/courses/{course_id}/subjects/{course_subject_id}`).
+- **Scheduling (Fase 5)**: `classrooms` exige `capacity > 0` (default 30) y
+  `code` único —también frente a aulas borradas lógicamente—. Los
+  `schedule_slots` **derivan** `school_year_id` del curso y
+  `teacher_employee_id` de la asignación; exigen asignación activa, aula viva y
+  lapso del mismo año. El anti-solape es **transaccional** (`FOR UPDATE` sobre
+  curso → empleado → aula, en orden fijo) con la intersección
+  `existing.starts_at < new.ends_at AND existing.ends_at > new.starts_at`; un
+  bloque anual (`term_id IS NULL`) solapa con cualquier lapso y dos lapsos
+  distintos no solapan entre sí. Códigos 409: `classroom_code_taken`,
+  `classroom_not_active`, `teacher_assignment_not_active`,
+  `course_schedule_conflict`, `teacher_schedule_conflict` y
+  `classroom_schedule_conflict` (además de `school_year_closed`). El
+  `TeacherScope` base son las asignaciones activas; la guía
+  (`courses.homeroom_teacher_id`) solo habilita lectura del horario de su
+  sección. Borrar un curso soft-deletea en cascada materias, asignaciones y
+  bloques.
 - **Contraseñas**: Argon2, **mínimo 8** caracteres. Login timing-safe contra
   enumeración de usuarios.
 - Comentarios y strings de log en español; mensajes de error al usuario
