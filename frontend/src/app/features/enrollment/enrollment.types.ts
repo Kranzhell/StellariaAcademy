@@ -258,6 +258,8 @@ export const ENROLLMENT_STATUS_TONE: Readonly<Record<EnrollmentStatus, string>> 
 export interface EnrollmentStudentSummary {
   id: string;
   student_code: string | null;
+  first_names: string | null;
+  last_names: string | null;
 }
 
 export interface EnrollmentCourseSummary {

@@ -43,11 +43,18 @@
     inputId="enrollments-search"
     label="Buscar"
     type="search"
-    placeholder="Código de estudiante, sección o status"
-    helperText="Filtra sobre los resultados ya cargados."
+    placeholder="Estudiante, curso, año o estado"
+    helperText="Filtra sobre los resultados ya cargados. Entiende «Activa», «Retirada», etc."
     [formControl]="searchControl" />
 
-    @if (loadError(); as err) {
+  @if (homeroomPending()) {
+    <div
+      data-testid="homeroom-pending"
+      class="flex items-center gap-2 border border-(--color-border) rounded-xl p-6 text-sm text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+      Cargando tus cursos homeroom…
+    </div>
+  } @else if (loadError(); as err) {
     <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
@@ -90,13 +97,14 @@
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
               <span class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-medium text-(--color-text)">Sección {{ sectionLabel(e) }}</span>
+                <span class="font-medium text-(--color-text)">{{ studentName(e) }}</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {{ statusTone(e) }}">
                   {{ statusLabel(e) }}
                 </span>
               </span>
+              <span class="text-xs text-(--color-text)">{{ courseLabel(e) }}</span>
               <span class="text-xs text-(--color-text-muted)">
-                Matriculado el {{ enrollmentDateLabel(e) }}
+                {{ schoolYearLabel(e) }} · Matriculado el {{ enrollmentDateLabel(e) }}
               </span>
             </span>
             <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>

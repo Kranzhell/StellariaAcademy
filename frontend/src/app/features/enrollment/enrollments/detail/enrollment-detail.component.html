@@ -7,22 +7,22 @@
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
           <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
-            Matrícula · Sección {{ sectionLabel() }}
+            {{ courseLabel() }}
           </h1>
-          <p class="text-sm text-(--color-text-muted)">Estudiante {{ studentCode() }}</p>
+          <p class="text-sm text-(--color-text-muted)">{{ studentName() }} · {{ studentCode() }}</p>
         </div>
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone() }}">
             {{ statusLabel() }}
           </span>
-          @if (canManage()) {
+          @if (canManage() && !isTerminal()) {
           <button
             type="button"
             data-testid="open-edit"
             (click)="openEditDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
             <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
-            Cambiar status
+            Cambiar estado
           </button>
           }
           @if (canManage()) {
@@ -64,19 +64,31 @@
         Reintentar
       </button>
     </div>
-  } @else if (enrollmentData(); as e) {
+  } @else if (enrollmentData()) {
+    @if (isTerminal()) {
+      <div
+        data-testid="terminal-notice"
+        class="flex items-start gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-sm text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-base mt-0.5" aria-hidden="true">lock</span>
+        <p>
+          <span class="font-medium text-(--color-text)">Estado final.</span>
+          Esta matrícula no admite más cambios de estado; si el estudiante se reincorpora,
+          debe crearse una matrícula nueva.
+        </p>
+      </div>
+    }
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ studentCode() }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ studentName() }} · <span class="font-mono text-xs">{{ studentCode() }}</span></dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">Sección {{ sectionLabel() }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ e.school_year_id }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de matrícula</dt>
@@ -87,7 +99,7 @@
         <dd class="text-sm text-(--color-text)">{{ withdrawalDateLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Status</dt>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estado</dt>
         <dd class="text-sm text-(--color-text)">{{ statusLabel() }}</dd>
       </div>
     </dl>
@@ -105,23 +117,23 @@
   (cancel)="closeEditDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
     <p class="text-sm text-(--color-text-muted)">
-      La transición se valida con la máquina de estados del backend.
-      Desde estados terminales (retirada, trasladada, graduada, cancelada)
-      solo se puede re-crear la matrícula manualmente.
+      Solo se ofrecen las transiciones que el backend acepta desde el estado actual.
     </p>
     <stl-select
       inputId="enrollment-edit-status"
-      label="Nuevo status"
-      [options]="statusOptions"
+      label="Nuevo estado"
+      [options]="statusOptions()"
       [required]="true"
       [invalid]="editForm.controls.status.invalid && editForm.controls.status.touched"
       [touched]="editForm.controls.status.touched"
       [formControl]="editForm.controls.status" />
-    <stl-date-input
-      inputId="enrollment-edit-withdrawal"
-      label="Fecha de retiro"
-      helperText="Requerido si el nuevo status es 'Retirada'."
-      [formControl]="editForm.controls.withdrawal_date" />
+    @if (editForm.controls.status.value === 'withdrawn') {
+      <stl-date-input
+        inputId="enrollment-edit-withdrawal"
+        label="Fecha de retiro"
+        helperText="Opcional: si se omite, el backend usa la fecha de hoy."
+        [formControl]="editForm.controls.withdrawal_date" />
+    }
   </form>
 </stl-form-dialog>
 

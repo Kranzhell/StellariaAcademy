@@ -20,7 +20,12 @@ const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   status: 'active',
   enrollment_date: '2026-09-01',
   withdrawal_date: null,
-  student: { id: '00000000-0000-0000-0000-0000000000d1', student_code: 'EST-1' },
+  student: {
+    id: '00000000-0000-0000-0000-0000000000d1',
+    student_code: 'EST-1',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
+  },
   course: {
     id: courseId,
     section: 'A',
@@ -162,6 +167,66 @@ describe('EnrollmentsListComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(MY_COURSE_ID);
+  });
+
+  it('does not flash unrelated enrollments while a teacher homeroom scope resolves', async () => {
+    await createComponent(Role.Teacher);
+    fixture.detectChanges();
+    const homeroomReq = http.expectOne((r) =>
+      r.url === `${environment.apiBaseUrl}/courses` &&
+      r.params.get('homeroom_teacher_id') === TEACHER_ID,
+    );
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
+      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f9', OTHER_COURSE_ID)]));
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="homeroom-pending"]'))).not.toBeNull();
+    expect(
+      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
+    ).toBe(0);
+
+    homeroomReq.flush(pageOf([course(MY_COURSE_ID)]));
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="homeroom-pending"]'))).toBeNull();
+    expect(
+      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
+    ).toBe(0);
+  });
+
+  it('renders student, course and school year names', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
+      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]));
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('1er nivel · Sección A');
+    expect(text).toContain('Año 2026');
+  });
+
+  it('filters by the translated enrollment status', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
+      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]));
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('activa');
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
+    ).toBe(1);
+
+    fixture.componentInstance['searchControl'].setValue('retirada');
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
+    ).toBe(0);
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
   });
 });
 

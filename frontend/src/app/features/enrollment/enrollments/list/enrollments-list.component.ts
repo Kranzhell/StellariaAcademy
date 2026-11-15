@@ -11,8 +11,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { DirectoryService } from '@features/directory/directory.service';
-import { StudentResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
@@ -21,6 +21,7 @@ import {
   Page,
 } from '@features/enrollment/enrollment.types';
 import {
+  courseLabel,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
@@ -61,6 +62,12 @@ export class EnrollmentsListComponent {
   /// Se carga al entrar y se cachea mientras el componente vive.
   protected readonly myHomeroomCourseIds = signal<Set<string> | null>(null);
 
+  /// Mientras el docente resuelve sus cursos homeroom no se muestran matrículas
+  /// ajenas (evita el flash de "todas" antes del filtro).
+  protected readonly homeroomPending = computed(
+    () => this.isTeacher() && this.myHomeroomCourseIds() === null,
+  );
+
   protected readonly items = signal<EnrollmentResponse[]>([]);
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
@@ -74,9 +81,12 @@ export class EnrollmentsListComponent {
 
   /** Filtra client-side: si el rol es Teacher, deja solo las matrículas
    * cuyo `course_id` está en `myHomeroomCourseIds` (los cursos donde el
-   * docente es guía). Para otros roles, devuelve todos los items. */
+   * docente es guía). Mientras se resuelven, no muestra nada ajeno. */
   protected readonly filtered = computed(() => {
     const ids = this.myHomeroomCourseIds();
+    if (this.homeroomPending()) {
+      return [];
+    }
     const base = ids !== null ? this.items().filter((e) => ids.has(e.course_id)) : this.items();
 
     const term = this.searchTerm().trim().toLowerCase();
@@ -84,17 +94,32 @@ export class EnrollmentsListComponent {
       return base;
     }
     return base.filter((e) => {
-      const code = e.student?.student_code ?? '';
-      const section = e.course?.section ?? '';
-      const status = e.status ?? '';
-      return `${code} ${section} ${status}`.toLowerCase().includes(term);
+      const haystack = [
+        this.studentName(e),
+        e.student?.student_code ?? '',
+        this.courseLabel(e),
+        e.course?.school_year_name ?? '',
+        enrollmentStatusLabel(e.status),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
     });
   });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
+  protected readonly isEmpty = computed(
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      !this.homeroomPending(),
+  );
   protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+    () =>
+      !this.homeroomPending() &&
+      this.searchTerm().trim().length > 0 &&
+      this.filtered().length === 0,
   );
 
   // ── Estado del modal crear matrícula ──────────────────────────
@@ -186,6 +211,22 @@ export class EnrollmentsListComponent {
     return e.student?.student_code ?? '—';
   }
 
+  protected studentName(e: EnrollmentResponse): string {
+    return personDisplayName(
+      e.student?.first_names,
+      e.student?.last_names,
+      e.student?.student_code ?? 'Estudiante',
+    );
+  }
+
+  protected courseLabel(e: EnrollmentResponse): string {
+    return courseLabel(e.course);
+  }
+
+  protected schoolYearLabel(e: EnrollmentResponse): string {
+    return e.course?.school_year_name ?? '—';
+  }
+
   protected sectionLabel(e: EnrollmentResponse): string {
     return e.course?.section ?? '—';
   }
@@ -270,7 +311,7 @@ export class EnrollmentsListComponent {
           this.courseOptions.set(
             page.items.map((c) => ({
               value: c.id,
-              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}${c.school_year?.name ? ` (${c.school_year.name})` : ''}`,
+              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section} · Cap. ${c.max_capacity}${c.school_year?.name ? ` (${c.school_year.name})` : ''}`,
             })),
           );
         },

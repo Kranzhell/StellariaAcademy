@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   EnrollmentResponse,
@@ -18,6 +19,7 @@ import {
   UpdateEnrollmentStatusInput,
 } from '@features/enrollment/enrollment.types';
 import {
+  courseLabel,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
@@ -28,16 +30,21 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 
-const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'active', label: 'Activa' },
-  { value: 'repeating', label: 'Repite' },
-  { value: 'withdrawn', label: 'Retirada' },
-  { value: 'transferred', label: 'Trasladada' },
-  { value: 'promoted', label: 'Promovida' },
-  { value: 'graduated', label: 'Graduada' },
-  { value: 'cancelled', label: 'Cancelada' },
-];
+/** Transiciones legales espejo de `services/enrollments/enrollments.rs`. */
+const ALLOWED_TRANSITIONS: Readonly<Record<string, readonly EnrollmentStatus[]>> = {
+  active: ['withdrawn', 'transferred', 'promoted', 'repeating', 'graduated', 'cancelled'],
+  promoted: ['repeating'],
+  // `repeating` no es terminal: puede reincorporarse o cerrar la matrícula.
+  repeating: ['active', 'withdrawn', 'transferred', 'graduated', 'cancelled'],
+};
 
+/** Estados finales: el backend rechaza cualquier transición desde ellos. */
+const TERMINAL_STATUSES: readonly EnrollmentStatus[] = [
+  'withdrawn',
+  'transferred',
+  'graduated',
+  'cancelled',
+];
 @Component({
   selector: 'stl-enrollment-detail',
   imports: [
@@ -73,10 +80,24 @@ export class EnrollmentDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-enrollment-form';
-  protected readonly statusOptions = STATUS_OPTIONS;
+
+  /// Solo las transiciones que el backend acepta desde el estado actual.
+  protected readonly statusOptions = computed<SelectOption[]>(() => {
+    const current = this.enrollmentData()?.status ?? '';
+    return (ALLOWED_TRANSITIONS[current] ?? []).map((status) => ({
+      value: status,
+      label: enrollmentStatusLabel(status),
+    }));
+  });
+
+  /// Un estado final no admite cambios: se oculta la acción.
+  protected readonly isTerminal = computed(() => {
+    const current = this.enrollmentData()?.status as EnrollmentStatus | undefined;
+    return current !== undefined && TERMINAL_STATUSES.includes(current);
+  });
 
   protected readonly editForm = new FormGroup({
-    status: new FormControl<EnrollmentStatus>('active', { nonNullable: true, validators: [Validators.required] }),
+    status: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     withdrawal_date: new FormControl('', { nonNullable: true }),
   });
 
@@ -118,6 +139,23 @@ export class EnrollmentDetailComponent {
     return this.enrollmentData()?.student?.student_code ?? '—';
   }
 
+  protected studentName(): string {
+    const student = this.enrollmentData()?.student;
+    return personDisplayName(
+      student?.first_names,
+      student?.last_names,
+      student?.student_code ?? 'Estudiante',
+    );
+  }
+
+  protected courseLabel(): string {
+    return courseLabel(this.enrollmentData()?.course);
+  }
+
+  protected schoolYearLabel(): string {
+    return this.enrollmentData()?.course?.school_year_name ?? '—';
+  }
+
   protected sectionLabel(): string {
     return this.enrollmentData()?.course?.section ?? '—';
   }
@@ -129,7 +167,7 @@ export class EnrollmentDetailComponent {
     if (!e) return;
     this.editError.set(null);
     this.editForm.reset({
-      status: e.status as EnrollmentStatus,
+      status: '',
       withdrawal_date: e.withdrawal_date ?? '',
     });
     this.editOpen.set(true);
@@ -149,7 +187,7 @@ export class EnrollmentDetailComponent {
     this.editError.set(null);
     const raw = this.editForm.getRawValue();
     const input: UpdateEnrollmentStatusInput = {
-      status: raw.status,
+      status: raw.status as EnrollmentStatus,
       withdrawal_date: raw.withdrawal_date || undefined,
     };
     this.enrollment

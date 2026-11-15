@@ -20,7 +20,12 @@ const enrollment: EnrollmentResponse = {
   status: 'active',
   enrollment_date: '2026-09-01',
   withdrawal_date: null,
-  student: { id: '00000000-0000-0000-0000-0000000000d1', student_code: 'EST-1' },
+  student: {
+    id: '00000000-0000-0000-0000-0000000000d1',
+    student_code: 'EST-1',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
+  },
   course: {
     id: '00000000-0000-0000-0000-0000000000d3',
     section: 'A',
@@ -84,5 +89,50 @@ describe('EnrollmentDetailComponent', () => {
     );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+  });
+
+  it('renders student, course and school year names without uuid', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/enrollments/${ENROLLMENT_ID}`).flush(enrollment);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('4.to Grado · Sección A');
+    expect(text).toContain('Año Escolar 2026-2027');
+    expect(text).not.toContain('00000000-0000-0000-0000-0000000000d2');
+  });
+
+  it('offers only the legal transitions from active', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/enrollments/${ENROLLMENT_ID}`).flush(enrollment);
+    fixture.detectChanges();
+
+    const options = fixture.componentInstance['statusOptions']().map(
+      (option: { value: string }) => option.value,
+    );
+    expect(options).toEqual([
+      'withdrawn',
+      'transferred',
+      'promoted',
+      'repeating',
+      'graduated',
+      'cancelled',
+    ]);
+    expect(options).not.toContain('active');
+  });
+
+  it('hides the status change for terminal enrollments and explains why', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/enrollments/${ENROLLMENT_ID}`).flush({
+      ...enrollment,
+      status: 'withdrawn',
+      withdrawal_date: '2026-10-01',
+    });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="open-edit"]'))).toBeNull();
+    const notice = fixture.debugElement.query(By.css('[data-testid="terminal-notice"]'));
+    expect(notice).not.toBeNull();
+    expect(notice.nativeElement.textContent).toContain('Estado final');
   });
 });
