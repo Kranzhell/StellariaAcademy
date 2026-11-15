@@ -99,4 +99,22 @@ impl Model {
             .all(db)
             .await?)
     }
+
+    /// Lista los resultados de lapso de una materia en un lapso concreto.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_for_term(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+        term_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::TermId.eq(term_id))
+            .order_by_asc(Column::EnrollmentId)
+            .all(db)
+            .await?)
+    }
 }
