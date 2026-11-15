@@ -1,0 +1,203 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { AnnualResultResponse, GradingPage } from '@features/grading/grading.types';
+import { environment } from '@env/environment';
+
+import { AnnualResultsListComponent } from './annual-results-list.component';
+
+const course: CourseResponse = {
+  id: 'course-1',
+  school_year_id: 'year-1',
+  academic_level_id: 'level-1',
+  section: 'A',
+  homeroom_teacher_id: null,
+  max_capacity: 30,
+  grading_regime: 'quantitative_1_20',
+  school_year: null,
+  academic_level: {
+    id: 'level-1',
+    level_number: 3,
+    name: '3.er Año',
+    stage: 'high_school',
+    grading_regime: 'quantitative_1_20',
+  },
+};
+
+const annual = (
+  id: string,
+  via_homeroom_view: boolean,
+): AnnualResultResponse => ({
+  id,
+  enrollment_id: 'enr-1',
+  course_subject_id: 'cs-1',
+  status: 'passed',
+  regular_grade: '14.25',
+  final_grade: 15,
+  final_letter: null,
+  remediation_grade: null,
+  remediation_date: null,
+  remediation_notes: null,
+  calculated_at: '2026-11-15T00:00:00Z',
+  closed_at: '2026-11-15T00:00:00Z',
+  closed_by_employee_id: null,
+  via_homeroom_view,
+});
+
+const page = (
+  items: AnnualResultResponse[],
+  current = 1,
+  total = 1,
+): GradingPage<AnnualResultResponse> => ({
+  items,
+  page: current,
+  page_size: 20,
+  total_pages: total,
+  total_items: items.length,
+  via_homeroom_view: false,
+});
+
+describe('AnnualResultsListComponent', () => {
+  let fixture: ComponentFixture<AnnualResultsListComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [AnnualResultsListComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AnnualResultsListComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush({
+        items: [course],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+  }
+
+  async function selectContext(): Promise<void> {
+    const component = fixture.componentInstance as AnnualResultsListComponent;
+    component['filterForm'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .flush({
+        items: [],
+        page: 1,
+        page_size: 100,
+        total_pages: 0,
+        total_items: 0,
+      });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
+      )
+      .flush({
+        items: [
+          {
+            id: 'enr-1',
+            student_id: 'student-1',
+            school_year_id: 'year-1',
+            course_id: 'course-1',
+            status: 'active',
+            enrollment_date: '2026-09-01',
+            withdrawal_date: null,
+            student: { id: 'student-1', student_code: 'EST-1' },
+            course: null,
+          },
+        ],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    component['filterForm'].controls.course_subject_id.setValue('cs-1');
+  }
+
+  afterEach(() => http.verify());
+
+  it('does not request annual results until a course subject is selected', async () => {
+    await createComponent();
+    http.expectNone(`${environment.apiBaseUrl}/course-subjects/cs-1/annual-results`);
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="select-context"]')),
+    ).not.toBeNull();
+  });
+
+  it('renders one card per annual result with the student code', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(page([annual('annual-1', false)]));
+    fixture.detectChanges();
+
+    const cards = fixture.debugElement.queryAll(
+      By.css('a[href*="/grading/annual-results/"]'),
+    );
+    expect(cards.length).toBe(1);
+    expect(cards[0].nativeElement.textContent).toContain('EST-1');
+    expect(cards[0].nativeElement.textContent).toContain('15');
+  });
+
+  it('shows the homeroom-view badge for a guide', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(page([annual('annual-1', true)]));
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]')).length,
+    ).toBe(1);
+  });
+
+  it('closes the year and reloads the list', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(page([]));
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="calculate-annual"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/course-subjects/cs-1/annual-result/calculate`,
+    );
+    expect(request.request.method).toBe('POST');
+    request.flush({ calculated: 1, skipped: 0 });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(page([annual('annual-1', false)]));
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="calculate-success"]')).nativeElement
+        .textContent,
+    ).toContain('Cierre anual completado');
+  });
+});

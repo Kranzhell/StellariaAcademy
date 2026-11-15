@@ -3,6 +3,8 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AnnualCalculationResponse,
+  AnnualResultResponse,
   CalculateTermResultsRequest,
   CreateEvaluationRequest,
   EvaluationResponse,
@@ -10,10 +12,13 @@ import {
   GradeResponse,
   GradebookResponse,
   GradingPage,
+  ListAnnualResultsParams,
   ListEvaluationsParams,
   ListGradesParams,
   ListTermResultsParams,
   MyScopeResponse,
+  RemediationRequest,
+  ReportCardResponse,
   TermCalculationResponse,
   TermResultResponse,
   UpdateEvaluationRequest,
@@ -21,15 +26,13 @@ import {
 } from './grading.types';
 
 // =============================================================================
-// GradingService — contrato Fase 6a
+// GradingService — contrato Fase 6b
 // =============================================================================
 // Evaluaciones y notas se direccionan por `course_subject` (lectura/escritura
 // de evaluaciones), por `evaluation` (notas) y por `course_subject` (resultados
-// de lapso). El backend aplica `TeacherScope`: la guía solo lee y las
-// respuestas de listado traen `via_homeroom_view`.
-//
-// `getGradebook`/`getMyScope` siguen apuntando a sus endpoints hasta que se
-// implementen en la Fase 6b.
+// de lapso y anuales). El backend aplica `TeacherScope`: la guía solo lee y las
+// respuestas de listado traen `via_homeroom_view`. El boletín se consulta por
+// matrícula; el gradebook y el alcance exponen `can_write` por materia.
 // =============================================================================
 
 @Service()
@@ -137,7 +140,40 @@ export class GradingService {
     );
   }
 
-  // ── Gradebook + my-scope (pendiente 6b) ──────────────────────────────────
+  // ── Annual subject results + remediation ───────────────────────────────────
+
+  calculateAnnualResults(courseSubjectId: string): Observable<AnnualCalculationResponse> {
+    return this.http.post<AnnualCalculationResponse>(
+      `/course-subjects/${courseSubjectId}/annual-result/calculate`,
+      {},
+    );
+  }
+
+  listAnnualResults(
+    courseSubjectId: string,
+    params?: ListAnnualResultsParams,
+  ): Observable<GradingPage<AnnualResultResponse>> {
+    return this.http.get<GradingPage<AnnualResultResponse>>(
+      `/course-subjects/${courseSubjectId}/annual-results`,
+      { params: this.buildParams(params) },
+    );
+  }
+
+  getAnnualResult(id: string): Observable<AnnualResultResponse> {
+    return this.http.get<AnnualResultResponse>(`/annual-results/${id}`);
+  }
+
+  applyRemediation(id: string, input: RemediationRequest): Observable<AnnualResultResponse> {
+    return this.http.post<AnnualResultResponse>(`/annual-results/${id}/remediation`, input);
+  }
+
+  // ── Report card, gradebook y alcance ───────────────────────────────────────
+
+  getReportCard(enrollmentId: string): Observable<ReportCardResponse> {
+    return this.http.get<ReportCardResponse>(
+      `/enrollments/${enrollmentId}/report-card`,
+    );
+  }
 
   getGradebook(courseSubjectId: string, termId: string): Observable<GradebookResponse> {
     return this.http.get<GradebookResponse>('/gradebook', {

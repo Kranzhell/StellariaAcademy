@@ -1,0 +1,204 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { ReportCardResponse } from '@features/grading/grading.types';
+import { environment } from '@env/environment';
+
+import { ReportCardComponent } from './report-card.component';
+
+const course: CourseResponse = {
+  id: 'course-1',
+  school_year_id: 'year-1',
+  academic_level_id: 'level-1',
+  section: 'A',
+  homeroom_teacher_id: null,
+  max_capacity: 30,
+  grading_regime: 'qualitative_primary',
+  school_year: null,
+  academic_level: {
+    id: 'level-1',
+    level_number: 4,
+    name: '4.to Grado',
+    stage: 'primary',
+    grading_regime: 'qualitative_primary',
+  },
+};
+
+const report: ReportCardResponse = {
+  enrollment_id: 'enr-1',
+  student: {
+    id: 'student-1',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  course: {
+    id: 'course-1',
+    section: 'A',
+    school_year_id: 'year-1',
+    academic_level_id: 'level-1',
+    academic_level_name: '4.to Grado',
+    stage: 'primary',
+    grading_regime: 'qualitative_primary',
+  },
+  terms: [
+    { id: 'term-1', term_number: 1, name: 'Primer Lapso' },
+    { id: 'term-2', term_number: 2, name: 'Segundo Lapso' },
+    { id: 'term-3', term_number: 3, name: 'Tercer Lapso' },
+  ],
+  subjects: [
+    {
+      course_subject_id: 'cs-1',
+      subject_id: 's-1',
+      subject_name: 'Matemática',
+      report_card_order: 1,
+      term_results: [
+        {
+          term_id: 'term-1',
+          term_number: 1,
+          quantitative_final: null,
+          qualitative_ebra: 'E',
+          descriptive_summary: null,
+        },
+        {
+          term_id: 'term-2',
+          term_number: 2,
+          quantitative_final: null,
+          qualitative_ebra: 'E',
+          descriptive_summary: null,
+        },
+        {
+          term_id: 'term-3',
+          term_number: 3,
+          quantitative_final: null,
+          qualitative_ebra: 'B',
+          descriptive_summary: null,
+        },
+      ],
+      annual_result: {
+        id: 'annual-1',
+        enrollment_id: 'enr-1',
+        course_subject_id: 'cs-1',
+        status: 'passed',
+        regular_grade: '3.67',
+        final_grade: null,
+        final_letter: 'A',
+        remediation_grade: null,
+        remediation_date: null,
+        remediation_notes: null,
+        calculated_at: '2026-11-15T00:00:00Z',
+        closed_at: '2026-11-15T00:00:00Z',
+        closed_by_employee_id: null,
+      },
+    },
+  ],
+  integral_letter: 'A',
+  general_average: null,
+  via_homeroom_view: true,
+};
+
+describe('ReportCardComponent', () => {
+  let fixture: ComponentFixture<ReportCardComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [ReportCardComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ReportCardComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush({
+        items: [course],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+  }
+
+  async function selectEnrollment(): Promise<void> {
+    const component = fixture.componentInstance as ReportCardComponent;
+    component['form'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
+      )
+      .flush({
+        items: [
+          {
+            id: 'enr-1',
+            student_id: 'student-1',
+            school_year_id: 'year-1',
+            course_id: 'course-1',
+            status: 'active',
+            enrollment_date: '2026-09-01',
+            withdrawal_date: null,
+            student: { id: 'student-1', student_code: 'EST-1' },
+            course: null,
+          },
+        ],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    component['form'].controls.enrollment_id.setValue('enr-1');
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('loads the report card and renders the integral letter', async () => {
+    await createComponent();
+    await selectEnrollment();
+    fixture.debugElement
+      .query(By.css('[data-testid="load-report-card"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/enrollments/enr-1/report-card`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(report);
+    fixture.detectChanges();
+
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).toContain('data-testid="report-card-table"');
+    expect(html).toContain('Ana Pérez');
+    expect(html).toContain('Matemática');
+    expect(html).toContain('data-testid="integral-letter"');
+    expect(html).toContain('data-testid="homeroom-badge"');
+  });
+
+  it('shows the incomplete-report copy on 409 report_card_incomplete', async () => {
+    await createComponent();
+    await selectEnrollment();
+    fixture.debugElement
+      .query(By.css('[data-testid="load-report-card"]'))
+      .nativeElement.click();
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments/enr-1/report-card`)
+      .flush(
+        { error: 'report_card_incomplete', description: 'missing terms' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="report-card-error"]')).nativeElement
+        .textContent,
+    ).toContain('3 lapsos cerrados');
+  });
+});
