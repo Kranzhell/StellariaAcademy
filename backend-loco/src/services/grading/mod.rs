@@ -8,6 +8,7 @@
 pub mod access;
 pub mod calc;
 pub mod evaluations;
+pub mod grades;
 
 use loco_rs::prelude::*;
 

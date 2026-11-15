@@ -6,8 +6,10 @@
 //! precisión de `NUMERIC(4,2)` y lo que consume el frontend.
 
 pub mod evaluations;
+pub mod grades;
 
 pub use evaluations::*;
+pub use grades::*;
 
 use sea_orm::entity::prelude::Decimal;
 use serde::Serialize;

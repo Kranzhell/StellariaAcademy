@@ -12,13 +12,18 @@ use uuid::Uuid;
 
 use crate::{
     auth::CurrentUser,
-    core::authz::{EvaluationManage, EvaluationRead, RequirePermission, Role},
+    core::authz::{
+        EvaluationManage, EvaluationRead, GradeManage, GradeRead, RequirePermission, Role,
+    },
     errors,
     services::{
-        grading::{access::GradingAccess, evaluations},
+        grading::{access::GradingAccess, evaluations, grades},
         teaching::teacher_scope::{self, TeacherScope},
     },
-    views::grading::{CreateEvaluationRequest, ListEvaluationsQuery, UpdateEvaluationRequest},
+    views::grading::{
+        CreateEvaluationRequest, GradeRequest, ListEvaluationsQuery, ListGradesQuery,
+        UpdateEvaluationRequest, VoidGradeRequest,
+    },
 };
 
 /// Resuelve el alcance de grading del solicitante una sola vez por petición.
@@ -103,6 +108,58 @@ async fn delete_evaluation(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
+// ── Notas ──────────────────────────────────────────────────────────────────
+
+#[debug_handler]
+async fn list_evaluation_grades(
+    State(ctx): State<AppContext>,
+    Path(evaluation_id): Path<Uuid>,
+    Query(query): Query<ListGradesQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(grades::list_for_evaluation(&ctx, evaluation_id, &query, &access).await?)
+}
+
+#[debug_handler]
+async fn upsert_grade(
+    State(ctx): State<AppContext>,
+    Path((evaluation_id, enrollment_id)): Path<(Uuid, Uuid)>,
+    user: CurrentUser,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<GradeRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    let access = access_for(&ctx, &user).await?;
+    format::json(grades::upsert(&ctx, evaluation_id, enrollment_id, &req, &access).await?)
+}
+
+#[debug_handler]
+async fn void_grade(
+    State(ctx): State<AppContext>,
+    Path((evaluation_id, enrollment_id)): Path<(Uuid, Uuid)>,
+    user: CurrentUser,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<VoidGradeRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    let access = access_for(&ctx, &user).await?;
+    format::json(grades::void(&ctx, evaluation_id, enrollment_id, &req, &access).await?)
+}
+
+#[debug_handler]
+async fn list_course_subject_grades(
+    State(ctx): State<AppContext>,
+    Path(course_subject_id): Path<Uuid>,
+    Query(query): Query<ListGradesQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(grades::list_for_course_subject(&ctx, course_subject_id, &query, &access).await?)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
@@ -115,5 +172,18 @@ pub fn routes() -> Routes {
             get(get_evaluation)
                 .patch(update_evaluation)
                 .delete(delete_evaluation),
+        )
+        .add("/evaluations/{id}/grades", get(list_evaluation_grades))
+        .add(
+            "/evaluations/{id}/grades/{enrollment_id}",
+            put(upsert_grade),
+        )
+        .add(
+            "/evaluations/{id}/grades/{enrollment_id}/void",
+            post(void_grade),
+        )
+        .add(
+            "/course-subjects/{course_subject_id}/grades",
+            get(list_course_subject_grades),
         )
 }

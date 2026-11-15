@@ -1,6 +1,27 @@
-pub use super::_entities::student_evaluation_grades::{ActiveModel, Entity, Model};
-use sea_orm::entity::prelude::*;
+//! Queries de notas: calificaciones por estudiante y evaluación.
+//!
+//! La tabla es de reemplazo histórico (append-only): corregir una nota anula la
+//! vigente y crea otra con `supersedes_grade_id`. Esa lógica vive en
+//! `services/grading/grades.rs`; aquí solo se leen y filtran filas.
+
+pub use super::_entities::student_evaluation_grades::{ActiveModel, Column, Entity, Model};
+use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
+use loco_rs::prelude::*;
+use sea_orm::{QueryOrder, entity::prelude::*};
+
+use super::_entities::sea_orm_active_enums::EvaluationStatus;
+use super::evaluations;
+
 pub type StudentEvaluationGrades = Entity;
+
+/// Filtros de listado de notas de una materia de curso.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct GradeFilters {
+    pub evaluation_id: Option<Uuid>,
+    pub enrollment_id: Option<Uuid>,
+    pub term_id: Option<Uuid>,
+    pub include_voided: bool,
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -12,11 +33,143 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-// implement your read-oriented logic here
-impl Model {}
+impl Model {
+    /// Nota vigente de un estudiante en una evaluación (`voided_at IS NULL`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_current(
+        db: &impl ConnectionTrait,
+        evaluation_id: Uuid,
+        enrollment_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::EvaluationId.eq(evaluation_id))
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .filter(Column::VoidedAt.is_null())
+            .one(db)
+            .await?)
+    }
 
-// implement your write-oriented logic here
-impl ActiveModel {}
+    /// Última fila (vigente o anulada) de un estudiante en una evaluación.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_latest(
+        db: &impl ConnectionTrait,
+        evaluation_id: Uuid,
+        enrollment_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::EvaluationId.eq(evaluation_id))
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .order_by_desc(Column::GradedAt)
+            .order_by_desc(Column::Id)
+            .one(db)
+            .await?)
+    }
 
-// implement your custom finders, selectors oriented logic here
-impl Entity {}
+    /// Lista notas de una evaluación, paginadas.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_for_evaluation(
+        db: &DatabaseConnection,
+        evaluation_id: Uuid,
+        include_voided: bool,
+        query: &PaginationQuery,
+    ) -> Result<PageResponse<Self>> {
+        let mut select = Entity::find().filter(Column::EvaluationId.eq(evaluation_id));
+        if !include_voided {
+            select = select.filter(Column::VoidedAt.is_null());
+        }
+        select = select
+            .order_by_desc(Column::GradedAt)
+            .order_by_desc(Column::Id);
+        fetch_page(db, select, query).await
+    }
+
+    /// Lista notas de una materia de curso junto con su evaluación, paginadas.
+    /// El filtro por lapso se resuelve contra la evaluación unida.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_for_course_subject(
+        db: &DatabaseConnection,
+        course_subject_id: Uuid,
+        filters: &GradeFilters,
+        query: &PaginationQuery,
+    ) -> Result<PageResponse<(Self, Option<evaluations::Model>)>> {
+        let mut select = Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .find_also_related(evaluations::Entity);
+        if !filters.include_voided {
+            select = select.filter(Column::VoidedAt.is_null());
+        }
+        if let Some(evaluation_id) = filters.evaluation_id {
+            select = select.filter(Column::EvaluationId.eq(evaluation_id));
+        }
+        if let Some(enrollment_id) = filters.enrollment_id {
+            select = select.filter(Column::EnrollmentId.eq(enrollment_id));
+        }
+        if let Some(term_id) = filters.term_id {
+            select = select.filter(evaluations::Column::TermId.eq(term_id));
+        }
+        select = select
+            .order_by_desc(Column::GradedAt)
+            .order_by_desc(Column::Id);
+        fetch_page(db, select, query).await
+    }
+
+    /// Notas válidas (no anuladas) de las evaluaciones que entran al cierre de
+    /// lapso: activas y en estado `published` o `closed`.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_valid_for_term(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+        term_id: Uuid,
+    ) -> ModelResult<Vec<(Self, evaluations::Model)>> {
+        let rows = Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::VoidedAt.is_null())
+            .find_also_related(evaluations::Entity)
+            .filter(evaluations::Column::TermId.eq(term_id))
+            .filter(evaluations::Column::DeletedAt.is_null())
+            .filter(
+                evaluations::Column::Status
+                    .is_in([EvaluationStatus::Published, EvaluationStatus::Closed]),
+            )
+            .all(db)
+            .await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(grade, evaluation)| evaluation.map(|evaluation| (grade, evaluation)))
+            .collect())
+    }
+
+    /// Indica si el estudiante tiene alguna nota (vigente o anulada) en la
+    /// evaluación. Se usa para distinguir "nunca calificado" de "ya anulado".
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn exists_any(
+        db: &impl ConnectionTrait,
+        evaluation_id: Uuid,
+        enrollment_id: Uuid,
+    ) -> ModelResult<bool> {
+        let count = Entity::find()
+            .filter(Column::EvaluationId.eq(evaluation_id))
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .count(db)
+            .await?;
+        Ok(count > 0)
+    }
+}
