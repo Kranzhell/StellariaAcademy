@@ -9,6 +9,8 @@ pub mod access;
 pub mod calc;
 pub mod evaluations;
 pub mod grades;
+pub mod preschool;
+pub mod term_results;
 
 use loco_rs::prelude::*;
 
