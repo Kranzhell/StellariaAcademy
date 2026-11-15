@@ -1,4 +1,5 @@
 mod academic_calendar;
+mod audit;
 mod auth;
 mod directory;
 mod enrollments;
