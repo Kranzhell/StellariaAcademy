@@ -17,12 +17,13 @@ use crate::{
     },
     errors,
     services::{
-        grading::{access::GradingAccess, evaluations, grades, term_results},
+        grading::{access::GradingAccess, annual, evaluations, grades, remediation, term_results},
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
-        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, ListEvaluationsQuery,
-        ListGradesQuery, ListTermResultsQuery, UpdateEvaluationRequest, VoidGradeRequest,
+        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, ListAnnualResultsQuery,
+        ListEvaluationsQuery, ListGradesQuery, ListTermResultsQuery, RemediationRequest,
+        UpdateEvaluationRequest, VoidGradeRequest,
     },
 };
 
@@ -187,6 +188,55 @@ async fn list_term_results(
     format::json(term_results::list(&ctx, course_subject_id, &query, &access).await?)
 }
 
+// ── Resultados anuales y reparación ────────────────────────────────────────
+
+#[debug_handler]
+async fn calculate_annual_results(
+    State(ctx): State<AppContext>,
+    Path(course_subject_id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeManage>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(annual::calculate(&ctx, course_subject_id, &access).await?)
+}
+
+#[debug_handler]
+async fn list_annual_results(
+    State(ctx): State<AppContext>,
+    Path(course_subject_id): Path<Uuid>,
+    Query(query): Query<ListAnnualResultsQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(annual::list(&ctx, course_subject_id, &query, &access).await?)
+}
+
+#[debug_handler]
+async fn get_annual_result(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(annual::get(&ctx, id, &access).await?)
+}
+
+#[debug_handler]
+async fn apply_remediation(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<RemediationRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    let access = access_for(&ctx, &user).await?;
+    format::json(remediation::apply(&ctx, id, &req, &access).await?)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
@@ -221,4 +271,14 @@ pub fn routes() -> Routes {
             "/course-subjects/{course_subject_id}/term-results",
             get(list_term_results),
         )
+        .add(
+            "/course-subjects/{course_subject_id}/annual-result/calculate",
+            post(calculate_annual_results),
+        )
+        .add(
+            "/course-subjects/{course_subject_id}/annual-results",
+            get(list_annual_results),
+        )
+        .add("/annual-results/{id}", get(get_annual_result))
+        .add("/annual-results/{id}/remediation", post(apply_remediation))
 }

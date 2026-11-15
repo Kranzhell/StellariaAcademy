@@ -6,10 +6,12 @@
 //! calificación se validan aquí, no en los controladores.
 
 pub mod access;
+pub mod annual;
 pub mod calc;
 pub mod evaluations;
 pub mod grades;
 pub mod preschool;
+pub mod remediation;
 pub mod term_results;
 
 use loco_rs::prelude::*;
