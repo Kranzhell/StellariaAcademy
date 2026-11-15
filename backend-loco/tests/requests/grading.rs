@@ -15,7 +15,7 @@ use super::prepare_data;
 
 // ── Utilidades ─────────────────────────────────────────────────────────────
 
-fn body_json(text: &str) -> Value {
+pub(super) fn body_json(text: &str) -> Value {
     serde_json::from_str(text).expect("response should be valid JSON")
 }
 
@@ -26,7 +26,7 @@ fn error_code(text: &str) -> String {
         .to_string()
 }
 
-fn id_of(body: &Value) -> String {
+pub(super) fn id_of(body: &Value) -> String {
     body["id"]
         .as_str()
         .expect("response should contain an id")
@@ -37,7 +37,7 @@ fn uuid(raw: &str) -> Uuid {
     Uuid::parse_str(raw).expect("valid uuid")
 }
 
-fn header(token: &str) -> (HeaderName, HeaderValue) {
+pub(super) fn header(token: &str) -> (HeaderName, HeaderValue) {
     prepare_data::auth_header(token)
 }
 
@@ -70,7 +70,7 @@ async fn teacher_session(app: &TestApp, employee_id: &str, email: &str) -> Strin
 
 // ── Fixtures de calendario y estructura ────────────────────────────────────
 
-async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
+pub(super) async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
     let (key, value) = header(token);
     let response = app
         .server
@@ -84,7 +84,7 @@ async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
     body_json(&body)
 }
 
-async fn patch_year_status(app: &TestApp, token: &str, year_id: &str, status: &str) {
+pub(super) async fn patch_year_status(app: &TestApp, token: &str, year_id: &str, status: &str) {
     let (key, value) = header(token);
     let response = app
         .server
@@ -102,7 +102,7 @@ async fn close_year(app: &TestApp, token: &str, year_id: &str) {
     patch_year_status(app, token, year_id, "closed").await;
 }
 
-async fn terms_of_year(app: &TestApp, token: &str, year_id: &str) -> Vec<Value> {
+pub(super) async fn terms_of_year(app: &TestApp, token: &str, year_id: &str) -> Vec<Value> {
     let (key, value) = header(token);
     let response = app
         .server
@@ -116,7 +116,13 @@ async fn terms_of_year(app: &TestApp, token: &str, year_id: &str) -> Vec<Value> 
         .clone()
 }
 
-async fn patch_term(app: &TestApp, token: &str, year_id: &str, term_id: &str, payload: Value) {
+pub(super) async fn patch_term(
+    app: &TestApp,
+    token: &str,
+    year_id: &str,
+    term_id: &str,
+    payload: Value,
+) {
     let (key, value) = header(token);
     let response = app
         .server
@@ -129,7 +135,7 @@ async fn patch_term(app: &TestApp, token: &str, year_id: &str, term_id: &str, pa
     assert_eq!(status, 200, "patch term failed ({status}): {body}");
 }
 
-async fn open_term(app: &TestApp, token: &str, year_id: &str, term_id: &str) {
+pub(super) async fn open_term(app: &TestApp, token: &str, year_id: &str, term_id: &str) {
     patch_term(app, token, year_id, term_id, json!({ "is_open": true })).await;
 }
 
@@ -147,7 +153,12 @@ async fn levels(app: &TestApp, token: &str) -> Vec<Value> {
         .clone()
 }
 
-async fn level_by_number(app: &TestApp, token: &str, stage: &str, level_number: i64) -> String {
+pub(super) async fn level_by_number(
+    app: &TestApp,
+    token: &str,
+    stage: &str,
+    level_number: i64,
+) -> String {
     levels(app, token)
         .await
         .into_iter()
@@ -160,7 +171,12 @@ async fn level_by_number(app: &TestApp, token: &str, stage: &str, level_number: 
         .expect("active level for stage and number")
 }
 
-async fn create_subject(app: &TestApp, token: &str, name: &str, is_specialty: bool) -> String {
+pub(super) async fn create_subject(
+    app: &TestApp,
+    token: &str,
+    name: &str,
+    is_specialty: bool,
+) -> String {
     let (key, value) = header(token);
     let response = app
         .server
@@ -175,7 +191,7 @@ async fn create_subject(app: &TestApp, token: &str, name: &str, is_specialty: bo
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn create_course(
+pub(super) async fn create_course(
     app: &TestApp,
     token: &str,
     year_id: &str,
@@ -202,7 +218,12 @@ async fn create_course(
     id_of(&body_json(&body))
 }
 
-async fn create_employee(app: &TestApp, token: &str, code: &str, employee_type: &str) -> String {
+pub(super) async fn create_employee(
+    app: &TestApp,
+    token: &str,
+    code: &str,
+    employee_type: &str,
+) -> String {
     let (key, value) = header(token);
     let response = app
         .server
@@ -223,7 +244,7 @@ async fn create_employee(app: &TestApp, token: &str, code: &str, employee_type: 
     id_of(&body_json(&body))
 }
 
-async fn create_student(app: &TestApp, token: &str, code: &str) -> String {
+pub(super) async fn create_student(app: &TestApp, token: &str, code: &str) -> String {
     let (key, value) = header(token);
     let response = app
         .server
@@ -243,7 +264,7 @@ async fn create_student(app: &TestApp, token: &str, code: &str) -> String {
     id_of(&body_json(&body))
 }
 
-async fn create_enrollment(
+pub(super) async fn create_enrollment(
     app: &TestApp,
     token: &str,
     student_id: &str,
@@ -262,7 +283,11 @@ async fn create_enrollment(
     id_of(&body_json(&body))
 }
 
-async fn active_assignment_id(app: &TestApp, token: &str, course_subject_id: &str) -> String {
+pub(super) async fn active_assignment_id(
+    app: &TestApp,
+    token: &str,
+    course_subject_id: &str,
+) -> String {
     let (key, value) = header(token);
     let response = app
         .server
@@ -283,12 +308,12 @@ async fn active_assignment_id(app: &TestApp, token: &str, course_subject_id: &st
         .to_string()
 }
 
-struct CourseSubject {
-    id: String,
-    _assignment_id: String,
+pub(super) struct CourseSubject {
+    pub(super) id: String,
+    pub(super) _assignment_id: String,
 }
 
-async fn add_course_subject(
+pub(super) async fn add_course_subject(
     app: &TestApp,
     token: &str,
     course_id: &str,
@@ -338,7 +363,7 @@ async fn post_evaluation(
     (status, body_json(&response.text()))
 }
 
-async fn create_evaluation(
+pub(super) async fn create_evaluation(
     app: &TestApp,
     token: &str,
     course_subject_id: &str,
@@ -386,7 +411,7 @@ async fn set_status(app: &TestApp, token: &str, evaluation_id: &str, status: &st
     body
 }
 
-async fn publish(app: &TestApp, token: &str, evaluation_id: &str) {
+pub(super) async fn publish(app: &TestApp, token: &str, evaluation_id: &str) {
     set_status(app, token, evaluation_id, "published").await;
 }
 
@@ -410,7 +435,7 @@ async fn put_grade(
     (status, body_json(&response.text()))
 }
 
-async fn put_quantitative(
+pub(super) async fn put_quantitative(
     app: &TestApp,
     token: &str,
     evaluation_id: &str,
@@ -444,7 +469,7 @@ async fn put_ebra(
     .await
 }
 
-async fn calculate(
+pub(super) async fn calculate(
     app: &TestApp,
     token: &str,
     course_subject_id: &str,
@@ -1333,7 +1358,11 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
 
 // ── Fixtures de Fase 6b: anual, reparación, boletín, gradebook y alcance ──
 
-async fn calculate_annual(app: &TestApp, token: &str, course_subject_id: &str) -> (u16, Value) {
+pub(super) async fn calculate_annual(
+    app: &TestApp,
+    token: &str,
+    course_subject_id: &str,
+) -> (u16, Value) {
     let (key, value) = header(token);
     let response = app
         .server
@@ -1346,7 +1375,7 @@ async fn calculate_annual(app: &TestApp, token: &str, course_subject_id: &str) -
     (status, body_json(&response.text()))
 }
 
-async fn annual_results(app: &TestApp, token: &str, course_subject_id: &str) -> Value {
+pub(super) async fn annual_results(app: &TestApp, token: &str, course_subject_id: &str) -> Value {
     let (key, value) = header(token);
     let response = app
         .server
@@ -1359,7 +1388,7 @@ async fn annual_results(app: &TestApp, token: &str, course_subject_id: &str) -> 
     body_json(&response.text())
 }
 
-async fn apply_remediation(
+pub(super) async fn apply_remediation(
     app: &TestApp,
     token: &str,
     annual_result_id: &str,
