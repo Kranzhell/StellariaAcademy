@@ -3473,6 +3473,7 @@ dependencies = [
  "loco-rs",
  "migration",
  "regex",
+ "rust_decimal",
  "sea-orm",
  "serde",
  "serde_json",
