@@ -168,6 +168,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `course_subject_already_in_course`, `teacher_assignment_multiple_primary`,
   `teacher_assignment_duplicate`, `student_already_enrolled_in_year`,
   `student_already_enrolled_in_course` y `enrollment_invalid_status_transition`.
+  La administración de cuentas (`/api/v1/users`) añade
+  `employee_already_has_user` y `username_taken`, y reutiliza `email_taken`.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En

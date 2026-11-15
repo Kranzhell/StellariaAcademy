@@ -54,6 +54,7 @@ impl Hooks for App {
             .add_route(controllers::enrollments::routes())
             .add_route(controllers::grading::routes())
             .add_route(controllers::scheduling::routes())
+            .add_route(controllers::users::routes())
             .add_route(controllers::health::routes());
 
         // Sondas de RBAC disponibles únicamente en tests.

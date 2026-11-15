@@ -1,6 +1,10 @@
 use async_trait::async_trait;
 use chrono::{Duration, offset::Local};
-use loco_rs::{hash, prelude::*};
+use loco_rs::{
+    hash,
+    model::query::{PageResponse, PaginationQuery, paginate as paginate_query},
+    prelude::*,
+};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use uuid::Uuid;
@@ -281,6 +285,46 @@ impl Model {
         }
     }
 
+    /// Busca el usuario vinculado a un empleado (a lo sumo uno por el
+    /// `UNIQUE(employee_id)`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_by_employee_id(
+        db: &impl ConnectionTrait,
+        employee_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(users::Entity::find()
+            .filter(
+                model::query::condition()
+                    .eq(users::Column::EmployeeId, employee_id)
+                    .build(),
+            )
+            .one(db)
+            .await?)
+    }
+
+    /// Lista usuarios paginados, con filtro opcional por empleado.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate(
+        db: &DatabaseConnection,
+        query: &PaginationQuery,
+        employee_id: Option<Uuid>,
+    ) -> Result<PageResponse<Self>> {
+        let mut select = users::Entity::find();
+        if let Some(employee_id) = employee_id {
+            select = select.filter(users::Column::EmployeeId.eq(employee_id));
+        }
+        select = select
+            .order_by_desc(users::Column::CreatedAt)
+            .order_by_desc(users::Column::Id);
+        paginate_query(db, select, None, query).await
+    }
+
     /// Busca un usuario por su UUID público (claim `sub` del JWT).
     ///
     /// # Errors
@@ -395,7 +439,10 @@ impl Model {
         Ok(users::Entity::find().one(db).await?.is_some())
     }
 
-    async fn email_exists(db: &impl ConnectionTrait, normalized: &str) -> ModelResult<bool> {
+    pub(crate) async fn email_exists(
+        db: &impl ConnectionTrait,
+        normalized: &str,
+    ) -> ModelResult<bool> {
         Ok(users::Entity::find()
             .filter(
                 model::query::condition()

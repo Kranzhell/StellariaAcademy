@@ -91,6 +91,16 @@ pub fn email_taken() -> Error {
     )
 }
 
+/// `409 username_taken` — el alias de acceso ya está registrado.
+#[must_use]
+pub fn username_taken() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "username_taken",
+        "Username is already registered",
+    )
+}
+
 /// `400 <code>` — violación de una regla de negocio.
 #[must_use]
 pub fn business_rule(code: &str, message: impl Into<String>) -> Error {

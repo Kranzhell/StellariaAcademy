@@ -8,3 +8,4 @@ mod health;
 mod identity;
 mod prepare_data;
 mod scheduling;
+mod users;
