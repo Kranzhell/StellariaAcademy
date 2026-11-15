@@ -211,6 +211,32 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `via_homeroom_view = true`. Códigos 409 adicionales:
   `evaluation_status_invalid`, `evaluation_not_published`,
   `grade_regime_mismatch`, `grade_already_voided`, `enrollment_not_active`.
+- **Grading (Fase 6b)**: servicios en
+  `services/grading/{annual,remediation,report_card,scope,gradebook}.rs` y DTOs
+  en `views/grading/`; sin migraciones nuevas. **Cierre anual**
+  (`POST /course-subjects/{id}/annual-result/calculate`): exige año abierto y
+  que el estudiante tenga los 3 lapsos calculados (quien no los tenga se omite
+  y se reporta en `skipped`). Bachillerato: media exacta de los 3
+  `quantitative_final` → `regular_grade`, `final_grade = CEIL(regular_grade)`
+  entero `1..=20`; `>= 10` → `passed`, `< 10` → `in_remediation`. Primaria:
+  literal `A`–`E` consolidando las notas válidas de las evaluaciones
+  `published`/`closed` de los 3 lapsos (`E=4, B=3, R=2, A=1`; umbrales
+  `>=3.50 A`, `>=2.75 B`, `>=2.00 C`, `>=1.25 D`, resto `E`); `A..=D` →
+  `passed`, `E` → `failed`; nunca reparación. Preescolar: cierre descriptivo por
+  lote con estado `promoted`. **Reparación**
+  (`POST /annual-results/{id}/remediation`): solo Bachillerato y solo desde
+  `in_remediation` (`409 remediation_regime_invalid` /
+  `409 annual_result_not_in_remediation`); `>= 10` → `passed_remediation`,
+  `< 10` → `failed`, y `final_grade` pasa a `CEIL(remediation_grade)`.
+  **Boletín** (`GET /enrollments/{id}/report-card`): lo leen los roles globales
+  y el Docente Guía / Profesor Guía del curso (`via_homeroom_view`); un docente
+  con asignación en otra materia recibe `403`. Expone los 3 lapsos, el anual por
+  materia, el promedio general de Bachillerato y el literal integral de
+  Primaria (calculado al vuelo sobre todas las materias × 3 lapsos; si falta un
+  lapso o materia → `409 report_card_incomplete`). **`GET /my-scope` y
+  `GET /gradebook`**: `can_write` solo con asignación activa en la materia; la
+  guía y los roles administrativos leen en solo lectura. Directivos sin
+  asignación ven el año activo completo con `can_write = false`.
 - **Contraseñas**: Argon2, **mínimo 8** caracteres. Login timing-safe contra
   enumeración de usuarios.
 - Comentarios y strings de log en español; mensajes de error al usuario
