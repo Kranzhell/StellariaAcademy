@@ -26,6 +26,20 @@ server:
       allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
       allow_credentials: true
       max_age: 3600
+    # Servidor único: el binario sirve la SPA compilada de Angular y hace
+    # fallback a `index.html` para las rutas de navegación. La API se registra
+    # antes que este fallback y un catch-all `/api/v1/{*path}` responde JSON.
+    # Requiere `pnpm build` en `frontend/` antes de arrancar.
+    static:
+      enable: true
+      must_exist: true
+      folder:
+        uri: "/"
+        path: "../frontend/dist/stellaria-web/browser"
+      # `fallback` se resuelve relativo al directorio de trabajo del binario
+      # (`backend/`), no a `folder.path`; debe apuntar al index.html real.
+      fallback: "../frontend/dist/stellaria-web/browser/index.html"
+      precompressed: false
 
 workers:
   mode: BackgroundAsync

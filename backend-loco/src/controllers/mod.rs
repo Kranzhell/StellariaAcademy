@@ -1,4 +1,5 @@
 pub mod academic_calendar;
+pub mod api_fallback;
 pub mod auth;
 pub mod directory;
 pub mod enrollments;
