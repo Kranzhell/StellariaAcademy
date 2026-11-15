@@ -16,7 +16,7 @@ use crate::{
     models::{
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
-        enrollments, school_years, teacher_assignments,
+        enrollments, schedule_slots, school_years, teacher_assignments,
     },
     services::directory::unique_violation_constraint,
     services::enrollments::{
@@ -236,6 +236,10 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
         .filter(course_subjects::Column::DeletedAt.is_null())
         .exec(&txn)
         .await?;
+
+    // Los horarios del curso se borran lógicamente con él: de lo contrario
+    // seguirían bloqueando aulas y docentes en los chequeos de solape.
+    schedule_slots::Model::soft_delete_for_course(&txn, course.id, now).await?;
 
     let mut active: ActiveModel = course.into();
     active.deleted_at = ActiveValue::Set(Some(now));
