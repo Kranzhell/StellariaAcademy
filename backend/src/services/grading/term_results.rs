@@ -164,6 +164,32 @@ pub async fn list(
     })
 }
 
+/// Devuelve un resultado de lapso por id, con la identidad legible.
+///
+/// # Errors
+///
+/// `403` fuera de alcance; `404` si no existe.
+pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<TermResultResponse> {
+    let model = Model::find_any_by_id(&ctx.db, id).await?;
+    let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
+    access.ensure_read(&context.course_subject)?;
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        [model.enrollment_id],
+    )
+    .await?;
+    let terms = load_terms(&ctx.db, [model.term_id]).await?;
+    let mut response = TermResultResponse::from_parts(
+        &model,
+        terms.get(&model.term_id),
+        access.via_homeroom_view(&context.course_subject),
+    );
+    response.attach_identity(loader.student(model.enrollment_id), loader.context());
+    Ok(response)
+}
+
 // ── Cálculo por régimen ────────────────────────────────────────────────────
 
 async fn calculate_quantitative(

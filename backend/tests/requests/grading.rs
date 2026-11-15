@@ -1920,3 +1920,182 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     assert_eq!(status, 200, "boletín del administrativo: {card}");
     assert_eq!(card["via_homeroom_view"], false);
 }
+
+// ── Identidad legible y detalle por id ────────────────────────────────────
+
+async fn list_course_subject_grades(app: &TestApp, token: &str, course_subject_id: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/course-subjects/{course_subject_id}/grades?page=1&page_size=50"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    body_json(&response.text())
+}
+
+async fn get_json(app: &TestApp, token: &str, path: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app.server.get(path).add_header(key, value).await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+fn assert_identity(value: &Value, student_code: &str, subject_name: &str) {
+    assert_eq!(
+        value["student"]["student_code"], student_code,
+        "identidad del estudiante: {value}"
+    );
+    assert_eq!(
+        value["student"]["first_names"],
+        format!("Estudiante {student_code}"),
+        "nombres: {value}"
+    );
+    assert_eq!(
+        value["student"]["last_names"], "Prueba",
+        "apellidos: {value}"
+    );
+    assert_eq!(value["subject_name"], subject_name, "materia: {value}");
+    assert_eq!(
+        value["grading_regime"], "quantitative_1_20",
+        "régimen: {value}"
+    );
+    assert_eq!(value["course"]["section"], "A", "sección: {value}");
+    assert!(
+        value["course"]["academic_level_name"].is_string(),
+        "nivel legible: {value}"
+    );
+    assert!(
+        value["course"]["school_year_name"].is_string(),
+        "año legible: {value}"
+    );
+}
+
+#[tokio::test]
+async fn grade_term_and_annual_responses_embed_readable_identity() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+
+    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let teacher = create_employee(&app, &director, "DOC-ENRICH", "teacher").await;
+    let subject_name = "Matemática Enriquecida";
+    let subject = create_subject(&app, &director, subject_name, false).await;
+    let course_id = create_course(&app, &director, &year_id, &third, "A", Some(&teacher)).await;
+    let course_subject =
+        add_course_subject(&app, &director, &course_id, &subject, Some(&teacher)).await;
+    let student = create_student(&app, &director, "EST-ENRICH").await;
+    let enrollment = create_enrollment(&app, &director, &student, &course_id).await;
+
+    let evaluation = create_evaluation(
+        &app,
+        &director,
+        &course_subject.id,
+        &term_id,
+        "Examen enriquecido",
+        Some(100.0),
+    )
+    .await;
+    let evaluation_id = id_of(&evaluation);
+    publish(&app, &director, &evaluation_id).await;
+    let (status, body) = put_quantitative(&app, &director, &evaluation_id, &enrollment, 14.0).await;
+    assert_eq!(status, 200, "carga de nota falló: {body}");
+
+    // Listado de notas: estudiante, materia, régimen, curso y lapso legibles.
+    let grades = list_course_subject_grades(&app, &director, &course_subject.id).await;
+    let grade = &grades["items"][0];
+    assert_identity(grade, "EST-ENRICH", subject_name);
+    assert_eq!(grade["term"]["term_number"], 1);
+    let grade_id = grade["id"].as_str().expect("grade id").to_string();
+
+    // Detalle por id (nuevo GET /grades/{id}).
+    let (status, detail) = get_json(&app, &director, &format!("/api/v1/grades/{grade_id}")).await;
+    assert_eq!(status, 200, "detalle de nota: {detail}");
+    assert_eq!(detail["id"], grade_id);
+    assert_identity(&detail, "EST-ENRICH", subject_name);
+
+    let missing = Uuid::new_v4();
+    let (status, body) = get_json(&app, &director, &format!("/api/v1/grades/{missing}")).await;
+    assert_eq!(status, 404, "nota inexistente: {body}");
+
+    // Resultado de lapso: identidad legible en listado y detalle por id.
+    let (status, body) = calculate(&app, &director, &course_subject.id, &term_id, json!({})).await;
+    assert_eq!(status, 200, "cierre de lapso falló: {body}");
+    let terms_results = term_results(&app, &director, &course_subject.id, &term_id).await;
+    let term_result = &terms_results["items"][0];
+    assert_identity(term_result, "EST-ENRICH", subject_name);
+    assert_eq!(term_result["term"]["term_number"], 1);
+    let term_result_id = term_result["id"]
+        .as_str()
+        .expect("term result id")
+        .to_string();
+
+    let (status, detail) = get_json(
+        &app,
+        &director,
+        &format!("/api/v1/term-results/{term_result_id}"),
+    )
+    .await;
+    assert_eq!(status, 200, "detalle de resultado de lapso: {detail}");
+    assert_eq!(detail["id"], term_result_id);
+    assert_identity(&detail, "EST-ENRICH", subject_name);
+
+    let (status, body) = get_json(
+        &app,
+        &director,
+        &format!("/api/v1/term-results/{}", Uuid::new_v4()),
+    )
+    .await;
+    assert_eq!(status, 404, "resultado de lapso inexistente: {body}");
+
+    // Cierra los dos lapsos restantes para que el anual no omita al estudiante.
+    for term in &terms[1..] {
+        let other_term_id = term["id"].as_str().expect("term id").to_string();
+        open_term(&app, &director, &year_id, &other_term_id).await;
+        let other = create_evaluation(
+            &app,
+            &director,
+            &course_subject.id,
+            &other_term_id,
+            "Examen del lapso",
+            Some(100.0),
+        )
+        .await;
+        let other_id = id_of(&other);
+        publish(&app, &director, &other_id).await;
+        let (status, body) = put_quantitative(&app, &director, &other_id, &enrollment, 14.0).await;
+        assert_eq!(status, 200, "carga de nota del lapso falló: {body}");
+        let (status, body) = calculate(
+            &app,
+            &director,
+            &course_subject.id,
+            &other_term_id,
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, 200, "cierre de lapso falló: {body}");
+    }
+
+    // Resultado anual: identidad legible en listado y detalle por id.
+    let (status, body) = calculate_annual(&app, &director, &course_subject.id).await;
+    assert_eq!(status, 200, "cierre anual falló: {body}");
+    let annuals = annual_results(&app, &director, &course_subject.id).await;
+    let annual = &annuals["items"][0];
+    assert_identity(annual, "EST-ENRICH", subject_name);
+    let annual_id = annual["id"].as_str().expect("annual id").to_string();
+
+    let (status, detail) = get_json(
+        &app,
+        &director,
+        &format!("/api/v1/annual-results/{annual_id}"),
+    )
+    .await;
+    assert_eq!(status, 200, "detalle anual: {detail}");
+    assert_identity(&detail, "EST-ENRICH", subject_name);
+}

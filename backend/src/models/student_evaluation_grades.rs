@@ -34,6 +34,18 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
+    /// Busca una nota por id, vigente o anulada.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe.
+    pub async fn find_any_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
     /// Nota vigente de un estudiante en una evaluación (`voided_at IS NULL`).
     ///
     /// # Errors

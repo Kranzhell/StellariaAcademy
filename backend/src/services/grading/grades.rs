@@ -335,6 +335,36 @@ pub async fn list_for_course_subject(
     })
 }
 
+/// Devuelve una nota por id, con la identidad legible del estudiante.
+///
+/// # Errors
+///
+/// `403` fuera de alcance; `404` si la nota o su evaluación no existen.
+pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<GradeResponse> {
+    let model = Model::find_any_by_id(&ctx.db, id).await?;
+    let evaluation = evaluations::Model::find_active_by_id(&ctx.db, model.evaluation_id).await?;
+    let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
+    access.ensure_read(&context.course_subject)?;
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        [model.enrollment_id],
+    )
+    .await?;
+    let term = load_terms(&ctx.db, [evaluation.term_id]).await?;
+    let mut response = GradeResponse::from_parts(
+        &model,
+        Some(&evaluation),
+        access.via_homeroom_view(&context.course_subject),
+    );
+    response.attach_identity(loader.student(model.enrollment_id), loader.context());
+    response.term = term
+        .get(&evaluation.term_id)
+        .map(TermEvaluationSummary::from);
+    Ok(response)
+}
+
 // ── Validaciones ───────────────────────────────────────────────────────────
 
 /// Exige que la evaluación admita carga de notas.

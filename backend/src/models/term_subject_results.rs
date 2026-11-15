@@ -22,6 +22,18 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
+    /// Busca un resultado de lapso por id.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe.
+    pub async fn find_any_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
     /// Busca el resultado de un estudiante en una materia y lapso.
     ///
     /// # Errors

@@ -174,6 +174,17 @@ async fn list_course_subject_grades(
     format::json(grades::list_for_course_subject(&ctx, course_subject_id, &query, &access).await?)
 }
 
+#[debug_handler]
+async fn get_grade(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(grades::get(&ctx, id, &access).await?)
+}
+
 // ── Resultados de lapso ────────────────────────────────────────────────────
 
 #[debug_handler]
@@ -199,6 +210,17 @@ async fn list_term_results(
 ) -> Result<Response> {
     let access = access_for(&ctx, &user).await?;
     format::json(term_results::list(&ctx, course_subject_id, &query, &access).await?)
+}
+
+#[debug_handler]
+async fn get_term_result(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(term_results::get(&ctx, id, &access).await?)
 }
 
 // ── Resultados anuales y reparación ────────────────────────────────────────
@@ -312,6 +334,7 @@ pub fn routes() -> Routes {
             "/course-subjects/{course_subject_id}/grades",
             get(list_course_subject_grades),
         )
+        .add("/grades/{id}", get(get_grade))
         .add(
             "/course-subjects/{course_subject_id}/terms/{term_id}/results/calculate",
             post(calculate_term_results),
@@ -320,6 +343,7 @@ pub fn routes() -> Routes {
             "/course-subjects/{course_subject_id}/term-results",
             get(list_term_results),
         )
+        .add("/term-results/{id}", get(get_term_result))
         .add(
             "/course-subjects/{course_subject_id}/annual-result/calculate",
             post(calculate_annual_results),
