@@ -26,6 +26,8 @@ const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
     section: 'A',
     school_year_id: '00000000-0000-0000-0000-0000000000d2',
     academic_level_id: '00000000-0000-0000-0000-0000000000d3',
+    academic_level_name: '1er nivel',
+    school_year_name: 'Año 2026',
   },
 });
 

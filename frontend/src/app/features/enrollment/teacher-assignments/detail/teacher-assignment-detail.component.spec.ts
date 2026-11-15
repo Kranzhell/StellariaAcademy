@@ -25,6 +25,14 @@ const ta: TeacherAssignmentResponse = {
     course_id: '00000000-0000-0000-0000-0000000000c3',
     subject_id: '00000000-0000-0000-0000-0000000000c4',
     subject_name: 'Física',
+    course: {
+      id: '00000000-0000-0000-0000-0000000000c3',
+      section: 'A',
+      school_year_id: '00000000-0000-0000-0000-0000000000c5',
+      academic_level_id: '00000000-0000-0000-0000-0000000000c6',
+      academic_level_name: '3.er Año',
+      school_year_name: 'Año Escolar 2026-2027',
+    },
   },
   employee: {
     id: '00000000-0000-0000-0000-0000000000c2',
@@ -69,6 +77,17 @@ describe('TeacherAssignmentDetailComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Principal');
     expect(fixture.nativeElement.textContent).toContain('100.00%');
+  });
+
+  it('renders teacher, subject and course names without the raw course_subject UUID', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments/${TA_ID}`).flush(ta);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('Física');
+    expect(text).toContain('3.er Año · Sección A');
+    expect(text).not.toContain('00000000-0000-0000-0000-0000000000c1');
   });
 
   it('shows a not-found state when GET returns 404', async () => {

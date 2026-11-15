@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -36,6 +36,7 @@ const PAGE_SIZE = 25;
   selector: 'stl-enrollments-list',
   imports: [
     RouterLink,
+    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,

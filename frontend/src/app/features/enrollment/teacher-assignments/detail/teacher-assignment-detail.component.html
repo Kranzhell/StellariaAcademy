@@ -6,7 +6,7 @@
     @if (assignment(); as a) {
       <div class="flex items-end justify-between gap-3">
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">
-          {{ roleLabel() }}
+          {{ roleLabel() }} · {{ teacherName() }}
         </h1>
         <div class="flex gap-2">
           @if (canManage()) {
@@ -70,7 +70,11 @@
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</dt>
-        <dd class="text-sm text-(--color-text)">{{ employeeCode() }} · {{ employeeTypeLabel() }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ teacherName() }} · {{ employeeTypeLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código de empleado</dt>
+        <dd class="text-sm text-(--color-text) font-mono">{{ employeeCode() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Vigente desde</dt>
@@ -81,8 +85,12 @@
         <dd class="text-sm text-(--color-text)">{{ validUntilLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ a.course_subject_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
+        <dd class="text-sm text-(--color-text)">{{ subjectLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel() }}</dd>
       </div>
     </dl>
   }

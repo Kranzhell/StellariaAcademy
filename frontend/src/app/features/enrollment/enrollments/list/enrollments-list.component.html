@@ -19,10 +19,10 @@
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Matrículas</a>
+    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
   </nav>
 
   @if (isTeacher()) {

@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   TeacherAssignmentResponse,
@@ -18,7 +19,10 @@ import {
   TeacherAssignmentStatus,
   UpdateTeacherAssignmentInput,
 } from '@features/enrollment/enrollment.types';
-import { formatDate } from '@features/enrollment/utils/enrollment-presentation';
+import {
+  courseLabel,
+  formatDate,
+} from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -123,6 +127,23 @@ export class TeacherAssignmentDetailComponent {
 
   protected employeeCode(): string {
     return this.assignment()?.employee?.employee_code ?? '—';
+  }
+
+  protected teacherName(): string {
+    const employee = this.assignment()?.employee;
+    return personDisplayName(
+      employee?.first_names,
+      employee?.last_names,
+      employee?.employee_code ?? 'Docente sin nombre',
+    );
+  }
+
+  protected subjectLabel(): string {
+    return this.assignment()?.course_subject?.subject_name ?? '—';
+  }
+
+  protected courseLabel(): string {
+    return courseLabel(this.assignment()?.course_subject?.course);
   }
 
   protected employeeTypeLabel(): string {

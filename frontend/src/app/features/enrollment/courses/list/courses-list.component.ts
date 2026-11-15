@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -26,6 +26,7 @@ const PAGE_SIZE = 25;
   selector: 'stl-courses-list',
   imports: [
     RouterLink,
+    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,

@@ -11,11 +11,18 @@ import {
   ENROLLMENT_STATUS_LABEL,
   ENROLLMENT_STATUS_TONE,
   GRADING_REGIME_LABEL,
+  EnrollmentCourseSummary,
 } from '../enrollment.types';
 import { parseLocalDate } from '@core/utils/local-date';
 
 export function enrollmentStatusLabel(s: string): string {
   return (ENROLLMENT_STATUS_LABEL as Record<string, string>)[s] ?? s;
+}
+
+/// "Nivel · Sección X" con el nivel legible; nunca IDs crudos.
+export function courseLabel(course: EnrollmentCourseSummary | null | undefined): string {
+  if (!course) return '—';
+  return `${course.academic_level_name ?? 'Curso'} · Sección ${course.section}`;
 }
 
 export function enrollmentStatusTone(s: string): string {

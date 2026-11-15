@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -27,6 +27,7 @@ const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
   selector: 'stl-subjects-list',
   imports: [
     RouterLink,
+    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,

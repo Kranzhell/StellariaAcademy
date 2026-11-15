@@ -1,19 +1,23 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { personDisplayName } from '@core/utils/person-name';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { Page, TeacherAssignmentResponse } from '@features/enrollment/enrollment.types';
-import { formatDate } from '@features/enrollment/utils/enrollment-presentation';
+import {
+  courseLabel,
+  formatDate,
+} from '@features/enrollment/utils/enrollment-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'stl-teacher-assignments-list',
-  imports: [RouterLink, ReactiveFormsModule, TextInputComponent],
+  imports: [RouterLink, RouterLinkActive, ReactiveFormsModule, TextInputComponent],
   templateUrl: './teacher-assignments-list.component.html',
   styleUrl: './teacher-assignments-list.component.scss',
 })
@@ -35,17 +39,24 @@ export class TeacherAssignmentsListComponent {
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
 
-  /** Filtra client-side por role, status y código de empleado. */
+  /** Filtra client-side por etiquetas en español, nombres y códigos. */
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
       return this.items();
     }
     return this.items().filter((t) => {
-      const role = t.role ?? '';
-      const status = t.status ?? '';
-      const code = t.employee?.employee_code ?? '';
-      return `${role} ${status} ${code}`.toLowerCase().includes(term);
+      const haystack = [
+        this.teacherName(t),
+        t.employee?.employee_code ?? '',
+        this.roleLabel(t),
+        this.statusLabel(t),
+        t.course_subject?.subject_name ?? '',
+        courseLabel(t.course_subject?.course),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
     });
   });
 
@@ -120,6 +131,22 @@ export class TeacherAssignmentsListComponent {
 
   protected employeeCode(t: TeacherAssignmentResponse): string {
     return t.employee?.employee_code ?? '—';
+  }
+
+  protected teacherName(t: TeacherAssignmentResponse): string {
+    return personDisplayName(
+      t.employee?.first_names,
+      t.employee?.last_names,
+      t.employee?.employee_code ?? 'Docente sin nombre',
+    );
+  }
+
+  protected subjectLabel(t: TeacherAssignmentResponse): string {
+    return t.course_subject?.subject_name ?? 'Materia';
+  }
+
+  protected courseLabel(t: TeacherAssignmentResponse): string {
+    return courseLabel(t.course_subject?.course);
   }
 
   protected workloadLabel(t: TeacherAssignmentResponse): string {

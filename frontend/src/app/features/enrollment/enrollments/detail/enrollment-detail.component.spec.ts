@@ -26,6 +26,8 @@ const enrollment: EnrollmentResponse = {
     section: 'A',
     school_year_id: '00000000-0000-0000-0000-0000000000d2',
     academic_level_id: '00000000-0000-0000-0000-0000000000d4',
+    academic_level_name: '4.to Grado',
+    school_year_name: 'Año Escolar 2026-2027',
   },
 };
 

@@ -174,6 +174,8 @@ export interface CourseSubjectSummary {
   course_id: string;
   subject_id: string;
   subject_name: string | null;
+  /// Curso de la materia con sección, nivel y año legibles.
+  course: EnrollmentCourseSummary | null;
 }
 
 export interface EmployeeSummary {
@@ -263,6 +265,10 @@ export interface EnrollmentCourseSummary {
   section: string;
   school_year_id: string;
   academic_level_id: string;
+  /// Nivel académico legible (p. ej. `4.to Grado`).
+  academic_level_name: string | null;
+  /// Año escolar legible (p. ej. `Año Escolar 2026-2027`).
+  school_year_name: string | null;
 }
 
 export interface EnrollmentResponse {

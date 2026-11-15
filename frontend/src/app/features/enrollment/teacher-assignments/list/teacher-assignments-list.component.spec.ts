@@ -24,6 +24,14 @@ const ta = (id: string): TeacherAssignmentResponse => ({
     course_id: '00000000-0000-0000-0000-0000000000c3',
     subject_id: '00000000-0000-0000-0000-0000000000c4',
     subject_name: 'Física',
+    course: {
+      id: '00000000-0000-0000-0000-0000000000c3',
+      section: 'A',
+      school_year_id: '00000000-0000-0000-0000-0000000000c5',
+      academic_level_id: '00000000-0000-0000-0000-0000000000c6',
+      academic_level_name: '3.er Año',
+      school_year_name: 'Año Escolar 2026-2027',
+    },
   },
   employee: {
     id: '00000000-0000-0000-0000-0000000000c2',
@@ -106,5 +114,33 @@ describe('TeacherAssignmentsListComponent', () => {
     );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
+  });
+
+  it('renders teacher, subject and course names instead of raw ids', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
+      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
+    );
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('Física · 3.er Año · Sección A');
+  });
+
+  it('filters by the Spanish role label', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
+      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('principal');
+    fixture.detectChanges();
+
+    const cards = fixture.debugElement.queryAll(
+      By.css('a[href*="/enrollment/teacher-assignments/"]'),
+    );
+    expect(cards.length).toBe(1);
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).toBeNull();
   });
 });
