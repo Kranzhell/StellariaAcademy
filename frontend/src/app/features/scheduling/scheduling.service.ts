@@ -21,13 +21,12 @@ import {
 // (Iteración 16 write MVP): 2 listados paginados, 2 gets por id, 2 POST,
 // 2 PATCH, 2 DELETE.
 //
-// El docente (Teacher) ve los slots donde tiene teacher_assignments activas
-// (per ADR-0009 D4 + Iteración 10): el backend filtra por TeacherScope. La
-// UI solo renderiza lo que el backend devuelve.
+// El docente (Teacher) ve los slots donde tiene teacher_assignments activas o
+// es guía de la sección (per ADR-0009 D4 + Iteración 10): el backend filtra
+// por TeacherScope. La UI solo renderiza lo que el backend devuelve.
 //
-// Los 4 códigos de error de EXCLUDE GIST se mapean en el frontend via
-// scheduleOverlapCopy() (exportado en scheduling.types.ts) para mostrar
-// mensajes localized al usuario cuando hay solape.
+// Los códigos estables de conflicto (curso, docente, aula) se mapean en el
+// frontend via scheduleOverlapCopy() (exportado en scheduling.types.ts).
 // =============================================================================
 
 @Service()

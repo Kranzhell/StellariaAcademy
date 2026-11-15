@@ -188,7 +188,7 @@ export class ScheduleSlotDetailComponent {
           const code = err?.error?.error;
           const msg = code
             ? scheduleOverlapCopy(code)
-            : (err?.error?.message ?? 'No se pudo actualizar el bloque horario.');
+            : (err?.error?.description ?? 'No se pudo actualizar el bloque horario.');
           this.editError.set(msg);
         },
       });
@@ -243,7 +243,7 @@ export class ScheduleSlotDetailComponent {
         });
     }
     this.scheduling
-      .listClassrooms({ limit: 100 })
+      .listClassrooms({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<ClassroomResponse>) => {

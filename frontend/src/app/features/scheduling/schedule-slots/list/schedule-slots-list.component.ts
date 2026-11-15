@@ -74,11 +74,12 @@ export class ScheduleSlotsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<ScheduleSlotResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -129,7 +130,7 @@ export class ScheduleSlotsListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
 
     // Carga lazy de dependencias: al cambiar el año escolar se cargan los
     // lapsos, al cambiar el curso se cargan sus materias, al cambiar la
@@ -161,15 +162,18 @@ export class ScheduleSlotsListComponent {
       });
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.scheduling
-      .listScheduleSlots(cursor === null ? undefined : { cursor })
+      .listScheduleSlots({ page, page_size: 25 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ScheduleSlotResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<ScheduleSlotResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -179,9 +183,8 @@ export class ScheduleSlotsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -259,7 +262,6 @@ export class ScheduleSlotsListComponent {
     this.createError.set(null);
     const raw = this.createForm.getRawValue();
     const input: CreateScheduleSlotInput = {
-      school_year_id: raw.school_year_id,
       term_id: raw.term_id || undefined,
       course_id: raw.course_id,
       course_subject_id: raw.course_subject_id,
@@ -310,7 +312,7 @@ export class ScheduleSlotsListComponent {
         },
       });
     this.scheduling
-      .listClassrooms({ limit: 100 })
+      .listClassrooms({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<ClassroomResponse>) => {
