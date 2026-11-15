@@ -4,24 +4,21 @@ Stellaria Academy — monorepo con backend Rust sobre **Loco 1.3.1** (SeaORM 2 +
 PostgreSQL) y frontend Angular 22 (`stellaria-web`). Este archivo es la guía de
 convenciones para personas y agentes que trabajan en el repo.
 
-> **Reescritura en curso.** El backend nuevo vive en `backend-loco/` (Loco).
-> El backend Axum anterior (`backend/`) queda como referencia histórica de
-> reglas de negocio —**nunca como plantilla de código**— hasta el cierre de la
-> migración (Fase 7); no agregar features allí.
+> **Reescritura cerrada.** El backend vive en `backend/` (Loco). El backend
+> Axum anterior se eliminó en la Fase 7; no queda código legacy en el árbol.
 >
 > **Fuente de verdad de negocio:**
 > `docs/reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`.
 
 ## Principio rector: refactorización arquitectónica, no port literal
 
-La migración a `backend-loco/` **no es un port literal de código**: es una
-refactorización arquitectónica completa cuyo objetivo es eliminar el código
+La reescritura del backend **no fue un port literal de código**: fue una
+refactorización arquitectónica completa cuyo objetivo era eliminar el código
 espagueti del backend anterior. Este principio manda sobre cualquier otra
 convención de este documento.
 
-1. **`backend/` es solo referencia de reglas de negocio, nunca plantilla.**
-   Prohibido copiar y pegar la estructura o el código del backend viejo. Se
-   extraen únicamente las reglas funcionales y se escriben limpias desde cero.
+1. **El backend anterior ya no está en el árbol.** Las reglas funcionales se
+   extrajeron de él y se reescribieron limpias; no se copia código histórico.
 2. **Separación estricta de responsabilidades por dominio:**
    - **Controllers (`src/controllers/`)**: finos; solo manejan extracción
      HTTP/JWT, validación de entrada, invocación al servicio y mapeo de
@@ -48,11 +45,10 @@ entidad SeaORM directamente, el código se reestructura antes del merge.
 
 | Path             | Propósito                                                            |
 |------------------|----------------------------------------------------------------------|
-| `backend-loco/`  | Backend nuevo: Loco 1.3.1 + SeaORM 2 + PostgreSQL. Crate `stellaria-core` + `migration`. |
-| `backend/`       | Backend Axum legacy. Solo referencia; se elimina en Fase 7.          |
+| `backend/`       | Backend: Loco 1.3.1 + SeaORM 2 + PostgreSQL. Crate `stellaria-core` + `migration`. |
 | `frontend/`      | App Angular 22 standalone (pnpm, package `stellaria-web`).           |
-| `tools/`         | Scripts auxiliares (p. ej. seeder de datos demo).                    |
-| `docs/`          | Reglas de negocio (`reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`) y material histórico (`docs/legacy/`). |
+| `tools/`         | Smoke test E2E del servidor único (`scripts/smoke.sh`).              |
+| `docs/`          | Reglas de negocio, ADRs (`docs/decisions/`) y material histórico (`docs/legacy/`). |
 | `SECURITY.md`    | Política pública de reporte de vulnerabilidades.                     |
 | `.agents/`       | Skills locales de OpenCode (incluye `loco`).                         |
 | `.github/`       | CI (workflows) y configuración de GitHub Copilot.                    |
@@ -63,7 +59,7 @@ gestiona el backend, pnpm el frontend.
 
 ## Comandos
 
-### Backend Loco (desde `backend-loco/`)
+### Backend Loco (desde `backend/`)
 
 - `cargo loco start` → levanta el servidor en `:3000`. Requiere `.env`
   (copiar de `.env.example`); el binario carga `.env` con `dotenvy`.
@@ -72,17 +68,18 @@ gestiona el backend, pnpm el frontend.
   genera **y cablea** el código (Rust no tiene autoloading).
 - `cargo loco routes` / `cargo loco doctor` (este último diagnostica DB/entorno).
 - `cargo fmt --all` / `cargo clippy --all-targets -- -D warnings`.
-- Tests de integración en `backend-loco/tests/`: `cargo test`. Cada test crea
+- Tests de integración en `backend/tests/`: `cargo test`. Cada test crea
   una base efímera `test_<uuid>` desde la plantilla
   `stellaria_test_template` (migrada una sola vez por proceso y recreada si
   cambian las migraciones). Variables: `TEST_ADMIN_DATABASE_URL` (base de
   administración `postgres`; requiere permiso `CREATEDB`).
 - Lint: `unwrap_used = "deny"` — usar `.expect("…")` con mensaje en vez de
   `.unwrap()`.
-
-### Backend legacy (desde `backend/`)
-
-Solo para consultar comportamiento histórico. Se elimina en Fase 7.
+- **Servidor único**: en producción el mismo binario sirve la SPA de Angular
+  (`config/production.yaml` → `middlewares.static`, carpeta
+  `../frontend/dist/stellaria-web/browser`). Requiere `pnpm build` antes de
+  arrancar; un catch-all `/api/v1/{*path}` con `any` responde JSON 404 y evita
+  que el fallback de la SPA intercepte rutas de API.
 
 ### Frontend (desde `frontend/`)
 
@@ -91,18 +88,25 @@ Solo para consultar comportamiento histórico. Se elimina en Fase 7.
   Angular Material. Features con lazy loading; componentes compartidos en
   `src/app/shared/`.
 
-### Datos demo
+### Datos demo y smoke test
 
 ```bash
-node tools/scripts/seed-dev-data.mjs
+cd backend
+cargo loco db reset
+cargo loco task seed          # colegio de demostración (Directora: director / Stellaria2026!)
 ```
 
-Idempotente; llena la DB por la API pública tras el bootstrap. Se adaptará al
-contrato nuevo (paginación `page/page_size`, `ErrorDetail`) en Fase 7.
+`seed` usa los servicios de dominio (no HTTP), falla si la base ya tiene
+usuarios y deja credenciales para todos los roles en el log. El smoke test
+integral (SPA + API en el mismo origen) se ejecuta con:
 
-## Entorno (`backend-loco/.env`)
+```bash
+tools/scripts/smoke.sh
+```
 
-Contrato completo en `backend-loco/.env.example` y `config/*.yaml`:
+## Entorno (`backend/.env`)
+
+Contrato completo en `backend/.env.example` y `config/*.yaml`:
 
 - `DATABASE_URL` — PostgreSQL de desarrollo.
 - `TEST_ADMIN_DATABASE_URL` — base de administración para tests (crea las
@@ -118,7 +122,7 @@ Contrato completo en `backend-loco/.env.example` y `config/*.yaml`:
   `DB_CONNECT_TIMEOUT_MS`, `DB_IDLE_TIMEOUT_MS`.
 
 Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
-`backend-loco/.env.example` a `backend-loco/.env`.
+`backend/.env.example` a `backend/.env`.
 
 ## Convenciones
 

@@ -20,7 +20,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BACKEND_DIR="$ROOT/backend-loco"
+BACKEND_DIR="$ROOT/backend"
 DIST_DIR="$ROOT/frontend/dist/stellaria-web/browser"
 BIN="$BACKEND_DIR/target/debug/stellaria_core-cli"
 PORT="${SMOKE_PORT:-3100}"

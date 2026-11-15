@@ -1,7 +1,7 @@
 // =============================================================================
 // Enrollment DTOs
 // =============================================================================
-// Espejo de `backend-loco/src/views/enrollments.rs`. Contrato HTTP nuevo:
+// Espejo de `backend/src/views/enrollments.rs`. Contrato HTTP nuevo:
 //   * Paginación Loco: `page` / `page_size` con metadata aplanada.
 //   * Sin escala manual: el `grading_regime` es derivado de la etapa del nivel
 //     del curso y viaja como campo de solo lectura en las respuestas.

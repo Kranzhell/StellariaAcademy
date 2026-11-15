@@ -1,6 +1,6 @@
-# Configuración de desarrollo — Stellaria Academy (backend-loco)
+# Configuración de desarrollo — Stellaria Academy (backend)
 #
-# Las variables se interpolan desde el entorno (o desde `backend-loco/.env`,
+# Las variables se interpolan desde el entorno (o desde `backend/.env`,
 # que el binario carga con dotenvy). Ver `.env.example`.
 
 logger:

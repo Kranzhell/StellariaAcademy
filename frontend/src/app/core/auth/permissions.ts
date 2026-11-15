@@ -1,7 +1,7 @@
 // =============================================================================
 // RBAC espejo del backend
 // =============================================================================
-// Espejo de `backend-loco/src/core/authz.rs`. La autoridad sigue siendo el
+// Espejo de `backend/src/core/authz.rs`. La autoridad sigue siendo el
 // backend: este modulo solo permite filtrar la navegacion y pre-redirigir
 // en el frontend. Cualquier endpoint protegido que el frontend invoque
 // seguira siendo validado por el servidor; el frontend nunca infiere
@@ -11,7 +11,7 @@
 //   1. Declarar el variant en `Permission` y registrarlo en el mapa
 //      `ROLE_PERMISSIONS` de su rol correspondiente.
 //   2. Anadir el mismo variant en `Permission` de Rust y mapearlo en
-//      `Role::has_permission` de `backend-loco/src/core/authz.rs`.
+//      `Role::has_permission` de `backend/src/core/authz.rs`.
 //   3. Aplicar `RequirePermission<...>` en el handler del backend.
 //
 // Mantener este archivo sincronizado con el backend es responsabilidad

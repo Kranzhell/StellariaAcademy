@@ -1,4 +1,4 @@
-# Configuración de producción — Stellaria Academy (backend-loco)
+# Configuración de producción — Stellaria Academy (backend)
 #
 # Todo secreto o dirección crítica se lee del entorno SIN default: si falta la
 # variable, el arranque falla (mejor que arrancar con un default inseguro).

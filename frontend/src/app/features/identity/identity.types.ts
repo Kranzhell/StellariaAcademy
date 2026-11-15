@@ -1,7 +1,7 @@
 // =============================================================================
 // Identity DTOs
 // =============================================================================
-// Espejo de `backend-loco/src/controllers/auth.rs` y `views/auth.rs`.
+// Espejo de `backend/src/controllers/auth.rs` y `views/auth.rs`.
 // Mantener sincronizado cuando el backend cambie el contrato.
 // =============================================================================
 

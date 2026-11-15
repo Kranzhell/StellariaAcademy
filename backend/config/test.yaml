@@ -1,4 +1,4 @@
-# Configuración de tests — Stellaria Academy (backend-loco)
+# Configuración de tests — Stellaria Academy (backend)
 #
 # Usa una base separada (TEST_DATABASE_URL) y la recrea en cada boot para que
 # los tests de integración sean deterministas. NUNCA apuntar esta URL a la
