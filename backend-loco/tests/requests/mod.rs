@@ -2,6 +2,7 @@ mod academic_calendar;
 mod auth;
 mod directory;
 mod enrollments;
+mod grading;
 mod health;
 mod identity;
 mod prepare_data;
