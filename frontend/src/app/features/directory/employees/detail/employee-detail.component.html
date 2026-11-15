@@ -179,3 +179,14 @@
   (openChange)="deleteOpen.set($event)"
   (cancel)="closeDeleteDialog()"
   (confirm)="confirmDelete()" />
+
+<stl-confirm-dialog
+  [open]="typeChangeOpen()"
+  title="Cambiar tipo de empleado"
+  message="El tipo de empleado define su rol de acceso al sistema (Director, Coordinador, Docente o Administrativo). El cambio se aplicará la próxima vez que inicie sesión."
+  confirmLabel="Cambiar tipo"
+  [submitting]="typeChangeSubmitting()"
+  [errorMessage]="typeChangeError()"
+  (openChange)="onTypeChangeOpenChange($event)"
+  (cancel)="cancelTypeChange()"
+  (confirm)="confirmTypeChange()" />

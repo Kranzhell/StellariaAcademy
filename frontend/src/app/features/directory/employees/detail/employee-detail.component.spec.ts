@@ -136,6 +136,39 @@ describe('EmployeeDetailComponent', () => {
       fixture.detectChanges();
     });
 
+    it('asks for confirmation before changing employee_type', () => {
+      render(employee.id);
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ employee_type: 'coordinator' });
+      fixture.debugElement
+        .query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      // Todavía no se persiste nada: primero se explica el impacto en el rol.
+      http.expectNone(`${environment.apiBaseUrl}/employees/${employee.id}`);
+      expect(fixture.nativeElement.textContent).toContain('define su rol de acceso');
+
+      fixture.debugElement
+        .query(By.css('[data-testid="confirm-neutral"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body.employee_type).toBe('coordinator');
+      req.flush({ ...employee, employee_type: 'coordinator' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Coordinador');
+    });
+
     it('PATCHes the form payload and updates the displayed employee', () => {
       render(employee.id);
       http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);

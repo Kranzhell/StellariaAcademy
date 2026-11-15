@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -102,6 +103,9 @@ export class EmployeesListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly employeeType = signal<EmployeeType | null>(null);
   protected readonly searchTerm = signal('');
+
+  /** Cancela la petición en vuelo cuando el usuario cambia de filtro. */
+  private readonly filterChanged = new Subject<void>();
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -160,6 +164,7 @@ export class EmployeesListComponent {
   }
 
   protected selectType(value: string | null): void {
+    this.filterChanged.next();
     this.employeeType.set(value as EmployeeType | null);
     this.items.set([]);
     this.loadPage(1);
@@ -175,7 +180,7 @@ export class EmployeesListComponent {
         page_size: PAGE_SIZE,
         ...(employeeType ? { employee_type: employeeType } : {}),
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<EmployeeResponse>) => {
           this.items.update((current) =>

@@ -97,6 +97,13 @@ export class EmployeeDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
 
+  // ── Confirmación de cambio de tipo (altera el rol de acceso) ─────────────
+
+  protected readonly typeChangeOpen = signal(false);
+  protected readonly typeChangeSubmitting = signal(false);
+  protected readonly typeChangeError = signal<string | null>(null);
+  private readonly pendingEdit = signal<UpdateEmployeeRequest | null>(null);
+
   protected readonly editForm = new FormGroup({
     employee_code: new FormControl('', { nonNullable: true }),
     employee_type: new FormControl('teacher', { nonNullable: true, validators: [Validators.required] }),
@@ -180,10 +187,39 @@ export class EmployeeDetailComponent {
       this.editForm.markAllAsTouched();
       return;
     }
-    this.editSubmitting.set(true);
-    this.editError.set(null);
+    const body = this.buildUpdatePayload();
+    if (body.employee_type && body.employee_type !== e.employee_type) {
+      // Cambiar el tipo altera el rol RBAC del próximo login: confirmar.
+      this.pendingEdit.set(body);
+      this.typeChangeError.set(null);
+      this.typeChangeOpen.set(true);
+      return;
+    }
+    this.sendUpdate(body);
+  }
+
+  protected confirmTypeChange(): void {
+    const body = this.pendingEdit();
+    if (!body) return;
+    this.sendUpdate(body, true);
+  }
+
+  protected cancelTypeChange(): void {
+    if (this.typeChangeSubmitting()) return;
+    this.typeChangeOpen.set(false);
+    this.typeChangeError.set(null);
+    this.pendingEdit.set(null);
+  }
+
+  protected onTypeChangeOpenChange(open: boolean): void {
+    if (!open) {
+      this.cancelTypeChange();
+    }
+  }
+
+  private buildUpdatePayload(): UpdateEmployeeRequest {
     const raw = this.editForm.getRawValue();
-    const body: UpdateEmployeeRequest = {
+    return {
       employee_code: raw.employee_code.trim() || undefined,
       employee_type: raw.employee_type as EmployeeType,
       position: raw.position.trim() || undefined,
@@ -191,6 +227,18 @@ export class EmployeeDetailComponent {
       hired_on: raw.hired_on || undefined,
       ended_on: raw.ended_on || null,
     };
+  }
+
+  private sendUpdate(body: UpdateEmployeeRequest, fromTypeChange = false): void {
+    const e = this.employee();
+    if (!e) return;
+    if (fromTypeChange) {
+      this.typeChangeSubmitting.set(true);
+      this.typeChangeError.set(null);
+    } else {
+      this.editSubmitting.set(true);
+      this.editError.set(null);
+    }
     this.directory
       .updateEmployee(e.id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -198,11 +246,25 @@ export class EmployeeDetailComponent {
         next: (updated) => {
           this.employee.set(updated);
           this.editSubmitting.set(false);
+          this.typeChangeSubmitting.set(false);
           this.editOpen.set(false);
+          this.typeChangeOpen.set(false);
+          this.pendingEdit.set(null);
+          this.toast.success(
+            fromTypeChange
+              ? 'Tipo de empleado actualizado. El nuevo rol aplicará en su próximo inicio de sesión.'
+              : 'Empleado actualizado.',
+          );
         },
         error: (err) => {
-          this.editSubmitting.set(false);
-          this.editError.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
+          const message = getApiErrorMessage(err, 'No se pudieron guardar los cambios.');
+          if (fromTypeChange) {
+            this.typeChangeSubmitting.set(false);
+            this.typeChangeError.set(message);
+          } else {
+            this.editSubmitting.set(false);
+            this.editError.set(message);
+          }
         },
       });
   }
