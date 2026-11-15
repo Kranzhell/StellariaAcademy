@@ -18,14 +18,27 @@ import {
   qualitativeGradeTone,
   quantitativeGradeTone,
 } from '@features/grading/utils/grading-presentation';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 const PAGE_SIZE = 20;
 
+interface DescriptiveRow {
+  enrollmentId: string;
+  label: string;
+  control: FormControl<string>;
+}
+
 @Component({
   selector: 'stl-term-results-list',
-  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    FormDialogComponent,
+  ],
   templateUrl: './term-results-list.component.html',
   styleUrl: './term-results-list.component.scss',
 })
@@ -80,6 +93,17 @@ export class TermResultsListComponent {
   protected readonly calculateMessage = signal<string | null>(null);
   protected readonly calculateError = signal<string | null>(null);
 
+  protected readonly selectedRegime = signal('');
+  private courseSubjectRegimes = new Map<string, string>();
+
+  // ── Cierre descriptivo de Preescolar ─────────────────────────────────────
+  protected readonly descriptiveOpen = signal(false);
+  protected readonly descriptiveSubmitting = signal(false);
+  protected readonly descriptiveError = signal<string | null>(null);
+  protected readonly descriptiveRows = signal<DescriptiveRow[]>([]);
+  protected readonly descriptiveFormId = 'descriptive-term-form';
+  protected readonly descriptiveForm = new FormGroup({});
+
   protected readonly filterForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -112,8 +136,11 @@ export class TermResultsListComponent {
 
     this.filterForm.controls.course_subject_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((courseSubjectId) => {
-        this.selectedCourseSubjectId.set(courseSubjectId);
+      .subscribe((courseSubjecId) => {
+        this.selectedCourseSubjectId.set(courseSubjecId);
+        this.selectedRegime.set(
+          courseSubjecId ? (this.courseSubjectRegimes.get(courseSubjecId) ?? '') : '',
+        );
         this.reload();
       });
     this.filterForm.controls.term_id.valueChanges
@@ -235,6 +262,10 @@ export class TermResultsListComponent {
       this.calculateError.set('Selecciona una materia y un lapso para cerrar.');
       return;
     }
+    if (this.selectedRegime() === 'descriptive') {
+      this.openDescriptiveDialog();
+      return;
+    }
     this.calculateSubmitting.set(true);
     this.calculateError.set(null);
     this.calculateMessage.set(null);
@@ -254,6 +285,122 @@ export class TermResultsListComponent {
           this.calculateError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
         },
       });
+  }
+
+  // ── Cierre descriptivo de Preescolar ─────────────────────────────────────
+
+  /** Preescolar no envía `{}`: exige el resumen de cada estudiante activo. */
+  protected openDescriptiveDialog(): void {
+    const courseId = this.filterForm.controls.course_id.value;
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    const termId = this.filterForm.controls.term_id.value;
+    if (!courseId || !courseSubjectId || !termId) {
+      this.calculateError.set('Selecciona una materia y un lapso para cerrar.');
+      return;
+    }
+    this.descriptiveError.set(null);
+    this.descriptiveSubmitting.set(false);
+    this.descriptiveRows.set([]);
+    this.calculateError.set(null);
+    this.calculateMessage.set(null);
+    this.grading
+      .listTermResults(courseSubjectId, { term_id: termId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (existing) => {
+          const summaries = new Map(
+            existing.items.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
+          );
+          this.loadEnrollmentsForDescriptive(courseId, summaries);
+        },
+        error: (err) => {
+          this.descriptiveError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los resultados del lapso.'),
+          );
+        },
+      });
+  }
+
+  private loadEnrollmentsForDescriptive(
+    courseId: string,
+    summaries: Map<string, string>,
+  ): void {
+    this.enrollment
+      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          const rows: DescriptiveRow[] = page.items
+            .filter((enrollment) => enrollment.status === 'active')
+            .map((enrollment) => ({
+              enrollmentId: enrollment.id,
+              label: `${personDisplayName(
+                enrollment.student?.first_names,
+                enrollment.student?.last_names,
+              )} · ${enrollment.student?.student_code ?? 'Sin código'}`,
+              control: new FormControl(summaries.get(enrollment.id) ?? '', {
+                nonNullable: true,
+              }),
+            }));
+          this.descriptiveRows.set(rows);
+          this.descriptiveOpen.set(true);
+        },
+        error: (err) => {
+          this.descriptiveError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los estudiantes del curso.'),
+          );
+        },
+      });
+  }
+
+  protected canSubmitDescriptive(): boolean {
+    return (
+      this.descriptiveRows().length > 0 &&
+      this.descriptiveRows().every((row) => {
+        const value = row.control.value.trim();
+        return value.length >= 1 && value.length <= 2000;
+      })
+    );
+  }
+
+  protected submitDescriptive(): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    const termId = this.filterForm.controls.term_id.value;
+    if (!courseSubjectId || !termId) return;
+    if (!this.canSubmitDescriptive()) {
+      this.descriptiveError.set(
+        'Escribe el resumen de cada estudiante (de 1 a 2000 caracteres) antes de cerrar.',
+      );
+      return;
+    }
+    this.descriptiveSubmitting.set(true);
+    this.descriptiveError.set(null);
+    this.grading
+      .calculateTermResults(courseSubjectId, termId, {
+        results: this.descriptiveRows().map((row) => ({
+          enrollment_id: row.enrollmentId,
+          descriptive_summary: row.control.value.trim(),
+        })),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (summary) => {
+          this.descriptiveSubmitting.set(false);
+          this.descriptiveOpen.set(false);
+          this.calculateMessage.set(
+            `Lapso cerrado: ${summary.calculated} estudiante(s); ${summary.skipped} sin resumen.`,
+          );
+          this.loadPage(1);
+        },
+        error: (err) => {
+          this.descriptiveSubmitting.set(false);
+          this.descriptiveError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
+        },
+      });
+  }
+
+  protected closeDescriptiveDialog(): void {
+    this.descriptiveOpen.set(false);
   }
 
   // ── Carga de dependencias ─────────────────────────────────────────────────
@@ -281,6 +428,9 @@ export class TermResultsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          this.courseSubjectRegimes = new Map(
+            page.items.map((cs) => [cs.id, cs.grading_regime]),
+          );
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );

@@ -170,3 +170,62 @@
     }
   }
 </section>
+
+<stl-form-dialog
+  [open]="descriptiveOpen()"
+  title="Cerrar lapso descriptivo"
+  [submitting]="descriptiveSubmitting()"
+  [errorMessage]="descriptiveError()"
+  [formId]="descriptiveFormId"
+  [customFooter]="descriptiveFooter"
+  (openChange)="descriptiveOpen.set($event)"
+  (cancel)="closeDescriptiveDialog()">
+  <form [id]="descriptiveFormId" [formGroup]="descriptiveForm" (ngSubmit)="submitDescriptive()" class="flex flex-col gap-4" novalidate>
+    <p class="text-sm text-(--color-text-muted)">
+      Preescolar no usa notas numéricas: escribe el resumen descriptivo de cada estudiante activo.
+      Al cerrar, los resúmenes quedan registrados como resultado del lapso.
+    </p>
+    @for (row of descriptiveRows(); track row.enrollmentId) {
+      <div class="flex flex-col gap-1">
+        <label class="text-sm font-medium text-(--color-text)" [attr.for]="'descriptive-' + row.enrollmentId">
+          {{ row.label }}
+        </label>
+        <textarea
+          [id]="'descriptive-' + row.enrollmentId"
+          rows="3"
+          maxlength="2000"
+          class="w-full rounded-lg border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-accent)"
+          [formControl]="row.control"></textarea>
+        @if (row.control.value.trim().length === 0) {
+          <p class="text-xs text-(--color-danger)">El resumen es obligatorio.</p>
+        }
+      </div>
+    } @empty {
+      <p class="text-sm text-(--color-text-muted)">No hay matrículas activas en este curso.</p>
+    }
+  </form>
+  <ng-template #descriptiveFooter>
+    <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end w-full gap-3">
+      <button
+        type="button"
+        (click)="closeDescriptiveDialog()"
+        [disabled]="descriptiveSubmitting()"
+        class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        data-testid="descriptive-submit"
+        [disabled]="!canSubmitDescriptive() || descriptiveSubmitting()"
+        [attr.form]="descriptiveFormId"
+        class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        @if (descriptiveSubmitting()) {
+          <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+          Cerrando…
+        } @else {
+          Guardar y cerrar lapso
+        }
+      </button>
+    </div>
+  </ng-template>
+</stl-form-dialog>
