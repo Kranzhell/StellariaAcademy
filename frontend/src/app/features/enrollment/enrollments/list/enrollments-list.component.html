@@ -116,6 +116,7 @@
   title="Crear matrícula"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
+  [formId]="createFormId"
   submitLabel="Crear matrícula"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">

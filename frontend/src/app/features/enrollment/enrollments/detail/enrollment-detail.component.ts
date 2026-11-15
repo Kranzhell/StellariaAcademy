@@ -24,6 +24,7 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'active', label: 'Activa' },
@@ -54,6 +55,7 @@ export class EnrollmentDetailComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly enrollmentData = signal<EnrollmentResponse | null>(null);
   protected readonly loading = signal(false);
@@ -75,6 +77,8 @@ export class EnrollmentDetailComponent {
   // ── Estado del confirm delete ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -171,16 +175,21 @@ export class EnrollmentDetailComponent {
   protected confirmDelete(): void {
     const e = this.enrollmentData();
     if (!e) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
     this.enrollment
       .deleteEnrollment(e.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Matrícula eliminada.');
           this.router.navigate(['/enrollment/enrollments']);
         },
         error: (err) => {
-          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar la matrícula.'));
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar la matrícula.'));
         },
       });
   }

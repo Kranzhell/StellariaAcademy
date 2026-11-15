@@ -28,6 +28,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: '1', label: DAY_OF_WEEK_LABEL[1] },
@@ -59,6 +60,7 @@ export class ScheduleSlotDetailComponent {
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly slot = signal<ScheduleSlotResponse | null>(null);
   protected readonly loading = signal(false);
@@ -83,6 +85,8 @@ export class ScheduleSlotDetailComponent {
 
   // ── Estado del modal eliminar ──────────────────────────
   protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -208,21 +212,26 @@ export class ScheduleSlotDetailComponent {
   protected confirmDelete(): void {
     const id = this.slot()?.id;
     if (!id) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
     this.scheduling
       .deleteScheduleSlot(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Bloque horario eliminado.');
           this.router.navigate(['/scheduling/schedule-slots']);
         },
         error: (err) => {
-          this.deleteOpen.set(false);
+          this.deleteSubmitting.set(false);
           const code = getApiErrorCode(err);
-          if (code) {
-            // eslint-disable-next-line no-console
-            console.error(scheduleOverlapCopy(code));
-          }
+          this.deleteError.set(
+            code
+              ? scheduleOverlapCopy(code)
+              : getApiErrorMessage(err, 'No se pudo eliminar el bloque horario.'),
+          );
         },
       });
   }

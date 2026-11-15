@@ -87,6 +87,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   title="Eliminar representante"
   message="Esta acción oculta al representante del directorio. No se puede deshacer."

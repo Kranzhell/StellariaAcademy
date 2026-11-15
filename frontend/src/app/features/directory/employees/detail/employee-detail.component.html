@@ -153,6 +153,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   title="Eliminar empleado"
   message="Esta acción oculta al empleado del directorio. No se puede deshacer."

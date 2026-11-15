@@ -83,6 +83,7 @@
   title="Cambiar status de matrícula"
   [submitting]="editSubmitting()"
   [errorMessage]="editError()"
+  [formId]="editFormId"
   submitLabel="Guardar cambios"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
@@ -109,6 +110,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   confirmTone="danger"
   title="Eliminar matrícula"

@@ -19,6 +19,7 @@ import {
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -50,6 +51,7 @@ export class GuardianDetailComponent {
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly guardian = signal<GuardianResponse | null>(null);
@@ -161,6 +163,7 @@ export class GuardianDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Representante eliminado.');
           this.router.navigate(['/directory/guardians']);
         },
         error: (err) => {

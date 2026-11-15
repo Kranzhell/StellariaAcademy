@@ -19,6 +19,7 @@ import { formatDateTime } from '@features/scheduling/utils/scheduling-presentati
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 @Component({
   selector: 'stl-classroom-detail',
@@ -38,6 +39,7 @@ export class ClassroomDetailComponent {
   private readonly scheduling = inject(SchedulingService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly classroom = signal<ClassroomResponse | null>(null);
   protected readonly loading = signal(false);
@@ -59,6 +61,8 @@ export class ClassroomDetailComponent {
   // ── Estado del confirm delete ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -148,16 +152,21 @@ export class ClassroomDetailComponent {
   protected confirmDelete(): void {
     const c = this.classroom();
     if (!c) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
     this.scheduling
       .deleteClassroom(c.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Aula eliminada.');
           this.router.navigate(['/scheduling/classrooms']);
         },
         error: (err) => {
-          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar el aula.'));
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar el aula.'));
         },
       });
   }

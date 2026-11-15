@@ -22,6 +22,7 @@ import {
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -70,6 +71,7 @@ export class PersonDetailComponent {
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly person = signal<PersonResponse | null>(null);
@@ -228,6 +230,7 @@ export class PersonDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Persona eliminada.');
           this.router.navigate(['/directory/people']);
         },
         error: (err) => {

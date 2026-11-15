@@ -91,6 +91,7 @@
   title="Crear aula"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
+  [formId]="createFormId"
   submitLabel="Crear aula"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">

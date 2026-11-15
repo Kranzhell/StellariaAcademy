@@ -70,6 +70,7 @@
   title="Editar materia"
   [submitting]="editSubmitting()"
   [errorMessage]="editError()"
+  [formId]="editFormId"
   submitLabel="Guardar cambios"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
@@ -100,6 +101,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   [confirmTone]="deleteTone"
   title="Eliminar materia"

@@ -15,6 +15,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'regular', label: 'Materia regular (Docente de Aula)' },
@@ -40,6 +41,7 @@ export class SubjectDetailComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly subject = signal<SubjectResponse | null>(null);
   protected readonly loading = signal(false);
@@ -153,6 +155,7 @@ export class SubjectDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Materia eliminada.');
           this.router.navigate(['/enrollment/subjects']);
         },
         error: (err) => {

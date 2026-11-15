@@ -29,6 +29,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'primary', label: 'Principal' },
@@ -71,6 +72,7 @@ export class CourseDetailComponent {
   private readonly directory = inject(DirectoryService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly course = signal<CourseResponse | null>(null);
   protected readonly loading = signal(false);
@@ -296,6 +298,7 @@ export class CourseDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Curso eliminado.');
           this.router.navigate(['/enrollment/courses']);
         },
         error: (err) => {
@@ -330,6 +333,7 @@ export class CourseDetailComponent {
         next: () => {
           this.removeSubjectSubmitting.set(false);
           this.removeSubjectOpen.set(false);
+          this.toast.success('Materia quitada del curso.');
           this.loadCourseSubjects(course.id);
         },
         error: (err) => {

@@ -21,6 +21,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'primary', label: 'Principal' },
@@ -53,6 +54,7 @@ export class TeacherAssignmentDetailComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly assignment = signal<TeacherAssignmentResponse | null>(null);
   protected readonly loading = signal(false);
@@ -76,6 +78,8 @@ export class TeacherAssignmentDetailComponent {
   // ── Estado del confirm delete ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -192,16 +196,21 @@ export class TeacherAssignmentDetailComponent {
   protected confirmDelete(): void {
     const a = this.assignment();
     if (!a) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
     this.enrollment
       .deleteTeacherAssignment(a.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Asignación eliminada.');
           this.router.navigate(['/enrollment/teacher-assignments']);
         },
         error: (err) => {
-          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar la asignación.'));
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar la asignación.'));
         },
       });
   }

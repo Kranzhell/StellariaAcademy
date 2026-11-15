@@ -197,6 +197,7 @@
     [submitting]="voidSubmitting()"
     [errorMessage]="voidError()"
     [formId]="voidFormId"
+    [customFooter]="voidFooter"
     (openChange)="voidOpen.set($event)"
     (cancel)="closeVoidDialog()">
     <form [id]="voidFormId" [formGroup]="voidForm" (ngSubmit)="submitVoid()" class="flex flex-col gap-4" novalidate>
@@ -212,12 +213,13 @@
         [touched]="voidForm.controls.reason.touched"
         [formControl]="voidForm.controls.reason" />
     </form>
-    <ng-container stlDialogFooter>
+    <ng-template #voidFooter>
       <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end w-full gap-3">
         <button
           type="button"
           (click)="closeVoidDialog()"
-          class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+          [disabled]="voidSubmitting()"
+          class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
           Cancelar
         </button>
         <button
@@ -234,6 +236,6 @@
           }
         </button>
       </div>
-    </ng-container>
+    </ng-template>
   </stl-form-dialog>
 }

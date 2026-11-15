@@ -111,6 +111,7 @@
   title="Crear curso"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
+  [formId]="createFormId"
   submitLabel="Crear curso"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">

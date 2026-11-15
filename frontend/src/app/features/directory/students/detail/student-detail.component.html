@@ -156,6 +156,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   title="Eliminar estudiante"
   message="Esta acción oculta al estudiante del directorio. No se puede deshacer."
@@ -231,6 +233,8 @@
 
 @if (unlinkTarget(); as target) {
   <stl-confirm-dialog
+    [submitting]="unlinkSubmitting()"
+    [errorMessage]="unlinkError()"
     [open]="unlinkTarget() !== null"
     title="Desvincular representante"
     [message]="'¿Quitar la relación «' + target.relationship + '» del estudiante?'"

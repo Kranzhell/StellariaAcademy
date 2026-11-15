@@ -144,6 +144,7 @@
   title="Agregar materia al curso"
   [submitting]="addSubmitting()"
   [errorMessage]="addError()"
+  [formId]="addFormId"
   submitLabel="Agregar"
   (openChange)="addOpen.set($event)"
   (cancel)="closeAddSubjectDialog()">
@@ -175,6 +176,7 @@
   title="Asignar docente"
   [submitting]="assignSubmitting()"
   [errorMessage]="assignError()"
+  [formId]="assignFormId"
   submitLabel="Asignar"
   (openChange)="assignOpen.set($event)"
   (cancel)="closeAssignDialog()">
@@ -224,6 +226,7 @@
   title="Editar curso"
   [submitting]="editSubmitting()"
   [errorMessage]="editError()"
+  [formId]="editFormId"
   submitLabel="Guardar cambios"
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditCourseDialog()">
@@ -257,6 +260,7 @@
   title="Editar materia del curso"
   [submitting]="editSubjectSubmitting()"
   [errorMessage]="editSubjectError()"
+  [formId]="editSubjectFormId"
   submitLabel="Guardar cambios"
   (openChange)="editSubjectOpen.set($event)"
   (cancel)="closeEditCourseSubjectDialog()">
@@ -272,6 +276,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   confirmTone="danger"
   title="Eliminar curso"
@@ -282,6 +288,8 @@
   (confirm)="confirmDeleteCourse()" />
 
 <stl-confirm-dialog
+  [submitting]="removeSubjectSubmitting()"
+  [errorMessage]="removeSubjectError()"
   [open]="removeSubjectOpen()"
   confirmTone="danger"
   title="Quitar materia del curso"

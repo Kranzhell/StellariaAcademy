@@ -14,6 +14,7 @@ import {
   formatDateTime,
 } from '@features/grading/utils/grading-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 @Component({
   selector: 'stl-evaluation-detail',
@@ -28,6 +29,7 @@ export class EvaluationDetailComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   protected readonly evaluation = signal<EvaluationResponse | null>(null);
   protected readonly loading = signal(false);
@@ -137,6 +139,7 @@ export class EvaluationDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Evaluación eliminada.');
           this.router.navigate(['/grading/evaluations']);
         },
         error: (err) => {

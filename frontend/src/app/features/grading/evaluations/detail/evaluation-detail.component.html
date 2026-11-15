@@ -145,6 +145,8 @@
 
 @if (evaluation(); as e) {
   <stl-confirm-dialog
+    [submitting]="deleteSubmitting()"
+    [errorMessage]="deleteError()"
     [open]="deleteOpen()"
     title="Eliminar evaluación"
     [message]="'¿Eliminar «' + e.title + '»? Esta acción es un borrado lógico y se puede consultar más adelante.'"

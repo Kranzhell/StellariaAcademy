@@ -8,6 +8,7 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -22,6 +23,11 @@ import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 // header + footer (submit + cancel) y delega la acción de submit al
 // <form> del consumidor usando el atributo `form="<formId>"` (HTML
 // nativo, sin event bus ni template refs).
+//
+// Fallback defensivo: si el consumidor olvida `[formId]`, al abrir el dialog
+// se resuelve el id del <form> proyectado y, si tampoco tiene id, el click del
+// botón dispara `form.requestSubmit()`. Así un diálogo sin `[formId]` nunca
+// queda inerte.
 //
 // Visibilidad controlada por `[open]` (signal input) + `(openChange)`
 // (signal output) para integrarse con signals del consumidor. El dialog
@@ -56,6 +62,12 @@ export class FormDialogComponent {
   /** Id del <form> proyectado. El botón submit usa `form="<formId>"`. */
   readonly formId = input('');
 
+  private readonly derivedFormId = signal('');
+  /** Id efectivo: el declarado por el consumidor o el resuelto del DOM. */
+  protected readonly effectiveFormId = computed(
+    () => this.formId() || this.derivedFormId(),
+  );
+
   readonly openChange = output<boolean>();
   readonly cancel = output<void>();
 
@@ -80,6 +92,7 @@ export class FormDialogComponent {
       if (isOpen && !dialog.open) {
         dialog.showModal();
         this.overlayHost.attachTo(dialog);
+        this.derivedFormId.set(dialog.querySelector('form')?.id ?? '');
       } else if (!isOpen && dialog.open) {
         this.overlayHost.restore();
         dialog.close();
@@ -105,6 +118,18 @@ export class FormDialogComponent {
 
   protected onCancelClick(): void {
     this.emitCancel();
+  }
+
+  /** Fallback cuando el form proyectado no tiene id: envía programáticamente. */
+  protected onSubmitClick(event: MouseEvent): void {
+    if (this.effectiveFormId()) {
+      return;
+    }
+    const form = this.dialogRef()?.nativeElement.querySelector('form');
+    if (form) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
   }
 
   private emitCancel(): void {

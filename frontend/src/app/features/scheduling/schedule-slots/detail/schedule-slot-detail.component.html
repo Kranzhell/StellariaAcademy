@@ -143,6 +143,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   title="Eliminar bloque horario"
   message="¿Eliminar este bloque horario? Esta acción no se puede deshacer."

@@ -21,6 +21,7 @@ import {
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -77,6 +78,7 @@ export class EmployeeDetailComponent {
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly employee = signal<EmployeeResponse | null>(null);
@@ -221,6 +223,7 @@ export class EmployeeDetailComponent {
         next: () => {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
+          this.toast.success('Empleado eliminado.');
           this.router.navigate(['/directory/employees']);
         },
         error: (err) => {

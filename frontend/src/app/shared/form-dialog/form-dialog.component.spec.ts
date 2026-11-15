@@ -37,6 +37,21 @@ class TestHostComponent {
   cancelCount = signal(0);
 }
 
+@Component({
+  imports: [FormDialogComponent],
+  template: `
+    <stl-form-dialog [open]="open()" title="Sin formId" (openChange)="open.set($event)">
+      <form (submit)="submits = submits + 1">
+        <input type="text" name="nombre" />
+      </form>
+    </stl-form-dialog>
+  `,
+})
+class FallbackHostComponent {
+  open = signal(false);
+  submits = 0;
+}
+
 describe('FormDialogComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let host: TestHostComponent;
@@ -138,4 +153,41 @@ describe('FormDialogComponent', () => {
     const alert = fixture.debugElement.query(By.css('[role="alert"]'));
     expect(alert).toBeNull();
   });
+
+  it('resolves the id of the projected form when [formId] is omitted', () => {
+    const fallbackFixture = TestBed.createComponent(TestHostComponentNoId);
+    fallbackFixture.componentInstance.open.set(true);
+    fallbackFixture.detectChanges();
+
+    const button = fallbackFixture.debugElement.query(By.css('button[type="submit"]'))
+      .nativeElement as HTMLButtonElement;
+    expect(button.getAttribute('form')).toBe('fallback-form');
+  });
+
+  it('submits programmatically when neither formId nor form id exist', () => {
+    const fallbackFixture = TestBed.createComponent(FallbackHostComponent);
+    fallbackFixture.componentInstance.open.set(true);
+    fallbackFixture.detectChanges();
+
+    const button = fallbackFixture.debugElement.query(By.css('button[type="submit"]'))
+      .nativeElement as HTMLButtonElement;
+    button.click();
+    fallbackFixture.detectChanges();
+
+    expect(fallbackFixture.componentInstance.submits).toBe(1);
+  });
 });
+
+@Component({
+  imports: [FormDialogComponent],
+  template: `
+    <stl-form-dialog [open]="open()" title="Form con id" (openChange)="open.set($event)">
+      <form id="fallback-form">
+        <input type="text" name="nombre" />
+      </form>
+    </stl-form-dialog>
+  `,
+})
+class TestHostComponentNoId {
+  open = signal(false);
+}

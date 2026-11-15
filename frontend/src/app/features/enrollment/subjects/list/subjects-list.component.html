@@ -95,6 +95,7 @@
   title="Crear materia"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
+  [formId]="createFormId"
   submitLabel="Crear materia"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">

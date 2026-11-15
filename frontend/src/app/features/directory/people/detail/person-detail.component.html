@@ -159,6 +159,8 @@
 </stl-form-dialog>
 
 <stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   title="Eliminar persona"
   message="Esta acción oculta a la persona del directorio. No se puede deshacer."
