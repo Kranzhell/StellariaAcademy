@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -12,11 +12,13 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse, CreateCourseInput, Page } from '@features/enrollment/enrollment.types';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
 const PAGE_SIZE = 25;
 
@@ -35,7 +37,10 @@ const PAGE_SIZE = 25;
 export class CoursesListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
+  private readonly directory = inject(DirectoryService);
   private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<CourseResponse[]>([]);
@@ -57,6 +62,8 @@ export class CoursesListComponent {
 
   protected readonly showHomeroomBanner = computed(() => this.myEmployeeId() !== null);
   protected readonly canCreate = computed(() => this.session.can(Permission.CourseManage));
+  /** El selector de Docente de Aula solo existe si puede leer empleados. */
+  protected readonly canPickHomeroom = computed(() => this.session.can(Permission.EmployeeRead));
 
   /** Si hay employeeId del docente, filtra a los cursos donde es homeroom. */
   protected readonly filtered = computed(() => {
@@ -91,12 +98,14 @@ export class CoursesListComponent {
 
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
   protected readonly academicLevelOptions = signal<SelectOption[]>([]);
+  protected readonly teacherOptions = signal<SelectOption[]>([]);
 
   protected readonly createForm = new FormGroup({
     school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
     max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
+    homeroom_teacher_id: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
@@ -169,6 +178,7 @@ export class CoursesListComponent {
       academic_level_id: '',
       section: '',
       max_capacity: 30,
+      homeroom_teacher_id: '',
     });
     this.loadCreateDependencies();
     this.createOpen.set(true);
@@ -191,15 +201,18 @@ export class CoursesListComponent {
       academic_level_id: raw.academic_level_id,
       section: raw.section.trim(),
       max_capacity: raw.max_capacity ?? 30,
+      homeroom_teacher_id: raw.homeroom_teacher_id || null,
     };
     this.enrollment
       .createCourse(input)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (created) => {
-          this.items.update((current) => [created, ...current]);
           this.createSubmitting.set(false);
           this.createOpen.set(false);
+          const title = this.courseTitle(created);
+          this.toast.success(`Curso ${title} creado. Configura sus materias y docente guía.`);
+          this.router.navigate(['/enrollment/courses', created.id]);
         },
         error: (err) => {
           this.createSubmitting.set(false);
@@ -209,19 +222,24 @@ export class CoursesListComponent {
   }
 
   private loadCreateDependencies(): void {
-    // Carga primera página de school_years y academic_levels para alimentar
-    // los selects. Si el operador necesita más, el modal permite seguir
-    // buscando por scroll o, mejor, cargar más cuando se abra.
+    // Solo años no cerrados; el vigente se preselecciona para acelerar el alta.
     this.academicCalendar
       .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          const selectable = page.items.filter((year) => year.status !== 'closed');
           this.schoolYearOptions.set(
-            page.items.map((sy) => ({ value: sy.id, label: sy.name })),
+            selectable.map((year) => ({ value: year.id, label: year.name })),
           );
+          const preferred =
+            selectable.find((year) => year.status === 'active') ?? selectable[0];
+          if (preferred) {
+            this.createForm.controls.school_year_id.setValue(preferred.id);
+          }
         },
       });
+    // Solo niveles habilitados; el resto no puede recibir cursos nuevos.
     this.academicCalendar
       .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -229,9 +247,30 @@ export class CoursesListComponent {
         next: (levels) => {
           this.academicLevelOptions.set(
             [...levels]
+              .filter((level) => level.is_active)
               .sort((a, b) => a.level_number - b.level_number)
-              .map((al) => ({ value: al.id, label: al.name })),
+              .map((level) => ({ value: level.id, label: level.name })),
           );
+        },
+      });
+    if (this.canPickHomeroom()) {
+      this.loadTeacherOptions();
+    }
+  }
+
+  private loadTeacherOptions(): void {
+    this.directory
+      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.teacherOptions.set([
+            { value: '', label: 'Sin asignar' },
+            ...page.items.map((employee) => ({
+              value: employee.id,
+              label: `${employee.person.first_names} ${employee.person.last_names}${employee.employee_code ? ` (${employee.employee_code})` : ''}`,
+            })),
+          ]);
         },
       });
   }

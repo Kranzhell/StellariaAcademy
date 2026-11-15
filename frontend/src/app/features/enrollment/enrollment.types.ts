@@ -97,6 +97,8 @@ export interface CourseResponse {
   grading_regime: GradingRegime | string;
   school_year: SchoolYearSummary | null;
   academic_level: AcademicLevelSummary;
+  /// Docente de Aula / Profesor Guía con nombre legible (nunca el UUID solo).
+  homeroom_teacher: EmployeeSummary | null;
 }
 
 export interface CreateCourseInput {
@@ -178,6 +180,8 @@ export interface EmployeeSummary {
   id: string;
   employee_code: string | null;
   employee_type: EmployeeType | string;
+  first_names: string | null;
+  last_names: string | null;
 }
 
 export interface TeacherAssignmentResponse {

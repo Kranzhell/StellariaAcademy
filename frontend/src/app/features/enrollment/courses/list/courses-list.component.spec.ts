@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { Role } from '@core/auth/permissions';
@@ -28,6 +28,7 @@ const course = (id: string, homeroomTeacherId: string | null): CourseResponse =>
     stage: 'high_school',
     grading_regime: 'quantitative_1_20',
   },
+  homeroom_teacher: null,
 });
 
 function pageOf(
@@ -162,5 +163,110 @@ describe('CoursesListComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).toBeNull();
+  });
+
+  describe('create course dialog', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('filters closed years and inactive levels, preselects the active year and navigates after creating', async () => {
+      await createComponent(Role.Director);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+        .flush({
+          items: [
+            { id: 'year-closed', code: '2024-2025', name: 'Año Escolar 2024-2025', start_date: '2024-09-01', end_date: '2025-07-31', status: 'closed' },
+            { id: 'year-planned', code: '2027-2028', name: 'Año Escolar 2027-2028', start_date: '2027-09-01', end_date: '2028-07-31', status: 'planned' },
+            { id: 'year-active', code: '2026-2027', name: 'Año Escolar 2026-2027', start_date: '2026-09-01', end_date: '2027-07-31', status: 'active' },
+          ],
+          page: 1,
+          page_size: 50,
+          total_pages: 1,
+          total_items: 3,
+        });
+      http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
+        { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+        { id: 'level-inactive', level_number: 5, name: '5.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: false },
+      ]);
+      http
+        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
+        .flush({
+          items: [
+            {
+              id: TEACHER_ID,
+              person_id: 'person-1',
+              employee_code: 'DOC-001',
+              employee_type: 'teacher',
+              position: null,
+              specialty: null,
+              hired_on: null,
+              ended_on: null,
+              person: { id: 'person-1', first_names: 'Ada', last_names: 'Lovelace' },
+            },
+          ],
+          page: 1,
+          page_size: 100,
+          total_pages: 1,
+          total_items: 1,
+        });
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      expect(component['createForm'].controls.school_year_id.value).toBe('year-active');
+      expect(component['schoolYearOptions']().map((option) => option.value)).toEqual([
+        'year-planned',
+        'year-active',
+      ]);
+      expect(component['academicLevelOptions']().map((option) => option.value)).toEqual([
+        'level-active',
+      ]);
+      expect(fixture.debugElement.query(By.css('#course-homeroom-teacher'))).not.toBeNull();
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      component['createForm'].patchValue({
+        academic_level_id: 'level-active',
+        section: 'A',
+        max_capacity: 30,
+        homeroom_teacher_id: TEACHER_ID,
+      });
+
+      const form = fixture.debugElement.query(By.css('form#create-course-form'))
+        .nativeElement as HTMLFormElement;
+      form.requestSubmit();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/courses`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        school_year_id: 'year-active',
+        academic_level_id: 'level-active',
+        section: 'A',
+        max_capacity: 30,
+        homeroom_teacher_id: TEACHER_ID,
+      });
+      req.flush({ ...course('00000000-0000-0000-0000-000000000001', TEACHER_ID), section: 'A' });
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenCalledWith([
+        '/enrollment/courses',
+        '00000000-0000-0000-0000-000000000001',
+      ]);
+    });
   });
 });

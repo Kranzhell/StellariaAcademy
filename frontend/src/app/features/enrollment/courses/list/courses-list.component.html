@@ -129,7 +129,7 @@
   (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
     <p class="text-sm text-(--color-text-muted)">
-      El docente-guía se asigna después con la edición del curso.
+      El régimen de calificación se deriva del nivel académico; no se elige aquí.
     </p>
     <div class="grid gap-3 sm:grid-cols-2">
       <stl-select
@@ -168,5 +168,13 @@
         [touched]="createForm.controls.max_capacity.touched"
         [formControl]="createForm.controls.max_capacity" />
     </div>
+    @if (canPickHomeroom()) {
+      <stl-select
+        inputId="course-homeroom-teacher"
+        label="Docente de Aula / Guía (opcional)"
+        [options]="teacherOptions()"
+        helperText="En Preescolar y Primaria se autoasigna a las materias regulares."
+        [formControl]="createForm.controls.homeroom_teacher_id" />
+    }
   </form>
 </stl-form-dialog>

@@ -17,6 +17,7 @@ const course: CourseResponse = {
   academic_level_id: '00000000-0000-0000-0000-0000000000b2',
   section: 'A',
   homeroom_teacher_id: null,
+  homeroom_teacher: null,
   max_capacity: 30,
   grading_regime: 'quantitative_1_20',
   school_year: { id: '00000000-0000-0000-0000-0000000000b1', code: '2026', name: 'Año 2026' },

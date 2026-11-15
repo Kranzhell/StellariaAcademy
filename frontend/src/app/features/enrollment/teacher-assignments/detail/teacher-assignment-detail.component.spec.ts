@@ -30,6 +30,8 @@ const ta: TeacherAssignmentResponse = {
     id: '00000000-0000-0000-0000-0000000000c2',
     employee_code: 'EMP-1',
     employee_type: 'teacher',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
   },
 };
 

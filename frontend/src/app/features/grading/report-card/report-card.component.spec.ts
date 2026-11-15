@@ -17,6 +17,7 @@ const course: CourseResponse = {
   academic_level_id: 'level-1',
   section: 'A',
   homeroom_teacher_id: null,
+  homeroom_teacher: null,
   max_capacity: 30,
   grading_regime: 'qualitative_primary',
   school_year: null,

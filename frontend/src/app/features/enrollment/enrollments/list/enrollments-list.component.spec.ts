@@ -142,5 +142,6 @@ function course(id: string): CourseResponse {
       stage: 'primary',
       grading_regime: 'qualitative_primary',
     },
+    homeroom_teacher: null,
   };
 }
