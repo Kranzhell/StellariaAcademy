@@ -86,13 +86,13 @@ export class GradeDetailComponent {
   protected readonly supersedeOpen = signal(false);
   protected readonly supersedeSubmitting = signal(false);
   protected readonly supersedeError = signal<string | null>(null);
+  protected readonly supersedeMode = signal<GradeMode>('quantitative');
 
   protected readonly voidOpen = signal(false);
   protected readonly voidSubmitting = signal(false);
   protected readonly voidError = signal<string | null>(null);
 
   protected readonly supersedeForm = new FormGroup({
-    mode: new FormControl<GradeMode>('quantitative', { nonNullable: true }),
     quantitative_grade: new FormControl('', { nonNullable: true }),
     qualitative_ebra: new FormControl<QualitativeEbra | ''>('', { nonNullable: true }),
     descriptive_progress: new FormControl<DescriptiveProgress | ''>('', { nonNullable: true }),
@@ -186,8 +186,15 @@ export class GradeDetailComponent {
 
   protected openSupersedeDialog(): void {
     this.supersedeError.set(null);
+    const regime = this.grade()?.grading_regime;
+    this.supersedeMode.set(
+      regime === 'qualitative_primary'
+        ? 'ebra'
+        : regime === 'descriptive'
+          ? 'descriptive'
+          : 'quantitative',
+    );
     this.supersedeForm.reset({
-      mode: 'quantitative',
       quantitative_grade: this.grade()?.quantitative_grade ?? '',
       qualitative_ebra: this.grade()?.qualitative_ebra ?? '',
       descriptive_progress: this.grade()?.descriptive_progress ?? '',
@@ -201,10 +208,6 @@ export class GradeDetailComponent {
     this.supersedeOpen.set(false);
   }
 
-  protected setMode(mode: GradeMode): void {
-    this.supersedeForm.controls.mode.setValue(mode);
-  }
-
   protected submitSupersede(): void {
     const g = this.grade();
     if (!g) return;
@@ -213,15 +216,16 @@ export class GradeDetailComponent {
       return;
     }
     const raw = this.supersedeForm.getRawValue();
+    const mode = this.supersedeMode();
     const request: GradeRequest = {};
-    if (raw.mode === 'quantitative') {
+    if (mode === 'quantitative') {
       const n = Number(raw.quantitative_grade);
       if (Number.isNaN(n) || n < 1 || n > 20) {
         this.supersedeError.set('La nota numérica debe estar entre 1.00 y 20.00.');
         return;
       }
       request.quantitative_grade = n;
-    } else if (raw.mode === 'ebra') {
+    } else if (mode === 'ebra') {
       if (!raw.qualitative_ebra) {
         this.supersedeError.set('Selecciona una letra EBRA.');
         return;
@@ -236,6 +240,10 @@ export class GradeDetailComponent {
     }
     if (raw.observation.trim()) {
       request.observation = raw.observation.trim();
+    }
+    const reason = raw.reason.trim();
+    if (reason) {
+      request.reason = reason;
     }
 
     this.supersedeSubmitting.set(true);

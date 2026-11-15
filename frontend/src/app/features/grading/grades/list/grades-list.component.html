@@ -239,27 +239,36 @@
         [touched]="createForm.controls.enrollment_id.touched"
         [formControl]="createForm.controls.enrollment_id" />
       <p class="text-xs text-(--color-text-muted)">
-        Usa exactamente un tipo de calificación según la etapa: numérica (Bachillerato), EBRA (Primaria) o progreso descriptivo (Preescolar).
+        @if (selectedCreateRegime()) {
+          Régimen de la materia: <strong>{{ regimeLabel(selectedCreateRegime()) }}</strong>.
+          Solo se muestra el control de nota correspondiente.
+        } @else {
+          Selecciona una materia del curso para conocer su régimen de calificación.
+        }
       </p>
-      <div class="grid gap-3 sm:grid-cols-3">
+      @if (selectedCreateRegime() === 'quantitative_1_20') {
         <stl-text-input
           inputId="grade-quantitative"
-          label="Numérica (1–20)"
-          type="text"
+          label="Nota numérica (1–20)"
+          helperText="Entre 1.00 y 20.00."
           [invalid]="createForm.controls.quantitative_grade.invalid && createForm.controls.quantitative_grade.touched"
           [touched]="createForm.controls.quantitative_grade.touched"
           [formControl]="createForm.controls.quantitative_grade" />
+      } @else if (selectedCreateRegime() === 'qualitative_primary') {
         <stl-select
           inputId="grade-qualitative"
-          label="EBRA (Primaria)"
+          label="Letra EBRA"
+          [required]="true"
           [options]="qualitativeOptions"
           [formControl]="createForm.controls.qualitative_ebra" />
+      } @else if (selectedCreateRegime() === 'descriptive') {
         <stl-select
           inputId="grade-descriptive"
-          label="Progreso (Preescolar)"
+          label="Progreso descriptivo"
+          [required]="true"
           [options]="descriptiveOptions"
           [formControl]="createForm.controls.descriptive_progress" />
-      </div>
+      }
       <stl-text-input
         inputId="grade-observation"
         label="Observación (opcional)"

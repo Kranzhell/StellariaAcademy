@@ -147,38 +147,12 @@
     (cancel)="closeSupersedeDialog()">
     <form [id]="supersedeFormId" [formGroup]="supersedeForm" (ngSubmit)="submitSupersede()" class="flex flex-col gap-4" novalidate>
       <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Tipo de nota</legend>
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            data-testid="supersede-mode-quantitative"
-            (click)="setMode('quantitative')"
-            [class]="supersedeForm.controls.mode.value === 'quantitative'
-              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
-              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
-            Numérica (1–20)
-          </button>
-          <button
-            type="button"
-            data-testid="supersede-mode-ebra"
-            (click)="setMode('ebra')"
-            [class]="supersedeForm.controls.mode.value === 'ebra'
-              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
-              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
-            EBRA
-          </button>
-          <button
-            type="button"
-            data-testid="supersede-mode-descriptive"
-            (click)="setMode('descriptive')"
-            [class]="supersedeForm.controls.mode.value === 'descriptive'
-              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
-              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
-            Descriptivo
-          </button>
-        </div>
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Nota corregida</legend>
+        <p class="text-xs text-(--color-text-muted)">
+          El régimen de la materia determina el tipo de nota; por eso solo se muestra el control correspondiente.
+        </p>
 
-        @if (supersedeForm.controls.mode.value === 'quantitative') {
+        @if (supersedeMode() === 'quantitative') {
           <stl-text-input
             inputId="supersede-quantitative"
             label="Nota numérica"
@@ -188,7 +162,7 @@
             [invalid]="supersedeForm.controls.quantitative_grade.invalid && supersedeForm.controls.quantitative_grade.touched"
             [touched]="supersedeForm.controls.quantitative_grade.touched"
             [formControl]="supersedeForm.controls.quantitative_grade" />
-        } @else if (supersedeForm.controls.mode.value === 'ebra') {
+        } @else if (supersedeMode() === 'ebra') {
           <stl-select
             inputId="supersede-ebra"
             label="Letra EBRA"
