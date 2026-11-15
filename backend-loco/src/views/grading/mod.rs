@@ -1,0 +1,141 @@
+//! Contratos de calificaciones.
+//!
+//! La validación de forma vive aquí; el ciclo de vida, el tope de pesos, la
+//! ventana temporal y el régimen de calificación viven en `services/grading/`.
+//! Los decimales viajan como texto con 2 decimales (`"14.25"`), que es la
+//! precisión de `NUMERIC(4,2)` y lo que consume el frontend.
+
+pub mod evaluations;
+
+pub use evaluations::*;
+
+use sea_orm::entity::prelude::Decimal;
+use serde::Serialize;
+
+use crate::models::_entities::{
+    academic_terms,
+    sea_orm_active_enums::{DescriptiveProgressType, EvaluationStatus, QualitativeEbra},
+};
+use crate::views::common::Page;
+
+// =============================================================================
+// Traducciones enum ↔ contrato
+// =============================================================================
+
+/// Traduce el estado de evaluación al vocabulario de la API.
+#[must_use]
+pub fn evaluation_status_to_str(status: EvaluationStatus) -> &'static str {
+    match status {
+        EvaluationStatus::Draft => "draft",
+        EvaluationStatus::Published => "published",
+        EvaluationStatus::Closed => "closed",
+        EvaluationStatus::Cancelled => "cancelled",
+    }
+}
+
+/// Traduce una letra EBRA al vocabulario de la API.
+#[must_use]
+pub fn qualitative_ebra_to_str(letter: QualitativeEbra) -> &'static str {
+    match letter {
+        QualitativeEbra::E => "E",
+        QualitativeEbra::B => "B",
+        QualitativeEbra::R => "R",
+        QualitativeEbra::A => "A",
+    }
+}
+
+/// Traduce el progreso descriptivo al vocabulario de la API.
+#[must_use]
+pub fn descriptive_progress_to_str(progress: DescriptiveProgressType) -> &'static str {
+    match progress {
+        DescriptiveProgressType::Initiated => "initiated",
+        DescriptiveProgressType::InProgress => "in_progress",
+        DescriptiveProgressType::Consolidated => "consolidated",
+    }
+}
+
+/// Parsea el estado de evaluación recibido por la API.
+///
+/// # Errors
+///
+/// Mensaje listo para `400 validation_error`.
+pub fn parse_evaluation_status(raw: &str) -> Result<EvaluationStatus, String> {
+    match raw {
+        "draft" => Ok(EvaluationStatus::Draft),
+        "published" => Ok(EvaluationStatus::Published),
+        "closed" => Ok(EvaluationStatus::Closed),
+        "cancelled" => Ok(EvaluationStatus::Cancelled),
+        other => Err(format!(
+            "invalid status '{other}' (expected draft, published, closed or cancelled)"
+        )),
+    }
+}
+
+/// Parsea una letra EBRA (`E`, `B`, `R`, `A`).
+///
+/// # Errors
+///
+/// Mensaje listo para `400 validation_error`.
+pub fn parse_qualitative_ebra(raw: &str) -> Result<QualitativeEbra, String> {
+    match raw {
+        "E" => Ok(QualitativeEbra::E),
+        "B" => Ok(QualitativeEbra::B),
+        "R" => Ok(QualitativeEbra::R),
+        "A" => Ok(QualitativeEbra::A),
+        other => Err(format!(
+            "invalid qualitative_ebra '{other}' (expected E, B, R or A)"
+        )),
+    }
+}
+
+/// Parsea el progreso descriptivo de Preescolar.
+///
+/// # Errors
+///
+/// Mensaje listo para `400 validation_error`.
+pub fn parse_descriptive_progress(raw: &str) -> Result<DescriptiveProgressType, String> {
+    match raw {
+        "initiated" => Ok(DescriptiveProgressType::Initiated),
+        "in_progress" => Ok(DescriptiveProgressType::InProgress),
+        "consolidated" => Ok(DescriptiveProgressType::Consolidated),
+        other => Err(format!(
+            "invalid descriptive_progress '{other}' (expected initiated, in_progress or consolidated)"
+        )),
+    }
+}
+
+/// Formatea un decimal con la precisión de la base (`NUMERIC` 2 decimales).
+#[must_use]
+pub fn decimal_string(value: Decimal) -> String {
+    format!("{value:.2}")
+}
+
+// =============================================================================
+// Tipos compartidos
+// =============================================================================
+
+/// Resumen de lapso compartido por evaluaciones y resultados.
+#[derive(Debug, Serialize)]
+pub struct TermEvaluationSummary {
+    pub id: uuid::Uuid,
+    pub term_number: i16,
+    pub name: Option<String>,
+}
+
+impl From<&academic_terms::Model> for TermEvaluationSummary {
+    fn from(model: &academic_terms::Model) -> Self {
+        Self {
+            id: model.id,
+            term_number: model.term_number,
+            name: model.name.clone(),
+        }
+    }
+}
+
+/// Página de grading con la marca de acceso `via_homeroom_view`.
+#[derive(Serialize)]
+pub struct GradingPage<T> {
+    #[serde(flatten)]
+    pub page: Page<T>,
+    pub via_homeroom_view: bool,
+}

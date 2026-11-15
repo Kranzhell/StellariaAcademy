@@ -33,6 +33,18 @@ impl TeacherScope {
         Self::default()
     }
 
+    /// Construye un alcance con los conjuntos indicados.
+    ///
+    /// `resolve` es la vía normal en producción; este constructor existe para
+    /// composición explícita (p. ej. pruebas de autorización).
+    #[must_use]
+    pub fn new(direct_course_subject_ids: Vec<Uuid>, homeroom_course_ids: Vec<Uuid>) -> Self {
+        Self {
+            direct_course_subject_ids: dedup(direct_course_subject_ids),
+            homeroom_course_ids: dedup(homeroom_course_ids),
+        }
+    }
+
     /// Materias con asignación directa activa (lectura y escritura).
     #[must_use]
     pub fn direct_course_subject_ids(&self) -> &[Uuid] {
