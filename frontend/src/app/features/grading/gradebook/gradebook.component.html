@@ -67,6 +67,14 @@
                   @if (evaluation.weight_percentage) {
                     <span class="text-xs text-(--color-text-muted)">{{ evaluation.weight_percentage }}%</span>
                   }
+                  @if (evaluation.status === 'closed') {
+                    <span
+                      data-testid="closed-badge"
+                      class="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
+                      <span class="material-symbols-outlined text-xs" aria-hidden="true">lock</span>
+                      Cerrada · solo lectura
+                    </span>
+                  }
                 </th>
               }
               <th scope="col" class="text-left font-medium px-3 py-2 min-w-28">Lapso</th>
@@ -92,14 +100,16 @@
                           step="0.01"
                           class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
                           [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                          [value]="cellValue(enrollment.id, evaluation.id)"
                           [disabled]="isSaving(enrollment.id, evaluation.id)"
                           (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
                       } @else if (regime() === 'qualitative_primary') {
                         <select
                           class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
                           [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                          [value]="cellValue(enrollment.id, evaluation.id)"
                           [disabled]="isSaving(enrollment.id, evaluation.id)"
                           (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
                           <option value="">—</option>
@@ -111,7 +121,8 @@
                         <select
                           class="w-32 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
                           [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                          [value]="cellValue(enrollment.id, evaluation.id)"
                           [disabled]="isSaving(enrollment.id, evaluation.id)"
                           (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
                           <option value="">—</option>

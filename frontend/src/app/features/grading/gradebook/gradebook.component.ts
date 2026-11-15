@@ -53,6 +53,8 @@ export class GradebookComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
   protected readonly savingKey = signal<string | null>(null);
+  /** Valor visible por celda; se sincroniza con el servidor al cargar y guardar. */
+  protected readonly cellValues = signal<Map<string, string>>(new Map());
 
   protected readonly ebraOptions = EBRA_OPTIONS;
   protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
@@ -109,6 +111,7 @@ export class GradebookComponent implements OnInit {
         next: (data) => {
           this.payload.set(data);
           this.grades.set(data.grades);
+          this.cellValues.set(this.buildCellValues(data.grades));
           this.loading.set(false);
         },
         error: (err: { error?: { description?: string }; status?: number }) => {
@@ -151,6 +154,17 @@ export class GradebookComponent implements OnInit {
     );
   }
 
+  /** Valor editable de la celda: refleja el último valor confirmado o tecleado. */
+  protected cellValue(enrollmentId: string, evaluationId: string): string {
+    const key = this.cellKey(enrollmentId, evaluationId);
+    const current = this.cellValues().get(key);
+    return current !== undefined ? current : this.gradeValue(enrollmentId, evaluationId);
+  }
+
+  protected cellAriaLabel(enrollmentId: string, evaluation: EvaluationResponse): string {
+    return `Nota de ${this.studentName(enrollmentId)} en ${evaluation.title}`;
+  }
+
   protected canEdit(evaluation: EvaluationResponse): boolean {
     return !!this.payload()?.can_write && evaluation.status === 'published';
   }
@@ -168,14 +182,20 @@ export class GradebookComponent implements OnInit {
     evaluation: EvaluationResponse,
     rawValue: string,
   ): void {
+    const key = this.cellKey(enrollmentId, evaluation.id);
     const value = rawValue.trim();
-    if (!value) return;
+    if (!value) {
+      // El backend no borra notas por vaciado: se restaura el valor vigente.
+      this.revertCell(enrollmentId, evaluation.id);
+      return;
+    }
     const request = this.buildRequest(value);
     if (!request) {
       this.saveError.set('La nota no cumple el formato del régimen.');
+      this.revertCell(enrollmentId, evaluation.id);
       return;
     }
-    const key = `${enrollmentId}:${evaluation.id}`;
+    this.setCellValue(key, value);
     this.savingKey.set(key);
     this.saveError.set(null);
     this.grading
@@ -193,13 +213,55 @@ export class GradebookComponent implements OnInit {
             ),
             grade,
           ]);
+          this.setCellValue(
+            key,
+            grade.quantitative_grade ??
+              grade.qualitative_ebra ??
+              grade.descriptive_progress ??
+              '',
+          );
           this.savingKey.set(null);
         },
         error: (err: { error?: { description?: string } }) => {
+          // Revertir al último valor confirmado por el servidor.
+          this.revertCell(enrollmentId, evaluation.id);
           this.saveError.set(getApiErrorMessage(err, 'No se pudo guardar la nota.'));
           this.savingKey.set(null);
         },
       });
+  }
+
+  private cellKey(enrollmentId: string, evaluationId: string): string {
+    return `${enrollmentId}:${evaluationId}`;
+  }
+
+  private buildCellValues(grades: GradeResponse[]): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const grade of grades) {
+      map.set(
+        this.cellKey(grade.enrollment_id, grade.evaluation_id),
+        grade.quantitative_grade ??
+          grade.qualitative_ebra ??
+          grade.descriptive_progress ??
+          '',
+      );
+    }
+    return map;
+  }
+
+  private setCellValue(key: string, value: string): void {
+    this.cellValues.update((current) => {
+      const next = new Map(current);
+      next.set(key, value);
+      return next;
+    });
+  }
+
+  private revertCell(enrollmentId: string, evaluationId: string): void {
+    this.setCellValue(
+      this.cellKey(enrollmentId, evaluationId),
+      this.gradeValue(enrollmentId, evaluationId),
+    );
   }
 
   private buildRequest(value: string): GradeRequest | null {
