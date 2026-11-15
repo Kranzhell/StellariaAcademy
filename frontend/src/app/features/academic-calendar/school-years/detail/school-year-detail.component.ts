@@ -7,6 +7,7 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import {
   AcademicTermResponse,
   SCHOOL_YEAR_STATUS_LABEL,
@@ -32,7 +33,7 @@ interface LapsoDraft {
 
 @Component({
   selector: 'stl-school-year-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, ConfirmDialogComponent],
   templateUrl: './school-year-detail.component.html',
   styleUrl: './school-year-detail.component.scss',
 })
@@ -53,6 +54,13 @@ export class SchoolYearDetailComponent {
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
+  protected readonly termsError = signal<string | null>(null);
+
+  // ── Confirmación de transiciones irreversibles ───────────────────────────
+
+  protected readonly transitionTarget = signal<'active' | 'closed' | null>(null);
+  protected readonly transitionSubmitting = signal(false);
+  protected readonly transitionError = signal<string | null>(null);
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
@@ -152,6 +160,7 @@ export class SchoolYearDetailComponent {
     }
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     const body: UpdateSchoolYearRequest = {
       start_date: draft.start_date,
       end_date: draft.end_date,
@@ -177,12 +186,47 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Aplica una transición unidireccional de estado. */
-  protected transitionTo(status: 'active' | 'closed'): void {
-    const current = this.schoolYear();
-    if (!current) return;
-    this.saving.set(true);
+  /** Abre la confirmación explicando la consecuencia de la transición. */
+  protected openTransition(status: 'active' | 'closed'): void {
     this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.transitionError.set(null);
+    this.transitionTarget.set(status);
+  }
+
+  protected closeTransition(): void {
+    if (this.transitionSubmitting()) return;
+    this.transitionTarget.set(null);
+    this.transitionError.set(null);
+  }
+
+  protected onTransitionOpenChange(open: boolean): void {
+    if (!open) {
+      this.closeTransition();
+    }
+  }
+
+  protected transitionTitle(): string {
+    return this.transitionTarget() === 'closed' ? 'Cerrar año escolar' : 'Activar año escolar';
+  }
+
+  protected transitionMessage(): string {
+    return this.transitionTarget() === 'closed'
+      ? 'Al cerrar el año escolar se cerrarán automáticamente todos los lapsos abiertos y no se podrán registrar más cambios. Esta acción es irreversible.'
+      : 'El año pasará a Vigente. Solo puede haber un año vigente a la vez y la transición no se puede deshacer.';
+  }
+
+  protected transitionConfirmLabel(): string {
+    return this.transitionTarget() === 'closed' ? 'Cerrar año' : 'Activar año';
+  }
+
+  /** Ejecuta la transición confirmada y cierra el diálogo solo al éxito. */
+  protected confirmTransition(): void {
+    const status = this.transitionTarget();
+    const current = this.schoolYear();
+    if (!status || !current) return;
+    this.transitionSubmitting.set(true);
+    this.transitionError.set(null);
     const body: UpdateSchoolYearRequest = { status };
     this.academicCalendar
       .updateSchoolYear(current.id, body)
@@ -190,7 +234,8 @@ export class SchoolYearDetailComponent {
       .subscribe({
         next: (updated) => {
           this.schoolYear.set(updated);
-          this.saving.set(false);
+          this.transitionSubmitting.set(false);
+          this.transitionTarget.set(null);
           this.successMessage.set(
             status === 'active'
               ? 'El año escolar quedó vigente.'
@@ -201,8 +246,10 @@ export class SchoolYearDetailComponent {
           }
         },
         error: (err) => {
-          this.saving.set(false);
-          this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar el estado del año.'));
+          this.transitionSubmitting.set(false);
+          this.transitionError.set(
+            getApiErrorMessage(err, 'No se pudo cambiar el estado del año.'),
+          );
         },
       });
   }
@@ -251,6 +298,7 @@ export class SchoolYearDetailComponent {
     }
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     const body: UpdateAcademicTermRequest = {
       start_date: draft.start_date,
       end_date: draft.end_date,
@@ -275,6 +323,7 @@ export class SchoolYearDetailComponent {
     if (!this.canEditTerms()) return;
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.successMessage.set(null);
     this.academicCalendar
       .updateTerm(this.id, term.id, { is_open: !term.is_open })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -290,6 +339,33 @@ export class SchoolYearDetailComponent {
         error: (err) => {
           this.saving.set(false);
           this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar la apertura del lapso.'));
+        },
+      });
+  }
+
+  /** Habilita o retira la carga extraordinaria de un lapso. */
+  protected toggleTermForceOpen(term: AcademicTermResponse): void {
+    if (!this.canEditTerms()) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.academicCalendar
+      .updateTerm(this.id, term.id, { force_open: !term.force_open })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.replaceTerm(updated);
+          this.successMessage.set(
+            updated.force_open
+              ? `${updated.name ?? 'Lapso'} habilitado para carga extraordinaria.`
+              : `${updated.name ?? 'Lapso'} vuelve al calendario normal.`,
+          );
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.errorMessage.set(
+            getApiErrorMessage(err, 'No se pudo cambiar la carga extraordinaria del lapso.'),
+          );
         },
       });
   }
@@ -377,6 +453,7 @@ export class SchoolYearDetailComponent {
 
 
   private loadTerms(schoolYearId: string): void {
+    this.termsError.set(null);
     this.academicCalendar
       .listTerms(schoolYearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -387,6 +464,16 @@ export class SchoolYearDetailComponent {
             this.initTermDraft(t);
           }
         },
+        error: (err) => {
+          this.termsError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los lapsos.'),
+          );
+        },
       });
+  }
+
+  protected retryTerms(): void {
+    this.termsError.set(null);
+    this.loadTerms(this.id);
   }
 }

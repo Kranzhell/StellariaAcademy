@@ -36,11 +36,13 @@
       </div>
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <span
-          class="text-xs px-2 py-0.5 rounded-full"
+          class="text-xs px-2 py-0.5 rounded-full font-medium"
           [class.bg-(--color-accent-warm-soft)]="y.status === 'active'"
           [class.text-(--color-accent-warm)]="y.status === 'active'"
-          [class.bg-(--color-surface-sunken)]="y.status !== 'active'"
-          [class.text-(--color-text-muted)]="y.status !== 'active'">
+          [class.bg-brand-100]="y.status === 'planned'"
+          [class.text-brand-700]="y.status === 'planned'"
+          [class.bg-(--color-surface-sunken)]="y.status === 'closed'"
+          [class.text-(--color-text-muted)]="y.status === 'closed'">
           {{ statusLabel[y.status] }}
         </span>
         <div class="flex gap-2">
@@ -49,7 +51,7 @@
             <button
               type="button"
               data-testid="activate-year"
-              (click)="transitionTo('active')"
+              (click)="openTransition('active')"
               [disabled]="saving()"
               class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
               Activar año
@@ -59,7 +61,7 @@
             <button
               type="button"
               data-testid="close-year"
-              (click)="transitionTo('closed')"
+              (click)="openTransition('closed')"
               [disabled]="saving()"
               class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
               Cerrar año
@@ -91,7 +93,18 @@
         </span>
       </div>
 
-      @if (termsSorted().length > 0) {
+      @if (termsError(); as err) {
+        <div data-testid="terms-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-4 text-(--color-danger)">
+          <p class="text-sm">{{ err }}</p>
+          <button
+            type="button"
+            (click)="retryTerms()"
+            class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
+            Reintentar
+          </button>
+        </div>
+      } @else if (termsSorted().length > 0) {
         <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           @for (term of termsSorted(); track term.id) {
             <li class="bg-(--color-surface) border border-(--color-border) rounded-xl p-4 flex flex-col gap-3">
@@ -105,6 +118,13 @@
                     <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Abierto</span>
                   } @else {
                     <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Cerrado</span>
+                  }
+                  @if (term.force_open) {
+                    <span
+                      class="text-xs px-2 py-0.5 rounded-full bg-brand-100 text-brand-700"
+                      [attr.data-testid]="'force-open-chip-' + term.term_number">
+                      Carga extraordinaria
+                    </span>
                   }
                 </div>
               </div>
@@ -131,7 +151,15 @@
               </div>
 
               @if (canManage()) {
-              <div class="flex justify-end gap-2">
+              <div class="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  (click)="toggleTermForceOpen(term)"
+                  [disabled]="!canEditTerms() || saving()"
+                  [attr.data-testid]="'toggle-force-open-' + term.term_number"
+                  class="px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                  {{ term.force_open ? 'Quitar carga extraordinaria' : 'Forzar apertura' }}
+                </button>
                 <button
                   type="button"
                   (click)="toggleTermOpen(term)"
@@ -158,6 +186,9 @@
                   </button>
                 }
               </div>
+              <p class="text-[11px] leading-snug text-(--color-text-muted)">
+                Forzar apertura permite calificar excepcionalmente fuera de las fechas del lapso. El cierre del año lo desactiva.
+              </p>
               }
             </li>
           }
@@ -179,6 +210,18 @@
         {{ err }}
       </p>
     }
+
+    <stl-confirm-dialog
+      [open]="transitionTarget() !== null"
+      [title]="transitionTitle()"
+      [message]="transitionMessage()"
+      [confirmLabel]="transitionConfirmLabel()"
+      [confirmTone]="transitionTarget() === 'closed' ? 'danger' : 'neutral'"
+      [submitting]="transitionSubmitting()"
+      [errorMessage]="transitionError()"
+      (confirm)="confirmTransition()"
+      (cancel)="closeTransition()"
+      (openChange)="onTransitionOpenChange($event)" />
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
   } @else if (loadError(); as err) {

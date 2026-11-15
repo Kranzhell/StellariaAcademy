@@ -38,6 +38,17 @@ describe('SchoolYearDetailComponent', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
+    // JSDOM no implementa showModal/close en HTMLDialogElement.prototype.
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
     await TestBed.configureTestingModule({
       imports: [SchoolYearDetailComponent],
       providers: [
@@ -112,13 +123,22 @@ describe('SchoolYearDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No hay lapsos registrados');
   });
 
-  it('activates a planned year through PATCH status active', () => {
+  it('asks for confirmation before activating a planned year', () => {
     renderWithId(schoolYearFixture.id);
     flushInitialLoad();
 
     const activate = fixture.debugElement.query(By.css('[data-testid="activate-year"]'));
     expect(activate).not.toBeNull();
     (activate.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // Sin confirmar no se dispara ninguna petición.
+    http.expectNone(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`);
+    expect(fixture.nativeElement.textContent).toContain('Solo puede haber un año vigente');
+
+    const confirm = fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]'));
+    expect(confirm).not.toBeNull();
+    (confirm.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const patch = http.expectOne(
@@ -130,15 +150,24 @@ describe('SchoolYearDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Vigente');
+    expect(fixture.debugElement.query(By.css('stl-confirm-dialog dialog[open]'))).toBeNull();
   });
 
-  it('closes an active year through PATCH status closed', () => {
+  it('warns that closing the year closes its terms before patching', () => {
     renderWithId(schoolYearFixture.id);
     flushInitialLoad({ ...schoolYearFixture, status: 'active' });
 
     const close = fixture.debugElement.query(By.css('[data-testid="close-year"]'));
     expect(close).not.toBeNull();
     (close.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    http.expectNone(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`);
+    expect(fixture.nativeElement.textContent).toContain('se cerrarán automáticamente todos los lapsos abiertos');
+
+    const confirm = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+    expect(confirm).not.toBeNull();
+    (confirm.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const patch = http.expectOne(
@@ -231,6 +260,99 @@ describe('SchoolYearDetailComponent', () => {
     expect(patch.request.method).toBe('PATCH');
     expect(patch.request.body).toEqual({ is_open: false });
     patch.flush({ ...termFixture, is_open: false });
+  });
+
+  it('does not fire the transition when the confirmation is cancelled', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    (fixture.debugElement.query(By.css('[data-testid="activate-year"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const cancel = fixture.debugElement
+      .queryAll(By.css('stl-confirm-dialog button'))
+      .find((button) => button.nativeElement.textContent.includes('Cancelar'));
+    expect(cancel).toBeDefined();
+    (cancel!.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    http.expectNone(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`);
+    expect(fixture.debugElement.query(By.css('stl-confirm-dialog dialog[open]'))).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Planificado');
+  });
+
+  it('shows the backend error inside the confirmation dialog and keeps it open', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    (fixture.debugElement.query(By.css('[data-testid="activate-year"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`,
+    );
+    patch.flush(
+      { error: 'school_year_active_exists', description: 'There is already an active year' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+
+    const error = fixture.debugElement.query(By.css('[data-testid="confirm-error"]'));
+    expect(error).not.toBeNull();
+    expect(error.nativeElement.textContent).toContain('already an active year');
+    expect(fixture.debugElement.query(By.css('stl-confirm-dialog dialog[open]'))).not.toBeNull();
+  });
+
+  it('toggles force_open on a term through PATCH', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-force-open-1"]'));
+    expect(toggle).not.toBeNull();
+    (toggle.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}`,
+    );
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ force_open: true });
+    patch.flush({ ...termFixture, force_open: true });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Carga extraordinaria');
+  });
+
+  it('shows a retry action when the terms request fails', () => {
+    renderWithId(schoolYearFixture.id);
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`)
+      .flush(schoolYearFixture);
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`)
+      .flush(
+        { error: 'internal_error', description: 'boom' },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="terms-error"]'))).not.toBeNull();
+
+    (fixture.debugElement.query(By.css('[data-testid="terms-error"] button'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms`)
+      .flush([termFixture]);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="terms-error"]'))).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Primer Lapso');
   });
 
   it('locks date edition once the year left planned', () => {

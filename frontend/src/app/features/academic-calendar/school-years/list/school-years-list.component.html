@@ -55,11 +55,13 @@
                 <p class="text-sm text-(--color-text-muted)">{{ year.code }}</p>
               </div>
               <span
-                class="text-xs px-2 py-0.5 rounded-full shrink-0"
+                class="text-xs px-2 py-0.5 rounded-full shrink-0 font-medium"
                 [class.bg-(--color-accent-warm-soft)]="year.status === 'active'"
                 [class.text-(--color-accent-warm)]="year.status === 'active'"
-                [class.bg-(--color-surface-sunken)]="year.status !== 'active'"
-                [class.text-(--color-text-muted)]="year.status !== 'active'">
+                [class.bg-brand-100]="year.status === 'planned'"
+                [class.text-brand-700]="year.status === 'planned'"
+                [class.bg-(--color-surface-sunken)]="year.status === 'closed'"
+                [class.text-(--color-text-muted)]="year.status === 'closed'">
                 {{ statusLabel[year.status] }}
               </span>
             </div>
