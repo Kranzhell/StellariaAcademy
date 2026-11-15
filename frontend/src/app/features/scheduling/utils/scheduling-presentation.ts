@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { DAY_OF_WEEK_LABEL } from '../scheduling.types';
+import { parseLocalDate } from '@core/utils/local-date';
 
 /** Etiqueta humana para el día de la semana (1 = lunes … 7 = domingo). */
 export function dayOfWeekLabel(n: number | null | undefined): string {
@@ -28,5 +29,5 @@ export function formatDateTime(iso: string | null | undefined): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso));
+  }).format(parseLocalDate(iso));
 }

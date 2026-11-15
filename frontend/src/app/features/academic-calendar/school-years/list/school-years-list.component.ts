@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal 
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { parseLocalDate } from '@core/utils/local-date';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   CreateSchoolYearRequest,
@@ -215,8 +216,8 @@ export class SchoolYearsListComponent {
       month: 'short',
       year: 'numeric',
     };
-    const s = new Intl.DateTimeFormat('es-VE', opts).format(new Date(start));
-    const e = new Intl.DateTimeFormat('es-VE', opts).format(new Date(end));
+    const s = new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(start));
+    const e = new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(end));
     return `${s} – ${e}`;
   }
 
@@ -226,7 +227,7 @@ export class SchoolYearsListComponent {
       month: 'short',
       year: 'numeric',
     };
-    return new Intl.DateTimeFormat('es-VE', opts).format(new Date(value));
+    return new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(value));
   }
 }
 

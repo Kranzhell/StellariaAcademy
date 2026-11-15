@@ -29,7 +29,7 @@ class TestHostComponent {
   inputId = '';
   label = '';
   helperText = '';
-  type: 'text' | 'email' | 'search' | 'tel' | 'url' = 'text';
+  type: 'text' | 'email' | 'search' | 'tel' | 'url' | 'number' = 'text';
   required = false;
   autocomplete = 'off';
   placeholder = '';
@@ -38,6 +38,14 @@ class TestHostComponent {
   invalid = false;
   touched = false;
   control = new FormControl('', { nonNullable: true });
+}
+
+@Component({
+  imports: [ReactiveFormsModule, TextInputComponent],
+  template: `<stl-text-input inputId="numeric" type="number" [formControl]="control" />`,
+})
+class NumberHostComponent {
+  control = new FormControl<number | null>(null);
 }
 
 describe('TextInputComponent', () => {
@@ -106,5 +114,33 @@ describe('TextInputComponent', () => {
     host.control.disable();
     fixture.detectChanges();
     expect(input.disabled).toBe(true);
+  });
+
+  it('clears the visible text when the control is reset to an empty string', () => {
+    render({ inputId: 'x' });
+    host.control.setValue('consulta');
+    fixture.detectChanges();
+    expect(input.value).toBe('consulta');
+
+    host.control.setValue('');
+    fixture.detectChanges();
+    expect(input.value).toBe('');
+  });
+
+  it('emits number | null for type="number" instead of strings', () => {
+    const numericFixture = TestBed.createComponent(NumberHostComponent);
+    numericFixture.detectChanges();
+    const numericInput = numericFixture.debugElement.query(By.css('input'))
+      .nativeElement as HTMLInputElement;
+
+    numericInput.value = '42';
+    numericInput.dispatchEvent(new Event('input'));
+    numericFixture.detectChanges();
+    expect(numericFixture.componentInstance.control.value).toBe(42);
+
+    numericInput.value = '';
+    numericInput.dispatchEvent(new Event('input'));
+    numericFixture.detectChanges();
+    expect(numericFixture.componentInstance.control.value).toBeNull();
   });
 });

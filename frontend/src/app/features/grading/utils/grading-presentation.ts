@@ -17,6 +17,7 @@ import {
   QualitativeEbra,
 } from '../grading.types';
 import { GRADING_REGIME_LABEL, GradingRegime } from '@features/enrollment/enrollment.types';
+import { parseLocalDate } from '@core/utils/local-date';
 
 const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
   draft: 'Borrador',
@@ -155,7 +156,7 @@ export function formatDate(iso: string | null): string {
 /** DD/MM/YYYY HH:MM a partir de un RFC3339. Devuelve `—` si vacío. */
 export function formatDateTime(iso: string | null): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseLocalDate(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const dd = String(date.getDate()).padStart(2, '0');
   const mm = String(date.getMonth() + 1).padStart(2, '0');

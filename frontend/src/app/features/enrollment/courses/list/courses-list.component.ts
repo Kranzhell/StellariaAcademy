@@ -42,6 +42,7 @@ export class CoursesListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   /** UUID del empleado autenticado cuando el rol es Teacher (filtro homeroom client-side). */
   protected readonly myEmployeeId = computed(() => {
@@ -93,10 +94,16 @@ export class CoursesListComponent {
     school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
-    max_capacity: new FormControl(30, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadPage(1);
   }
 
@@ -126,12 +133,8 @@ export class CoursesListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected courseTitle(c: CourseResponse): string {
@@ -178,7 +181,7 @@ export class CoursesListComponent {
       school_year_id: raw.school_year_id,
       academic_level_id: raw.academic_level_id,
       section: raw.section.trim(),
-      max_capacity: raw.max_capacity,
+      max_capacity: raw.max_capacity ?? 30,
     };
     this.enrollment
       .createCourse(input)

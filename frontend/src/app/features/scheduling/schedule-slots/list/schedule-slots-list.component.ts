@@ -78,6 +78,7 @@ export class ScheduleSlotsListComponent {
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
@@ -130,6 +131,12 @@ export class ScheduleSlotsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadPage(1);
 
     // Carga lazy de dependencias: al cambiar el año escolar se cargan los
@@ -188,12 +195,8 @@ export class ScheduleSlotsListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected slotLabel(s: ScheduleSlotResponse): string {

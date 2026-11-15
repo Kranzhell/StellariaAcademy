@@ -11,6 +11,9 @@ import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/f
 // sin escribir CSS por componente consumidor. Etiqueta, helper text y a11y
 // (aria-describedby, aria-invalid, label enlazado por for/id) automaticos.
 //
+// Con `type="number"` el CVA emite `number | null` (vacío o inválido → null)
+// para que los FormControl numéricos del backend no reciban strings.
+//
 // Los estados `invalid` y `touched` se aceptan como inputs desde el padre
 // (que tiene acceso al FormControl). Esto evita el ciclo de inyeccion
 // ControlValueAccessor <-> NgControl y mantiene el componente trivialmente
@@ -34,7 +37,7 @@ export class TextInputComponent implements ControlValueAccessor {
   @Input() inputId = '';
   @Input() label = '';
   @Input() helperText = '';
-  @Input() type: 'text' | 'email' | 'search' | 'tel' | 'url' = 'text';
+  @Input() type: 'text' | 'email' | 'search' | 'tel' | 'url' | 'number' = 'text';
   @Input() required = false;
   @Input() autocomplete = 'off';
   @Input() placeholder = '';
@@ -44,20 +47,25 @@ export class TextInputComponent implements ControlValueAccessor {
   @Input() invalid = false;
   @Input() touched = false;
 
-  protected readonly value = signal('');
+  protected readonly value = signal<string | number | null>('');
   protected readonly disabled = signal(false);
 
-  private onChange: (value: string) => void = () => {};
+  private onChange: (value: string | number | null) => void = () => {};
   private onTouched: () => void = () => {};
 
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
-  protected readonly showError = computed(() => this.invalid && this.touched);
 
-  writeValue(value: string): void {
+  /** Método (no computed): `invalid`/`touched` son inputs planos y cambian
+   *  durante la vida del componente; un computed quedaría cacheado. */
+  protected showError(): boolean {
+    return this.invalid && this.touched;
+  }
+
+  writeValue(value: string | number | null): void {
     this.value.set(value ?? '');
   }
 
-  registerOnChange(fn: (value: string) => void): void {
+  registerOnChange(fn: (value: string | number | null) => void): void {
     this.onChange = fn;
   }
 
@@ -71,6 +79,13 @@ export class TextInputComponent implements ControlValueAccessor {
 
   protected handleInput(event: Event): void {
     const target = event.target as HTMLInputElement;
+    if (this.type === 'number') {
+      const parsed = target.valueAsNumber;
+      const next = Number.isNaN(parsed) ? null : parsed;
+      this.value.set(next);
+      this.onChange(next);
+      return;
+    }
     this.value.set(target.value);
     this.onChange(target.value);
   }

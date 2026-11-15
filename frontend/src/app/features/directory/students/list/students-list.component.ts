@@ -80,6 +80,7 @@ export class StudentsListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
@@ -119,6 +120,12 @@ export class StudentsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadPage(1);
   }
 
@@ -148,12 +155,8 @@ export class StudentsListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected initialsOf(s: StudentResponse): string {

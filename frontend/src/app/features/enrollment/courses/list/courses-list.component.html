@@ -45,7 +45,7 @@
     type="search"
     placeholder="Sección, año escolar o nivel"
     helperText="Filtra sobre los resultados ya cargados."
-    (input)="onSearch(($any($event.target)).value)" />
+    [formControl]="searchControl" />
 
   @if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
@@ -148,6 +148,7 @@
       <stl-text-input
         inputId="course-max-capacity"
         label="Capacidad máxima"
+        type="number"
         [required]="true"
         helperText="Número máximo de estudiantes. Default 30."
         [invalid]="createForm.controls.max_capacity.invalid && createForm.controls.max_capacity.touched"

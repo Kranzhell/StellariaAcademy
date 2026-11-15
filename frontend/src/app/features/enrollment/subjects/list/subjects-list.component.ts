@@ -41,6 +41,7 @@ export class SubjectsListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -77,6 +78,12 @@ export class SubjectsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadPage(1);
   }
 
@@ -106,12 +113,8 @@ export class SubjectsListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected specialtyLabel(s: SubjectResponse): string {

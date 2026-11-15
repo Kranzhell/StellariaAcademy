@@ -161,6 +161,7 @@
       <stl-text-input
         inputId="cs-weekly-hours"
         label="Horas semanales"
+        type="number"
         helperText="Carga horaria. Default 0."
         [invalid]="addForm.controls.weekly_hours.invalid && addForm.controls.weekly_hours.touched"
         [touched]="addForm.controls.weekly_hours.touched"
@@ -209,6 +210,7 @@
       <stl-text-input
         inputId="ta-workload"
         label="Carga (%)"
+        type="number"
         helperText="0–100. Default 100."
         [invalid]="assignForm.controls.workload_percentage.invalid && assignForm.controls.workload_percentage.touched"
         [touched]="assignForm.controls.workload_percentage.touched"
@@ -236,6 +238,7 @@
     <stl-text-input
       inputId="course-edit-capacity"
       label="Capacidad máxima"
+      type="number"
       [required]="true"
       [invalid]="editForm.controls.max_capacity.invalid && editForm.controls.max_capacity.touched"
       [touched]="editForm.controls.max_capacity.touched"
@@ -261,6 +264,7 @@
     <stl-text-input
       inputId="cs-edit-hours"
       label="Horas semanales"
+      type="number"
       [invalid]="editSubjectForm.controls.weekly_hours.invalid && editSubjectForm.controls.weekly_hours.touched"
       [touched]="editSubjectForm.controls.weekly_hours.touched"
       [formControl]="editSubjectForm.controls.weekly_hours" />

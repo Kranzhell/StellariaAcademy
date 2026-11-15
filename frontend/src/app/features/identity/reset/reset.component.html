@@ -42,13 +42,18 @@
               autocomplete="new-password"
               [minlength]="8"
               [maxlength]="128"
+              [invalid]="form.controls.password.invalid"
+              [touched]="form.controls.password.touched"
+              describedBy="reset-password-error"
               formControlName="password" />
-            @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-              <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
-            }
-            @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-              <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
-            }
+            <div id="reset-password-error">
+              @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+                <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
+              }
+              @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
+                <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
+              }
+            </div>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -58,9 +63,12 @@
             <stl-password-input
               inputId="reset-confirm"
               autocomplete="new-password"
+              [invalid]="form.controls.confirm.invalid"
+              [touched]="form.controls.confirm.touched"
+              describedBy="reset-confirm-error"
               formControlName="confirm" />
             @if (form.controls.confirm.hasError('required') && form.controls.confirm.touched) {
-              <p class="text-xs text-danger-500">Confirma tu contraseña</p>
+              <p id="reset-confirm-error" class="text-xs text-danger-500">Confirma tu contraseña</p>
             }
           </div>
 

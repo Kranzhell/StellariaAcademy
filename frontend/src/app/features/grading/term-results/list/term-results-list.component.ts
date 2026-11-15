@@ -36,6 +36,7 @@ export class TermResultsListComponent {
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly viaHomeroomView = signal(false);
 
   protected readonly selectedCourseSubjectId = signal('');
@@ -77,6 +78,12 @@ export class TermResultsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadCourseOptions();
 
     this.filterForm.controls.course_id.valueChanges
@@ -152,12 +159,8 @@ export class TermResultsListComponent {
     this.viaHomeroomView.set(false);
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected gradeText(r: TermResultResponse): string {

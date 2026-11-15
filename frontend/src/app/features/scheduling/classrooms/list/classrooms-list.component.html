@@ -27,7 +27,7 @@
     type="search"
     placeholder="Código o nombre del aula"
     helperText="Filtra sobre los resultados ya cargados."
-    (input)="onSearch(($any($event.target)).value)" />
+    [formControl]="searchControl" />
 
   @if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
@@ -113,6 +113,7 @@
     <stl-text-input
       inputId="classroom-capacity"
       label="Capacidad"
+      type="number"
       helperText="Opcional. Número de puestos del aula. Mayor que 0 si se da."
       [invalid]="createForm.controls.capacity.invalid && createForm.controls.capacity.touched"
       [touched]="createForm.controls.capacity.touched"

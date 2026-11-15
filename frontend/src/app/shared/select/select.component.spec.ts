@@ -80,9 +80,28 @@ describe('SelectComponent', () => {
     expect(options[1].value).toBe('a');
   });
 
-  it('does not render a placeholder option when none is given', () => {
+  it('renders a disabled default placeholder when no placeholder is given', () => {
     render({ inputId: 'x' });
-    expect(Array.from(select.options)).toHaveLength(3);
+    const options = Array.from(select.options);
+    expect(options).toHaveLength(4);
+    expect(options[0].textContent?.trim()).toBe('Selecciona una opción…');
+    expect(options[0].disabled).toBe(true);
+    expect(options[0].selected).toBe(true);
+    expect(select.value).toBe('');
+  });
+
+  it('does not add a default placeholder when the options already include an empty value', () => {
+    render({
+      inputId: 'x',
+      options: [
+        { value: '', label: 'Sin asignar' },
+        { value: 'a', label: 'Opción A' },
+      ],
+    });
+    const options = Array.from(select.options);
+    expect(options).toHaveLength(2);
+    expect(options[0].textContent?.trim()).toBe('Sin asignar');
+    expect(options[0].disabled).toBe(false);
   });
 
   it('reflects the value written via ControlValueAccessor', () => {

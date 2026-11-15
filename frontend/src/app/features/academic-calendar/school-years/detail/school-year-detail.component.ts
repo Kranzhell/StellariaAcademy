@@ -2,6 +2,7 @@ import { Component, DestroyRef, Input, computed, inject, signal } from '@angular
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { parseLocalDate } from '@core/utils/local-date';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   AcademicTermResponse,
@@ -75,8 +76,8 @@ export class SchoolYearDetailComponent {
       month: 'long',
       year: 'numeric',
     };
-    const s = new Intl.DateTimeFormat('es-VE', opts).format(new Date(y.start_date));
-    const e = new Intl.DateTimeFormat('es-VE', opts).format(new Date(y.end_date));
+    const s = new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(y.start_date));
+    const e = new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(y.end_date));
     return `${s} – ${e}`;
   });
 
@@ -311,7 +312,7 @@ export class SchoolYearDetailComponent {
       month: 'short',
       year: 'numeric',
     };
-    return `${new Intl.DateTimeFormat('es-VE', opts).format(new Date(start))} – ${new Intl.DateTimeFormat('es-VE', opts).format(new Date(end))}`;
+    return `${new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(start))} – ${new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(end))}`;
   }
 
   protected termName(term: AcademicTermResponse): string {

@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { parseLocalDate } from '@core/utils/local-date';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   EmployeeResponse,
@@ -252,6 +253,6 @@ export class EmployeeDetailComponent {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
-    }).format(new Date(iso));
+    }).format(parseLocalDate(iso));
   }
 }

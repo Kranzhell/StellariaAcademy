@@ -117,6 +117,29 @@ describe('PeopleListComponent', () => {
     expect(btn).toBeNull();
   });
 
+  it('clears both the filter signal and the visible search input', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+
+    const input = fixture.debugElement.query(By.css('#people-search'))
+      .nativeElement as HTMLInputElement;
+    input.value = 'zzz';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(componentTerm()).toBe('zzz');
+
+    fixture.componentInstance['clearSearch']();
+    fixture.detectChanges();
+
+    expect(componentTerm()).toBe('');
+    expect(input.value).toBe('');
+  });
+
+  function componentTerm(): string {
+    return fixture.componentInstance['searchTerm']();
+  }
+
   describe('create person modal', () => {
     beforeEach(() => {
       // JSDOM no implementa showModal/close en HTMLDialogElement.prototype.

@@ -89,7 +89,7 @@ export class CourseDetailComponent {
 
   protected readonly addForm = new FormGroup({
     subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
+    weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
   });
 
   // ── Estado del modal asignar docente ────────────────────────
@@ -107,7 +107,7 @@ export class CourseDetailComponent {
     employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     role: new FormControl<TeacherAssignmentRole>('primary', { nonNullable: true }),
     status: new FormControl<TeacherAssignmentStatus>('active', { nonNullable: true }),
-    workload_percentage: new FormControl(100, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
+    workload_percentage: new FormControl<number | null>(100, { validators: [Validators.min(0), Validators.max(100)] }),
   });
 
   // ── Estado del modal editar curso ─────────────────────────
@@ -120,7 +120,7 @@ export class CourseDetailComponent {
 
   protected readonly editForm = new FormGroup({
     section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
-    max_capacity: new FormControl(30, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
+    max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
     homeroom_teacher_id: new FormControl('', { nonNullable: true }),
   });
 
@@ -133,7 +133,7 @@ export class CourseDetailComponent {
   protected readonly editingCourseSubject = signal<CourseSubjectSummary | null>(null);
 
   protected readonly editSubjectForm = new FormGroup({
-    weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
+    weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
   });
 
   // ── Estado del confirm delete ────────────────────────────
@@ -209,7 +209,7 @@ export class CourseDetailComponent {
     const raw = this.editForm.getRawValue();
     const input: UpdateCourseInput = {
       section: raw.section.trim(),
-      max_capacity: raw.max_capacity,
+      max_capacity: raw.max_capacity ?? c.max_capacity,
       homeroom_teacher_id: raw.homeroom_teacher_id || null,
     };
     this.enrollment
@@ -254,7 +254,7 @@ export class CourseDetailComponent {
     this.editSubjectError.set(null);
     const raw = this.editSubjectForm.getRawValue();
     const input: UpdateCourseSubjectInput = {
-      weekly_hours: raw.weekly_hours,
+      weekly_hours: raw.weekly_hours ?? cs.weekly_hours,
     };
     this.enrollment
       .updateCourseSubject(course.id, cs.id, input)
@@ -426,7 +426,7 @@ export class CourseDetailComponent {
     const raw = this.addForm.getRawValue();
     const input: CreateCourseSubjectInput = {
       subject_id: raw.subject_id,
-      weekly_hours: raw.weekly_hours,
+      weekly_hours: raw.weekly_hours ?? 0,
     };
     this.enrollment
       .createCourseSubject(course.id, input)
@@ -474,7 +474,7 @@ export class CourseDetailComponent {
       employee_id: raw.employee_id,
       role: raw.role,
       status: raw.status,
-      workload_percentage: raw.workload_percentage,
+      workload_percentage: raw.workload_percentage ?? 100,
     };
     this.enrollment
       .createTeacherAssignment(input)

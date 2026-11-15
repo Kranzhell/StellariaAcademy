@@ -59,6 +59,7 @@ export class EnrollmentsListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => !this.isTeacher());
@@ -104,6 +105,12 @@ export class EnrollmentsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadHomeroomCourseIdsIfTeacher();
     this.loadPage(1);
   }
@@ -156,12 +163,8 @@ export class EnrollmentsListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected studentCode(e: EnrollmentResponse): string {

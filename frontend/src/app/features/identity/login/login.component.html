@@ -69,10 +69,13 @@
             <stl-password-input
               inputId="login-password"
               autocomplete="current-password"
+              [invalid]="form.controls.password.invalid"
+              [touched]="form.controls.password.touched"
+              describedBy="login-password-error"
               formControlName="password" />
 
             @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-              <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
+              <p id="login-password-error" class="text-xs text-danger-500">La contraseña es obligatoria</p>
             }
           </div>
 

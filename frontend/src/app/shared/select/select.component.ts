@@ -10,8 +10,13 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 // invalid, touched explicitos — sin inyeccion de NgControl, que rompe la
 // composicion).
 //
-// Las opciones se reciben como `{ value: string; label: string }[]`. El
-// placeholder aparece como primera <option> deshabilitada cuando se da.
+// Las opciones se reciben como `{ value: string; label: string }[]`. Si el
+// consumidor no pasa `placeholder`, se renderiza una opción vacía
+// deshabilitada por defecto ("Selecciona una opción…") para que el <select>
+// nativo nunca muestre visualmente la primera opción mientras el FormControl
+// subyacente sigue en ''. Si las opciones ya incluyen una opción con
+// `value: ''` (p. ej. "Sin asignar" o "Todos los lapsos"), esa opción manda y
+// no se agrega el placeholder por defecto.
 // =============================================================================
 
 export interface SelectOption {
@@ -49,10 +54,20 @@ export class SelectComponent implements ControlValueAccessor {
   private onTouched: () => void = () => {};
 
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
-  protected readonly showError = computed(() => this.invalid && this.touched);
 
-  writeValue(value: string): void {
+  /** Método (no computed): `invalid`/`touched` son inputs planos y cambian
+   *  durante la vida del componente; un computed quedaría cacheado. */
+  protected showError(): boolean {
+    return this.invalid && this.touched;
+  }
+
+  writeValue(value: string | null): void {
     this.value.set(value ?? '');
+  }
+
+  /** Evita duplicar la opción vacía cuando las opciones ya la incluyen. */
+  protected hasEmptyOption(): boolean {
+    return this.options.some((option) => option.value === '');
   }
 
   registerOnChange(fn: (value: string) => void): void {

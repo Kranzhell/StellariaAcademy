@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -11,7 +12,7 @@ const PAGE_SIZE = 25;
 
 @Component({
   selector: 'stl-teacher-assignments-list',
-  imports: [RouterLink, TextInputComponent],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent],
   templateUrl: './teacher-assignments-list.component.html',
   styleUrl: './teacher-assignments-list.component.scss',
 })
@@ -24,6 +25,7 @@ export class TeacherAssignmentsListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
@@ -46,6 +48,12 @@ export class TeacherAssignmentsListComponent {
   });
 
   constructor() {
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value);
+      });
+
     this.loadPage(1);
   }
 
@@ -75,12 +83,8 @@ export class TeacherAssignmentsListComponent {
     }
   }
 
-  protected onSearch(value: string): void {
-    this.searchTerm.set(value);
-  }
-
   protected clearSearch(): void {
-    this.searchTerm.set('');
+    this.searchControl.setValue('');
   }
 
   protected roleLabel(t: TeacherAssignmentResponse): string {

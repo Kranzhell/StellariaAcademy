@@ -157,13 +157,18 @@
               autocomplete="new-password"
               [minlength]="8"
               [maxlength]="128"
+              [invalid]="form.controls.password.invalid"
+              [touched]="form.controls.password.touched"
+              describedBy="setup-password-error"
               formControlName="password" />
-            @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-              <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
-            }
-            @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-              <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
-            }
+            <div id="setup-password-error">
+              @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+                <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
+              }
+              @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
+                <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
+              }
+            </div>
           </div>
 
           @if (errorMessage(); as msg) {

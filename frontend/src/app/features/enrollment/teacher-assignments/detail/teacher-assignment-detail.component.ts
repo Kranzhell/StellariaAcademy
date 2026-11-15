@@ -69,7 +69,7 @@ export class TeacherAssignmentDetailComponent {
   protected readonly editForm = new FormGroup({
     role: new FormControl<TeacherAssignmentRole>('primary', { nonNullable: true }),
     status: new FormControl<TeacherAssignmentStatus>('active', { nonNullable: true }),
-    workload_percentage: new FormControl(100, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
+    workload_percentage: new FormControl<number | null>(100, { validators: [Validators.min(0), Validators.max(100)] }),
   });
 
   // ── Estado del confirm delete ──────────────────────────
@@ -160,7 +160,7 @@ export class TeacherAssignmentDetailComponent {
     const input: UpdateTeacherAssignmentInput = {
       role: raw.role,
       status: raw.status,
-      workload_percentage: raw.workload_percentage,
+      workload_percentage: raw.workload_percentage ?? Number(a.workload_percentage),
     };
     this.enrollment
       .updateTeacherAssignment(a.id, input)

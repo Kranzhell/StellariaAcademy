@@ -12,6 +12,7 @@ import {
   ENROLLMENT_STATUS_TONE,
   GRADING_REGIME_LABEL,
 } from '../enrollment.types';
+import { parseLocalDate } from '@core/utils/local-date';
 
 export function enrollmentStatusLabel(s: string): string {
   return (ENROLLMENT_STATUS_LABEL as Record<string, string>)[s] ?? s;
@@ -33,5 +34,5 @@ export function formatDate(iso: string | null | undefined): string {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(new Date(iso));
+  }).format(parseLocalDate(iso));
 }

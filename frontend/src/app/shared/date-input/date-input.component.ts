@@ -32,6 +32,8 @@ import {
 import { TemplatePortal } from '@angular/cdk/portal';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { parseLocalDate } from '@core/utils/local-date';
+
 // =============================================================================
 // DateInputComponent
 // =============================================================================
@@ -125,7 +127,11 @@ export class DateInputComponent implements ControlValueAccessor {
   protected readonly monthLabels = MONTH_LABELS;
   protected readonly monthLabelsShort = MONTH_LABELS_SHORT;
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
-  protected readonly showError = computed(() => this.invalid && this.touched);
+
+  /** Método (no computed): `invalid`/`touched` son inputs planos. */
+  protected showError(): boolean {
+    return this.invalid && this.touched;
+  }
 
   /** ISO YYYY-MM-DD. Vacio cuando no hay valor. */
   private readonly _isoValue = signal<string>('');
@@ -256,19 +262,19 @@ export class DateInputComponent implements ControlValueAccessor {
     });
   });
 
-  protected readonly helperTextDisplay = computed(() => {
+  protected helperTextDisplay(): string {
     if (this.showError()) {
       return this.typedError() ?? this.helperText ?? 'Fecha no válida.';
     }
     return this.typedError() ?? this.helperText;
-  });
+  }
 
-  protected readonly helperToneClass = computed(() => {
+  protected helperToneClass(): string {
     if (this.showError() || this.typedError() !== null) {
       return 'text-(--color-danger)';
     }
     return 'text-(--color-text-muted)';
-  });
+  }
 
   // ── CVA ───────────────────────────────────────────────────────────
 
@@ -363,7 +369,7 @@ export class DateInputComponent implements ControlValueAccessor {
   protected openPopover(): void {
     const iso = this._isoValue();
     if (iso) {
-      const d = new Date(iso);
+      const d = parseLocalDate(iso);
       this.viewYear.set(d.getFullYear());
       this.viewMonth.set(d.getMonth() + 1);
       this.focusedMonthInView.set(d.getMonth() + 1);
