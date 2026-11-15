@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -22,6 +23,7 @@ import {
   QualitativeEbra,
 } from '@features/grading/grading.types';
 import {
+  descriptiveProgressTone,
   formatDateTime,
   formatGrade,
   qualitativeGradeLabel,
@@ -108,7 +110,8 @@ export class GradesListComponent {
     return this.items().filter((g) => {
       const title = g.evaluation?.title ?? '';
       const obs = g.observation ?? '';
-      return `${title} ${obs}`.toLowerCase().includes(term);
+      const student = `${this.studentLabel(g)} ${g.student?.student_code ?? ''}`;
+      return `${title} ${obs} ${student}`.toLowerCase().includes(term);
     });
   });
 
@@ -275,7 +278,7 @@ export class GradesListComponent {
   }
 
   protected gradeText(g: GradeResponse): string {
-    return formatGrade(g.quantitative_grade, g.qualitative_ebra);
+    return formatGrade(g.quantitative_grade, g.qualitative_ebra, g.descriptive_progress);
   }
 
   protected gradeTone(g: GradeResponse): string {
@@ -285,7 +288,28 @@ export class GradesListComponent {
     if (g.qualitative_ebra) {
       return qualitativeGradeTone(g.qualitative_ebra);
     }
+    if (g.descriptive_progress) {
+      return descriptiveProgressTone(g.descriptive_progress);
+    }
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  }
+
+  protected studentLabel(g: GradeResponse): string {
+    return personDisplayName(g.student?.first_names, g.student?.last_names);
+  }
+
+  protected studentCode(g: GradeResponse): string {
+    return g.student?.student_code ?? '';
+  }
+
+  protected subjectLabel(g: GradeResponse): string {
+    return g.subject_name ?? '';
+  }
+
+  protected termLabel(g: GradeResponse): string {
+    if (!g.term) return '';
+    const name = g.term.name ?? '';
+    return name ? `Lapso ${g.term.term_number} · ${name}` : `Lapso ${g.term.term_number}`;
   }
 
   protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_ebra']>): string {

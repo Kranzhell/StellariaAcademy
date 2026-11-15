@@ -25,6 +25,22 @@ const annual = (overrides: Partial<AnnualResultResponse> = {}): AnnualResultResp
   calculated_at: '2026-11-15T00:00:00Z',
   closed_at: '2026-11-15T00:00:00Z',
   closed_by_employee_id: null,
+  student: {
+    id: 'student-1',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  subject_name: 'Matemática',
+  grading_regime: 'quantitative_1_20',
+  course: {
+    id: 'course-1',
+    section: 'A',
+    school_year_id: 'year-1',
+    academic_level_id: 'level-1',
+    academic_level_name: '3.er Año',
+    school_year_name: 'Año Escolar 2026-2027',
+  },
   via_homeroom_view: false,
   ...overrides,
 });
@@ -77,6 +93,10 @@ describe('AnnualResultDetailComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('En reparación');
     expect(text).toContain('8.75');
+    expect(text).toContain('Pérez, Ana');
+    expect(text).toContain('EST-1');
+    expect(text).toContain('Matemática');
+    expect(text).toContain('3.er Año · Sección A');
     expect(text).toContain('Registrar reparación');
   });
 

@@ -65,7 +65,7 @@
       inputId="grades-search"
       label="Buscar"
       type="search"
-      placeholder="Título de evaluación u observación"
+      placeholder="Estudiante, código, evaluación u observación"
       helperText="Filtra sobre los resultados ya cargados."
       [formControl]="searchControl" />
 
@@ -106,18 +106,16 @@
           <li>
             <a
               [routerLink]="['/grading/grades', grade.id]"
-              [queryParams]="{
-                course_subject_id: grade.course_subject_id,
-                evaluation_id: grade.evaluation_id,
-                enrollment_id: grade.enrollment_id
-              }"
               class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
               <span class="grid place-items-center size-12 shrink-0 rounded-lg text-base font-semibold {{ gradeTone(grade) }}" aria-hidden="true">
                 {{ gradeText(grade) }}
               </span>
               <span class="flex flex-col gap-0.5 min-w-0 flex-1">
                 <span class="flex items-center gap-1.5">
-                  <span class="font-medium text-(--color-text) truncate">{{ evaluationTitle(grade) }}</span>
+                  <span class="font-medium text-(--color-text) truncate">{{ studentLabel(grade) }}</span>
+                  @if (studentCode(grade)) {
+                    <span class="text-xs text-(--color-text-muted) shrink-0">{{ studentCode(grade) }}</span>
+                  }
                   @if (grade.via_homeroom_view) {
                     <span
                       data-testid="homeroom-badge"
@@ -129,7 +127,16 @@
                   }
                 </span>
                 <span class="text-xs text-(--color-text-muted)">
+                  {{ evaluationTitle(grade) }}
+                  @if (subjectLabel(grade)) {
+                    · {{ subjectLabel(grade) }}
+                  }
+                </span>
+                <span class="text-xs text-(--color-text-muted)">
                   {{ gradedAtLabel(grade) }}
+                  @if (termLabel(grade)) {
+                    · {{ termLabel(grade) }}
+                  }
                   @if (grade.qualitative_ebra) {
                     · {{ qualitativeLabel(grade.qualitative_ebra) }}
                   }

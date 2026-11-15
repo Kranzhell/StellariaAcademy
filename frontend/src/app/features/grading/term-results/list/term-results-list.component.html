@@ -74,7 +74,7 @@
       inputId="term-results-search"
       label="Buscar"
       type="search"
-      placeholder="Número o nombre del lapso"
+      placeholder="Estudiante, código, número o nombre del lapso"
       helperText="Filtra sobre los resultados ya cargados."
       [formControl]="searchControl" />
 
@@ -115,18 +115,16 @@
           <li>
             <a
               [routerLink]="['/grading/term-results', result.id]"
-              [queryParams]="{
-                course_subject_id: result.course_subject_id,
-                term_id: result.term_id,
-                enrollment_id: result.enrollment_id
-              }"
               class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
               <span class="grid place-items-center size-12 shrink-0 rounded-lg text-base font-semibold {{ gradeTone(result) }}" aria-hidden="true">
                 {{ gradeText(result) }}
               </span>
               <span class="flex flex-col gap-0.5 min-w-0 flex-1">
                 <span class="flex items-center gap-1.5">
-                  <span class="font-medium text-(--color-text) truncate">{{ termLabel(result) }}</span>
+                  <span class="font-medium text-(--color-text) truncate">{{ studentLabel(result) }}</span>
+                  @if (studentCode(result)) {
+                    <span class="text-xs text-(--color-text-muted) shrink-0">{{ studentCode(result) }}</span>
+                  }
                   @if (result.via_homeroom_view) {
                     <span
                       data-testid="homeroom-badge"
@@ -135,6 +133,12 @@
                       <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
                       Guía
                     </span>
+                  }
+                </span>
+                <span class="text-xs text-(--color-text-muted)">
+                  {{ termLabel(result) }}
+                  @if (subjectLabel(result)) {
+                    · {{ subjectLabel(result) }}
                   }
                 </span>
                 <span class="text-xs text-(--color-text-muted)">Calculado {{ calculatedLabel(result) }}</span>

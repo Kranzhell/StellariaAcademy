@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
+import { personDisplayName } from '@core/utils/person-name';
 import { GradingService } from '@features/grading/grading.service';
 import { AnnualResultResponse } from '@features/grading/grading.types';
 import {
@@ -103,6 +104,21 @@ export class AnnualResultDetailComponent {
 
   protected statusLabel(result: AnnualResultResponse): string {
     return annualStatusLabel(result.status);
+  }
+
+  protected studentLabel(result: AnnualResultResponse): string {
+    return personDisplayName(result.student?.first_names, result.student?.last_names);
+  }
+
+  protected subjectLabel(result: AnnualResultResponse): string {
+    return result.subject_name ?? '—';
+  }
+
+  protected courseLabel(result: AnnualResultResponse): string {
+    const course = result.course;
+    if (!course) return '—';
+    const level = course.academic_level_name ?? 'Curso';
+    return `${level} · Sección ${course.section}`;
   }
 
   protected statusTone(result: AnnualResultResponse): string {

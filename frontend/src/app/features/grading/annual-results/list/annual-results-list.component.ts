@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
 import { AnnualResultResponse } from '@features/grading/grading.types';
@@ -55,7 +56,9 @@ export class AnnualResultsListComponent {
       return this.items();
     }
     return this.items().filter((result) =>
-      (this.enrollmentLabel(result.enrollment_id) ?? '').toLowerCase().includes(term),
+      `${this.studentLabel(result)} ${result.student?.student_code ?? ''}`
+        .toLowerCase()
+        .includes(term),
     );
   });
   protected readonly hasNoMatches = computed(
@@ -66,7 +69,6 @@ export class AnnualResultsListComponent {
 
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
-  private enrollmentCodes = new Map<string, string>();
 
   protected readonly calculateSubmitting = signal(false);
   protected readonly calculateMessage = signal<string | null>(null);
@@ -92,11 +94,9 @@ export class AnnualResultsListComponent {
         this.filterForm.controls.course_subject_id.setValue('', { emitEvent: false });
         this.selectedCourseSubjectId.set('');
         this.courseSubjectOptions.set([]);
-        this.enrollmentCodes = new Map();
         this.resetList();
         if (courseId) {
           this.loadCourseSubjects(courseId);
-          this.loadEnrollmentCodes(courseId);
         }
       });
 
@@ -165,8 +165,16 @@ export class AnnualResultsListComponent {
     this.searchControl.setValue('');
   }
 
-  protected enrollmentLabel(enrollmentId: string): string {
-    return this.enrollmentCodes.get(enrollmentId) ?? enrollmentId;
+  protected studentLabel(result: AnnualResultResponse): string {
+    return personDisplayName(result.student?.first_names, result.student?.last_names);
+  }
+
+  protected studentCode(result: AnnualResultResponse): string {
+    return result.student?.student_code ?? '';
+  }
+
+  protected subjectLabel(result: AnnualResultResponse): string {
+    return result.subject_name ?? '';
   }
 
   protected statusLabel(result: AnnualResultResponse): string {
@@ -184,11 +192,13 @@ export class AnnualResultsListComponent {
     return result.final_letter ?? '—';
   }
 
+  /** Fecha real del cierre anual; nunca la de reparación. */
   protected closedAtLabel(result: AnnualResultResponse): string {
-    if (result.remediation_date) {
-      return formatDate(result.remediation_date);
-    }
     return formatDateTime(result.closed_at);
+  }
+
+  protected remediationDateLabel(result: AnnualResultResponse): string {
+    return formatDate(result.remediation_date);
   }
 
   // ── Cierre anual ─────────────────────────────────────────────────────────
@@ -213,7 +223,7 @@ export class AnnualResultsListComponent {
         next: (summary) => {
           this.calculateSubmitting.set(false);
           this.calculateMessage.set(
-            `Cierre anual completado: ${summary.calculated} estudiante(s); ${summary.skipped} sin los 3 lapsos completos.`,
+            `Cierre anual completado: ${summary.calculated} estudiante(s); ${summary.skipped} omitido(s) por lapsos incompletos o sin calificaciones válidas.`,
           );
           this.loadPage(1);
         },
@@ -250,19 +260,6 @@ export class AnnualResultsListComponent {
         next: (page) => {
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
-          );
-        },
-      });
-  }
-
-  private loadEnrollmentCodes(courseId: string): void {
-    this.enrollment
-      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.enrollmentCodes = new Map(
-            page.items.map((row) => [row.id, row.student?.student_code ?? row.id]),
           );
         },
       });

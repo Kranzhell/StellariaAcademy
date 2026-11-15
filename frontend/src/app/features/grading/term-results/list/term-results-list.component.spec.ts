@@ -43,6 +43,22 @@ const termResult = (id: string, via_homeroom_view: boolean): TermResultResponse 
   closed_at: null,
   closed_by_employee_id: null,
   term: { id: 'term-1', term_number: 1, name: 'Primer lapso' },
+  student: {
+    id: 'student-1',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  subject_name: 'Matemática',
+  grading_regime: 'quantitative_1_20',
+  course: {
+    id: 'course-1',
+    section: 'A',
+    school_year_id: 'year-1',
+    academic_level_id: 'level-1',
+    academic_level_name: '3.er Año',
+    school_year_name: 'Año Escolar 2026-2027',
+  },
   via_homeroom_view,
 });
 
@@ -122,7 +138,7 @@ describe('TermResultsListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="select-context"]'))).not.toBeNull();
   });
 
-  it('renders one card per term result with link and term label', async () => {
+  it('renders one card per term result with student and term label', async () => {
     await createComponent();
     await selectContext();
     http
@@ -132,7 +148,10 @@ describe('TermResultsListComponent', () => {
 
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/grading/term-results/"]'));
     expect(cards.length).toBe(1);
+    expect(cards[0].nativeElement.textContent).toContain('Pérez, Ana');
+    expect(cards[0].nativeElement.textContent).toContain('EST-1');
     expect(cards[0].nativeElement.textContent).toContain('Primer lapso');
+    expect(cards[0].nativeElement.textContent).toContain('Matemática');
   });
 
   it('shows the homeroom-view badge when result.via_homeroom_view is true', async () => {

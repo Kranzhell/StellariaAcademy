@@ -48,6 +48,22 @@ const annual = (
   calculated_at: '2026-11-15T00:00:00Z',
   closed_at: '2026-11-15T00:00:00Z',
   closed_by_employee_id: null,
+  student: {
+    id: 'student-1',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  subject_name: 'Matemática',
+  grading_regime: 'quantitative_1_20',
+  course: {
+    id: 'course-1',
+    section: 'A',
+    school_year_id: 'year-1',
+    academic_level_id: 'level-1',
+    academic_level_name: '3.er Año',
+    school_year_name: 'Año Escolar 2026-2027',
+  },
   via_homeroom_view,
 });
 
@@ -112,29 +128,6 @@ describe('AnnualResultsListComponent', () => {
         total_pages: 0,
         total_items: 0,
       });
-    http
-      .expectOne(
-        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
-      )
-      .flush({
-        items: [
-          {
-            id: 'enr-1',
-            student_id: 'student-1',
-            school_year_id: 'year-1',
-            course_id: 'course-1',
-            status: 'active',
-            enrollment_date: '2026-09-01',
-            withdrawal_date: null,
-            student: { id: 'student-1', student_code: 'EST-1' },
-            course: null,
-          },
-        ],
-        page: 1,
-        page_size: 100,
-        total_pages: 1,
-        total_items: 1,
-      });
     component['filterForm'].controls.course_subject_id.setValue('cs-1');
   }
 
@@ -149,7 +142,7 @@ describe('AnnualResultsListComponent', () => {
     ).not.toBeNull();
   });
 
-  it('renders one card per annual result with the student code', async () => {
+  it('renders one card per annual result with student name, code and subject', async () => {
     await createComponent();
     await selectContext();
     http
@@ -163,7 +156,9 @@ describe('AnnualResultsListComponent', () => {
       By.css('a[href*="/grading/annual-results/"]'),
     );
     expect(cards.length).toBe(1);
+    expect(cards[0].nativeElement.textContent).toContain('Pérez, Ana');
     expect(cards[0].nativeElement.textContent).toContain('EST-1');
+    expect(cards[0].nativeElement.textContent).toContain('Matemática');
     expect(cards[0].nativeElement.textContent).toContain('15');
   });
 

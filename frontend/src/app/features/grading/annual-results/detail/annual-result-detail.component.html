@@ -13,6 +13,15 @@
             <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text) truncate">
               Resultado anual
             </h1>
+            <p class="text-sm font-medium text-(--color-text)">
+              {{ studentLabel(r) }}
+              @if (r.student?.student_code) {
+                <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+              }
+            </p>
+            <p class="text-sm text-(--color-text-muted)">
+              {{ subjectLabel(r) }} · {{ courseLabel(r) }}
+            </p>
             <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
               <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ statusTone(r) }}">{{ statusLabel(r) }}</span>
               <span>Calculado {{ calculatedLabel(r) }}</span>
@@ -66,6 +75,23 @@
 
   @if (result(); as r) {
     <dl class="grid gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--color-text)">
+          {{ studentLabel(r) }}
+          @if (r.student?.student_code) {
+            <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
+        <dd class="text-sm text-(--color-text)">{{ subjectLabel(r) }}</dd>
+      </div>
+      <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel(r) }}</dd>
+      </div>
       <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Promedio anual (con decimales)</dt>
         <dd class="text-sm text-(--color-text)">{{ r.regular_grade ?? '—' }}</dd>

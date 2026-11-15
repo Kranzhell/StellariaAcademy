@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -63,7 +64,8 @@ export class TermResultsListComponent {
     return this.items().filter((r) => {
       const name = r.term?.name ?? '';
       const number = r.term?.term_number != null ? String(r.term.term_number) : '';
-      return `${name} ${number}`.toLowerCase().includes(term);
+      const student = `${this.studentLabel(r)} ${r.student?.student_code ?? ''}`;
+      return `${name} ${number} ${student}`.toLowerCase().includes(term);
     });
   });
 
@@ -178,7 +180,8 @@ export class TermResultsListComponent {
   }
 
   protected gradeText(r: TermResultResponse): string {
-    return formatGrade(r.quantitative_final, r.qualitative_ebra);
+    const grade = formatGrade(r.quantitative_final, r.qualitative_ebra);
+    return grade === '—' && r.descriptive_summary ? 'Descriptivo' : grade;
   }
 
   protected gradeTone(r: TermResultResponse): string {
@@ -188,7 +191,22 @@ export class TermResultsListComponent {
     if (r.qualitative_ebra) {
       return qualitativeGradeTone(r.qualitative_ebra);
     }
+    if (r.descriptive_summary) {
+      return 'bg-brand-300 text-brand-700';
+    }
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  }
+
+  protected studentLabel(r: TermResultResponse): string {
+    return personDisplayName(r.student?.first_names, r.student?.last_names);
+  }
+
+  protected studentCode(r: TermResultResponse): string {
+    return r.student?.student_code ?? '';
+  }
+
+  protected subjectLabel(r: TermResultResponse): string {
+    return r.subject_name ?? '';
   }
 
   protected calculatedLabel(r: TermResultResponse): string {
