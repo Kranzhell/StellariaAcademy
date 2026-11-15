@@ -3,3 +3,4 @@ pub mod auth;
 pub mod common;
 pub mod directory;
 pub mod enrollments;
+pub mod scheduling;
