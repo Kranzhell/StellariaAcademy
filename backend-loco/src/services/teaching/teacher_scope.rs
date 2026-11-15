@@ -1,0 +1,110 @@
+//! Alcance de permisos docentes (`TeacherScope`).
+//!
+//! - **Alcance base (lectura y escritura):** filas de `teacher_assignments` con
+//!   `status = 'active'` y `deleted_at IS NULL` para el empleado autenticado.
+//! - **Alcance de guía (`via_homeroom_view`, solo lectura):** cursos activos
+//!   donde el empleado es `courses.homeroom_teacher_id`.
+//!
+//! El alcance de guía jamás habilita escritura: `can_write_course_subject`
+//! solo mira las asignaciones directas.
+
+use std::collections::HashSet;
+
+use loco_rs::prelude::*;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
+use uuid::Uuid;
+
+use crate::models::{
+    _entities::sea_orm_active_enums::TeacherAssignmentStatus, course_subjects, courses,
+    schedule_slots, teacher_assignments,
+};
+
+/// Materias y secciones que alcanza un docente autenticado.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TeacherScope {
+    direct_course_subject_ids: Vec<Uuid>,
+    homeroom_course_ids: Vec<Uuid>,
+}
+
+impl TeacherScope {
+    /// Alcance vacío (docente sin asignaciones ni secciones guiadas).
+    #[must_use]
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// Materias con asignación directa activa (lectura y escritura).
+    #[must_use]
+    pub fn direct_course_subject_ids(&self) -> &[Uuid] {
+        &self.direct_course_subject_ids
+    }
+
+    /// Secciones donde el docente es guía (solo lectura).
+    #[must_use]
+    pub fn homeroom_course_ids(&self) -> &[Uuid] {
+        &self.homeroom_course_ids
+    }
+
+    /// Indica si el alcance no contiene ninguna materia ni sección.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.direct_course_subject_ids.is_empty() && self.homeroom_course_ids.is_empty()
+    }
+
+    /// Un bloque es visible si su materia es una asignación directa o si su
+    /// curso es una sección guiada.
+    #[must_use]
+    pub fn can_view_slot(&self, slot: &schedule_slots::Model) -> bool {
+        self.direct_course_subject_ids
+            .contains(&slot.course_subject_id)
+            || self.homeroom_course_ids.contains(&slot.course_id)
+    }
+
+    /// Solo las asignaciones directas habilitan escritura (evaluaciones,
+    /// notas, horarios). `via_homeroom_view` nunca escribe.
+    #[must_use]
+    pub fn can_write_course_subject(&self, course_subject_id: Uuid) -> bool {
+        self.direct_course_subject_ids.contains(&course_subject_id)
+    }
+}
+
+/// Resuelve el alcance del empleado autenticado en una sola pasada.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta.
+pub async fn resolve(ctx: &AppContext, employee_id: Uuid) -> Result<TeacherScope> {
+    let direct: Vec<Uuid> = teacher_assignments::Entity::find()
+        .inner_join(course_subjects::Entity)
+        .filter(teacher_assignments::Column::EmployeeId.eq(employee_id))
+        .filter(teacher_assignments::Column::DeletedAt.is_null())
+        .filter(teacher_assignments::Column::Status.eq(TeacherAssignmentStatus::Active))
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .select_only()
+        .column(teacher_assignments::Column::CourseSubjectId)
+        .into_tuple()
+        .all(&ctx.db)
+        .await?;
+
+    let homeroom: Vec<Uuid> = courses::Entity::find()
+        .filter(courses::Column::HomeroomTeacherId.eq(employee_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .select_only()
+        .column(courses::Column::Id)
+        .into_tuple()
+        .all(&ctx.db)
+        .await?;
+
+    Ok(TeacherScope {
+        direct_course_subject_ids: dedup(direct),
+        homeroom_course_ids: dedup(homeroom),
+    })
+}
+
+fn dedup(values: Vec<Uuid>) -> Vec<Uuid> {
+    values
+        .into_iter()
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect()
+}

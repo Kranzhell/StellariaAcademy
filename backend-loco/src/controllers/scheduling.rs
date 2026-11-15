@@ -2,6 +2,7 @@
 //!
 //! Extracción, validación de forma, invocación al servicio de dominio y mapeo
 //! de respuesta. Permisos: `*Read` para lectura y `*Manage` para escritura.
+//! Los docentes solo leen; su alcance se resuelve con `TeacherScope`.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -9,16 +10,32 @@ use loco_rs::prelude::*;
 use uuid::Uuid;
 
 use crate::{
+    auth::CurrentUser,
     core::authz::{
-        ClassroomManage, ClassroomRead, RequirePermission, ScheduleManage, ScheduleRead,
+        ClassroomManage, ClassroomRead, RequirePermission, Role, ScheduleManage, ScheduleRead,
     },
     errors,
-    services::scheduling::{classrooms, slots},
+    services::{
+        scheduling::{classrooms, slots},
+        teaching::teacher_scope::{self, TeacherScope},
+    },
     views::scheduling::{
         CreateClassroomRequest, CreateScheduleSlotRequest, ListClassroomsQuery,
         ListScheduleSlotsQuery, UpdateClassroomRequest, UpdateScheduleSlotRequest,
     },
 };
+
+/// Resuelve el alcance solo para docentes; el resto de roles ve todo.
+async fn scope_for(ctx: &AppContext, user: &CurrentUser) -> Result<Option<TeacherScope>> {
+    if Role::from_claim(&user.0.role) != Some(Role::Teacher) {
+        return Ok(None);
+    }
+    match user.0.employee_id {
+        Some(employee_id) => Ok(Some(teacher_scope::resolve(ctx, employee_id).await?)),
+        // Un docente sin empleado vinculado no tiene alcance: lista vacía.
+        None => Ok(Some(TeacherScope::empty())),
+    }
+}
 
 // ── Classrooms ─────────────────────────────────────────────────────────────
 
@@ -91,18 +108,22 @@ async fn create_schedule_slot(
 async fn list_schedule_slots(
     State(ctx): State<AppContext>,
     Query(query): Query<ListScheduleSlotsQuery>,
+    user: CurrentUser,
     _: RequirePermission<ScheduleRead>,
 ) -> Result<Response> {
-    format::json(slots::list(&ctx, &query).await?)
+    let scope = scope_for(&ctx, &user).await?;
+    format::json(slots::list(&ctx, &query, scope.as_ref()).await?)
 }
 
 #[debug_handler]
 async fn get_schedule_slot(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<ScheduleRead>,
 ) -> Result<Response> {
-    format::json(slots::get(&ctx, id).await?)
+    let scope = scope_for(&ctx, &user).await?;
+    format::json(slots::get(&ctx, id, scope.as_ref()).await?)
 }
 
 #[debug_handler]

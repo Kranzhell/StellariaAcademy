@@ -5,7 +5,10 @@
 //! lapso), el alcance docente y el bloqueo por año cerrado.
 
 use axum::http::{HeaderName, HeaderValue};
+use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
+use stellaria_core::models::users::{self, RegisterParams};
+use uuid::Uuid;
 
 use crate::common::TestApp;
 
@@ -1378,4 +1381,266 @@ async fn deleting_a_course_soft_deletes_its_slots() {
         ),
     )
     .await;
+}
+
+// ── TeacherScope ───────────────────────────────────────────────────────────
+
+fn uuid(raw: &str) -> Uuid {
+    Uuid::parse_str(raw).expect("valid uuid")
+}
+
+/// Crea un usuario vinculado a un empleado y devuelve su token.
+async fn teacher_session(app: &TestApp, employee_id: &str, email: &str) -> String {
+    let user = users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: email.split('@').next().unwrap_or("docente").to_string(),
+            email: email.to_string(),
+            password: prepare_data::USER_PASSWORD.to_string(),
+        },
+    )
+    .await
+    .expect("teacher user should be created");
+    let mut active: users::ActiveModel = user.into();
+    active.employee_id = ActiveValue::Set(Some(uuid(employee_id)));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("user should be linked to the employee");
+    prepare_data::login(app, email, prepare_data::USER_PASSWORD)
+        .await
+        .token
+}
+
+#[tokio::test]
+async fn teacher_lists_only_their_scope_and_cannot_manage() {
+    let app = TestApp::spawn().await;
+    let (director, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let level = level_id(&app, &director, "high_school").await;
+    let mine = course_with_teacher(
+        &app,
+        &director,
+        &year_id,
+        &level,
+        "A",
+        "Matemática",
+        false,
+        "DOC-001",
+        None,
+    )
+    .await;
+    let other = course_with_teacher(
+        &app, &director, &year_id, &level, "B", "Física", false, "DOC-002", None,
+    )
+    .await;
+    let my_slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &mine.course_id,
+            &mine.course_subject_id,
+            &mine.teacher_assignment_id,
+            None,
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+    let other_slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &other.course_id,
+            &other.course_subject_id,
+            &other.teacher_assignment_id,
+            None,
+            2,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+
+    let teacher_token = teacher_session(&app, &mine.teacher_id, "docente1@test.edu").await;
+
+    let (key, value) = header(&teacher_token);
+    let list = app
+        .server
+        .get("/api/v1/schedule-slots?page=1&page_size=50")
+        .add_header(key, value)
+        .await;
+    assert_eq!(list.status_code(), 200);
+    let body = body_json(&list.text());
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["id"], id_of(&my_slot));
+
+    let (key, value) = header(&teacher_token);
+    let foreign = app
+        .server
+        .get(&format!("/api/v1/schedule-slots/{}", id_of(&other_slot)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(foreign.status_code(), 404);
+
+    // El docente no puede escribir horarios ni aulas.
+    let (key, value) = header(&teacher_token);
+    let create = app
+        .server
+        .post("/api/v1/schedule-slots")
+        .add_header(key, value)
+        .json(&slot_payload(
+            None,
+            &mine.course_id,
+            &mine.course_subject_id,
+            &mine.teacher_assignment_id,
+            None,
+            3,
+            "08:00",
+            "09:00",
+        ))
+        .await;
+    assert_eq!(create.status_code(), 403);
+    assert_eq!(error_code(&create.text()), "forbidden");
+
+    let (key, value) = header(&teacher_token);
+    let classroom = app
+        .server
+        .post("/api/v1/classrooms")
+        .add_header(key, value)
+        .json(&json!({ "code": "T-101" }))
+        .await;
+    assert_eq!(classroom.status_code(), 403);
+}
+
+#[tokio::test]
+async fn homeroom_teacher_reads_section_slots_but_cannot_write() {
+    let app = TestApp::spawn().await;
+    let (director, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let level = level_id(&app, &director, "primary").await;
+    let homeroom = create_employee(&app, &director, "DOC-HOM", "teacher").await;
+    let homeroom_id = id_of(&homeroom);
+    let course = create_course(&app, &director, &year_id, &level, "A", Some(&homeroom_id)).await;
+    let course_id = id_of(&course);
+
+    // La materia de especialidad no se auto-asigna al Docente de Aula.
+    let specialist = create_employee(&app, &director, "DOC-ESP", "teacher").await;
+    let specialty = add_course_subject(
+        &app,
+        &director,
+        &course_id,
+        &id_of(&create_subject(&app, &director, "Música", true).await),
+        Some(&id_of(&specialist)),
+    )
+    .await;
+    let specialty_id = id_of(&specialty);
+    let assignment = active_assignment_id(&app, &director, &specialty_id).await;
+    let slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &course_id,
+            &specialty_id,
+            &assignment,
+            None,
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+
+    let homeroom_token = teacher_session(&app, &homeroom_id, "guia@test.edu").await;
+
+    // El guía ve el horario completo de su sección, aunque no dicte la materia.
+    let (key, value) = header(&homeroom_token);
+    let list = app
+        .server
+        .get("/api/v1/schedule-slots?page=1&page_size=50")
+        .add_header(key, value)
+        .await;
+    assert_eq!(list.status_code(), 200);
+    let body = body_json(&list.text());
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["id"], id_of(&slot));
+
+    let (key, value) = header(&homeroom_token);
+    let get = app
+        .server
+        .get(&format!("/api/v1/schedule-slots/{}", id_of(&slot)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(get.status_code(), 200);
+
+    let (key, value) = header(&homeroom_token);
+    let create = app
+        .server
+        .post("/api/v1/schedule-slots")
+        .add_header(key, value)
+        .json(&slot_payload(
+            None,
+            &course_id,
+            &specialty_id,
+            &assignment,
+            None,
+            2,
+            "08:00",
+            "09:00",
+        ))
+        .await;
+    assert_eq!(create.status_code(), 403);
+}
+
+#[tokio::test]
+async fn teacher_without_assignments_sees_nothing() {
+    let app = TestApp::spawn().await;
+    let (director, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let level = level_id(&app, &director, "high_school").await;
+    let fixture = course_with_teacher(
+        &app,
+        &director,
+        &year_id,
+        &level,
+        "A",
+        "Matemática",
+        false,
+        "DOC-001",
+        None,
+    )
+    .await;
+    create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &fixture.course_id,
+            &fixture.course_subject_id,
+            &fixture.teacher_assignment_id,
+            None,
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+    let outsider = create_employee(&app, &director, "DOC-OUT", "teacher").await;
+    let token = teacher_session(&app, &id_of(&outsider), "outsider@test.edu").await;
+
+    let (key, value) = header(&token);
+    let list = app
+        .server
+        .get("/api/v1/schedule-slots")
+        .add_header(key, value)
+        .await;
+    assert_eq!(list.status_code(), 200);
+    assert_eq!(body_json(&list.text())["total_items"], 0);
 }
