@@ -5,12 +5,16 @@
 //! Los decimales viajan como texto con 2 decimales (`"14.25"`), que es la
 //! precisión de `NUMERIC(4,2)` y lo que consume el frontend.
 
+pub mod annual;
 pub mod evaluations;
 pub mod grades;
+pub mod remediation;
 pub mod term_results;
 
+pub use annual::*;
 pub use evaluations::*;
 pub use grades::*;
+pub use remediation::*;
 pub use term_results::*;
 
 use sea_orm::entity::prelude::Decimal;
@@ -18,7 +22,10 @@ use serde::Serialize;
 
 use crate::models::_entities::{
     academic_terms,
-    sea_orm_active_enums::{DescriptiveProgressType, EvaluationStatus, QualitativeEbra},
+    sea_orm_active_enums::{
+        AnnualResultStatus, DescriptiveProgressType, EvaluationStatus, QualitativeEbra,
+        QualitativeFinalLetter,
+    },
 };
 use crate::views::common::Page;
 
@@ -105,6 +112,31 @@ pub fn parse_descriptive_progress(raw: &str) -> Result<DescriptiveProgressType, 
         other => Err(format!(
             "invalid descriptive_progress '{other}' (expected initiated, in_progress or consolidated)"
         )),
+    }
+}
+
+/// Traduce el estado del resultado anual al vocabulario de la API.
+#[must_use]
+pub fn annual_status_to_str(status: AnnualResultStatus) -> &'static str {
+    match status {
+        AnnualResultStatus::InProgress => "in_progress",
+        AnnualResultStatus::Promoted => "promoted",
+        AnnualResultStatus::Passed => "passed",
+        AnnualResultStatus::InRemediation => "in_remediation",
+        AnnualResultStatus::PassedRemediation => "passed_remediation",
+        AnnualResultStatus::Failed => "failed",
+    }
+}
+
+/// Traduce el literal final `A`–`E` de Primaria al vocabulario de la API.
+#[must_use]
+pub fn final_letter_to_str(letter: QualitativeFinalLetter) -> &'static str {
+    match letter {
+        QualitativeFinalLetter::A => "A",
+        QualitativeFinalLetter::B => "B",
+        QualitativeFinalLetter::C => "C",
+        QualitativeFinalLetter::D => "D",
+        QualitativeFinalLetter::E => "E",
     }
 }
 

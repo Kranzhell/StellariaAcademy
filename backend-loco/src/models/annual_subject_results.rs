@@ -23,6 +23,18 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
+    /// Busca un resultado anual por id.
+    ///
+    /// # Errors
+    ///
+    /// `404` si no existe.
+    pub async fn find_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
     /// Busca el resultado anual de un estudiante en una materia.
     ///
     /// # Errors
