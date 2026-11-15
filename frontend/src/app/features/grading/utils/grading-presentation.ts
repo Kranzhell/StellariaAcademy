@@ -12,6 +12,7 @@
 
 import {
   AnnualResultStatus,
+  DescriptiveProgress,
   EvaluationStatus,
   FinalLetter,
   QualitativeEbra,
@@ -38,6 +39,12 @@ const QUALITATIVE_GRADE_LABELS: Record<QualitativeEbra, string> = {
   B: 'B — Bien',
   R: 'R — Regular',
   A: 'A — Aceptable',
+};
+
+const DESCRIPTIVE_PROGRESS_LABELS: Record<DescriptiveProgress, string> = {
+  initiated: 'Iniciado',
+  in_progress: 'En proceso',
+  consolidated: 'Consolidado',
 };
 
 const QUALITATIVE_GRADE_TONES: Record<QualitativeEbra, string> = {
@@ -96,6 +103,11 @@ export function qualitativeGradeLabel(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_LABELS[letter] ?? letter;
 }
 
+/** Etiqueta humana del progreso descriptivo de Preescolar. */
+export function descriptiveProgressLabel(progress: DescriptiveProgress): string {
+  return DESCRIPTIVE_PROGRESS_LABELS[progress] ?? progress;
+}
+
 /** Clase de Tailwind para el badge de letra EBRA. */
 export function qualitativeGradeTone(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_TONES[letter] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
@@ -132,16 +144,19 @@ export function quantitativeGradeTone(value: string | null): string {
 }
 
 /** Render compuesto de una nota: `15.50 (R)` si tiene ambas; solo la
- *  presente si solo tiene una; '—' si no tiene ninguna. */
+ *  presente si solo tiene una; el progreso descriptivo de Preescolar si no hay
+ *  numérica ni EBRA; '—' si no tiene ninguna. */
 export function formatGrade(
   quantitative: string | null,
   qualitative: QualitativeEbra | null,
+  descriptive: DescriptiveProgress | null = null,
 ): string {
   if (quantitative && qualitative) {
     return `${quantitative} (${qualitative})`;
   }
   if (quantitative) return quantitative;
   if (qualitative) return qualitative;
+  if (descriptive) return descriptiveProgressLabel(descriptive);
   return '—';
 }
 

@@ -7,7 +7,12 @@
 // entero `CEIL` de la definitiva anual de Bachillerato.
 // =============================================================================
 
-import type { AcademicStage } from '@features/enrollment/enrollment.types';
+import type {
+  AcademicStage,
+  EnrollmentCourseSummary,
+  EnrollmentStudentSummary,
+  GradingRegime,
+} from '@features/enrollment/enrollment.types';
 
 export interface Page<T> {
   items: T[];
@@ -126,6 +131,16 @@ export interface GradeResponse {
   void_reason: string | null;
   supersedes_grade_id: string | null;
   evaluation: EvaluationSummaryForGrade | null;
+  /** Lapso de la evaluación, legible. */
+  term?: TermEvalSummary | null;
+  /** Estudiante de la matrícula, legible. */
+  student?: EnrollmentStudentSummary | null;
+  /** Nombre de la materia del curso. */
+  subject_name?: string | null;
+  /** Régimen de calificación derivado de la etapa del nivel. */
+  grading_regime?: GradingRegime | string | null;
+  /** Curso de la materia, con nivel y año legibles. */
+  course?: EnrollmentCourseSummary | null;
   via_homeroom_view: boolean;
 }
 
@@ -135,6 +150,8 @@ export interface GradeRequest {
   qualitative_ebra?: QualitativeEbra;
   descriptive_progress?: DescriptiveProgress;
   observation?: string;
+  /** Motivo de la corrección; queda en la auditoría y en la nota sustituida. */
+  reason?: string;
 }
 
 export interface VoidGradeBody {
@@ -164,6 +181,14 @@ export interface TermResultResponse {
   closed_at: string | null;
   closed_by_employee_id: string | null;
   term: TermEvalSummary | null;
+  /** Estudiante de la matrícula, legible. */
+  student?: EnrollmentStudentSummary | null;
+  /** Nombre de la materia del curso. */
+  subject_name?: string | null;
+  /** Régimen de calificación derivado de la etapa del nivel. */
+  grading_regime?: GradingRegime | string | null;
+  /** Curso de la materia, con nivel y año legibles. */
+  course?: EnrollmentCourseSummary | null;
   via_homeroom_view: boolean;
 }
 
@@ -204,6 +229,14 @@ export interface AnnualResultSummary {
   calculated_at: string;
   closed_at: string | null;
   closed_by_employee_id: string | null;
+  /** Estudiante de la matrícula, legible. */
+  student?: EnrollmentStudentSummary | null;
+  /** Nombre de la materia del curso. */
+  subject_name?: string | null;
+  /** Régimen de calificación derivado de la etapa del nivel. */
+  grading_regime?: GradingRegime | string | null;
+  /** Curso de la materia, con nivel y año legibles. */
+  course?: EnrollmentCourseSummary | null;
 }
 
 export interface AnnualResultResponse extends AnnualResultSummary {

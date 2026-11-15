@@ -95,6 +95,10 @@ export class GradingService {
     );
   }
 
+  getGrade(id: string): Observable<GradeResponse> {
+    return this.http.get<GradeResponse>(`/grades/${id}`);
+  }
+
   upsertGrade(
     evaluationId: string,
     enrollmentId: string,
@@ -127,6 +131,10 @@ export class GradingService {
       `/course-subjects/${courseSubjectId}/term-results`,
       { params: this.buildParams(params) },
     );
+  }
+
+  getTermResult(id: string): Observable<TermResultResponse> {
+    return this.http.get<TermResultResponse>(`/term-results/${id}`);
   }
 
   calculateTermResults(
