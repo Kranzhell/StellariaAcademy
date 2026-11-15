@@ -105,6 +105,6 @@ unicidad case-insensitive sin una regla canónica.
 
 ## References
 
-- `backend-loco/migration/src/m0003_users_username.rs`
-- `backend-loco/src/models/users.rs`
+- `backend/migration/src/m0003_users_username.rs`
+- `backend/src/models/users.rs`
 - `docs/reglas_de_negocio_y_especificaci_n_de_base_de_datos.md` §1

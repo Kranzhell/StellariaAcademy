@@ -1,7 +1,7 @@
 // =============================================================================
 // Directory DTOs
 // =============================================================================
-// Espejo de `backend-loco/src/views/directory.rs`. Contrato HTTP nuevo:
+// Espejo de `backend/src/views/directory.rs`. Contrato HTTP nuevo:
 //   * Paginación Loco: `page` / `page_size` con metadata aplanada.
 //   * Enums estables de la base (`V`, `E`, `P`, `teacher`, `mother`, …).
 //   * Personas con documento normalizado en el backend (V/E solo dígitos,

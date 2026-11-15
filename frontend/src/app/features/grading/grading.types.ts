@@ -1,5 +1,5 @@
 // =============================================================================
-// Grading DTOs — contrato Fase 6b (`backend-loco`)
+// Grading DTOs — contrato Fase 6b (`backend`)
 // =============================================================================
 // Evaluaciones, notas, resultados de lapso y anuales, reparación, boletín,
 // gradebook y alcance. Paginación plana `page/page_size` (`Page` de Loco) y

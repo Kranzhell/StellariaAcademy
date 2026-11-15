@@ -4,7 +4,7 @@
 // Contrato nuevo del backend Loco: paginación `page`/`page_size`, aulas con
 // capacidad obligatoria, y bloques donde `school_year_id` y
 // `teacher_employee_id` se derivan del curso y de la asignación docente.
-// Mantener sincronizado con `backend-loco/src/views/scheduling.rs`.
+// Mantener sincronizado con `backend/src/views/scheduling.rs`.
 // =============================================================================
 
 export interface Page<T> {

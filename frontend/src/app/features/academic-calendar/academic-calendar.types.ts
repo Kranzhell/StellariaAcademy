@@ -1,7 +1,7 @@
 // =============================================================================
 // Academic Calendar DTOs
 // =============================================================================
-// Espejo de `backend-loco/src/views/academic_calendar.rs`. Contrato HTTP nuevo:
+// Espejo de `backend/src/views/academic_calendar.rs`. Contrato HTTP nuevo:
 //   * Paginación Loco: `page` / `page_size` con metadata aplanada.
 //   * Errores `ErrorDetail`: { error, description }.
 //   * Año escolar: code/name autogenerados ("2026-2027" / "Año Escolar
