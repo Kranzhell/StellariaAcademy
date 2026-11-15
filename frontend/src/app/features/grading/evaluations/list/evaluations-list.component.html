@@ -48,6 +48,14 @@
       [formControl]="filterForm.controls.term_id" />
   </form>
 
+  @if (termWeightTotal() !== null) {
+    <p
+      data-testid="term-weight-total"
+      class="text-sm px-3 py-2 rounded-lg bg-(--color-surface) border border-(--color-border)">
+      Pesos acumulados del lapso: <strong>{{ weightLabel() }}</strong>
+    </p>
+  }
+
   @if (!contextReady()) {
     <div data-testid="select-context" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
       <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">filter_alt</span>

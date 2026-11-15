@@ -19,6 +19,15 @@
             @if (e.status === 'draft') {
               <button
                 type="button"
+                data-testid="edit-evaluation"
+                [disabled]="transitionSubmitting()"
+                (click)="openEditDialog()"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
+                Editar evaluación
+              </button>
+              <button
+                type="button"
                 data-testid="publish-evaluation"
                 [disabled]="transitionSubmitting()"
                 (click)="changeStatus('published')"
@@ -122,6 +131,10 @@
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Peso</dt>
           <dd class="text-sm text-(--color-text)">{{ e.weight_percentage }}%</dd>
         </div>
+        <div class="flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Pesos del lapso</dt>
+          <dd class="text-sm text-(--color-text)" data-testid="term-weight-total">{{ weightLabel() }}</dd>
+        </div>
       }
       @if (e.due_on) {
         <div class="flex flex-col gap-1">
@@ -167,4 +180,60 @@
     (openChange)="deleteOpen.set($event)"
     (cancel)="closeDeleteDialog()"
     (confirm)="confirmDelete()" />
+
+  <stl-confirm-dialog
+    [open]="transitionConfirmOpen()"
+    [title]="transitionConfirmTitle()"
+    [message]="transitionConfirmMessage()"
+    [confirmLabel]="transitionConfirmLabel()"
+    [confirmTone]="pendingStatus() === 'cancelled' ? 'danger' : 'neutral'"
+    [submitting]="transitionSubmitting()"
+    [errorMessage]="transitionError()"
+    (openChange)="transitionConfirmOpen.set($event)"
+    (cancel)="closeTransitionConfirm()"
+    (confirm)="confirmTransition()" />
+
+  <stl-form-dialog
+    [open]="editOpen()"
+    title="Editar evaluación"
+    submitLabel="Guardar cambios"
+    [submitting]="editSubmitting()"
+    [errorMessage]="editError()"
+    [formId]="editFormId"
+    (openChange)="editOpen.set($event)"
+    (cancel)="closeEditDialog()">
+    <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
+      <p class="text-sm text-(--color-text-muted)">
+        Solo las evaluaciones en borrador se pueden editar.
+      </p>
+      <stl-text-input
+        inputId="edit-evaluation-title"
+        label="Título"
+        [required]="true"
+        helperText="Máximo 150 caracteres."
+        [invalid]="editForm.controls.title.invalid && editForm.controls.title.touched"
+        [touched]="editForm.controls.title.touched"
+        [formControl]="editForm.controls.title" />
+      <stl-text-input
+        inputId="edit-evaluation-description"
+        label="Descripción (opcional)"
+        helperText="Si la dejas vacía, se borra la descripción actual."
+        [formControl]="editForm.controls.description" />
+      @if (editShowWeight()) {
+        <stl-text-input
+          inputId="edit-evaluation-weight"
+          label="Peso (%)"
+          type="number"
+          helperText="Entre 0.01 y 100. La suma del lapso no puede superar 100%."
+          [invalid]="editForm.controls.weight_percentage.invalid && editForm.controls.weight_percentage.touched"
+          [touched]="editForm.controls.weight_percentage.touched"
+          [formControl]="editForm.controls.weight_percentage" />
+      }
+      <stl-date-input
+        inputId="edit-evaluation-due-on"
+        label="Fecha de entrega (opcional)"
+        helperText="Si la dejas vacía, se borra la fecha actual."
+        [formControl]="editForm.controls.due_on" />
+    </form>
+  </stl-form-dialog>
 }

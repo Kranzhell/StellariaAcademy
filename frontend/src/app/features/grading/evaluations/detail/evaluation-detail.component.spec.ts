@@ -29,6 +29,17 @@ const evaluation: EvaluationResponse = {
   term: { id: '00000000-0000-0000-0000-000000000020', term_number: 1, name: 'Primer lapso' },
 };
 
+const weightsUrl = `${environment.apiBaseUrl}/course-subjects/${evaluation.course_subject_id}/evaluations?term_id=${evaluation.term_id}&page=1&page_size=100`;
+
+const weightsPage = (items: EvaluationResponse[]) => ({
+  items,
+  page: 1,
+  page_size: 100,
+  total_pages: 1,
+  total_items: items.length,
+  via_homeroom_view: false,
+});
+
 describe('EvaluationDetailComponent', () => {
   let fixture: ComponentFixture<EvaluationDetailComponent>;
   let http: HttpTestingController;
@@ -68,9 +79,11 @@ describe('EvaluationDetailComponent', () => {
     const req = http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(evaluation);
+    http.expectOne(weightsUrl).flush(weightsPage([evaluation]));
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('h1')).nativeElement.textContent).toContain('Examen 1');
+    expect(fixture.nativeElement.textContent).toContain('30.00% / 100%');
   });
 
   it('shows a not-found state when the evaluation does not exist', async () => {
@@ -89,6 +102,7 @@ describe('EvaluationDetailComponent', () => {
   it('does NOT show a homeroom badge (evaluations are never homeroom-view)', async () => {
     await createComponent(evaluation.id);
     http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`).flush(evaluation);
+    http.expectOne(weightsUrl).flush(weightsPage([evaluation]));
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="homeroom-badge"]'))).toBeNull();
   });

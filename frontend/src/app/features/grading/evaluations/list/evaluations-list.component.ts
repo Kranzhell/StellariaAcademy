@@ -97,7 +97,9 @@ export class EvaluationsListComponent {
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
   protected readonly termOptions = signal<SelectOption[]>([]);
+  protected readonly termWeightTotal = signal<number | null>(null);
   private coursesById = new Map<string, CourseResponse>();
+  private courseSubjectRegimes = new Map<string, string>();
 
   protected readonly filterForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -196,6 +198,7 @@ export class EvaluationsListComponent {
   // ── Listado ──────────────────────────────────────────────────────────────
 
   protected reload(): void {
+    this.loadTermWeight();
     if (!this.filterForm.controls.course_subject_id.value) {
       this.resetList();
       return;
@@ -261,6 +264,34 @@ export class EvaluationsListComponent {
 
   protected dueOnLabel(e: EvaluationResponse): string {
     return formatDate(e.due_on);
+  }
+
+  /** Pesos acumulados del lapso; solo Bachillerato pondera evaluaciones. */
+  protected weightLabel(): string {
+    const total = this.termWeightTotal();
+    return total === null ? '—' : `${total.toFixed(2)}% / 100%`;
+  }
+
+  private loadTermWeight(): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    const termId = this.filterForm.controls.term_id.value;
+    const regime = this.courseSubjectRegimes.get(courseSubjectId);
+    if (!courseSubjectId || !termId || regime !== 'quantitative_1_20') {
+      this.termWeightTotal.set(null);
+      return;
+    }
+    this.grading
+      .listEvaluations(courseSubjectId, { term_id: termId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          const total = page.items
+            .filter((item) => item.status !== 'cancelled')
+            .reduce((sum, item) => sum + Number(item.weight_percentage ?? 0), 0);
+          this.termWeightTotal.set(total);
+        },
+        error: () => this.termWeightTotal.set(null),
+      });
   }
 
   // ── Wizard de creación ──────────────────────────────
@@ -376,6 +407,9 @@ export class EvaluationsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          this.courseSubjectRegimes = new Map(
+            page.items.map((cs) => [cs.id, cs.grading_regime]),
+          );
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );
