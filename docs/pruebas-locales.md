@@ -12,32 +12,118 @@ completo (Preescolar, Primaria y Bachillerato).
 
 ---
 
-## 1. Arranque
+## 1. Levantar el entorno de desarrollo
 
-Requisitos: PostgreSQL 18 arriba (sin extensiones) y el frontend instalado con
-pnpm.
+### 1.1 Requisitos
+
+| Herramienta | Versión / nota |
+|---|---|
+| Rust | toolchain estable (`rustup`), con `rustfmt` y `clippy` |
+| PostgreSQL | 18 (docker compose o instancia local), **sin extensiones** |
+| Node.js | 24 |
+| pnpm | 11.20 (`packageManager` está fijado en `frontend/package.json`) |
+
+No hace falta instalar `cargo-loco` globalmente: `backend/.cargo/config.toml`
+define el alias `loco = "run --"`, así que `cargo loco …` funciona dentro de
+`backend/` usando el propio binario del proyecto.
+
+### 1.2 Base de datos
 
 ```bash
-# Desde la raíz del repo
+# Desde la raíz del repo (PostgreSQL 18 en :5432)
 docker compose up -d
-
-# Terminal 1 — API
-cd backend
-cargo loco start                         # http://localhost:3000
-
-# Terminal 2 — SPA en desarrollo
-cd frontend
-pnpm start                               # http://localhost:4200
+docker compose ps            # espera el healthcheck "healthy"
 ```
 
-> Si ya tienes un PostgreSQL escuchando en `localhost:5432` con usuario/clave
-> `stellaria`, puedes omitir `docker compose up -d`.
+Credenciales por defecto: usuario `stellaria`, contraseña `stellaria`, base
+`stellaria_academy`. Si ya tienes un PostgreSQL escuchando en
+`localhost:5432` con ese usuario/clave, puedes omitir `docker compose up -d`.
 
-En desarrollo el frontend corre en `:4200` y consume la API en `:3000`
-(`frontend/src/environments/environment.development.ts`). CORS ya permite
-`http://localhost:4200`. Copiar `backend/.env.example` a `backend/.env` es
-opcional: los valores por defecto de `config/development.yaml` apuntan a la
-base local.
+Copiar el contrato de entorno es opcional en desarrollo:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Los valores por defecto de `config/development.yaml` ya apuntan a la base
+local; el binario carga `.env` con `dotenvy` si existe.
+
+### 1.3 Backend (primera vez)
+
+```bash
+cd backend
+cargo loco db reset          # recrea el schema y aplica m0001/m0002/m0003
+cargo loco task seed         # siembra el colegio de demostración
+cargo loco start             # API en http://localhost:3000
+```
+
+- En desarrollo `auto_migrate: true`: al arrancar se aplican migraciones
+  pendientes, pero `db reset` es necesario para partir de cero.
+- `cargo loco doctor` diagnostica base de datos y entorno; `cargo loco routes`
+  lista las rutas registradas.
+- Para el día a día sin borrar datos: `cargo loco db migrate` y luego
+  `cargo loco start` (ver §1.6).
+
+### 1.4 Frontend
+
+```bash
+cd frontend
+pnpm install                 # primera vez o si cambió pnpm-lock.yaml
+pnpm start                   # SPA en http://localhost:4200
+```
+
+En desarrollo el frontend consume la API en `:3000`
+(`frontend/src/environments/environment.development.ts`); CORS ya permite
+`http://localhost:4200`. No uses `cargo loco start` como SPA en dev: el
+servidor único con estáticos es el modo producción (§6).
+
+### 1.5 Verificación rápida
+
+Con el backend levantado:
+
+```bash
+curl -s http://localhost:3000/healthz                 # {"ok":true}
+curl -s http://localhost:3000/readyz                  # ping a la BD
+
+curl -s -X POST http://localhost:3000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"identifier":"director","password":"Stellaria2026!"}'
+```
+
+Luego abre `http://localhost:4200` e inicia sesión con `director` /
+`Stellaria2026!`.
+
+| Servicio | URL | Notas |
+|---|---|---|
+| API | `http://localhost:3000` | `/healthz`, `/readyz`, `/api/v1/*` |
+| SPA (dev) | `http://localhost:4200` | `pnpm start`, proxy por CORS |
+| SPA + API (prod local) | `http://localhost:3000` | requiere `pnpm build` (§6) |
+
+### 1.6 Flujo diario (sin borrar datos)
+
+```bash
+git pull
+
+# Terminal 1
+cd backend
+cargo loco db migrate        # aplica migraciones nuevas, conserva datos
+cargo loco start
+
+# Terminal 2
+cd frontend
+pnpm install --frozen-lockfile
+pnpm start
+```
+
+Solo usa `cargo loco db reset && cargo loco task seed` cuando quieras volver
+al escenario demo desde cero (§5).
+
+### 1.7 Detener el entorno
+
+- `Ctrl+C` en cada terminal para backend y frontend.
+- `docker compose stop` pausa PostgreSQL conservando el volumen.
+- `docker compose down` lo detiene conservando datos; `docker compose down -v`
+  **borra** el volumen (base de datos incluida).
 
 ---
 
@@ -234,6 +320,11 @@ LIMIT 20;
 | `401` en cualquier endpoint | Falta `Authorization: Bearer <token>` o el JWT expiró (8 h). |
 | `403 forbidden` | Autenticado, pero sin asignación activa ni guía sobre esa materia. |
 | La tarea `seed` responde “database already has users” | Corre `cargo loco db reset` antes. |
+| `connection refused` en `localhost:5432` | PostgreSQL no está arriba: `docker compose up -d` o revisa el servicio local. |
+| `Address already in use` en `:3000` / `:4200` | Otro proceso ocupa el puerto: `PORT=3001 cargo loco start` o `pnpm start --port 4201`. |
+| `cargo loco: no such command` | Ejecútalo desde `backend/` (el alias vive en `backend/.cargo/config.toml`). |
+| `pnpm: command not found` | Instala pnpm 11 (`corepack enable` o `npm i -g pnpm@11`). |
+| Migraciones pendientes o schema desviado tras `git pull` | `cargo loco db migrate`; si el entorno está roto, `db reset` (solo dev). |
 | El frontend no conecta | ¿Backend en `:3000`? ¿Abriste `:4200` (dev), no `:3000`? |
 | En producción el boot falla por estáticos | Falta `pnpm build` en `frontend/`; `must_exist: true` falla rápido. |
 | `can_write = false` para director | Comportamiento decidido: la matriz del gradebook solo se edita con asignación docente activa, aunque la API le permita escribir. |
