@@ -24,6 +24,9 @@ import {
 import {
   dayOfWeekLabel,
   formatDateTime,
+  slotCourseLabel,
+  slotSubjectLabel,
+  slotTeacherLabel,
   timeLabel,
 } from '@features/scheduling/utils/scheduling-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -129,6 +132,28 @@ export class ScheduleSlotDetailComponent {
 
   protected sectionLabel(): string {
     return this.slot()?.course?.section ?? '—';
+  }
+
+  protected courseLabel(): string {
+    const slot = this.slot();
+    return slot ? slotCourseLabel(slot) : '—';
+  }
+
+  protected subjectLabel(): string {
+    const slot = this.slot();
+    return slot ? slotSubjectLabel(slot) : '—';
+  }
+
+  protected teacherLabel(): string {
+    const slot = this.slot();
+    return slot ? slotTeacherLabel(slot) : '—';
+  }
+
+  protected teacherRoleLabel(): string {
+    const role = this.slot()?.teacher_assignment?.role;
+    return (
+      { primary: 'Principal', co_teacher: 'Co-docente', assistant: 'Asistente', substitute: 'Suplente' } as Record<string, string>
+    )[role ?? ''] ?? (role ?? '—');
   }
 
   protected classroomLabel(): string {

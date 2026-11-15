@@ -12,6 +12,14 @@
           <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
+          <a
+            data-testid="classroom-schedule"
+            routerLink="/scheduling/schedule-slots"
+            [queryParams]="{ classroom_id: c.id }"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">calendar_view_week</span>
+            Ver horario de esta aula
+          </a>
           @if (canManage()) {
           <button
             type="button"
@@ -101,7 +109,7 @@
       inputId="classroom-edit-code"
       label="Código"
       [required]="true"
-      helperText="Vacío para borrar (no recomendado)."
+      helperText="1-30 caracteres. Único en el colegio, incluso frente a aulas eliminadas."
       [invalid]="editForm.controls.code.invalid && editForm.controls.code.touched"
       [touched]="editForm.controls.code.touched"
       [formControl]="editForm.controls.code" />

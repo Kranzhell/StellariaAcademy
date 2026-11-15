@@ -114,7 +114,7 @@
       inputId="classroom-code"
       label="Código"
       [required]="true"
-      helperText="1-30 caracteres. Único entre aulas activas."
+      helperText="1-30 caracteres. Único en el colegio, incluso frente a aulas eliminadas."
       [invalid]="createForm.controls.code.invalid && createForm.controls.code.touched"
       [touched]="createForm.controls.code.touched"
       [formControl]="createForm.controls.code" />

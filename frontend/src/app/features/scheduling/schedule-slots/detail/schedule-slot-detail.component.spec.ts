@@ -128,6 +128,16 @@ describe('ScheduleSlotDetailComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
   });
 
+  it('renders subject, teacher and course names', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Matemática');
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('3.er Año · Sección A');
+  });
+
   describe('edit schedule slot', () => {
     it('prefills the edit form with current values when opening', async () => {
       await createComponent();

@@ -9,7 +9,7 @@
           <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
             {{ dayLabel() }} · {{ startsAtLabel() }}–{{ endsAtLabel() }}
           </h1>
-          <p class="text-sm text-(--color-text-muted)">Sección {{ sectionLabel() }}</p>
+          <p class="text-sm text-(--color-text-muted)">{{ subjectLabel() }} · {{ courseLabel() }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
           @if (canManage()) {
@@ -80,8 +80,16 @@
         <dd class="text-sm text-(--color-text)">{{ termLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
+        <dd class="text-sm text-(--color-text)">{{ subjectLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente</dt>
+        <dd class="text-sm text-(--color-text)">{{ teacherLabel() }} · {{ teacherRoleLabel() }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">Sección {{ sectionLabel() }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Aula</dt>

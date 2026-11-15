@@ -66,6 +66,17 @@ describe('ClassroomDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('30 puestos');
   });
 
+  it('links to the weekly schedule filtered by this classroom', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/classrooms/${CLASSROOM_ID}`).flush(classroom);
+    fixture.detectChanges();
+    const link = fixture.debugElement.query(By.css('[data-testid="classroom-schedule"]'));
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.getAttribute('href')).toContain(
+      `/scheduling/schedule-slots?classroom_id=${CLASSROOM_ID}`,
+    );
+  });
+
   it('shows a not-found state when GET returns 404', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/classrooms/${CLASSROOM_ID}`).flush(
