@@ -7,14 +7,20 @@
 
 pub mod annual;
 pub mod evaluations;
+pub mod gradebook;
 pub mod grades;
 pub mod remediation;
+pub mod report_card;
+pub mod scope;
 pub mod term_results;
 
 pub use annual::*;
 pub use evaluations::*;
+pub use gradebook::*;
 pub use grades::*;
 pub use remediation::*;
+pub use report_card::*;
+pub use scope::*;
 pub use term_results::*;
 
 use sea_orm::entity::prelude::Decimal;
@@ -151,7 +157,7 @@ pub fn decimal_string(value: Decimal) -> String {
 // =============================================================================
 
 /// Resumen de lapso compartido por evaluaciones y resultados.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct TermEvaluationSummary {
     pub id: uuid::Uuid,
     pub term_number: i16,

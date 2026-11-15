@@ -66,6 +66,22 @@ impl GradingAccess {
         matches!(self.kind, AccessKind::Teacher(_))
     }
 
+    /// `true` cuando el solicitante solo puede leer (rol `administrative`).
+    #[must_use]
+    pub fn is_read_only(&self) -> bool {
+        matches!(self.kind, AccessKind::ReadOnly)
+    }
+
+    /// `true` cuando el docente es Docente Guía / Profesor Guía del curso.
+    /// Habilita la lectura del boletín integral de la sección.
+    #[must_use]
+    pub fn is_homeroom_of(&self, course_id: Uuid) -> bool {
+        match &self.kind {
+            AccessKind::Teacher(scope) => scope.homeroom_course_ids().contains(&course_id),
+            _ => false,
+        }
+    }
+
     /// Lectura permitida: total para roles globales; para docentes, asignación
     /// directa o sección guiada.
     #[must_use]
@@ -209,6 +225,15 @@ mod tests {
         assert!(access.can_read(&cs));
         assert!(!access.can_write(&cs));
         assert!(access.via_homeroom_view(&cs));
+        assert!(access.is_homeroom_of(Uuid::from_u128(10)));
+        assert!(!access.is_read_only());
         assert!(access.ensure_write(&cs).is_err());
+    }
+
+    #[test]
+    fn only_read_only_access_reports_read_only() {
+        assert!(GradingAccess::read_only(None).is_read_only());
+        assert!(!GradingAccess::full(None).is_read_only());
+        assert!(!GradingAccess::full(None).is_homeroom_of(Uuid::from_u128(10)));
     }
 }

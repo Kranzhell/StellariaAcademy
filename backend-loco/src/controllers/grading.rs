@@ -17,13 +17,16 @@ use crate::{
     },
     errors,
     services::{
-        grading::{access::GradingAccess, annual, evaluations, grades, remediation, term_results},
+        grading::{
+            access::GradingAccess, annual, evaluations, gradebook, grades, remediation,
+            report_card, scope, term_results,
+        },
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
-        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, ListAnnualResultsQuery,
-        ListEvaluationsQuery, ListGradesQuery, ListTermResultsQuery, RemediationRequest,
-        UpdateEvaluationRequest, VoidGradeRequest,
+        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, GradebookQuery,
+        ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery, ListTermResultsQuery,
+        RemediationRequest, UpdateEvaluationRequest, VoidGradeRequest,
     },
 };
 
@@ -41,6 +44,15 @@ async fn access_for(ctx: &AppContext, user: &CurrentUser) -> Result<GradingAcces
             Ok(GradingAccess::teacher(employee_id, scope))
         }
         None => Err(errors::forbidden()),
+    }
+}
+
+/// Resuelve el alcance de docente (asignaciones y secciones guiadas) para los
+/// endpoints que exponen `can_write` por materia (`my-scope`, `gradebook`).
+async fn actor_scope(ctx: &AppContext, user: &CurrentUser) -> Result<TeacherScope> {
+    match user.0.employee_id {
+        Some(employee_id) => teacher_scope::resolve(ctx, employee_id).await,
+        None => Ok(TeacherScope::empty()),
     }
 }
 
@@ -237,6 +249,42 @@ async fn apply_remediation(
     format::json(remediation::apply(&ctx, id, &req, &access).await?)
 }
 
+// ── Boletín, gradebook y alcance ───────────────────────────────────────────
+
+#[debug_handler]
+async fn get_report_card(
+    State(ctx): State<AppContext>,
+    Path(enrollment_id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(report_card::get(&ctx, enrollment_id, &access).await?)
+}
+
+#[debug_handler]
+async fn get_gradebook(
+    State(ctx): State<AppContext>,
+    Query(query): Query<GradebookQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    let scope = actor_scope(&ctx, &user).await?;
+    format::json(gradebook::get(&ctx, &query, &access, &scope).await?)
+}
+
+#[debug_handler]
+async fn get_my_scope(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    let scope = actor_scope(&ctx, &user).await?;
+    format::json(scope::my_scope(&ctx, &access, &scope).await?)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
@@ -281,4 +329,10 @@ pub fn routes() -> Routes {
         )
         .add("/annual-results/{id}", get(get_annual_result))
         .add("/annual-results/{id}/remediation", post(apply_remediation))
+        .add(
+            "/enrollments/{enrollment_id}/report-card",
+            get(get_report_card),
+        )
+        .add("/gradebook", get(get_gradebook))
+        .add("/my-scope", get(get_my_scope))
 }

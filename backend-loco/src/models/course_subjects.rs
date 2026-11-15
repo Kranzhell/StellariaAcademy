@@ -180,4 +180,27 @@ impl Model {
             .all(db)
             .await?)
     }
+
+    /// Lista las materias activas de un conjunto de cursos, junto con su curso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_for_courses(
+        db: &impl ConnectionTrait,
+        course_ids: &[Uuid],
+    ) -> ModelResult<Vec<(Self, Option<courses::Model>)>> {
+        if course_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(Entity::find()
+            .filter(Column::CourseId.is_in(course_ids.to_vec()))
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(courses::Entity)
+            .filter(courses::Column::DeletedAt.is_null())
+            .order_by_asc(Column::ReportCardOrder)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
 }
