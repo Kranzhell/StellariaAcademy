@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   EnrollmentResponse,
@@ -150,9 +151,9 @@ export class EnrollmentDetailComponent {
           this.editSubmitting.set(false);
           this.editOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set('No se pudo actualizar el estado de la matrícula.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudo actualizar el estado de la matrícula.'));
         },
       });
   }
@@ -178,8 +179,8 @@ export class EnrollmentDetailComponent {
           this.deleteOpen.set(false);
           this.router.navigate(['/enrollment/enrollments']);
         },
-        error: () => {
-          this.editError.set('No se pudo eliminar la matrícula.');
+        error: (err) => {
+          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar la matrícula.'));
         },
       });
   }

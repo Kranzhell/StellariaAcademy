@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -326,7 +327,7 @@ export class EvaluationsListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(err?.error?.description ?? 'No se pudo crear la evaluación.');
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear la evaluación.'));
         },
       });
   }

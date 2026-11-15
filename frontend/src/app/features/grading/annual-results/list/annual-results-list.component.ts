@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
 import { AnnualResultResponse } from '@features/grading/grading.types';
@@ -203,9 +204,7 @@ export class AnnualResultsListComponent {
         },
         error: (err: { error?: { description?: string } }) => {
           this.calculateSubmitting.set(false);
-          this.calculateError.set(
-            err.error?.description ?? 'No se pudo cerrar el año.',
-          );
+          this.calculateError.set(getApiErrorMessage(err, 'No se pudo cerrar el año.'));
         },
       });
   }

@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   AcademicLevelResponse,
@@ -96,9 +97,7 @@ export class AcademicLevelsListComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMessage.set(
-            err?.message ?? 'No se pudo cambiar la disponibilidad del nivel.',
-          );
+          this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar la disponibilidad del nivel.'));
         },
       });
   }

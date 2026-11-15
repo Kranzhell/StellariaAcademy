@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Role } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -97,8 +98,8 @@ export class HomeComponent {
         }
         this.loadingMyScope.set(false);
       },
-      error: () => {
-        this.loadError.set('No se pudo cargar tu alcance.');
+      error: (err) => {
+        this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar tu alcance.'));
         this.loadingMyScope.set(false);
       },
     });

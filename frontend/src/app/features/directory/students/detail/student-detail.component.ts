@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
@@ -211,7 +212,7 @@ export class StudentDetailComponent {
         },
         error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set(err?.error?.message ?? 'No se pudieron guardar los cambios.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
   }
@@ -243,7 +244,7 @@ export class StudentDetailComponent {
         },
         error: (err) => {
           this.deleteSubmitting.set(false);
-          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar el estudiante.');
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar el estudiante.'));
         },
       });
   }
@@ -305,7 +306,7 @@ export class StudentDetailComponent {
         },
         error: (err) => {
           this.linkSubmitting.set(false);
-          this.linkError.set(err?.error?.message ?? 'No se pudo vincular el representante.');
+          this.linkError.set(getApiErrorMessage(err, 'No se pudo vincular el representante.'));
         },
       });
   }
@@ -338,7 +339,7 @@ export class StudentDetailComponent {
         },
         error: (err) => {
           this.unlinkSubmitting.set(false);
-          this.unlinkError.set(err?.error?.message ?? 'No se pudo desvincular el representante.');
+          this.unlinkError.set(getApiErrorMessage(err, 'No se pudo desvincular el representante.'));
         },
       });
   }

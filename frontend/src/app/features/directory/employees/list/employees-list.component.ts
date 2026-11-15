@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateEmployeeRequest,
@@ -283,7 +284,7 @@ export class EmployeesListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(err?.error?.message ?? 'No se pudo crear el empleado.');
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear el empleado.'));
         },
       });
   }

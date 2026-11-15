@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -226,9 +227,9 @@ export class EnrollmentsListComponent {
           this.createSubmitting.set(false);
           this.createOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set('No se pudo crear la matrícula.');
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear la matrícula.'));
         },
       });
   }

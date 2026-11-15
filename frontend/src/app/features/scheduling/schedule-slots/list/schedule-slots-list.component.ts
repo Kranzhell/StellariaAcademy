@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorCode } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
@@ -285,7 +286,7 @@ export class ScheduleSlotsListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          const code = err?.error?.error;
+          const code = getApiErrorCode(err);
           const msg = code ? scheduleOverlapCopy(code) : 'No se pudo crear el bloque horario.';
           this.createError.set(msg);
         },

@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal } from '
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -111,9 +112,7 @@ export class EvaluationDetailComponent {
         },
         error: (err) => {
           this.transitionSubmitting.set(false);
-          this.transitionError.set(
-            err?.error?.description ?? 'No se pudo cambiar el estado.',
-          );
+          this.transitionError.set(getApiErrorMessage(err, 'No se pudo cambiar el estado.'));
         },
       });
   }
@@ -142,7 +141,7 @@ export class EvaluationDetailComponent {
         },
         error: (err) => {
           this.deleteSubmitting.set(false);
-          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar la evaluación.');
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar la evaluación.'));
         },
       });
   }

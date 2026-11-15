@@ -2,6 +2,7 @@ import { Component, DestroyRef, Input, computed, inject, signal } from '@angular
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
@@ -164,9 +165,7 @@ export class SchoolYearDetailComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMessage.set(
-            err?.message ?? 'No se pudieron guardar los cambios.',
-          );
+          this.errorMessage.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
   }
@@ -196,9 +195,7 @@ export class SchoolYearDetailComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMessage.set(
-            err?.message ?? 'No se pudo cambiar el estado del año.',
-          );
+          this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar el estado del año.'));
         },
       });
   }
@@ -261,9 +258,7 @@ export class SchoolYearDetailComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMessage.set(
-            err?.message ?? 'No se pudieron guardar los cambios.',
-          );
+          this.errorMessage.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
   }
@@ -287,9 +282,7 @@ export class SchoolYearDetailComponent {
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMessage.set(
-            err?.message ?? 'No se pudo cambiar la apertura del lapso.',
-          );
+          this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar la apertura del lapso.'));
         },
       });
   }

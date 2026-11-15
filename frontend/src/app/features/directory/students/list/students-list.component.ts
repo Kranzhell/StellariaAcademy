@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateStudentRequest,
@@ -242,7 +243,7 @@ export class StudentsListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(err?.error?.message ?? 'No se pudo crear el estudiante.');
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear el estudiante.'));
         },
       });
   }

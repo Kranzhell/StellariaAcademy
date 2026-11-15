@@ -11,9 +11,15 @@ import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 // errorInterceptor
 // =============================================================================
 // Mapea el body de error del backend Loco ({ error, description }) a un
-// AppError estable. En 401 limpia la sesion y redirige a /identity/login, salvo
-// en los propios endpoints de auth (login, bootstrap) donde un 401 indica
-// credenciales invalidas y debe llegar al componente como cualquier otro error.
+// AppError estable con la forma `{ status, error: <code>, message: <texto> }`.
+// En 401 limpia la sesion y redirige a /identity/login, salvo en los propios
+// endpoints de auth (login, bootstrap) donde un 401 indica credenciales
+// invalidas y debe llegar al componente como cualquier otro error.
+//
+// Los componentes NO deben leer este objeto a mano: usan
+// `getApiErrorMessage(err, fallback)` y `getApiErrorCode(err)` de
+// `@core/errors/api-error`, que toleran tanto esta forma como un
+// `HttpErrorResponse` crudo.
 // =============================================================================
 
 const AUTH_BYPASS_PATHS = ['/auth/login', '/auth/bootstrap'];

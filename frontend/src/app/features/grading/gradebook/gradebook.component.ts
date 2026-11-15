@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, input, OnInit, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { GradingService } from '@features/grading/grading.service';
 import {
   DescriptiveProgress,
@@ -116,9 +117,7 @@ export class GradebookComponent implements OnInit {
               'La materia no está en tu alcance. Si esperabas verla, verifica que tengas asignación docente o seas guía del curso.',
             );
           } else {
-            this.errorMessage.set(
-              err.error?.description ?? 'No se pudo cargar el gradebook.',
-            );
+            this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cargar el gradebook.'));
           }
           this.loading.set(false);
         },
@@ -197,7 +196,7 @@ export class GradebookComponent implements OnInit {
           this.savingKey.set(null);
         },
         error: (err: { error?: { description?: string } }) => {
-          this.saveError.set(err.error?.description ?? 'No se pudo guardar la nota.');
+          this.saveError.set(getApiErrorMessage(err, 'No se pudo guardar la nota.'));
           this.savingKey.set(null);
         },
       });

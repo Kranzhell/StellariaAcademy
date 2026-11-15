@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
@@ -126,7 +127,7 @@ export class ClassroomDetailComponent {
         },
         error: (err) => {
           this.editSubmitting.set(false);
-          const code = err?.error?.error;
+          const code = getApiErrorCode(err);
           this.editError.set(
             code ? scheduleOverlapCopy(code) : 'No se pudo actualizar el aula.',
           );
@@ -155,8 +156,8 @@ export class ClassroomDetailComponent {
           this.deleteOpen.set(false);
           this.router.navigate(['/scheduling/classrooms']);
         },
-        error: () => {
-          this.editError.set('No se pudo eliminar el aula.');
+        error: (err) => {
+          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar el aula.'));
         },
       });
   }

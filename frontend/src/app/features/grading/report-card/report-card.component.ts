@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
 import {
@@ -86,7 +87,7 @@ export class ReportCardComponent {
         error: (err: { status?: number; error?: { description?: string; error?: string } }) => {
           this.loading.set(false);
           this.report.set(null);
-          const code = err.error?.error;
+          const code = getApiErrorCode(err);
           if (code === 'report_card_incomplete') {
             this.errorMessage.set(
               'El boletín integral de Primaria requiere que todas las materias tengan sus 3 lapsos cerrados.',
@@ -96,9 +97,7 @@ export class ReportCardComponent {
               'Solo el Docente de Aula / Profesor Guía del curso puede consultar este boletín.',
             );
           } else {
-            this.errorMessage.set(
-              err.error?.description ?? 'No se pudo cargar el boletín.',
-            );
+            this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cargar el boletín.'));
           }
         },
       });

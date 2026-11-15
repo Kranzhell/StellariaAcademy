@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -194,7 +195,7 @@ export class CoursesListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(err?.error?.message ?? 'No se pudo crear el curso.');
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear el curso.'));
         },
       });
   }

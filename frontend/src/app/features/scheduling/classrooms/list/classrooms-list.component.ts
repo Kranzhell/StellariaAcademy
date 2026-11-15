@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorCode } from '@core/errors/api-error';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
@@ -147,7 +148,7 @@ export class ClassroomsListComponent {
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          const code = err?.error?.error;
+          const code = getApiErrorCode(err);
           this.createError.set(
             code ? scheduleOverlapCopy(code) : 'No se pudo crear el aula.',
           );

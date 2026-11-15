@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
@@ -185,10 +186,10 @@ export class ScheduleSlotDetailComponent {
         },
         error: (err) => {
           this.editSubmitting.set(false);
-          const code = err?.error?.error;
+          const code = getApiErrorCode(err);
           const msg = code
             ? scheduleOverlapCopy(code)
-            : (err?.error?.description ?? 'No se pudo actualizar el bloque horario.');
+            : getApiErrorMessage(err, 'No se pudo actualizar el bloque horario.');
           this.editError.set(msg);
         },
       });
@@ -217,7 +218,7 @@ export class ScheduleSlotDetailComponent {
         },
         error: (err) => {
           this.deleteOpen.set(false);
-          const code = err?.error?.error;
+          const code = getApiErrorCode(err);
           if (code) {
             // eslint-disable-next-line no-console
             console.error(scheduleOverlapCopy(code));

@@ -74,6 +74,6 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
     const html = fixture.nativeElement.innerHTML as string;
     expect(html).toContain('data-testid="load-error"');
-    expect(html).toContain('No se pudo cargar tu alcance');
+    expect(html).toContain('boom');
   });
 });

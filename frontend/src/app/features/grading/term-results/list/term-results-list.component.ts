@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -219,9 +220,7 @@ export class TermResultsListComponent {
         },
         error: (err) => {
           this.calculateSubmitting.set(false);
-          this.calculateError.set(
-            err?.error?.description ?? 'No se pudo cerrar el lapso.',
-          );
+          this.calculateError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
         },
       });
   }

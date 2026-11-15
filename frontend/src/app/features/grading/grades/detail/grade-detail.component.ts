@@ -11,6 +11,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -232,9 +233,7 @@ export class GradeDetailComponent {
         },
         error: (err) => {
           this.supersedeSubmitting.set(false);
-          this.supersedeError.set(
-            err?.error?.description ?? 'No se pudo registrar la corrección.',
-          );
+          this.supersedeError.set(getApiErrorMessage(err, 'No se pudo registrar la corrección.'));
         },
       });
   }
@@ -277,7 +276,7 @@ export class GradeDetailComponent {
         },
         error: (err) => {
           this.voidSubmitting.set(false);
-          this.voidError.set(err?.error?.description ?? 'No se pudo anular la nota.');
+          this.voidError.set(getApiErrorMessage(err, 'No se pudo anular la nota.'));
         },
       });
   }

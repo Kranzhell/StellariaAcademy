@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -122,9 +123,9 @@ export class SubjectDetailComponent {
           this.editSubmitting.set(false);
           this.editOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set('No se pudo actualizar la materia.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudo actualizar la materia.'));
         },
       });
   }
@@ -154,9 +155,9 @@ export class SubjectDetailComponent {
           this.deleteOpen.set(false);
           this.router.navigate(['/enrollment/subjects']);
         },
-        error: () => {
+        error: (err) => {
           this.deleteSubmitting.set(false);
-          this.deleteError.set('No se pudo eliminar la materia.');
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar la materia.'));
         },
       });
   }

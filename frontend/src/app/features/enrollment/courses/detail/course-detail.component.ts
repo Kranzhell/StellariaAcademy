@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
 import { EmployeeResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -221,9 +222,9 @@ export class CourseDetailComponent {
           this.editSubmitting.set(false);
           this.editOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set('No se pudo actualizar el curso.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudo actualizar el curso.'));
         },
       });
   }
@@ -265,9 +266,9 @@ export class CourseDetailComponent {
           this.editSubjectOpen.set(false);
           this.loadCourseSubjects(course.id);
         },
-        error: () => {
+        error: (err) => {
           this.editSubjectSubmitting.set(false);
-          this.editSubjectError.set('No se pudo actualizar la materia del curso.');
+          this.editSubjectError.set(getApiErrorMessage(err, 'No se pudo actualizar la materia del curso.'));
         },
       });
   }
@@ -297,9 +298,9 @@ export class CourseDetailComponent {
           this.deleteOpen.set(false);
           this.router.navigate(['/enrollment/courses']);
         },
-        error: () => {
+        error: (err) => {
           this.deleteSubmitting.set(false);
-          this.deleteError.set('No se pudo eliminar el curso.');
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar el curso.'));
         },
       });
   }
@@ -331,9 +332,9 @@ export class CourseDetailComponent {
           this.removeSubjectOpen.set(false);
           this.loadCourseSubjects(course.id);
         },
-        error: () => {
+        error: (err) => {
           this.removeSubjectSubmitting.set(false);
-          this.removeSubjectError.set('No se pudo eliminar la materia del curso.');
+          this.removeSubjectError.set(getApiErrorMessage(err, 'No se pudo eliminar la materia del curso.'));
         },
       });
   }
@@ -437,9 +438,9 @@ export class CourseDetailComponent {
           this.addOpen.set(false);
           this.loadCourseSubjects(course.id);
         },
-        error: () => {
+        error: (err) => {
           this.addSubmitting.set(false);
-          this.addError.set('No se pudo agregar la materia al curso.');
+          this.addError.set(getApiErrorMessage(err, 'No se pudo agregar la materia al curso.'));
         },
       });
   }
@@ -484,9 +485,9 @@ export class CourseDetailComponent {
           this.assignSubmitting.set(false);
           this.assignOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.assignSubmitting.set(false);
-          this.assignError.set('No se pudo crear la asignación docente.');
+          this.assignError.set(getApiErrorMessage(err, 'No se pudo crear la asignación docente.'));
         },
       });
   }

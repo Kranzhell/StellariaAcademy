@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -174,9 +175,7 @@ export class AnnualResultDetailComponent {
         },
         error: (err: { error?: { description?: string } }) => {
           this.remediationSubmitting.set(false);
-          this.remediationError.set(
-            err.error?.description ?? 'No se pudo registrar la reparación.',
-          );
+          this.remediationError.set(getApiErrorMessage(err, 'No se pudo registrar la reparación.'));
         },
       });
   }

@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   TeacherAssignmentResponse,
@@ -171,9 +172,9 @@ export class TeacherAssignmentDetailComponent {
           this.editSubmitting.set(false);
           this.editOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set('No se pudo actualizar la asignación.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudo actualizar la asignación.'));
         },
       });
   }
@@ -199,8 +200,8 @@ export class TeacherAssignmentDetailComponent {
           this.deleteOpen.set(false);
           this.router.navigate(['/enrollment/teacher-assignments']);
         },
-        error: () => {
-          this.editError.set('No se pudo eliminar la asignación.');
+        error: (err) => {
+          this.editError.set(getApiErrorMessage(err, 'No se pudo eliminar la asignación.'));
         },
       });
   }

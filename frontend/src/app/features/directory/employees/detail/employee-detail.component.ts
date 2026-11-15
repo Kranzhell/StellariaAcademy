@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
@@ -192,7 +193,7 @@ export class EmployeeDetailComponent {
         },
         error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set(err?.error?.message ?? 'No se pudieron guardar los cambios.');
+          this.editError.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
   }
@@ -224,7 +225,7 @@ export class EmployeeDetailComponent {
         },
         error: (err) => {
           this.deleteSubmitting.set(false);
-          this.deleteError.set(err?.error?.message ?? 'No se pudo eliminar el empleado.');
+          this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar el empleado.'));
         },
       });
   }
