@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_terms, classrooms, course_subjects, courses, schedule_slots, school_years,
+    academic_terms, classrooms, course_subjects, people, schedule_slots, school_years, subjects,
     teacher_assignments,
 };
 use crate::views::enrollments::{
@@ -212,14 +212,17 @@ pub struct CourseSubjectSlotSummary {
     pub id: Uuid,
     pub course_id: Uuid,
     pub subject_id: Uuid,
+    pub subject_name: Option<String>,
 }
 
-impl From<&course_subjects::Model> for CourseSubjectSlotSummary {
-    fn from(model: &course_subjects::Model) -> Self {
+impl CourseSubjectSlotSummary {
+    #[must_use]
+    pub fn from_parts(model: &course_subjects::Model, subject: Option<&subjects::Model>) -> Self {
         Self {
             id: model.id,
             course_id: model.course_id,
             subject_id: model.subject_id,
+            subject_name: subject.map(|subject| subject.name.clone()),
         }
     }
 }
@@ -231,16 +234,21 @@ pub struct TeacherAssignmentSlotSummary {
     pub employee_id: Uuid,
     pub role: String,
     pub status: String,
+    pub first_names: Option<String>,
+    pub last_names: Option<String>,
 }
 
-impl From<&teacher_assignments::Model> for TeacherAssignmentSlotSummary {
-    fn from(model: &teacher_assignments::Model) -> Self {
+impl TeacherAssignmentSlotSummary {
+    #[must_use]
+    pub fn from_parts(model: &teacher_assignments::Model, person: Option<&people::Model>) -> Self {
         Self {
             id: model.id,
             course_subject_id: model.course_subject_id,
             employee_id: model.employee_id,
             role: teacher_role_to_str(model.role).to_string(),
             status: teacher_status_to_str(model.status).to_string(),
+            first_names: person.map(|person| person.first_names.clone()),
+            last_names: person.map(|person| person.last_names.clone()),
         }
     }
 }
@@ -267,9 +275,12 @@ impl From<&classrooms::Model> for ClassroomSummary {
 pub struct SlotRelations<'a> {
     pub school_year: Option<&'a school_years::Model>,
     pub term: Option<&'a academic_terms::Model>,
-    pub course: Option<&'a courses::Model>,
+    /// Curso ya resumido con su nivel y año legibles.
+    pub course: Option<EnrollmentCourseSummary>,
     pub course_subject: Option<&'a course_subjects::Model>,
+    pub subject: Option<&'a subjects::Model>,
     pub teacher_assignment: Option<&'a teacher_assignments::Model>,
+    pub employee_person: Option<&'a people::Model>,
     pub classroom: Option<&'a classrooms::Model>,
 }
 
@@ -316,11 +327,13 @@ impl ScheduleSlotResponse {
             updated_at: slot.updated_at,
             school_year: relations.school_year.map(SchoolYearSummary::from),
             term: relations.term.map(TermSummary::from),
-            course: relations.course.map(EnrollmentCourseSummary::from),
-            course_subject: relations.course_subject.map(CourseSubjectSlotSummary::from),
-            teacher_assignment: relations
-                .teacher_assignment
-                .map(TeacherAssignmentSlotSummary::from),
+            course: relations.course,
+            course_subject: relations.course_subject.map(|course_subject| {
+                CourseSubjectSlotSummary::from_parts(course_subject, relations.subject)
+            }),
+            teacher_assignment: relations.teacher_assignment.map(|assignment| {
+                TeacherAssignmentSlotSummary::from_parts(assignment, relations.employee_person)
+            }),
             classroom: relations.classroom.map(ClassroomSummary::from),
         }
     }

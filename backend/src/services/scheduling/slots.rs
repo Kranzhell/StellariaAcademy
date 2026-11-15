@@ -23,14 +23,15 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::TeacherAssignmentStatus,
-        academic_terms, classrooms, course_subjects, courses, employees,
+        academic_levels, academic_terms, classrooms, course_subjects, courses, employees, people,
         schedule_slots::{ActiveModel, Model, SlotFilters, SlotVisibility},
-        school_years, teacher_assignments,
+        school_years, subjects, teacher_assignments,
     },
     services::teaching::teacher_scope::TeacherScope,
     services::{enrollments::ensure_year_open, scheduling::begin_txn},
     views::{
         common::Page,
+        enrollments::EnrollmentCourseSummary,
         scheduling::{
             CreateScheduleSlotRequest, ListScheduleSlotsQuery, ScheduleSlotResponse, SlotRelations,
             UpdateScheduleSlotRequest,
@@ -388,8 +389,12 @@ struct Relations {
     years: HashMap<Uuid, school_years::Model>,
     terms: HashMap<Uuid, academic_terms::Model>,
     courses: HashMap<Uuid, courses::Model>,
+    levels: HashMap<Uuid, academic_levels::Model>,
     course_subjects: HashMap<Uuid, course_subjects::Model>,
+    subjects: HashMap<Uuid, subjects::Model>,
     teacher_assignments: HashMap<Uuid, teacher_assignments::Model>,
+    employees: HashMap<Uuid, employees::Model>,
+    people: HashMap<Uuid, people::Model>,
     classrooms: HashMap<Uuid, classrooms::Model>,
 }
 
@@ -422,6 +427,14 @@ impl Relations {
                 .filter(courses::Column::Id.is_in(course_ids))
                 .all(db)
                 .await?;
+            let level_ids = unique_ids(rows.iter().map(|row| row.academic_level_id));
+            if !level_ids.is_empty() {
+                let levels = academic_levels::Entity::find()
+                    .filter(academic_levels::Column::Id.is_in(level_ids))
+                    .all(db)
+                    .await?;
+                relations.levels = levels.into_iter().map(|row| (row.id, row)).collect();
+            }
             relations.courses = rows.into_iter().map(|row| (row.id, row)).collect();
         }
         if !course_subject_ids.is_empty() {
@@ -429,6 +442,14 @@ impl Relations {
                 .filter(course_subjects::Column::Id.is_in(course_subject_ids))
                 .all(db)
                 .await?;
+            let subject_ids = unique_ids(rows.iter().map(|row| row.subject_id));
+            if !subject_ids.is_empty() {
+                let subjects = subjects::Entity::find()
+                    .filter(subjects::Column::Id.is_in(subject_ids))
+                    .all(db)
+                    .await?;
+                relations.subjects = subjects.into_iter().map(|row| (row.id, row)).collect();
+            }
             relations.course_subjects = rows.into_iter().map(|row| (row.id, row)).collect();
         }
         if !assignment_ids.is_empty() {
@@ -436,6 +457,22 @@ impl Relations {
                 .filter(teacher_assignments::Column::Id.is_in(assignment_ids))
                 .all(db)
                 .await?;
+            let employee_ids = unique_ids(rows.iter().map(|row| row.employee_id));
+            if !employee_ids.is_empty() {
+                let employees = employees::Entity::find()
+                    .filter(employees::Column::Id.is_in(employee_ids))
+                    .all(db)
+                    .await?;
+                let person_ids = unique_ids(employees.iter().map(|row| row.person_id));
+                if !person_ids.is_empty() {
+                    let people = people::Entity::find()
+                        .filter(people::Column::Id.is_in(person_ids))
+                        .all(db)
+                        .await?;
+                    relations.people = people.into_iter().map(|row| (row.id, row)).collect();
+                }
+                relations.employees = employees.into_iter().map(|row| (row.id, row)).collect();
+            }
             relations.teacher_assignments = rows.into_iter().map(|row| (row.id, row)).collect();
         }
         if !classroom_ids.is_empty() {
@@ -449,14 +486,30 @@ impl Relations {
     }
 
     fn response(&self, slot: &Model) -> ScheduleSlotResponse {
+        let course_subject = self.course_subjects.get(&slot.course_subject_id);
+        let teacher_assignment = self.teacher_assignments.get(&slot.teacher_assignment_id);
+        let employee = teacher_assignment.and_then(|row| self.employees.get(&row.employee_id));
+        let course = self.courses.get(&slot.course_id).map(|course| {
+            EnrollmentCourseSummary::from_parts(
+                course,
+                self.levels
+                    .get(&course.academic_level_id)
+                    .map(|level| level.name.as_str()),
+                self.years
+                    .get(&course.school_year_id)
+                    .map(|year| year.name.as_str()),
+            )
+        });
         ScheduleSlotResponse::from_parts(
             slot,
             SlotRelations {
                 school_year: self.years.get(&slot.school_year_id),
                 term: slot.term_id.and_then(|id| self.terms.get(&id)),
-                course: self.courses.get(&slot.course_id),
-                course_subject: self.course_subjects.get(&slot.course_subject_id),
-                teacher_assignment: self.teacher_assignments.get(&slot.teacher_assignment_id),
+                course,
+                course_subject,
+                subject: course_subject.and_then(|row| self.subjects.get(&row.subject_id)),
+                teacher_assignment,
+                employee_person: employee.and_then(|row| self.people.get(&row.person_id)),
                 classroom: slot.classroom_id.and_then(|id| self.classrooms.get(&id)),
             },
         )

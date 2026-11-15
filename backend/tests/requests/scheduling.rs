@@ -1334,6 +1334,13 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     assert_eq!(slot["teacher_employee_id"], teacher);
     assert_eq!(slot["school_year"]["id"], year_id);
     assert_eq!(slot["classroom"]["code"], "A-101");
+    // Materia, curso y docente viajan con nombres legibles para la grilla.
+    assert_eq!(slot["course_subject"]["subject_name"], "Matemática");
+    assert_eq!(slot["course"]["section"], "A");
+    assert!(slot["course"]["academic_level_name"].is_string());
+    assert_eq!(slot["course"]["school_year_name"], "Año Escolar 2026-2027");
+    assert_eq!(slot["teacher_assignment"]["first_names"], "Empleado DOC-FK");
+    assert_eq!(slot["teacher_assignment"]["last_names"], "Prueba");
 
     // La materia de curso pertenece a otro curso.
     let (status, body) = post_slot(
