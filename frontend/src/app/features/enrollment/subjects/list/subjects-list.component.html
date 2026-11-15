@@ -137,5 +137,13 @@
         [options]="specialtyOptions"
         [formControl]="createForm.controls.is_specialty" />
     </div>
+    <stl-text-input
+      inputId="subject-report-order"
+      label="Orden en el boletín"
+      type="number"
+      helperText="Opcional. Posición de la materia en el boletín (1 = primero)."
+      [invalid]="createForm.controls.report_card_order.invalid && createForm.controls.report_card_order.touched"
+      [touched]="createForm.controls.report_card_order.touched"
+      [formControl]="createForm.controls.report_card_order" />
   </form>
 </stl-form-dialog>

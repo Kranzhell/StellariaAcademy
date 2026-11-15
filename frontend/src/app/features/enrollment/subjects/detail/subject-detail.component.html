@@ -113,6 +113,14 @@
         [options]="specialtyOptions"
         [formControl]="editForm.controls.is_specialty" />
     </div>
+    <stl-text-input
+      inputId="subject-edit-report-order"
+      label="Orden en el boletín"
+      type="number"
+      helperText="Opcional. Posición de la materia en el boletín (1 = primero)."
+      [invalid]="editForm.controls.report_card_order.invalid && editForm.controls.report_card_order.touched"
+      [touched]="editForm.controls.report_card_order.touched"
+      [formControl]="editForm.controls.report_card_order" />
   </form>
 </stl-form-dialog>
 

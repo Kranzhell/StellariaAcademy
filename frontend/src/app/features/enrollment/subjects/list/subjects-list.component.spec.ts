@@ -155,5 +155,36 @@ describe('SubjectsListComponent', () => {
 
       expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
     });
+
+    it('sends report_card_order when provided', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        name: 'Biología',
+        code: 'BIO',
+        is_specialty: 'specialty',
+        report_card_order: 2,
+      });
+
+      const form = fixture.debugElement.query(By.css('form#create-subject-form'))
+        .nativeElement as HTMLFormElement;
+      form.requestSubmit();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
+      expect(req.request.body).toEqual({
+        name: 'Biología',
+        code: 'BIO',
+        is_specialty: true,
+        report_card_order: 2,
+      });
+      req.flush(subject('00000000-0000-0000-0000-000000000003'));
+    });
   });
 });

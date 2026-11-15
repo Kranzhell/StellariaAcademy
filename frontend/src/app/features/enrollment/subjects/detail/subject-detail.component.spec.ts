@@ -74,4 +74,41 @@ describe('SubjectDetailComponent', () => {
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
   });
+
+  it('sends report_card_order when editing the subject', async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`).flush(subject);
+    fixture.detectChanges();
+
+    fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['editForm'].patchValue({ report_card_order: 3 });
+
+    const form = fixture.debugElement.query(By.css('form#edit-subject-form'))
+      .nativeElement as HTMLFormElement;
+    form.requestSubmit();
+    fixture.detectChanges();
+
+    const req = http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      name: 'Matemáticas',
+      code: 'MAT-1',
+      is_specialty: false,
+      report_card_order: 3,
+    });
+    req.flush({ ...subject, report_card_order: 3 });
+  });
 });
