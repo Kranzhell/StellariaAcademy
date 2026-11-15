@@ -45,6 +45,22 @@ jobs:
   test:
     name: cargo test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: stellaria
+          POSTGRES_PASSWORD: stellaria
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stellaria -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgres://stellaria:stellaria@localhost:5432/postgres
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -54,6 +70,55 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
-      - name: Run tests with testcontainers
+      - name: Run integration tests
         working-directory: backend
         run: cargo test --locked
+
+  smoke:
+    name: smoke (SPA + API)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: stellaria
+          POSTGRES_PASSWORD: stellaria
+          POSTGRES_DB: stellaria_academy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stellaria -d stellaria_academy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://stellaria:stellaria@localhost:5432/stellaria_academy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Setup pnpm + Node
+        uses: pnpm/setup@v1
+        with:
+          version: 11.20
+          runtime: node@24
+          cache: true
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Build Angular SPA
+        working-directory: frontend
+        run: pnpm build
+      - name: Migrate and seed the database
+        working-directory: backend
+        run: |
+          cargo loco db reset
+          cargo loco task seed
+      - name: Smoke test single server
+        run: tools/scripts/smoke.sh
