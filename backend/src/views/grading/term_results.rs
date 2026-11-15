@@ -7,7 +7,10 @@ use uuid::Uuid;
 
 use crate::models::academic_terms;
 use crate::models::term_subject_results;
-use crate::views::grading::{TermEvaluationSummary, decimal_string, qualitative_ebra_to_str};
+use crate::views::enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary};
+use crate::views::grading::{
+    GradingContextIdentity, TermEvaluationSummary, decimal_string, qualitative_ebra_to_str,
+};
 
 /// Entrada del cierre de lapso de Preescolar: resumen descriptivo por
 /// estudiante.
@@ -62,6 +65,14 @@ pub struct TermResultResponse {
     pub closed_at: Option<DateTimeWithTimeZone>,
     pub closed_by_employee_id: Option<Uuid>,
     pub term: Option<TermEvaluationSummary>,
+    /// Estudiante de la matrícula, legible.
+    pub student: Option<EnrollmentStudentSummary>,
+    /// Nombre de la materia del curso.
+    pub subject_name: Option<String>,
+    /// Régimen de calificación derivado de la etapa del nivel.
+    pub grading_regime: Option<String>,
+    /// Curso de la materia, con nivel y año legibles.
+    pub course: Option<EnrollmentCourseSummary>,
     pub via_homeroom_view: bool,
 }
 
@@ -87,8 +98,24 @@ impl TermResultResponse {
             closed_at: model.closed_at,
             closed_by_employee_id: model.closed_by_employee_id,
             term: term.map(TermEvaluationSummary::from),
+            student: None,
+            subject_name: None,
+            grading_regime: None,
+            course: None,
             via_homeroom_view,
         }
+    }
+
+    /// Embebe la identidad legible del estudiante y el contexto de la materia.
+    pub fn attach_identity(
+        &mut self,
+        student: Option<EnrollmentStudentSummary>,
+        context: &GradingContextIdentity,
+    ) {
+        self.student = student;
+        self.subject_name = context.subject_name.clone();
+        self.grading_regime = context.grading_regime.clone();
+        self.course = context.course.clone();
     }
 }
 

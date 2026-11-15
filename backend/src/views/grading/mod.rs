@@ -34,6 +34,7 @@ use crate::models::_entities::{
     },
 };
 use crate::views::common::Page;
+use crate::views::enrollments::EnrollmentCourseSummary;
 
 // =============================================================================
 // Traducciones enum ↔ contrato
@@ -180,4 +181,31 @@ pub struct GradingPage<T> {
     #[serde(flatten)]
     pub page: Page<T>,
     pub via_homeroom_view: bool,
+}
+
+/// Contexto legible constante de una materia de curso: nombre de la materia,
+/// régimen de calificación de la etapa y curso (nivel + sección + año).
+///
+/// Las respuestas de notas y de resultados lo embeben de forma aditiva para que
+/// la UI nunca tenga que resolver UUIDs por su cuenta.
+#[derive(Debug, Clone, Default)]
+pub struct GradingContextIdentity {
+    pub subject_name: Option<String>,
+    pub grading_regime: Option<String>,
+    pub course: Option<EnrollmentCourseSummary>,
+}
+
+impl GradingContextIdentity {
+    #[must_use]
+    pub fn new(
+        subject_name: Option<String>,
+        grading_regime: Option<String>,
+        course: Option<EnrollmentCourseSummary>,
+    ) -> Self {
+        Self {
+            subject_name,
+            grading_regime,
+            course,
+        }
+    }
 }

@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::{evaluations, student_evaluation_grades};
+use crate::views::enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary};
 use crate::views::grading::{
-    decimal_string, descriptive_progress_to_str, evaluation_status_to_str,
-    parse_descriptive_progress, parse_qualitative_ebra, qualitative_ebra_to_str,
+    GradingContextIdentity, TermEvaluationSummary, decimal_string, descriptive_progress_to_str,
+    evaluation_status_to_str, parse_descriptive_progress, parse_qualitative_ebra,
+    qualitative_ebra_to_str,
 };
 
 /// Payload de `PUT /api/v1/evaluations/{id}/grades/{enrollment_id}`.
@@ -128,6 +130,16 @@ pub struct GradeResponse {
     pub void_reason: Option<String>,
     pub supersedes_grade_id: Option<Uuid>,
     pub evaluation: Option<EvaluationGradeSummary>,
+    /// Lapso de la evaluación, legible.
+    pub term: Option<TermEvaluationSummary>,
+    /// Estudiante de la matrícula, legible.
+    pub student: Option<EnrollmentStudentSummary>,
+    /// Nombre de la materia del curso.
+    pub subject_name: Option<String>,
+    /// Régimen de calificación derivado de la etapa del nivel.
+    pub grading_regime: Option<String>,
+    /// Curso de la materia, con nivel y año legibles.
+    pub course: Option<EnrollmentCourseSummary>,
     pub via_homeroom_view: bool,
 }
 
@@ -160,8 +172,25 @@ impl GradeResponse {
             void_reason: model.void_reason.clone(),
             supersedes_grade_id: model.supersedes_grade_id,
             evaluation: evaluation.map(EvaluationGradeSummary::from),
+            term: None,
+            student: None,
+            subject_name: None,
+            grading_regime: None,
+            course: None,
             via_homeroom_view,
         }
+    }
+
+    /// Embebe la identidad legible del estudiante y el contexto de la materia.
+    pub fn attach_identity(
+        &mut self,
+        student: Option<EnrollmentStudentSummary>,
+        context: &GradingContextIdentity,
+    ) {
+        self.student = student;
+        self.subject_name = context.subject_name.clone();
+        self.grading_regime = context.grading_regime.clone();
+        self.course = context.course.clone();
     }
 }
 

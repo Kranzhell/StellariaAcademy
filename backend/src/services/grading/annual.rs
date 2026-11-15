@@ -39,6 +39,7 @@ use crate::{
             begin_txn,
             calc::{ceil_grade, ebra_rank, final_letter_from_score, simple_average},
             load_course_subject_context,
+            summaries::GradingIdentityLoader,
             term_results::list_active_enrollments,
         },
     },
@@ -222,9 +223,18 @@ pub async fn list(
     )
     .await?;
     let via_homeroom_view = access.via_homeroom_view(&context.course_subject);
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        page.page.iter().map(|model| model.enrollment_id),
+    )
+    .await?;
     Ok(GradingPage {
         page: Page::map(page, |model| {
-            AnnualResultResponse::from_parts(&model, via_homeroom_view)
+            let mut response = AnnualResultResponse::from_parts(&model, via_homeroom_view);
+            response.attach_identity(loader.student(model.enrollment_id), loader.context());
+            response
         }),
         via_homeroom_view,
     })
@@ -243,10 +253,17 @@ pub async fn get(
     let model = Model::find_by_id(&ctx.db, id).await?;
     let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
     access.ensure_read(&context.course_subject)?;
-    Ok(AnnualResultResponse::from_parts(
-        &model,
-        access.via_homeroom_view(&context.course_subject),
-    ))
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        [model.enrollment_id],
+    )
+    .await?;
+    let mut response =
+        AnnualResultResponse::from_parts(&model, access.via_homeroom_view(&context.course_subject));
+    response.attach_identity(loader.student(model.enrollment_id), loader.context());
+    Ok(response)
 }
 
 // ── Persistencia ───────────────────────────────────────────────────────────

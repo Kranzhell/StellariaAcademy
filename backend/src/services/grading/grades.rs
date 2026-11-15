@@ -26,15 +26,18 @@ use crate::{
         directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
-            access::GradingAccess, begin_txn, calc::decimal_from_f64, ensure_grading_window,
-            load_course_subject_context,
+            access::GradingAccess,
+            begin_txn,
+            calc::decimal_from_f64,
+            ensure_grading_window, load_course_subject_context,
+            summaries::{GradingIdentityLoader, load_terms},
         },
     },
     views::{
         common::Page,
         grading::{
-            GradeRequest, GradeResponse, GradingPage, ListGradesQuery, VoidGradeRequest,
-            parse_descriptive_progress, parse_qualitative_ebra,
+            GradeRequest, GradeResponse, GradingPage, ListGradesQuery, TermEvaluationSummary,
+            VoidGradeRequest, parse_descriptive_progress, parse_qualitative_ebra,
         },
     },
 };
@@ -68,7 +71,8 @@ pub async fn upsert(
     let context = load_course_subject_context(&ctx.db, evaluation.course_subject_id).await?;
     access.ensure_write(&context.course_subject)?;
     ensure_year_open(&ctx.db, context.course.school_year_id).await?;
-    ensure_grading_window(&ctx.db, context.course.school_year_id, evaluation.term_id).await?;
+    let term =
+        ensure_grading_window(&ctx.db, context.course.school_year_id, evaluation.term_id).await?;
     ensure_evaluation_published(&evaluation)?;
     ensure_active_enrollment(&ctx.db, enrollment_id, context.course.id).await?;
     let values = grade_values(context.level.grading_regime, req)?;
@@ -136,11 +140,21 @@ pub async fn upsert(
     }
     audit::record(&txn, &access.audit_actor(), &event).await?;
     txn.commit().await?;
-    Ok(GradeResponse::from_parts(
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        [enrollment_id],
+    )
+    .await?;
+    let mut response = GradeResponse::from_parts(
         &model,
         Some(&evaluation),
         access.via_homeroom_view(&context.course_subject),
-    ))
+    );
+    response.attach_identity(loader.student(enrollment_id), loader.context());
+    response.term = Some(TermEvaluationSummary::from(&term));
+    Ok(response)
 }
 
 /// Anula la nota vigente con un motivo obligatorio.
@@ -162,7 +176,8 @@ pub async fn void(
     let context = load_course_subject_context(&ctx.db, evaluation.course_subject_id).await?;
     access.ensure_write(&context.course_subject)?;
     ensure_year_open(&ctx.db, context.course.school_year_id).await?;
-    ensure_grading_window(&ctx.db, context.course.school_year_id, evaluation.term_id).await?;
+    let term =
+        ensure_grading_window(&ctx.db, context.course.school_year_id, evaluation.term_id).await?;
     ensure_evaluation_published(&evaluation)?;
     ensure_active_enrollment(&ctx.db, enrollment_id, context.course.id).await?;
 
@@ -205,11 +220,21 @@ pub async fn void(
     )
     .await?;
     txn.commit().await?;
-    Ok(GradeResponse::from_parts(
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        [enrollment_id],
+    )
+    .await?;
+    let mut response = GradeResponse::from_parts(
         &voided,
         Some(&evaluation),
         access.via_homeroom_view(&context.course_subject),
-    ))
+    );
+    response.attach_identity(loader.student(enrollment_id), loader.context());
+    response.term = Some(TermEvaluationSummary::from(&term));
+    Ok(response)
 }
 
 /// Lista las notas de una evaluación.
@@ -234,9 +259,24 @@ pub async fn list_for_evaluation(
     )
     .await?;
     let via_homeroom_view = access.via_homeroom_view(&context.course_subject);
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        page.page.iter().map(|grade| grade.enrollment_id),
+    )
+    .await?;
+    let term_summary = load_terms(&ctx.db, [evaluation.term_id])
+        .await?
+        .get(&evaluation.term_id)
+        .map(TermEvaluationSummary::from);
     Ok(GradingPage {
         page: Page::map(page, |model| {
-            GradeResponse::from_parts(&model, Some(&evaluation), via_homeroom_view)
+            let mut response =
+                GradeResponse::from_parts(&model, Some(&evaluation), via_homeroom_view);
+            response.attach_identity(loader.student(model.enrollment_id), loader.context());
+            response.term = term_summary.clone();
+            response
         }),
         via_homeroom_view,
     })
@@ -265,9 +305,31 @@ pub async fn list_for_course_subject(
         Model::paginate_for_course_subject(&ctx.db, course_subject_id, &filters, &query.pagination)
             .await?;
     let via_homeroom_view = access.via_homeroom_view(&context.course_subject);
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        page.page.iter().map(|(grade, _)| grade.enrollment_id),
+    )
+    .await?;
+    let terms = load_terms(
+        &ctx.db,
+        page.page
+            .iter()
+            .filter_map(|(_, evaluation)| evaluation.as_ref().map(|evaluation| evaluation.term_id)),
+    )
+    .await?;
     Ok(GradingPage {
         page: Page::map(page, |(model, evaluation)| {
-            GradeResponse::from_parts(&model, evaluation.as_ref(), via_homeroom_view)
+            let mut response =
+                GradeResponse::from_parts(&model, evaluation.as_ref(), via_homeroom_view);
+            response.attach_identity(loader.student(model.enrollment_id), loader.context());
+            response.term = evaluation.as_ref().and_then(|evaluation| {
+                terms
+                    .get(&evaluation.term_id)
+                    .map(TermEvaluationSummary::from)
+            });
+            response
         }),
         via_homeroom_view,
     })

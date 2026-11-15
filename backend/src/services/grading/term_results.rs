@@ -10,7 +10,7 @@
 //! El cálculo es un upsert por `(enrollment, course_subject, term)` dentro de
 //! una transacción que bloquea la materia de curso.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use loco_rs::prelude::*;
 use rust_decimal::Decimal;
@@ -24,7 +24,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{EnrollmentStatus, GradingRegimeType, QualitativeEbra},
-        academic_terms, course_subjects, enrollments, evaluations, student_evaluation_grades,
+        course_subjects, enrollments, evaluations, student_evaluation_grades,
         term_subject_results::{ActiveModel, Model},
     },
     services::{
@@ -35,6 +35,7 @@ use crate::{
             calc::{ebra_mode, weighted_average},
             ensure_grading_window, load_course_subject_context,
             preschool::calculate_descriptive,
+            summaries::{GradingIdentityLoader, load_terms},
         },
     },
     views::{
@@ -140,28 +141,24 @@ pub async fn list(
         &query.pagination,
     )
     .await?;
-    let term_ids: Vec<Uuid> = page
-        .page
-        .iter()
-        .map(|model| model.term_id)
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect();
-    let terms = if term_ids.is_empty() {
-        HashMap::new()
-    } else {
-        academic_terms::Entity::find()
-            .filter(academic_terms::Column::Id.is_in(term_ids))
-            .all(&ctx.db)
-            .await?
-            .into_iter()
-            .map(|term| (term.id, term))
-            .collect()
-    };
+    let loader = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        page.page.iter().map(|model| model.enrollment_id),
+    )
+    .await?;
+    let terms = load_terms(&ctx.db, page.page.iter().map(|model| model.term_id)).await?;
     let via_homeroom_view = access.via_homeroom_view(&context.course_subject);
     Ok(GradingPage {
         page: Page::map(page, |model| {
-            TermResultResponse::from_parts(&model, terms.get(&model.term_id), via_homeroom_view)
+            let mut response = TermResultResponse::from_parts(
+                &model,
+                terms.get(&model.term_id),
+                via_homeroom_view,
+            );
+            response.attach_identity(loader.student(model.enrollment_id), loader.context());
+            response
         }),
         via_homeroom_view,
     })

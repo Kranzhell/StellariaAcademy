@@ -15,6 +15,7 @@ pub mod preschool;
 pub mod remediation;
 pub mod report_card;
 pub mod scope;
+mod summaries;
 pub mod term_results;
 
 use loco_rs::prelude::*;

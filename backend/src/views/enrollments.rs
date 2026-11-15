@@ -759,7 +759,7 @@ impl UpdateEnrollmentRequest {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct EnrollmentStudentSummary {
     pub id: Uuid,
     pub student_code: Option<String>,
@@ -785,7 +785,7 @@ impl From<&students::Model> for EnrollmentStudentSummary {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct EnrollmentCourseSummary {
     pub id: Uuid,
     pub section: String,

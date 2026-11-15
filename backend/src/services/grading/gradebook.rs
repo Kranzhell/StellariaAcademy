@@ -19,7 +19,7 @@ use crate::{
     },
     services::{
         grading::{
-            access::GradingAccess, load_course_subject_context,
+            access::GradingAccess, load_course_subject_context, summaries::GradingIdentityLoader,
             term_results::list_active_enrollments,
         },
         teaching::teacher_scope::TeacherScope,
@@ -129,10 +129,21 @@ pub async fn get(
         term.id,
     )
     .await?;
+    let identity = GradingIdentityLoader::load(
+        &ctx.db,
+        &context.course_subject,
+        &context.level,
+        enrollments.iter().map(|enrollment| enrollment.id),
+    )
+    .await?;
     let grades_response: Vec<GradeResponse> = grade_models
         .iter()
         .map(|(grade, evaluation)| {
-            GradeResponse::from_parts(grade, Some(evaluation), via_homeroom_view)
+            let mut response =
+                GradeResponse::from_parts(grade, Some(evaluation), via_homeroom_view);
+            response.attach_identity(identity.student(grade.enrollment_id), identity.context());
+            response.term = Some(TermEvaluationSummary::from(&term));
+            response
         })
         .collect();
 
@@ -141,7 +152,12 @@ pub async fn get(
             .await?;
     let term_results_response: Vec<TermResultResponse> = term_results
         .iter()
-        .map(|result| TermResultResponse::from_parts(result, Some(&term), via_homeroom_view))
+        .map(|result| {
+            let mut response =
+                TermResultResponse::from_parts(result, Some(&term), via_homeroom_view);
+            response.attach_identity(identity.student(result.enrollment_id), identity.context());
+            response
+        })
         .collect();
 
     Ok(GradebookResponse {
