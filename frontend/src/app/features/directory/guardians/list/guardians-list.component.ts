@@ -4,6 +4,8 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
@@ -74,6 +76,9 @@ export class GuardiansListComponent {
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.GuardianManage));
 
   protected readonly items = signal<GuardianResponse[]>([]);
   protected readonly page = signal(1);

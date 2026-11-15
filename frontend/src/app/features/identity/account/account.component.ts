@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { roleLabel } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 
@@ -25,6 +26,7 @@ export class AccountComponent {
 
   protected readonly user = this.session.user;
   protected readonly expiresAt = this.session.expiresAt;
+  protected readonly roleLabel = roleLabel;
 
   protected readonly expiryLabel = computed(() => {
     const d = this.expiresAt();

@@ -43,7 +43,10 @@ export class AnnualResultDetailComponent {
     this.session.hasPermission(Permission.GradeManage),
   );
   protected readonly canRemediate = computed(
-    () => this.canManage() && this.result()?.status === 'in_remediation',
+    () =>
+      this.canManage() &&
+      this.result()?.status === 'in_remediation' &&
+      !this.result()?.via_homeroom_view,
   );
 
   protected readonly remediationOpen = signal(false);

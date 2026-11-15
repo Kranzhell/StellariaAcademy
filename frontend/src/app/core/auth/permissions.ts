@@ -116,3 +116,17 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
 export function roleHasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].has(permission);
 }
+
+// ── Etiquetas humanas de rol (UI en español) ────────────────────────────
+
+export const ROLE_LABELS: Readonly<Record<Role, string>> = {
+  [Role.Director]: 'Director/a',
+  [Role.Coordinator]: 'Coordinador/a',
+  [Role.Administrative]: 'Administrativo/a',
+  [Role.Teacher]: 'Docente',
+};
+
+/** Etiqueta legible del rol; cadena vacía si no hay sesión. */
+export function roleLabel(role: Role | null | undefined): string {
+  return role ? (ROLE_LABELS[role] ?? role) : '';
+}

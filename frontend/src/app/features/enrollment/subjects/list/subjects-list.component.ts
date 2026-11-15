@@ -4,6 +4,8 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CreateSubjectInput,
@@ -36,6 +38,9 @@ const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
 export class SubjectsListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.SubjectManage));
 
   protected readonly items = signal<SubjectResponse[]>([]);
   protected readonly page = signal(1);

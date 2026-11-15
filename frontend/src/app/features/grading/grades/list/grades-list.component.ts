@@ -9,6 +9,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -75,6 +77,9 @@ export class GradesListComponent {
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly enrollment = inject(EnrollmentService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.GradeManage));
 
   protected readonly items = signal<GradeResponse[]>([]);
   protected readonly page = signal(0);

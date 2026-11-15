@@ -32,6 +32,19 @@
           </p>
         </header>
 
+        @if (token.length === 0) {
+          <div
+            role="alert"
+            data-testid="missing-token"
+            class="flex items-start gap-3 rounded-lg border border-(--color-danger-border) bg-(--color-danger-soft) px-3 py-2.5 text-sm text-(--color-danger)">
+            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">error</span>
+            <div class="flex flex-col gap-1">
+              <p class="leading-snug">El enlace de recuperación no es válido o está incompleto.</p>
+              <a routerLink="/identity/forgot" class="font-medium underline">Solicitar un enlace nuevo</a>
+            </div>
+          </div>
+        } @else {
+
         <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
           <div class="flex flex-col gap-1.5">
             <label for="reset-password" class="text-sm font-medium text-(--color-text)">
@@ -78,7 +91,7 @@
 
           <button
             type="submit"
-            [disabled]="loading() || form.invalid || token.length === 0"
+            [disabled]="loading() || form.invalid"
             class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] flex items-center justify-center gap-2 min-h-11">
             @if (loading()) {
               <span>Guardando…</span>
@@ -87,6 +100,7 @@
             }
           </button>
         </form>
+        }
 
         <div class="mt-5 pt-4 border-t border-(--color-border) text-center text-sm">
           <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">

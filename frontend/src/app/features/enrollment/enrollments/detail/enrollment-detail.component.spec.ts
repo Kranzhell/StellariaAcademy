@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
+import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { EnrollmentResponse } from '@features/enrollment/enrollment.types';
 import { environment } from '@env/environment';
@@ -41,6 +42,15 @@ describe('EnrollmentDetailComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
     fixture = TestBed.createComponent(EnrollmentDetailComponent);
     fixture.componentRef.setInput('id', ENROLLMENT_ID);
     http = TestBed.inject(HttpTestingController);

@@ -9,6 +9,7 @@
           {{ roleLabel() }}
         </h1>
         <div class="flex gap-2">
+          @if (canManage()) {
           <button
             type="button"
             data-testid="open-edit"
@@ -17,6 +18,8 @@
             <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
             Editar
           </button>
+          }
+          @if (canManage()) {
           <button
             type="button"
             data-testid="open-delete"
@@ -25,6 +28,7 @@
             <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
             Eliminar
           </button>
+          }
         </div>
       </div>
     }
@@ -65,7 +69,7 @@
         <dd class="text-sm text-(--color-text)">{{ validUntilLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Course subject</dt>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
         <dd class="text-sm text-(--color-text) font-mono">{{ a.course_subject_id }}</dd>
       </div>
     </dl>

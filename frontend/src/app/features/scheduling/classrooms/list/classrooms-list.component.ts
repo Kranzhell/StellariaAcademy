@@ -9,6 +9,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorCode } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
@@ -28,6 +30,9 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 export class ClassroomsListComponent {
   private readonly scheduling = inject(SchedulingService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.ClassroomManage));
 
   protected readonly items = signal<ClassroomResponse[]>([]);
   protected readonly page = signal(1);

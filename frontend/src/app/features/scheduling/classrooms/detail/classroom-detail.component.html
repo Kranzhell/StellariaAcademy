@@ -12,6 +12,7 @@
           <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
+          @if (canManage()) {
           <button
             type="button"
             data-testid="open-edit"
@@ -20,6 +21,8 @@
             <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
             Editar
           </button>
+          }
+          @if (canManage()) {
           <button
             type="button"
             data-testid="open-delete"
@@ -28,6 +31,7 @@
             <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
             Eliminar
           </button>
+          }
         </div>
       </div>
     }

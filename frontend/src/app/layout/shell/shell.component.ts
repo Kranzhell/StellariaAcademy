@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 
-import { Permission } from '@core/auth/permissions';
+import { Permission, roleLabel } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
@@ -28,10 +28,11 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   {
+    // Visible para todos los roles autenticados: es el punto de entrada.
     path: '/dashboard',
     label: 'Panel',
     icon: 'space_dashboard',
-    required: [Permission.UserRead],
+    required: [],
   },
   {
     path: '/academic-calendar',
@@ -44,12 +45,6 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Directorio',
     icon: 'groups',
     required: [Permission.PersonRead],
-  },
-  {
-    path: '/teacher',
-    label: 'Docentes',
-    icon: 'school',
-    required: [Permission.EmployeeRead],
   },
   {
     path: '/enrollment',
@@ -100,6 +95,7 @@ export class ShellComponent {
 
   protected readonly currentUser = this.session.user;
   protected readonly expiresAt = this.session.expiresAt;
+  protected readonly roleLabel = roleLabel;
 
   logout(): void {
     this.session.clear();

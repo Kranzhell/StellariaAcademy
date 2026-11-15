@@ -75,6 +75,11 @@ export class SessionService {
     return r !== undefined && roleHasPermission(r, permission);
   }
 
+  /** Alias legible para templates/componentes: `session.can(Permission.X)`. */
+  can(permission: Permission): boolean {
+    return this.hasPermission(permission);
+  }
+
   hasAnyPermission(permissions: readonly Permission[]): boolean {
     return permissions.some((p) => this.hasPermission(p));
   }

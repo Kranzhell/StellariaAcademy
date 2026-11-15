@@ -32,6 +32,7 @@
     </dl>
 
     <div class="flex justify-end">
+      @if (canManage()) {
       <button
         type="button"
         data-testid="toggle-level"
@@ -40,6 +41,7 @@
         class="px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
         {{ l.is_active ? 'Deshabilitar nivel' : 'Habilitar nivel' }}
       </button>
+      }
     </div>
 
     @if (errorMessage(); as err) {

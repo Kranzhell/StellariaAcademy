@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormControl,
@@ -9,6 +9,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   EnrollmentResponse,
@@ -55,6 +57,9 @@ export class EnrollmentDetailComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.EnrollmentManage));
   private readonly toast = inject(ToastService);
 
   protected readonly enrollmentData = signal<EnrollmentResponse | null>(null);

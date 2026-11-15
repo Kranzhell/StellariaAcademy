@@ -75,7 +75,11 @@ export class GradeDetailComponent {
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
 
-  protected readonly canManage = computed(() => this.session.hasPermission(Permission.GradeManage));
+  protected readonly canManage = computed(
+    () =>
+      this.session.hasPermission(Permission.GradeManage) &&
+      !this.grade()?.via_homeroom_view,
+  );
 
   protected readonly supersedeOpen = signal(false);
   protected readonly supersedeSubmitting = signal(false);

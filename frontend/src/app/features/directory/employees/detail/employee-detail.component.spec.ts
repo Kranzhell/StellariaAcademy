@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter, Route } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
+import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { EmployeeResponse } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
@@ -54,6 +55,15 @@ describe('EmployeeDetailComponent', () => {
   afterEach(() => http.verify());
 
   function render(id: string): void {
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
     fixture = TestBed.createComponent(EmployeeDetailComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.componentRef.setInput('id', id);

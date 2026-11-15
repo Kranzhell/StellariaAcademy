@@ -9,7 +9,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { Role } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -55,7 +55,7 @@ export class CoursesListComponent {
   });
 
   protected readonly showHomeroomBanner = computed(() => this.myEmployeeId() !== null);
-  protected readonly canCreate = computed(() => this.myEmployeeId() === null);
+  protected readonly canCreate = computed(() => this.session.can(Permission.CourseManage));
 
   /** Si hay employeeId del docente, filtra a los cursos donde es homeroom. */
   protected readonly filtered = computed(() => {

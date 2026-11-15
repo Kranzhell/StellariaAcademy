@@ -50,10 +50,6 @@ export const routes: Routes = [
         loadChildren: () => import('./features/identity/identity.routes'),
       },
       {
-        path: 'teacher',
-        loadChildren: () => import('./features/teacher/teacher.routes'),
-      },
-      {
         path: 'academic-calendar',
         loadChildren: () => import('./features/academic-calendar/academic-calendar.routes'),
       },

@@ -4,6 +4,8 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
 import { AnnualResultResponse } from '@features/grading/grading.types';
@@ -28,6 +30,9 @@ export class AnnualResultsListComponent {
   private readonly grading = inject(GradingService);
   private readonly enrollment = inject(EnrollmentService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.GradeManage));
 
   protected readonly items = signal<AnnualResultResponse[]>([]);
   protected readonly page = signal(0);

@@ -1,11 +1,13 @@
 import { Routes } from '@angular/router';
 
+import { Permission } from '@core/auth/permissions';
+import { permissionGuard } from '@core/auth/permission.guard';
 import { authGuard } from '@core/auth/auth.guard';
 
 export default [
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, permissionGuard([Permission.GradeRead])],
     children: [
       {
         path: '',

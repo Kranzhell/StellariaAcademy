@@ -1,11 +1,13 @@
 import { Routes } from '@angular/router';
 
+import { Permission } from '@core/auth/permissions';
+import { permissionGuard } from '@core/auth/permission.guard';
 import { authGuard } from '@core/auth/auth.guard';
 
 export default [
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, permissionGuard([Permission.PersonRead])],
     children: [
       {
         path: '',
@@ -24,11 +26,13 @@ export default [
       },
       {
         path: 'employees',
+        canActivate: [permissionGuard([Permission.EmployeeRead])],
         loadComponent: () =>
           import('./employees/list/employees-list.component').then((m) => m.EmployeesListComponent),
       },
       {
         path: 'employees/:id',
+        canActivate: [permissionGuard([Permission.EmployeeRead])],
         loadComponent: () =>
           import('./employees/detail/employee-detail.component').then(
             (m) => m.EmployeeDetailComponent,

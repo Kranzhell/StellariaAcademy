@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormControl,
@@ -9,6 +9,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import { EmployeeResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -73,6 +75,15 @@ export class CourseDetailComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManageCourse = computed(() => this.session.can(Permission.CourseManage));
+  protected readonly canManageSubjects = computed(() =>
+    this.session.can(Permission.CourseSubjectManage),
+  );
+  protected readonly canManageAssignments = computed(() =>
+    this.session.can(Permission.TeacherAssignmentManage),
+  );
 
   protected readonly course = signal<CourseResponse | null>(null);
   protected readonly loading = signal(false);

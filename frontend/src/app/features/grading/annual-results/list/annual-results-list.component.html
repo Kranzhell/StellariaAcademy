@@ -5,6 +5,7 @@
         <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Resultados anuales</h1>
       </div>
+      @if (canManage() && !viaHomeroomView()) {
       <button
         type="button"
         data-testid="calculate-annual"
@@ -14,6 +15,7 @@
         <span class="material-symbols-outlined text-lg" aria-hidden="true">workspace_premium</span>
         Cerrar año
       </button>
+      }
     </div>
   </header>
 

@@ -9,7 +9,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { Role } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import { StudentResponse } from '@features/directory/directory.types';
@@ -63,7 +63,7 @@ export class EnrollmentsListComponent {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
-  protected readonly canCreate = computed(() => !this.isTeacher());
+  protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
 
   /** Filtra client-side: si el rol es Teacher, deja solo las matrículas
    * cuyo `course_id` está en `myHomeroomCourseIds` (los cursos donde el

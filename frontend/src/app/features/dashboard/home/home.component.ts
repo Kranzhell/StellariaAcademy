@@ -39,13 +39,6 @@ const SHORTCUTS: readonly Shortcut[] = [
     required: [Permission.PersonRead],
   },
   {
-    path: '/teacher',
-    title: 'Docentes',
-    description: 'Asignaturas, cursos y asignaciones.',
-    icon: 'school',
-    required: [Permission.EmployeeRead],
-  },
-  {
     path: '/enrollment',
     title: 'Matrícula',
     description: 'Inscripciones y seguimiento por periodo.',
@@ -55,7 +48,7 @@ const SHORTCUTS: readonly Shortcut[] = [
   {
     path: '/scheduling',
     title: 'Horario',
-    description: 'Aulas y bloques horarios por curso.',
+    description: 'Aulas y bloques horarios.',
     icon: 'schedule',
     required: [Permission.ScheduleRead],
   },

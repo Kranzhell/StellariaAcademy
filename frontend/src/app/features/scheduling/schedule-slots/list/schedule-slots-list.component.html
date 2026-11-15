@@ -5,6 +5,7 @@
         <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
         <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Bloques horarios</h1>
       </div>
+      @if (canManage()) {
       <button
         type="button"
         data-testid="open-create"
@@ -13,6 +14,7 @@
         <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
         Crear bloque
       </button>
+      }
     </div>
   </header>
 

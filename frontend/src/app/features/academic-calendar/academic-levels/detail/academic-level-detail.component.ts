@@ -1,8 +1,10 @@
-import { Component, DestroyRef, Input, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, Input, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   AcademicLevelResponse,
@@ -28,6 +30,9 @@ export class AcademicLevelDetailComponent {
 
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
+
+  protected readonly canManage = computed(() => this.session.can(Permission.AcademicCalendarManage));
 
   protected readonly level = signal<AcademicLevelResponse | null>(null);
   protected readonly loading = signal(false);

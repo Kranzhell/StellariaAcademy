@@ -19,6 +19,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2 self-start sm:self-auto">
+        @if (canManage()) {
         <button
           type="button"
           data-testid="edit-employee"
@@ -27,6 +28,8 @@
           <span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span>
           Editar
         </button>
+        }
+        @if (canManage()) {
         <button
           type="button"
           data-testid="delete-employee"
@@ -35,6 +38,7 @@
           <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
           Eliminar
         </button>
+        }
       </div>
     </header>
 
