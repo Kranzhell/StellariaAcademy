@@ -114,6 +114,7 @@ export class TermResultsListComponent {
   protected readonly descriptiveSubmitting = signal(false);
   protected readonly descriptiveError = signal<string | null>(null);
   protected readonly descriptiveRows = signal<DescriptiveRow[]>([]);
+  protected readonly descriptiveValid = signal(false);
   protected readonly descriptiveFormId = 'descriptive-term-form';
   protected readonly descriptiveForm = new FormGroup({});
 
@@ -372,7 +373,13 @@ export class TermResultsListComponent {
                 nonNullable: true,
               }),
             }));
+          for (const row of rows) {
+            row.control.valueChanges
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe(() => this.refreshDescriptiveValid(rows));
+          }
           this.descriptiveRows.set(rows);
+          this.refreshDescriptiveValid(rows);
           this.descriptiveOpen.set(true);
         },
         error: (err) => {
@@ -384,12 +391,16 @@ export class TermResultsListComponent {
   }
 
   protected canSubmitDescriptive(): boolean {
-    return (
-      this.descriptiveRows().length > 0 &&
-      this.descriptiveRows().every((row) => {
-        const value = row.control.value.trim();
-        return value.length >= 1 && value.length <= 2000;
-      })
+    return this.descriptiveValid();
+  }
+
+  private refreshDescriptiveValid(rows: DescriptiveRow[]): void {
+    this.descriptiveValid.set(
+      rows.length > 0 &&
+        rows.every((row) => {
+          const value = row.control.value.trim();
+          return value.length >= 1 && value.length <= 2000;
+        }),
     );
   }
 

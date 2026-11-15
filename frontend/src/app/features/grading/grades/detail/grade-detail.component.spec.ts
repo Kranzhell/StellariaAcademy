@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SessionService } from '@core/session/session.service';
 import { GradeResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
 
@@ -78,6 +79,10 @@ describe('GradeDetailComponent', () => {
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: SessionService,
+          useValue: { hasPermission: () => true, can: () => true },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(GradeDetailComponent);
@@ -142,5 +147,75 @@ describe('GradeDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).not.toBeNull();
+  });
+
+  it('limits the correction to the numeric control and sends the reason', async () => {
+    await createComponent(grade.id);
+    http.expectOne(gradeUrl).flush(grade);
+    fixture.detectChanges();
+    fixture.debugElement
+      .query(By.css('[data-testid="open-supersede"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('#supersede-quantitative'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('#supersede-ebra'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('#supersede-descriptive'))).toBeNull();
+
+    const component = fixture.componentInstance as GradeDetailComponent;
+    component['supersedeForm'].controls.quantitative_grade.setValue('16.00');
+    component['supersedeForm'].controls.reason.setValue('Corrección acordada');
+    component['submitSupersede']();
+
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/evaluations/${grade.evaluation_id}/grades/${grade.enrollment_id}`,
+    );
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      quantitative_grade: 16,
+      observation: 'Buen desempeño',
+      reason: 'Corrección acordada',
+    });
+    request.flush({ ...grade, quantitative_grade: '16.00' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('16.00');
+  });
+
+  it('limits the correction to the descriptive control for a preschool subject', async () => {
+    const descriptive: GradeResponse = {
+      ...grade,
+      quantitative_grade: null,
+      qualitative_ebra: null,
+      descriptive_progress: 'in_progress',
+      grading_regime: 'descriptive',
+      subject_name: 'Expresión Plástica',
+    };
+    await createComponent(grade.id);
+    http.expectOne(gradeUrl).flush(descriptive);
+    fixture.detectChanges();
+    fixture.debugElement
+      .query(By.css('[data-testid="open-supersede"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('#supersede-descriptive'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('#supersede-quantitative'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('#supersede-ebra'))).toBeNull();
+
+    const component = fixture.componentInstance as GradeDetailComponent;
+    expect(component['supersedeMode']()).toBe('descriptive');
+    component['supersedeForm'].controls.descriptive_progress.setValue('consolidated');
+    component['supersedeForm'].controls.reason.setValue('Actualización del progreso');
+    component['submitSupersede']();
+
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/evaluations/${grade.evaluation_id}/grades/${grade.enrollment_id}`,
+    );
+    expect(request.request.body).toEqual({
+      descriptive_progress: 'consolidated',
+      observation: 'Buen desempeño',
+      reason: 'Actualización del progreso',
+    });
+    request.flush({ ...descriptive, descriptive_progress: 'consolidated' });
   });
 });

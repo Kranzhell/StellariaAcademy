@@ -183,4 +183,63 @@ describe('GradebookComponent', () => {
     expect(html).toContain('Faltan los parámetros');
     expect(grading.getGradebook).not.toHaveBeenCalled();
   });
+
+  it('reverts the cell to the server value when the PUT fails', () => {
+    grading.getGradebook.mockReturnValue(of(payload({ grades: [grade('15.50')] })));
+    grading.upsertGrade.mockReturnValue(
+      throwError(() => ({ status: 500, error: { description: 'boom' } })),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const cell = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLInputElement;
+    expect(cell.value).toBe('15.50');
+
+    cell.value = '18.00';
+    cell.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(grading.upsertGrade).toHaveBeenCalled();
+    expect(cell.value).toBe('15.50');
+    expect(fixture.nativeElement.querySelector('[data-testid="save-error"]')).not.toBeNull();
+  });
+
+  it('marks closed evaluation columns as read-only', () => {
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          evaluations: [{ ...payload().evaluations[0], status: 'closed' }],
+          grades: [grade('15.50')],
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="closed-badge"]').textContent,
+    ).toContain('Cerrada · solo lectura');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]'),
+    ).toBeNull();
+  });
+
+  it('labels each editable cell with the student and the evaluation', () => {
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const cell = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLInputElement;
+    expect(cell.getAttribute('aria-label')).toBe('Nota de Ana Pérez en Examen 1');
+  });
 });

@@ -230,5 +230,48 @@ describe('GradesListComponent', () => {
       expect(component['currentStep']()).toBe(0);
       expect(component['createForm'].controls.school_year_id.touched).toBe(true);
     });
+
+    it('shows only the regime control and requests published evaluations', async () => {
+      await createComponent();
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      const component = fixture.componentInstance as GradesListComponent;
+
+      component['createForm'].controls.course_id.setValue('course-1');
+      http
+        .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+        .flush({
+          items: [
+            {
+              id: 'cs-pree',
+              course_id: 'course-1',
+              subject_id: 'subject-1',
+              weekly_hours: 4,
+              report_card_order: null,
+              grading_regime: 'descriptive',
+              subject: { id: 'subject-1', name: 'Expresión Plástica' },
+            },
+          ],
+          page: 1,
+          page_size: 100,
+          total_pages: 1,
+          total_items: 1,
+        });
+      http
+        .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
+
+      component['createForm'].controls.course_subject_id.setValue('cs-pree');
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/course-subjects/cs-pree/evaluations?status=published&page=1&page_size=50`,
+        )
+        .flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('#grade-descriptive'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('#grade-quantitative'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('#grade-qualitative'))).toBeNull();
+    });
   });
 });

@@ -34,6 +34,7 @@ const course: CourseResponse = {
 const annual = (
   id: string,
   via_homeroom_view: boolean,
+  overrides: Partial<AnnualResultResponse> = {},
 ): AnnualResultResponse => ({
   id,
   enrollment_id: 'enr-1',
@@ -65,6 +66,7 @@ const annual = (
     school_year_name: 'Año Escolar 2026-2027',
   },
   via_homeroom_view,
+  ...overrides,
 });
 
 const page = (
@@ -222,5 +224,49 @@ describe('AnnualResultsListComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="calculate-success"]')).nativeElement
         .textContent,
     ).toContain('Cierre anual completado');
+  });
+
+  it('warns that existing annual results and remediations will be recalculated', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(page([annual('annual-1', false)]));
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="calculate-annual"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.textContent as string;
+    expect(content).toContain('se recalcularán');
+    expect(content).toContain('reparaciones');
+  });
+
+  it('shows the annual close date separately from the remediation date', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`,
+      )
+      .flush(
+        page([
+          annual('annual-1', false, {
+            remediation_grade: '12.50',
+            remediation_date: '2026-12-01',
+          }),
+        ]),
+      );
+    fixture.detectChanges();
+
+    const card = fixture.debugElement.query(By.css('a[href*="/grading/annual-results/"]'));
+    const text = card.nativeElement.textContent as string;
+    expect(text).toContain('Cerrado');
+    expect(text).not.toContain('Cerrado 01/12/2026');
+    expect(text).toContain('Reparación: 12.50 · 01/12/2026');
   });
 });

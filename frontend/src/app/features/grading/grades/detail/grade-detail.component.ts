@@ -211,8 +211,10 @@ export class GradeDetailComponent {
   protected submitSupersede(): void {
     const g = this.grade();
     if (!g) return;
-    if (this.supersedeForm.invalid) {
-      this.supersedeForm.markAllAsTouched();
+    // Solo el motivo es obligatorio para todos los regímenes; el valor se
+    // valida según el control activo más abajo.
+    if (this.supersedeForm.controls.reason.invalid) {
+      this.supersedeForm.controls.reason.markAsTouched();
       return;
     }
     const raw = this.supersedeForm.getRawValue();

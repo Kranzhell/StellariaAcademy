@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SessionService } from '@core/session/session.service';
 import { EvaluationResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
 
@@ -64,6 +65,10 @@ describe('EvaluationDetailComponent', () => {
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: SessionService,
+          useValue: { hasPermission: () => true, can: () => true },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(EvaluationDetailComponent);
@@ -105,5 +110,77 @@ describe('EvaluationDetailComponent', () => {
     http.expectOne(weightsUrl).flush(weightsPage([evaluation]));
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="homeroom-badge"]'))).toBeNull();
+  });
+
+  it('edits a draft evaluation and PATCHes the editable fields', async () => {
+    const draft: EvaluationResponse = { ...evaluation, status: 'draft' };
+    await createComponent(draft.id);
+    http.expectOne(`${environment.apiBaseUrl}/evaluations/${draft.id}`).flush(draft);
+    http.expectOne(weightsUrl).flush(weightsPage([draft]));
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="edit-evaluation"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance as EvaluationDetailComponent;
+    component['editForm'].controls.title.setValue('Examen corregido');
+    component['editForm'].controls.description.setValue('');
+    component['editForm'].controls.weight_percentage.setValue(40);
+    component['editForm'].controls.due_on.setValue('2026-09-15');
+    component['submitEdit']();
+
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/evaluations/${draft.id}`,
+    );
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({
+      title: 'Examen corregido',
+      description: null,
+      due_on: '2026-09-15',
+      weight_percentage: 40,
+    });
+    request.flush({
+      ...draft,
+      title: 'Examen corregido',
+      weight_percentage: '40.00',
+      due_on: '2026-09-15',
+    });
+    http
+      .expectOne(weightsUrl)
+      .flush(weightsPage([{ ...draft, weight_percentage: '40.00' }]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Examen corregido');
+  });
+
+  it('asks for confirmation before cancelling a published evaluation', async () => {
+    await createComponent(evaluation.id);
+    http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`).flush(evaluation);
+    http.expectOne(weightsUrl).flush(weightsPage([evaluation]));
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="cancel-evaluation"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+    http.expectNone(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`);
+    expect(fixture.nativeElement.textContent).toContain('dejará de contar');
+
+    const confirm = fixture.debugElement
+      .queryAll(By.css('[data-testid="confirm-danger"]'))
+      .find((element) =>
+        (element.nativeElement.closest('dialog') as HTMLDialogElement | null)?.hasAttribute(
+          'open',
+        ),
+      );
+    expect(confirm).toBeDefined();
+    confirm?.nativeElement.click();
+    const request = http.expectOne(`${environment.apiBaseUrl}/evaluations/${evaluation.id}`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ status: 'cancelled' });
+    request.flush({ ...evaluation, status: 'cancelled' });
+    fixture.detectChanges();
   });
 });

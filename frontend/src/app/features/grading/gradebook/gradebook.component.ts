@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, input, OnInit, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -33,7 +34,7 @@ const DESCRIPTIVE_OPTIONS: ReadonlyArray<{ value: DescriptiveProgress; label: st
  */
 @Component({
   selector: 'stl-gradebook',
-  imports: [RouterLink],
+  imports: [RouterLink, ReactiveFormsModule],
   templateUrl: './gradebook.component.html',
   styleUrl: './gradebook.component.scss',
 })
@@ -53,8 +54,8 @@ export class GradebookComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
   protected readonly savingKey = signal<string | null>(null);
-  /** Valor visible por celda; se sincroniza con el servidor al cargar y guardar. */
-  protected readonly cellValues = signal<Map<string, string>>(new Map());
+  /** Control editable por celda; su valor se sincroniza con el servidor. */
+  protected readonly cellControls = signal<Map<string, FormControl<string>>>(new Map());
 
   protected readonly ebraOptions = EBRA_OPTIONS;
   protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
@@ -111,7 +112,7 @@ export class GradebookComponent implements OnInit {
         next: (data) => {
           this.payload.set(data);
           this.grades.set(data.grades);
-          this.cellValues.set(this.buildCellValues(data.grades));
+          this.cellControls.set(this.buildCellControls(data));
           this.loading.set(false);
         },
         error: (err: { error?: { description?: string }; status?: number }) => {
@@ -154,11 +155,14 @@ export class GradebookComponent implements OnInit {
     );
   }
 
-  /** Valor editable de la celda: refleja el último valor confirmado o tecleado. */
-  protected cellValue(enrollmentId: string, evaluationId: string): string {
+  /** Control editable de la celda: refleja el último valor confirmado o tecleado. */
+  protected cellControl(enrollmentId: string, evaluationId: string): FormControl<string> {
     const key = this.cellKey(enrollmentId, evaluationId);
-    const current = this.cellValues().get(key);
-    return current !== undefined ? current : this.gradeValue(enrollmentId, evaluationId);
+    const existing = this.cellControls().get(key);
+    if (existing) return existing;
+    const control = new FormControl('', { nonNullable: true });
+    this.cellControls.update((current) => new Map(current).set(key, control));
+    return control;
   }
 
   protected cellAriaLabel(enrollmentId: string, evaluation: EvaluationResponse): string {
@@ -195,7 +199,6 @@ export class GradebookComponent implements OnInit {
       this.revertCell(enrollmentId, evaluation.id);
       return;
     }
-    this.setCellValue(key, value);
     this.savingKey.set(key);
     this.saveError.set(null);
     this.grading
@@ -213,12 +216,12 @@ export class GradebookComponent implements OnInit {
             ),
             grade,
           ]);
-          this.setCellValue(
-            key,
+          this.cellControl(enrollmentId, evaluation.id).setValue(
             grade.quantitative_grade ??
               grade.qualitative_ebra ??
               grade.descriptive_progress ??
               '',
+            { emitEvent: false },
           );
           this.savingKey.set(null);
         },
@@ -235,32 +238,36 @@ export class GradebookComponent implements OnInit {
     return `${enrollmentId}:${evaluationId}`;
   }
 
-  private buildCellValues(grades: GradeResponse[]): Map<string, string> {
-    const map = new Map<string, string>();
-    for (const grade of grades) {
-      map.set(
-        this.cellKey(grade.enrollment_id, grade.evaluation_id),
-        grade.quantitative_grade ??
-          grade.qualitative_ebra ??
-          grade.descriptive_progress ??
-          '',
-      );
+  private buildCellControls(data: GradebookResponse): Map<string, FormControl<string>> {
+    const map = new Map<string, FormControl<string>>();
+    for (const enrollment of data.enrollments) {
+      for (const evaluation of data.evaluations) {
+        const key = this.cellKey(enrollment.id, evaluation.id);
+        const grade = data.grades.find(
+          (row) =>
+            row.enrollment_id === enrollment.id && row.evaluation_id === evaluation.id,
+        );
+        map.set(
+          key,
+          new FormControl(
+            grade
+              ? (grade.quantitative_grade ??
+                grade.qualitative_ebra ??
+                grade.descriptive_progress ??
+                '')
+              : '',
+            { nonNullable: true },
+          ),
+        );
+      }
     }
     return map;
   }
 
-  private setCellValue(key: string, value: string): void {
-    this.cellValues.update((current) => {
-      const next = new Map(current);
-      next.set(key, value);
-      return next;
-    });
-  }
-
   private revertCell(enrollmentId: string, evaluationId: string): void {
-    this.setCellValue(
-      this.cellKey(enrollmentId, evaluationId),
+    this.cellControl(enrollmentId, evaluationId).setValue(
       this.gradeValue(enrollmentId, evaluationId),
+      { emitEvent: false },
     );
   }
 

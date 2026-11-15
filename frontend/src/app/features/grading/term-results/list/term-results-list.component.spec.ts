@@ -235,4 +235,114 @@ describe('TermResultsListComponent', () => {
         .textContent,
     ).toContain('Lapso cerrado');
   });
+
+  it('captures a descriptive summary per student before closing a preschool term', async () => {
+    await createComponent();
+    const component = fixture.componentInstance as TermResultsListComponent;
+    component['filterForm'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .flush({
+        items: [
+          {
+            id: 'cs-pree',
+            course_id: 'course-1',
+            subject_id: 'subject-1',
+            weekly_hours: 4,
+            report_card_order: null,
+            grading_regime: 'descriptive',
+            subject: { id: 'subject-1', name: 'Expresión Plástica' },
+          },
+        ],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
+      .flush([{ id: 'term-1', term_number: 1, name: 'Primer Lapso', is_open: true }]);
+    component['filterForm'].controls.course_subject_id.setValue('cs-pree');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-pree/term-results?page=1&page_size=20`,
+      )
+      .flush(page([]));
+
+    component['filterForm'].controls.term_id.setValue('term-1');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-pree/term-results?term_id=term-1&page=1&page_size=20`,
+      )
+      .flush(page([]));
+    fixture.detectChanges();
+
+    fixture.debugElement.query(By.css('[data-testid="calculate-term"]')).nativeElement.click();
+    fixture.detectChanges();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-pree/term-results?term_id=term-1&page=1&page_size=100`,
+      )
+      .flush(page([]));
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`)
+      .flush({
+        items: [
+          {
+            id: 'enr-1',
+            student_id: 'student-1',
+            school_year_id: 'year-1',
+            course_id: 'course-1',
+            status: 'active',
+            enrollment_date: '2026-09-01',
+            withdrawal_date: null,
+            student: {
+              id: 'student-1',
+              student_code: 'EST-1',
+              first_names: 'Ana',
+              last_names: 'Pérez',
+            },
+            course: null,
+          },
+        ],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Pérez, Ana · EST-1');
+    const submit = fixture.debugElement.query(By.css('[data-testid="descriptive-submit"]'))
+      .nativeElement as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    component['descriptiveRows']()[0].control.setValue('Consolidó los procesos del lapso.');
+    fixture.detectChanges();
+    expect(component['canSubmitDescriptive']()).toBe(true);
+    const enabled = fixture.debugElement.query(
+      By.css('[data-testid="descriptive-submit"]'),
+    ).nativeElement as HTMLButtonElement;
+    expect(enabled.disabled).toBe(false);
+
+    component['submitDescriptive']();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/course-subjects/cs-pree/terms/term-1/results/calculate`,
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      results: [
+        { enrollment_id: 'enr-1', descriptive_summary: 'Consolidó los procesos del lapso.' },
+      ],
+    });
+    request.flush({ calculated: 1, skipped: 0 });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-pree/term-results?term_id=term-1&page=1&page_size=20`,
+      )
+      .flush(page([]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Lapso cerrado: 1 estudiante(s)');
+  });
 });
