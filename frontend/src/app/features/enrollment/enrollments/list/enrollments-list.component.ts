@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -49,7 +49,12 @@ export class EnrollmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly directory = inject(DirectoryService);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+
+  /// Curso pedido por query param (`?course_id=…`) al llegar desde la ficha
+  /// del curso; se preselecciona al abrir el modal de alta.
+  private readonly preselectedCourseId = this.route.snapshot.queryParamMap.get('course_id');
 
   /// Lista cruda de cursos homeroom del docente (para el filtro client-side).
   /// Se carga al entrar y se cachea mientras el componente vive.
@@ -202,7 +207,7 @@ export class EnrollmentsListComponent {
     this.createError.set(null);
     this.createForm.reset({
       student_id: '',
-      course_id: '',
+      course_id: this.preselectedCourseId ?? '',
       enrollment_date: '',
     });
     this.loadCreateDependencies();

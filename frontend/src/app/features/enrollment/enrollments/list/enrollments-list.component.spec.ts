@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { Role } from '@core/auth/permissions';
@@ -49,7 +49,10 @@ describe('EnrollmentsListComponent', () => {
   let fixture: ComponentFixture<EnrollmentsListComponent>;
   let http: HttpTestingController;
 
-  async function createComponent(role?: Role): Promise<void> {
+  async function createComponent(
+    role?: Role,
+    queryParams: Record<string, string> = {},
+  ): Promise<void> {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [EnrollmentsListComponent],
@@ -57,6 +60,10 @@ describe('EnrollmentsListComponent', () => {
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+        },
       ],
     }).compileComponents();
     if (role) {
@@ -122,6 +129,37 @@ describe('EnrollmentsListComponent', () => {
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]'));
     expect(cards.length).toBe(1);
+  });
+
+  it('preselects the course from ?course_id when opening the create dialog', async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+    await createComponent(Role.Director, { course_id: MY_COURSE_ID });
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
+      .flush(emptyEnrollments);
+
+    fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    http
+      .expectOne(`${environment.apiBaseUrl}/students?page=1&page_size=100`)
+      .flush(pageOf([]));
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush(pageOf([course(MY_COURSE_ID)]));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(MY_COURSE_ID);
   });
 });
 

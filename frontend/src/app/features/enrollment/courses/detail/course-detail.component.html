@@ -95,6 +95,56 @@
       </div>
     </dl>
 
+    <section
+      data-testid="course-config-status"
+      class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">
+        Estado de configuración del curso
+      </h2>
+      <ul class="flex flex-wrap gap-2 text-sm">
+        @for (item of configStatus(); track item.key) {
+          <li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ item.done ? 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)' : 'bg-(--color-surface-sunken) text-(--color-text-muted)' }}">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">
+              {{ item.done ? 'check_circle' : 'radio_button_unchecked' }}
+            </span>
+            {{ item.label }}
+          </li>
+        }
+      </ul>
+      <div class="flex flex-wrap gap-2">
+        @if (canManageCourse() && !c.homeroom_teacher_id) {
+          <button
+            type="button"
+            data-testid="config-assign-homeroom"
+            (click)="openEditCourseDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">person_add</span>
+            Asignar docente guía
+          </button>
+        }
+        @if (canManageSubjects() && courseSubjects().length === 0) {
+          <button
+            type="button"
+            data-testid="config-add-subject"
+            (click)="openAddSubjectDialog()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+            Agregar materia
+          </button>
+        }
+        @if (canEnroll()) {
+          <a
+            data-testid="config-enroll"
+            routerLink="/enrollment/enrollments"
+            [queryParams]="{ course_id: c.id }"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">how_to_reg</span>
+            Matricular estudiante
+          </a>
+        }
+      </div>
+    </section>
+
     <section class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>

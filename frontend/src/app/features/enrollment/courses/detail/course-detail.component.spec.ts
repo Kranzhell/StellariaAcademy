@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { Role } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { CourseResponse, Page } from '@features/enrollment/enrollment.types';
 import { environment } from '@env/environment';
 
@@ -39,6 +41,14 @@ const emptyCourseSubjects: Page<unknown> = {
 };
 
 const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
+const enrollmentCountUrl = `${environment.apiBaseUrl}/enrollments?course_id=${COURSE_ID}&status=active&page=1&page_size=1`;
+const activeEnrollments = {
+  items: [],
+  page: 1,
+  page_size: 1,
+  total_pages: 1,
+  total_items: 0,
+};
 
 const homeroomCourse: CourseResponse = {
   ...course,
@@ -56,7 +66,8 @@ describe('CourseDetailComponent', () => {
   let fixture: ComponentFixture<CourseDetailComponent>;
   let http: HttpTestingController;
 
-  async function createComponent(): Promise<void> {
+  async function createComponent(role?: Role): Promise<void> {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [CourseDetailComponent],
       providers: [
@@ -65,6 +76,17 @@ describe('CourseDetailComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
+    if (role) {
+      TestBed.inject(SessionService).start({
+        token: 'jwt-fake',
+        username: 'director',
+        expires_at: '2030-01-01T00:00:00Z',
+        user_id: '00000000-0000-0000-0000-0000000000b0',
+        employee_id: null,
+        email: 'director@example.com',
+        role,
+      });
+    }
     fixture = TestBed.createComponent(CourseDetailComponent);
     fixture.componentRef.setInput('id', COURSE_ID);
     http = TestBed.inject(HttpTestingController);
@@ -80,12 +102,14 @@ describe('CourseDetailComponent', () => {
     courseReq.flush(course);
     const csReq = http.expectOne(courseSubjectsUrl);
     csReq.flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
   });
 
   it('renders the course section and year-school label', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');
@@ -95,6 +119,7 @@ describe('CourseDetailComponent', () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Lovelace, Ada (DOC-1)');
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -122,6 +147,7 @@ describe('CourseDetailComponent', () => {
       total_pages: 1,
       total_items: 1,
     });
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
     http
       .expectOne(
         `${environment.apiBaseUrl}/teacher-assignments?course_subject_id=cs-1&page=1&page_size=20`,
@@ -167,5 +193,24 @@ describe('CourseDetailComponent', () => {
     );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+  });
+
+  it('shows the configuration checklist and links enrollment with the course preselected', async () => {
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    fixture.detectChanges();
+
+    const block = fixture.debugElement.query(By.css('[data-testid="course-config-status"]'));
+    expect(block).not.toBeNull();
+    expect(block.nativeElement.textContent).toContain('Docente guía pendiente');
+    expect(block.nativeElement.textContent).toContain('Sin materias configuradas');
+    expect(block.nativeElement.textContent).toContain('0 / 30 estudiantes matriculados');
+
+    const enrollLink = fixture.debugElement.query(By.css('[data-testid="config-enroll"]'));
+    expect(enrollLink.nativeElement.getAttribute('href')).toContain(
+      `/enrollment/enrollments?course_id=${COURSE_ID}`,
+    );
   });
 });

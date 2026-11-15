@@ -105,9 +105,46 @@ export class CourseDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
+  /// Estudiantes activos del curso (para el estado de configuración).
+  protected readonly activeEnrollmentCount = signal<number | null>(null);
+
   /// Materias del curso (course_subjects). Se cargan al renderizar el detail.
   protected readonly courseSubjects = signal<CourseSubjectSummary[]>([]);
   protected readonly csLoading = signal(false);
+
+  protected readonly canEnroll = computed(() => this.session.can(Permission.EnrollmentManage));
+
+  /// Checklist de configuración del curso con acciones directas para lo que falte.
+  protected readonly configStatus = computed(() => {
+    const course = this.course();
+    const subjects = this.courseSubjects().length;
+    const enrolled = this.activeEnrollmentCount();
+    return [
+      {
+        key: 'homeroom',
+        done: Boolean(course?.homeroom_teacher_id),
+        label: course?.homeroom_teacher_id
+          ? 'Docente guía asignado'
+          : 'Docente guía pendiente',
+      },
+      {
+        key: 'subjects',
+        done: subjects > 0,
+        label:
+          subjects > 0
+            ? `${subjects} materia${subjects === 1 ? '' : 's'} configurada${subjects === 1 ? '' : 's'}`
+            : 'Sin materias configuradas',
+      },
+      {
+        key: 'students',
+        done: (enrolled ?? 0) > 0,
+        label:
+          enrolled === null
+            ? 'Consultando matrículas…'
+            : `${enrolled} / ${course?.max_capacity ?? 0} estudiantes matriculados`,
+      },
+    ];
+  });
 
   // ── Estado del modal agregar materia ─────────────────────────
 
@@ -425,10 +462,22 @@ export class CourseDetailComponent {
       });
   }
 
+  /// Cuenta las matrículas activas del curso para el checklist de configuración.
+  private loadEnrollmentCount(courseId: string): void {
+    this.enrollment
+      .listEnrollments({ course_id: courseId, status: 'active', page: 1, page_size: 1 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => this.activeEnrollmentCount.set(page.total_items),
+        error: () => this.activeEnrollmentCount.set(null),
+      });
+  }
+
   private load(id: string): void {
     this.loading.set(true);
     this.loadError.set(null);
     this.notFound.set(false);
+    this.activeEnrollmentCount.set(null);
     this.enrollment
       .getCourse(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -437,6 +486,7 @@ export class CourseDetailComponent {
           this.course.set(c);
           this.loading.set(false);
           this.loadCourseSubjects(c.id);
+          this.loadEnrollmentCount(c.id);
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
@@ -484,8 +534,7 @@ export class CourseDetailComponent {
   }
 
   /// Carga las asignaciones de cada materia para mostrar su docente vigente.
-  private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {
-    if (courseSubjects.length === 0) {
+  private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {    if (courseSubjects.length === 0) {
       return;
     }
     forkJoin(
