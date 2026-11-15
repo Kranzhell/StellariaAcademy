@@ -21,6 +21,14 @@ import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 //   - 'danger'  → botón rojo (eliminar, desvincular)
 //   - 'neutral' → botón accent primario (resto)
 //
+// Contrato asíncrono: `confirm` SOLO emite; el diálogo NO se cierra solo.
+// El padre ejecuta la petición, marca `submitting` mientras espera y cierra
+// con `[open]="false"` en el `next`. Si el backend falla, escribe el texto en
+// `errorMessage`, que se pinta dentro del modal sin cerrarlo.
+//
+// Mientras `submitting` es true se bloquean cancelar, ESC y el backdrop para
+// no perder el feedback de un borrado en vuelo.
+//
 // Mientras el dialog está abierto, OverlayHostService reubica
 // `.cdk-overlay-container` dentro del <dialog> nativo (mismo trato que
 // <stl-form-dialog>) para que cualquier popover CDK proyectado (no se
@@ -40,6 +48,8 @@ export class ConfirmDialogComponent {
   readonly confirmLabel = input('Confirmar');
   readonly cancelLabel = input('Cancelar');
   readonly confirmTone = input<'danger' | 'neutral'>('neutral');
+  readonly submitting = input(false);
+  readonly errorMessage = input<string | null>(null);
 
   readonly openChange = output<boolean>();
   readonly confirm = output<void>();
@@ -82,11 +92,16 @@ export class ConfirmDialogComponent {
   }
 
   protected onConfirmClick(): void {
+    if (this.submitting()) {
+      return;
+    }
     this.confirm.emit();
-    this.openChange.emit(false);
   }
 
   private emitCancel(): void {
+    if (this.submitting()) {
+      return;
+    }
     this.cancel.emit();
     if (this.open()) {
       this.openChange.emit(false);

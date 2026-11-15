@@ -6,6 +6,7 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
+import { ToastContainerComponent } from '@shared/toast/toast-container.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 
 // =============================================================================
@@ -82,6 +83,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     WordmarkComponent,
     AvatarPillComponent,
     BottomSheetComponent,
+    ToastContainerComponent,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',

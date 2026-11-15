@@ -14,8 +14,10 @@ import { ConfirmDialogComponent } from './confirm-dialog.component';
       [confirmLabel]="confirmLabel()"
       [cancelLabel]="cancelLabel()"
       [confirmTone]="confirmTone()"
+      [submitting]="submitting()"
+      [errorMessage]="errorMessage()"
       (cancel)="cancelCount.set(cancelCount() + 1)"
-      (confirm)="confirmCount.set(confirmCount() + 1)"
+      (confirm)="onConfirm()"
       (openChange)="open.set($event)" />
   `,
 })
@@ -26,8 +28,19 @@ class TestHostComponent {
   confirmLabel = signal('Eliminar');
   cancelLabel = signal('Cancelar');
   confirmTone = signal<'danger' | 'neutral'>('danger');
+  submitting = signal(false);
+  errorMessage = signal<string | null>(null);
   cancelCount = signal(0);
   confirmCount = signal(0);
+  /** Simula el cierre exitoso que haría el padre en `next`. */
+  closeOnConfirm = true;
+
+  onConfirm(): void {
+    this.confirmCount.set(this.confirmCount() + 1);
+    if (this.closeOnConfirm) {
+      this.open.set(false);
+    }
+  }
 }
 
 describe('ConfirmDialogComponent', () => {
@@ -85,13 +98,45 @@ describe('ConfirmDialogComponent', () => {
     expect(dialog.hasAttribute('open')).toBe(false);
   });
 
-  it('emits confirm and closes when the confirm button is clicked', () => {
-    render();
+  it('emits confirm without closing; the parent closes on success', () => {
+    render({ closeOnConfirm: false });
     openDialog();
     confirmButton.click();
     fixture.detectChanges();
     expect(host.confirmCount()).toBe(1);
-    expect(host.open()).toBe(false);
+    expect(host.open()).toBe(true);
+    expect(dialog.hasAttribute('open')).toBe(true);
+
+    host.open.set(false);
+    fixture.detectChanges();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('keeps the dialog open and renders the error message when the action fails', () => {
+    render({ closeOnConfirm: false });
+    openDialog();
+    confirmButton.click();
+    fixture.detectChanges();
+
+    host.errorMessage.set('No se pudo eliminar: el registro tiene dependencias.');
+    fixture.detectChanges();
+
+    expect(dialog.hasAttribute('open')).toBe(true);
+    const error = fixture.debugElement.query(By.css('[data-testid="confirm-error"]'));
+    expect(error?.nativeElement.textContent).toContain('No se pudo eliminar');
+  });
+
+  it('disables the actions and blocks cancel/backdrop while submitting', () => {
+    render({ closeOnConfirm: false, submitting: signal(true) });
+    openDialog();
+
+    expect(confirmButton.disabled).toBe(true);
+    expect(cancelButton.disabled).toBe(true);
+
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.cancelCount()).toBe(0);
+    expect(host.open()).toBe(true);
   });
 
   it('emits cancel and closes when the cancel button is clicked', () => {
