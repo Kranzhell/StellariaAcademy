@@ -207,8 +207,8 @@ export class StudentDetailComponent {
     const raw = this.editForm.getRawValue();
     const body: UpdateStudentRequest = {
       student_code: raw.student_code.trim() || undefined,
-      admission_date: raw.admission_date || undefined,
-      exit_date: raw.exit_date || undefined,
+      admission_date: raw.admission_date || null,
+      exit_date: raw.exit_date || null,
     };
     this.directory
       .updateStudent(s.id, body)

@@ -113,6 +113,29 @@ describe('EmployeeDetailComponent', () => {
       expect((positionInput.nativeElement as HTMLInputElement).value).toBe('Docente de Matemáticas');
     });
 
+    it('sends ended_on null when the field is emptied (reactivar al empleado)', () => {
+      const withEndDate: EmployeeResponse = { ...employee, ended_on: '2026-06-30' };
+      render(employee.id);
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(withEndDate);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ ended_on: '' });
+
+      fixture.debugElement
+        .query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`);
+      expect(req.request.body.ended_on).toBeNull();
+      req.flush({ ...employee, ended_on: null });
+      fixture.detectChanges();
+    });
+
     it('PATCHes the form payload and updates the displayed employee', () => {
       render(employee.id);
       http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
@@ -137,6 +160,7 @@ describe('EmployeeDetailComponent', () => {
         position: 'Docente titular',
         specialty: 'Cálculo',
         hired_on: '2026-01-15',
+        ended_on: null,
       });
       req.flush({ ...employee, position: 'Docente titular', specialty: 'Cálculo' });
       fixture.detectChanges();

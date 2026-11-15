@@ -111,6 +111,54 @@ describe('PersonDetailComponent', () => {
       expect((firstNameInput.nativeElement as HTMLInputElement).value).toBe('Ada');
     });
 
+    it('keeps the email when editing other fields', () => {
+      const withEmail: PersonResponse = { ...person, email: 'ada@test.edu' };
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(withEmail);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const emailInput = fixture.debugElement.query(By.css('#edit-person-email'));
+      expect((emailInput.nativeElement as HTMLInputElement).value).toBe('ada@test.edu');
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ phone: '+58 412 1111111' });
+
+      fixture.debugElement
+        .query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`);
+      expect(req.request.body.email).toBe('ada@test.edu');
+      req.flush({ ...withEmail, phone: '+58 412 1111111' });
+      fixture.detectChanges();
+    });
+
+    it('sends birth_date null when the field is emptied', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['editForm'].patchValue({ birth_date: '' });
+
+      fixture.debugElement
+        .query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`);
+      expect(req.request.body.birth_date).toBeNull();
+      req.flush({ ...person, birth_date: null });
+      fixture.detectChanges();
+    });
+
     it('PATCHes the form payload and updates the displayed person', () => {
       renderWithId(person.id);
       http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);

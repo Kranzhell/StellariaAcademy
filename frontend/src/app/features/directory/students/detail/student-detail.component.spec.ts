@@ -177,6 +177,7 @@ describe('StudentDetailComponent', () => {
       expect(req.request.body).toEqual({
         student_code: 'EST-001',
         admission_date: '2026-09-01',
+        exit_date: null,
       });
       req.flush({ ...student, admission_date: '2026-09-01' });
       fixture.detectChanges();

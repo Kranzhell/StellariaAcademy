@@ -105,11 +105,12 @@ export interface GuardianResponse {
 }
 
 /// PATCH /api/v1/people/{id}. Todos los campos son opcionales; el servicio
-/// del backend exige al menos uno. `email: ''` borra el email.
+/// del backend exige al menos uno. `email: ''` borra el email y `birth_date:
+/// null` limpia la fecha (omitirla la conserva).
 export interface UpdatePersonRequest {
   first_names?: string;
   last_names?: string;
-  birth_date?: string;
+  birth_date?: string | null;
   gender?: GenderType;
   address?: string;
   phone?: string;
@@ -124,15 +125,17 @@ export interface UpdateEmployeeRequest {
   position?: string;
   specialty?: string;
   hired_on?: string;
-  ended_on?: string;
+  /** `null` limpia la fecha de egreso; omitirla la conserva. */
+  ended_on?: string | null;
 }
 
 /// PATCH /api/v1/students/{id}. Todos opcionales; el servicio exige al
 /// menos uno.
 export interface UpdateStudentRequest {
   student_code?: string;
-  admission_date?: string;
-  exit_date?: string;
+  /** `null` limpia la fecha; omitirla la conserva. */
+  admission_date?: string | null;
+  exit_date?: string | null;
 }
 
 /// PATCH /api/v1/guardians/{id}. Todos opcionales; el servicio exige al

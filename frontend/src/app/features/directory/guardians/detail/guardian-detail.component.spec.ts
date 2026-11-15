@@ -72,6 +72,26 @@ describe('GuardianDetailComponent', () => {
     req.flush(guardian);
   });
 
+  it('shows the linked person document, birth date and address', () => {
+    const complete: GuardianResponse = {
+      ...guardian,
+      person: {
+        ...guardian.person,
+        document_type: 'V',
+        document_number: '12345678',
+        birth_date: '1980-02-03',
+        address: 'Av. Siempre Viva 742',
+      },
+    };
+    render(complete.id);
+    http.expectOne(`${environment.apiBaseUrl}/guardians/${complete.id}`).flush(complete);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Venezolano 12345678');
+    expect(text).toContain('1980');
+    expect(text).toContain('Av. Siempre Viva 742');
+  });
+
   it('renders the guardian fields including the occupation', () => {
     render(guardian.id);
     http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`).flush(guardian);

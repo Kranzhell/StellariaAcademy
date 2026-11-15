@@ -12,6 +12,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
+import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -24,6 +25,12 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+
+const DOCUMENT_TYPE_LABELS = new Map([
+  ['V', 'Venezolano'],
+  ['E', 'Extranjero'],
+  ['P', 'Pasaporte'],
+]);
 
 // =============================================================================
 // GuardianDetailComponent
@@ -94,6 +101,24 @@ export class GuardianDetailComponent {
     const g = this.guardian();
     return g ? personAvatarTone(g.person.first_names, g.person.last_names) : 'bg-brand-300 text-brand-700';
   });
+
+  protected readonly documentLabel = computed(() => {
+    const p = this.guardian()?.person;
+    if (!p || !p.document_type || !p.document_number) return null;
+    return `${DOCUMENT_TYPE_LABELS.get(p.document_type) ?? p.document_type} ${p.document_number}`;
+  });
+
+  protected readonly birthDateLabel = computed(() => {
+    const birthDate = this.guardian()?.person.birth_date;
+    if (!birthDate) return null;
+    return new Intl.DateTimeFormat('es-VE', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(parseLocalDate(birthDate));
+  });
+
+  protected readonly addressLabel = computed(() => this.guardian()?.person.address ?? null);
 
   constructor() {
     effect(() => {

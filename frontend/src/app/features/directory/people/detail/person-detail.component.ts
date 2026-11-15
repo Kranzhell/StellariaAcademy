@@ -189,7 +189,7 @@ export class PersonDetailComponent {
       first_names: raw.first_names.trim(),
       last_names: raw.last_names.trim(),
       gender: (raw.gender || undefined) as GenderType | undefined,
-      birth_date: raw.birth_date || undefined,
+      birth_date: raw.birth_date || null,
       address: raw.address.trim() || undefined,
       phone: raw.phone.trim() || undefined,
       // El email se precarga con `person.email`: si el usuario lo borra, la

@@ -46,6 +46,18 @@
           <dd class="mt-1 text-(--color-text)">{{ g.occupation }}</dd>
         </div>
       }
+      @if (documentLabel(); as document) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Documento de identidad</dt>
+          <dd class="mt-1 text-(--color-text)">{{ document }}</dd>
+        </div>
+      }
+      @if (birthDateLabel(); as birthDate) {
+        <div>
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de nacimiento</dt>
+          <dd class="mt-1 text-(--color-text)">{{ birthDate }}</dd>
+        </div>
+      }
       <div>
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email</dt>
         <dd class="mt-1 text-(--color-text-muted)">{{ g.person.email ?? 'No disponible' }}</dd>
@@ -54,6 +66,12 @@
         <div>
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Teléfono</dt>
           <dd class="mt-1 text-(--color-text)">{{ g.person.phone }}</dd>
+        </div>
+      }
+      @if (addressLabel(); as address) {
+        <div class="sm:col-span-2">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Dirección</dt>
+          <dd class="mt-1 text-(--color-text)">{{ address }}</dd>
         </div>
       }
     </dl>

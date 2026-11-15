@@ -189,7 +189,7 @@ export class EmployeeDetailComponent {
       position: raw.position.trim() || undefined,
       specialty: raw.specialty.trim() || undefined,
       hired_on: raw.hired_on || undefined,
-      ended_on: raw.ended_on || undefined,
+      ended_on: raw.ended_on || null,
     };
     this.directory
       .updateEmployee(e.id, body)
