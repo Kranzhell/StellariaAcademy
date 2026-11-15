@@ -156,8 +156,22 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   nombre real vive en `people.first_names`/`last_names`.
 - **Errores**: `{ "error": "<code>", "description": "<texto>" }` (ErrorDetail
   de Loco) con códigos estables (`validation_error`, `invalid_credentials`,
-  `forbidden`, `not_found`, `bootstrap_done`, …).
+  `forbidden`, `not_found`, `bootstrap_done`, …). Enrollment añade
+  `school_year_closed`, `employee_not_active`,
+  `employee_not_eligible_for_teaching`, `subject_code_taken`,
+  `subject_name_taken`, `course_year_level_section_taken`,
+  `course_capacity_exceeded`, `course_capacity_below_current`,
+  `course_subject_already_in_course`, `teacher_assignment_multiple_primary`,
+  `teacher_assignment_duplicate`, `student_already_enrolled_in_year`,
+  `student_already_enrolled_in_course` y `enrollment_invalid_status_transition`.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
+- **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
+  deriva de `academic_level.stage` y **nunca** se elige en formularios. En
+  Preescolar/Primaria el Docente de Aula se auto-asigna (`role='primary'`,
+  `status='active'`) a las materias `is_specialty = false`; las especialidades
+  y todo Bachillerato exigen asignación explícita en `teacher_assignments`.
+  `course_subjects` se direcciona por su propio id
+  (`/courses/{course_id}/subjects/{course_subject_id}`).
 - **Contraseñas**: Argon2, **mínimo 8** caracteres. Login timing-safe contra
   enumeración de usuarios.
 - Comentarios y strings de log en español; mensajes de error al usuario
