@@ -63,4 +63,40 @@ impl Model {
             .order_by_asc(Column::Id);
         fetch_page(db, select, query).await
     }
+
+    /// Lista todos los resultados de lapso de una matrícula, ordenados por
+    /// materia y lapso. Es la base del boletín integral.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_for_enrollment(
+        db: &impl ConnectionTrait,
+        enrollment_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .order_by_asc(Column::CourseSubjectId)
+            .order_by_asc(Column::TermId)
+            .all(db)
+            .await?)
+    }
+
+    /// Lista los resultados de lapso de una materia de curso en todas sus
+    /// matrículas, ordenados por matrícula y lapso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_for_course_subject(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .order_by_asc(Column::EnrollmentId)
+            .order_by_asc(Column::TermId)
+            .all(db)
+            .await?)
+    }
 }

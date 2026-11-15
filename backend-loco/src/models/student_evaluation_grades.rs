@@ -136,18 +136,42 @@ impl Model {
         course_subject_id: Uuid,
         term_id: Uuid,
     ) -> ModelResult<Vec<(Self, evaluations::Model)>> {
-        let rows = Entity::find()
+        Self::list_valid_joined(db, course_subject_id, Some(term_id)).await
+    }
+
+    /// Notas válidas (no anuladas) de las evaluaciones `published`/`closed` de
+    /// una materia de curso a lo largo de todos sus lapsos.
+    ///
+    /// Es la base del literal anual de Primaria.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_valid_for_course_subject(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+    ) -> ModelResult<Vec<(Self, evaluations::Model)>> {
+        Self::list_valid_joined(db, course_subject_id, None).await
+    }
+
+    async fn list_valid_joined(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+        term_id: Option<Uuid>,
+    ) -> ModelResult<Vec<(Self, evaluations::Model)>> {
+        let mut select = Entity::find()
             .filter(Column::CourseSubjectId.eq(course_subject_id))
             .filter(Column::VoidedAt.is_null())
             .find_also_related(evaluations::Entity)
-            .filter(evaluations::Column::TermId.eq(term_id))
             .filter(evaluations::Column::DeletedAt.is_null())
             .filter(
                 evaluations::Column::Status
                     .is_in([EvaluationStatus::Published, EvaluationStatus::Closed]),
-            )
-            .all(db)
-            .await?;
+            );
+        if let Some(term_id) = term_id {
+            select = select.filter(evaluations::Column::TermId.eq(term_id));
+        }
+        let rows = select.all(db).await?;
         Ok(rows
             .into_iter()
             .filter_map(|(grade, evaluation)| evaluation.map(|evaluation| (grade, evaluation)))

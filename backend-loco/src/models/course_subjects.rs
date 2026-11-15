@@ -8,6 +8,7 @@ use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
 
+use super::courses;
 use super::subjects;
 
 pub type CourseSubjects = Entity;
@@ -133,5 +134,50 @@ impl Model {
             })
             .map(|(course_subject, _)| course_subject)
             .collect())
+    }
+
+    /// Lista las materias activas de todos los cursos de un año escolar, junto
+    /// con su curso.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_for_school_year(
+        db: &impl ConnectionTrait,
+        school_year_id: Uuid,
+    ) -> ModelResult<Vec<(Self, Option<courses::Model>)>> {
+        Ok(Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(courses::Entity)
+            .filter(courses::Column::SchoolYearId.eq(school_year_id))
+            .filter(courses::Column::DeletedAt.is_null())
+            .order_by_asc(Column::ReportCardOrder)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
+    /// Lista materias activas por id junto con su curso. Conserva el orden de
+    /// `report_card_order`.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_by_ids(
+        db: &impl ConnectionTrait,
+        ids: &[Uuid],
+    ) -> ModelResult<Vec<(Self, Option<courses::Model>)>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(Entity::find()
+            .filter(Column::Id.is_in(ids.to_vec()))
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(courses::Entity)
+            .filter(courses::Column::DeletedAt.is_null())
+            .order_by_asc(Column::ReportCardOrder)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
     }
 }
