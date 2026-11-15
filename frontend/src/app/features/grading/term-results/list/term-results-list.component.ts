@@ -1,27 +1,13 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import {
-  CourseResponse,
-  CourseSubjectResponse,
-  EnrollmentResponse,
-} from '@features/enrollment/enrollment.types';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { GradingService } from '@features/grading/grading.service';
-import {
-  CreateTermResultRequest,
-  QualitativeGrade,
-  TermResultResponse,
-  Page,
-} from '@features/grading/grading.types';
+import { TermResultResponse } from '@features/grading/grading.types';
 import {
   formatDateTime,
   formatGrade,
@@ -30,37 +16,12 @@ import {
 } from '@features/grading/utils/grading-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
-import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
-const QUALITATIVE_GRADE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'E', label: 'E — Excelente' },
-  { value: 'B', label: 'B — Bueno' },
-  { value: 'R', label: 'R — Regular' },
-  { value: 'A', label: 'A — Aprobado' },
-  { value: 'C', label: 'C — Condicionado' },
-  { value: 'D', label: 'D — Deficiente' },
-];
-
-const STEPS: ReadonlyArray<WizardStep> = [
-  { id: 'when', label: 'Año, lapso y curso' },
-  { id: 'what', label: 'Materia, estudiante y nota final' },
-];
-
-const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
-  ['school_year_id', 'course_id'],
-  ['course_subject_id', 'enrollment_id'],
-];
+const PAGE_SIZE = 20;
 
 @Component({
   selector: 'stl-term-results-list',
-  imports: [
-    RouterLink,
-    ReactiveFormsModule,
-    TextInputComponent,
-    SelectComponent,
-    WizardFormDialogComponent,
-  ],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent],
   templateUrl: './term-results-list.component.html',
   styleUrl: './term-results-list.component.scss',
 })
@@ -71,16 +32,21 @@ export class TermResultsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<TermResultResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(0);
+  protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly viaHomeroomView = signal(false);
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly selectedCourseSubjectId = signal('');
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
+  protected readonly contextReady = computed(() => this.selectedCourseSubjectId() !== '');
+  protected readonly isEmpty = computed(
+    () => this.contextReady() && this.items().length === 0 && !this.loading(),
+  );
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
-
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
@@ -93,66 +59,78 @@ export class TermResultsListComponent {
     });
   });
 
-  // ── Estado del modal crear (wizard 2 pasos) ────────────
+  // ── Filtro y cierre de lapso ──────────────────────────────────────────────
 
-  protected readonly createOpen = signal(false);
-  protected readonly createSubmitting = signal(false);
-  protected readonly createError = signal<string | null>(null);
-  protected readonly createFormId = 'create-term-result-form';
-  protected readonly currentStep = signal(0);
-  protected readonly steps = STEPS;
-  protected readonly qualitativeOptions = QUALITATIVE_GRADE_OPTIONS;
-
-  protected readonly schoolYearOptions = signal<SelectOption[]>([]);
-  protected readonly termOptions = signal<SelectOption[]>([]);
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
-  protected readonly enrollmentOptions = signal<SelectOption[]>([]);
+  protected readonly termOptions = signal<SelectOption[]>([]);
+  private coursesById = new Map<string, CourseResponse>();
 
-  protected readonly createForm = new FormGroup({
-    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    term_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  protected readonly calculateSubmitting = signal(false);
+  protected readonly calculateMessage = signal<string | null>(null);
+  protected readonly calculateError = signal<string | null>(null);
+
+  protected readonly filterForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    enrollment_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    quantitative_final: new FormControl<number | null>(null, { validators: [Validators.min(0), Validators.max(20)] }),
-    qualitative_final: new FormControl<string>(''),
+    term_id: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadCourseOptions();
 
-    this.createForm.controls.school_year_id.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((syId) => {
-        this.createForm.controls.term_id.setValue('', { emitEvent: false });
-        this.termOptions.set([]);
-        if (syId) this.loadTermsForYear(syId);
-      });
-
-    this.createForm.controls.course_id.valueChanges
+    this.filterForm.controls.course_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courseId) => {
-        this.createForm.controls.course_subject_id.setValue('', { emitEvent: false });
-        this.createForm.controls.enrollment_id.setValue('', { emitEvent: false });
+        this.filterForm.controls.course_subject_id.setValue('', { emitEvent: false });
+        this.filterForm.controls.term_id.setValue('', { emitEvent: false });
+        this.selectedCourseSubjectId.set('');
         this.courseSubjectOptions.set([]);
-        this.enrollmentOptions.set([]);
+        this.termOptions.set([]);
+        this.resetList();
         if (courseId) {
-          this.loadCourseSubjects(courseId);
-          this.loadEnrollmentsForCourse(courseId);
+          this.loadFilterCourseSubjects(courseId);
+          this.loadFilterTerms(courseId);
         }
       });
+
+    this.filterForm.controls.course_subject_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseSubjectId) => {
+        this.selectedCourseSubjectId.set(courseSubjectId);
+        this.reload();
+      });
+    this.filterForm.controls.term_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.reload());
   }
 
-  protected loadPage(cursor: string | null): void {
+  // ── Listado ──────────────────────────────────────────────────────────────
+
+  protected reload(): void {
+    if (!this.filterForm.controls.course_subject_id.value) {
+      this.resetList();
+      return;
+    }
+    this.loadPage(1);
+  }
+
+  protected loadPage(page: number): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    if (!courseSubjectId) return;
     this.loading.set(true);
+    const termId = this.filterForm.controls.term_id.value || undefined;
     this.grading
-      .listTermResults(cursor === null ? undefined : { cursor })
+      .listTermResults(courseSubjectId, { term_id: termId, page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<TermResultResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (response) => {
+          this.items.update((current) =>
+            page === 1 ? response.items : [...current, ...response.items],
+          );
+          this.page.set(response.page);
+          this.totalPages.set(response.total_pages);
+          this.viaHomeroomView.set(response.via_homeroom_view);
           this.loading.set(false);
         },
         error: () => {
@@ -162,10 +140,16 @@ export class TermResultsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore()) {
+      this.loadPage(this.page() + 1);
     }
+  }
+
+  private resetList(): void {
+    this.items.set([]);
+    this.page.set(0);
+    this.totalPages.set(0);
+    this.viaHomeroomView.set(false);
   }
 
   protected onSearch(value: string): void {
@@ -177,15 +161,15 @@ export class TermResultsListComponent {
   }
 
   protected gradeText(r: TermResultResponse): string {
-    return formatGrade(r.quantitative_final, r.qualitative_final);
+    return formatGrade(r.quantitative_final, r.qualitative_ebra);
   }
 
   protected gradeTone(r: TermResultResponse): string {
     if (r.quantitative_final) {
       return quantitativeGradeTone(r.quantitative_final);
     }
-    if (r.qualitative_final) {
-      return qualitativeGradeTone(r.qualitative_final);
+    if (r.qualitative_ebra) {
+      return qualitativeGradeTone(r.qualitative_ebra);
     }
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   }
@@ -200,154 +184,89 @@ export class TermResultsListComponent {
     return name ? `Lapso ${r.term.term_number} · ${name}` : `Lapso ${r.term.term_number}`;
   }
 
-  // ── Wizard de creación ──────────────────────────────
+  // ── Cierre de lapso ──────────────────────────────────────────────────────
 
-  protected openCreateDialog(): void {
-    this.createError.set(null);
-    this.currentStep.set(0);
-    this.createForm.reset({
-      school_year_id: '',
-      term_id: '',
-      course_id: '',
-      course_subject_id: '',
-      enrollment_id: '',
-      quantitative_final: null,
-      qualitative_final: '',
-    });
-    this.termOptions.set([]);
-    this.courseSubjectOptions.set([]);
-    this.enrollmentOptions.set([]);
-    this.loadCreateDependencies();
-    this.createOpen.set(true);
+  protected canCalculate(): boolean {
+    return (
+      this.filterForm.controls.course_subject_id.value !== '' &&
+      this.filterForm.controls.term_id.value !== ''
+    );
   }
 
-  protected closeCreateDialog(): void {
-    this.createOpen.set(false);
-  }
-
-  protected onNext(): void {
-    if (!this.validateCurrentStep()) return;
-    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
-  }
-
-  protected onPrevious(): void {
-    this.currentStep.update((n) => Math.max(n - 1, 0));
-  }
-
-  private validateCurrentStep(): boolean {
-    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
-    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
-    if (!allValid) {
-      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
-    }
-    return allValid;
-  }
-
-  protected submitCreate(): void {
-    if (this.createForm.invalid) {
-      this.createForm.markAllAsTouched();
+  protected calculate(): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    const termId = this.filterForm.controls.term_id.value;
+    if (!courseSubjectId || !termId) {
+      this.calculateError.set('Selecciona una materia y un lapso para cerrar.');
       return;
     }
-    const raw = this.createForm.getRawValue();
-    const quantitative = raw.quantitative_final;
-    const qualitative = (raw.qualitative_final || null) as QualitativeGrade | null;
-    if (quantitative === null && !qualitative) {
-      this.createError.set('Debes ingresar una nota final cuantitativa o cualitativa.');
-      return;
-    }
-    this.createSubmitting.set(true);
-    this.createError.set(null);
-    const request: CreateTermResultRequest = {
-      enrollment_id: raw.enrollment_id,
-      course_subject_id: raw.course_subject_id,
-      term_id: raw.term_id,
-      quantitative_final: quantitative ?? undefined,
-      qualitative_final: qualitative ?? undefined,
-    };
+    this.calculateSubmitting.set(true);
+    this.calculateError.set(null);
+    this.calculateMessage.set(null);
     this.grading
-      .createTermResult(request)
+      .calculateTermResults(courseSubjectId, termId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (created) => {
-          this.items.update((current) => [created, ...current]);
-          this.createSubmitting.set(false);
-          this.createOpen.set(false);
+        next: (summary) => {
+          this.calculateSubmitting.set(false);
+          this.calculateMessage.set(
+            `Lapso cerrado: ${summary.calculated} estudiante(s); ${summary.skipped} sin notas válidas.`,
+          );
+          this.loadPage(1);
         },
         error: (err) => {
-          this.createSubmitting.set(false);
-          this.createError.set(err?.error?.message ?? 'No se pudo crear el resultado.');
+          this.calculateSubmitting.set(false);
+          this.calculateError.set(
+            err?.error?.description ?? 'No se pudo cerrar el lapso.',
+          );
         },
       });
   }
 
-  private loadCreateDependencies(): void {
-    this.academicCalendar
-      .listSchoolYears({ page: 1, page_size: 50 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
-        },
-      });
+  // ── Carga de dependencias ─────────────────────────────────────────────────
+
+  private loadCourseOptions(): void {
     this.enrollment
       .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          this.coursesById = new Map(page.items.map((course) => [course.id, course]));
           this.courseOptions.set(
-            page.items.map((c) => ({
-              value: c.id,
-              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}`,
+            page.items.map((course) => ({
+              value: course.id,
+              label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
             })),
           );
         },
       });
   }
 
-  private loadTermsForYear(schoolYearId: string): void {
-    this.academicCalendar
-      .listTerms(schoolYearId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (terms) => {
-          this.termOptions.set(
-            terms.map((t) => ({
-              value: t.id,
-              label: t.name ?? `Lapso ${t.term_number}`,
-            })),
-          );
-        },
-      });
-  }
-
-  private loadCourseSubjects(courseId: string): void {
+  private loadFilterCourseSubjects(courseId: string): void {
     this.enrollment
       .listCourseSubjects(courseId, { page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
           this.courseSubjectOptions.set(
-            page.items.map((cs) => ({
-              value: cs.id,
-              label: cs.subject?.name ?? 'Materia',
-            })),
+            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );
         },
       });
   }
 
-  private loadEnrollmentsForCourse(courseId: string): void {
-    this.enrollment
-      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
+  private loadFilterTerms(courseId: string): void {
+    const yearId = this.coursesById.get(courseId)?.school_year_id;
+    if (!yearId) return;
+    this.academicCalendar
+      .listTerms(yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.enrollmentOptions.set(
-            page.items.map((en) => ({
-              value: en.id,
-              label: en.student?.student_code ?? en.id,
-            })),
-          );
+        next: (terms) => {
+          this.termOptions.set([
+            { value: '', label: 'Todos los lapsos' },
+            ...terms.map((t) => ({ value: t.id, label: t.name ?? `Lapso ${t.term_number}` })),
+          ]);
         },
       });
   }

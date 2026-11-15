@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
-import { EvaluationResponse } from '@features/grading/grading.types';
+import { EvaluationResponse, EvaluationStatus } from '@features/grading/grading.types';
 import {
   evaluationStatusLabel,
   evaluationStatusTone,
@@ -35,10 +35,13 @@ export class EvaluationDetailComponent {
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+  protected readonly transitionSubmitting = signal(false);
+  protected readonly transitionError = signal<string | null>(null);
 
   protected readonly canManage = computed(() =>
     this.session.hasPermission(Permission.EvaluationManage),
   );
+  protected readonly canDelete = computed(() => this.evaluation()?.status === 'draft');
 
   constructor() {
     effect(() => {
@@ -91,6 +94,28 @@ export class EvaluationDetailComponent {
 
   protected createdAtLabel(e: EvaluationResponse): string {
     return formatDateTime(e.created_at);
+  }
+
+  protected changeStatus(status: EvaluationStatus): void {
+    const current = this.evaluation();
+    if (!current) return;
+    this.transitionSubmitting.set(true);
+    this.transitionError.set(null);
+    this.grading
+      .updateEvaluation(current.id, { status })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.evaluation.set(updated);
+          this.transitionSubmitting.set(false);
+        },
+        error: (err) => {
+          this.transitionSubmitting.set(false);
+          this.transitionError.set(
+            err?.error?.description ?? 'No se pudo cambiar el estado.',
+          );
+        },
+      });
   }
 
   protected openDeleteDialog(): void {

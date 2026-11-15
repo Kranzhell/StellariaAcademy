@@ -22,74 +22,117 @@
     <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
   </nav>
 
-  <stl-text-input
-    inputId="evaluations-search"
-    label="Buscar"
-    type="search"
-    placeholder="Título de la evaluación"
-    helperText="Filtra sobre los resultados ya cargados. Carga más para ampliar la búsqueda."
-    (input)="onSearch(($any($event.target)).value)" />
+  <form
+    [formGroup]="filterForm"
+    data-testid="evaluations-filter"
+    class="grid gap-3 sm:grid-cols-3 border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    <stl-select
+      inputId="eval-filter-course"
+      label="Curso"
+      [required]="true"
+      [options]="courseOptions()"
+      [formControl]="filterForm.controls.course_id" />
+    <stl-select
+      inputId="eval-filter-course-subject"
+      label="Materia"
+      [required]="true"
+      helperText="Selecciona primero un curso."
+      [options]="courseSubjectOptions()"
+      [formControl]="filterForm.controls.course_subject_id" />
+    <stl-select
+      inputId="eval-filter-term"
+      label="Lapso"
+      [options]="termOptions()"
+      [formControl]="filterForm.controls.term_id" />
+  </form>
 
-  @if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">edit_note</span>
-      <p class="font-medium text-(--color-text)">No hay evaluaciones registradas todavía</p>
-      <p class="text-sm mt-1">Pídele al director o coordinador que cree la primera.</p>
-    </div>
-  } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
-      <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
-      <button
-        type="button"
-        (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
-        Limpiar búsqueda
-      </button>
+  @if (!contextReady()) {
+    <div data-testid="select-context" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">filter_alt</span>
+      <p class="font-medium text-(--color-text)">Selecciona un curso y una materia</p>
+      <p class="text-sm mt-1">Las evaluaciones se listan y crean por materia del curso.</p>
     </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (evaluation of filtered(); track evaluation.id) {
-        <li>
-          <a
-            [routerLink]="['/grading/evaluations', evaluation.id]"
-            class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <div class="flex items-start justify-between gap-2">
-              <span class="font-medium text-(--color-text) truncate">{{ evaluation.title }}</span>
-              <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(evaluation.status) }}">
-                {{ statusLabel(evaluation.status) }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-xs text-(--color-text-muted)">
-              <span>#{{ evaluation.evaluation_number }}</span>
-              @if (evaluation.due_on) {
-                <span class="flex items-center gap-1">
-                  <span class="material-symbols-outlined text-base" aria-hidden="true">event</span>
-                  {{ dueOnLabel(evaluation) }}
-                </span>
-              }
-            </div>
-          </a>
-        </li>
-      }
-    </ul>
+    @if (viaHomeroomView()) {
+      <p class="text-xs px-3 py-2 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+        Vista de solo lectura como Docente Guía de la sección.
+      </p>
+    }
 
-    @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        @if (loading()) {
-          <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
-          Cargando…
-        } @else {
-          Cargar más
+    <stl-text-input
+      inputId="evaluations-search"
+      label="Buscar"
+      type="search"
+      placeholder="Título de la evaluación"
+      helperText="Filtra sobre los resultados ya cargados."
+      (input)="onSearch(($any($event.target)).value)" />
+
+    @if (isEmpty()) {
+      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">edit_note</span>
+        <p class="font-medium text-(--color-text)">No hay evaluaciones registradas todavía</p>
+        <p class="text-sm mt-1">Crea la primera evaluación para esta materia y lapso.</p>
+      </div>
+    } @else if (hasNoMatches()) {
+      <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+        <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+        <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
+        <button
+          type="button"
+          (click)="clearSearch()"
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          Limpiar búsqueda
+        </button>
+      </div>
+    } @else {
+      <ul class="grid gap-3 sm:grid-cols-2">
+        @for (evaluation of filtered(); track evaluation.id) {
+          <li>
+            <a
+              [routerLink]="['/grading/evaluations', evaluation.id]"
+              class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+              <div class="flex items-start justify-between gap-2">
+                <span class="font-medium text-(--color-text) truncate">{{ evaluation.title }}</span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(evaluation.status) }}">
+                  {{ statusLabel(evaluation.status) }}
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs text-(--color-text-muted)">
+                <span>#{{ evaluation.evaluation_number }}</span>
+                <span class="flex items-center gap-2">
+                  @if (evaluation.weight_percentage) {
+                    <span>{{ evaluation.weight_percentage }}%</span>
+                  }
+                  @if (evaluation.due_on) {
+                    <span class="flex items-center gap-1">
+                      <span class="material-symbols-outlined text-base" aria-hidden="true">event</span>
+                      {{ dueOnLabel(evaluation) }}
+                    </span>
+                  }
+                </span>
+              </div>
+            </a>
+          </li>
         }
-      </button>
+      </ul>
+
+      @if (hasMore()) {
+        <button
+          type="button"
+          data-testid="load-more"
+          (click)="loadMore()"
+          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+          [disabled]="loading()">
+          @if (loading()) {
+            <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+            Cargando…
+          } @else {
+            Cargar más
+          }
+        </button>
+      }
     }
   }
 </section>
@@ -124,7 +167,7 @@
         label="Curso"
         [required]="true"
         helperText="Cargará las materias del curso en el siguiente paso."
-        [options]="courseOptions()"
+        [options]="createCourseOptions()"
         [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
         [touched]="createForm.controls.course_id.touched"
         [formControl]="createForm.controls.course_id" />
@@ -137,7 +180,7 @@
         label="Materia del curso"
         [required]="true"
         helperText="Selecciona primero un curso para cargar las materias."
-        [options]="courseSubjectOptions()"
+        [options]="createCourseSubjectOptions()"
         [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
         [touched]="createForm.controls.course_subject_id.touched"
         [formControl]="createForm.controls.course_subject_id" />
@@ -152,7 +195,7 @@
         label="Lapso"
         [required]="true"
         helperText="Selecciona primero un año escolar para cargar los lapsos."
-        [options]="termOptions()"
+        [options]="createTermOptions()"
         [invalid]="createForm.controls.term_id.invalid && createForm.controls.term_id.touched"
         [touched]="createForm.controls.term_id.touched"
         [formControl]="createForm.controls.term_id" />
@@ -168,35 +211,19 @@
         [invalid]="createForm.controls.title.invalid && createForm.controls.title.touched"
         [touched]="createForm.controls.title.touched"
         [formControl]="createForm.controls.title" />
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="eval-number"
-          label="Número"
-          type="text"
-          [required]="true"
-          helperText="Único por (materia, lapso)."
-          [invalid]="createForm.controls.evaluation_number.invalid && createForm.controls.evaluation_number.touched"
-          [touched]="createForm.controls.evaluation_number.touched"
-          [formControl]="createForm.controls.evaluation_number" />
-        <stl-text-input
-          inputId="eval-weight"
-          label="Peso % (opcional)"
-          type="text"
-          helperText="0–100; suma del curso ≤ 100."
-          [invalid]="createForm.controls.weight_percentage.invalid && createForm.controls.weight_percentage.touched"
-          [touched]="createForm.controls.weight_percentage.touched"
-          [formControl]="createForm.controls.weight_percentage" />
-      </div>
+      <stl-text-input
+        inputId="eval-weight"
+        label="Peso % (solo Bachillerato)"
+        type="text"
+        helperText="Obligatorio en Bachillerato (0.01–100); la suma del lapso no puede superar 100."
+        [invalid]="createForm.controls.weight_percentage.invalid && createForm.controls.weight_percentage.touched"
+        [touched]="createForm.controls.weight_percentage.touched"
+        [formControl]="createForm.controls.weight_percentage" />
       <stl-date-input
         inputId="eval-due-on"
         label="Fecha de entrega (opcional)"
         helperText="Formato DD/MM/AAAA."
         [formControl]="createForm.controls.due_on" />
-      <stl-select
-        inputId="eval-status"
-        label="Estado"
-        [options]="statusOptions"
-        [formControl]="createForm.controls.status" />
       <stl-text-input
         inputId="eval-description"
         label="Descripción (opcional)"

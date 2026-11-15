@@ -15,18 +15,61 @@
           <p class="text-sm text-(--color-text-muted)">Evaluación #{{ e.evaluation_number }}</p>
         </div>
         @if (canManage()) {
-          <button
-            type="button"
-            data-testid="delete-evaluation"
-            (click)="openDeleteDialog()"
-            class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
-            <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
-            Eliminar
-          </button>
+          <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+            @if (e.status === 'draft') {
+              <button
+                type="button"
+                data-testid="publish-evaluation"
+                [disabled]="transitionSubmitting()"
+                (click)="changeStatus('published')"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">publish</span>
+                Publicar
+              </button>
+            }
+            @if (e.status === 'published') {
+              <button
+                type="button"
+                data-testid="close-evaluation"
+                [disabled]="transitionSubmitting()"
+                (click)="changeStatus('closed')"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">lock</span>
+                Cerrar
+              </button>
+            }
+            @if (e.status === 'draft' || e.status === 'published') {
+              <button
+                type="button"
+                data-testid="cancel-evaluation"
+                [disabled]="transitionSubmitting()"
+                (click)="changeStatus('cancelled')"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors disabled:opacity-50">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">block</span>
+                Cancelar
+              </button>
+            }
+            @if (canDelete()) {
+              <button
+                type="button"
+                data-testid="delete-evaluation"
+                (click)="openDeleteDialog()"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
+                Eliminar
+              </button>
+            }
+          </div>
         }
       </div>
     }
   </header>
+
+  @if (transitionError(); as err) {
+    <p role="alert" data-testid="transition-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
+      {{ err }}
+    </p>
+  }
 
   @if (deleteError(); as err) {
     <p role="alert" data-testid="delete-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">

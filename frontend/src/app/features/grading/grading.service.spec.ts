@@ -26,11 +26,67 @@ describe('GradingService', () => {
     http.verify();
   });
 
+  it('listEvaluations hace GET /course-subjects/{id}/evaluations', () => {
+    service.listEvaluations('cs-1', { term_id: 't-1', page: 2, page_size: 20 }).subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/evaluations`,
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('term_id')).toBe('t-1');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('page_size')).toBe('20');
+    req.flush({});
+  });
+
+  it('createEvaluation hace POST con el course_subject en la ruta', () => {
+    service
+      .createEvaluation('cs-1', { term_id: 't-1', title: 'Examen', weight_percentage: 40 })
+      .subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/evaluations`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.title).toBe('Examen');
+    expect(req.request.body.weight_percentage).toBe(40);
+    req.flush({});
+  });
+
+  it('upsertGrade hace PUT /evaluations/{id}/grades/{enrollment}', () => {
+    service
+      .upsertGrade('eval-1', 'enr-1', { quantitative_grade: 15.25 })
+      .subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/evaluations/eval-1/grades/enr-1`,
+    );
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body.quantitative_grade).toBe(15.25);
+    req.flush({});
+  });
+
+  it('voidGrade hace POST al endpoint de anulación con el motivo', () => {
+    service.voidGrade('eval-1', 'enr-1', { void_reason: 'Inasistencia' }).subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/evaluations/eval-1/grades/enr-1/void`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.void_reason).toBe('Inasistencia');
+    req.flush({});
+  });
+
+  it('calculateTermResults hace POST al cierre de lapso', () => {
+    service.calculateTermResults('cs-1', 'term-1').subscribe();
+    const req = http.expectOne(
+      (r) =>
+        r.url ===
+        `${environment.apiBaseUrl}/course-subjects/cs-1/terms/term-1/results/calculate`,
+    );
+    expect(req.request.method).toBe('POST');
+    req.flush({ calculated: 0, skipped: 0 });
+  });
+
   it('getGradebook hace GET /gradebook con course_subject_id y term_id', () => {
     service.getGradebook('cs-1', 't-1').subscribe();
-    const req = http.expectOne(
-      (r) => r.url === `${environment.apiBaseUrl}/gradebook`,
-    );
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/gradebook`);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('course_subject_id')).toBe('cs-1');
     expect(req.request.params.get('term_id')).toBe('t-1');
