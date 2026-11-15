@@ -216,6 +216,27 @@ Arma el plan en modo Plan para implementar:
 
 ## ETAPA 4 — Workspace de Calificaciones, Cierre de Preescolar y Boletín Imprimible
 
+> **Estado:** completada en su alcance operativo (13 commits: 3 de backend, 9 de
+> frontend/tests y 1 de documentación). Cierra los hallazgos `#2`, `#8`, `#9`,
+> `#13`, `#16` (cierres de grading), `#20` y `#29`. Las mejoras del boletín
+> (`#21`, `#22`) y la impresión institucional quedan como feature pendiente y no
+> forman parte de esta etapa. El enriquecimiento de DTOs y los endpoints de
+> detalle por id se registran en
+> `docs/decisions/0005-summaries-legibles-grading.md`; no hubo migraciones.
+>
+> **Resultado:**
+> - Notas, resultados de lapso y resultados anuales muestran estudiante, materia,
+>   régimen y curso por nombre; los detalles cargan por `GET /grades/{id}` y
+>   `GET /term-results/{id}` en lugar de buscar en una página de 50.
+> - La captura y la corrección de notas respetan el `grading_regime` de la
+>   materia, el wizard solo ofrece evaluaciones `published` y el motivo de la
+>   corrección queda auditado.
+> - El cierre de lapso de Preescolar captura el `descriptive_summary` por
+>   estudiante y envía `results[]`.
+> - El gradebook revierte la celda si el `PUT` falla, marca las columnas cerradas
+>   y etiqueta cada control; los cierres de lapso/año y las transiciones de
+>   evaluación piden confirmación.
+
 ### 4.1 Objetivos de la Etapa 4
 
 1. **Identidad visible del Estudiante y de la Materia en todo `/grading` (`#9`, `#13`):**
