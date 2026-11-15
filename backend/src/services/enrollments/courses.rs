@@ -7,7 +7,8 @@
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DbErr, entity::prelude::DateTimeWithTimeZone, sea_query::Expr,
+    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter,
+    entity::prelude::DateTimeWithTimeZone, sea_query::Expr,
 };
 use uuid::Uuid;
 
@@ -16,17 +17,20 @@ use crate::{
     models::{
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
-        enrollments, schedule_slots, school_years, teacher_assignments,
+        employees, enrollments, schedule_slots, school_years, teacher_assignments,
     },
     services::audit::{self, AuditActor, action},
     services::directory::unique_violation_constraint,
     services::enrollments::{
-        begin_txn, ensure_homeroom_assignments, ensure_teaching_employee, ensure_year_open,
-        load_course_with_level, stage_uses_homeroom,
+        PersonLookup, begin_txn, ensure_homeroom_assignments, ensure_teaching_employee,
+        ensure_year_open, load_course_with_level, load_employee_summary, stage_uses_homeroom,
     },
     views::{
         common::Page,
-        enrollments::{CourseResponse, CreateCourseRequest, ListCoursesQuery, UpdateCourseRequest},
+        enrollments::{
+            CourseResponse, CreateCourseRequest, EmployeeSummary, ListCoursesQuery,
+            UpdateCourseRequest,
+        },
     },
 };
 
@@ -76,7 +80,26 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         &model,
         &level,
         Some(&school_year),
+        homeroom_summary(&ctx.db, &model).await?,
     ))
+}
+
+/// Summary del Docente de Aula / Profesor Guía, si el curso tiene uno.
+///
+/// # Errors
+///
+/// Cuando falla la consulta del empleado o de su persona.
+async fn homeroom_summary(
+    db: &impl ConnectionTrait,
+    course: &Model,
+) -> Result<Option<EmployeeSummary>> {
+    let Some(employee_id) = course.homeroom_teacher_id else {
+        return Ok(None);
+    };
+    let Some(employee) = employees::Entity::find_by_id(employee_id).one(db).await? else {
+        return Ok(None);
+    };
+    Ok(Some(load_employee_summary(db, &employee).await?))
 }
 
 /// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
@@ -101,9 +124,39 @@ pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<Cou
     let year_map: std::collections::HashMap<Uuid, school_years::Model> =
         years.into_iter().map(|year| (year.id, year)).collect();
 
+    let homeroom_ids: Vec<Uuid> = page
+        .page
+        .iter()
+        .filter_map(|(course, _level)| course.homeroom_teacher_id)
+        .collect();
+    let homeroom_employees = employees::Entity::find()
+        .filter(employees::Column::Id.is_in(homeroom_ids))
+        .all(&ctx.db)
+        .await?;
+    let person_lookup = PersonLookup::load(
+        &ctx.db,
+        homeroom_employees.iter().map(|employee| employee.person_id),
+    )
+    .await?;
+    let employee_map: std::collections::HashMap<Uuid, employees::Model> = homeroom_employees
+        .into_iter()
+        .map(|employee| (employee.id, employee))
+        .collect();
+
     Ok(Page::map(page, |(course, level)| {
         let level = level.expect("course.academic_level_id is NOT NULL and FK-enforced");
-        CourseResponse::from_parts(&course, &level, year_map.get(&course.school_year_id))
+        let homeroom_teacher = course
+            .homeroom_teacher_id
+            .and_then(|id| employee_map.get(&id))
+            .map(|employee| {
+                EmployeeSummary::from_parts(employee, person_lookup.get(employee.person_id))
+            });
+        CourseResponse::from_parts(
+            &course,
+            &level,
+            year_map.get(&course.school_year_id),
+            homeroom_teacher,
+        )
     }))
 }
 
@@ -121,6 +174,7 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
         &course,
         &level,
         school_year.as_ref(),
+        homeroom_summary(&ctx.db, &course).await?,
     ))
 }
 
@@ -213,6 +267,7 @@ pub async fn update(
         &updated,
         &level,
         Some(&school_year),
+        homeroom_summary(&ctx.db, &updated).await?,
     ))
 }
 

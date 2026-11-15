@@ -23,12 +23,15 @@ use crate::{
         students,
     },
     services::directory::unique_violation_constraint,
-    services::enrollments::{begin_txn, ensure_year_open, load_course_any, load_course_with_level},
+    services::enrollments::{
+        CourseLookup, PersonLookup, begin_txn, ensure_year_open, load_course_any,
+        load_course_summary, load_course_with_level, load_student_summary,
+    },
     views::{
         common::Page,
         enrollments::{
-            CreateEnrollmentRequest, EnrollmentResponse, ListEnrollmentsQuery,
-            UpdateEnrollmentRequest, parse_enrollment_status,
+            CreateEnrollmentRequest, EnrollmentResponse, EnrollmentStudentSummary,
+            ListEnrollmentsQuery, UpdateEnrollmentRequest, parse_enrollment_status,
         },
     },
 };
@@ -107,8 +110,8 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
 
     Ok(EnrollmentResponse::from_parts(
         &model,
-        Some(&student),
-        Some(&course),
+        Some(load_student_summary(&ctx.db, &student).await?),
+        Some(load_course_summary(&ctx.db, &course).await?),
     ))
 }
 
@@ -139,26 +142,22 @@ pub async fn list(
     .await?;
 
     let student_ids: Vec<Uuid> = page.page.iter().map(|row| row.student_id).collect();
-    let course_ids: Vec<Uuid> = page.page.iter().map(|row| row.course_id).collect();
     let students = students::Entity::find()
         .filter(students::Column::Id.is_in(student_ids))
         .all(&ctx.db)
         .await?;
-    let courses = courses::Entity::find()
-        .filter(courses::Column::Id.is_in(course_ids))
-        .all(&ctx.db)
-        .await?;
     let student_map: HashMap<Uuid, students::Model> =
-        students.into_iter().map(|row| (row.id, row)).collect();
-    let course_map: HashMap<Uuid, courses::Model> =
-        courses.into_iter().map(|row| (row.id, row)).collect();
+        students.iter().map(|row| (row.id, row.clone())).collect();
+    let person_lookup =
+        PersonLookup::load(&ctx.db, students.iter().map(|student| student.person_id)).await?;
+    let course_lookup =
+        CourseLookup::load(&ctx.db, page.page.iter().map(|row| row.course_id)).await?;
 
     Ok(Page::map(page, |row| {
-        EnrollmentResponse::from_parts(
-            &row,
-            student_map.get(&row.student_id),
-            course_map.get(&row.course_id),
-        )
+        let student = student_map.get(&row.student_id).map(|student| {
+            EnrollmentStudentSummary::from_parts(student, person_lookup.get(student.person_id))
+        });
+        EnrollmentResponse::from_parts(&row, student, course_lookup.summary(row.course_id))
     }))
 }
 
@@ -175,10 +174,18 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<EnrollmentResponse> {
     let course = courses::Entity::find_by_id(model.course_id)
         .one(&ctx.db)
         .await?;
+    let student_summary = match student.as_ref() {
+        Some(student) => Some(load_student_summary(&ctx.db, student).await?),
+        None => None,
+    };
+    let course_summary = match course.as_ref() {
+        Some(course) => Some(load_course_summary(&ctx.db, course).await?),
+        None => None,
+    };
     Ok(EnrollmentResponse::from_parts(
         &model,
-        student.as_ref(),
-        course.as_ref(),
+        student_summary,
+        course_summary,
     ))
 }
 
@@ -252,10 +259,14 @@ pub async fn update(
         .update(&ctx.db)
         .await
         .map_err(map_enrollment_unique)?;
+    let student_summary = match student.as_ref() {
+        Some(student) => Some(load_student_summary(&ctx.db, student).await?),
+        None => None,
+    };
     Ok(EnrollmentResponse::from_parts(
         &updated,
-        student.as_ref(),
-        Some(&course),
+        student_summary,
+        Some(load_course_summary(&ctx.db, &course).await?),
     ))
 }
 

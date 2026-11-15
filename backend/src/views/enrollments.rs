@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_levels, course_subjects, courses, employees, enrollments, school_years,
+    academic_levels, course_subjects, courses, employees, enrollments, people, school_years,
     sea_orm_active_enums::{EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus},
     students, subjects, teacher_assignments,
 };
@@ -393,6 +393,9 @@ pub struct CourseResponse {
     pub grading_regime: String,
     pub school_year: Option<SchoolYearSummary>,
     pub academic_level: AcademicLevelSummary,
+    /// Docente de Aula / Profesor Guía con su nombre legible: la UI nunca
+    /// muestra el UUID crudo.
+    pub homeroom_teacher: Option<EmployeeSummary>,
 }
 
 impl CourseResponse {
@@ -401,6 +404,7 @@ impl CourseResponse {
         course: &courses::Model,
         level: &academic_levels::Model,
         school_year: Option<&school_years::Model>,
+        homeroom_teacher: Option<EmployeeSummary>,
     ) -> Self {
         Self {
             id: course.id,
@@ -412,6 +416,7 @@ impl CourseResponse {
             grading_regime: regime_to_str(level.grading_regime).to_string(),
             school_year: school_year.map(SchoolYearSummary::from),
             academic_level: AcademicLevelSummary::from(level),
+            homeroom_teacher,
         }
     }
 }
@@ -550,6 +555,25 @@ pub struct CourseSubjectSummary {
     pub course_id: Uuid,
     pub subject_id: Uuid,
     pub subject_name: Option<String>,
+    /// Curso al que pertenece la materia, con nivel y año legibles.
+    pub course: Option<EnrollmentCourseSummary>,
+}
+
+impl CourseSubjectSummary {
+    #[must_use]
+    pub fn from_parts(
+        course_subject: &course_subjects::Model,
+        subject_name: Option<&str>,
+        course: Option<EnrollmentCourseSummary>,
+    ) -> Self {
+        Self {
+            id: course_subject.id,
+            course_id: course_subject.course_id,
+            subject_id: course_subject.subject_id,
+            subject_name: subject_name.map(str::to_string),
+            course,
+        }
+    }
 }
 
 // =============================================================================
@@ -627,16 +651,27 @@ pub struct EmployeeSummary {
     pub id: Uuid,
     pub employee_code: Option<String>,
     pub employee_type: String,
+    pub first_names: Option<String>,
+    pub last_names: Option<String>,
 }
 
-impl From<&employees::Model> for EmployeeSummary {
-    fn from(model: &employees::Model) -> Self {
+impl EmployeeSummary {
+    #[must_use]
+    pub fn from_parts(model: &employees::Model, person: Option<&people::Model>) -> Self {
         Self {
             id: model.id,
             employee_code: model.employee_code.clone(),
             employee_type: crate::views::directory::employee_type_to_str(model.employee_type)
                 .to_string(),
+            first_names: person.map(|person| person.first_names.clone()),
+            last_names: person.map(|person| person.last_names.clone()),
         }
+    }
+}
+
+impl From<&employees::Model> for EmployeeSummary {
+    fn from(model: &employees::Model) -> Self {
+        Self::from_parts(model, None)
     }
 }
 
@@ -658,9 +693,8 @@ impl TeacherAssignmentResponse {
     #[must_use]
     pub fn from_parts(
         assignment: &teacher_assignments::Model,
-        course_subject: Option<&course_subjects::Model>,
-        subject_name: Option<&str>,
-        employee: Option<&employees::Model>,
+        course_subject: Option<CourseSubjectSummary>,
+        employee: Option<EmployeeSummary>,
     ) -> Self {
         Self {
             id: assignment.id,
@@ -671,13 +705,8 @@ impl TeacherAssignmentResponse {
             valid_from: assignment.valid_from,
             valid_until: assignment.valid_until,
             workload_percentage: format!("{:.2}", assignment.workload_percentage),
-            course_subject: course_subject.map(|course_subject| CourseSubjectSummary {
-                id: course_subject.id,
-                course_id: course_subject.course_id,
-                subject_id: course_subject.subject_id,
-                subject_name: subject_name.map(str::to_string),
-            }),
-            employee: employee.map(EmployeeSummary::from),
+            course_subject,
+            employee,
         }
     }
 }
@@ -734,14 +763,25 @@ impl UpdateEnrollmentRequest {
 pub struct EnrollmentStudentSummary {
     pub id: Uuid,
     pub student_code: Option<String>,
+    pub first_names: Option<String>,
+    pub last_names: Option<String>,
+}
+
+impl EnrollmentStudentSummary {
+    #[must_use]
+    pub fn from_parts(model: &students::Model, person: Option<&people::Model>) -> Self {
+        Self {
+            id: model.id,
+            student_code: model.student_code.clone(),
+            first_names: person.map(|person| person.first_names.clone()),
+            last_names: person.map(|person| person.last_names.clone()),
+        }
+    }
 }
 
 impl From<&students::Model> for EnrollmentStudentSummary {
     fn from(model: &students::Model) -> Self {
-        Self {
-            id: model.id,
-            student_code: model.student_code.clone(),
-        }
+        Self::from_parts(model, None)
     }
 }
 
@@ -751,16 +791,33 @@ pub struct EnrollmentCourseSummary {
     pub section: String,
     pub school_year_id: Uuid,
     pub academic_level_id: Uuid,
+    /// Nivel académico legible (p. ej. `4.to Grado`).
+    pub academic_level_name: Option<String>,
+    /// Año escolar legible (p. ej. `Año Escolar 2026-2027`).
+    pub school_year_name: Option<String>,
+}
+
+impl EnrollmentCourseSummary {
+    #[must_use]
+    pub fn from_parts(
+        course: &courses::Model,
+        academic_level_name: Option<&str>,
+        school_year_name: Option<&str>,
+    ) -> Self {
+        Self {
+            id: course.id,
+            section: course.section.clone(),
+            school_year_id: course.school_year_id,
+            academic_level_id: course.academic_level_id,
+            academic_level_name: academic_level_name.map(str::to_string),
+            school_year_name: school_year_name.map(str::to_string),
+        }
+    }
 }
 
 impl From<&courses::Model> for EnrollmentCourseSummary {
     fn from(model: &courses::Model) -> Self {
-        Self {
-            id: model.id,
-            section: model.section.clone(),
-            school_year_id: model.school_year_id,
-            academic_level_id: model.academic_level_id,
-        }
+        Self::from_parts(model, None, None)
     }
 }
 
@@ -781,8 +838,8 @@ impl EnrollmentResponse {
     #[must_use]
     pub fn from_parts(
         enrollment: &enrollments::Model,
-        student: Option<&students::Model>,
-        course: Option<&courses::Model>,
+        student: Option<EnrollmentStudentSummary>,
+        course: Option<EnrollmentCourseSummary>,
     ) -> Self {
         Self {
             id: enrollment.id,
@@ -792,8 +849,8 @@ impl EnrollmentResponse {
             status: enrollment_status_to_str(enrollment.status).to_string(),
             enrollment_date: enrollment.enrollment_date,
             withdrawal_date: enrollment.withdrawal_date,
-            student: student.map(EnrollmentStudentSummary::from),
-            course: course.map(EnrollmentCourseSummary::from),
+            student,
+            course,
         }
     }
 }

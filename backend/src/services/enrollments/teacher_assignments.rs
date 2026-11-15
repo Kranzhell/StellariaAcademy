@@ -17,20 +17,22 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
-        course_subjects, courses, employees, subjects,
+        course_subjects, courses, employees, people, subjects,
         teacher_assignments::{ActiveModel, Model},
     },
     services::audit::{self, AuditActor, action},
     services::enrollments::{
-        NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
-        load_course_any, map_teacher_assignment_unique,
+        CourseLookup, NewAssignment, PersonLookup, begin_txn, ensure_teaching_employee,
+        ensure_year_open, insert_assignment, load_course_any, load_course_summary,
+        map_teacher_assignment_unique,
     },
     views::{
         common::Page,
         enrollments::{
-            CreateTeacherAssignmentRequest, ListTeacherAssignmentsQuery, TeacherAssignmentResponse,
-            UpdateTeacherAssignmentRequest, parse_teacher_role, parse_teacher_status,
-            teacher_role_to_str, teacher_status_to_str, workload_to_decimal,
+            CourseSubjectSummary, CreateTeacherAssignmentRequest, EmployeeSummary,
+            ListTeacherAssignmentsQuery, TeacherAssignmentResponse, UpdateTeacherAssignmentRequest,
+            parse_teacher_role, parse_teacher_status, teacher_role_to_str, teacher_status_to_str,
+            workload_to_decimal,
         },
     },
 };
@@ -101,14 +103,7 @@ pub async fn create(
     .await?;
     txn.commit().await?;
 
-    Ok(TeacherAssignmentResponse::from_parts(
-        &assignment,
-        Some(&course_subject),
-        subject_name(&ctx.db, course_subject.subject_id)
-            .await
-            .as_deref(),
-        Some(&employee),
-    ))
+    assignment_response(&ctx.db, &assignment, &course_subject, &course, &employee).await
 }
 
 /// Lista asignaciones vivas paginadas, con filtros por materia de curso y
@@ -150,18 +145,35 @@ pub async fn list(
         subjects.into_iter().map(|row| (row.id, row.name)).collect();
     let employee_map: HashMap<Uuid, employees::Model> =
         employees.into_iter().map(|row| (row.id, row)).collect();
+    let person_lookup = PersonLookup::load(
+        &ctx.db,
+        employee_map.values().map(|employee| employee.person_id),
+    )
+    .await?;
+    let course_lookup = CourseLookup::load(
+        &ctx.db,
+        course_subject_map
+            .values()
+            .map(|course_subject| course_subject.course_id),
+    )
+    .await?;
 
     Ok(Page::map(page, |row| {
         let course_subject = course_subject_map.get(&row.course_subject_id);
         let subject_name = course_subject
             .and_then(|course_subject| subject_map.get(&course_subject.subject_id))
             .map(String::as_str);
-        TeacherAssignmentResponse::from_parts(
-            &row,
-            course_subject,
-            subject_name,
-            employee_map.get(&row.employee_id),
-        )
+        let course_subject_summary = course_subject.map(|course_subject| {
+            CourseSubjectSummary::from_parts(
+                course_subject,
+                subject_name,
+                course_lookup.summary(course_subject.course_id),
+            )
+        });
+        let employee_summary = employee_map.get(&row.employee_id).map(|employee| {
+            EmployeeSummary::from_parts(employee, person_lookup.get(employee.person_id))
+        });
+        TeacherAssignmentResponse::from_parts(&row, course_subject_summary, employee_summary)
     }))
 }
 
@@ -175,19 +187,20 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<TeacherAssignmentResponse
     let course_subject = course_subjects::Entity::find_by_id(assignment.course_subject_id)
         .one(&ctx.db)
         .await?;
-    let subject_name = match course_subject.as_ref() {
-        Some(course_subject) => subject_name(&ctx.db, course_subject.subject_id).await,
-        None => None,
-    };
     let employee = employees::Entity::find_by_id(assignment.employee_id)
         .one(&ctx.db)
         .await?;
-    Ok(TeacherAssignmentResponse::from_parts(
-        &assignment,
-        course_subject.as_ref(),
-        subject_name.as_deref(),
-        employee.as_ref(),
-    ))
+    match (course_subject.as_ref(), employee.as_ref()) {
+        (Some(course_subject), Some(employee)) => {
+            let course = load_course_any(&ctx.db, course_subject.course_id).await?;
+            assignment_response(&ctx.db, &assignment, course_subject, &course, employee).await
+        }
+        _ => Ok(TeacherAssignmentResponse::from_parts(
+            &assignment,
+            None,
+            employee.as_ref().map(EmployeeSummary::from),
+        )),
+    }
 }
 
 /// Edita una asignación viva. Pasar a `inactive` fija `valid_until = hoy`
@@ -250,16 +263,25 @@ pub async fn update(
     )
     .await?;
     txn.commit().await?;
-    let subject_name = subject_name(&ctx.db, course_subject.subject_id).await;
     let employee = employees::Entity::find_by_id(updated.employee_id)
         .one(&ctx.db)
         .await?;
-    Ok(TeacherAssignmentResponse::from_parts(
-        &updated,
-        Some(&course_subject),
-        subject_name.as_deref(),
-        employee.as_ref(),
-    ))
+    match employee.as_ref() {
+        Some(employee) => {
+            assignment_response(&ctx.db, &updated, &course_subject, &course, employee).await
+        }
+        None => Ok(TeacherAssignmentResponse::from_parts(
+            &updated,
+            Some(CourseSubjectSummary::from_parts(
+                &course_subject,
+                subject_name(&ctx.db, course_subject.subject_id)
+                    .await
+                    .as_deref(),
+                Some(load_course_summary(&ctx.db, &course).await?),
+            )),
+            None,
+        )),
+    }
 }
 
 /// Aplica soft-delete a una asignación viva.
@@ -323,4 +345,32 @@ async fn subject_name(db: &impl ConnectionTrait, subject_id: Uuid) -> Option<Str
         .ok()
         .flatten()
         .map(|subject| subject.name)
+}
+
+/// Arma la respuesta de una asignación con materia, curso y docente legibles.
+///
+/// # Errors
+///
+/// Cuando falla la consulta del curso o de la persona del docente.
+async fn assignment_response(
+    db: &impl ConnectionTrait,
+    assignment: &Model,
+    course_subject: &course_subjects::Model,
+    course: &courses::Model,
+    employee: &employees::Model,
+) -> Result<TeacherAssignmentResponse> {
+    let subject_name = subject_name(db, course_subject.subject_id).await;
+    let course_summary = load_course_summary(db, course).await?;
+    let person = people::Entity::find_by_id(employee.person_id)
+        .one(db)
+        .await?;
+    Ok(TeacherAssignmentResponse::from_parts(
+        assignment,
+        Some(CourseSubjectSummary::from_parts(
+            course_subject,
+            subject_name.as_deref(),
+            Some(course_summary),
+        )),
+        Some(EmployeeSummary::from_parts(employee, person.as_ref())),
+    ))
 }

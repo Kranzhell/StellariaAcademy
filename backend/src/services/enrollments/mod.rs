@@ -13,11 +13,14 @@ pub mod enrollments;
 pub mod subjects;
 pub mod teacher_assignments;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, DbErr, entity::prelude::DateTimeWithTimeZone};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter,
+    entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -28,10 +31,14 @@ use crate::{
             TeacherAssignmentStatus,
         },
         academic_levels, course_subjects as course_subjects_model, courses as courses_model,
-        employees, school_years, teacher_assignments as teacher_assignments_model,
+        employees, people, school_years, students,
+        teacher_assignments as teacher_assignments_model,
     },
     services::directory::unique_violation_constraint,
-    views::academic_calendar::regime_to_str,
+    views::{
+        academic_calendar::regime_to_str,
+        enrollments::{EmployeeSummary, EnrollmentCourseSummary, EnrollmentStudentSummary},
+    },
 };
 
 /// Rol y carga con los que se crea una asignación automática de Docente de Aula.
@@ -131,6 +138,177 @@ pub(crate) async fn load_course_any(
         .one(db)
         .await?
         .ok_or_else(|| errors::not_found_error("Course was not found"))
+}
+
+/// Summary legible de un curso: nivel y año por nombre, nunca UUIDs.
+///
+/// # Errors
+///
+/// Cuando falla alguna de las consultas de nivel o año.
+pub(crate) async fn load_course_summary(
+    db: &impl ConnectionTrait,
+    course: &courses_model::Model,
+) -> Result<EnrollmentCourseSummary> {
+    let level = academic_levels::Entity::find_by_id(course.academic_level_id)
+        .one(db)
+        .await?;
+    let year = school_years::Entity::find_by_id(course.school_year_id)
+        .one(db)
+        .await?;
+    Ok(EnrollmentCourseSummary::from_parts(
+        course,
+        level.as_ref().map(|level| level.name.as_str()),
+        year.as_ref().map(|year| year.name.as_str()),
+    ))
+}
+
+/// Summary legible de un empleado con el nombre de su persona vinculada.
+///
+/// # Errors
+///
+/// Cuando falla la consulta de la persona.
+pub(crate) async fn load_employee_summary(
+    db: &impl ConnectionTrait,
+    employee: &employees::Model,
+) -> Result<EmployeeSummary> {
+    let person = people::Entity::find_by_id(employee.person_id)
+        .one(db)
+        .await?;
+    Ok(EmployeeSummary::from_parts(employee, person.as_ref()))
+}
+
+/// Summary legible de un estudiante con el nombre de su persona vinculada.
+///
+/// # Errors
+///
+/// Cuando falla la consulta de la persona.
+pub(crate) async fn load_student_summary(
+    db: &impl ConnectionTrait,
+    student: &students::Model,
+) -> Result<EnrollmentStudentSummary> {
+    let person = people::Entity::find_by_id(student.person_id)
+        .one(db)
+        .await?;
+    Ok(EnrollmentStudentSummary::from_parts(
+        student,
+        person.as_ref(),
+    ))
+}
+
+/// Cursos, niveles y años precargados en lote para armar summaries legibles.
+#[derive(Default)]
+pub(crate) struct CourseLookup {
+    courses: HashMap<Uuid, courses_model::Model>,
+    levels: HashMap<Uuid, academic_levels::Model>,
+    years: HashMap<Uuid, school_years::Model>,
+}
+
+impl CourseLookup {
+    /// Precarga los cursos, niveles y años de los ids dados.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla alguna consulta.
+    pub(crate) async fn load(
+        db: &impl ConnectionTrait,
+        course_ids: impl IntoIterator<Item = Uuid>,
+    ) -> Result<Self> {
+        let course_ids: Vec<Uuid> = course_ids
+            .into_iter()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        if course_ids.is_empty() {
+            return Ok(Self::default());
+        }
+        let courses = courses_model::Entity::find()
+            .filter(courses_model::Column::Id.is_in(course_ids))
+            .all(db)
+            .await?;
+        let level_ids: Vec<Uuid> = courses
+            .iter()
+            .map(|course| course.academic_level_id)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let year_ids: Vec<Uuid> = courses
+            .iter()
+            .map(|course| course.school_year_id)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let levels = academic_levels::Entity::find()
+            .filter(academic_levels::Column::Id.is_in(level_ids))
+            .all(db)
+            .await?;
+        let years = school_years::Entity::find()
+            .filter(school_years::Column::Id.is_in(year_ids))
+            .all(db)
+            .await?;
+        Ok(Self {
+            courses: courses
+                .into_iter()
+                .map(|course| (course.id, course))
+                .collect(),
+            levels: levels.into_iter().map(|level| (level.id, level)).collect(),
+            years: years.into_iter().map(|year| (year.id, year)).collect(),
+        })
+    }
+
+    /// Summary legible del curso, si fue precargado.
+    #[must_use]
+    pub(crate) fn summary(&self, course_id: Uuid) -> Option<EnrollmentCourseSummary> {
+        let course = self.courses.get(&course_id)?;
+        Some(EnrollmentCourseSummary::from_parts(
+            course,
+            self.levels
+                .get(&course.academic_level_id)
+                .map(|level| level.name.as_str()),
+            self.years
+                .get(&course.school_year_id)
+                .map(|year| year.name.as_str()),
+        ))
+    }
+}
+
+/// Personas precargadas en lote para armar nombres legibles.
+#[derive(Default)]
+pub(crate) struct PersonLookup {
+    people: HashMap<Uuid, people::Model>,
+}
+
+impl PersonLookup {
+    /// Precarga las personas de los ids dados.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub(crate) async fn load(
+        db: &impl ConnectionTrait,
+        person_ids: impl IntoIterator<Item = Uuid>,
+    ) -> Result<Self> {
+        let person_ids: Vec<Uuid> = person_ids
+            .into_iter()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        if person_ids.is_empty() {
+            return Ok(Self::default());
+        }
+        let rows = people::Entity::find()
+            .filter(people::Column::Id.is_in(person_ids))
+            .all(db)
+            .await?;
+        Ok(Self {
+            people: rows.into_iter().map(|person| (person.id, person)).collect(),
+        })
+    }
+
+    /// Persona vinculada, si fue precargada.
+    #[must_use]
+    pub(crate) fn get(&self, person_id: Uuid) -> Option<&people::Model> {
+        self.people.get(&person_id)
+    }
 }
 
 /// Indica si la etapa usa el modelo de Docente de Aula + Especialistas

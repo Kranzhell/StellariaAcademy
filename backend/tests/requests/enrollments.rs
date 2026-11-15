@@ -549,6 +549,12 @@ async fn list_courses_filters_by_year_level_and_homeroom() {
     let body = body_json(&response.text());
     assert_eq!(body["total_items"], 1);
     assert_eq!(body["items"][0]["section"], "A");
+    // El summary incluye el nombre legible del docente de aula, no solo su id.
+    assert_eq!(
+        body["items"][0]["homeroom_teacher"]["first_names"],
+        "Empleado DOC-001"
+    );
+    assert_eq!(body["items"][0]["homeroom_teacher"]["last_names"], "Prueba");
 }
 
 // ── Auto-asignación por etapa ──────────────────────────────────────────────
@@ -592,6 +598,29 @@ async fn primary_course_auto_assigns_homeroom_to_regular_subjects_only() {
         specialty_assignments.is_empty(),
         "las especialidades nunca se auto-asignan"
     );
+
+    // La respuesta HTTP de la asignación trae docente, materia y curso legibles.
+    let (key, value) = header(&token);
+    let listed = app
+        .server
+        .get(&format!(
+            "/api/v1/teacher-assignments?course_subject_id={}&page=1&page_size=10",
+            id_of(&regular_cs)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(listed.status_code(), 200);
+    let body = body_json(&listed.text());
+    assert_eq!(
+        body["items"][0]["employee"]["first_names"],
+        "Empleado DOC-001"
+    );
+    assert_eq!(body["items"][0]["employee"]["last_names"], "Prueba");
+    assert_eq!(
+        body["items"][0]["course_subject"]["subject_name"],
+        "Matemática"
+    );
+    assert_eq!(body["items"][0]["course_subject"]["course"]["section"], "A");
 }
 
 #[tokio::test]
@@ -1337,6 +1366,17 @@ async fn enrollment_list_filters_by_course_and_status() {
     let body = body_json(&filtered.text());
     assert_eq!(body["total_items"], 1);
     assert_eq!(body["items"][0]["course_id"], id_of(&first_course));
+    // Estudiante, curso y año viajan con nombre legible, no solo con UUIDs.
+    assert_eq!(
+        body["items"][0]["student"]["first_names"],
+        "Estudiante EST-001"
+    );
+    assert_eq!(body["items"][0]["student"]["last_names"], "Prueba");
+    assert!(body["items"][0]["course"]["academic_level_name"].is_string());
+    assert_eq!(
+        body["items"][0]["course"]["school_year_name"],
+        "Año Escolar 2026-2027"
+    );
 }
 
 #[tokio::test]
