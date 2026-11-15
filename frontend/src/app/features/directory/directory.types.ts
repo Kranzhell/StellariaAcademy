@@ -152,6 +152,30 @@ export interface LinkGuardianRequest {
   receives_notifications?: boolean;
 }
 
+export interface EmployeeProfileRef {
+  id: string;
+  employee_code: string | null;
+  employee_type: EmployeeType;
+  position: string | null;
+}
+
+export interface StudentProfileRef {
+  id: string;
+  student_code: string | null;
+}
+
+export interface GuardianProfileRef {
+  id: string;
+  occupation: string | null;
+}
+
+/** Respuesta de GET /people/{id}/profiles: perfiles activos de la persona. */
+export interface PersonProfilesResponse {
+  employee: EmployeeProfileRef | null;
+  student: StudentProfileRef | null;
+  guardian: GuardianProfileRef | null;
+}
+
 export interface StudentGuardianResponse {
   id: string;
   student_id: string;

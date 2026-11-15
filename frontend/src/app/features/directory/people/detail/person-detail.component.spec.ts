@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -6,11 +7,22 @@ import { By } from '@angular/platform-browser';
 
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
-import { PersonResponse } from '@features/directory/directory.types';
+import {
+  PersonProfilesResponse,
+  PersonResponse,
+} from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { PersonDetailComponent } from './person-detail.component';
-import { PeopleListComponent } from '../list/people-list.component';
+
+@Component({ selector: 'stl-directory-stub', template: '' })
+class DirectoryStubComponent {}
+
+const emptyProfiles: PersonProfilesResponse = {
+  employee: null,
+  student: null,
+  guardian: null,
+};
 
 const person: PersonResponse = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -36,7 +48,7 @@ describe('PersonDetailComponent', () => {
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([
-          { path: 'directory/people', component: PeopleListComponent },
+          { path: 'directory', component: DirectoryStubComponent },
         ] as Route[]),
       ],
     }).compileComponents();
@@ -60,27 +72,59 @@ describe('PersonDetailComponent', () => {
     fixture.detectChanges();
   }
 
+  function flushPerson(
+    response: PersonResponse = person,
+    profiles: PersonProfilesResponse = emptyProfiles,
+  ): void {
+    http.expectOne(`${environment.apiBaseUrl}/people/${response.id}`).flush(response);
+    http.expectOne(`${environment.apiBaseUrl}/people/${response.id}/profiles`).flush(profiles);
+    fixture.detectChanges();
+  }
+
   it('fetches the person by id on init', () => {
     renderWithId(person.id);
     const req = http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(person);
+    http
+      .expectOne(`${environment.apiBaseUrl}/people/${person.id}/profiles`)
+      .flush(emptyProfiles);
   });
 
   it('renders the person fields', () => {
     renderWithId(person.id);
-    http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-    fixture.detectChanges();
+    flushPerson();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('Venezolano 12345678');
     expect(text).toContain('Calle 1');
   });
 
+  it('links the profiles returned by the profiles endpoint', () => {
+    renderWithId(person.id);
+    flushPerson(person, {
+      employee: {
+        id: '00000000-0000-0000-0000-0000000000e1',
+        employee_code: 'DOC-001',
+        employee_type: 'teacher',
+        position: 'Docente',
+      },
+      student: null,
+      guardian: null,
+    });
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Perfiles vinculados');
+    expect(text).toContain('Docente');
+    const link = fixture.debugElement.query(By.css('[data-testid="profile-links"] a'));
+    expect(link.nativeElement.getAttribute('href')).toBe(
+      '/directory/employees/00000000-0000-0000-0000-0000000000e1',
+    );
+  });
+
   it('marks the email field as unavailable when the backend returns null', () => {
     renderWithId(person.id);
-    http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-    fixture.detectChanges();
+    flushPerson();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('No disponible');
   });
@@ -101,8 +145,7 @@ describe('PersonDetailComponent', () => {
 
     it('opens the dialog prefilled with the current person values', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -114,8 +157,7 @@ describe('PersonDetailComponent', () => {
     it('keeps the email when editing other fields', () => {
       const withEmail: PersonResponse = { ...person, email: 'ada@test.edu' };
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(withEmail);
-      fixture.detectChanges();
+      flushPerson(withEmail);
 
       fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -139,8 +181,7 @@ describe('PersonDetailComponent', () => {
 
     it('sends birth_date null when the field is emptied', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -161,8 +202,7 @@ describe('PersonDetailComponent', () => {
 
     it('PATCHes the form payload and updates the displayed person', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="edit-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -211,8 +251,7 @@ describe('PersonDetailComponent', () => {
 
     it('opens the confirm dialog when the delete button is clicked', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -223,8 +262,7 @@ describe('PersonDetailComponent', () => {
 
     it('soft-deletes the person and navigates back to the list on confirm', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
       fixture.detectChanges();
@@ -240,8 +278,7 @@ describe('PersonDetailComponent', () => {
 
     it('keeps the confirm dialog open with the backend message when the delete fails', () => {
       renderWithId(person.id);
-      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
-      fixture.detectChanges();
+      flushPerson();
 
       fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
       fixture.detectChanges();

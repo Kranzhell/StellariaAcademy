@@ -12,11 +12,12 @@ interface Surface {
 // =============================================================================
 // HomeComponent (Directory)
 // =============================================================================
-// Landing post-login del directorio. Macroestructura Ecosystem Index: cuatro
-// superficies de descubrimiento (personas, empleados, estudiantes,
-// representantes), cada una con un icono, copy honesto y un link a su
-// listado. No expone counts porque el backend aun no expone endpoints de
-// conteo y Hallmark prohibe inventar metricas.
+// Landing post-login del directorio. Macroestructura Ecosystem Index: tres
+// superficies operativas (estudiantes, representantes y personal), cada una con
+// un icono, copy honesto y un link a su listado. Las personas se consultan
+// desde el perfil vinculado de cada rol, no como entrada independiente. No
+// expone counts porque el backend aun no expone endpoints de conteo y Hallmark
+// prohibe inventar metricas.
 // =============================================================================
 
 @Component({
@@ -28,13 +29,7 @@ interface Surface {
 export class HomeComponent {
   protected readonly surfaces: ReadonlyArray<Surface> = [
     {
-      title: 'Personas',
-      description: 'Personas de la comunidad sin perfil asignado.',
-      icon: 'groups',
-      route: '/directory/people',
-    },
-    {
-      title: 'Empleados',
+      title: 'Personal del Plantel',
       description: 'Docentes, administrativos, directores y coordinadores.',
       icon: 'badge',
       route: '/directory/employees',

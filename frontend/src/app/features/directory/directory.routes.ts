@@ -15,11 +15,6 @@ export default [
         loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
       },
       {
-        path: 'people',
-        loadComponent: () =>
-          import('./people/list/people-list.component').then((m) => m.PeopleListComponent),
-      },
-      {
         path: 'people/:id',
         loadComponent: () =>
           import('./people/detail/person-detail.component').then((m) => m.PersonDetailComponent),

@@ -26,24 +26,24 @@ describe('HomeComponent', () => {
     expect(h1.nativeElement.textContent.trim().length).toBeGreaterThan(0);
   });
 
-  it('renders four surface tiles (people, employees, students, guardians)', () => {
+  it('renders three operational surface tiles (students, guardians, staff)', () => {
     render();
     const tiles = fixture.debugElement.queryAll(By.css('[data-testid="surface"]'));
-    expect(tiles.length).toBe(4);
+    expect(tiles.length).toBe(3);
     const labels = tiles.map((t) => t.nativeElement.textContent);
-    expect(labels.some((l) => l.includes('Personas'))).toBe(true);
-    expect(labels.some((l) => l.includes('Empleados'))).toBe(true);
+    expect(labels.some((l) => l.includes('Personal del Plantel'))).toBe(true);
     expect(labels.some((l) => l.includes('Estudiantes'))).toBe(true);
     expect(labels.some((l) => l.includes('Representantes'))).toBe(true);
+    expect(labels.some((l) => l.includes('Personas'))).toBe(false);
   });
 
   it('links each tile to the corresponding list route', () => {
     render();
     const tiles = fixture.debugElement.queryAll(By.css('a[data-testid="surface"]'));
     const hrefs = tiles.map((t) => t.nativeElement.getAttribute('href'));
-    expect(hrefs).toContain('/directory/people');
     expect(hrefs).toContain('/directory/employees');
     expect(hrefs).toContain('/directory/students');
     expect(hrefs).toContain('/directory/guardians');
+    expect(hrefs).not.toContain('/directory/people');
   });
 });

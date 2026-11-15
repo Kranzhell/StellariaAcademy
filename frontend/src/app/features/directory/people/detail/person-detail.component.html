@@ -1,7 +1,7 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/people" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+  <a routerLink="/directory" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
     <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
-    Volver a personas
+    Volver al directorio
   </a>
 
   @if (person(); as p) {
@@ -75,6 +75,27 @@
         </div>
       }
     </dl>
+
+    @if (profileLinks().length > 0) {
+      <section class="flex flex-col gap-3">
+        <h2 class="text-sm font-medium text-(--color-text)">Perfiles vinculados</h2>
+        <ul class="grid gap-3 sm:grid-cols-2" data-testid="profile-links">
+          @for (profile of profileLinks(); track profile.label) {
+            <li>
+              <a
+                [routerLink]="profile.route"
+                class="flex items-center justify-between gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl px-4 py-3 hover:border-(--color-accent) transition-colors">
+                <span class="flex flex-col">
+                  <span class="text-xs uppercase tracking-wide text-(--color-text-muted)">{{ profile.label }}</span>
+                  <span class="font-medium text-(--color-text)">{{ profile.detail }}</span>
+                </span>
+                <span class="material-symbols-outlined text-lg text-(--color-text-muted)" aria-hidden="true">arrow_forward</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
   } @else if (loadError(); as err) {

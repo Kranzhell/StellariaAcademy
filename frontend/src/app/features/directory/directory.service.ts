@@ -16,6 +16,7 @@ import {
   ListStudentsParams,
   Page,
   PersonInput,
+  PersonProfilesResponse,
   PersonResponse,
   StudentGuardianResponse,
   StudentResponse,
@@ -58,6 +59,10 @@ export class DirectoryService {
 
   updatePerson(id: string, input: UpdatePersonRequest): Observable<PersonResponse> {
     return this.http.patch<PersonResponse>(`/people/${id}`, input);
+  }
+
+  getPersonProfiles(id: string): Observable<PersonProfilesResponse> {
+    return this.http.get<PersonProfilesResponse>(`/people/${id}/profiles`);
   }
 
   // ── Empleados ────────────────────────────────────────────────────────

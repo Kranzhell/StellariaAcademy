@@ -18,6 +18,7 @@ import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   GenderType,
+  PersonProfilesResponse,
   PersonResponse,
   UpdatePersonRequest,
 } from '@features/directory/directory.types';
@@ -51,6 +52,19 @@ const DOCUMENT_TYPE_LABELS = new Map([
   ['P', 'Pasaporte'],
 ]);
 
+const EMPLOYEE_TYPE_LABELS = new Map([
+  ['teacher', 'Docente'],
+  ['administrative', 'Administrativo'],
+  ['director', 'Director'],
+  ['coordinator', 'Coordinador'],
+]);
+
+interface ProfileLink {
+  label: string;
+  detail: string;
+  route: string[];
+}
+
 @Component({
   selector: 'stl-person-detail',
   imports: [
@@ -80,6 +94,7 @@ export class PersonDetailComponent {
   private readonly router = inject(Router);
 
   protected readonly person = signal<PersonResponse | null>(null);
+  protected readonly profiles = signal<PersonProfilesResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly notFound = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -132,6 +147,37 @@ export class PersonDetailComponent {
     if (!p || !p.document_type || !p.document_number) return null;
     const typeLabel = DOCUMENT_TYPE_LABELS.get(p.document_type) ?? p.document_type;
     return `${typeLabel} ${p.document_number}`;
+  });
+
+  /** Perfiles activos de la persona, con su ruta de detalle. */
+  protected readonly profileLinks = computed<ProfileLink[]>(() => {
+    const profiles = this.profiles();
+    if (!profiles) return [];
+    const links: ProfileLink[] = [];
+    if (profiles.employee) {
+      links.push({
+        label: 'Empleado',
+        detail:
+          EMPLOYEE_TYPE_LABELS.get(profiles.employee.employee_type) ??
+          profiles.employee.employee_type,
+        route: ['/directory/employees', profiles.employee.id],
+      });
+    }
+    if (profiles.student) {
+      links.push({
+        label: 'Estudiante',
+        detail: profiles.student.student_code ?? 'Sin código',
+        route: ['/directory/students', profiles.student.id],
+      });
+    }
+    if (profiles.guardian) {
+      links.push({
+        label: 'Representante',
+        detail: profiles.guardian.occupation ?? 'Sin ocupación',
+        route: ['/directory/guardians', profiles.guardian.id],
+      });
+    }
+    return links;
   });
 
   protected readonly birthDateLabel = computed(() => {
@@ -236,7 +282,7 @@ export class PersonDetailComponent {
           this.deleteSubmitting.set(false);
           this.deleteOpen.set(false);
           this.toast.success('Persona eliminada.');
-          this.router.navigate(['/directory/people']);
+          this.router.navigate(['/directory']);
         },
         error: (err) => {
           this.deleteSubmitting.set(false);
@@ -247,9 +293,21 @@ export class PersonDetailComponent {
 
   // ── Carga ──────────────────────────────────────────
 
+  private loadProfiles(id: string): void {
+    this.directory
+      .getPersonProfiles(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (profiles) => this.profiles.set(profiles),
+        // Los perfiles son complementarios: si fallan, la persona sigue visible.
+        error: () => this.profiles.set(null),
+      });
+  }
+
   private load(id: string): void {
     this.loading.set(true);
     this.loadError.set(null);
+    this.profiles.set(null);
     this.directory
       .getPerson(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -257,6 +315,7 @@ export class PersonDetailComponent {
         next: (p) => {
           this.person.set(p);
           this.loading.set(false);
+          this.loadProfiles(id);
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
