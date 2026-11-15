@@ -1,7 +1,7 @@
 //! Casos de uso del calendario académico: lapsos.
 
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, TransactionTrait};
 use uuid::Uuid;
 
 use crate::{
@@ -11,6 +11,7 @@ use crate::{
         academic_terms::{ActiveModel as TermActive, Model as AcademicTerm},
         school_years::Model as SchoolYear,
     },
+    services::audit::{self, AuditActor, action},
     views::academic_calendar::{AcademicTermResponse, UpdateTermRequest},
 };
 
@@ -49,6 +50,7 @@ pub async fn update(
     year_id: Uuid,
     term_id: Uuid,
     req: &UpdateTermRequest,
+    actor: &AuditActor,
 ) -> Result<AcademicTermResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, year_id).await?;
     if year.status == SchoolYearStatus::Closed {
@@ -95,6 +97,11 @@ pub async fn update(
         ));
     }
 
+    let previous_force_open = term.force_open;
+    let force_open_changed = req
+        .force_open
+        .is_some_and(|value| value != previous_force_open);
+
     let mut active: TermActive = term.into();
     active.start_date = ActiveValue::Set(new_start);
     active.end_date = ActiveValue::Set(new_end);
@@ -105,6 +112,22 @@ pub async fn update(
         active.force_open = ActiveValue::Set(force_open);
     }
 
-    let updated = active.update(&ctx.db).await?;
+    let txn = ctx.db.begin().await?;
+    let updated = active.update(&txn).await?;
+    if force_open_changed {
+        audit::record(
+            &txn,
+            actor,
+            &audit::AuditEvent::new(
+                "academic_terms",
+                updated.id,
+                action::TERM_FORCE_OPEN_CHANGED,
+            )
+            .before(serde_json::json!({ "force_open": previous_force_open }))
+            .after(serde_json::json!({ "force_open": updated.force_open })),
+        )
+        .await?;
+    }
+    txn.commit().await?;
     Ok(AcademicTermResponse::from(&updated))
 }

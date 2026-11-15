@@ -15,9 +15,11 @@ use crate::{
         academic_terms::ActiveModel as TermActive,
         school_years::{ActiveModel as SchoolYearActive, Model as SchoolYear},
     },
+    services::audit::{self, AuditActor, action},
     views::{
         academic_calendar::{
             CreateSchoolYearRequest, SchoolYearResponse, UpdateSchoolYearRequest, parse_status,
+            status_to_str,
         },
         common::Page,
     },
@@ -124,6 +126,7 @@ pub async fn update(
     ctx: &AppContext,
     id: Uuid,
     req: &UpdateSchoolYearRequest,
+    actor: &AuditActor,
 ) -> Result<SchoolYearResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
 
@@ -199,6 +202,8 @@ pub async fn update(
 
     let closing = requested_status == Some(SchoolYearStatus::Closed)
         && year.status != SchoolYearStatus::Closed;
+    let status_transition = requested_status.filter(|target| *target != year.status);
+    let previous_status = year.status;
 
     let txn = ctx.db.begin().await?;
     let mut active: SchoolYearActive = year.into();
@@ -213,6 +218,17 @@ pub async fn update(
 
     if closing {
         crate::models::academic_terms::Model::close_open_in_year(&txn, id).await?;
+    }
+
+    if let Some(target) = status_transition {
+        audit::record(
+            &txn,
+            actor,
+            &audit::AuditEvent::new("school_years", id, action::SCHOOL_YEAR_STATUS_CHANGED)
+                .before(serde_json::json!({ "status": status_to_str(previous_status) }))
+                .after(serde_json::json!({ "status": status_to_str(target) })),
+        )
+        .await?;
     }
 
     txn.commit().await?;

@@ -20,8 +20,9 @@ use crate::{
         course_subjects, courses, employees, subjects,
         teacher_assignments::{ActiveModel, Model},
     },
+    services::audit::{self, AuditActor, action},
     services::enrollments::{
-        NewAssignment, ensure_teaching_employee, ensure_year_open, insert_assignment,
+        NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
         load_course_any, map_teacher_assignment_unique,
     },
     views::{
@@ -29,7 +30,7 @@ use crate::{
         enrollments::{
             CreateTeacherAssignmentRequest, ListTeacherAssignmentsQuery, TeacherAssignmentResponse,
             UpdateTeacherAssignmentRequest, parse_teacher_role, parse_teacher_status,
-            workload_to_decimal,
+            teacher_role_to_str, teacher_status_to_str, workload_to_decimal,
         },
     },
 };
@@ -45,6 +46,7 @@ use crate::{
 pub async fn create(
     ctx: &AppContext,
     req: &CreateTeacherAssignmentRequest,
+    actor: &AuditActor,
 ) -> Result<TeacherAssignmentResponse> {
     let course_subject =
         course_subjects::Model::find_active_by_id(&ctx.db, req.course_subject_id).await?;
@@ -71,8 +73,9 @@ pub async fn create(
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
+    let txn = begin_txn(ctx).await?;
     let assignment = insert_assignment(
-        &ctx.db,
+        &txn,
         NewAssignment {
             course_subject_id: course_subject.id,
             employee_id: employee.id,
@@ -85,6 +88,18 @@ pub async fn create(
         },
     )
     .await?;
+    audit::record(
+        &txn,
+        actor,
+        &audit::AuditEvent::new(
+            "teacher_assignments",
+            assignment.id,
+            action::TEACHER_ASSIGNMENT_CREATED,
+        )
+        .after(assignment_snapshot(&assignment)),
+    )
+    .await?;
+    txn.commit().await?;
 
     Ok(TeacherAssignmentResponse::from_parts(
         &assignment,
@@ -185,6 +200,7 @@ pub async fn update(
     ctx: &AppContext,
     id: Uuid,
     req: &UpdateTeacherAssignmentRequest,
+    actor: &AuditActor,
 ) -> Result<TeacherAssignmentResponse> {
     let assignment = Model::find_live_by_id(&ctx.db, id).await?;
     let course_subject =
@@ -192,6 +208,7 @@ pub async fn update(
     let course = load_course_any(&ctx.db, course_subject.course_id).await?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
 
+    let before = assignment_snapshot(&assignment);
     let today = chrono::Local::now().date_naive();
     let mut active: ActiveModel = assignment.into();
     if let Some(role) = req.role.as_deref() {
@@ -215,10 +232,24 @@ pub async fn update(
             ActiveValue::Set(workload_to_decimal(workload).map_err(errors::validation_error)?);
     }
 
+    let txn = begin_txn(ctx).await?;
     let updated = active
-        .update(&ctx.db)
+        .update(&txn)
         .await
         .map_err(map_teacher_assignment_unique)?;
+    audit::record(
+        &txn,
+        actor,
+        &audit::AuditEvent::new(
+            "teacher_assignments",
+            updated.id,
+            action::TEACHER_ASSIGNMENT_UPDATED,
+        )
+        .before(before)
+        .after(assignment_snapshot(&updated)),
+    )
+    .await?;
+    txn.commit().await?;
     let subject_name = subject_name(&ctx.db, course_subject.subject_id).await;
     let employee = employees::Entity::find_by_id(updated.employee_id)
         .one(&ctx.db)
@@ -236,7 +267,7 @@ pub async fn update(
 /// # Errors
 ///
 /// `404` si no existe; `409 school_year_closed`.
-pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
+pub async fn delete(ctx: &AppContext, id: Uuid, actor: &AuditActor) -> Result<()> {
     let assignment = Model::find_live_by_id(&ctx.db, id).await?;
     let course_subject = course_subjects::Entity::find_by_id(assignment.course_subject_id)
         .one(&ctx.db)
@@ -248,10 +279,40 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
         .ok_or_else(|| errors::not_found_error("Course was not found"))?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
 
+    let before = assignment_snapshot(&assignment);
     let mut active: ActiveModel = assignment.into();
     active.deleted_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
-    active.update(&ctx.db).await?;
+
+    let txn = begin_txn(ctx).await?;
+    let deleted = active.update(&txn).await?;
+    audit::record(
+        &txn,
+        actor,
+        &audit::AuditEvent::new(
+            "teacher_assignments",
+            deleted.id,
+            action::TEACHER_ASSIGNMENT_DELETED,
+        )
+        .before(before)
+        .after(assignment_snapshot(&deleted)),
+    )
+    .await?;
+    txn.commit().await?;
     Ok(())
+}
+
+/// Snapshot estable de una asignación para `before_data`/`after_data`.
+fn assignment_snapshot(model: &Model) -> serde_json::Value {
+    serde_json::json!({
+        "course_subject_id": model.course_subject_id,
+        "employee_id": model.employee_id,
+        "role": teacher_role_to_str(model.role),
+        "status": teacher_status_to_str(model.status),
+        "valid_from": model.valid_from,
+        "valid_until": model.valid_until,
+        "workload_percentage": model.workload_percentage,
+        "deleted_at": model.deleted_at,
+    })
 }
 
 /// Carga el nombre de una materia, si sigue existiendo.

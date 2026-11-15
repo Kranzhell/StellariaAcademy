@@ -9,13 +9,17 @@ use loco_rs::{model::query::PaginationQuery, prelude::*};
 use uuid::Uuid;
 
 use crate::{
+    auth::CurrentUser,
     core::authz::{
         CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EnrollmentManage,
         EnrollmentRead, RequirePermission, SubjectManage, SubjectRead, TeacherAssignmentManage,
         TeacherAssignmentRead,
     },
     errors,
-    services::enrollments::{course_subjects, courses, enrollments, subjects, teacher_assignments},
+    services::{
+        audit::AuditActor,
+        enrollments::{course_subjects, courses, enrollments, subjects, teacher_assignments},
+    },
     views::enrollments::{
         CreateCourseRequest, CreateCourseSubjectRequest, CreateEnrollmentRequest,
         CreateSubjectRequest, CreateTeacherAssignmentRequest, ListCoursesQuery,
@@ -114,11 +118,13 @@ async fn get_course(
 async fn update_course(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<CourseManage>,
     Json(req): Json<UpdateCourseRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;
-    format::json(courses::update(&ctx, id, &req).await?)
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(courses::update(&ctx, id, &req, &actor).await?)
 }
 
 #[debug_handler]
@@ -191,13 +197,15 @@ async fn delete_course_subject(
 #[debug_handler]
 async fn create_teacher_assignment(
     State(ctx): State<AppContext>,
+    user: CurrentUser,
     _: RequirePermission<TeacherAssignmentManage>,
     Json(req): Json<CreateTeacherAssignmentRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
     format::render()
         .status(StatusCode::CREATED)
-        .json(teacher_assignments::create(&ctx, &req).await?)
+        .json(teacher_assignments::create(&ctx, &req, &actor).await?)
 }
 
 #[debug_handler]
@@ -222,20 +230,24 @@ async fn get_teacher_assignment(
 async fn update_teacher_assignment(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<TeacherAssignmentManage>,
     Json(req): Json<UpdateTeacherAssignmentRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;
-    format::json(teacher_assignments::update(&ctx, id, &req).await?)
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(teacher_assignments::update(&ctx, id, &req, &actor).await?)
 }
 
 #[debug_handler]
 async fn delete_teacher_assignment(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<TeacherAssignmentManage>,
 ) -> Result<Response> {
-    teacher_assignments::delete(&ctx, id).await?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    teacher_assignments::delete(&ctx, id, &actor).await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 

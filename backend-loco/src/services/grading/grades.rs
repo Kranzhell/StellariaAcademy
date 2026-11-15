@@ -22,6 +22,7 @@ use crate::{
         student_evaluation_grades::{ActiveModel, GradeFilters, Model},
     },
     services::{
+        audit::{self, action},
         directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
@@ -170,6 +171,18 @@ pub async fn void(
         access.actor_employee_id(),
         req.void_reason.trim(),
         now,
+    )
+    .await?;
+    audit::record(
+        &txn,
+        &access.audit_actor(),
+        &audit::AuditEvent::new("student_evaluation_grades", voided.id, action::GRADE_VOIDED)
+            .before(serde_json::json!({ "voided_at": null, "void_reason": null }))
+            .after(serde_json::json!({
+                "voided_at": voided.voided_at,
+                "void_reason": voided.void_reason,
+            }))
+            .reason(req.void_reason.trim()),
     )
     .await?;
     txn.commit().await?;
