@@ -7,6 +7,8 @@ import { Page, TeacherAssignmentResponse } from '@features/enrollment/enrollment
 import { formatDate } from '@features/enrollment/utils/enrollment-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
+const PAGE_SIZE = 25;
+
 @Component({
   selector: 'stl-teacher-assignments-list',
   imports: [RouterLink, TextInputComponent],
@@ -18,11 +20,12 @@ export class TeacherAssignmentsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<TeacherAssignmentResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -43,18 +46,21 @@ export class TeacherAssignmentsListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.enrollment
-      .listTeacherAssignments(cursor === null ? undefined : { cursor })
+      .listTeacherAssignments({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<TeacherAssignmentResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<TeacherAssignmentResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -64,9 +70,8 @@ export class TeacherAssignmentsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 

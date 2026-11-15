@@ -13,7 +13,6 @@ import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
   CourseSubjectResponse,
-  Page,
   TeacherAssignmentResponse,
 } from '@features/enrollment/enrollment.types';
 import { GradingService } from '@features/grading/grading.service';
@@ -21,6 +20,7 @@ import {
   CreateEvaluationRequest,
   EvaluationResponse,
   EvaluationStatus,
+  Page,
 } from '@features/grading/grading.types';
 import {
   evaluationStatusLabel,
@@ -285,10 +285,10 @@ export class EvaluationsListComponent {
         },
       });
     this.enrollment
-      .listCourses({ limit: 100 })
+      .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
+        next: (page) => {
           this.courseOptions.set(
             page.items.map((c) => ({
               value: c.id,
@@ -317,10 +317,10 @@ export class EvaluationsListComponent {
 
   private loadCourseSubjects(courseId: string): void {
     this.enrollment
-      .listCourseSubjects(courseId, { limit: 100 })
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseSubjectResponse>) => {
+        next: (page) => {
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({
               value: cs.id,
@@ -333,10 +333,10 @@ export class EvaluationsListComponent {
 
   private loadTeacherAssignments(courseSubjectId: string): void {
     this.enrollment
-      .listTeacherAssignments({ course_subject_id: courseSubjectId, limit: 20 })
+      .listTeacherAssignments({ course_subject_id: courseSubjectId, page: 1, page_size: 20 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<TeacherAssignmentResponse>) => {
+        next: (page) => {
           this.teacherAssignmentOptions.set(
             page.items.map((ta) => ({
               value: ta.id,

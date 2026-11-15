@@ -116,7 +116,9 @@ describe('EvaluationsListComponent', () => {
   describe('create evaluation modal', () => {
     function expectCreateDependencies(): void {
       http.expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`).flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
-      http.expectOne(`${environment.apiBaseUrl}/courses?limit=100`).flush({ items: [], next_cursor: null });
+      http
+        .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 });
     }
 
     it('opens the dialog when the create button is clicked', async () => {

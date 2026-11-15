@@ -19,8 +19,6 @@ const enrollment: EnrollmentResponse = {
   status: 'active',
   enrollment_date: '2026-09-01',
   withdrawal_date: null,
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
   student: { id: '00000000-0000-0000-0000-0000000000d1', student_code: 'EST-1' },
   course: {
     id: '00000000-0000-0000-0000-0000000000d3',
