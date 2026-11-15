@@ -82,9 +82,8 @@
       <div class="flex flex-col gap-1 sm:col-span-2">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente-guía</dt>
         <dd class="text-sm text-(--color-text)">
-          @if (c.homeroom_teacher_id) {
-            Asignado
-            <span class="font-mono text-xs text-(--color-text-muted)">({{ c.homeroom_teacher_id }})</span>
+          @if (c.homeroom_teacher) {
+            {{ homeroomTeacherLabel() }}
           } @else {
             <span class="text-(--color-text-muted)">Sin asignar</span>
           }
@@ -117,31 +116,48 @@
       } @else {
         <ul class="grid gap-2 sm:grid-cols-2">
           @for (cs of courseSubjects(); track cs.id) {
-            <li class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-              <span class="font-mono text-xs text-(--color-text-muted) shrink-0">{{ cs.code ?? '—' }}</span>
-              <span class="font-medium text-(--color-text) truncate flex-1">{{ cs.name ?? '—' }}</span>
-              <span class="text-xs text-(--color-text-muted) shrink-0">{{ cs.weekly_hours }}h/sem</span>
-              <span class="text-xs text-(--color-text-muted) shrink-0">{{ courseSubjectRegime(cs) }}</span>
-              @if (canManageSubjects()) {
-              <button
-                type="button"
-                data-testid="open-edit-cs"
-                (click)="openEditCourseSubjectDialog(cs)"
-                class="size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
-                aria-label="Editar materia del curso">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
-              </button>
-              }
-              @if (canManageSubjects()) {
-              <button
-                type="button"
-                data-testid="open-remove-cs"
-                (click)="openRemoveCourseSubjectDialog(cs)"
-                class="size-7 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
-                aria-label="Quitar materia del curso">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
-              </button>
-              }
+            <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+              <div class="flex items-center gap-3">
+                <span class="font-mono text-xs text-(--color-text-muted) shrink-0">{{ cs.code ?? '—' }}</span>
+                <span class="font-medium text-(--color-text) truncate flex-1">{{ cs.name ?? '—' }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ specialtyTone(cs) }}">
+                  {{ specialtyLabel(cs) }}
+                </span>
+                <span class="text-xs text-(--color-text-muted) shrink-0">{{ cs.weekly_hours }}h/sem</span>
+                <span class="text-xs text-(--color-text-muted) shrink-0">{{ courseSubjectRegime(cs) }}</span>
+                @if (canManageSubjects()) {
+                <button
+                  type="button"
+                  data-testid="open-edit-cs"
+                  (click)="openEditCourseSubjectDialog(cs)"
+                  class="size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
+                  aria-label="Editar materia del curso">
+                  <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+                </button>
+                }
+                @if (canManageSubjects()) {
+                <button
+                  type="button"
+                  data-testid="open-remove-cs"
+                  (click)="openRemoveCourseSubjectDialog(cs)"
+                  class="size-7 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
+                  aria-label="Quitar materia del curso">
+                  <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+                </button>
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                @if (activeTeachers(cs).length === 0) {
+                  <span class="text-(--color-text-muted)">Sin docente asignado</span>
+                } @else {
+                  @for (teacher of activeTeachers(cs); track teacher.id) {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text)">
+                      <span class="text-(--color-text-muted)">{{ assignmentRoleLabel(teacher.role) }}:</span>
+                      {{ teacherName(teacher) }}
+                    </span>
+                  }
+                }
+              </div>
             </li>
           }
         </ul>
@@ -270,12 +286,14 @@
       [invalid]="editForm.controls.max_capacity.invalid && editForm.controls.max_capacity.touched"
       [touched]="editForm.controls.max_capacity.touched"
       [formControl]="editForm.controls.max_capacity" />
-    <stl-select
-      inputId="course-edit-homeroom"
-      label="Docente-guía"
-      [options]="teacherOptionsForEdit()"
-      helperText="Opcional. 'Sin asignar' para desasignar."
-      [formControl]="editForm.controls.homeroom_teacher_id" />
+    @if (canReadEmployees()) {
+      <stl-select
+        inputId="course-edit-homeroom"
+        label="Docente-guía"
+        [options]="teacherOptionsForEdit()"
+        helperText="Opcional. 'Sin asignar' para desasignar."
+        [formControl]="editForm.controls.homeroom_teacher_id" />
+    }
   </form>
 </stl-form-dialog>
 

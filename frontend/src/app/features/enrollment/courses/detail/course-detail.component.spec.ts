@@ -33,9 +33,23 @@ const course: CourseResponse = {
 const emptyCourseSubjects: Page<unknown> = {
   items: [],
   page: 1,
-  page_size: 25,
+  page_size: 100,
   total_pages: 1,
   total_items: 0,
+};
+
+const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
+
+const homeroomCourse: CourseResponse = {
+  ...course,
+  homeroom_teacher_id: '00000000-0000-0000-0000-0000000000c1',
+  homeroom_teacher: {
+    id: '00000000-0000-0000-0000-0000000000c1',
+    employee_code: 'DOC-1',
+    employee_type: 'teacher',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
+  },
 };
 
 describe('CourseDetailComponent', () => {
@@ -64,21 +78,85 @@ describe('CourseDetailComponent', () => {
     const courseReq = http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`);
     expect(courseReq.request.method).toBe('GET');
     courseReq.flush(course);
-    const csReq = http.expectOne(
-      `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects`,
-    );
+    const csReq = http.expectOne(courseSubjectsUrl);
     csReq.flush(emptyCourseSubjects);
   });
 
   it('renders the course section and year-school label', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
-    http
-      .expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects`)
-      .flush(emptyCourseSubjects);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');
+  });
+
+  it('renders the homeroom teacher name instead of the raw UUID', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Lovelace, Ada (DOC-1)');
+    expect(fixture.nativeElement.textContent).not.toContain(
+      '00000000-0000-0000-0000-0000000000c1',
+    );
+  });
+
+  it('shows the specialty badge and the assigned teacher per subject', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
+    http.expectOne(courseSubjectsUrl).flush({
+      items: [
+        {
+          id: 'cs-1',
+          course_id: COURSE_ID,
+          subject_id: 'subject-1',
+          weekly_hours: 4,
+          report_card_order: null,
+          grading_regime: 'quantitative_1_20',
+          subject: { id: 'subject-1', code: 'MAT', name: 'Matemática', is_specialty: true },
+        },
+      ],
+      page: 1,
+      page_size: 100,
+      total_pages: 1,
+      total_items: 1,
+    });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/teacher-assignments?course_subject_id=cs-1&page=1&page_size=20`,
+      )
+      .flush({
+        items: [
+          {
+            id: 'ta-1',
+            course_subject_id: 'cs-1',
+            employee_id: 'employee-1',
+            role: 'primary',
+            status: 'active',
+            valid_from: '2026-01-01',
+            valid_until: null,
+            workload_percentage: '100.00',
+            course_subject: null,
+            employee: {
+              id: 'employee-1',
+              employee_code: 'DOC-1',
+              employee_type: 'teacher',
+              first_names: 'Ada',
+              last_names: 'Lovelace',
+            },
+          },
+        ],
+        page: 1,
+        page_size: 20,
+        total_pages: 1,
+        total_items: 1,
+      });
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Especialidad');
+    expect(text).toContain('Principal:');
+    expect(text).toContain('Lovelace, Ada');
   });
 
   it('shows a not-found state when GET returns 404', async () => {

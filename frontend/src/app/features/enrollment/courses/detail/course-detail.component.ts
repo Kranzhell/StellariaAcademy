@@ -7,12 +7,14 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { DirectoryService } from '@features/directory/directory.service';
-import { EmployeeResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
@@ -21,6 +23,7 @@ import {
   CreateTeacherAssignmentInput,
   Page,
   SubjectResponse,
+  TeacherAssignmentResponse,
   TeacherAssignmentRole,
   TeacherAssignmentStatus,
   UpdateCourseInput,
@@ -40,6 +43,13 @@ const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'substitute', label: 'Suplente' },
 ];
 
+const ROLE_LABEL: Readonly<Record<string, string>> = {
+  primary: 'Principal',
+  co_teacher: 'Co-docente',
+  assistant: 'Asistente',
+  substitute: 'Suplente',
+};
+
 const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'active', label: 'Activa' },
   { value: 'inactive', label: 'Inactiva' },
@@ -51,7 +61,10 @@ interface CourseSubjectSummary {
   name: string | null;
   code: string | null;
   weekly_hours: number;
+  is_specialty: boolean;
   grading_regime: string;
+  /** Asignaciones docentes vigentes de esta materia (solo activas). */
+  teachers: TeacherAssignmentResponse[];
 }
 
 @Component({
@@ -84,6 +97,8 @@ export class CourseDetailComponent {
   protected readonly canManageAssignments = computed(() =>
     this.session.can(Permission.TeacherAssignmentManage),
   );
+  /** Sin `EmployeeRead`, `GET /employees` responde 403: no se llama. */
+  protected readonly canReadEmployees = computed(() => this.session.can(Permission.EmployeeRead));
 
   protected readonly course = signal<CourseResponse | null>(null);
   protected readonly loading = signal(false);
@@ -185,6 +200,41 @@ export class CourseDetailComponent {
 
   protected courseSubjectRegime(cs: CourseSubjectSummary): string {
     return gradingRegimeLabel(cs.grading_regime);
+  }
+
+  protected homeroomTeacherLabel(): string {
+    const teacher = this.course()?.homeroom_teacher;
+    if (!teacher) {
+      return 'Sin asignar';
+    }
+    const name = personDisplayName(teacher.first_names, teacher.last_names, 'Docente');
+    return teacher.employee_code ? `${name} (${teacher.employee_code})` : name;
+  }
+
+  protected specialtyLabel(cs: CourseSubjectSummary): string {
+    return cs.is_specialty ? 'Especialidad' : 'Materia regular';
+  }
+
+  protected specialtyTone(cs: CourseSubjectSummary): string {
+    return cs.is_specialty
+      ? 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)'
+      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  }
+
+  protected assignmentRoleLabel(role: string): string {
+    return ROLE_LABEL[role] ?? role;
+  }
+
+  protected teacherName(assignment: TeacherAssignmentResponse): string {
+    return personDisplayName(
+      assignment.employee?.first_names,
+      assignment.employee?.last_names,
+      assignment.employee?.employee_code ?? 'Docente',
+    );
+  }
+
+  protected activeTeachers(cs: CourseSubjectSummary): TeacherAssignmentResponse[] {
+    return cs.teachers.filter((assignment) => assignment.status === 'active');
   }
 
   protected courseSubjectOptions(): SelectOption[] {
@@ -356,6 +406,9 @@ export class CourseDetailComponent {
   }
 
   private loadTeacherOptionsForEdit(): void {
+    if (!this.canReadEmployees()) {
+      return;
+    }
     this.directory
       .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -405,7 +458,7 @@ export class CourseDetailComponent {
   private loadCourseSubjects(courseId: string): void {
     this.csLoading.set(true);
     this.enrollment
-      .listCourseSubjects(courseId)
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<CourseSubjectResponse>) => {
@@ -416,14 +469,44 @@ export class CourseDetailComponent {
               name: cs.subject?.name ?? null,
               code: cs.subject?.code ?? null,
               weekly_hours: cs.weekly_hours,
+              is_specialty: cs.subject?.is_specialty ?? false,
               grading_regime: String(cs.grading_regime),
+              teachers: [],
             })),
           );
           this.csLoading.set(false);
+          this.loadAssignmentsFor(this.courseSubjects());
         },
         error: () => {
           this.csLoading.set(false);
         },
+      });
+  }
+
+  /// Carga las asignaciones de cada materia para mostrar su docente vigente.
+  private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {
+    if (courseSubjects.length === 0) {
+      return;
+    }
+    forkJoin(
+      courseSubjects.map((cs) =>
+        this.enrollment
+          .listTeacherAssignments({ course_subject_id: cs.id, page: 1, page_size: 20 })
+          .pipe(
+            map((page) => [cs.id, page.items] as const),
+            catchError(() => of([cs.id, [] as TeacherAssignmentResponse[]] as const)),
+          ),
+      ),
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((entries) => {
+        const byCourseSubject = new Map(entries);
+        this.courseSubjects.update((current) =>
+          current.map((cs) => ({
+            ...cs,
+            teachers: byCourseSubject.get(cs.id) ?? [],
+          })),
+        );
       });
   }
 
@@ -509,6 +592,11 @@ export class CourseDetailComponent {
         next: () => {
           this.assignSubmitting.set(false);
           this.assignOpen.set(false);
+          this.toast.success('Docente asignado a la materia.');
+          const course = this.course();
+          if (course) {
+            this.loadCourseSubjects(course.id);
+          }
         },
         error: (err) => {
           this.assignSubmitting.set(false);
@@ -534,6 +622,9 @@ export class CourseDetailComponent {
   }
 
   private loadTeacherOptions(): void {
+    if (!this.canReadEmployees()) {
+      return;
+    }
     this.directory
       .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
