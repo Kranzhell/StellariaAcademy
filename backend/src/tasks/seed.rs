@@ -780,6 +780,7 @@ async fn seed_preescolar_grading(
                         qualitative_ebra: None,
                         descriptive_progress: Some(progress[student_index].to_string()),
                         observation: None,
+                        reason: None,
                     },
                     access,
                 )
@@ -840,6 +841,7 @@ async fn seed_primary_grading(
                         qualitative_ebra: Some(letters[student_index].to_string()),
                         descriptive_progress: None,
                         observation: None,
+                        reason: None,
                     },
                     access,
                 )
@@ -888,6 +890,7 @@ async fn seed_bachillerato_grading(
                         qualitative_ebra: None,
                         descriptive_progress: None,
                         observation: None,
+                        reason: None,
                     },
                     access,
                 )

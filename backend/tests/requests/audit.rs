@@ -7,6 +7,7 @@
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::json;
 use stellaria_core::models::_entities::academic_audit_logs::{Column, Entity, Model};
+use stellaria_core::models::_entities::student_evaluation_grades as grade_entity;
 use uuid::Uuid;
 
 use crate::common::TestApp;
@@ -345,4 +346,90 @@ async fn grade_void_remediation_and_annual_closure_are_audited() {
     );
     assert_eq!(after(&remediations[0])["status"], "passed_remediation");
     assert_eq!(before(&remediations[0])["status"], "in_remediation");
+}
+
+// ── 4. Grading: corrección con motivo ─────────────────────────────────────
+
+#[tokio::test]
+async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
+    let app = TestApp::spawn().await;
+    let director = prepare_data::init_user_login(&app).await;
+    let token = director.token.clone();
+    let user_id = director.user.id;
+    let employee_id = director.user.employee_id.expect("director employee");
+
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(&app, &token, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &token, &year_id, &term_id).await;
+
+    let third = level_by_number(&app, &token, "high_school", 3).await;
+    let teacher = create_employee(&app, &token, "DOC-AUDIT-R", "teacher").await;
+    let math = create_subject(&app, &token, "Matemática Auditoría R", false).await;
+    let course_id = create_course(&app, &token, &year_id, &third, "A", Some(&teacher)).await;
+    let course_subject = add_course_subject(&app, &token, &course_id, &math, Some(&teacher)).await;
+    let student = create_student(&app, &token, "EST-AUDIT-R").await;
+    let enrollment = create_enrollment(&app, &token, &student, &course_id).await;
+
+    let evaluation = create_evaluation(
+        &app,
+        &token,
+        &course_subject.id,
+        &term_id,
+        "Examen",
+        Some(100.0),
+    )
+    .await;
+    let evaluation_id = id_of(&evaluation);
+    publish(&app, &token, &evaluation_id).await;
+
+    let (status, body) = put_quantitative(&app, &token, &evaluation_id, &enrollment, 8.0).await;
+    assert_eq!(status, 200, "carga inicial falló: {body}");
+
+    let reason = "Corrección solicitada por el docente";
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .put(&format!(
+            "/api/v1/evaluations/{evaluation_id}/grades/{enrollment}"
+        ))
+        .add_header(key, value)
+        .json(&json!({ "quantitative_grade": 15.5, "reason": reason }))
+        .await;
+    assert_eq!(
+        response.status_code(),
+        200,
+        "corrección falló: {}",
+        response.text()
+    );
+
+    let created = rows_for(&app, "grade.created").await;
+    assert_eq!(created.len(), 1);
+    assert_actor(&created[0], user_id, employee_id);
+    assert_eq!(created[0].entity_table, "student_evaluation_grades");
+    assert_eq!(created[0].reason, None);
+
+    let replaced = rows_for(&app, "grade.replaced").await;
+    assert_eq!(replaced.len(), 1);
+    assert_actor(&replaced[0], user_id, employee_id);
+    assert_eq!(replaced[0].entity_table, "student_evaluation_grades");
+    assert_eq!(replaced[0].reason.as_deref(), Some(reason));
+    let superseded_id = after(&replaced[0])["supersedes_grade_id"]
+        .as_str()
+        .expect("supersedes snapshot")
+        .to_string();
+    assert_eq!(
+        before(&replaced[0])["supersedes_grade_id"].as_str(),
+        Some(superseded_id.as_str())
+    );
+
+    let superseded =
+        grade_entity::Entity::find_by_id(Uuid::parse_str(&superseded_id).expect("uuid"))
+            .one(&app.app_context.db)
+            .await
+            .expect("grade row readable")
+            .expect("superseded grade exists");
+    assert_eq!(superseded.void_reason.as_deref(), Some(reason));
+    assert!(superseded.voided_at.is_some());
 }

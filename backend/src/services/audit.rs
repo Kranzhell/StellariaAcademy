@@ -60,6 +60,10 @@ pub mod action {
     pub const TEACHER_ASSIGNMENT_UPDATED: &str = "teacher_assignment.updated";
     /// Baja lógica de una asignación docente.
     pub const TEACHER_ASSIGNMENT_DELETED: &str = "teacher_assignment.deleted";
+    /// Registro de una nota nueva.
+    pub const GRADE_CREATED: &str = "grade.created";
+    /// Sustitución de una nota vigente (corrección con motivo).
+    pub const GRADE_REPLACED: &str = "grade.replaced";
     /// Anulación de una nota con motivo.
     pub const GRADE_VOIDED: &str = "grade.voided";
     /// Registro de una reparación anual de Bachillerato.

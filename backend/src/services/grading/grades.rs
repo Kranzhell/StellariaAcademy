@@ -73,6 +73,7 @@ pub async fn upsert(
     ensure_active_enrollment(&ctx.db, enrollment_id, context.course.id).await?;
     let values = grade_values(context.level.grading_regime, req)?;
     let observation = trimmed_opt(&req.observation);
+    let replacement_reason = trimmed_opt(&req.reason);
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = begin_txn(ctx).await?;
@@ -86,14 +87,10 @@ pub async fn upsert(
     let supersedes = match Model::find_current(&txn, evaluation_id, enrollment_id).await? {
         Some(current) => {
             let supersedes = current.id;
-            void_current(
-                &txn,
-                current,
-                access.actor_employee_id(),
-                "Superseded by a newer grade",
-                now,
-            )
-            .await?;
+            let void_reason = replacement_reason
+                .as_deref()
+                .unwrap_or("Superseded by a newer grade");
+            void_current(&txn, current, access.actor_employee_id(), void_reason, now).await?;
             Some(supersedes)
         }
         None => None,
@@ -116,6 +113,28 @@ pub async fn upsert(
     }
     .insert(&txn)
     .await?;
+    let action_code = if supersedes.is_some() {
+        action::GRADE_REPLACED
+    } else {
+        action::GRADE_CREATED
+    };
+    let mut event = audit::AuditEvent::new("student_evaluation_grades", model.id, action_code)
+        .after(serde_json::json!({
+            "evaluation_id": model.evaluation_id,
+            "enrollment_id": model.enrollment_id,
+            "course_subject_id": model.course_subject_id,
+            "quantitative_grade": &model.quantitative_grade,
+            "qualitative_ebra": &model.qualitative_ebra,
+            "descriptive_progress": &model.descriptive_progress,
+            "supersedes_grade_id": &model.supersedes_grade_id,
+        }));
+    if let Some(previous_id) = supersedes {
+        event = event.before(serde_json::json!({ "supersedes_grade_id": previous_id }));
+    }
+    if let Some(reason) = replacement_reason.as_deref() {
+        event = event.reason(reason);
+    }
+    audit::record(&txn, &access.audit_actor(), &event).await?;
     txn.commit().await?;
     Ok(GradeResponse::from_parts(
         &model,

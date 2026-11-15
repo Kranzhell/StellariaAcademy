@@ -21,6 +21,10 @@ pub struct GradeRequest {
     pub qualitative_ebra: Option<String>,
     pub descriptive_progress: Option<String>,
     pub observation: Option<String>,
+    /// Motivo de la corrección cuando el `PUT` sustituye una nota vigente.
+    /// Se persiste en `void_reason` de la fila reemplazada y en
+    /// `academic_audit_logs.reason`.
+    pub reason: Option<String>,
 }
 
 impl GradeRequest {
@@ -54,6 +58,12 @@ impl GradeRequest {
             && observation.chars().count() > 2000
         {
             return Err("observation must be at most 2000 characters".to_string());
+        }
+        if let Some(reason) = self.reason.as_deref() {
+            let reason = reason.trim();
+            if reason.is_empty() || reason.chars().count() > 500 {
+                return Err("reason must be between 1 and 500 characters".to_string());
+            }
         }
         Ok(())
     }
