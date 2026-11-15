@@ -254,7 +254,7 @@
         inputId="slot-course"
         label="Curso"
         [required]="true"
-        helperText="Cargará las materias del curso en el siguiente paso."
+        helperText="Solo cursos del año escolar elegido."
         [options]="courseOptions()"
         [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
         [touched]="createForm.controls.course_id.touched"
@@ -304,20 +304,27 @@
         <stl-text-input
           inputId="slot-starts-at"
           label="Hora de inicio"
+          type="time"
           [required]="true"
-          helperText="Formato HH:MM:SS, p. ej. 08:00 o 08:00:00."
+          helperText="Formato HH:MM."
           [invalid]="createForm.controls.starts_at.invalid && createForm.controls.starts_at.touched"
           [touched]="createForm.controls.starts_at.touched"
           [formControl]="createForm.controls.starts_at" />
         <stl-text-input
           inputId="slot-ends-at"
           label="Hora de fin"
+          type="time"
           [required]="true"
           helperText="Debe ser estrictamente posterior a la hora de inicio."
           [invalid]="createForm.controls.ends_at.invalid && createForm.controls.ends_at.touched"
           [touched]="createForm.controls.ends_at.touched"
           [formControl]="createForm.controls.ends_at" />
       </div>
+      @if (timeRangeError(); as timeError) {
+        <p data-testid="time-range-error" role="alert" class="text-sm text-(--color-danger)">
+          {{ timeError }}
+        </p>
+      }
     </fieldset>
   </form>
 </stl-wizard-form-dialog>

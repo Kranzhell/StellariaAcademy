@@ -37,7 +37,7 @@ export class TextInputComponent implements ControlValueAccessor {
   @Input() inputId = '';
   @Input() label = '';
   @Input() helperText = '';
-  @Input() type: 'text' | 'email' | 'search' | 'tel' | 'url' | 'number' = 'text';
+  @Input() type: 'text' | 'email' | 'search' | 'tel' | 'url' | 'number' | 'time' = 'text';
   @Input() required = false;
   @Input() autocomplete = 'off';
   @Input() placeholder = '';

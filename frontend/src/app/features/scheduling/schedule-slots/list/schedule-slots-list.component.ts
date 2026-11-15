@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -31,10 +32,12 @@ import {
 } from '@features/scheduling/scheduling.types';
 import {
   dayOfWeekLabel,
+  isValidTimeRange,
   slotCourseLabel,
   slotSubjectLabel,
   slotTeacherLabel,
   timeLabel as formatTime,
+  toApiTime,
 } from '@features/scheduling/utils/scheduling-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -170,6 +173,7 @@ export class ScheduleSlotsListComponent {
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly timeRangeError = signal<string | null>(null);
   protected readonly createFormId = 'create-schedule-slot-form';
   protected readonly currentStep = signal(0);
   protected readonly steps = STEPS;
@@ -248,8 +252,17 @@ export class ScheduleSlotsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((syId) => {
         this.createForm.controls.term_id.setValue('', { emitEvent: false });
+        this.createForm.controls.course_id.setValue('', { emitEvent: false });
+        this.createForm.controls.course_subject_id.setValue('', { emitEvent: false });
+        this.createForm.controls.teacher_assignment_id.setValue('', { emitEvent: false });
+        this.courseSubjectOptions.set([]);
+        this.teacherAssignmentOptions.set([]);
         this.termOptions.set([]);
-        if (syId) this.loadTermsForYear(syId);
+        this.courseOptions.set([]);
+        if (syId) {
+          this.loadTermsForYear(syId);
+          this.loadCoursesForWizard(syId);
+        }
       });
 
     this.createForm.controls.course_id.valueChanges
@@ -462,6 +475,7 @@ export class ScheduleSlotsListComponent {
 
   protected openCreateDialog(): void {
     this.createError.set(null);
+    this.timeRangeError.set(null);
     this.currentStep.set(0);
     this.createForm.reset({
       school_year_id: '',
@@ -477,6 +491,7 @@ export class ScheduleSlotsListComponent {
     this.courseSubjectOptions.set([]);
     this.teacherAssignmentOptions.set([]);
     this.termOptions.set([]);
+    this.courseOptions.set([]);
     this.loadCreateDependencies();
     this.createOpen.set(true);
   }
@@ -495,17 +510,40 @@ export class ScheduleSlotsListComponent {
   }
 
   private validateCurrentStep(): boolean {
-    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
+    const step = this.currentStep();
+    const fields = FIELDS_BY_STEP[step] ?? [];
     const allValid = fields.every((name) => this.createForm.get(name)?.valid);
     if (!allValid) {
       fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
+      return false;
     }
-    return allValid;
+    // El paso 3 exige una franja coherente además del formato.
+    if (step === 2 && !this.validateTimeRange()) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Valida `ends_at > starts_at`; el backend usa `NaiveTime` y lo rechaza igual.
+  private validateTimeRange(): boolean {
+    const raw = this.createForm.getRawValue();
+    if (isValidTimeRange(raw.starts_at, raw.ends_at)) {
+      this.timeRangeError.set(null);
+      return true;
+    }
+    this.timeRangeError.set('La hora de fin debe ser posterior a la hora de inicio.');
+    this.createForm.controls.starts_at.markAsTouched();
+    this.createForm.controls.ends_at.markAsTouched();
+    return false;
   }
 
   protected submitCreate(): void {
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
+      return;
+    }
+    if (!this.validateTimeRange()) {
+      this.currentStep.set(2);
       return;
     }
     this.createSubmitting.set(true);
@@ -518,8 +556,8 @@ export class ScheduleSlotsListComponent {
       teacher_assignment_id: raw.teacher_assignment_id,
       classroom_id: raw.classroom_id || undefined,
       day_of_week: Number(raw.day_of_week),
-      starts_at: raw.starts_at,
-      ends_at: raw.ends_at,
+      starts_at: toApiTime(raw.starts_at),
+      ends_at: toApiTime(raw.ends_at),
     };
     this.scheduling
       .createScheduleSlot(input)
@@ -548,19 +586,6 @@ export class ScheduleSlotsListComponent {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.courseOptions.set(
-            page.items.map((c) => ({
-              value: c.id,
-              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}`,
-            })),
-          );
-        },
-      });
     this.scheduling
       .listClassrooms({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -568,6 +593,23 @@ export class ScheduleSlotsListComponent {
         next: (page: Page<ClassroomResponse>) => {
           this.classroomOptions.set(
             page.items.map((cl) => ({ value: cl.id, label: cl.code })),
+          );
+        },
+      });
+  }
+
+  /// Cursos del año escolar elegido en el paso 1 (nunca de otro año).
+  private loadCoursesForWizard(schoolYearId: string): void {
+    this.enrollment
+      .listCourses({ school_year_id: schoolYearId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<CourseResponse>) => {
+          this.courseOptions.set(
+            page.items.map((c) => ({
+              value: c.id,
+              label: `${c.academic_level?.name ?? 'Curso'} · Sección ${c.section}`,
+            })),
           );
         },
       });
@@ -607,19 +649,30 @@ export class ScheduleSlotsListComponent {
 
   private loadTeacherAssignments(courseSubjectId: string): void {
     this.enrollment
-      .listTeacherAssignments({ course_subject_id: courseSubjectId, page: 1, page_size: 20 })
+      .listTeacherAssignments({ course_subject_id: courseSubjectId, page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          // Solo asignaciones activas: las inactivas siempre dan 409 al crear.
           this.teacherAssignmentOptions.set(
-            page.items.map((ta) => ({
-              value: ta.id,
-              label: ta.employee
-                ? `${ta.employee.employee_code ?? '—'} · ${ta.role}`
-                : 'Asignación',
-            })),
+            page.items
+              .filter((assignment) => assignment.status === 'active')
+              .map((assignment) => ({
+                value: assignment.id,
+                label: `${personDisplayName(
+                  assignment.employee?.first_names,
+                  assignment.employee?.last_names,
+                  assignment.employee?.employee_code ?? 'Docente',
+                )} · ${this.assignmentRoleLabel(assignment.role)}`,
+              })),
           );
         },
       });
+  }
+
+  private assignmentRoleLabel(role: string): string {
+    return (
+      { primary: 'Principal', co_teacher: 'Co-docente', assistant: 'Asistente', substitute: 'Suplente' } as Record<string, string>
+    )[role] ?? role;
   }
 }

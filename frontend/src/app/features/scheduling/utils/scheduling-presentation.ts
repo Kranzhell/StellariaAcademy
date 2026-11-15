@@ -22,6 +22,20 @@ export function timeLabel(value: string | null | undefined): string {
   return value.slice(0, 5);
 }
 
+/** Normaliza "HH:MM" del input nativo al formato canónico de `NaiveTime`. */
+export function toApiTime(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
+}
+
+/** `end` debe ser estrictamente posterior a `start` (ambos HH:MM o HH:MM:SS). */
+export function isValidTimeRange(start: string, end: string): boolean {
+  if (!start || !end) {
+    return false;
+  }
+  return toApiTime(end) > toApiTime(start);
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Intl.DateTimeFormat('es-VE', {

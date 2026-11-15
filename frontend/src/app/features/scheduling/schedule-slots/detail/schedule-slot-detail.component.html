@@ -144,20 +144,27 @@
         <stl-text-input
           inputId="edit-starts-at"
           label="Hora de inicio"
+          type="time"
           [required]="true"
-          helperText="Formato HH:MM:SS, p. ej. 08:00 o 08:00:00."
+          helperText="Formato HH:MM."
           [invalid]="editForm.controls.starts_at.invalid && editForm.controls.starts_at.touched"
           [touched]="editForm.controls.starts_at.touched"
           [formControl]="editForm.controls.starts_at" />
         <stl-text-input
           inputId="edit-ends-at"
           label="Hora de fin"
+          type="time"
           [required]="true"
           helperText="Debe ser estrictamente posterior a la hora de inicio."
           [invalid]="editForm.controls.ends_at.invalid && editForm.controls.ends_at.touched"
           [touched]="editForm.controls.ends_at.touched"
           [formControl]="editForm.controls.ends_at" />
       </div>
+      @if (editTimeError(); as timeError) {
+        <p data-testid="edit-time-range-error" role="alert" class="text-sm text-(--color-danger)">
+          {{ timeError }}
+        </p>
+      }
     </fieldset>
     <p class="text-xs text-(--color-text-muted)">
       El año escolar, curso, materia y asignación de docente son inmutables en esta vista;

@@ -140,9 +140,6 @@ describe('ScheduleSlotsListComponent', () => {
       .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
       .flush(emptyList);
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
-      .flush(emptyList);
-    http
       .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
       .flush(emptyList);
   }
@@ -287,6 +284,104 @@ describe('ScheduleSlotsListComponent', () => {
       const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]'))
         .nativeElement as HTMLButtonElement;
       expect(prev.disabled).toBe(true);
+    });
+
+    it('loads only the courses of the selected school year', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      const component = fixture.componentInstance;
+      component['createForm'].controls.school_year_id.setValue('year-1');
+      fixture.detectChanges();
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
+        .flush([]);
+      const courses = http.expectOne(
+        (r) =>
+          r.url === `${environment.apiBaseUrl}/courses` &&
+          r.params.get('school_year_id') === 'year-1',
+      );
+      courses.flush(emptyList);
+    });
+
+    it('rejects a time range whose end is not after the start', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      const component = fixture.componentInstance;
+      component['currentStep'].set(2);
+      component['createForm'].patchValue(
+        {
+          school_year_id: 'year-1',
+          course_id: 'course-1',
+          course_subject_id: 'cs-1',
+          teacher_assignment_id: 'ta-1',
+          starts_at: '10:00',
+          ends_at: '09:00',
+        },
+        { emitEvent: false },
+      );
+      fixture.detectChanges();
+
+      component['submitCreate']();
+      fixture.detectChanges();
+
+      expect(component['timeRangeError']()).toContain('posterior');
+      http.expectNone(`${environment.apiBaseUrl}/schedule-slots`);
+    });
+
+    it('normalizes the times to HH:MM:SS when creating', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      expectCreateDependencies();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue(
+        {
+          school_year_id: 'year-1',
+          term_id: '',
+          course_id: 'course-1',
+          course_subject_id: 'cs-1',
+          teacher_assignment_id: 'ta-1',
+          classroom_id: '',
+          day_of_week: '1',
+          starts_at: '08:00',
+          ends_at: '09:30',
+        },
+        { emitEvent: false },
+      );
+
+      component['submitCreate']();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/schedule-slots`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        term_id: undefined,
+        course_id: 'course-1',
+        course_subject_id: 'cs-1',
+        teacher_assignment_id: 'ta-1',
+        classroom_id: undefined,
+        day_of_week: 1,
+        starts_at: '08:00:00',
+        ends_at: '09:30:00',
+      });
+      req.flush(slot('00000000-0000-0000-0000-000000000009'));
     });
   });
 });

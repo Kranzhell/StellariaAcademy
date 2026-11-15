@@ -153,9 +153,35 @@ describe('ScheduleSlotDetailComponent', () => {
       fixture.detectChanges();
 
       const component = fixture.componentInstance as ScheduleSlotDetailComponent;
-      expect(component['editForm'].controls.starts_at.value).toBe('08:00:00');
-      expect(component['editForm'].controls.ends_at.value).toBe('09:00:00');
+      expect(component['editForm'].controls.starts_at.value).toBe('08:00');
+      expect(component['editForm'].controls.ends_at.value).toBe('09:00');
       expect(component['editForm'].controls.day_of_week.value).toBe('2');
+    });
+
+    it('rejects a time range whose end is not after the start', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
+        .flush([]);
+      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as ScheduleSlotDetailComponent;
+      component['editForm'].patchValue({ starts_at: '10:00', ends_at: '10:00' });
+      component['submitEdit']();
+      fixture.detectChanges();
+
+      expect(component['editTimeError']()).toContain('posterior');
+      http.expectNone(
+        (r) =>
+          r.url === `${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}` &&
+          r.method === 'PATCH',
+      );
     });
 
     it('PATCHes the slot with the form payload and updates the displayed slot', async () => {

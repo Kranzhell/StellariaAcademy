@@ -24,10 +24,12 @@ import {
 import {
   dayOfWeekLabel,
   formatDateTime,
+  isValidTimeRange,
   slotCourseLabel,
   slotSubjectLabel,
   slotTeacherLabel,
   timeLabel,
+  toApiTime,
 } from '@features/scheduling/utils/scheduling-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -79,6 +81,7 @@ export class ScheduleSlotDetailComponent {
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
+  protected readonly editTimeError = signal<string | null>(null);
   protected readonly editFormId = 'edit-schedule-slot-form';
   protected readonly dayOfWeekOptions = DAY_OF_WEEK_OPTIONS;
   protected readonly termOptions = signal<SelectOption[]>([]);
@@ -178,12 +181,13 @@ export class ScheduleSlotDetailComponent {
     const s = this.slot();
     if (!s) return;
     this.editError.set(null);
+    this.editTimeError.set(null);
     this.editForm.reset({
       term_id: s.term_id ?? '',
       classroom_id: s.classroom_id ?? '',
       day_of_week: String(s.day_of_week),
-      starts_at: s.starts_at,
-      ends_at: s.ends_at,
+      starts_at: timeLabel(s.starts_at),
+      ends_at: timeLabel(s.ends_at),
     });
     this.loadEditDependencies(s.school_year_id);
     this.editOpen.set(true);
@@ -198,17 +202,22 @@ export class ScheduleSlotDetailComponent {
       this.editForm.markAllAsTouched();
       return;
     }
+    const raw = this.editForm.getRawValue();
+    if (!isValidTimeRange(raw.starts_at, raw.ends_at)) {
+      this.editTimeError.set('La hora de fin debe ser posterior a la hora de inicio.');
+      return;
+    }
+    this.editTimeError.set(null);
     const id = this.slot()?.id;
     if (!id) return;
     this.editSubmitting.set(true);
     this.editError.set(null);
-    const raw = this.editForm.getRawValue();
     const input: UpdateScheduleSlotInput = {
       term_id: raw.term_id || null,
       classroom_id: raw.classroom_id || null,
       day_of_week: Number(raw.day_of_week),
-      starts_at: raw.starts_at,
-      ends_at: raw.ends_at,
+      starts_at: toApiTime(raw.starts_at),
+      ends_at: toApiTime(raw.ends_at),
     };
     this.scheduling
       .updateScheduleSlot(id, input)
