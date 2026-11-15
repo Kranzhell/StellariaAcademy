@@ -13,6 +13,7 @@ import {
   ClassroomResponse,
   CreateClassroomInput,
   Page,
+  scheduleOverlapCopy,
 } from '@features/scheduling/scheduling.types';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -28,11 +29,12 @@ export class ClassroomsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<ClassroomResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -65,18 +67,21 @@ export class ClassroomsListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.scheduling
-      .listClassrooms(cursor === null ? undefined : { cursor })
+      .listClassrooms({ page, page_size: 25 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ClassroomResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<ClassroomResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -86,9 +91,8 @@ export class ClassroomsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -101,7 +105,7 @@ export class ClassroomsListComponent {
   }
 
   protected capacityLabel(c: ClassroomResponse): string {
-    return c.capacity !== null && c.capacity !== undefined ? `${c.capacity} puestos` : 'Sin capacidad definida';
+    return `${c.capacity} puestos`;
   }
 
   // ── Crear ────────────────────────────────────────────
@@ -138,9 +142,12 @@ export class ClassroomsListComponent {
           this.createSubmitting.set(false);
           this.createOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set('No se pudo crear el aula.');
+          const code = err?.error?.error;
+          this.createError.set(
+            code ? scheduleOverlapCopy(code) : 'No se pudo crear el aula.',
+          );
         },
       });
   }
