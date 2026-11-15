@@ -9,6 +9,7 @@ describe('authGuard', () => {
   let session: SessionService;
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({});
     session = TestBed.inject(SessionService);
     TestBed.inject(Router);

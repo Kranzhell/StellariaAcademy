@@ -17,12 +17,21 @@ function makeLogin(role: Role): LoginResponse {
   };
 }
 
+function futureIso(minutes: number): string {
+  return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
 describe('SessionService', () => {
   let service: SessionService;
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({});
     service = TestBed.inject(SessionService);
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
   });
 
   it('should start unauthenticated', () => {
@@ -95,6 +104,44 @@ describe('SessionService', () => {
 
     it('should return false when not logged in', () => {
       expect(service.hasAnyPermission([Permission.GradeRead])).toBe(false);
+    });
+  });
+
+  describe('sessionStorage persistence', () => {
+    it('persists the session on start and hydrates it on a fresh instance (F5)', () => {
+      service.start({ ...makeLogin(Role.Coordinator), expires_at: futureIso(60) });
+
+      const restored = new SessionService();
+
+      expect(restored.isLoggedIn()).toBe(true);
+      expect(restored.token()).toBe('jwt-fake');
+      expect(restored.user()?.email).toBe('coordinator@example.com');
+      expect(restored.role()).toBe(Role.Coordinator);
+    });
+
+    it('discards an expired persisted session on hydration', () => {
+      service.start({ ...makeLogin(Role.Director), expires_at: futureIso(60) });
+      const stale = JSON.parse(sessionStorage.getItem('stellaria.session.v1') ?? '{}') as {
+        expiresAt: string;
+      };
+      sessionStorage.setItem(
+        'stellaria.session.v1',
+        JSON.stringify({ ...stale, expiresAt: new Date(Date.now() - 60_000).toISOString() }),
+      );
+
+      const restored = new SessionService();
+
+      expect(restored.isLoggedIn()).toBe(false);
+      expect(sessionStorage.getItem('stellaria.session.v1')).toBeNull();
+    });
+
+    it('removes the persisted session on clear', () => {
+      service.start({ ...makeLogin(Role.Director), expires_at: futureIso(60) });
+      expect(sessionStorage.getItem('stellaria.session.v1')).not.toBeNull();
+
+      service.clear();
+
+      expect(sessionStorage.getItem('stellaria.session.v1')).toBeNull();
     });
   });
 });

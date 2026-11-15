@@ -50,6 +50,7 @@ describe('EnrollmentsListComponent', () => {
   let http: HttpTestingController;
 
   async function createComponent(role?: Role): Promise<void> {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [EnrollmentsListComponent],
       providers: [

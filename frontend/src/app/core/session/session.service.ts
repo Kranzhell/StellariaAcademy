@@ -7,14 +7,24 @@ import { LoginResponse } from '@features/identity/identity.types';
 // =============================================================================
 // SessionService
 // =============================================================================
-// Token y datos de sesion viven en memoria (signals). NO se persisten en
-// localStorage ni sessionStorage: cerrar tab o recargar la pagina descarta
-// la sesion, por decision documentada en
-// `docs/architecture/TECHNICAL_DESIGN.md:222` y AGENTS.md ("token en
-// memoria"). El backend sigue siendo la frontera de seguridad real; el
-// frontend usa este servicio para que la UI reaccione a la sesion (nav
-// filtrada por permisos, guard, etc.).
+// Token y datos de sesion viven en signals y se persisten en `sessionStorage`
+// (clave `stellaria.session.v1`) para que recargar la pagina (F5) no expulse
+// al usuario. sessionStorage muere al cerrar la pestana, a diferencia de
+// localStorage, que sobreviviria entre sesiones de navegacion.
+//
+// Al hidratar se descarta cualquier sesion ya expirada. El token sigue siendo
+// legible por scripts (XSS), pero la frontera de seguridad real es el backend:
+// cada request se revalida con el JWT y el RBAC del servidor.
 // =============================================================================
+
+const STORAGE_KEY = 'stellaria.session.v1';
+
+interface PersistedSession {
+  readonly token: string;
+  readonly user: SessionUser;
+  /** ISO 8601. */
+  readonly expiresAt: string;
+}
 
 export interface SessionUser {
   readonly id: string;
@@ -36,6 +46,10 @@ export class SessionService {
   readonly isLoggedIn = computed(() => this._token() !== null && this._user() !== null);
   readonly role = computed<Role | null>(() => this._user()?.role ?? null);
 
+  constructor() {
+    this.hydrate();
+  }
+
   start(response: LoginResponse): void {
     this._token.set(response.token);
     this._user.set({
@@ -46,12 +60,14 @@ export class SessionService {
       role: response.role,
     });
     this._expiresAt.set(new Date(response.expires_at));
+    this.persist();
   }
 
   clear(): void {
     this._token.set(null);
     this._user.set(null);
     this._expiresAt.set(null);
+    this.removePersisted();
   }
 
   hasPermission(permission: Permission): boolean {
@@ -61,5 +77,55 @@ export class SessionService {
 
   hasAnyPermission(permissions: readonly Permission[]): boolean {
     return permissions.some((p) => this.hasPermission(p));
+  }
+
+  private hydrate(): void {
+    const raw = this.storage?.getItem(STORAGE_KEY);
+    if (!raw) {
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+      const expiresAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
+      const valid =
+        typeof parsed.token === 'string' &&
+        parsed.token.length > 0 &&
+        parsed.user !== undefined &&
+        expiresAt !== null &&
+        !Number.isNaN(expiresAt.getTime()) &&
+        expiresAt.getTime() > Date.now();
+      if (!valid) {
+        this.removePersisted();
+        return;
+      }
+      this._token.set(parsed.token as string);
+      this._user.set(parsed.user as SessionUser);
+      this._expiresAt.set(expiresAt as Date);
+    } catch {
+      this.removePersisted();
+    }
+  }
+
+  private persist(): void {
+    const token = this._token();
+    const user = this._user();
+    const expiresAt = this._expiresAt();
+    if (!token || !user || !expiresAt) {
+      return;
+    }
+    const payload: PersistedSession = {
+      token,
+      user,
+      expiresAt: expiresAt.toISOString(),
+    };
+    this.storage?.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }
+
+  private removePersisted(): void {
+    this.storage?.removeItem(STORAGE_KEY);
+  }
+
+  private get storage(): Storage | null {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
   }
 }

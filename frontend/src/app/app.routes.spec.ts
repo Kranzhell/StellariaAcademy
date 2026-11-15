@@ -13,6 +13,7 @@ describe('app routes — raíz "/"', () => {
   let session: SessionService;
 
   beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       providers: [provideRouter(routes), provideHttpClient()],
     }).compileComponents();
