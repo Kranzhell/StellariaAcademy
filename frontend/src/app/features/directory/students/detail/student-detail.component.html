@@ -190,65 +190,175 @@
 <stl-form-dialog
   [open]="linkOpen()"
   title="Vincular representante"
-  submitLabel="Vincular"
+  [submitLabel]="linkMode() === 'existing' ? 'Vincular' : 'Crear y vincular'"
   cancelLabel="Cancelar"
   [submitting]="linkSubmitting()"
   [errorMessage]="linkError()"
-  [formId]="linkFormId"
+  [formId]="linkMode() === 'existing' ? linkFormId : createGuardianFormId"
   (openChange)="linkOpen.set($event)"
   (cancel)="closeLinkDialog()">
-  <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4" novalidate>
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Representante</legend>
-      <stl-text-input
-        inputId="link-guardian-search"
-        label="Buscar representante"
-        type="search"
-        placeholder="Nombre, apellido o documento"
-        helperText="Filtra sobre la primera página de representantes cargada."
-        (input)="onLinkSearch(($any($event.target)).value)" />
-      @if (linkLoadingGuardians()) {
-        <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
-      } @else if (filteredAvailableGuardians().length === 0) {
-        <p class="text-sm text-(--color-text-muted)">No hay representantes disponibles para vincular.</p>
-      } @else {
-        <stl-select
-          inputId="link-guardian-id"
-          label="Representante"
-          [options]="filteredAvailableGuardians()"
-          placeholder="Selecciona un representante"
-          [required]="true"
-          [invalid]="linkForm.controls.guardian_id.invalid && linkForm.controls.guardian_id.touched"
-          [touched]="linkForm.controls.guardian_id.touched"
-          [formControl]="linkForm.controls.guardian_id" />
-      }
-      <stl-select
-        inputId="link-relationship"
-        label="Relación"
-        placeholder="Selecciona el parentesco"
-        [options]="relationshipOptions"
-        [required]="true"
-        [invalid]="linkForm.controls.relationship.invalid && linkForm.controls.relationship.touched"
-        [touched]="linkForm.controls.relationship.touched"
-        [formControl]="linkForm.controls.relationship" />
-    </fieldset>
+  <div class="flex gap-2" role="tablist" aria-label="Modo de vinculación">
+    <button
+      type="button"
+      role="tab"
+      data-testid="link-mode-existing"
+      [attr.aria-selected]="linkMode() === 'existing'"
+      [class.bg-(--color-accent)]="linkMode() === 'existing'"
+      [class.text-(--color-accent-contrast)]="linkMode() === 'existing'"
+      (click)="setLinkMode('existing')"
+      class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm transition-colors">
+      Elegir existente
+    </button>
+    <button
+      type="button"
+      role="tab"
+      data-testid="link-mode-new"
+      [attr.aria-selected]="linkMode() === 'new'"
+      [class.bg-(--color-accent)]="linkMode() === 'new'"
+      [class.text-(--color-accent-contrast)]="linkMode() === 'new'"
+      (click)="setLinkMode('new')"
+      class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm transition-colors">
+      Registrar nuevo
+    </button>
+  </div>
 
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-5">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Opciones</legend>
-      <label class="flex items-center gap-2 text-sm cursor-pointer">
-        <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
-        Es representante principal
-      </label>
-      <label class="flex items-center gap-2 text-sm cursor-pointer">
-        <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
-        Puede retirar al estudiante
-      </label>
-      <label class="flex items-center gap-2 text-sm cursor-pointer">
-        <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
-        Recibe notificaciones
-      </label>
-    </fieldset>
-  </form>
+  @if (linkMode() === 'existing') {
+    <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4" novalidate>
+      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Representante</legend>
+        <stl-text-input
+          inputId="link-guardian-search"
+          label="Buscar representante"
+          type="search"
+          placeholder="Nombre, apellido o documento"
+          helperText="Filtra sobre hasta 100 representantes cargados."
+          (input)="onLinkSearch(($any($event.target)).value)" />
+        @if (linkLoadingGuardians()) {
+          <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
+        } @else if (filteredAvailableGuardians().length === 0) {
+          <p class="text-sm text-(--color-text-muted)">
+            No hay representantes disponibles para vincular. Usa «Registrar nuevo».
+          </p>
+        } @else {
+          <stl-select
+            inputId="link-guardian-id"
+            label="Representante"
+            [options]="filteredAvailableGuardians()"
+            placeholder="Selecciona un representante"
+            [required]="true"
+            [invalid]="linkForm.controls.guardian_id.invalid && linkForm.controls.guardian_id.touched"
+            [touched]="linkForm.controls.guardian_id.touched"
+            [formControl]="linkForm.controls.guardian_id" />
+        }
+        <stl-select
+          inputId="link-relationship"
+          label="Relación"
+          placeholder="Selecciona el parentesco"
+          [options]="relationshipOptions"
+          [required]="true"
+          [invalid]="linkForm.controls.relationship.invalid && linkForm.controls.relationship.touched"
+          [touched]="linkForm.controls.relationship.touched"
+          [formControl]="linkForm.controls.relationship" />
+      </fieldset>
+
+      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-5">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Opciones</legend>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Es representante principal
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Puede retirar al estudiante
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Recibe notificaciones
+        </label>
+      </fieldset>
+    </form>
+  } @else {
+    <form [id]="createGuardianFormId" [formGroup]="createGuardianForm" (ngSubmit)="submitCreateAndLink()" class="flex flex-col gap-4" novalidate>
+      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del representante</legend>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="new-guardian-first-names"
+            label="Nombres"
+            [required]="true"
+            [invalid]="createGuardianForm.controls.first_names.invalid && createGuardianForm.controls.first_names.touched"
+            [touched]="createGuardianForm.controls.first_names.touched"
+            [formControl]="createGuardianForm.controls.first_names" />
+          <stl-text-input
+            inputId="new-guardian-last-names"
+            label="Apellidos"
+            [required]="true"
+            [invalid]="createGuardianForm.controls.last_names.invalid && createGuardianForm.controls.last_names.touched"
+            [touched]="createGuardianForm.controls.last_names.touched"
+            [formControl]="createGuardianForm.controls.last_names" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-select
+            inputId="new-guardian-document-type"
+            label="Tipo de documento"
+            [options]="documentTypeOptions"
+            [invalid]="createGuardianForm.controls.document_type.invalid && createGuardianForm.controls.document_type.touched"
+            [touched]="createGuardianForm.controls.document_type.touched"
+            [formControl]="createGuardianForm.controls.document_type" />
+          <stl-text-input
+            inputId="new-guardian-document-number"
+            label="Número de documento"
+            [invalid]="createGuardianForm.controls.document_number.invalid && createGuardianForm.controls.document_number.touched"
+            [touched]="createGuardianForm.controls.document_number.touched"
+            [helperText]="createGuardianForm.controls.document_number.invalid && createGuardianForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
+            [formControl]="createGuardianForm.controls.document_number" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="new-guardian-phone"
+            label="Teléfono"
+            type="tel"
+            [formControl]="createGuardianForm.controls.phone" />
+          <stl-text-input
+            inputId="new-guardian-email"
+            label="Email"
+            type="email"
+            [invalid]="createGuardianForm.controls.email.invalid && createGuardianForm.controls.email.touched"
+            [touched]="createGuardianForm.controls.email.touched"
+            [formControl]="createGuardianForm.controls.email" />
+        </div>
+        <stl-text-input
+          inputId="new-guardian-occupation"
+          label="Ocupación"
+          [formControl]="createGuardianForm.controls.occupation" />
+      </fieldset>
+
+      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Relación</legend>
+        <stl-select
+          inputId="new-guardian-relationship"
+          label="Parentesco"
+          placeholder="Selecciona el parentesco"
+          [options]="relationshipOptions"
+          [required]="true"
+          [invalid]="createGuardianForm.controls.relationship.invalid && createGuardianForm.controls.relationship.touched"
+          [touched]="createGuardianForm.controls.relationship.touched"
+          [formControl]="createGuardianForm.controls.relationship" />
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="createGuardianForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Es representante principal
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="createGuardianForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Puede retirar al estudiante
+        </label>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" [formControl]="createGuardianForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
+          Recibe notificaciones
+        </label>
+      </fieldset>
+    </form>
+  }
 </stl-form-dialog>
 
 @if (unlinkTarget(); as target) {
@@ -257,7 +367,7 @@
     [errorMessage]="unlinkError()"
     [open]="unlinkTarget() !== null"
     title="Desvincular representante"
-    [message]="'¿Quitar la relación «' + target.relationship + '» del estudiante?'"
+    [message]="'¿Quitar la relación «' + relationshipLabel(target.relationship) + '» del estudiante?'"
     confirmLabel="Desvincular"
     confirmTone="danger"
     (openChange)="closeUnlinkDialog()"

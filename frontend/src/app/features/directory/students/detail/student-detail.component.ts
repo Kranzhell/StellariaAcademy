@@ -10,6 +10,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
@@ -17,6 +18,7 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
+  CreateGuardianRequest,
   GuardianRelationship,
   GuardianResponse,
   LinkGuardianRequest,
@@ -24,6 +26,10 @@ import {
   StudentResponse,
   UpdateStudentRequest,
 } from '@features/directory/directory.types';
+import {
+  documentNumberValidator,
+  optionalDocumentPayload,
+} from '@features/directory/utils/optional-document';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
@@ -37,8 +43,9 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 // =============================================================================
 // Vista de lectura de un estudiante con edición (PATCH), borrado lógico,
 // gestión de representantes vinculados (link/unlink) y lista de los
-// representantes activos. El link form carga la primera página de
-// guardians al abrirse y filtra client-side sobre el `searchTerm`.
+// representantes activos. El modal permite elegir un representante existente
+// (hasta 100 candidatos, filtrados client-side) o registrar uno nuevo y
+// vincularlo en el mismo paso.
 // =============================================================================
 
 const RELATIONSHIP_OPTIONS: readonly SelectOption[] = [
@@ -48,6 +55,12 @@ const RELATIONSHIP_OPTIONS: readonly SelectOption[] = [
   { value: 'sibling', label: 'Hermano/a' },
   { value: 'tutor', label: 'Tutor/a' },
   { value: 'other', label: 'Otro' },
+];
+
+const DOCUMENT_TYPE_OPTIONS: readonly SelectOption[] = [
+  { value: 'V', label: 'Venezolano (V)' },
+  { value: 'E', label: 'Extranjero (E)' },
+  { value: 'P', label: 'Pasaporte (P)' },
 ];
 
 const RELATIONSHIP_LABELS = new Map(
@@ -73,7 +86,9 @@ export class StudentDetailComponent {
 
   protected readonly editFormId = 'edit-student-form';
   protected readonly linkFormId = 'link-guardian-form';
+  protected readonly createGuardianFormId = 'create-guardian-from-student-form';
   protected readonly relationshipOptions = RELATIONSHIP_OPTIONS;
+  protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -115,9 +130,28 @@ export class StudentDetailComponent {
   protected readonly linkLoadingGuardians = signal(false);
   protected readonly availableGuardians = signal<GuardianResponse[]>([]);
   protected readonly linkSearch = signal('');
+  protected readonly linkMode = signal<'existing' | 'new'>('existing');
 
   protected readonly linkForm = new FormGroup({
     guardian_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    relationship: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    is_primary: new FormControl(false, { nonNullable: true }),
+    can_pick_up: new FormControl(false, { nonNullable: true }),
+    receives_notifications: new FormControl(true, { nonNullable: true }),
+  });
+
+  /** Alta de un representante nuevo y su vínculo en un solo paso. */
+  protected readonly createGuardianForm = new FormGroup({
+    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    document_type: new FormControl('V', { nonNullable: true }),
+    document_number: new FormControl('', {
+      nonNullable: true,
+      validators: [documentNumberValidator()],
+    }),
+    phone: new FormControl('', { nonNullable: true }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
+    occupation: new FormControl('', { nonNullable: true }),
     relationship: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     is_primary: new FormControl(false, { nonNullable: true }),
     can_pick_up: new FormControl(false, { nonNullable: true }),
@@ -263,8 +297,22 @@ export class StudentDetailComponent {
 
   protected openLinkDialog(): void {
     this.linkError.set(null);
+    this.linkMode.set('existing');
     this.linkForm.reset({
       guardian_id: '',
+      relationship: '',
+      is_primary: false,
+      can_pick_up: false,
+      receives_notifications: true,
+    });
+    this.createGuardianForm.reset({
+      first_names: '',
+      last_names: '',
+      document_type: 'V',
+      document_number: '',
+      phone: '',
+      email: '',
+      occupation: '',
       relationship: '',
       is_primary: false,
       can_pick_up: false,
@@ -273,6 +321,11 @@ export class StudentDetailComponent {
     this.linkSearch.set('');
     this.linkOpen.set(true);
     this.loadAvailableGuardians();
+  }
+
+  protected setLinkMode(mode: 'existing' | 'new'): void {
+    this.linkError.set(null);
+    this.linkMode.set(mode);
   }
 
   protected closeLinkDialog(): void {
@@ -317,6 +370,69 @@ export class StudentDetailComponent {
         error: (err) => {
           this.linkSubmitting.set(false);
           this.linkError.set(getApiErrorMessage(err, 'No se pudo vincular el representante.'));
+        },
+      });
+  }
+
+  /** Crea el representante y lo vincula al estudiante en un solo paso. */
+  protected submitCreateAndLink(): void {
+    const s = this.student();
+    if (!s) return;
+    if (this.createGuardianForm.invalid) {
+      this.createGuardianForm.markAllAsTouched();
+      this.linkError.set('Completa los campos requeridos para continuar.');
+      return;
+    }
+    this.linkSubmitting.set(true);
+    this.linkError.set(null);
+    const raw = this.createGuardianForm.getRawValue();
+    const document = optionalDocumentPayload(raw);
+    const request: CreateGuardianRequest = {
+      person: {
+        first_names: raw.first_names.trim(),
+        last_names: raw.last_names.trim(),
+        document_type: document.document_type,
+        document_number: document.document_number,
+        phone: raw.phone.trim() || undefined,
+        email: raw.email.trim() || undefined,
+      },
+      occupation: raw.occupation.trim() || undefined,
+    };
+    let phase: 'create' | 'link' = 'create';
+    this.directory
+      .createGuardian(request)
+      .pipe(
+        switchMap((created) => {
+          phase = 'link';
+          return this.directory.linkGuardian(s.id, {
+            guardian_id: created.id,
+            relationship: raw.relationship as GuardianRelationship,
+            is_primary: raw.is_primary,
+            can_pick_up: raw.can_pick_up,
+            receives_notifications: raw.receives_notifications,
+          });
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (linked) => {
+          this.links.update((current) => [...current, linked]);
+          this.linkSubmitting.set(false);
+          this.linkOpen.set(false);
+          this.toast.success('Representante creado y vinculado.');
+        },
+        error: (err) => {
+          this.linkSubmitting.set(false);
+          if (phase === 'link') {
+            this.linkError.set(
+              'El representante se creó pero no se pudo vincular. Inténtalo de nuevo desde «Elegir existente».',
+            );
+            this.loadAvailableGuardians();
+          } else {
+            this.linkError.set(
+              getApiErrorMessage(err, 'No se pudo crear el representante.'),
+            );
+          }
         },
       });
   }
@@ -388,7 +504,7 @@ export class StudentDetailComponent {
 
   private loadLinks(id: string): void {
     this.directory
-      .listStudentGuardians(id)
+      .listStudentGuardians(id, { page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => this.links.set(page.items),
@@ -398,7 +514,7 @@ export class StudentDetailComponent {
   private loadAvailableGuardians(): void {
     this.linkLoadingGuardians.set(true);
     this.directory
-      .listGuardians()
+      .listGuardians({ page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {

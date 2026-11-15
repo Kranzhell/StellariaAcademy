@@ -85,7 +85,7 @@ describe('StudentDetailComponent', () => {
     render(student.id);
     http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
     const linksReq = http.expectOne(
-      `${environment.apiBaseUrl}/students/${student.id}/guardians`,
+      `${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`,
     );
     expect(linksReq.request.method).toBe('GET');
     linksReq.flush(pageOf([]));
@@ -95,7 +95,7 @@ describe('StudentDetailComponent', () => {
     render(student.id);
     http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
     http
-      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
       .flush(pageOf([]));
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
@@ -116,7 +116,7 @@ describe('StudentDetailComponent', () => {
     render(student.id);
     http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
     http
-      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
       .flush(pageOf([link]));
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
@@ -142,7 +142,7 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([]));
       fixture.detectChanges();
 
@@ -157,7 +157,7 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([]));
       fixture.detectChanges();
 
@@ -202,7 +202,7 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([]));
       fixture.detectChanges();
 
@@ -258,14 +258,14 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([]));
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
       fixture.detectChanges();
 
-      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`);
       expect(req.request.method).toBe('GET');
       req.flush(pageOf([guardianFixture]));
       fixture.detectChanges();
@@ -275,14 +275,14 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([]));
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
       fixture.detectChanges();
 
-      http.expectOne(`${environment.apiBaseUrl}/guardians`).flush(pageOf([guardianFixture]));
+      http.expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`).flush(pageOf([guardianFixture]));
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
@@ -328,6 +328,73 @@ describe('StudentDetailComponent', () => {
 
       expect(fixture.nativeElement.textContent).toContain('Madre');
     });
+
+    it('creates a new guardian and links it in one step', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
+        .flush(pageOf([]));
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`)
+        .flush(pageOf([]));
+
+      fixture.debugElement.query(By.css('[data-testid="link-mode-new"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createGuardianForm'].patchValue({
+        first_names: 'Rosa',
+        last_names: 'Nueva',
+        document_type: 'V',
+        document_number: '',
+        relationship: 'mother',
+        is_primary: true,
+      });
+      fixture.detectChanges();
+
+      const formEl = fixture.debugElement.query(
+        By.css(`#${component['createGuardianFormId']}`),
+      ).nativeElement as HTMLFormElement;
+      formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      // Sin documento: ambos campos viajan como undefined.
+      const createReq = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(createReq.request.method).toBe('POST');
+      expect(createReq.request.body.person.first_names).toBe('Rosa');
+      expect(createReq.request.body.person.document_type).toBeUndefined();
+      expect(createReq.request.body.person.document_number).toBeUndefined();
+      createReq.flush(guardianFixture);
+
+      const linkReq = http.expectOne(
+        `${environment.apiBaseUrl}/students/${student.id}/guardians`,
+      );
+      expect(linkReq.request.body).toEqual({
+        guardian_id: guardianFixture.id,
+        relationship: 'mother',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      });
+      const newLink: StudentGuardianResponse = {
+        id: '00000000-0000-0000-0000-000000000124',
+        student_id: student.id,
+        guardian_id: guardianFixture.id,
+        relationship: 'mother',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      };
+      linkReq.flush(newLink);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Madre');
+    });
   });
 
   describe('unlink guardian flow', () => {
@@ -358,7 +425,7 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([existingLink]));
       fixture.detectChanges();
 
@@ -381,7 +448,7 @@ describe('StudentDetailComponent', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
-        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians`)
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
         .flush(pageOf([existingLink]));
       fixture.detectChanges();
 
