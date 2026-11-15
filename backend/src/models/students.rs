@@ -1,0 +1,96 @@
+//! Queries del directorio: estudiantes.
+//!
+//! Solo consultas y scopes tipados; la creación/edición transaccional vive en
+//! `services/directory/students.rs`.
+
+pub use super::_entities::students::{ActiveModel, Column, Entity, Model};
+use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
+use loco_rs::prelude::*;
+use sea_orm::entity::prelude::*;
+
+use super::people;
+
+pub type Students = Entity;
+
+#[async_trait::async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if !insert && self.updated_at.is_unchanged() {
+            let mut this = self;
+            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
+            Ok(this)
+        } else {
+            Ok(self)
+        }
+    }
+}
+
+impl Model {
+    /// Busca un estudiante activo (sin soft-delete) por id.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe o está borrado.
+    pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
+        Entity::find_by_id(id)
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Indica si la persona ya tiene un estudiante (activo o borrado): el
+    /// `UNIQUE(person_id)` de la tabla no es parcial.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn exists_for_person(
+        db: &impl ConnectionTrait,
+        person_id: Uuid,
+    ) -> ModelResult<bool> {
+        Ok(Entity::find()
+            .filter(Column::PersonId.eq(person_id))
+            .one(db)
+            .await?
+            .is_some())
+    }
+
+    /// Busca un estudiante activo junto con su persona.
+    ///
+    /// # Errors
+    ///
+    /// Cuando no existe, está borrado o su persona no está disponible.
+    pub async fn find_active_with_person(
+        db: &impl ConnectionTrait,
+        id: Uuid,
+    ) -> ModelResult<(Self, people::Model)> {
+        Entity::find_by_id(id)
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(people::Entity)
+            .one(db)
+            .await?
+            .and_then(|(student, person)| person.map(|person| (student, person)))
+            .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// Lista estudiantes activos con su persona, paginados.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_active_with_person(
+        db: &DatabaseConnection,
+        query: &PaginationQuery,
+    ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
+        let select = Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .find_also_related(people::Entity)
+            .order_by_desc(Column::CreatedAt)
+            .order_by_desc(Column::Id);
+        fetch_page(db, select, query).await
+    }
+}

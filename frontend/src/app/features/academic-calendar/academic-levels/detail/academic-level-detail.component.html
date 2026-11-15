@@ -16,10 +16,37 @@
         <dd class="mt-1 text-(--color-text)">{{ stageLabel[l.stage] }}</dd>
       </div>
       <div>
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Escala de calificación</dt>
-        <dd class="mt-1 text-(--color-text)">{{ gradingScaleLabel[l.default_grading_scale] }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Régimen de calificación</dt>
+        <dd class="mt-1 text-(--color-text)">{{ gradingRegimeLabel[l.grading_regime] }}</dd>
+      </div>
+      <div>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Disponibilidad</dt>
+        <dd class="mt-1">
+          @if (l.is_active) {
+            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">Habilitado</span>
+          } @else {
+            <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Deshabilitado</span>
+          }
+        </dd>
       </div>
     </dl>
+
+    <div class="flex justify-end">
+      <button
+        type="button"
+        data-testid="toggle-level"
+        (click)="toggleActive()"
+        [disabled]="saving()"
+        class="px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+        {{ l.is_active ? 'Deshabilitar nivel' : 'Habilitar nivel' }}
+      </button>
+    </div>
+
+    @if (errorMessage(); as err) {
+      <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+        {{ err }}
+      </p>
+    }
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
   } @else {

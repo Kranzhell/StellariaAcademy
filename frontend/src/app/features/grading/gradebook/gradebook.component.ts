@@ -1,23 +1,38 @@
-import { JsonPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GradingService } from '@features/grading/grading.service';
-import { GradebookResponse } from '@features/grading/grading.types';
+import {
+  DescriptiveProgress,
+  EvaluationResponse,
+  GradeRequest,
+  GradeResponse,
+  GradebookResponse,
+  QualitativeEbra,
+} from '@features/grading/grading.types';
 import { STAGE_LABEL } from '@features/enrollment/enrollment.types';
-import { gradingScaleLabel } from '@features/grading/utils/grading-presentation';
+import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
+
+const EBRA_OPTIONS: readonly QualitativeEbra[] = ['E', 'B', 'R', 'A'];
+
+const DESCRIPTIVE_OPTIONS: ReadonlyArray<{ value: DescriptiveProgress; label: string }> = [
+  { value: 'initiated', label: 'Iniciado' },
+  { value: 'in_progress', label: 'En proceso' },
+  { value: 'consolidated', label: 'Consolidado' },
+];
 
 /**
- * Iter 22 placeholder del gradebook. Consume `GET /gradebook` con los
- * parámetros `course_subject_id` y `term_id` provistos como inputs de
- * ruta y renderiza el payload en un bloque `<pre>` para validar el
- * contrato backend. Iter 23 sustituye el placeholder por la matriz
- * editable (autosave por celda, sticky header, ARIA grid pattern).
+ * Matriz editable del libro de calificaciones.
+ *
+ * Consume `GET /api/v1/gradebook` y edita cada celda con
+ * `PUT /api/v1/evaluations/{id}/grades/{enrollment_id}`. La edición solo se
+ * habilita con `can_write = true` (asignación activa del docente); la guía y
+ * los roles administrativos ven la matriz en solo lectura.
  */
 @Component({
   selector: 'stl-gradebook',
-  imports: [JsonPipe, RouterLink],
+  imports: [RouterLink],
   templateUrl: './gradebook.component.html',
   styleUrl: './gradebook.component.scss',
 })
@@ -32,8 +47,14 @@ export class GradebookComponent implements OnInit {
   readonly termId = input<string | null>(null);
 
   protected readonly payload = signal<GradebookResponse | null>(null);
+  protected readonly grades = signal<GradeResponse[]>([]);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly saveError = signal<string | null>(null);
+  protected readonly savingKey = signal<string | null>(null);
+
+  protected readonly ebraOptions = EBRA_OPTIONS;
+  protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
 
   protected readonly stageLabel = computed(() => {
     const stage = this.payload()?.course_subject.course_stage;
@@ -41,21 +62,35 @@ export class GradebookComponent implements OnInit {
     return STAGE_LABEL[stage as keyof typeof STAGE_LABEL] ?? stage;
   });
 
-  protected readonly scaleLabel = computed(() => {
-    const scale = this.payload()?.course_subject.grading_scale;
-    return gradingScaleLabel(scale);
+  protected readonly regimeLabel = computed(() =>
+    gradingRegimeLabel(this.payload()?.course_subject.grading_regime),
+  );
+
+  protected readonly regime = computed(
+    () => this.payload()?.course_subject.grading_regime ?? '',
+  );
+
+  protected readonly termResultsByEnrollment = computed(() => {
+    const map = new Map<string, string>();
+    for (const result of this.payload()?.term_results ?? []) {
+      map.set(
+        result.enrollment_id,
+        result.quantitative_final ??
+          result.qualitative_ebra ??
+          result.descriptive_summary ??
+          '—',
+      );
+    }
+    return map;
   });
 
   constructor() {
     // La suscripción se ata al ciclo de vida del componente via
     // `takeUntilDestroyed` con el `DestroyRef` inyectado, lo cual
-    // funciona en cualquier contexto de inyección (no sólo el
-    // constructor). Permite a los specs instanciar el componente vía
-    // `TestBed.createComponent`.
+    // funciona en cualquier contexto de inyección.
   }
 
   ngOnInit(): void {
-    // Inputs tienen prioridad; si no, leemos de query params.
     const routeParams = this.route.snapshot.queryParamMap;
     const csId = this.courseSubjectId() ?? routeParams.get('course_subject_id');
     const tId = this.termId() ?? routeParams.get('term_id');
@@ -72,20 +107,117 @@ export class GradebookComponent implements OnInit {
       .subscribe({
         next: (data) => {
           this.payload.set(data);
+          this.grades.set(data.grades);
           this.loading.set(false);
         },
-        error: (err: { error?: { message?: string }; status?: number }) => {
+        error: (err: { error?: { description?: string }; status?: number }) => {
           if (err.status === 404) {
             this.errorMessage.set(
               'La materia no está en tu alcance. Si esperabas verla, verifica que tengas asignación docente o seas guía del curso.',
             );
           } else {
             this.errorMessage.set(
-              err.error?.message ?? 'No se pudo cargar el gradebook.',
+              err.error?.description ?? 'No se pudo cargar el gradebook.',
             );
           }
           this.loading.set(false);
         },
       });
+  }
+
+  protected studentName(enrollmentId: string): string {
+    const enrollment = this.payload()?.enrollments.find((row) => row.id === enrollmentId);
+    if (!enrollment) return '—';
+    const name = [enrollment.first_names, enrollment.last_names]
+      .filter((part): part is string => !!part)
+      .join(' ');
+    return name || enrollment.student_code || enrollmentId;
+  }
+
+  protected gradeFor(enrollmentId: string, evaluationId: string): GradeResponse | undefined {
+    return this.grades().find(
+      (grade) =>
+        grade.enrollment_id === enrollmentId && grade.evaluation_id === evaluationId,
+    );
+  }
+
+  protected gradeValue(enrollmentId: string, evaluationId: string): string {
+    const grade = this.gradeFor(enrollmentId, evaluationId);
+    if (!grade) return '';
+    return (
+      grade.quantitative_grade ??
+      grade.qualitative_ebra ??
+      grade.descriptive_progress ??
+      ''
+    );
+  }
+
+  protected canEdit(evaluation: EvaluationResponse): boolean {
+    return !!this.payload()?.can_write && evaluation.status === 'published';
+  }
+
+  protected isSaving(enrollmentId: string, evaluationId: string): boolean {
+    return this.savingKey() === `${enrollmentId}:${evaluationId}`;
+  }
+
+  protected termResultFor(enrollmentId: string): string {
+    return this.termResultsByEnrollment().get(enrollmentId) ?? '—';
+  }
+
+  protected saveCell(
+    enrollmentId: string,
+    evaluation: EvaluationResponse,
+    rawValue: string,
+  ): void {
+    const value = rawValue.trim();
+    if (!value) return;
+    const request = this.buildRequest(value);
+    if (!request) {
+      this.saveError.set('La nota no cumple el formato del régimen.');
+      return;
+    }
+    const key = `${enrollmentId}:${evaluation.id}`;
+    this.savingKey.set(key);
+    this.saveError.set(null);
+    this.grading
+      .upsertGrade(evaluation.id, enrollmentId, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (grade) => {
+          this.grades.update((current) => [
+            ...current.filter(
+              (row) =>
+                !(
+                  row.enrollment_id === grade.enrollment_id &&
+                  row.evaluation_id === grade.evaluation_id
+                ),
+            ),
+            grade,
+          ]);
+          this.savingKey.set(null);
+        },
+        error: (err: { error?: { description?: string } }) => {
+          this.saveError.set(err.error?.description ?? 'No se pudo guardar la nota.');
+          this.savingKey.set(null);
+        },
+      });
+  }
+
+  private buildRequest(value: string): GradeRequest | null {
+    switch (this.regime()) {
+      case 'quantitative_1_20': {
+        const grade = Number(value);
+        if (Number.isNaN(grade) || grade < 1 || grade > 20) return null;
+        return { quantitative_grade: grade };
+      }
+      case 'qualitative_primary':
+        if (!this.ebraOptions.includes(value as QualitativeEbra)) return null;
+        return { qualitative_ebra: value as QualitativeEbra };
+      case 'descriptive':
+        if (!this.descriptiveOptions.some((option) => option.value === value)) return null;
+        return { descriptive_progress: value as DescriptiveProgress };
+      default:
+        return null;
+    }
   }
 }

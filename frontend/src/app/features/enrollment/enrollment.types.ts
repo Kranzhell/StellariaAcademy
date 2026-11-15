@@ -1,34 +1,26 @@
 // =============================================================================
 // Enrollment DTOs
 // =============================================================================
-// Espejo de `backend/src/modules/enrollments/dto.rs`. Mantener sincronizado
-// cuando el backend añada o cambie campos.
-//
-// Iteración 15: write MVP. Cubre POST + PATCH + DELETE para las 5 entidades
-// (subjects, courses, course_subjects, teacher_assignments, enrollments).
-// Los PATCH de enrollments siguen siendo update_enrollment_status (la entidad
-// no permite edición libre — máquina de estados en backend).
+// Espejo de `backend/src/views/enrollments.rs`. Contrato HTTP nuevo:
+//   * Paginación Loco: `page` / `page_size` con metadata aplanada.
+//   * Sin escala manual: el `grading_regime` es derivado de la etapa del nivel
+//     del curso y viaja como campo de solo lectura en las respuestas.
+//   * `course_subjects` se direccionan por su propio id
+//     (`/courses/{course_id}/subjects/{course_subject_id}`).
 // =============================================================================
 
 export interface Page<T> {
   items: T[];
-  next_cursor: string | null;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
 }
 
-// ── Subjects ──────────────────────────────────────────────────────────────
-
-export type GradingScale =
-  | 'quantitative_1_20'
-  | 'qualitative_letters_a_e'
-  | 'qualitative_descriptive_ebra';
-
-export const GRADING_SCALE_LABEL: Readonly<Record<GradingScale, string>> = {
-  quantitative_1_20: 'Cuantitativa 1–20',
-  qualitative_letters_a_e: 'Cualitativa A–E',
-  qualitative_descriptive_ebra: 'Cualitativa E/B/R/A',
-};
+// ── Etapas y régimen derivado ─────────────────────────────────────────────
 
 export type AcademicStage = 'preschool' | 'primary' | 'high_school';
+export type GradingRegime = 'descriptive' | 'qualitative_primary' | 'quantitative_1_20';
 
 export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
   preschool: 'Preescolar',
@@ -42,11 +34,13 @@ export const STAGE_TONE: Readonly<Record<AcademicStage, string>> = {
   high_school: 'bg-(--color-accent) text-(--color-accent-contrast)',
 };
 
-export const STAGE_DEFAULT_GRADING_SCALE: Readonly<Record<AcademicStage, GradingScale>> = {
-  preschool: 'qualitative_letters_a_e',
-  primary: 'qualitative_letters_a_e',
-  high_school: 'quantitative_1_20',
+export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
+  descriptive: 'Descriptiva (Preescolar)',
+  qualitative_primary: 'Cualitativa E/B/R/A (Primaria)',
+  quantitative_1_20: 'Cuantitativa 1–20 (Bachillerato)',
 };
+
+// ── Subjects ──────────────────────────────────────────────────────────────
 
 export interface SubjectResponse {
   id: string;
@@ -54,9 +48,6 @@ export interface SubjectResponse {
   name: string;
   is_specialty: boolean;
   report_card_order: number | null;
-  default_grading_scale: GradingScale | string;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface CreateSubjectInput {
@@ -64,7 +55,6 @@ export interface CreateSubjectInput {
   name: string;
   is_specialty?: boolean;
   report_card_order?: number;
-  default_grading_scale?: GradingScale;
 }
 
 export interface UpdateSubjectInput {
@@ -72,12 +62,11 @@ export interface UpdateSubjectInput {
   name?: string;
   is_specialty?: boolean;
   report_card_order?: number;
-  default_grading_scale?: GradingScale;
 }
 
 export interface ListSubjectsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
   is_specialty?: boolean;
 }
 
@@ -93,13 +82,8 @@ export interface AcademicLevelSummary {
   id: string;
   level_number: number;
   name: string;
-  /// Aditivo en Iter 22 (ADR-0011): etapa pedagógica del nivel.
-  /// `"preschool"`, `"primary"` o `"high_school"`.
-  stage?: AcademicStage | string;
-  /// Aditivo en Iter 22 (ADR-0011): escala por defecto del nivel.
-  /// Hint de UI; la autoridad del `course_subject.grading_scale` es
-  /// la del par curso-materia concreto.
-  default_grading_scale?: GradingScale | string;
+  stage: AcademicStage | string;
+  grading_regime: GradingRegime | string;
 }
 
 export interface CourseResponse {
@@ -109,10 +93,10 @@ export interface CourseResponse {
   section: string;
   homeroom_teacher_id: string | null;
   max_capacity: number;
-  created_at: string;
-  updated_at: string;
+  /// Derivado de la etapa; nunca se elige en el formulario.
+  grading_regime: GradingRegime | string;
   school_year: SchoolYearSummary | null;
-  academic_level: AcademicLevelSummary | null;
+  academic_level: AcademicLevelSummary;
 }
 
 export interface CreateCourseInput {
@@ -130,12 +114,10 @@ export interface UpdateCourseInput {
 }
 
 export interface ListCoursesParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
   school_year_id?: string;
   academic_level_id?: string;
-  /// Filtra cursos cuyo `homeroom_teacher_id` coincide con el UUID dado.
-  /// Usado por la UI para que el docente vea solo los cursos donde es guía.
   homeroom_teacher_id?: string;
 }
 
@@ -145,36 +127,38 @@ export interface SubjectSummary {
   id: string;
   code: string | null;
   name: string;
+  is_specialty: boolean;
 }
 
 export interface CourseSubjectResponse {
   id: string;
   course_id: string;
   subject_id: string;
-  grading_scale: GradingScale | string;
   weekly_hours: number;
   report_card_order: number | null;
-  created_at: string;
-  updated_at: string;
-  subject: SubjectSummary | null;
+  /// Derivado del curso → nivel → etapa.
+  grading_regime: GradingRegime | string;
+  subject: SubjectSummary;
 }
 
 export interface CreateCourseSubjectInput {
   subject_id: string;
-  grading_scale?: GradingScale;
   weekly_hours?: number;
   report_card_order?: number;
+  /// Docente explícito; si se omite, el backend auto-asigna al Docente de Aula
+  /// en Preescolar/Primaria para materias regulares.
+  teacher_employee_id?: string;
+  teacher_role?: TeacherAssignmentRole;
 }
 
 export interface UpdateCourseSubjectInput {
-  grading_scale?: GradingScale;
   weekly_hours?: number;
   report_card_order?: number;
 }
 
 export interface ListCourseSubjectsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 // ── Teacher assignments ──────────────────────────────────────────────────
@@ -187,9 +171,7 @@ export interface CourseSubjectSummary {
   id: string;
   course_id: string;
   subject_id: string;
-  /// Aditivo en Iter 22 (ADR-0011). El backend es autoridad del
-  /// invariante `scale_mismatch` per ADR-0011 §D4.
-  grading_scale?: GradingScale | string;
+  subject_name: string | null;
 }
 
 export interface EmployeeSummary {
@@ -207,8 +189,6 @@ export interface TeacherAssignmentResponse {
   valid_from: string | null;
   valid_until: string | null;
   workload_percentage: string;
-  created_at: string;
-  updated_at: string;
   course_subject: CourseSubjectSummary | null;
   employee: EmployeeSummary | null;
 }
@@ -232,8 +212,8 @@ export interface UpdateTeacherAssignmentInput {
 }
 
 export interface ListTeacherAssignmentsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
   course_subject_id?: string;
   employee_id?: string;
 }
@@ -289,16 +269,16 @@ export interface EnrollmentResponse {
   status: EnrollmentStatus | string;
   enrollment_date: string;
   withdrawal_date: string | null;
-  created_at: string;
-  updated_at: string;
   student: EnrollmentStudentSummary | null;
   course: EnrollmentCourseSummary | null;
 }
 
+/// `school_year_id` es opcional: el backend lo deriva del curso y, si se
+/// envía, exige que coincida.
 export interface CreateEnrollmentInput {
   student_id: string;
-  school_year_id: string;
   course_id: string;
+  school_year_id?: string;
   enrollment_date?: string;
 }
 
@@ -308,10 +288,24 @@ export interface UpdateEnrollmentStatusInput {
 }
 
 export interface ListEnrollmentsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
   student_id?: string;
   school_year_id?: string;
   course_id?: string;
   status?: EnrollmentStatus;
 }
+
+// ── Legacy (Fases 4–6) ────────────────────────────────────────────────────
+// El feature `grading` todavía consume estos tipos del contrato anterior. Se
+// retirarán cuando Grading se adapte a su fase; Enrollment ya no los usa.
+export type GradingScale =
+  | 'quantitative_1_20'
+  | 'qualitative_letters_a_e'
+  | 'qualitative_descriptive_ebra';
+
+export const GRADING_SCALE_LABEL: Readonly<Record<GradingScale, string>> = {
+  quantitative_1_20: 'Cuantitativa 1–20',
+  qualitative_letters_a_e: 'Cualitativa A–E',
+  qualitative_descriptive_ebra: 'Cualitativa E/B/R/A',
+};

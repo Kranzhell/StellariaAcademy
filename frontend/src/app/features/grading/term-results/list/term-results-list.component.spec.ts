@@ -5,46 +5,61 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
-import { Page, TermResultResponse } from '@features/grading/grading.types';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { GradingPage, TermResultResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
 
 import { TermResultsListComponent } from './term-results-list.component';
 
+const course: CourseResponse = {
+  id: 'course-1',
+  school_year_id: 'year-1',
+  academic_level_id: 'level-1',
+  section: 'A',
+  homeroom_teacher_id: null,
+  max_capacity: 30,
+  grading_regime: 'quantitative_1_20',
+  school_year: null,
+  academic_level: {
+    id: 'level-1',
+    level_number: 3,
+    name: '3.er Año',
+    stage: 'high_school',
+    grading_regime: 'quantitative_1_20',
+  },
+};
+
 const termResult = (id: string, via_homeroom_view: boolean): TermResultResponse => ({
   id,
-  enrollment_id: '00000000-0000-0000-0000-000000000010',
-  course_subject_id: '00000000-0000-0000-0000-000000000020',
-  term_id: '00000000-0000-0000-0000-000000000040',
+  enrollment_id: 'enrollment-10',
+  course_subject_id: 'cs-1',
+  term_id: 'term-1',
   quantitative_final: '17.00',
-  qualitative_final: null,
+  qualitative_ebra: null,
+  descriptive_summary: null,
   calculated_at: '2026-08-12T00:00:00Z',
   closed_at: null,
   closed_by_employee_id: null,
-  enrollment: null,
-  course_subject: null,
-  term: { id: '00000000-0000-0000-0000-000000000040', term_number: 1, name: 'Primer lapso' },
+  term: { id: 'term-1', term_number: 1, name: 'Primer lapso' },
   via_homeroom_view,
 });
 
-const emptyPage: Page<TermResultResponse> = { items: [], next_cursor: null };
+const page = (
+  items: TermResultResponse[],
+  current = 1,
+  total = 1,
+): GradingPage<TermResultResponse> => ({
+  items,
+  page: current,
+  page_size: 20,
+  total_pages: total,
+  total_items: items.length,
+  via_homeroom_view: false,
+});
 
 describe('TermResultsListComponent', () => {
   let fixture: ComponentFixture<TermResultsListComponent>;
   let http: HttpTestingController;
-  let initialRequest: import('@angular/common/http/testing').TestRequest;
-
-  beforeAll(() => {
-    if (!HTMLDialogElement.prototype.showModal) {
-      HTMLDialogElement.prototype.showModal = function (): void {
-        this.setAttribute('open', '');
-      };
-    }
-    if (!HTMLDialogElement.prototype.close) {
-      HTMLDialogElement.prototype.close = function (): void {
-        this.removeAttribute('open');
-      };
-    }
-  });
 
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
@@ -58,31 +73,52 @@ describe('TermResultsListComponent', () => {
     fixture = TestBed.createComponent(TermResultsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/term-results`);
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush({
+        items: [course],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+  }
+
+  async function selectContext(): Promise<void> {
+    const component = fixture.componentInstance as TermResultsListComponent;
+    component['filterForm'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .flush({
+        items: [],
+        page: 1,
+        page_size: 100,
+        total_pages: 0,
+        total_items: 0,
+      });
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
+      .flush([{ id: 'term-1', term_number: 1, name: 'Primer Lapso', is_open: true }]);
+    component['filterForm'].controls.course_subject_id.setValue('cs-1');
   }
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('does not request term results until a course subject is selected', async () => {
     await createComponent();
-    expect(initialRequest.request.method).toBe('GET');
-    initialRequest.flush(emptyPage);
+    http.expectNone(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results`);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="select-context"]'))).not.toBeNull();
   });
 
-  it('shows an empty state when no term results are returned', async () => {
+  it('renders one card per term result with link and term label', async () => {
     await createComponent();
-    initialRequest.flush(emptyPage);
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results?page=1&page_size=20`)
+      .flush(page([termResult('result-1', false)]));
     fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
-  });
 
-  it('renders one card per term result with link to the detail', async () => {
-    await createComponent();
-    initialRequest.flush({
-      items: [termResult('00000000-0000-0000-0000-000000000001', false)],
-      next_cursor: null,
-    });
-    fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/grading/term-results/"]'));
     expect(cards.length).toBe(1);
     expect(cards[0].nativeElement.textContent).toContain('Primer lapso');
@@ -90,72 +126,68 @@ describe('TermResultsListComponent', () => {
 
   it('shows the homeroom-view badge when result.via_homeroom_view is true', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [termResult('00000000-0000-0000-0000-000000000001', true)],
-      next_cursor: null,
-    });
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results?page=1&page_size=20`)
+      .flush(page([termResult('result-1', true)]));
     fixture.detectChanges();
-    const badges = fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]'));
-    expect(badges.length).toBe(1);
+    expect(fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]')).length).toBe(1);
   });
 
-  it('hides the homeroom-view badge when result.via_homeroom_view is false', async () => {
+  it('shows a Load more button while more pages remain', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [termResult('00000000-0000-0000-0000-000000000001', false)],
-      next_cursor: null,
-    });
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results?page=1&page_size=20`)
+      .flush(page([termResult('result-1', false)], 1, 2));
     fixture.detectChanges();
-    expect(fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]')).length).toBe(0);
+    expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
   });
 
-  describe('create term result modal', () => {
-    function expectCreateDependencies(): void {
-      http.expectOne(`${environment.apiBaseUrl}/school-years?limit=50`).flush({ items: [], next_cursor: null });
-      http.expectOne(`${environment.apiBaseUrl}/courses?limit=100`).flush({ items: [], next_cursor: null });
-    }
+  it('disables closing the term until a term is selected', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results?page=1&page_size=20`)
+      .flush(page([]));
+    fixture.detectChanges();
 
-    it('opens the dialog when the create button is clicked', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+    const button = fixture.debugElement.query(By.css('[data-testid="calculate-term"]'))
+      .nativeElement as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
+  it('closes the term and reloads the results', async () => {
+    await createComponent();
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/term-results?page=1&page_size=20`)
+      .flush(page([]));
+    const component = fixture.componentInstance as TermResultsListComponent;
+    component['filterForm'].controls.term_id.setValue('term-1');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/term-results?term_id=term-1&page=1&page_size=20`,
+      )
+      .flush(page([]));
+    fixture.detectChanges();
 
-      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('[data-testid="wizard-next"]'))).not.toBeNull();
-      expectCreateDependencies();
-    });
+    fixture.debugElement.query(By.css('[data-testid="calculate-term"]')).nativeElement.click();
+    const request = http.expectOne(
+      `${environment.apiBaseUrl}/course-subjects/cs-1/terms/term-1/results/calculate`,
+    );
+    expect(request.request.method).toBe('POST');
+    request.flush({ calculated: 1, skipped: 0 });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/term-results?term_id=term-1&page=1&page_size=20`,
+      )
+      .flush(page([termResult('result-1', false)]));
+    fixture.detectChanges();
 
-    it('blocks advancement at step 0 when required fields are empty', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-      expectCreateDependencies();
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance as TermResultsListComponent;
-      expect(component['currentStep']()).toBe(0);
-    });
-
-    it('Atrás is disabled on step 0', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-      expectCreateDependencies();
-
-      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]'))
-        .nativeElement as HTMLButtonElement;
-      expect(prev.disabled).toBe(true);
-    });
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="calculate-success"]')).nativeElement
+        .textContent,
+    ).toContain('Lapso cerrado');
   });
 });

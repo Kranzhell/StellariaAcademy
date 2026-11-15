@@ -1,4 +1,13 @@
-pub mod config;
+pub mod app;
+pub mod auth;
+pub mod controllers;
 pub mod core;
-pub mod entities;
-pub mod modules;
+pub mod data;
+pub mod errors;
+pub mod initializers;
+pub mod mailers;
+pub mod models;
+pub mod services;
+pub mod tasks;
+pub mod views;
+pub mod workers;

@@ -11,13 +11,26 @@ import { SchoolYearResponse } from '@features/academic-calendar/academic-calenda
 
 const schoolYearFixture: SchoolYearResponse = {
   id: '00000000-0000-0000-0000-000000000001',
-  code: 'SY2025',
-  name: '2025-2026',
+  code: '2025-2026',
+  name: 'Año Escolar 2025-2026',
   start_date: '2025-09-01',
   end_date: '2026-07-31',
-  is_current: true,
-  is_archived: false,
+  status: 'planned',
 };
+
+function pageOf(
+  items: SchoolYearResponse[],
+  page = 1,
+  totalPages = 1,
+): Record<string, unknown> {
+  return {
+    items,
+    page,
+    page_size: 12,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
 
 describe('SchoolYearsListComponent', () => {
   let fixture: ComponentFixture<SchoolYearsListComponent>;
@@ -37,7 +50,9 @@ describe('SchoolYearsListComponent', () => {
     fixture = TestBed.createComponent(SchoolYearsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/school-years`);
+    initialRequest = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/school-years`,
+    );
   }
 
   /** jsdom no implementa <dialog>.showModal(); lo stubbeamos para los tests. */
@@ -55,16 +70,17 @@ describe('SchoolYearsListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
-    expect(initialRequest.request.params.has('cursor')).toBe(false);
-    initialRequest.flush({ items: [], next_cursor: null });
+    expect(initialRequest.request.params.get('page')).toBe('1');
+    expect(initialRequest.request.params.get('page_size')).toBe('12');
+    initialRequest.flush(pageOf([]));
   });
 
   it('shows an empty state when no school years are returned', async () => {
     await createComponent();
-    initialRequest.flush({ items: [], next_cursor: null });
+    initialRequest.flush(pageOf([]));
     fixture.detectChanges();
     const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
     expect(empty).not.toBeNull();
@@ -72,34 +88,34 @@ describe('SchoolYearsListComponent', () => {
 
   it('renders one card per school year with link to the detail', async () => {
     await createComponent();
-    initialRequest.flush({ items: [schoolYearFixture], next_cursor: null });
+    initialRequest.flush(pageOf([schoolYearFixture]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(
       By.css('a[href*="/academic-calendar/school-years/"]'),
     );
     expect(cards.length).toBe(1);
+    expect(cards[0].nativeElement.textContent).toContain('Año Escolar 2025-2026');
     expect(cards[0].nativeElement.textContent).toContain('2025-2026');
-    expect(cards[0].nativeElement.textContent).toContain('SY2025');
   });
 
-  it('shows the current badge when is_current is true', async () => {
+  it('shows the status label of the school year', async () => {
     await createComponent();
-    initialRequest.flush({ items: [schoolYearFixture], next_cursor: null });
+    initialRequest.flush(pageOf([{ ...schoolYearFixture, status: 'active' }]));
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Actual');
+    expect(fixture.nativeElement.textContent).toContain('Vigente');
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('shows a Load more button when there are more pages', async () => {
     await createComponent();
-    initialRequest.flush({ items: [schoolYearFixture], next_cursor: 'opaque-token' });
+    initialRequest.flush(pageOf([schoolYearFixture], 1, 2));
     fixture.detectChanges();
     const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
     expect(btn).not.toBeNull();
   });
 
-  it('hides the Load more button when next_cursor is null', async () => {
+  it('hides the Load more button on the last page', async () => {
     await createComponent();
-    initialRequest.flush({ items: [schoolYearFixture], next_cursor: null });
+    initialRequest.flush(pageOf([schoolYearFixture], 1, 1));
     fixture.detectChanges();
     const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
     expect(btn).toBeNull();
@@ -107,11 +123,10 @@ describe('SchoolYearsListComponent', () => {
 
   it('submits POST /school-years with year_start derived from the selected chip', async () => {
     await createComponent();
-    initialRequest.flush({ items: [], next_cursor: null });
+    initialRequest.flush(pageOf([]));
     fixture.detectChanges();
     stubDialog();
 
-    // Abrir modal
     const openBtn = fixture.debugElement.query(
       By.css('[data-testid="open-create"]'),
     );
@@ -122,7 +137,6 @@ describe('SchoolYearsListComponent', () => {
     const dialog = fixture.debugElement.query(By.css('dialog'));
     expect(dialog).not.toBeNull();
 
-    // Seleccionar el chip "año actual + 1"
     const currentYear = new Date().getFullYear();
     const targetYear = currentYear + 1;
     const yearChips = dialog.queryAll(By.css('button[role="radio"]'));
@@ -135,13 +149,11 @@ describe('SchoolYearsListComponent', () => {
     (targetChip!.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // El nombre y código generados aparecen en los inputs readonly
     const nameInput = dialog.query(By.css('#sy-name')).nativeElement as HTMLInputElement;
     const codeInput = dialog.query(By.css('#sy-code')).nativeElement as HTMLInputElement;
-    expect(nameInput.value).toBe(`${targetYear}-${targetYear + 1}`);
-    expect(codeInput.value).toBe(`SY${targetYear}`);
+    expect(nameInput.value).toBe(`Año Escolar ${targetYear}-${targetYear + 1}`);
+    expect(codeInput.value).toBe(`${targetYear}-${targetYear + 1}`);
 
-    // Enviar el formulario
     const submitBtn = dialog.query(
       By.css('button[type="submit"][form="create-school-year-form"]'),
     );
@@ -155,12 +167,11 @@ describe('SchoolYearsListComponent', () => {
       year_start: targetYear,
       start_date: `${targetYear}-09-01`,
       end_date: `${targetYear + 1}-07-31`,
-      override_is_current: null,
     });
     createReq.flush({
       ...schoolYearFixture,
-      name: `${targetYear}-${targetYear + 1}`,
-      code: `SY${targetYear}`,
+      name: `Año Escolar ${targetYear}-${targetYear + 1}`,
+      code: `${targetYear}-${targetYear + 1}`,
     });
   });
 });

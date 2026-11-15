@@ -9,7 +9,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicTermResponse } from '@features/academic-calendar/academic-calendar.types';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
@@ -189,7 +188,7 @@ export class ScheduleSlotDetailComponent {
           const code = err?.error?.error;
           const msg = code
             ? scheduleOverlapCopy(code)
-            : (err?.error?.message ?? 'No se pudo actualizar el bloque horario.');
+            : (err?.error?.description ?? 'No se pudo actualizar el bloque horario.');
           this.editError.set(msg);
         },
       });
@@ -230,12 +229,12 @@ export class ScheduleSlotDetailComponent {
   private loadEditDependencies(schoolYearId: string): void {
     if (schoolYearId) {
       this.academicCalendar
-        .listTerms(schoolYearId, { limit: 10 })
+        .listTerms(schoolYearId)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: (page: Page<AcademicTermResponse>) => {
+          next: (terms) => {
             this.termOptions.set(
-              page.items.map((t) => ({
+              terms.map((t) => ({
                 value: t.id,
                 label: t.name ?? `Lapso ${t.term_number}`,
               })),
@@ -244,7 +243,7 @@ export class ScheduleSlotDetailComponent {
         });
     }
     this.scheduling
-      .listClassrooms({ limit: 100 })
+      .listClassrooms({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<ClassroomResponse>) => {

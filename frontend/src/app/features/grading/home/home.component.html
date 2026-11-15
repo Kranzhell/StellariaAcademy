@@ -70,7 +70,7 @@
             }
           </select>
           @if (selectedScaleLabel(); as lbl) {
-            <span class="text-xs text-(--color-text-muted)">Escala: {{ lbl }}</span>
+            <span class="text-xs text-(--color-text-muted)">Régimen: {{ lbl }}</span>
           }
         </label>
         <label class="flex flex-col gap-1 text-sm">
@@ -114,9 +114,11 @@
     <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
     <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
     <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
+    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados anuales</a>
+    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Boletín</a>
   </nav>
 
-  <div class="grid gap-3 sm:grid-cols-3">
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     <a
       routerLink="/grading/evaluations"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
@@ -137,6 +139,20 @@
       <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">summarize</span>
       <h2 class="font-medium text-(--color-text)">Resultados por lapso</h2>
       <p class="text-sm text-(--color-text-muted)">Cálculo final de cada materia al cierre del lapso.</p>
+    </a>
+    <a
+      routerLink="/grading/annual-results"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">workspace_premium</span>
+      <h2 class="font-medium text-(--color-text)">Resultados anuales</h2>
+      <p class="text-sm text-(--color-text-muted)">Definitiva anual por materia, CEIL y reparación.</p>
+    </a>
+    <a
+      routerLink="/grading/report-card"
+      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">description</span>
+      <h2 class="font-medium text-(--color-text)">Boletín final</h2>
+      <p class="text-sm text-(--color-text-muted)">Boletín integral por matrícula con literal del grado.</p>
     </a>
   </div>
 </section>

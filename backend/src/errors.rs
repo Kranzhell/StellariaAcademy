@@ -1,0 +1,110 @@
+//! Contrato de errores de la API.
+//!
+//! Todas las respuestas de error siguen el `ErrorDetail` de Loco:
+//!
+//! ```json
+//! { "error": "<codigo_estable>", "description": "<mensaje>" }
+//! ```
+//!
+//! Los códigos son estables y los consume el frontend; no se renombran sin
+//! actualizar `frontend/` y el seeder.
+
+use axum::http::StatusCode;
+use loco_rs::controller::ErrorDetail;
+use loco_rs::prelude::*;
+
+/// Construye un error con código estable y status HTTP explícito.
+#[must_use]
+pub fn custom(status: StatusCode, code: &str, message: impl Into<String>) -> Error {
+    Error::CustomError(status, ErrorDetail::new(code, message.into()))
+}
+
+/// `400 validation_error` — payload inválido.
+#[must_use]
+pub fn validation_error(message: impl Into<String>) -> Error {
+    custom(StatusCode::BAD_REQUEST, "validation_error", message)
+}
+
+/// `401 invalid_credentials` — login con credenciales incorrectas.
+#[must_use]
+pub fn invalid_credentials() -> Error {
+    custom(
+        StatusCode::UNAUTHORIZED,
+        "invalid_credentials",
+        "Invalid credentials",
+    )
+}
+
+/// `401 invalid_token` — JWT ausente, malformado o vencido.
+#[must_use]
+pub fn invalid_token() -> Error {
+    custom(
+        StatusCode::UNAUTHORIZED,
+        "invalid_token",
+        "Invalid or expired token",
+    )
+}
+
+/// `403 inactive_user` — la cuenta no está activa.
+#[must_use]
+pub fn inactive_user() -> Error {
+    custom(
+        StatusCode::FORBIDDEN,
+        "inactive_user",
+        "User account is not active",
+    )
+}
+
+/// `403 forbidden` — el rol no tiene el permiso requerido.
+#[must_use]
+pub fn forbidden() -> Error {
+    custom(
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        "You do not have permission to perform this action",
+    )
+}
+
+/// `404 not_found` — recurso inexistente.
+#[must_use]
+pub fn not_found_error(message: impl Into<String>) -> Error {
+    custom(StatusCode::NOT_FOUND, "not_found", message)
+}
+
+/// `409 bootstrap_done` — ya existe al menos un usuario.
+#[must_use]
+pub fn bootstrap_done() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "bootstrap_done",
+        "Bootstrap has already been completed",
+    )
+}
+
+/// `409 email_taken` — el email ya está registrado.
+#[must_use]
+pub fn email_taken() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "email_taken",
+        "Email is already registered",
+    )
+}
+
+/// `400 <code>` — violación de una regla de negocio.
+#[must_use]
+pub fn business_rule(code: &str, message: impl Into<String>) -> Error {
+    custom(StatusCode::BAD_REQUEST, code, message)
+}
+
+/// `409 <code>` — conflicto de negocio (duplicados, estado).
+#[must_use]
+pub fn business_conflict(code: &str, message: impl Into<String>) -> Error {
+    custom(StatusCode::CONFLICT, code, message)
+}
+
+/// `500 internal_error` — error no expuesto al cliente.
+#[must_use]
+pub fn internal_error() -> Error {
+    Error::InternalServerError
+}

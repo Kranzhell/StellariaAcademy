@@ -1,23 +1,26 @@
 // =============================================================================
 // Academic Calendar DTOs
 // =============================================================================
-// Espejo de `backend/src/modules/academic_calendar/dto.rs`. Mantener sincronizado
-// cuando el backend anada o cambie campos.
-//
-// Convenciones del sistema educativo venezolano (Iteración 6, ADR-0007):
-//   * Año escolar: 1 sep → 31 jul, name "YYYY-ZZZZ", code "SY{YYYY}".
-//   * 3 lapsos oficiales por año (term_number ∈ 1..=3).
-//   * Etapas oficiales: preschool, primary, high_school.
-//   * Escalas: quantitative_1_20, qualitative_letters_a_e,
-//     qualitative_descriptive_ebra.
+// Espejo de `backend/src/views/academic_calendar.rs`. Contrato HTTP nuevo:
+//   * Paginación Loco: `page` / `page_size` con metadata aplanada.
+//   * Errores `ErrorDetail`: { error, description }.
+//   * Año escolar: code/name autogenerados ("2026-2027" / "Año Escolar
+//     2026-2027"); estado unidireccional planned → active → closed.
+//   * 3 lapsos autogenerados con el año; solo se editan fechas y apertura.
+//   * 15 niveles sembrados; solo se habilita/deshabilita `is_active`.
 // =============================================================================
 
 export interface Page<T> {
   items: T[];
-  next_cursor: string | null;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
 }
 
-// ── School years ────────────────────────────────────────────────────────────────
+// ── School years ────────────────────────────────────────────────────────────
+
+export type SchoolYearStatus = 'planned' | 'active' | 'closed';
 
 export interface SchoolYearResponse {
   id: string;
@@ -25,37 +28,31 @@ export interface SchoolYearResponse {
   name: string;
   start_date: string;
   end_date: string;
-  is_current: boolean;
-  is_archived: boolean;
+  status: SchoolYearStatus;
 }
 
 export interface CreateSchoolYearRequest {
-  /** Año natural de inicio (ej. 2025 → name "2025-2026", code "SY2025"). */
+  /** Año natural de inicio (ej. 2026 → "2026-2027" / "Año Escolar 2026-2027"). */
   year_start: number;
-  /** Opcional. Default: 1 de septiembre del año de inicio. */
+  /** Opcional. Default del backend: 1 de septiembre del año de inicio. */
   start_date?: string;
-  /** Opcional. Default: 31 de julio del año siguiente. */
+  /** Opcional. Default del backend: 31 de julio del año siguiente. */
   end_date?: string;
-  /**
-   * Forzar el flag de año vigente. Si se omite, el servicio decide en función
-   * de si la fecha actual cae dentro del rango.
-   */
-  override_is_current?: boolean | null;
 }
 
 export interface UpdateSchoolYearRequest {
   start_date?: string;
   end_date?: string;
-  is_current?: boolean | null;
-  is_archived?: boolean;
+  /** Solo transiciones unidireccionales: planned → active → closed. */
+  status?: Extract<SchoolYearStatus, 'active' | 'closed'>;
 }
 
 export interface ListSchoolYearsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
-// ── Academic terms ────────────────────────────────────────────────────────────
+// ── Academic terms ──────────────────────────────────────────────────────────
 
 export interface AcademicTermResponse {
   id: string;
@@ -66,67 +63,39 @@ export interface AcademicTermResponse {
   end_date: string;
   is_open: boolean;
   force_open: boolean;
-  is_default: boolean;
-}
-
-export interface CreateAcademicTermRequest {
-  term_number: number;
-  name?: string;
-  start_date: string;
-  end_date: string;
-  is_open?: boolean;
-  force_open?: boolean;
-  is_default?: boolean;
 }
 
 export interface UpdateAcademicTermRequest {
-  name?: string;
   start_date?: string;
   end_date?: string;
   is_open?: boolean;
   force_open?: boolean;
 }
 
-export interface ListAcademicTermsParams {
-  cursor?: string;
-  limit?: number;
-}
+// ── Academic levels ─────────────────────────────────────────────────────────
 
-// ── Academic levels ──────────────────────────────────────────────────────────
+export type AcademicStage = 'preschool' | 'primary' | 'high_school';
 
-export type AcademicStage =
-  | 'preschool'
-  | 'primary'
-  | 'high_school';
-
-export type GradingScale =
-  | 'quantitative_1_20'
-  | 'qualitative_letters_a_e'
-  | 'qualitative_descriptive_ebra';
+export type GradingRegime =
+  | 'descriptive'
+  | 'qualitative_primary'
+  | 'quantitative_1_20';
 
 export interface AcademicLevelResponse {
   id: string;
   level_number: number;
   name: string;
   stage: AcademicStage;
-  default_grading_scale: GradingScale;
+  grading_regime: GradingRegime;
   stage_order: number;
   is_active: boolean;
 }
 
-export interface CreateAcademicLevelRequest {
-  level_number: number;
-  name: string;
-  stage: AcademicStage | string;
-  default_grading_scale: GradingScale | string;
+export interface UpdateAcademicLevelRequest {
+  is_active: boolean;
 }
 
-export interface ListAcademicLevelsParams {
-  cursor?: string;
-  limit?: number;
-}
-
-// ── Helpers de presentación (lados del cliente) ─────────────────────────────
+// ── Helpers de presentación (lado del cliente) ─────────────────────────────
 
 /** Etiqueta legible en español para una etapa académica. */
 export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
@@ -135,9 +104,18 @@ export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
   high_school: 'Bachillerato',
 };
 
-/** Etiqueta legible en español para una escala de calificación. */
-export const GRADING_SCALE_LABEL: Readonly<Record<GradingScale, string>> = {
-  quantitative_1_20: 'Numérica 1–20',
-  qualitative_letters_a_e: 'Letras A–E',
-  qualitative_descriptive_ebra: 'Cualitativa descriptiva (E/B/R/A)',
+/** Etiqueta legible en español para un régimen de calificación. */
+export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
+  descriptive: 'Descriptivo (preescolar)',
+  qualitative_primary: 'Cualitativo E/B/R/A (primaria)',
+  quantitative_1_20: 'Numérico 1–20 (bachillerato)',
+};
+
+/** Etiqueta legible en español para el estado de un año escolar. */
+export const SCHOOL_YEAR_STATUS_LABEL: Readonly<
+  Record<SchoolYearStatus, string>
+> = {
+  planned: 'Planificado',
+  active: 'Vigente',
+  closed: 'Cerrado',
 };

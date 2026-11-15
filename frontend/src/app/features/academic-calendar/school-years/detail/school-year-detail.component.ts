@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   AcademicTermResponse,
+  SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
@@ -13,9 +14,10 @@ import {
 // =============================================================================
 // SchoolYearDetailComponent
 // =============================================================================
-// Vista de lectura de un año escolar con edición inline de fechas y flag de
-// vigente. Los 3 lapsos vienen auto-creados al crear el año; el detalle solo
-// permite ajustar fechas por lapso.
+// Detalle de un año escolar. Las fechas solo se editan mientras el año está
+// `planned`; el estado avanza unidireccionalmente con acciones explícitas
+// (activar / cerrar). Cerrar el año cierra sus lapsos abiertos en el backend.
+// Los lapsos vienen auto-creados y solo se editan fechas y apertura.
 // =============================================================================
 
 interface LapsoDraft {
@@ -42,6 +44,18 @@ export class SchoolYearDetailComponent {
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
+
+  protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
+
+  /** Las fechas del año solo se editan en estado `planned`. */
+  protected readonly canEditDates = computed(
+    () => this.schoolYear()?.status === 'planned',
+  );
+
+  /** Un año `closed` ya no admite edición de lapsos. */
+  protected readonly canEditTerms = computed(
+    () => this.schoolYear()?.status !== 'closed',
+  );
 
   // ── Borradores de edición inline ─────────────────────────────────────────
 
@@ -72,14 +86,14 @@ export class SchoolYearDetailComponent {
 
   protected readonly canSaveSchoolYear = computed(() => {
     const draft = this.schoolYearDraft();
-    if (!draft || !draft.dirty) return false;
+    if (!draft || !draft.dirty || !this.canEditDates()) return false;
     return draft.start_date < draft.end_date;
   });
 
   protected readonly canSaveTerm = (termId: string) =>
     computed(() => {
       const draft = this.termDrafts().get(termId);
-      if (!draft || !draft.dirty) return false;
+      if (!draft || !draft.dirty || !this.canEditTerms()) return false;
       return draft.start_date < draft.end_date;
     });
 
@@ -122,7 +136,7 @@ export class SchoolYearDetailComponent {
   protected saveSchoolYear(): void {
     const draft = this.schoolYearDraft();
     const current = this.schoolYear();
-    if (!draft || !current || !draft.dirty) return;
+    if (!draft || !current || !draft.dirty || !this.canEditDates()) return;
     if (draft.start_date >= draft.end_date) {
       this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
       return;
@@ -150,17 +164,19 @@ export class SchoolYearDetailComponent {
         error: (err) => {
           this.saving.set(false);
           this.errorMessage.set(
-            err?.error?.message ?? 'No se pudieron guardar los cambios.',
+            err?.message ?? 'No se pudieron guardar los cambios.',
           );
         },
       });
   }
 
-  protected toggleCurrent(): void {
+  /** Aplica una transición unidireccional de estado. */
+  protected transitionTo(status: 'active' | 'closed'): void {
     const current = this.schoolYear();
     if (!current) return;
     this.saving.set(true);
-    const body: UpdateSchoolYearRequest = { is_current: !current.is_current };
+    this.errorMessage.set(null);
+    const body: UpdateSchoolYearRequest = { status };
     this.academicCalendar
       .updateSchoolYear(current.id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -169,15 +185,18 @@ export class SchoolYearDetailComponent {
           this.schoolYear.set(updated);
           this.saving.set(false);
           this.successMessage.set(
-            updated.is_current
-              ? 'Marcado como año vigente.'
-              : 'Ya no es el año vigente.',
+            status === 'active'
+              ? 'El año escolar quedó vigente.'
+              : 'El año escolar quedó cerrado y sus lapsos se cerraron.',
           );
+          if (status === 'closed') {
+            this.loadTerms(updated.id);
+          }
         },
         error: (err) => {
           this.saving.set(false);
           this.errorMessage.set(
-            err?.error?.message ?? 'No se pudo cambiar el estado.',
+            err?.message ?? 'No se pudo cambiar el estado del año.',
           );
         },
       });
@@ -220,7 +239,7 @@ export class SchoolYearDetailComponent {
 
   protected saveTerm(term: AcademicTermResponse): void {
     const draft = this.termDrafts().get(term.id);
-    if (!draft || !draft.dirty) return;
+    if (!draft || !draft.dirty || !this.canEditTerms()) return;
     if (draft.start_date >= draft.end_date) {
       this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
       return;
@@ -236,25 +255,39 @@ export class SchoolYearDetailComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
-          this.terms.update((current) =>
-            current.map((t) => (t.id === updated.id ? updated : t)),
-          );
-          this.termDrafts.update((m) => {
-            const next = new Map(m);
-            next.set(updated.id, {
-              start_date: updated.start_date,
-              end_date: updated.end_date,
-              dirty: false,
-            });
-            return next;
-          });
-          this.saving.set(false);
+          this.replaceTerm(updated);
           this.successMessage.set(`${updated.name ?? 'Lapso'} actualizado.`);
         },
         error: (err) => {
           this.saving.set(false);
           this.errorMessage.set(
-            err?.error?.message ?? 'No se pudieron guardar los cambios.',
+            err?.message ?? 'No se pudieron guardar los cambios.',
+          );
+        },
+      });
+  }
+
+  /** Abre o cierra un lapso (solo si el año no está cerrado). */
+  protected toggleTermOpen(term: AcademicTermResponse): void {
+    if (!this.canEditTerms()) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.academicCalendar
+      .updateTerm(this.id, term.id, { is_open: !term.is_open })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.replaceTerm(updated);
+          this.successMessage.set(
+            updated.is_open
+              ? `${updated.name ?? 'Lapso'} abierto.`
+              : `${updated.name ?? 'Lapso'} cerrado.`,
+          );
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.errorMessage.set(
+            err?.message ?? 'No se pudo cambiar la apertura del lapso.',
           );
         },
       });
@@ -288,6 +321,22 @@ export class SchoolYearDetailComponent {
 
   // ── Carga ────────────────────────────────────────────────────────────────
 
+  private replaceTerm(updated: AcademicTermResponse): void {
+    this.terms.update((current) =>
+      current.map((t) => (t.id === updated.id ? updated : t)),
+    );
+    this.termDrafts.update((m) => {
+      const next = new Map(m);
+      next.set(updated.id, {
+        start_date: updated.start_date,
+        end_date: updated.end_date,
+        dirty: false,
+      });
+      return next;
+    });
+    this.saving.set(false);
+  }
+
   private load(id: string): void {
     this.loading.set(true);
     this.schoolYear.set(null);
@@ -319,9 +368,9 @@ export class SchoolYearDetailComponent {
       .listTerms(schoolYearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.terms.set(page.items);
-          for (const t of page.items) {
+        next: (terms) => {
+          this.terms.set(terms);
+          for (const t of terms) {
             this.initTermDraft(t);
           }
         },

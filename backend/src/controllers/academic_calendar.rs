@@ -1,0 +1,149 @@
+//! Controladores del calendario académico: HTTP fino.
+//!
+//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
+//! de respuesta. Permisos: `AcademicCalendarRead` para lectura y
+//! `AcademicCalendarManage` para escritura.
+
+use axum::extract::{Path, Query};
+use axum::http::StatusCode;
+use loco_rs::{model::query::PaginationQuery, prelude::*};
+use uuid::Uuid;
+
+use crate::{
+    auth::CurrentUser,
+    core::authz::{AcademicCalendarManage, AcademicCalendarRead, RequirePermission},
+    errors,
+    services::{
+        academic_calendar::{levels, terms, years},
+        audit::AuditActor,
+    },
+    views::academic_calendar::{
+        CreateSchoolYearRequest, UpdateLevelRequest, UpdateSchoolYearRequest, UpdateTermRequest,
+    },
+};
+
+// ── School years ───────────────────────────────────────────────────────────
+
+#[debug_handler]
+async fn list_school_years(
+    State(ctx): State<AppContext>,
+    Query(pagination): Query<PaginationQuery>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(years::list(&ctx, &pagination).await?)
+}
+
+#[debug_handler]
+async fn create_school_year(
+    State(ctx): State<AppContext>,
+    _: RequirePermission<AcademicCalendarManage>,
+    Json(params): Json<CreateSchoolYearRequest>,
+) -> Result<Response> {
+    params.validate().map_err(errors::validation_error)?;
+    let created = years::create(&ctx, &params).await?;
+    format::render().status(StatusCode::CREATED).json(created)
+}
+
+#[debug_handler]
+async fn get_school_year(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(years::get(&ctx, id).await?)
+}
+
+#[debug_handler]
+async fn update_school_year(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<AcademicCalendarManage>,
+    Json(params): Json<UpdateSchoolYearRequest>,
+) -> Result<Response> {
+    params.validate().map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(years::update(&ctx, id, &params, &actor).await?)
+}
+
+// ── Academic terms (nested under school year) ──────────────────────────────
+
+#[debug_handler]
+async fn list_terms(
+    State(ctx): State<AppContext>,
+    Path(year_id): Path<Uuid>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(terms::list(&ctx, year_id).await?)
+}
+
+#[debug_handler]
+async fn get_term(
+    State(ctx): State<AppContext>,
+    Path((year_id, term_id)): Path<(Uuid, Uuid)>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(terms::get(&ctx, year_id, term_id).await?)
+}
+
+#[debug_handler]
+async fn update_term(
+    State(ctx): State<AppContext>,
+    Path((year_id, term_id)): Path<(Uuid, Uuid)>,
+    user: CurrentUser,
+    _: RequirePermission<AcademicCalendarManage>,
+    Json(params): Json<UpdateTermRequest>,
+) -> Result<Response> {
+    params.validate().map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(terms::update(&ctx, year_id, term_id, &params, &actor).await?)
+}
+
+// ── Academic levels ────────────────────────────────────────────────────────
+
+#[debug_handler]
+async fn list_levels(
+    State(ctx): State<AppContext>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(levels::list(&ctx).await?)
+}
+
+#[debug_handler]
+async fn get_level(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<AcademicCalendarRead>,
+) -> Result<Response> {
+    format::json(levels::get(&ctx, id).await?)
+}
+
+#[debug_handler]
+async fn update_level(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<AcademicCalendarManage>,
+    Json(params): Json<UpdateLevelRequest>,
+) -> Result<Response> {
+    format::json(levels::update_is_active(&ctx, id, params.is_active).await?)
+}
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1")
+        .add(
+            "/school-years",
+            get(list_school_years).post(create_school_year),
+        )
+        .add(
+            "/school-years/{id}",
+            get(get_school_year).patch(update_school_year),
+        )
+        .add("/school-years/{year_id}/terms", get(list_terms))
+        .add(
+            "/school-years/{year_id}/terms/{term_id}",
+            get(get_term).patch(update_term),
+        )
+        .add("/academic-levels", get(list_levels))
+        .add("/academic-levels/{id}", get(get_level).patch(update_level))
+}

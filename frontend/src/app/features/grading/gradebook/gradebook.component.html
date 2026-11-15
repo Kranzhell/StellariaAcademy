@@ -9,7 +9,8 @@
         @if (payload(); as p) {
           <p class="text-sm text-(--color-text-muted)">
             {{ p.course_subject.subject_name }} · {{ stageLabel() }} ·
-            <span data-testid="scale-badge">{{ scaleLabel() }}</span>
+            <span data-testid="regime-badge">{{ regimeLabel() }}</span>
+            · Lapso {{ p.term.term_number }}
           </p>
         }
       </div>
@@ -21,21 +22,6 @@
     </div>
   </header>
 
-  <aside
-    class="flex items-start gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-sm text-(--color-text-muted)">
-    <span class="material-symbols-outlined mt-0.5" aria-hidden="true">construction</span>
-    <div class="flex flex-col gap-1">
-      <p class="font-medium text-(--color-text)">
-        Iteración 22 — placeholder del gradebook
-      </p>
-      <p>
-        Este componente consume <code>GET /api/v1/gradebook</code> y
-        muestra el payload del backend para validar el contrato.
-        La matriz editable con autosave por celda llega en Iteración 23.
-      </p>
-    </div>
-  </aside>
-
   @if (loading()) {
     <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando gradebook…</p>
   }
@@ -44,12 +30,110 @@
     <p class="text-sm text-(--color-danger)" role="alert" data-testid="error">{{ msg }}</p>
   }
 
+  @if (saveError(); as msg) {
+    <p class="text-sm text-(--color-danger)" role="alert" data-testid="save-error">{{ msg }}</p>
+  }
+
   @if (payload(); as p) {
-    <details open>
-      <summary class="cursor-pointer text-sm font-medium text-(--color-text)">
-        Payload del endpoint (debug)
-      </summary>
-      <pre class="mt-3 overflow-x-auto bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-xs" data-testid="payload">{{ p | json }}</pre>
-    </details>
+    @if (p.via_homeroom_view) {
+      <p data-testid="homeroom-banner" class="text-xs px-3 py-2 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+        Vista de solo lectura como Docente Guía de la sección.
+      </p>
+    } @else if (!p.can_write) {
+      <p data-testid="readonly-banner" class="text-xs px-3 py-2 rounded-lg bg-(--color-surface-sunken) text-(--color-text-muted)">
+        Consulta en solo lectura. La edición por celda solo está disponible para el docente con asignación activa en esta materia.
+      </p>
+    }
+
+    @if (p.evaluations.length === 0) {
+      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grid_on</span>
+        <p class="font-medium text-(--color-text)">No hay evaluaciones publicadas en este lapso</p>
+        <p class="text-sm mt-1">Publica al menos una evaluación para cargar notas en la matriz.</p>
+      </div>
+    } @else if (p.enrollments.length === 0) {
+      <div data-testid="empty-enrollments" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <p class="font-medium text-(--color-text)">No hay matrículas activas en el curso</p>
+      </div>
+    } @else {
+      <div class="overflow-x-auto border border-(--color-border) rounded-xl bg-(--color-surface)">
+        <table class="w-full text-sm" data-testid="gradebook-matrix">
+          <thead class="bg-(--color-surface-sunken)">
+            <tr>
+              <th scope="col" class="text-left font-medium px-3 py-2 sticky left-0 bg-(--color-surface-sunken) min-w-48">Estudiante</th>
+              @for (evaluation of p.evaluations; track evaluation.id) {
+                <th scope="col" class="text-left font-medium px-3 py-2 min-w-36">
+                  <span class="block">#{{ evaluation.evaluation_number }} · {{ evaluation.title }}</span>
+                  @if (evaluation.weight_percentage) {
+                    <span class="text-xs text-(--color-text-muted)">{{ evaluation.weight_percentage }}%</span>
+                  }
+                </th>
+              }
+              <th scope="col" class="text-left font-medium px-3 py-2 min-w-28">Lapso</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (enrollment of p.enrollments; track enrollment.id) {
+              <tr class="border-t border-(--color-border)">
+                <th scope="row" class="text-left font-normal px-3 py-2 sticky left-0 bg-(--color-surface)">
+                  <span class="block font-medium text-(--color-text)">{{ studentName(enrollment.id) }}</span>
+                  @if (enrollment.student_code) {
+                    <span class="text-xs text-(--color-text-muted)">{{ enrollment.student_code }}</span>
+                  }
+                </th>
+                @for (evaluation of p.evaluations; track evaluation.id) {
+                  <td class="px-3 py-2">
+                    @if (canEdit(evaluation)) {
+                      @if (regime() === 'quantitative_1_20') {
+                        <input
+                          type="number"
+                          min="1"
+                          max="20"
+                          step="0.01"
+                          class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
+                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
+                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [disabled]="isSaving(enrollment.id, evaluation.id)"
+                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                      } @else if (regime() === 'qualitative_primary') {
+                        <select
+                          class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
+                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
+                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [disabled]="isSaving(enrollment.id, evaluation.id)"
+                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
+                          <option value="">—</option>
+                          @for (letter of ebraOptions; track letter) {
+                            <option [value]="letter">{{ letter }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <select
+                          class="w-32 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
+                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
+                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [disabled]="isSaving(enrollment.id, evaluation.id)"
+                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
+                          <option value="">—</option>
+                          @for (option of descriptiveOptions; track option.value) {
+                            <option [value]="option.value">{{ option.label }}</option>
+                          }
+                        </select>
+                      }
+                      @if (isSaving(enrollment.id, evaluation.id)) {
+                        <span class="ml-1 material-symbols-outlined text-sm animate-spin align-middle" aria-hidden="true">progress_activity</span>
+                      }
+                    } @else {
+                      <span class="text-(--color-text)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
+                    }
+                  </td>
+                }
+                <td class="px-3 py-2 font-medium text-(--color-text)">{{ termResultFor(enrollment.id) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   }
 </section>

@@ -12,9 +12,9 @@ import { AcademicLevelResponse } from '@features/academic-calendar/academic-cale
 const levelFixture: AcademicLevelResponse = {
   id: '00000000-0000-0000-0000-000000000020',
   level_number: 1,
-  name: '1° grado',
+  name: '1.er Grado',
   stage: 'primary',
-  default_grading_scale: 'qualitative_letters_a_e',
+  grading_regime: 'qualitative_primary',
   stage_order: 2,
   is_active: true,
 };
@@ -52,9 +52,33 @@ describe('AcademicLevelDetailComponent', () => {
     req.flush(levelFixture);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('1° grado');
+    expect(fixture.nativeElement.textContent).toContain('1.er Grado');
     expect(fixture.nativeElement.textContent).toContain('Nivel 1');
     expect(fixture.nativeElement.textContent).toContain('Primaria');
-    expect(fixture.nativeElement.textContent).toContain('Letras A–E');
+    expect(fixture.nativeElement.textContent).toContain('Cualitativo E/B/R/A');
+    expect(fixture.nativeElement.textContent).toContain('Habilitado');
+  });
+
+  it('toggles is_active through PATCH /academic-levels/{id}', () => {
+    renderWithId(levelFixture.id);
+    http
+      .expectOne(`${environment.apiBaseUrl}/academic-levels/${levelFixture.id}`)
+      .flush(levelFixture);
+    fixture.detectChanges();
+
+    const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-level"]'));
+    expect(toggle).not.toBeNull();
+    (toggle.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/academic-levels/${levelFixture.id}`,
+    );
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ is_active: false });
+    patch.flush({ ...levelFixture, is_active: false });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Deshabilitado');
   });
 });

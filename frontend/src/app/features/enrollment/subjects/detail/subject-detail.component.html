@@ -53,16 +53,7 @@
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Tipo</dt>
-        <dd class="text-sm text-(--color-text)">
-          {{ scaleKind(s) }}
-          @if (s.is_specialty) {
-            · Especialidad
-          }
-        </dd>
-      </div>
-      <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Escala por defecto</dt>
-        <dd class="text-sm text-(--color-text)">{{ scaleLabel(s) }}</dd>
+        <dd class="text-sm text-(--color-text)">{{ specialtyLabel(s) }}</dd>
       </div>
       @if (s.report_card_order !== null) {
         <div class="flex flex-col gap-1">
@@ -70,14 +61,6 @@
           <dd class="text-sm text-(--color-text)">{{ s.report_card_order }}</dd>
         </div>
       }
-      <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
-        <dd class="text-sm text-(--color-text)">{{ createdAtLabel(s) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizada</dt>
-        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel(s) }}</dd>
-      </div>
     </dl>
   }
 </section>
@@ -107,10 +90,11 @@
         [touched]="editForm.controls.code.touched"
         [formControl]="editForm.controls.code" />
       <stl-select
-        inputId="subject-edit-scale"
-        label="Escala por defecto"
-        [options]="gradingScaleOptions"
-        [formControl]="editForm.controls.default_grading_scale" />
+        inputId="subject-edit-specialty"
+        label="Tipo de materia"
+        helperText="Las de especialidad nunca se auto-asignan al Docente de Aula."
+        [options]="specialtyOptions"
+        [formControl]="editForm.controls.is_specialty" />
     </div>
   </form>
 </stl-form-dialog>

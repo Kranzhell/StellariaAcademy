@@ -17,9 +17,6 @@ const subject: SubjectResponse = {
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
-  default_grading_scale: 'quantitative_1_20',
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
 };
 
 describe('SubjectDetailComponent', () => {

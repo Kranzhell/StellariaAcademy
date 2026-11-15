@@ -20,12 +20,11 @@ const ta: TeacherAssignmentResponse = {
   valid_from: '2026-01-01',
   valid_until: null,
   workload_percentage: '100.00',
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
   course_subject: {
     id: '00000000-0000-0000-0000-0000000000c1',
     course_id: '00000000-0000-0000-0000-0000000000c3',
     subject_id: '00000000-0000-0000-0000-0000000000c4',
+    subject_name: 'Física',
   },
   employee: {
     id: '00000000-0000-0000-0000-0000000000c2',

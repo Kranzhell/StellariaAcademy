@@ -17,6 +17,7 @@ const slot = (id: string): ScheduleSlotResponse => ({
   course_id: '00000000-0000-0000-0000-0000000000c1',
   course_subject_id: '00000000-0000-0000-0000-0000000000c2',
   teacher_assignment_id: '00000000-0000-0000-0000-0000000000c3',
+  teacher_employee_id: '00000000-0000-0000-0000-0000000000c7',
   classroom_id: '00000000-0000-0000-0000-0000000000c4',
   day_of_week: 1,
   starts_at: '08:00:00',
@@ -46,7 +47,22 @@ const slot = (id: string): ScheduleSlotResponse => ({
   classroom: { id: '00000000-0000-0000-0000-0000000000c4', code: 'AULA-1', name: 'Aula 101' },
 });
 
-const emptyPage: Page<ScheduleSlotResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: ScheduleSlotResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<ScheduleSlotResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
+const firstPageUrl = `${environment.apiBaseUrl}/schedule-slots?page=1&page_size=25`;
 
 describe('ScheduleSlotsListComponent', () => {
   let fixture: ComponentFixture<ScheduleSlotsListComponent>;
@@ -78,18 +94,24 @@ describe('ScheduleSlotsListComponent', () => {
     fixture = TestBed.createComponent(ScheduleSlotsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/schedule-slots`);
+    initialRequest = http.expectOne(firstPageUrl);
   }
 
   function expectCreateDependencies(): void {
-    http.expectOne(`${environment.apiBaseUrl}/school-years?limit=50`).flush({ items: [], next_cursor: null });
-    http.expectOne(`${environment.apiBaseUrl}/courses?limit=100`).flush({ items: [], next_cursor: null });
-    http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`).flush({ items: [], next_cursor: null });
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+      .flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 });
+    http
+      .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
+      .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
   }
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
     initialRequest.flush(emptyPage);
@@ -104,10 +126,9 @@ describe('ScheduleSlotsListComponent', () => {
 
   it('renders one card per slot with link to the detail and weekday label', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [slot('00000000-0000-0000-0000-000000000001')],
-      next_cursor: null,
-    });
+    initialRequest.flush(
+      pageOf([slot('00000000-0000-0000-0000-000000000001')]),
+    );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(
       By.css('a[href*="/scheduling/schedule-slots/"]'),
@@ -117,12 +138,11 @@ describe('ScheduleSlotsListComponent', () => {
     expect(cards[0].nativeElement.textContent).toContain('08:00–09:00');
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('shows a Load more button when total_pages is greater than page', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [slot('00000000-0000-0000-0000-000000000001')],
-      next_cursor: 'opaque-token',
-    });
+    initialRequest.flush(
+      pageOf([slot('00000000-0000-0000-0000-000000000001')], 1, 2),
+    );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
   });

@@ -8,6 +8,7 @@ import { SessionService } from './session.service';
 function makeLogin(role: Role): LoginResponse {
   return {
     token: 'jwt-fake',
+    username: 'ada.lovelace',
     expires_at: '2026-07-06T12:00:00Z',
     user_id: '00000000-0000-0000-0000-000000000001',
     employee_id: '00000000-0000-0000-0000-000000000002',

@@ -13,8 +13,7 @@ export default [
         loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
       },
       {
-        // Iter 22: gradebook placeholder. Iter 23 sustituye el componente
-        // por la matriz editable.
+        // Matriz editable del libro de calificaciones por curso/materia/lapso.
         path: 'gradebook',
         loadComponent: () =>
           import('./gradebook/gradebook.component').then((m) => m.GradebookComponent),
@@ -57,6 +56,27 @@ export default [
         loadComponent: () =>
           import('./term-results/detail/term-result-detail.component').then(
             (m) => m.TermResultDetailComponent,
+          ),
+      },
+      {
+        path: 'annual-results',
+        loadComponent: () =>
+          import('./annual-results/list/annual-results-list.component').then(
+            (m) => m.AnnualResultsListComponent,
+          ),
+      },
+      {
+        path: 'annual-results/:id',
+        loadComponent: () =>
+          import('./annual-results/detail/annual-result-detail.component').then(
+            (m) => m.AnnualResultDetailComponent,
+          ),
+      },
+      {
+        path: 'report-card',
+        loadComponent: () =>
+          import('./report-card/report-card.component').then(
+            (m) => m.ReportCardComponent,
           ),
       },
     ],

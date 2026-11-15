@@ -15,10 +15,7 @@ import {
   TeacherAssignmentStatus,
   UpdateTeacherAssignmentInput,
 } from '@features/enrollment/enrollment.types';
-import {
-  formatDate,
-  formatDateTime,
-} from '@features/enrollment/utils/enrollment-presentation';
+import { formatDate } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -111,16 +108,6 @@ export class TeacherAssignmentDetailComponent {
 
   protected validUntilLabel(): string {
     return formatDate(this.assignment()?.valid_until ?? null);
-  }
-
-  protected createdAtLabel(): string {
-    const a = this.assignment();
-    return a ? formatDateTime(a.created_at) : '—';
-  }
-
-  protected updatedAtLabel(): string {
-    const a = this.assignment();
-    return a ? formatDateTime(a.updated_at) : '—';
   }
 
   protected employeeCode(): string {

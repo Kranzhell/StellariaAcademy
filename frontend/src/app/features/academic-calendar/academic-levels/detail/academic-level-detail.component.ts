@@ -5,15 +5,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
   AcademicLevelResponse,
-  GRADING_SCALE_LABEL,
+  GRADING_REGIME_LABEL,
   STAGE_LABEL,
 } from '@features/academic-calendar/academic-calendar.types';
 
 // =============================================================================
 // AcademicLevelDetailComponent
 // =============================================================================
-// Vista de lectura de un nivel académico. Resuelve la `id` via
-// `withComponentInputBinding`.
+// Detalle de un nivel académico. Solo permite habilitar/deshabilitar el nivel;
+// la estructura pedagógica se siembra con la migración.
 // =============================================================================
 
 @Component({
@@ -30,9 +30,11 @@ export class AcademicLevelDetailComponent {
 
   protected readonly level = signal<AcademicLevelResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly stageLabel = STAGE_LABEL;
-  protected readonly gradingScaleLabel = GRADING_SCALE_LABEL;
+  protected readonly gradingRegimeLabel = GRADING_REGIME_LABEL;
 
   constructor() {
     if (this.id) {
@@ -44,6 +46,28 @@ export class AcademicLevelDetailComponent {
     if (this.id && this.level()?.id !== this.id) {
       this.load(this.id);
     }
+  }
+
+  protected toggleActive(): void {
+    const current = this.level();
+    if (!current) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.academicCalendar
+      .updateAcademicLevel(current.id, { is_active: !current.is_active })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.level.set(updated);
+          this.saving.set(false);
+        },
+        error: (err) => {
+          this.saving.set(false);
+          this.errorMessage.set(
+            err?.message ?? 'No se pudo cambiar la disponibilidad del nivel.',
+          );
+        },
+      });
   }
 
   private load(id: string): void {

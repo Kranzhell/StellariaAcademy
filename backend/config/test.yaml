@@ -1,0 +1,49 @@
+# Configuración de tests — Stellaria Academy (backend)
+#
+# Usa una base separada (TEST_DATABASE_URL) y la recrea en cada boot para que
+# los tests de integración sean deterministas. NUNCA apuntar esta URL a la
+# base de desarrollo.
+
+logger:
+  enable: false
+  pretty_backtrace: true
+  level: debug
+  format: compact
+
+server:
+  port: 5150
+  host: http://localhost
+  middlewares:
+    cors:
+      enable: false
+
+workers:
+  mode: ForegroundBlocking
+
+mailer:
+  stub: true
+  smtp:
+    enable: false
+    host: localhost
+    port: 1025
+    secure: false
+
+database:
+  # La URI no la usan los tests de integración: `tests/common/mod.rs` crea una
+  # base efímera (test_<uuid>) desde la plantilla `stellaria_test_template`.
+  # Se deja una URI válida para que `Environment::Test.load()` pueda renderizar.
+  uri: "postgres://stellaria:stellaria@localhost:5432/stellaria_academy_test"
+  enable_logging: false
+  connect_timeout: 2000
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 5
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+
+auth:
+  jwt:
+    # Loco decodifica el secreto como base64 (ESTÁNDAR).
+    secret: cZgyfW24hVDevdXykQjUqLGtJQV5TojtCdOOuq3TUUU=
+    expiration: 28800

@@ -19,13 +19,32 @@ const course = (id: string, homeroomTeacherId: string | null): CourseResponse =>
   section: 'A',
   homeroom_teacher_id: homeroomTeacherId,
   max_capacity: 30,
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
+  grading_regime: 'quantitative_1_20',
   school_year: { id: '00000000-0000-0000-0000-0000000000a1', code: '2026', name: 'Año 2026' },
-  academic_level: { id: '00000000-0000-0000-0000-0000000000a2', level_number: 1, name: '1er nivel' },
+  academic_level: {
+    id: '00000000-0000-0000-0000-0000000000a2',
+    level_number: 1,
+    name: '1er nivel',
+    stage: 'high_school',
+    grading_regime: 'quantitative_1_20',
+  },
 });
 
-const emptyPage: Page<CourseResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: CourseResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<CourseResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
 
 describe('CoursesListComponent', () => {
@@ -44,6 +63,7 @@ describe('CoursesListComponent', () => {
     if (role) {
       TestBed.inject(SessionService).start({
         token: 'jwt-fake',
+        username: 'teacher',
         expires_at: '2030-01-01T00:00:00Z',
         user_id: '00000000-0000-0000-0000-0000000000b0',
         employee_id: TEACHER_ID,
@@ -57,18 +77,20 @@ describe('CoursesListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     fixture.detectChanges();
-    const req = http.expectOne(`${environment.apiBaseUrl}/courses`);
+    const req = http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('page_size')).toBe('25');
     req.flush(emptyPage);
   });
 
   it('shows an empty state when no courses are returned', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
@@ -76,10 +98,9 @@ describe('CoursesListComponent', () => {
   it('renders one card per course with link to the detail', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses`).flush({
-      items: [course('00000000-0000-0000-0000-000000000001', null)],
-      next_cursor: null,
-    });
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+      pageOf([course('00000000-0000-0000-0000-000000000001', null)]),
+    );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/courses/"]'));
     expect(cards.length).toBe(1);
@@ -88,7 +109,7 @@ describe('CoursesListComponent', () => {
   it('shows the homeroom-filter banner when the role is Teacher', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
@@ -98,7 +119,7 @@ describe('CoursesListComponent', () => {
   it('hides the homeroom-filter banner when the role is Director', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),

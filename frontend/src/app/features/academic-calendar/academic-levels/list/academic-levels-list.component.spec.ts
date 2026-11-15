@@ -12,9 +12,9 @@ import { AcademicLevelResponse } from '@features/academic-calendar/academic-cale
 const preschoolLevel: AcademicLevelResponse = {
   id: '11111111-0000-0000-0000-000000000001',
   level_number: 1,
-  name: 'Preescolar I',
+  name: '1.er Nivel',
   stage: 'preschool',
-  default_grading_scale: 'qualitative_letters_a_e',
+  grading_regime: 'descriptive',
   stage_order: 1,
   is_active: true,
 };
@@ -22,9 +22,9 @@ const preschoolLevel: AcademicLevelResponse = {
 const primaryLevel: AcademicLevelResponse = {
   id: '11111111-0000-0000-0000-000000000002',
   level_number: 1,
-  name: '1° grado',
+  name: '1.er Grado',
   stage: 'primary',
-  default_grading_scale: 'qualitative_letters_a_e',
+  grading_regime: 'qualitative_primary',
   stage_order: 2,
   is_active: true,
 };
@@ -32,9 +32,9 @@ const primaryLevel: AcademicLevelResponse = {
 const highSchoolLevel: AcademicLevelResponse = {
   id: '11111111-0000-0000-0000-000000000003',
   level_number: 1,
-  name: '1° año',
+  name: '1.er Año',
   stage: 'high_school',
-  default_grading_scale: 'quantitative_1_20',
+  grading_regime: 'quantitative_1_20',
   stage_order: 3,
   is_active: true,
 };
@@ -62,16 +62,15 @@ describe('AcademicLevelsListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the level catalog on init', async () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
-    expect(initialRequest.request.params.has('cursor')).toBe(false);
-    initialRequest.flush({ items: [], next_cursor: null });
+    initialRequest.flush([]);
   });
 
   it('shows an empty state when no academic levels are returned', async () => {
     await createComponent();
-    initialRequest.flush({ items: [], next_cursor: null });
+    initialRequest.flush([]);
     fixture.detectChanges();
     const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
     expect(empty).not.toBeNull();
@@ -79,10 +78,7 @@ describe('AcademicLevelsListComponent', () => {
 
   it('groups levels by stage in pedagogical order (Preschool → Primaria → Bachillerato)', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [highSchoolLevel, preschoolLevel, primaryLevel],
-      next_cursor: null,
-    });
+    initialRequest.flush([highSchoolLevel, preschoolLevel, primaryLevel]);
     fixture.detectChanges();
 
     const headers = fixture.debugElement.queryAll(By.css('section h2'));
@@ -92,35 +88,45 @@ describe('AcademicLevelsListComponent', () => {
     expect(headers[2].nativeElement.textContent).toContain('Bachillerato');
   });
 
-  it('shows a friendly grading-scale label instead of the raw enum', async () => {
+  it('shows a friendly grading-regime label instead of the raw enum', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [highSchoolLevel, preschoolLevel],
-      next_cursor: null,
-    });
+    initialRequest.flush([highSchoolLevel, preschoolLevel]);
     fixture.detectChanges();
 
     const html = fixture.nativeElement.textContent as string;
-    expect(html).toContain('Numérica 1–20');
-    expect(html).toContain('Letras A–E');
+    expect(html).toContain('Numérico 1–20');
+    expect(html).toContain('Descriptivo');
     expect(html).not.toContain('quantitative_1_20');
-    expect(html).not.toContain('qualitative_letters_a_e');
+    expect(html).not.toContain('descriptive (');
   });
 
   it('does not render a creation form', async () => {
     await createComponent();
-    initialRequest.flush({ items: [preschoolLevel], next_cursor: null });
+    initialRequest.flush([preschoolLevel]);
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('form'))).toBeNull();
     expect(fixture.debugElement.query(By.css('details'))).toBeNull();
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('toggles is_active through PATCH /academic-levels/{id}', async () => {
     await createComponent();
-    initialRequest.flush({ items: [primaryLevel], next_cursor: 'opaque-token' });
+    initialRequest.flush([preschoolLevel]);
     fixture.detectChanges();
-    const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
-    expect(btn).not.toBeNull();
+
+    const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-level"]'));
+    expect(toggle).not.toBeNull();
+    (toggle.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const patch = http.expectOne(
+      `${environment.apiBaseUrl}/academic-levels/${preschoolLevel.id}`,
+    );
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ is_active: false });
+    patch.flush({ ...preschoolLevel, is_active: false });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Inactivo');
   });
 });

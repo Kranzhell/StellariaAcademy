@@ -1,16 +1,18 @@
 // =============================================================================
 // Scheduling DTOs
 // =============================================================================
-// Espejo de `backend/src/modules/scheduling/dto.rs`. Mantener sincronizado
-// cuando el backend añada o cambie campos.
-//
-// Iteración 16: write MVP. Cubre classrooms y schedule_slots con POST/PATCH/
-// DELETE. Incluye types auxiliares para la UI (Create/Update inputs).
+// Contrato nuevo del backend Loco: paginación `page`/`page_size`, aulas con
+// capacidad obligatoria, y bloques donde `school_year_id` y
+// `teacher_employee_id` se derivan del curso y de la asignación docente.
+// Mantener sincronizado con `backend/src/views/scheduling.rs`.
 // =============================================================================
 
 export interface Page<T> {
   items: T[];
-  next_cursor: string | null;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
 }
 
 // ── Classrooms ───────────────────────────────────────────────────────────
@@ -19,7 +21,7 @@ export interface ClassroomResponse {
   id: string;
   code: string;
   name: string | null;
-  capacity: number | null;
+  capacity: number;
   created_at: string;
   updated_at: string;
 }
@@ -33,12 +35,12 @@ export interface CreateClassroomInput {
 export interface UpdateClassroomInput {
   code?: string;
   name?: string | null;
-  capacity?: number | null;
+  capacity?: number;
 }
 
 export interface ListClassroomsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 // ── Schedule slots ──────────────────────────────────────────────────────
@@ -99,6 +101,8 @@ export interface ScheduleSlotResponse {
   course_id: string;
   course_subject_id: string;
   teacher_assignment_id: string;
+  /** Derivado de la asignación docente en el backend. */
+  teacher_employee_id: string;
   classroom_id: string | null;
   day_of_week: number;
   starts_at: string;
@@ -113,8 +117,11 @@ export interface ScheduleSlotResponse {
   classroom: ClassroomSlotSummary | null;
 }
 
+/**
+ * `school_year_id` y `teacher_employee_id` no se envían: el backend los deriva
+ * del curso y de la asignación.
+ */
 export interface CreateScheduleSlotInput {
-  school_year_id: string;
   term_id?: string;
   course_id: string;
   course_subject_id: string;
@@ -134,8 +141,8 @@ export interface UpdateScheduleSlotInput {
 }
 
 export interface ListScheduleSlotsParams {
-  cursor?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
   school_year_id?: string;
   term_id?: string;
   course_id?: string;
@@ -144,18 +151,21 @@ export interface ListScheduleSlotsParams {
   day_of_week?: number;
 }
 
-// ── Mensajes localized de errores EXCLUDE GIST ──────────────────────
+// ── Mensajes localizados de errores de horarios ─────────────────────────
 
-/** Mapea los códigos estables del backend a copy localized es-VE. Usado
- * por la UI para mostrar mensajes claros cuando un schedule_slot viola
- * una de las 3 EXCLUDE USING gist del esquema. */
-export const SCHEDULE_OVERLAP_COPY: Readonly<Record<string, string>> = {
-  schedule_course_overlap: 'Ya hay un bloque horario que se solapa con este para el mismo curso.',
-  schedule_teacher_overlap: 'El docente ya tiene un bloque horario que se solapa con este.',
-  schedule_classroom_overlap: 'El aula ya está reservada para un bloque que se solapa con este.',
-  schedule_conflict: 'Conflicto de horario no especificado.',
+/** Mapea los códigos estables del backend a copy localized es-VE. */
+export const SCHEDULE_ERROR_COPY: Readonly<Record<string, string>> = {
+  course_schedule_conflict:
+    'Ya hay un bloque horario que se solapa con este para el mismo curso.',
+  teacher_schedule_conflict: 'El docente ya tiene un bloque horario que se solapa con este.',
+  classroom_schedule_conflict: 'El aula ya está reservada para un bloque que se solapa con este.',
+  classroom_code_taken: 'Ya existe un aula con ese código.',
+  classroom_not_active: 'El aula seleccionada ya no está activa.',
+  teacher_assignment_not_active: 'La asignación docente seleccionada ya no está activa.',
+  school_year_closed: 'El año escolar está cerrado; no se permiten cambios.',
+  validation_error: 'Los datos del bloque horario no son válidos.',
 };
 
 export function scheduleOverlapCopy(code: string): string {
-  return SCHEDULE_OVERLAP_COPY[code] ?? code;
+  return SCHEDULE_ERROR_COPY[code] ?? code;
 }

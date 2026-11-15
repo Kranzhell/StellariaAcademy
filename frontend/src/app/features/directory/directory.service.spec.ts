@@ -40,6 +40,16 @@ describe('DirectoryService', () => {
 
   afterEach(() => http.verify());
 
+  function pageOf<T>(items: T[], page = 1, totalPages = 1): Page<T> {
+    return {
+      items,
+      page,
+      page_size: 25,
+      total_pages: totalPages,
+      total_items: items.length,
+    };
+  }
+
   const personFixture: PersonResponse = {
     id: '00000000-0000-0000-0000-000000000001',
     first_names: 'Ada',
@@ -55,27 +65,27 @@ describe('DirectoryService', () => {
 
   describe('people', () => {
     it('listPeople should GET /people and return the page', () => {
-      const page: Page<PersonResponse> = { items: [personFixture], next_cursor: null };
+      const page = pageOf([personFixture]);
 
       let actual: Page<PersonResponse> | undefined;
       service.listPeople().subscribe((p) => (actual = p));
 
       const req = http.expectOne(`${environment.apiBaseUrl}/people`);
       expect(req.request.method).toBe('GET');
-      expect(req.request.params.has('cursor')).toBe(false);
-      expect(req.request.params.has('limit')).toBe(false);
+      expect(req.request.params.has('page')).toBe(false);
+      expect(req.request.params.has('page_size')).toBe(false);
       req.flush(page);
 
       expect(actual).toEqual(page);
     });
 
-    it('listPeople should forward cursor and limit as query params when provided', () => {
-      service.listPeople({ cursor: 'abc', limit: 5 }).subscribe();
+    it('listPeople should forward page and page_size as query params when provided', () => {
+      service.listPeople({ page: 2, page_size: 10 }).subscribe();
 
       const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/people`);
-      expect(req.request.params.get('cursor')).toBe('abc');
-      expect(req.request.params.get('limit')).toBe('5');
-      req.flush({ items: [], next_cursor: null });
+      expect(req.request.params.get('page')).toBe('2');
+      expect(req.request.params.get('page_size')).toBe('10');
+      req.flush(pageOf([], 2));
     });
 
     it('getPerson should GET /people/{id}', () => {
@@ -152,7 +162,7 @@ describe('DirectoryService', () => {
 
       const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      req.flush(pageOf([]));
     });
 
     it('listEmployees should forward employee_type filter', () => {
@@ -160,7 +170,7 @@ describe('DirectoryService', () => {
 
       const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/employees`);
       expect(req.request.params.get('employee_type')).toBe('teacher');
-      req.flush({ items: [], next_cursor: null });
+      req.flush(pageOf([]));
     });
 
     it('getEmployee should GET /employees/{id}', () => {
@@ -228,7 +238,7 @@ describe('DirectoryService', () => {
 
       const req = http.expectOne(`${environment.apiBaseUrl}/students`);
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      req.flush(pageOf([]));
     });
 
     it('getStudent should GET /students/{id}', () => {
@@ -289,13 +299,13 @@ describe('DirectoryService', () => {
         `${environment.apiBaseUrl}/students/33333333-3333-3333-3333-333333333333/guardians`,
       );
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      req.flush(pageOf([]));
     });
 
     it('linkGuardian should POST /students/{id}/guardians', () => {
       const linkReq: LinkGuardianRequest = {
         guardian_id: '44444444-4444-4444-4444-444444444444',
-        relationship: 'Madre',
+        relationship: 'mother',
         is_primary: true,
       };
 
@@ -310,7 +320,7 @@ describe('DirectoryService', () => {
         id: '00000000-0000-0000-0000-000000000050',
         student_id: '33333333-3333-3333-3333-333333333333',
         guardian_id: '44444444-4444-4444-4444-444444444444',
-        relationship: 'Madre',
+        relationship: 'mother',
         is_primary: true,
         can_pick_up: false,
         receives_notifications: true,
@@ -347,7 +357,7 @@ describe('DirectoryService', () => {
 
       const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
       expect(req.request.method).toBe('GET');
-      req.flush({ items: [], next_cursor: null });
+      req.flush(pageOf([]));
     });
 
     it('getGuardian should GET /guardians/{id}', () => {
@@ -405,6 +415,6 @@ describe('DirectoryService', () => {
 
     const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/employees`);
     expect(req.request.params.keys().length).toBe(0);
-    req.flush({ items: [], next_cursor: null });
+    req.flush(pageOf([]));
   });
 });

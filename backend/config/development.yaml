@@ -1,0 +1,59 @@
+# Configuración de desarrollo — Stellaria Academy (backend)
+#
+# Las variables se interpolan desde el entorno (o desde `backend/.env`,
+# que el binario carga con dotenvy). Ver `.env.example`.
+
+logger:
+  enable: true
+  pretty_backtrace: true
+  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
+  format: compact
+
+server:
+  port: <%= get_env(name="PORT", default="3000") %>
+  binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
+  host: <%= get_env(name="HOST", default="http://localhost:3000") %>
+  middlewares:
+    cors:
+      enable: true
+      allow_origins:
+        - <%= get_env(name="CORS_ALLOWED_ORIGIN", default="http://localhost:4200") %>
+        - "http://127.0.0.1:4200"
+      allow_headers: ["Content-Type", "Authorization"]
+      allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+      allow_credentials: true
+      max_age: 3600
+
+workers:
+  mode: BackgroundAsync
+
+# Mailer en modo stub: no requiere SMTP; los envíos se registran en memoria.
+# (Recuperación de contraseña del personal, forgot/reset.)
+mailer:
+  stub: true
+  smtp:
+    enable: false
+    host: <%= get_env(name="MAILER_HOST", default="localhost") %>
+    port: <%= get_env(name="MAILER_PORT", default="1025") %>
+    secure: <%= get_env(name="MAILER_SECURE", default="false") %>
+
+database:
+  uri: <%= get_env(name="DATABASE_URL", default="postgres://stellaria:stellaria@localhost:5432/stellaria_academy") %>
+  enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT_MS", default="10000") %>
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT_MS", default="600000") %>
+  acquire_timeout: <%= get_env(name="DB_ACQUIRE_TIMEOUT_MS", default="10000") %>
+  min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="2") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="20") %>
+  auto_migrate: true
+  dangerously_truncate: false
+  dangerously_recreate: false
+
+auth:
+  jwt:
+    # En producción JWT_SECRET es obligatorio y debe tener >= 32 caracteres.
+    # IMPORTANTE: Loco decodifica el secreto como base64 (ESTÁNDAR); no usar
+    # strings arbitrarios con guiones. Generar con: openssl rand -base64 32
+    secret: <%= get_env(name="JWT_SECRET", default="OG9hkL6PYvoDQlgV5NaUjkL9wmGjjYo17SAJjxtlHo4=") %>
+    # Expiración en segundos. Default 8h (rango sugerido 1h..24h).
+    expiration: <%= get_env(name="JWT_EXPIRATION_SECONDS", default="28800") %>

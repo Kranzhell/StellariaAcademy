@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -15,9 +15,10 @@ import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
 import {
+  DescriptiveProgress,
+  GradeRequest,
   GradeResponse,
-  QualitativeGrade,
-  SupersedeGradeRequest,
+  QualitativeEbra,
 } from '@features/grading/grading.types';
 import {
   formatDateTime,
@@ -30,13 +31,19 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
+type GradeMode = 'quantitative' | 'ebra' | 'descriptive';
+
 const QUALITATIVE_OPTIONS: readonly SelectOption[] = [
   { value: 'E', label: 'E — Excelente' },
-  { value: 'B', label: 'B — Bueno' },
+  { value: 'B', label: 'B — Bien' },
   { value: 'R', label: 'R — Regular' },
-  { value: 'A', label: 'A — Aprobado' },
-  { value: 'C', label: 'C — Condicionado' },
-  { value: 'D', label: 'D — Deficiente' },
+  { value: 'A', label: 'A — Aceptable' },
+];
+
+const DESCRIPTIVE_OPTIONS: readonly SelectOption[] = [
+  { value: 'initiated', label: 'Iniciado' },
+  { value: 'in_progress', label: 'En proceso' },
+  { value: 'consolidated', label: 'Consolidado' },
 ];
 
 @Component({
@@ -55,9 +62,11 @@ export class GradeDetailComponent {
   protected readonly id = input('');
   protected readonly supersedeFormId = 'supersede-grade-form';
   protected readonly qualitativeOptions = QUALITATIVE_OPTIONS;
+  protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
 
   private readonly grading = inject(GradingService);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -76,9 +85,10 @@ export class GradeDetailComponent {
   protected readonly voidError = signal<string | null>(null);
 
   protected readonly supersedeForm = new FormGroup({
-    mode: new FormControl<'quantitative' | 'qualitative'>('quantitative', { nonNullable: true }),
+    mode: new FormControl<GradeMode>('quantitative', { nonNullable: true }),
     quantitative_grade: new FormControl('', { nonNullable: true }),
-    qualitative_grade: new FormControl<QualitativeGrade | ''>('', { nonNullable: true }),
+    qualitative_ebra: new FormControl<QualitativeEbra | ''>('', { nonNullable: true }),
+    descriptive_progress: new FormControl<DescriptiveProgress | ''>('', { nonNullable: true }),
     observation: new FormControl('', { nonNullable: true }),
     reason: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
@@ -93,18 +103,37 @@ export class GradeDetailComponent {
   }
 
   protected load(id: string): void {
+    const params = this.route.snapshot.queryParamMap;
+    const courseSubjectId = params.get('course_subject_id');
+    const evaluationId = params.get('evaluation_id');
+    const enrollmentId = params.get('enrollment_id');
+    if (!courseSubjectId || !evaluationId || !enrollmentId) {
+      this.notFound.set(true);
+      return;
+    }
     this.loading.set(true);
     this.notFound.set(false);
     this.grading
-      .getGrade(id)
+      .listCourseSubjectGrades(courseSubjectId, {
+        evaluation_id: evaluationId,
+        enrollment_id: enrollmentId,
+        include_voided: true,
+        page: 1,
+        page_size: 50,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (g) => {
-          this.grade.set(g);
+        next: (response) => {
+          const found = response.items.find((grade) => grade.id === id) ?? null;
+          if (found) {
+            found.via_homeroom_view = response.via_homeroom_view;
+          }
+          this.grade.set(found);
+          this.notFound.set(found === null);
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 404) {
+          if (err?.status === 403 || err?.status === 404) {
             this.notFound.set(true);
           }
           this.loading.set(false);
@@ -113,16 +142,16 @@ export class GradeDetailComponent {
   }
 
   protected gradeText(g: GradeResponse): string {
-    return formatGrade(g.quantitative_grade, g.qualitative_grade);
+    return formatGrade(g.quantitative_grade, g.qualitative_ebra);
   }
 
   protected gradeTone(g: GradeResponse): string {
     if (g.quantitative_grade) return quantitativeGradeTone(g.quantitative_grade);
-    if (g.qualitative_grade) return qualitativeGradeTone(g.qualitative_grade);
+    if (g.qualitative_ebra) return qualitativeGradeTone(g.qualitative_ebra);
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   }
 
-  protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_grade']>): string {
+  protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_ebra']>): string {
     return qualitativeGradeLabel(letter);
   }
 
@@ -134,14 +163,15 @@ export class GradeDetailComponent {
     return formatDateTime(g.voided_at);
   }
 
-  // ── Supersede ─────────────────────────────────────────────────────────────
+  // ── Corrección (void + supersede) ─────────────────────────────────────────
 
   protected openSupersedeDialog(): void {
     this.supersedeError.set(null);
     this.supersedeForm.reset({
       mode: 'quantitative',
       quantitative_grade: this.grade()?.quantitative_grade ?? '',
-      qualitative_grade: this.grade()?.qualitative_grade ?? '',
+      qualitative_ebra: this.grade()?.qualitative_ebra ?? '',
+      descriptive_progress: this.grade()?.descriptive_progress ?? '',
       observation: this.grade()?.observation ?? '',
       reason: '',
     });
@@ -152,7 +182,7 @@ export class GradeDetailComponent {
     this.supersedeOpen.set(false);
   }
 
-  protected setMode(mode: 'quantitative' | 'qualitative'): void {
+  protected setMode(mode: GradeMode): void {
     this.supersedeForm.controls.mode.setValue(mode);
   }
 
@@ -164,20 +194,26 @@ export class GradeDetailComponent {
       return;
     }
     const raw = this.supersedeForm.getRawValue();
-    const request: SupersedeGradeRequest = { reason: raw.reason.trim() };
+    const request: GradeRequest = {};
     if (raw.mode === 'quantitative') {
       const n = Number(raw.quantitative_grade);
-      if (Number.isNaN(n) || n < 0 || n > 20) {
-        this.supersedeError.set('La nota cuantitativa debe estar entre 0 y 20.');
+      if (Number.isNaN(n) || n < 1 || n > 20) {
+        this.supersedeError.set('La nota numérica debe estar entre 1.00 y 20.00.');
         return;
       }
       request.quantitative_grade = n;
-    } else {
-      if (!raw.qualitative_grade) {
-        this.supersedeError.set('Selecciona una letra cualitativa.');
+    } else if (raw.mode === 'ebra') {
+      if (!raw.qualitative_ebra) {
+        this.supersedeError.set('Selecciona una letra EBRA.');
         return;
       }
-      request.qualitative_grade = raw.qualitative_grade;
+      request.qualitative_ebra = raw.qualitative_ebra;
+    } else {
+      if (!raw.descriptive_progress) {
+        this.supersedeError.set('Selecciona un progreso descriptivo.');
+        return;
+      }
+      request.descriptive_progress = raw.descriptive_progress;
     }
     if (raw.observation.trim()) {
       request.observation = raw.observation.trim();
@@ -186,7 +222,7 @@ export class GradeDetailComponent {
     this.supersedeSubmitting.set(true);
     this.supersedeError.set(null);
     this.grading
-      .supersedeGrade(g.id, request)
+      .upsertGrade(g.evaluation_id, g.enrollment_id, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
@@ -197,13 +233,13 @@ export class GradeDetailComponent {
         error: (err) => {
           this.supersedeSubmitting.set(false);
           this.supersedeError.set(
-            err?.error?.message ?? 'No se pudo registrar la corrección.',
+            err?.error?.description ?? 'No se pudo registrar la corrección.',
           );
         },
       });
   }
 
-  // ── Void ───────────────────────────────────────────────────────────────────
+  // ── Anulación ─────────────────────────────────────────────────────────────
 
   protected readonly voidFormId = 'void-grade-form';
   protected readonly voidForm = new FormGroup({
@@ -231,7 +267,7 @@ export class GradeDetailComponent {
     this.voidError.set(null);
     const reason = this.voidForm.controls.reason.value.trim();
     this.grading
-      .voidGrade(g.id, { reason })
+      .voidGrade(g.evaluation_id, g.enrollment_id, { void_reason: reason })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -241,7 +277,7 @@ export class GradeDetailComponent {
         },
         error: (err) => {
           this.voidSubmitting.set(false);
-          this.voidError.set(err?.error?.message ?? 'No se pudo anular la nota.');
+          this.voidError.set(err?.error?.description ?? 'No se pudo anular la nota.');
         },
       });
   }

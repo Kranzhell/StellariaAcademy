@@ -20,8 +20,6 @@ const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   status: 'active',
   enrollment_date: '2026-09-01',
   withdrawal_date: null,
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
   student: { id: '00000000-0000-0000-0000-0000000000d1', student_code: 'EST-1' },
   course: {
     id: courseId,
@@ -31,8 +29,18 @@ const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   },
 });
 
-const emptyEnrollments: Page<EnrollmentResponse> = { items: [], next_cursor: null };
-const emptyCourses: Page<CourseResponse> = { items: [], next_cursor: null };
+function pageOf<T>(items: T[], page = 1, totalPages = 1): Page<T> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyEnrollments = pageOf<EnrollmentResponse>([]);
+const emptyCourses = pageOf<CourseResponse>([]);
 const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
 const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
 const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
@@ -53,6 +61,7 @@ describe('EnrollmentsListComponent', () => {
     if (role) {
       TestBed.inject(SessionService).start({
         token: 'jwt-fake',
+        username: 'teacher',
         expires_at: '2030-01-01T00:00:00Z',
         user_id: '00000000-0000-0000-0000-0000000000b0',
         employee_id: TEACHER_ID,
@@ -75,7 +84,7 @@ describe('EnrollmentsListComponent', () => {
     );
     expect(homeroomReq.request.method).toBe('GET');
     homeroomReq.flush(emptyCourses);
-    const enrollReq = http.expectOne(`${environment.apiBaseUrl}/enrollments`);
+    const enrollReq = http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`);
     expect(enrollReq.request.method).toBe('GET');
     enrollReq.flush(emptyEnrollments);
   });
@@ -83,14 +92,14 @@ describe('EnrollmentsListComponent', () => {
   it('does not query homeroom-courses when role is Director', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush(emptyEnrollments);
+    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
   });
 
   it('shows the homeroom-filter banner when role is Teacher', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
     http.expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID).flush(emptyCourses);
-    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush(emptyEnrollments);
+    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
@@ -102,17 +111,13 @@ describe('EnrollmentsListComponent', () => {
     fixture.detectChanges();
     http
       .expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID)
-      .flush({
-        items: [course(MY_COURSE_ID)],
-        next_cursor: null,
-      });
-    http.expectOne(`${environment.apiBaseUrl}/enrollments`).flush({
-      items: [
+      .flush(pageOf([course(MY_COURSE_ID)]));
+    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(
+      pageOf([
         enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID),
         enrollment('00000000-0000-0000-0000-0000000000f2', OTHER_COURSE_ID),
-      ],
-      next_cursor: null,
-    });
+      ]),
+    );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]'));
     expect(cards.length).toBe(1);
@@ -127,9 +132,14 @@ function course(id: string): CourseResponse {
     section: 'A',
     homeroom_teacher_id: TEACHER_ID,
     max_capacity: 30,
-    created_at: '2026-08-12T00:00:00Z',
-    updated_at: '2026-08-12T00:00:00Z',
+    grading_regime: 'qualitative_primary',
     school_year: { id: '00000000-0000-0000-0000-0000000000d2', code: '2026', name: 'Año 2026' },
-    academic_level: { id: '00000000-0000-0000-0000-0000000000d3', level_number: 1, name: '1er nivel' },
+    academic_level: {
+      id: '00000000-0000-0000-0000-0000000000d3',
+      level_number: 1,
+      name: '1er nivel',
+      stage: 'primary',
+      grading_regime: 'qualitative_primary',
+    },
   };
 }

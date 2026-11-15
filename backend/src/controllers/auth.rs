@@ -1,0 +1,77 @@
+//! Controladores de identidad: HTTP fino.
+//!
+//! Cada handler extrae la request, valida la forma, invoca al servicio de
+//! dominio y mapea la respuesta. La lógica de negocio vive en
+//! `services/identity/`.
+
+use axum::http::StatusCode;
+use loco_rs::prelude::*;
+
+use crate::{
+    auth::CurrentUser,
+    errors,
+    services::identity::auth as auth_service,
+    views::auth::{BootstrapParams, BootstrapResponse, ForgotParams, LoginParams, ResetParams},
+};
+
+/// Crea el primer usuario del sistema (Director de facto).
+///
+/// Idempotente: si ya existe al menos un usuario responde `409 bootstrap_done`.
+/// No devuelve token: el cliente inicia sesión después.
+#[debug_handler]
+async fn bootstrap(
+    State(ctx): State<AppContext>,
+    Json(params): Json<BootstrapParams>,
+) -> Result<Response> {
+    params.validate().map_err(errors::validation_error)?;
+
+    let (user, role) = auth_service::bootstrap(&ctx, &params).await?;
+
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(BootstrapResponse::new(&user, role))
+}
+
+/// Inicia sesión y devuelve un JWT con claims tipados (`sub`, `username`,
+/// `email`, `role`, `employee_id`).
+///
+/// `identifier` acepta el email o el alias de acceso (`username`).
+#[debug_handler]
+async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
+    format::json(auth_service::login(&ctx, &params).await?)
+}
+
+/// Genera un token de recuperación y envía el email (mailer stub en dev/test).
+/// Nunca revela si el email existe.
+#[debug_handler]
+async fn forgot(
+    State(ctx): State<AppContext>,
+    Json(params): Json<ForgotParams>,
+) -> Result<Response> {
+    auth_service::forgot(&ctx, &params).await?;
+    format::json(())
+}
+
+/// Restablece la contraseña con el token de recuperación.
+#[debug_handler]
+async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
+    params.validate().map_err(errors::validation_error)?;
+    auth_service::reset(&ctx, &params).await?;
+    format::json(())
+}
+
+/// Devuelve el usuario autenticado a partir de los claims tipados.
+#[debug_handler]
+async fn current(user: CurrentUser, State(ctx): State<AppContext>) -> Result<Response> {
+    format::json(auth_service::current(&ctx, user.0.sub, &user.0.role).await?)
+}
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth")
+        .add("/bootstrap", post(bootstrap))
+        .add("/login", post(login))
+        .add("/forgot", post(forgot))
+        .add("/reset", post(reset))
+        .add("/current", get(current))
+}

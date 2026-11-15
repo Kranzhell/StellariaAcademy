@@ -1,34 +1,35 @@
 // =============================================================================
 // Identity DTOs
 // =============================================================================
-// Espejo de `backend/src/modules/identity/dto.rs`. Mantener sincronizado
-// cuando el backend anada o cambie campos.
+// Espejo de `backend/src/controllers/auth.rs` y `views/auth.rs`.
+// Mantener sincronizado cuando el backend cambie el contrato.
 // =============================================================================
 
 import { Role } from '@core/auth/permissions';
 
+/** Cuerpo de `POST /auth/bootstrap` (solo el primer usuario del sistema). */
 export interface BootstrapRequest {
-  first_names: string;
-  last_names: string;
-  document_type?: string;
-  document_number?: string;
-  gender?: string;
-  phone?: string;
-  address?: string;
+  username: string;
   email: string;
   password: string;
-  position?: string;
+  first_names: string;
+  last_names: string;
+  document_type?: 'V' | 'E' | 'P';
+  document_number?: string;
 }
 
+/** Respuesta 201 del bootstrap. No incluye token: se inicia sesión después. */
 export interface BootstrapResponse {
   user_id: string;
-  employee_id: string;
-  person_id: string;
+  username: string;
   email: string;
+  role: Role;
+  employee_id: string | null;
 }
 
+/** `identifier` acepta el email o el alias de acceso (`username`). */
 export interface LoginRequest {
-  email: string;
+  identifier: string;
   password: string;
 }
 
@@ -36,10 +37,19 @@ export interface LoginResponse {
   token: string;
   expires_at: string;
   user_id: string;
-  /// `employee_id` asociado al usuario. `null` cuando el usuario no está
-  /// vinculado a un empleado. El frontend lo usa para filtrar alcances
-  /// homeroom en `enrollment` cuando el rol es `Teacher`.
-  employee_id: string | null;
+  username: string;
   email: string;
+  /// `employee_id` asociado al usuario. El bootstrap del Director ya lo crea
+  /// vinculado; se conserva nullable por el contrato del JWT.
+  employee_id: string | null;
   role: Role;
+}
+
+export interface ForgotRequest {
+  email: string;
+}
+
+export interface ResetRequest {
+  token: string;
+  password: string;
 }

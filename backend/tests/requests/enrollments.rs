@@ -1,0 +1,1355 @@
+//! Tests HTTP de matrículas: materias, cursos, materias de curso, asignaciones
+//! docentes y matrículas.
+//!
+//! Cubren el modelo pedagógico por etapa (auto-asignación del Docente de Aula
+//! en Preescolar/Primaria, reemplazo A→B, no auto-asignación en Bachillerato y
+//! especialistas), el régimen derivado, año cerrado, cupos y máquina de estados
+//! de las matrículas.
+
+use axum::http::{HeaderName, HeaderValue};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use serde_json::{Value, json};
+use stellaria_core::models::_entities::{
+    sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
+    teacher_assignments,
+};
+use uuid::Uuid;
+
+use crate::common::TestApp;
+
+use super::prepare_data;
+
+// ── Utilidades ─────────────────────────────────────────────────────────────
+
+fn body_json(text: &str) -> Value {
+    serde_json::from_str(text).expect("response should be valid JSON")
+}
+
+fn error_code(text: &str) -> String {
+    body_json(text)["error"]
+        .as_str()
+        .expect("error body should contain a code")
+        .to_string()
+}
+
+fn id_of(body: &Value) -> String {
+    body["id"]
+        .as_str()
+        .expect("response should contain an id")
+        .to_string()
+}
+
+fn uuid(raw: &str) -> Uuid {
+    Uuid::parse_str(raw).expect("valid uuid")
+}
+
+fn header(token: &str) -> (HeaderName, HeaderValue) {
+    prepare_data::auth_header(token)
+}
+
+async fn director_session(app: &TestApp) -> (String, HeaderName, HeaderValue) {
+    let login = prepare_data::init_user_login(app).await;
+    let (key, value) = header(&login.token);
+    (login.token, key, value)
+}
+
+async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/school-years")
+        .add_header(key, value)
+        .json(&json!({ "year_start": year_start }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create year failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn patch_year_status(app: &TestApp, token: &str, year_id: &str, status: &str) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/school-years/{year_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": status }))
+        .await;
+    let code = response.status_code();
+    let body = response.text();
+    assert_eq!(code, 200, "patch year to {status} failed ({code}): {body}");
+}
+
+/// Devuelve el id del primer nivel activo de una etapa.
+async fn level_id(app: &TestApp, token: &str, stage: &str) -> String {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get("/api/v1/academic-levels")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    let levels = body.as_array().expect("levels should be an array");
+    levels
+        .iter()
+        .find(|level| level["stage"] == stage && level["is_active"] == true)
+        .and_then(|level| level["id"].as_str())
+        .expect("active level for stage")
+        .to_string()
+}
+
+async fn create_subject(app: &TestApp, token: &str, name: &str, is_specialty: bool) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({ "name": name, "is_specialty": is_specialty }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create subject failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_course(
+    app: &TestApp,
+    token: &str,
+    year_id: &str,
+    level_id: &str,
+    section: &str,
+    homeroom_teacher_id: Option<&str>,
+    max_capacity: i32,
+) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": level_id,
+            "section": section,
+            "homeroom_teacher_id": homeroom_teacher_id,
+            "max_capacity": max_capacity
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create course failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn add_course_subject(
+    app: &TestApp,
+    token: &str,
+    course_id: &str,
+    subject_id: &str,
+    teacher_employee_id: Option<&str>,
+) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post(&format!("/api/v1/courses/{course_id}/subjects"))
+        .add_header(key, value)
+        .json(&json!({
+            "subject_id": subject_id,
+            "weekly_hours": 4,
+            "teacher_employee_id": teacher_employee_id
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "add course subject failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_employee(app: &TestApp, token: &str, code: &str, employee_type: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/employees")
+        .add_header(key, value)
+        .json(&json!({
+            "person": {
+                "first_names": format!("Empleado {code}"),
+                "last_names": "Prueba"
+            },
+            "employee_type": employee_type,
+            "employee_code": code
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create employee failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_student(app: &TestApp, token: &str, code: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/students")
+        .add_header(key, value)
+        .json(&json!({
+            "person": {
+                "first_names": format!("Estudiante {code}"),
+                "last_names": "Prueba"
+            },
+            "student_code": code
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create student failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn create_enrollment(app: &TestApp, token: &str, student_id: &str, course_id: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({ "student_id": student_id, "course_id": course_id }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create enrollment failed ({status}): {body}");
+    body_json(&body)
+}
+
+async fn assignments_for_course_subject(
+    app: &TestApp,
+    course_subject_id: &str,
+) -> Vec<teacher_assignments::Model> {
+    teacher_assignments::Entity::find()
+        .filter(teacher_assignments::Column::CourseSubjectId.eq(uuid(course_subject_id)))
+        .filter(teacher_assignments::Column::DeletedAt.is_null())
+        .all(&app.app_context.db)
+        .await
+        .expect("teacher assignments query")
+}
+
+fn active_primary(assignments: &[teacher_assignments::Model]) -> Vec<&teacher_assignments::Model> {
+    assignments
+        .iter()
+        .filter(|assignment| {
+            assignment.role == TeacherAssignmentRole::Primary
+                && assignment.status == TeacherAssignmentStatus::Active
+        })
+        .collect()
+}
+
+// ── Materias ───────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn create_subject_returns_201_without_grading_scale() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({
+            "code": "MAT-01",
+            "name": "Matemática",
+            "is_specialty": false,
+            "report_card_order": 1
+        }))
+        .await;
+
+    assert_eq!(response.status_code(), 201);
+    let body = body_json(&response.text());
+    assert_eq!(body["code"], "MAT-01");
+    assert_eq!(body["name"], "Matemática");
+    assert_eq!(body["is_specialty"], false);
+    assert_eq!(body["report_card_order"], 1);
+    assert!(
+        body.get("grading_scale").is_none() && body.get("default_grading_scale").is_none(),
+        "la escala no es un campo de la materia"
+    );
+}
+
+#[tokio::test]
+async fn create_subject_rejects_duplicate_code_and_name() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    create_subject(&app, &token, "Matemática", false).await;
+
+    let (key, value) = header(&token);
+    let duplicate_name = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({ "name": "Matemática" }))
+        .await;
+    assert_eq!(duplicate_name.status_code(), 409);
+    assert_eq!(error_code(&duplicate_name.text()), "subject_name_taken");
+
+    let (key, value) = header(&token);
+    let first_with_code = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({ "code": "ING-01", "name": "Inglés" }))
+        .await;
+    assert_eq!(first_with_code.status_code(), 201);
+
+    let (key, value) = header(&token);
+    let duplicate_code = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({ "code": "ING-01", "name": "Inglés II" }))
+        .await;
+    assert_eq!(duplicate_code.status_code(), 409);
+    assert_eq!(error_code(&duplicate_code.text()), "subject_code_taken");
+}
+
+#[tokio::test]
+async fn list_subjects_paginates_and_filters_by_specialty() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    create_subject(&app, &token, "Matemática", false).await;
+    create_subject(&app, &token, "Música", true).await;
+    create_subject(&app, &token, "Ciencias", false).await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .get("/api/v1/subjects?page=1&page_size=2&is_specialty=false")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(2));
+    assert_eq!(body["total_items"], 2);
+    assert_eq!(body["page"], 1);
+    assert_eq!(body["page_size"], 2);
+}
+
+#[tokio::test]
+async fn update_and_soft_delete_subject() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let subject = create_subject(&app, &token, "Matemática", false).await;
+    let id = id_of(&subject);
+
+    let (key, value) = header(&token);
+    let updated = app
+        .server
+        .patch(&format!("/api/v1/subjects/{id}"))
+        .add_header(key, value)
+        .json(&json!({ "name": "Matemática Aplicada", "is_specialty": true }))
+        .await;
+    assert_eq!(updated.status_code(), 200);
+    let body = body_json(&updated.text());
+    assert_eq!(body["name"], "Matemática Aplicada");
+    assert_eq!(body["is_specialty"], true);
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/subjects/{id}"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (key, value) = header(&token);
+    let list = app
+        .server
+        .get("/api/v1/subjects")
+        .add_header(key, value)
+        .await;
+    assert_eq!(body_json(&list.text())["total_items"], 0);
+
+    let (key, value) = header(&token);
+    let get = app
+        .server
+        .get(&format!("/api/v1/subjects/{id}"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(get.status_code(), 404);
+}
+
+// ── Cursos y régimen derivado ──────────────────────────────────────────────
+
+#[tokio::test]
+async fn course_derives_grading_regime_from_stage() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let preschool = level_id(&app, &token, "preschool").await;
+    let primary = level_id(&app, &token, "primary").await;
+    let high_school = level_id(&app, &token, "high_school").await;
+
+    let preschool_course = create_course(&app, &token, &year_id, &preschool, "A", None, 30).await;
+    assert_eq!(preschool_course["grading_regime"], "descriptive");
+    assert_eq!(preschool_course["academic_level"]["stage"], "preschool");
+    assert_eq!(
+        preschool_course["school_year"]["code"],
+        format!("{}-{}", 2026, 2027)
+    );
+    assert!(
+        preschool_course.get("grading_scale").is_none(),
+        "el curso no recibe escala manual"
+    );
+
+    let primary_course = create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+    assert_eq!(primary_course["grading_regime"], "qualitative_primary");
+
+    let high_school_course =
+        create_course(&app, &token, &year_id, &high_school, "A", None, 30).await;
+    assert_eq!(high_school_course["grading_regime"], "quantitative_1_20");
+}
+
+#[tokio::test]
+async fn create_course_rejects_duplicate_section_and_invalid_capacity() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+
+    let (key, value) = header(&token);
+    let duplicate = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "A"
+        }))
+        .await;
+    assert_eq!(duplicate.status_code(), 409);
+    assert_eq!(
+        error_code(&duplicate.text()),
+        "course_year_level_section_taken"
+    );
+
+    let (key, value) = header(&token);
+    let invalid_capacity = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "B",
+            "max_capacity": 0
+        }))
+        .await;
+    assert_eq!(invalid_capacity.status_code(), 400);
+    assert_eq!(error_code(&invalid_capacity.text()), "validation_error");
+}
+
+#[tokio::test]
+async fn course_homeroom_must_be_an_active_teaching_employee() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let administrative = create_employee(&app, &token, "ADM-001", "administrative").await;
+
+    let (key, value) = header(&token);
+    let not_eligible = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "A",
+            "homeroom_teacher_id": id_of(&administrative)
+        }))
+        .await;
+    assert_eq!(not_eligible.status_code(), 409);
+    assert_eq!(
+        error_code(&not_eligible.text()),
+        "employee_not_eligible_for_teaching"
+    );
+
+    let (key, value) = header(&token);
+    let missing = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "B",
+            "homeroom_teacher_id": Uuid::new_v4()
+        }))
+        .await;
+    assert_eq!(missing.status_code(), 404);
+
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/employees/{}", id_of(&teacher)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (key, value) = header(&token);
+    let inactive = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "C",
+            "homeroom_teacher_id": id_of(&teacher)
+        }))
+        .await;
+    assert_eq!(inactive.status_code(), 409);
+    assert_eq!(error_code(&inactive.text()), "employee_not_active");
+}
+
+#[tokio::test]
+async fn list_courses_filters_by_year_level_and_homeroom() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    create_course(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        "A",
+        Some(&id_of(&teacher)),
+        30,
+    )
+    .await;
+    create_course(&app, &token, &year_id, &primary, "B", None, 30).await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses?school_year_id={year_id}&homeroom_teacher_id={}",
+            id_of(&teacher)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["section"], "A");
+}
+
+// ── Auto-asignación por etapa ──────────────────────────────────────────────
+
+#[tokio::test]
+async fn primary_course_auto_assigns_homeroom_to_regular_subjects_only() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let teacher_id = id_of(&teacher);
+    let course = create_course(
+        &app,
+        &token,
+        &id_of(&year),
+        &primary,
+        "A",
+        Some(&teacher_id),
+        30,
+    )
+    .await;
+    let course_id = id_of(&course);
+    let regular = create_subject(&app, &token, "Matemática", false).await;
+    let specialty = create_subject(&app, &token, "Música", true).await;
+
+    let regular_cs = add_course_subject(&app, &token, &course_id, &id_of(&regular), None).await;
+    let specialty_cs = add_course_subject(&app, &token, &course_id, &id_of(&specialty), None).await;
+
+    let regular_assignments = assignments_for_course_subject(&app, &id_of(&regular_cs)).await;
+    let primary_assignments = active_primary(&regular_assignments);
+    assert_eq!(primary_assignments.len(), 1);
+    assert_eq!(primary_assignments[0].employee_id, uuid(&teacher_id));
+    assert_eq!(
+        primary_assignments[0].valid_from,
+        Some(chrono::Local::now().date_naive())
+    );
+
+    let specialty_assignments = assignments_for_course_subject(&app, &id_of(&specialty_cs)).await;
+    assert!(
+        specialty_assignments.is_empty(),
+        "las especialidades nunca se auto-asignan"
+    );
+}
+
+#[tokio::test]
+async fn setting_homeroom_later_fills_existing_regular_subjects() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 30).await;
+    let course_id = id_of(&course);
+    let regular = create_subject(&app, &token, "Ciencias", false).await;
+    let specialty = create_subject(&app, &token, "Educación Física", true).await;
+    let regular_cs = add_course_subject(&app, &token, &course_id, &id_of(&regular), None).await;
+    let specialty_cs = add_course_subject(&app, &token, &course_id, &id_of(&specialty), None).await;
+
+    assert!(
+        assignments_for_course_subject(&app, &id_of(&regular_cs))
+            .await
+            .is_empty()
+    );
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!("/api/v1/courses/{course_id}"))
+        .add_header(key, value)
+        .json(&json!({ "homeroom_teacher_id": id_of(&teacher) }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+
+    let regular_assignments = assignments_for_course_subject(&app, &id_of(&regular_cs)).await;
+    assert_eq!(active_primary(&regular_assignments).len(), 1);
+    assert!(
+        assignments_for_course_subject(&app, &id_of(&specialty_cs))
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn explicit_teacher_wins_over_homeroom_auto_assignment() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let homeroom = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let explicit = create_employee(&app, &token, "DOC-002", "teacher").await;
+    let course = create_course(
+        &app,
+        &token,
+        &id_of(&year),
+        &primary,
+        "A",
+        Some(&id_of(&homeroom)),
+        30,
+    )
+    .await;
+    let subject = create_subject(&app, &token, "Ciencias", false).await;
+
+    let course_subject = add_course_subject(
+        &app,
+        &token,
+        &id_of(&course),
+        &id_of(&subject),
+        Some(&id_of(&explicit)),
+    )
+    .await;
+
+    let assignments = assignments_for_course_subject(&app, &id_of(&course_subject)).await;
+    let primary_assignments = active_primary(&assignments);
+    assert_eq!(primary_assignments.len(), 1);
+    assert_eq!(primary_assignments[0].employee_id, uuid(&id_of(&explicit)));
+}
+
+#[tokio::test]
+async fn replacing_homeroom_inactivates_previous_primary_and_keeps_specialists() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let previous = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let replacement = create_employee(&app, &token, "DOC-002", "teacher").await;
+    let specialist = create_employee(&app, &token, "DOC-003", "teacher").await;
+
+    let course = create_course(
+        &app,
+        &token,
+        &id_of(&year),
+        &primary,
+        "A",
+        Some(&id_of(&previous)),
+        30,
+    )
+    .await;
+    let course_id = id_of(&course);
+
+    let math = create_subject(&app, &token, "Matemática", false).await;
+    let science = create_subject(&app, &token, "Ciencias", false).await;
+    let music = create_subject(&app, &token, "Música", true).await;
+
+    let math_cs = add_course_subject(&app, &token, &course_id, &id_of(&math), None).await;
+    let science_cs = add_course_subject(&app, &token, &course_id, &id_of(&science), None).await;
+    let music_cs = add_course_subject(
+        &app,
+        &token,
+        &course_id,
+        &id_of(&music),
+        Some(&id_of(&specialist)),
+    )
+    .await;
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!("/api/v1/courses/{course_id}"))
+        .add_header(key, value)
+        .json(&json!({ "homeroom_teacher_id": id_of(&replacement) }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+
+    let today = chrono::Local::now().date_naive();
+    let previous_id = uuid(&id_of(&previous));
+    for (label, course_subject_id) in [("math", id_of(&math_cs)), ("science", id_of(&science_cs))] {
+        let assignments = assignments_for_course_subject(&app, &course_subject_id).await;
+        let primary = active_primary(&assignments);
+        assert_eq!(primary.len(), 1, "{label}: un solo primary activo");
+        assert_eq!(primary[0].employee_id, uuid(&id_of(&replacement)));
+
+        let previous_rows: Vec<_> = assignments
+            .iter()
+            .filter(|assignment| assignment.employee_id == previous_id)
+            .collect();
+        assert_eq!(previous_rows.len(), 1);
+        assert_eq!(previous_rows[0].status, TeacherAssignmentStatus::Inactive);
+        assert_eq!(previous_rows[0].valid_until, Some(today));
+    }
+
+    let music_assignments = assignments_for_course_subject(&app, &id_of(&music_cs)).await;
+    let music_primary = active_primary(&music_assignments);
+    assert_eq!(music_primary.len(), 1);
+    assert_eq!(
+        music_primary[0].employee_id,
+        uuid(&id_of(&specialist)),
+        "el especialista queda intacto"
+    );
+}
+
+#[tokio::test]
+async fn high_school_never_auto_assigns_homeroom() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let homeroom = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let course = create_course(
+        &app,
+        &token,
+        &id_of(&year),
+        &high_school,
+        "A",
+        Some(&id_of(&homeroom)),
+        30,
+    )
+    .await;
+    let subject = create_subject(&app, &token, "Física", false).await;
+    let course_subject =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
+
+    assert!(
+        assignments_for_course_subject(&app, &id_of(&course_subject))
+            .await
+            .is_empty(),
+        "Bachillerato exige asignación explícita"
+    );
+}
+
+// ── Materias de curso ──────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn course_subject_routes_use_course_subject_id() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let course_id = id_of(&course);
+    let subject = create_subject(&app, &token, "Química", false).await;
+    let course_subject = add_course_subject(&app, &token, &course_id, &id_of(&subject), None).await;
+    let course_subject_id = id_of(&course_subject);
+    assert_ne!(course_subject_id, id_of(&subject));
+
+    let (key, value) = header(&token);
+    let get = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course_id}/subjects/{course_subject_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(get.status_code(), 200);
+    assert_eq!(body_json(&get.text())["subject"]["name"], "Química");
+
+    let (key, value) = header(&token);
+    let by_subject_id = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course_id}/subjects/{}",
+            id_of(&subject)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(by_subject_id.status_code(), 404);
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!(
+            "/api/v1/courses/{course_id}/subjects/{course_subject_id}"
+        ))
+        .add_header(key, value)
+        .json(&json!({ "weekly_hours": 6 }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+    assert_eq!(body_json(&patched.text())["weekly_hours"], 6);
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!(
+            "/api/v1/courses/{course_id}/subjects/{course_subject_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (key, value) = header(&token);
+    let list = app
+        .server
+        .get(&format!("/api/v1/courses/{course_id}/subjects"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(body_json(&list.text())["total_items"], 0);
+}
+
+#[tokio::test]
+async fn course_subject_rejects_duplicate_subject() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let subject = create_subject(&app, &token, "Química", false).await;
+    add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
+
+    let (key, value) = header(&token);
+    let duplicate = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&course)))
+        .add_header(key, value)
+        .json(&json!({ "subject_id": id_of(&subject) }))
+        .await;
+    assert_eq!(duplicate.status_code(), 409);
+    assert_eq!(
+        error_code(&duplicate.text()),
+        "course_subject_already_in_course"
+    );
+}
+
+// ── Asignaciones docentes ──────────────────────────────────────────────────
+
+#[tokio::test]
+async fn teacher_assignment_unique_primary_and_duplicate_rules() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let subject = create_subject(&app, &token, "Física", false).await;
+    let course_subject =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
+    let course_subject_id = id_of(&course_subject);
+    let first = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let second = create_employee(&app, &token, "DOC-002", "teacher").await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": course_subject_id,
+            "employee_id": id_of(&first),
+            "role": "primary"
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+    let created_body = body_json(&created.text());
+    assert_eq!(created_body["role"], "primary");
+    assert_eq!(created_body["status"], "active");
+    assert_eq!(created_body["workload_percentage"], "100.00");
+
+    let (key, value) = header(&token);
+    let second_primary = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": course_subject_id,
+            "employee_id": id_of(&second)
+        }))
+        .await;
+    assert_eq!(second_primary.status_code(), 409);
+    assert_eq!(
+        error_code(&second_primary.text()),
+        "teacher_assignment_multiple_primary"
+    );
+
+    let (key, value) = header(&token);
+    let co_teacher = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": course_subject_id,
+            "employee_id": id_of(&first),
+            "role": "co_teacher"
+        }))
+        .await;
+    assert_eq!(co_teacher.status_code(), 201);
+
+    let (key, value) = header(&token);
+    let duplicate = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": course_subject_id,
+            "employee_id": id_of(&first),
+            "role": "co_teacher"
+        }))
+        .await;
+    assert_eq!(duplicate.status_code(), 409);
+    assert_eq!(
+        error_code(&duplicate.text()),
+        "teacher_assignment_duplicate"
+    );
+}
+
+#[tokio::test]
+async fn inactivating_teacher_assignment_sets_valid_until_today() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let subject = create_subject(&app, &token, "Física", false).await;
+    let course_subject =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": id_of(&course_subject),
+            "employee_id": id_of(&teacher)
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+    let assignment_id = id_of(&body_json(&created.text()));
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!("/api/v1/teacher-assignments/{assignment_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "inactive" }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+    let body = body_json(&patched.text());
+    assert_eq!(body["status"], "inactive");
+    assert_eq!(
+        body["valid_until"],
+        chrono::Local::now().date_naive().to_string()
+    );
+}
+
+#[tokio::test]
+async fn teacher_assignment_rejects_non_teaching_employee_and_invalid_workload() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let subject = create_subject(&app, &token, "Física", false).await;
+    let course_subject =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
+    let administrative = create_employee(&app, &token, "ADM-001", "administrative").await;
+
+    let (key, value) = header(&token);
+    let not_eligible = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": id_of(&course_subject),
+            "employee_id": id_of(&administrative)
+        }))
+        .await;
+    assert_eq!(not_eligible.status_code(), 409);
+    assert_eq!(
+        error_code(&not_eligible.text()),
+        "employee_not_eligible_for_teaching"
+    );
+
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let (key, value) = header(&token);
+    let invalid_workload = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": id_of(&course_subject),
+            "employee_id": id_of(&teacher),
+            "workload_percentage": 150
+        }))
+        .await;
+    assert_eq!(invalid_workload.status_code(), 400);
+    assert_eq!(error_code(&invalid_workload.text()), "validation_error");
+}
+
+#[tokio::test]
+async fn teacher_assignment_list_filters_and_soft_delete() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let high_school = level_id(&app, &token, "high_school").await;
+    let course = create_course(&app, &token, &id_of(&year), &high_school, "A", None, 30).await;
+    let physics = create_subject(&app, &token, "Física", false).await;
+    let chemistry = create_subject(&app, &token, "Química", false).await;
+    let physics_cs =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&physics), None).await;
+    let chemistry_cs =
+        add_course_subject(&app, &token, &id_of(&course), &id_of(&chemistry), None).await;
+    let teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post("/api/v1/teacher-assignments")
+        .add_header(key, value)
+        .json(&json!({
+            "course_subject_id": id_of(&physics_cs),
+            "employee_id": id_of(&teacher)
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+    let assignment_id = id_of(&body_json(&created.text()));
+
+    let (key, value) = header(&token);
+    let filtered = app
+        .server
+        .get(&format!(
+            "/api/v1/teacher-assignments?course_subject_id={}",
+            id_of(&physics_cs)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(filtered.status_code(), 200);
+    assert_eq!(body_json(&filtered.text())["total_items"], 1);
+    assert!(body_json(&filtered.text())["items"][0]["course_subject"]["subject_name"] == "Física");
+    assert!(id_of(&chemistry_cs) != assignment_id);
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/teacher-assignments/{assignment_id}"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (key, value) = header(&token);
+    let get = app
+        .server
+        .get(&format!("/api/v1/teacher-assignments/{assignment_id}"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(get.status_code(), 404);
+}
+
+// ── Matrículas ─────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn enroll_in_planned_year_is_created_active() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    assert_eq!(enrollment["status"], "active");
+    assert_eq!(enrollment["student_id"], id_of(&student));
+    assert_eq!(enrollment["course_id"], id_of(&course));
+    assert_eq!(enrollment["school_year_id"], id_of(&year));
+    assert_eq!(enrollment["student"]["student_code"], "EST-001");
+    assert_eq!(enrollment["course"]["section"], "A");
+    assert_eq!(
+        enrollment["enrollment_date"],
+        chrono::Local::now().date_naive().to_string()
+    );
+}
+
+#[tokio::test]
+async fn enrollment_validates_capacity_and_year_uniqueness() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, "A", None, 1).await;
+    let other_course = create_course(&app, &token, &year_id, &primary, "B", None, 30).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+
+    create_enrollment(&app, &token, &id_of(&first), &id_of(&course)).await;
+
+    let (key, value) = header(&token);
+    let over_capacity = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({ "student_id": id_of(&second), "course_id": id_of(&course) }))
+        .await;
+    assert_eq!(over_capacity.status_code(), 409);
+    assert_eq!(
+        error_code(&over_capacity.text()),
+        "course_capacity_exceeded"
+    );
+
+    let (key, value) = header(&token);
+    let same_year = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&first),
+            "course_id": id_of(&other_course)
+        }))
+        .await;
+    assert_eq!(same_year.status_code(), 409);
+    assert_eq!(
+        error_code(&same_year.text()),
+        "student_already_enrolled_in_year"
+    );
+}
+
+#[tokio::test]
+async fn enrollment_rejects_a_mismatched_school_year() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let first_year = create_year(&app, &token, 2026).await;
+    let second_year = create_year(&app, &token, 2027).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&first_year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&student),
+            "course_id": id_of(&course),
+            "school_year_id": id_of(&second_year)
+        }))
+        .await;
+    assert_eq!(response.status_code(), 400);
+    assert_eq!(error_code(&response.text()), "validation_error");
+}
+
+#[tokio::test]
+async fn withdrawn_enrollment_fixes_withdrawal_date_and_is_terminal() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    let enrollment_id = id_of(&enrollment);
+
+    let (key, value) = header(&token);
+    let withdrawn = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{enrollment_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "withdrawn" }))
+        .await;
+    assert_eq!(withdrawn.status_code(), 200);
+    assert_eq!(
+        body_json(&withdrawn.text())["withdrawal_date"],
+        chrono::Local::now().date_naive().to_string()
+    );
+
+    let (key, value) = header(&token);
+    let reopen = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{enrollment_id}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "active" }))
+        .await;
+    assert_eq!(reopen.status_code(), 409);
+    assert_eq!(
+        error_code(&reopen.text()),
+        "enrollment_invalid_status_transition"
+    );
+}
+
+#[tokio::test]
+async fn deleting_an_enrollment_frees_capacity() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, "A", None, 1).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&first), &id_of(&course)).await;
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/enrollments/{}", id_of(&enrollment)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    create_enrollment(&app, &token, &id_of(&second), &id_of(&course)).await;
+}
+
+#[tokio::test]
+async fn closed_year_blocks_course_and_enrollment_writes() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+    let student = create_student(&app, &token, "EST-001").await;
+
+    patch_year_status(&app, &token, &year_id, "active").await;
+    patch_year_status(&app, &token, &year_id, "closed").await;
+
+    let (key, value) = header(&token);
+    let new_course = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "section": "B"
+        }))
+        .await;
+    assert_eq!(new_course.status_code(), 409);
+    assert_eq!(error_code(&new_course.text()), "school_year_closed");
+
+    let (key, value) = header(&token);
+    let patched_course = app
+        .server
+        .patch(&format!("/api/v1/courses/{}", id_of(&course)))
+        .add_header(key, value)
+        .json(&json!({ "max_capacity": 40 }))
+        .await;
+    assert_eq!(patched_course.status_code(), 409);
+    assert_eq!(error_code(&patched_course.text()), "school_year_closed");
+
+    let subject = create_subject(&app, &token, "Matemática", false).await;
+    let (key, value) = header(&token);
+    let new_course_subject = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&course)))
+        .add_header(key, value)
+        .json(&json!({ "subject_id": id_of(&subject) }))
+        .await;
+    assert_eq!(new_course_subject.status_code(), 409);
+    assert_eq!(error_code(&new_course_subject.text()), "school_year_closed");
+
+    let (key, value) = header(&token);
+    let new_enrollment = app
+        .server
+        .post("/api/v1/enrollments")
+        .add_header(key, value)
+        .json(&json!({
+            "student_id": id_of(&student),
+            "course_id": id_of(&course)
+        }))
+        .await;
+    assert_eq!(new_enrollment.status_code(), 409);
+    assert_eq!(error_code(&new_enrollment.text()), "school_year_closed");
+}
+
+#[tokio::test]
+async fn enrollment_list_filters_by_course_and_status() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let first_course = create_course(&app, &token, &year_id, &primary, "A", None, 30).await;
+    let second_course = create_course(&app, &token, &year_id, &primary, "B", None, 30).await;
+    let first = create_student(&app, &token, "EST-001").await;
+    let second = create_student(&app, &token, "EST-002").await;
+    create_enrollment(&app, &token, &id_of(&first), &id_of(&first_course)).await;
+    let to_withdraw =
+        create_enrollment(&app, &token, &id_of(&second), &id_of(&second_course)).await;
+
+    let (key, value) = header(&token);
+    let withdrawn = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{}", id_of(&to_withdraw)))
+        .add_header(key, value)
+        .json(&json!({ "status": "withdrawn" }))
+        .await;
+    assert_eq!(withdrawn.status_code(), 200);
+
+    let (key, value) = header(&token);
+    let filtered = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments?course_id={}&status=active&page=1&page_size=10",
+            id_of(&first_course)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(filtered.status_code(), 200);
+    let body = body_json(&filtered.text());
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["course_id"], id_of(&first_course));
+}
+
+#[tokio::test]
+async fn enrollment_endpoints_require_authentication() {
+    let app = TestApp::spawn().await;
+
+    for path in [
+        "/api/v1/subjects",
+        "/api/v1/courses",
+        "/api/v1/enrollments",
+        "/api/v1/teacher-assignments",
+    ] {
+        let response = app.server.get(path).await;
+        assert_eq!(response.status_code(), 401, "GET {path}");
+    }
+}

@@ -49,8 +49,9 @@ describe('HomeComponent', () => {
             course_section: 'A',
             subject_id: 's-1',
             subject_name: 'Matemática',
-            grading_scale: 'quantitative_1_20',
+            grading_regime: 'quantitative_1_20',
             course_stage: 'high_school',
+            can_write: true,
             available_terms: [
               { id: 't-1', term_number: 1, name: 'Primer lapso' },
             ],

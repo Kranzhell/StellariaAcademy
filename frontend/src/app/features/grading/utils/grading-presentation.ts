@@ -1,23 +1,22 @@
 // =============================================================================
 // Grading presentation helpers
 // =============================================================================
-// Helpers compartidos por las 3 listas (evaluations, grades, term-results)
-// y los 3 details del feature grading. Mantienen consistente el render de
-// notas, labels de status y fechas en cada tarjeta y fila de detalle.
+// Helpers compartidos por las listas y detalles del feature grading.
 //
 // Convenciones:
-// - Notas cuantitativas: Venezuela 0–20, dos decimales.
-// - Notas cualitativas: E / B / R / A / C / D (ver `QualitativeGrade` en
-//   `grading.types.ts`).
+// - Notas cuantitativas: Venezuela 1.00–20.00 (el 0 no existe), dos decimales.
+// - Letras EBRA de Primaria: E / B / R / A.
 // - Fechas: la API devuelve ISO `YYYY-MM-DD` y RFC3339; aquí se rendea
 //   DD/MM/YYYY y DD/MM/YYYY HH:MM para display local.
 // =============================================================================
 
 import {
+  AnnualResultStatus,
   EvaluationStatus,
-  QualitativeGrade,
+  FinalLetter,
+  QualitativeEbra,
 } from '../grading.types';
-import { GradingScale, GRADING_SCALE_LABEL } from '@features/enrollment/enrollment.types';
+import { GRADING_REGIME_LABEL, GradingRegime } from '@features/enrollment/enrollment.types';
 
 const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
   draft: 'Borrador',
@@ -33,22 +32,52 @@ const EVALUATION_STATUS_TONES: Record<EvaluationStatus, string> = {
   cancelled: 'bg-(--color-danger-soft) text-(--color-danger)',
 };
 
-const QUALITATIVE_GRADE_LABELS: Record<QualitativeGrade, string> = {
+const QUALITATIVE_GRADE_LABELS: Record<QualitativeEbra, string> = {
   E: 'E — Excelente',
-  B: 'B — Bueno',
+  B: 'B — Bien',
   R: 'R — Regular',
-  A: 'A — Aprobado',
-  C: 'C — Condicionado',
-  D: 'D — Deficiente',
+  A: 'A — Aceptable',
 };
 
-const QUALITATIVE_GRADE_TONES: Record<QualitativeGrade, string> = {
+const QUALITATIVE_GRADE_TONES: Record<QualitativeEbra, string> = {
   E: 'bg-brand-600 text-neutral-0',
   B: 'bg-brand-500 text-neutral-0',
   R: 'bg-warning-300 text-warning-700',
   A: 'bg-brand-300 text-brand-700',
-  C: 'bg-warning-300 text-warning-700',
-  D: 'bg-(--color-danger-soft) text-(--color-danger)',
+};
+
+const ANNUAL_STATUS_LABELS: Record<AnnualResultStatus, string> = {
+  in_progress: 'En curso',
+  promoted: 'Promovido',
+  passed: 'Aprobado',
+  in_remediation: 'En reparación',
+  passed_remediation: 'Aprobado por reparación',
+  failed: 'Aplazado',
+};
+
+const ANNUAL_STATUS_TONES: Record<AnnualResultStatus, string> = {
+  in_progress: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
+  promoted: 'bg-brand-600 text-neutral-0',
+  passed: 'bg-brand-600 text-neutral-0',
+  in_remediation: 'bg-warning-300 text-warning-700',
+  passed_remediation: 'bg-brand-500 text-neutral-0',
+  failed: 'bg-(--color-danger-soft) text-(--color-danger)',
+};
+
+const FINAL_LETTER_LABELS: Record<FinalLetter, string> = {
+  A: 'A — Alcanzó todas las competencias',
+  B: 'B — Alcanzó la mayoría',
+  C: 'C — Alcanzó las competencias básicas',
+  D: 'D — Alcanzó algunas competencias',
+  E: 'E — No alcanzó las competencias mínimas',
+};
+
+const FINAL_LETTER_TONES: Record<FinalLetter, string> = {
+  A: 'bg-brand-600 text-neutral-0',
+  B: 'bg-brand-500 text-neutral-0',
+  C: 'bg-brand-300 text-brand-700',
+  D: 'bg-warning-300 text-warning-700',
+  E: 'bg-(--color-danger-soft) text-(--color-danger)',
 };
 
 /** Etiqueta humana del estado de una evaluación. */
@@ -61,17 +90,37 @@ export function evaluationStatusTone(status: EvaluationStatus): string {
   return EVALUATION_STATUS_TONES[status] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
 }
 
-/** Etiqueta humana de la letra cualitativa. */
-export function qualitativeGradeLabel(letter: QualitativeGrade): string {
+/** Etiqueta humana de la letra EBRA. */
+export function qualitativeGradeLabel(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_LABELS[letter] ?? letter;
 }
 
-/** Clase de Tailwind para el badge de letra cualitativa. */
-export function qualitativeGradeTone(letter: QualitativeGrade): string {
+/** Clase de Tailwind para el badge de letra EBRA. */
+export function qualitativeGradeTone(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_TONES[letter] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
 }
 
-/** Clase de Tailwind para el badge de nota cuantitativa (0-20 escala VE). */
+/** Etiqueta humana del estado del resultado anual. */
+export function annualStatusLabel(status: AnnualResultStatus): string {
+  return ANNUAL_STATUS_LABELS[status] ?? status;
+}
+
+/** Clase de Tailwind para el badge del estado anual. */
+export function annualStatusTone(status: AnnualResultStatus): string {
+  return ANNUAL_STATUS_TONES[status] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+}
+
+/** Etiqueta humana del literal final anual de Primaria. */
+export function finalLetterLabel(letter: FinalLetter): string {
+  return FINAL_LETTER_LABELS[letter] ?? letter;
+}
+
+/** Clase de Tailwind para el badge del literal final. */
+export function finalLetterTone(letter: FinalLetter): string {
+  return FINAL_LETTER_TONES[letter] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+}
+
+/** Clase de Tailwind para el badge de nota cuantitativa (1–20, escala VE). */
 export function quantitativeGradeTone(value: string | null): string {
   if (!value) return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   const n = Number(value);
@@ -85,7 +134,7 @@ export function quantitativeGradeTone(value: string | null): string {
  *  presente si solo tiene una; '—' si no tiene ninguna. */
 export function formatGrade(
   quantitative: string | null,
-  qualitative: QualitativeGrade | null,
+  qualitative: QualitativeEbra | null,
 ): string {
   if (quantitative && qualitative) {
     return `${quantitative} (${qualitative})`;
@@ -116,12 +165,8 @@ export function formatDateTime(iso: string | null): string {
   return `${dd}/${mm}/${yy} ${hh}:${mi}`;
 }
 
-/** Etiqueta humana de la escala de calificación (string que viene del
- *  wire — Iter 22 lo expone el backend por `course_subject.grading_scale`
- *  y `academic_levels.default_grading_scale`).
- *  Devuelve el string crudo si no es uno de los 3 valores conocidos
- *  para no perder información. */
-export function gradingScaleLabel(scale: string | null | undefined): string {
-  if (!scale) return '—';
-  return GRADING_SCALE_LABEL[scale as GradingScale] ?? scale;
+/** Etiqueta humana del régimen de calificación derivado de la etapa. */
+export function gradingRegimeLabel(regime: string | null | undefined): string {
+  if (!regime) return '—';
+  return GRADING_REGIME_LABEL[regime as GradingRegime] ?? regime;
 }

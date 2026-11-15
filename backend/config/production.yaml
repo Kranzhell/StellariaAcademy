@@ -1,0 +1,72 @@
+# Configuración de producción — Stellaria Academy (backend)
+#
+# Todo secreto o dirección crítica se lee del entorno SIN default: si falta la
+# variable, el arranque falla (mejor que arrancar con un default inseguro).
+#
+# Variables requeridas:
+#   DATABASE_URL, JWT_SECRET, HOST, CORS_ALLOWED_ORIGIN, MAILER_HOST,
+#   MAILER_PORT, MAILER_USER, MAILER_PASSWORD
+
+logger:
+  enable: true
+  pretty_backtrace: false
+  level: <%= get_env(name="LOG_LEVEL", default="info") %>
+  format: json
+
+server:
+  port: <%= get_env(name="PORT", default="3000") %>
+  binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
+  host: <%= get_env(name="HOST") %>
+  middlewares:
+    cors:
+      enable: true
+      allow_origins:
+        - <%= get_env(name="CORS_ALLOWED_ORIGIN") %>
+      allow_headers: ["Content-Type", "Authorization"]
+      allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+      allow_credentials: true
+      max_age: 3600
+    # Servidor único: el binario sirve la SPA compilada de Angular y hace
+    # fallback a `index.html` para las rutas de navegación. La API se registra
+    # antes que este fallback y un catch-all `/api/v1/{*path}` responde JSON.
+    # Requiere `pnpm build` en `frontend/` antes de arrancar.
+    static:
+      enable: true
+      must_exist: true
+      folder:
+        uri: "/"
+        path: "../frontend/dist/stellaria-web/browser"
+      # `fallback` se resuelve relativo al directorio de trabajo del binario
+      # (`backend/`), no a `folder.path`; debe apuntar al index.html real.
+      fallback: "../frontend/dist/stellaria-web/browser/index.html"
+      precompressed: false
+
+workers:
+  mode: BackgroundAsync
+
+mailer:
+  smtp:
+    enable: true
+    host: <%= get_env(name="MAILER_HOST") %>
+    port: <%= get_env(name="MAILER_PORT") %>
+    secure: <%= get_env(name="MAILER_SECURE", default="true") %>
+    auth:
+      user: <%= get_env(name="MAILER_USER") %>
+      password: <%= get_env(name="MAILER_PASSWORD") %>
+
+database:
+  uri: <%= get_env(name="DATABASE_URL") %>
+  enable_logging: false
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT_MS", default="10000") %>
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT_MS", default="600000") %>
+  acquire_timeout: <%= get_env(name="DB_ACQUIRE_TIMEOUT_MS", default="10000") %>
+  min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="2") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="20") %>
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+
+auth:
+  jwt:
+    secret: <%= get_env(name="JWT_SECRET") %>
+    expiration: <%= get_env(name="JWT_EXPIRATION_SECONDS", default="28800") %>

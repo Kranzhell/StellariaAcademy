@@ -16,12 +16,23 @@ const subject = (id: string): SubjectResponse => ({
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
-  default_grading_scale: 'quantitative_1_20',
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
 });
 
-const emptyPage: Page<SubjectResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: SubjectResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<SubjectResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('SubjectsListComponent', () => {
   let fixture: ComponentFixture<SubjectsListComponent>;
@@ -43,38 +54,38 @@ describe('SubjectsListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
-    const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
+    const req = http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('page_size')).toBe('25');
     req.flush(emptyPage);
   });
 
   it('shows an empty state when no subjects are returned', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/subjects`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
   it('renders one card per subject with link to the detail', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/subjects`).flush({
-      items: [subject('00000000-0000-0000-0000-000000000001')],
-      next_cursor: null,
-    });
+    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(
+      pageOf([subject('00000000-0000-0000-0000-000000000001')]),
+    );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/subjects/"]'));
     expect(cards.length).toBe(1);
     expect(cards[0].nativeElement.textContent).toContain('Matemáticas');
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('shows a Load more button when total_pages is greater than page', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/subjects`).flush({
-      items: [subject('00000000-0000-0000-0000-000000000001')],
-      next_cursor: 'opaque-token',
-    });
+    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(
+      pageOf([subject('00000000-0000-0000-0000-000000000001')], 1, 2),
+    );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
   });

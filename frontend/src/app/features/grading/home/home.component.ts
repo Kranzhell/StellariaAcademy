@@ -10,7 +10,7 @@ import {
   STAGE_LABEL,
   STAGE_TONE,
 } from '@features/enrollment/enrollment.types';
-import { gradingScaleLabel } from '@features/grading/utils/grading-presentation';
+import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
 
 /**
  * Landing del feature `grading`. Sobre la base existente (Iter 17),
@@ -44,8 +44,9 @@ export class HomeComponent {
       id: string;
       course_section: string;
       subject_name: string;
-      grading_scale: string;
+      grading_regime: string;
       course_stage: string;
+      can_write: boolean;
       available_terms: Array<{ id: string; term_number: number; name: string | null }>;
     }>
   >([]);
@@ -73,7 +74,7 @@ export class HomeComponent {
     const id = this.selectedCourseSubjectId();
     if (!id) return '';
     const cs = this.courseSubjects().find((c) => c.id === id);
-    return cs ? gradingScaleLabel(cs.grading_scale) : '';
+    return cs ? gradingRegimeLabel(cs.grading_regime) : '';
   });
 
   constructor() {

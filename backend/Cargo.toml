@@ -1,38 +1,66 @@
+[workspace]
+
 [package]
 name = "stellaria-core"
 version = "0.1.0"
 edition = "2024"
+publish = false
+default-run = "stellaria_core-cli"
 
-[workspace]
-members = [".", "migration"]
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[workspace.dependencies]
+loco-rs = { version = "1.3", default-features = false }
 
 [dependencies]
-sea-orm = { version = "2.0", features = ["sqlx-postgres", "runtime-tokio-native-tls", "macros"] }
-# migration = { path = "migration" }
-dotenvy = "0.15.7"
-axum = "0.8.9"
-tokio = { version = "1.53", features = ["full"] }
+loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-postgres", "compression", "generators", "mailer"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-uuid = { version = "1", features = ["v4", "serde"] }
-chrono = { version = "0.4.45", features = ["serde"] }
-argon2 = "0.5"
-getrandom = "0.4.3"
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
-thiserror = "2"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tower-http = { version = "0.7.0", features = ["trace", "cors"] }
-sqlx = { version = "0.9", default-features = false }
-constant_time_eq = "0.5.0"
-base64 = "0.23"
+serde_json = { version = "1" }
+tokio = { version = "1.45", default-features = false, features = [
+  "rt-multi-thread",
+] }
+async-trait = { version = "0.1" }
+axum = { version = "0.8" }
+tracing = { version = "0.1" }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+regex = { version = "1.11" }
+migration = { path = "migration" }
+sea-orm = { version = "2.0", features = [
+  "sqlx-postgres",
+  "runtime-tokio-rustls",
+  "macros",
+] }
+chrono = { version = "0.4" }
+rust_decimal = { version = "1.43", features = ["serde"] }
+validator = { version = "0.20" }
+uuid = { version = "1.6", features = ["v4"] }
+dotenvy = { version = "0.15" }
+include_dir = { version = "0.7" }
+
+[[bin]]
+name = "stellaria_core-cli"
+path = "src/bin/main.rs"
+required-features = []
 
 [dev-dependencies]
-http-body-util = "0.1"
-migration = { path = "migration" }
-testcontainers = "0.27.3"
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
-tower = { version = "0.5.3", features = ["util"] }
+# `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
+# switch to `testing` to get them, at the cost of a slower first `cargo test`.
+loco-rs = { workspace = true, features = ["testing-core"] }
+url = "2"
+
+# Dependencies build without debug info. Your own crates keep it, so
+# breakpoints and backtraces in app code work as before; this roughly halves
+# the size of target/.
+[profile.dev.package."*"]
+debug = false
 
 [lints.clippy]
 unwrap_used = "deny"
+
+# Codegen de entidades: `cargo loco db entities` las genera en formato compacto
+# (DeriveEntityModel), que es el estilo ya usado en `src/models/_entities/`.
+# El formato "dense" de sea-orm-cli 2.x usa `#[sea_orm::model]` y no preserva
+# las anotaciones manuales de columnas.
+[package.metadata.db.entity]
+compact_format = true
+with_serde = "both"

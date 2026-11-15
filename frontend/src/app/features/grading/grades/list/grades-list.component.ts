@@ -9,20 +9,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import {
-  CourseResponse,
-  CourseSubjectResponse,
-  EnrollmentResponse,
-  Page,
-} from '@features/enrollment/enrollment.types';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { GradingService } from '@features/grading/grading.service';
 import {
-  CreateGradeRequest,
-  EvaluationResponse,
+  DescriptiveProgress,
+  GradeRequest,
   GradeResponse,
-  QualitativeGrade,
+  QualitativeEbra,
 } from '@features/grading/grading.types';
 import {
   formatDateTime,
@@ -36,13 +30,19 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
+const PAGE_SIZE = 20;
+
 const QUALITATIVE_GRADE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'E', label: 'E — Excelente' },
-  { value: 'B', label: 'B — Bueno' },
+  { value: 'B', label: 'B — Bien' },
   { value: 'R', label: 'R — Regular' },
-  { value: 'A', label: 'A — Aprobado' },
-  { value: 'C', label: 'C — Condicionado' },
-  { value: 'D', label: 'D — Deficiente' },
+  { value: 'A', label: 'A — Aceptable' },
+];
+
+const DESCRIPTIVE_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'initiated', label: 'Iniciado' },
+  { value: 'in_progress', label: 'En proceso' },
+  { value: 'consolidated', label: 'Consolidado' },
 ];
 
 const STEPS: ReadonlyArray<WizardStep> = [
@@ -76,12 +76,18 @@ export class GradesListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<GradeResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(0);
+  protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
+  protected readonly viaHomeroomView = signal(false);
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly selectedCourseSubjectId = signal('');
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
+  protected readonly contextReady = computed(() => this.selectedCourseSubjectId() !== '');
+  protected readonly isEmpty = computed(
+    () => this.contextReady() && this.items().length === 0 && !this.loading(),
+  );
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
@@ -102,6 +108,19 @@ export class GradesListComponent {
     () => this.items().filter((g) => g.via_homeroom_view).length,
   );
 
+  // ── Filtro de contexto (materia + lapso) ────────────────────────────────
+
+  protected readonly courseOptions = signal<SelectOption[]>([]);
+  protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
+  protected readonly termOptions = signal<SelectOption[]>([]);
+  private coursesById = new Map<string, CourseResponse>();
+
+  protected readonly filterForm = new FormGroup({
+    course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    term_id: new FormControl('', { nonNullable: true }),
+  });
+
   // ── Estado del modal crear (wizard 3 pasos) ────────────
 
   protected readonly createOpen = signal(false);
@@ -111,10 +130,11 @@ export class GradesListComponent {
   protected readonly currentStep = signal(0);
   protected readonly steps = STEPS;
   protected readonly qualitativeOptions = QUALITATIVE_GRADE_OPTIONS;
+  protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
 
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
-  protected readonly courseOptions = signal<SelectOption[]>([]);
-  protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
+  protected readonly createCourseOptions = signal<SelectOption[]>([]);
+  protected readonly createCourseSubjectOptions = signal<SelectOption[]>([]);
   protected readonly evaluationOptions = signal<SelectOption[]>([]);
   protected readonly enrollmentOptions = signal<SelectOption[]>([]);
 
@@ -124,13 +144,39 @@ export class GradesListComponent {
     course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     evaluation_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     enrollment_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    quantitative_grade: new FormControl<number | null>(null, { validators: [Validators.min(0), Validators.max(20)] }),
-    qualitative_grade: new FormControl<string>(''),
+    quantitative_grade: new FormControl<number | null>(null, { validators: [Validators.min(1), Validators.max(20)] }),
+    qualitative_ebra: new FormControl(''),
+    descriptive_progress: new FormControl(''),
     observation: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadCourseOptions();
+
+    this.filterForm.controls.course_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseId) => {
+        this.filterForm.controls.course_subject_id.setValue('', { emitEvent: false });
+        this.filterForm.controls.term_id.setValue('', { emitEvent: false });
+        this.selectedCourseSubjectId.set('');
+        this.courseSubjectOptions.set([]);
+        this.termOptions.set([]);
+        this.resetList();
+        if (courseId) {
+          this.loadFilterCourseSubjects(courseId);
+          this.loadFilterTerms(courseId);
+        }
+      });
+
+    this.filterForm.controls.course_subject_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseSubjectId) => {
+        this.selectedCourseSubjectId.set(courseSubjectId);
+        this.reload();
+      });
+    this.filterForm.controls.term_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.reload());
 
     this.createForm.controls.course_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -138,11 +184,11 @@ export class GradesListComponent {
         this.createForm.controls.course_subject_id.setValue('', { emitEvent: false });
         this.createForm.controls.evaluation_id.setValue('', { emitEvent: false });
         this.createForm.controls.enrollment_id.setValue('', { emitEvent: false });
-        this.courseSubjectOptions.set([]);
+        this.createCourseSubjectOptions.set([]);
         this.evaluationOptions.set([]);
         this.enrollmentOptions.set([]);
         if (courseId) {
-          this.loadCourseSubjects(courseId);
+          this.loadCreateCourseSubjects(courseId);
           this.loadEnrollmentsForCourse(courseId);
         }
       });
@@ -156,15 +202,32 @@ export class GradesListComponent {
       });
   }
 
-  protected loadPage(cursor: string | null): void {
+  // ── Listado ──────────────────────────────────────────────────────────────
+
+  protected reload(): void {
+    if (!this.filterForm.controls.course_subject_id.value) {
+      this.resetList();
+      return;
+    }
+    this.loadPage(1);
+  }
+
+  protected loadPage(page: number): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    if (!courseSubjectId) return;
     this.loading.set(true);
+    const termId = this.filterForm.controls.term_id.value || undefined;
     this.grading
-      .listGrades(cursor === null ? undefined : { cursor })
+      .listCourseSubjectGrades(courseSubjectId, { term_id: termId, page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<GradeResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (response) => {
+          this.items.update((current) =>
+            page === 1 ? response.items : [...current, ...response.items],
+          );
+          this.page.set(response.page);
+          this.totalPages.set(response.total_pages);
+          this.viaHomeroomView.set(response.via_homeroom_view);
           this.loading.set(false);
         },
         error: () => {
@@ -174,10 +237,16 @@ export class GradesListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore()) {
+      this.loadPage(this.page() + 1);
     }
+  }
+
+  private resetList(): void {
+    this.items.set([]);
+    this.page.set(0);
+    this.totalPages.set(0);
+    this.viaHomeroomView.set(false);
   }
 
   protected onSearch(value: string): void {
@@ -189,20 +258,20 @@ export class GradesListComponent {
   }
 
   protected gradeText(g: GradeResponse): string {
-    return formatGrade(g.quantitative_grade, g.qualitative_grade);
+    return formatGrade(g.quantitative_grade, g.qualitative_ebra);
   }
 
   protected gradeTone(g: GradeResponse): string {
     if (g.quantitative_grade) {
       return quantitativeGradeTone(g.quantitative_grade);
     }
-    if (g.qualitative_grade) {
-      return qualitativeGradeTone(g.qualitative_grade);
+    if (g.qualitative_ebra) {
+      return qualitativeGradeTone(g.qualitative_ebra);
     }
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   }
 
-  protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_grade']>): string {
+  protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_ebra']>): string {
     return qualitativeGradeLabel(letter);
   }
 
@@ -226,13 +295,13 @@ export class GradesListComponent {
       evaluation_id: '',
       enrollment_id: '',
       quantitative_grade: null,
-      qualitative_grade: '',
+      qualitative_ebra: '',
+      descriptive_progress: '',
       observation: '',
     });
-    this.courseSubjectOptions.set([]);
+    this.createCourseSubjectOptions.set([]);
     this.evaluationOptions.set([]);
     this.enrollmentOptions.set([]);
-    this.loadCreateDependencies();
     this.createOpen.set(true);
   }
 
@@ -264,73 +333,116 @@ export class GradesListComponent {
       return;
     }
     const raw = this.createForm.getRawValue();
-    const quantitative = raw.quantitative_grade;
-    const qualitative = (raw.qualitative_grade || null) as QualitativeGrade | null;
-    if (quantitative === null && !qualitative) {
-      this.createError.set('Debes ingresar una nota cuantitativa o cualitativa.');
+    const request: GradeRequest = {};
+    const selectedTypes = [
+      raw.quantitative_grade !== null ? 'quantitative' : null,
+      raw.qualitative_ebra ? 'ebra' : null,
+      raw.descriptive_progress ? 'descriptive' : null,
+    ].filter((value): value is string => value !== null);
+    if (selectedTypes.length !== 1) {
+      this.createError.set(
+        'Ingresa exactamente una nota: cuantitativa, EBRA o progreso descriptivo.',
+      );
       return;
     }
+    if (raw.quantitative_grade !== null) {
+      request.quantitative_grade = raw.quantitative_grade;
+    }
+    if (raw.qualitative_ebra) {
+      request.qualitative_ebra = raw.qualitative_ebra as QualitativeEbra;
+    }
+    if (raw.descriptive_progress) {
+      request.descriptive_progress = raw.descriptive_progress as DescriptiveProgress;
+    }
+    if (raw.observation.trim()) {
+      request.observation = raw.observation.trim();
+    }
+
     this.createSubmitting.set(true);
     this.createError.set(null);
-    const request: CreateGradeRequest = {
-      enrollment_id: raw.enrollment_id,
-      course_subject_id: raw.course_subject_id,
-      evaluation_id: raw.evaluation_id,
-      quantitative_grade: quantitative ?? undefined,
-      qualitative_grade: qualitative ?? undefined,
-      observation: raw.observation.trim() || undefined,
-    };
     this.grading
-      .createGrade(request)
+      .upsertGrade(raw.evaluation_id, raw.enrollment_id, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (created) => {
-          this.items.update((current) => [created, ...current]);
+        next: () => {
           this.createSubmitting.set(false);
           this.createOpen.set(false);
+          this.filterForm.controls.course_id.setValue(raw.course_id, { emitEvent: false });
+          this.filterForm.controls.course_subject_id.setValue(raw.course_subject_id, {
+            emitEvent: false,
+          });
+          this.selectedCourseSubjectId.set(raw.course_subject_id);
+          this.reload();
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(err?.error?.message ?? 'No se pudo crear la nota.');
+          this.createError.set(err?.error?.description ?? 'No se pudo registrar la nota.');
         },
       });
   }
 
-  private loadCreateDependencies(): void {
+  private loadCourseOptions(): void {
     this.academicCalendar
-      .listSchoolYears({ limit: 50 })
+      .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (page) => {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
     this.enrollment
-      .listCourses({ limit: 100 })
+      .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
-          this.courseOptions.set(
-            page.items.map((c) => ({
-              value: c.id,
-              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}`,
-            })),
+        next: (page) => {
+          this.coursesById = new Map(page.items.map((course) => [course.id, course]));
+          const options = page.items.map((course) => ({
+            value: course.id,
+            label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
+          }));
+          this.courseOptions.set(options);
+          this.createCourseOptions.set(options);
+        },
+      });
+  }
+
+  private loadFilterCourseSubjects(courseId: string): void {
+    this.enrollment
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.courseSubjectOptions.set(
+            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );
         },
       });
   }
 
-  private loadCourseSubjects(courseId: string): void {
-    this.enrollment
-      .listCourseSubjects(courseId, { limit: 100 })
+  private loadFilterTerms(courseId: string): void {
+    const yearId = this.coursesById.get(courseId)?.school_year_id;
+    if (!yearId) return;
+    this.academicCalendar
+      .listTerms(yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseSubjectResponse>) => {
-          this.courseSubjectOptions.set(
-            page.items.map((cs) => ({
-              value: cs.id,
-              label: cs.subject?.name ?? 'Materia',
-            })),
+        next: (terms) => {
+          this.termOptions.set([
+            { value: '', label: 'Todos los lapsos' },
+            ...terms.map((t) => ({ value: t.id, label: t.name ?? `Lapso ${t.term_number}` })),
+          ]);
+        },
+      });
+  }
+
+  private loadCreateCourseSubjects(courseId: string): void {
+    this.enrollment
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.createCourseSubjectOptions.set(
+            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );
         },
       });
@@ -338,12 +450,12 @@ export class GradesListComponent {
 
   private loadEvaluations(courseSubjectId: string): void {
     this.grading
-      .listEvaluations({ course_subject_id: courseSubjectId, limit: 50 })
+      .listEvaluations(courseSubjectId, { page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EvaluationResponse>) => {
+        next: (response) => {
           this.evaluationOptions.set(
-            page.items.map((e) => ({
+            response.items.map((e) => ({
               value: e.id,
               label: `#${e.evaluation_number} · ${e.title}`,
             })),
@@ -354,10 +466,10 @@ export class GradesListComponent {
 
   private loadEnrollmentsForCourse(courseId: string): void {
     this.enrollment
-      .listEnrollments({ course_id: courseId, limit: 100 })
+      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EnrollmentResponse>) => {
+        next: (page) => {
           this.enrollmentOptions.set(
             page.items.map((en) => ({
               value: en.id,

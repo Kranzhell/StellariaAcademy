@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, type ActivatedRouteSnapshot, type RouterStateSnapshot } from '@angular/router';
 
 import { authGuard } from './auth.guard';
+import { PendingRedirectService } from './pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
 
 describe('authGuard', () => {
@@ -22,6 +23,7 @@ describe('authGuard', () => {
   it('should allow when there is a session', () => {
     session.start({
       token: 'jwt-fake',
+      username: 'admin',
       expires_at: '2026-07-06T12:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: '00000000-0000-0000-0000-000000000002',
@@ -32,12 +34,11 @@ describe('authGuard', () => {
     expect(run('/academic-calendar')).toBe(true);
   });
 
-  it('should redirect to /identity/login with returnUrl when not logged in', () => {
+  it('should redirect to a clean /identity/login and remember the intended url', () => {
     const result = run('/academic-calendar');
 
     expect(result).toBeInstanceOf(UrlTree);
-    const tree = result as UrlTree;
-    expect(tree.toString()).toContain('/identity/login');
-    expect(tree.toString()).toContain('returnUrl=%2Facademic-calendar');
+    expect((result as UrlTree).toString()).toBe('/identity/login');
+    expect(TestBed.inject(PendingRedirectService).consume()).toBe('/academic-calendar');
   });
 });

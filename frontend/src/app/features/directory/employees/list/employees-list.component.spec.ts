@@ -33,7 +33,21 @@ const employee = (id: string, last: string, type: EmployeeResponse['employee_typ
   },
 });
 
-const emptyPage: Page<EmployeeResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: EmployeeResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<EmployeeResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('EmployeesListComponent', () => {
   let fixture: ComponentFixture<EmployeesListComponent>;
@@ -52,7 +66,9 @@ describe('EmployeesListComponent', () => {
     fixture = TestBed.createComponent(EmployeesListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(`${environment.apiBaseUrl}/employees`);
+    initialRequest = http.expectOne(
+      `${environment.apiBaseUrl}/employees?page=1&page_size=25`,
+    );
   }
 
   afterEach(() => http.verify());
@@ -66,10 +82,7 @@ describe('EmployeesListComponent', () => {
 
   it('renders one card per employee with link to the detail', async () => {
     await createComponent();
-    initialRequest.flush({
-      items: [employee('00000000-0000-0000-0000-000000000001', 'Lovelace', 'teacher')],
-      next_cursor: null,
-    });
+    initialRequest.flush(pageOf([employee('00000000-0000-0000-0000-000000000001', 'Lovelace', 'teacher')]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/employees/"]'));
     expect(cards.length).toBe(1);

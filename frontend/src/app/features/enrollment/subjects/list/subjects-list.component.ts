@@ -6,19 +6,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CreateSubjectInput,
-  GradingScale,
   Page,
   SubjectResponse,
 } from '@features/enrollment/enrollment.types';
-import { gradingScaleLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
-const GRADING_SCALE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'quantitative_1_20', label: 'Cuantitativa 1–20' },
-  { value: 'qualitative_letters_a_e', label: 'Cualitativa A–E' },
-  { value: 'qualitative_descriptive_ebra', label: 'Cualitativa E/B/R/A' },
+const PAGE_SIZE = 25;
+
+const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'regular', label: 'Materia regular (Docente de Aula)' },
+  { value: 'specialty', label: 'Materia de especialidad' },
 ];
 
 @Component({
@@ -38,12 +37,13 @@ export class SubjectsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<SubjectResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
-  protected readonly gradingScaleOptions = GRADING_SCALE_OPTIONS;
+  protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -72,23 +72,26 @@ export class SubjectsListComponent {
   protected readonly createForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     code: new FormControl('', { nonNullable: true }),
-    default_grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
+    is_specialty: new FormControl('regular', { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.enrollment
-      .listSubjects(cursor === null ? undefined : { cursor })
+      .listSubjects({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SubjectResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<SubjectResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -98,9 +101,8 @@ export class SubjectsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -112,8 +114,8 @@ export class SubjectsListComponent {
     this.searchTerm.set('');
   }
 
-  protected scaleLabel(s: SubjectResponse): string {
-    return gradingScaleLabel(s.default_grading_scale);
+  protected specialtyLabel(s: SubjectResponse): string {
+    return s.is_specialty ? 'Especialidad' : 'Materia regular';
   }
 
   // ── Wizard de creación ──────────────────────────────────────
@@ -123,7 +125,7 @@ export class SubjectsListComponent {
     this.createForm.reset({
       name: '',
       code: '',
-      default_grading_scale: 'quantitative_1_20',
+      is_specialty: 'regular',
       report_card_order: null,
     });
     this.createOpen.set(true);
@@ -144,7 +146,7 @@ export class SubjectsListComponent {
     const input: CreateSubjectInput = {
       name: raw.name.trim(),
       code: raw.code.trim() || undefined,
-      default_grading_scale: raw.default_grading_scale,
+      is_specialty: raw.is_specialty === 'specialty',
       report_card_order: raw.report_card_order ?? undefined,
     };
     this.enrollment

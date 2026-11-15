@@ -1,7 +1,7 @@
 // =============================================================================
 // RBAC espejo del backend
 // =============================================================================
-// Espejo de `backend/src/core/authz.rs:9-147`. La autoridad sigue siendo el
+// Espejo de `backend/src/core/authz.rs`. La autoridad sigue siendo el
 // backend: este modulo solo permite filtrar la navegacion y pre-redirigir
 // en el frontend. Cualquier endpoint protegido que el frontend invoque
 // seguira siendo validado por el servidor; el frontend nunca infiere
@@ -11,7 +11,7 @@
 //   1. Declarar el variant en `Permission` y registrarlo en el mapa
 //      `ROLE_PERMISSIONS` de su rol correspondiente.
 //   2. Anadir el mismo variant en `Permission` de Rust y mapearlo en
-//      `Role::has_permission` de `core/authz.rs`.
+//      `Role::has_permission` de `backend/src/core/authz.rs`.
 //   3. Aplicar `RequirePermission<...>` en el handler del backend.
 //
 // Mantener este archivo sincronizado con el backend es responsabilidad
@@ -86,7 +86,8 @@ const ADMINISTRATIVE_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>(
   Permission.GradeRead,
 ]);
 
-// Teacher: read-only. Nota: no incluye EmployeeRead ni UserRead.
+// Teacher: lectura general + gestión de evaluaciones y calificaciones.
+// Nota: no incluye EmployeeRead ni UserRead.
 const TEACHER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
   Permission.AcademicCalendarRead,
   Permission.PersonRead,
@@ -100,7 +101,9 @@ const TEACHER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
   Permission.ClassroomRead,
   Permission.ScheduleRead,
   Permission.EvaluationRead,
+  Permission.EvaluationManage,
   Permission.GradeRead,
+  Permission.GradeManage,
 ]);
 
 const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {

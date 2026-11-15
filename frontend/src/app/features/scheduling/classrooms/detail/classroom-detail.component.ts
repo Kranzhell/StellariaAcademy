@@ -9,7 +9,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SchedulingService } from '@features/scheduling/scheduling.service';
-import { ClassroomResponse, UpdateClassroomInput } from '@features/scheduling/scheduling.types';
+import {
+  ClassroomResponse,
+  scheduleOverlapCopy,
+  UpdateClassroomInput,
+} from '@features/scheduling/scheduling.types';
 import { formatDateTime } from '@features/scheduling/utils/scheduling-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -66,8 +70,7 @@ export class ClassroomDetailComponent {
 
   protected capacityLabel(): string {
     const c = this.classroom();
-    if (!c) return '—';
-    return c.capacity !== null && c.capacity !== undefined ? `${c.capacity} puestos` : 'Sin definir';
+    return c ? `${c.capacity} puestos` : '—';
   }
 
   protected createdAtLabel(): string {
@@ -110,7 +113,7 @@ export class ClassroomDetailComponent {
     const input: UpdateClassroomInput = {
       code: raw.code.trim(),
       name: raw.name.trim() || null,
-      capacity: raw.capacity,
+      capacity: raw.capacity ?? undefined,
     };
     this.scheduling
       .updateClassroom(c.id, input)
@@ -121,9 +124,12 @@ export class ClassroomDetailComponent {
           this.editSubmitting.set(false);
           this.editOpen.set(false);
         },
-        error: () => {
+        error: (err) => {
           this.editSubmitting.set(false);
-          this.editError.set('No se pudo actualizar el aula.');
+          const code = err?.error?.error;
+          this.editError.set(
+            code ? scheduleOverlapCopy(code) : 'No se pudo actualizar el aula.',
+          );
         },
       });
   }

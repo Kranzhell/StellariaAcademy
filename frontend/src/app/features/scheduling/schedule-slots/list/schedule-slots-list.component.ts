@@ -9,15 +9,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import {
-  AcademicTermResponse,
-  SchoolYearResponse,
-} from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
   CourseSubjectResponse,
-  Page,
   TeacherAssignmentResponse,
 } from '@features/enrollment/enrollment.types';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
@@ -25,6 +20,7 @@ import {
   ClassroomResponse,
   CreateScheduleSlotInput,
   DAY_OF_WEEK_LABEL,
+  Page,
   ScheduleSlotResponse,
   scheduleOverlapCopy,
 } from '@features/scheduling/scheduling.types';
@@ -78,11 +74,12 @@ export class ScheduleSlotsListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<ScheduleSlotResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -133,7 +130,7 @@ export class ScheduleSlotsListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
 
     // Carga lazy de dependencias: al cambiar el año escolar se cargan los
     // lapsos, al cambiar el curso se cargan sus materias, al cambiar la
@@ -165,15 +162,18 @@ export class ScheduleSlotsListComponent {
       });
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.scheduling
-      .listScheduleSlots(cursor === null ? undefined : { cursor })
+      .listScheduleSlots({ page, page_size: 25 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ScheduleSlotResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<ScheduleSlotResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -183,9 +183,8 @@ export class ScheduleSlotsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -263,7 +262,6 @@ export class ScheduleSlotsListComponent {
     this.createError.set(null);
     const raw = this.createForm.getRawValue();
     const input: CreateScheduleSlotInput = {
-      school_year_id: raw.school_year_id,
       term_id: raw.term_id || undefined,
       course_id: raw.course_id,
       course_subject_id: raw.course_subject_id,
@@ -293,18 +291,18 @@ export class ScheduleSlotsListComponent {
 
   private loadCreateDependencies(): void {
     this.academicCalendar
-      .listSchoolYears({ limit: 50 })
+      .listSchoolYears({ page: 1, page_size: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SchoolYearResponse>) => {
+        next: (page) => {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
     this.enrollment
-      .listCourses({ limit: 100 })
+      .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
+        next: (page) => {
           this.courseOptions.set(
             page.items.map((c) => ({
               value: c.id,
@@ -314,7 +312,7 @@ export class ScheduleSlotsListComponent {
         },
       });
     this.scheduling
-      .listClassrooms({ limit: 100 })
+      .listClassrooms({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<ClassroomResponse>) => {
@@ -327,12 +325,12 @@ export class ScheduleSlotsListComponent {
 
   private loadTermsForYear(schoolYearId: string): void {
     this.academicCalendar
-      .listTerms(schoolYearId, { limit: 10 })
+      .listTerms(schoolYearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<AcademicTermResponse>) => {
+        next: (terms) => {
           this.termOptions.set(
-            page.items.map((t) => ({
+            terms.map((t) => ({
               value: t.id,
               label: t.name ?? `Lapso ${t.term_number}`,
             })),
@@ -343,10 +341,10 @@ export class ScheduleSlotsListComponent {
 
   private loadCourseSubjects(courseId: string): void {
     this.enrollment
-      .listCourseSubjects(courseId, { limit: 100 })
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseSubjectResponse>) => {
+        next: (page) => {
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({
               value: cs.id,
@@ -359,10 +357,10 @@ export class ScheduleSlotsListComponent {
 
   private loadTeacherAssignments(courseSubjectId: string): void {
     this.enrollment
-      .listTeacherAssignments({ course_subject_id: courseSubjectId, limit: 20 })
+      .listTeacherAssignments({ course_subject_id: courseSubjectId, page: 1, page_size: 20 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<TeacherAssignmentResponse>) => {
+        next: (page) => {
           this.teacherAssignmentOptions.set(
             page.items.map((ta) => ({
               value: ta.id,

@@ -18,6 +18,7 @@ const slot: ScheduleSlotResponse = {
   course_id: '00000000-0000-0000-0000-0000000000c1',
   course_subject_id: '00000000-0000-0000-0000-0000000000c2',
   teacher_assignment_id: '00000000-0000-0000-0000-0000000000c3',
+  teacher_employee_id: '00000000-0000-0000-0000-0000000000c7',
   classroom_id: '00000000-0000-0000-0000-0000000000c4',
   day_of_week: 2,
   starts_at: '08:00:00',
@@ -120,10 +121,10 @@ describe('ScheduleSlotDetailComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
-        .flush({ items: [], next_cursor: null });
-      http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
-        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
+        .flush([]);
+      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
       fixture.detectChanges();
 
       const component = fixture.componentInstance as ScheduleSlotDetailComponent;
@@ -139,10 +140,10 @@ describe('ScheduleSlotDetailComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms?limit=10`)
-        .flush({ items: [], next_cursor: null });
-      http.expectOne(`${environment.apiBaseUrl}/classrooms?limit=100`)
-        .flush({ items: [], next_cursor: null });
+      http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
+        .flush([]);
+      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
       fixture.detectChanges();
 
       const submit = fixture.debugElement.query(By.css('dialog [type="submit"]')).nativeElement as HTMLButtonElement;

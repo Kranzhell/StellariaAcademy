@@ -29,6 +29,8 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
+const PAGE_SIZE = 25;
+
 @Component({
   selector: 'stl-enrollments-list',
   imports: [
@@ -53,7 +55,8 @@ export class EnrollmentsListComponent {
   protected readonly myHomeroomCourseIds = signal<Set<string> | null>(null);
 
   protected readonly items = signal<EnrollmentResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
@@ -79,7 +82,7 @@ export class EnrollmentsListComponent {
     });
   });
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -97,25 +100,12 @@ export class EnrollmentsListComponent {
   protected readonly createForm = new FormGroup({
     student_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     enrollment_date: new FormControl('', { nonNullable: true }),
   });
 
-  /** Map courseId → school_year_id para auto-rellenar al seleccionar curso. */
-  protected readonly courseSchoolYearMap = new Map<string, string>();
-
   constructor() {
     this.loadHomeroomCourseIdsIfTeacher();
-    this.loadPage(null);
-    // Auto-rellena school_year_id cuando cambia course_id.
-    this.createForm.controls.course_id.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((courseId) => {
-        if (courseId) {
-          const syId = this.courseSchoolYearMap.get(courseId) ?? '';
-          this.createForm.controls.school_year_id.setValue(syId, { emitEvent: false });
-        }
-      });
+    this.loadPage(1);
   }
 
   private loadHomeroomCourseIdsIfTeacher(): void {
@@ -128,7 +118,7 @@ export class EnrollmentsListComponent {
       return;
     }
     this.enrollment
-      .listCourses({ homeroom_teacher_id: employeeId })
+      .listCourses({ page: 1, page_size: 100, homeroom_teacher_id: employeeId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<{ id: string }>) => {
@@ -140,15 +130,18 @@ export class EnrollmentsListComponent {
       });
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.enrollment
-      .listEnrollments(cursor === null ? undefined : { cursor })
+      .listEnrollments({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EnrollmentResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<EnrollmentResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -158,9 +151,8 @@ export class EnrollmentsListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 
@@ -199,18 +191,10 @@ export class EnrollmentsListComponent {
     this.createForm.reset({
       student_id: '',
       course_id: '',
-      school_year_id: '',
       enrollment_date: '',
     });
     this.loadCreateDependencies();
     this.createOpen.set(true);
-  }
-
-  /** Al cambiar el curso, autocompleta school_year_id desde el course
-   * cargado en el Map (poblado en loadCreateDependencies). */
-  protected onCourseSelected(courseId: string): void {
-    const syId = this.courseSchoolYearMap.get(courseId) ?? '';
-    this.createForm.controls.school_year_id.setValue(syId);
   }
 
   protected closeCreateDialog(): void {
@@ -228,7 +212,6 @@ export class EnrollmentsListComponent {
     const input: CreateEnrollmentInput = {
       student_id: raw.student_id,
       course_id: raw.course_id,
-      school_year_id: raw.school_year_id,
       enrollment_date: raw.enrollment_date || undefined,
     };
     this.enrollment
@@ -249,10 +232,10 @@ export class EnrollmentsListComponent {
 
   private loadCreateDependencies(): void {
     this.directory
-      .listStudents({ limit: 100 })
+      .listStudents({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<StudentResponse>) => {
+        next: (page) => {
           this.studentOptions.set(
             page.items.map((s) => ({
               value: s.id,
@@ -262,7 +245,7 @@ export class EnrollmentsListComponent {
         },
       });
     this.enrollment
-      .listCourses({ limit: 100 })
+      .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<CourseResponse>) => {
@@ -272,9 +255,6 @@ export class EnrollmentsListComponent {
               label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section}${c.school_year?.name ? ` (${c.school_year.name})` : ''}`,
             })),
           );
-          for (const c of page.items) {
-            this.courseSchoolYearMap.set(c.id, c.school_year_id);
-          }
         },
       });
   }
