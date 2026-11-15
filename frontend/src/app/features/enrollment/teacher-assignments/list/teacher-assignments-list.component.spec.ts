@@ -19,12 +19,11 @@ const ta = (id: string): TeacherAssignmentResponse => ({
   valid_from: '2026-01-01',
   valid_until: null,
   workload_percentage: '100.00',
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
   course_subject: {
     id: '00000000-0000-0000-0000-0000000000c1',
     course_id: '00000000-0000-0000-0000-0000000000c3',
     subject_id: '00000000-0000-0000-0000-0000000000c4',
+    subject_name: 'Física',
   },
   employee: {
     id: '00000000-0000-0000-0000-0000000000c2',
@@ -33,7 +32,21 @@ const ta = (id: string): TeacherAssignmentResponse => ({
   },
 });
 
-const emptyPage: Page<TeacherAssignmentResponse> = { items: [], next_cursor: null };
+function pageOf(
+  items: TeacherAssignmentResponse[],
+  page = 1,
+  totalPages = 1,
+): Page<TeacherAssignmentResponse> {
+  return {
+    items,
+    page,
+    page_size: 25,
+    total_pages: totalPages,
+    total_items: items.length,
+  };
+}
+
+const emptyPage = pageOf([]);
 
 describe('TeacherAssignmentsListComponent', () => {
   let fixture: ComponentFixture<TeacherAssignmentsListComponent>;
@@ -55,26 +68,27 @@ describe('TeacherAssignmentsListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches the first page on init without query params', async () => {
+  it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
-    const req = http.expectOne(`${environment.apiBaseUrl}/teacher-assignments`);
+    const req = http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`);
     expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('page_size')).toBe('25');
     req.flush(emptyPage);
   });
 
   it('shows an empty state when no assignments are returned', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
   it('renders one card per assignment with link to the detail', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments`).flush({
-      items: [ta('00000000-0000-0000-0000-000000000001')],
-      next_cursor: null,
-    });
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
+      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
+    );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(
       By.css('a[href*="/enrollment/teacher-assignments/"]'),
@@ -83,12 +97,11 @@ describe('TeacherAssignmentsListComponent', () => {
     expect(cards[0].nativeElement.textContent).toContain('Principal');
   });
 
-  it('shows a Load more button when next_cursor is non-null', async () => {
+  it('shows a Load more button when total_pages is greater than page', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments`).flush({
-      items: [ta('00000000-0000-0000-0000-000000000001')],
-      next_cursor: 'opaque-token',
-    });
+    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
+      pageOf([ta('00000000-0000-0000-0000-000000000001')], 1, 2),
+    );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
   });

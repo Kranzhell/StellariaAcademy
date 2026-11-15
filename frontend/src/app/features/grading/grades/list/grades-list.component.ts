@@ -14,7 +14,6 @@ import {
   CourseResponse,
   CourseSubjectResponse,
   EnrollmentResponse,
-  Page,
 } from '@features/enrollment/enrollment.types';
 import { GradingService } from '@features/grading/grading.service';
 import {
@@ -22,6 +21,7 @@ import {
   EvaluationResponse,
   GradeResponse,
   QualitativeGrade,
+  Page,
 } from '@features/grading/grading.types';
 import {
   formatDateTime,
@@ -305,10 +305,10 @@ export class GradesListComponent {
         },
       });
     this.enrollment
-      .listCourses({ limit: 100 })
+      .listCourses({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
+        next: (page) => {
           this.courseOptions.set(
             page.items.map((c) => ({
               value: c.id,
@@ -321,10 +321,10 @@ export class GradesListComponent {
 
   private loadCourseSubjects(courseId: string): void {
     this.enrollment
-      .listCourseSubjects(courseId, { limit: 100 })
+      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseSubjectResponse>) => {
+        next: (page) => {
           this.courseSubjectOptions.set(
             page.items.map((cs) => ({
               value: cs.id,
@@ -353,10 +353,10 @@ export class GradesListComponent {
 
   private loadEnrollmentsForCourse(courseId: string): void {
     this.enrollment
-      .listEnrollments({ course_id: courseId, limit: 100 })
+      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<EnrollmentResponse>) => {
+        next: (page) => {
           this.enrollmentOptions.set(
             page.items.map((en) => ({
               value: en.id,

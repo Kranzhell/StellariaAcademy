@@ -13,9 +13,9 @@ import { EmployeeResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
+  CourseSubjectResponse,
   CreateCourseSubjectInput,
   CreateTeacherAssignmentInput,
-  GradingScale,
   Page,
   SubjectResponse,
   TeacherAssignmentRole,
@@ -23,17 +23,11 @@ import {
   UpdateCourseInput,
   UpdateCourseSubjectInput,
 } from '@features/enrollment/enrollment.types';
-import { formatDateTime } from '@features/enrollment/utils/enrollment-presentation';
+import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
-
-const GRADING_SCALE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'quantitative_1_20', label: 'Cuantitativa 1–20' },
-  { value: 'qualitative_letters_a_e', label: 'Cualitativa A–E' },
-  { value: 'qualitative_descriptive_ebra', label: 'Cualitativa E/B/R/A' },
-];
 
 const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'primary', label: 'Principal' },
@@ -53,6 +47,7 @@ interface CourseSubjectSummary {
   name: string | null;
   code: string | null;
   weekly_hours: number;
+  grading_regime: string;
 }
 
 @Component({
@@ -90,12 +85,10 @@ export class CourseDetailComponent {
   protected readonly addSubmitting = signal(false);
   protected readonly addError = signal<string | null>(null);
   protected readonly addFormId = 'add-course-subject-form';
-  protected readonly gradingScaleOptions = GRADING_SCALE_OPTIONS;
   protected readonly subjectOptions = signal<SelectOption[]>([]);
 
   protected readonly addForm = new FormGroup({
     subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
     weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
   });
 
@@ -140,7 +133,6 @@ export class CourseDetailComponent {
   protected readonly editingCourseSubject = signal<CourseSubjectSummary | null>(null);
 
   protected readonly editSubjectForm = new FormGroup({
-    grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
     weekly_hours: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
   });
 
@@ -172,9 +164,12 @@ export class CourseDetailComponent {
     return this.course()?.academic_level?.name ?? '—';
   }
 
-  protected updatedAtLabel(): string {
-    const c = this.course();
-    return c ? formatDateTime(c.updated_at) : '—';
+  protected gradingRegime(course: CourseResponse): string {
+    return gradingRegimeLabel(course.grading_regime);
+  }
+
+  protected courseSubjectRegime(cs: CourseSubjectSummary): string {
+    return gradingRegimeLabel(cs.grading_regime);
   }
 
   protected courseSubjectOptions(): SelectOption[] {
@@ -239,7 +234,6 @@ export class CourseDetailComponent {
     this.editSubjectError.set(null);
     this.editingCourseSubject.set(cs);
     this.editSubjectForm.reset({
-      grading_scale: 'quantitative_1_20',
       weekly_hours: cs.weekly_hours,
     });
     this.editSubjectOpen.set(true);
@@ -260,11 +254,10 @@ export class CourseDetailComponent {
     this.editSubjectError.set(null);
     const raw = this.editSubjectForm.getRawValue();
     const input: UpdateCourseSubjectInput = {
-      grading_scale: raw.grading_scale,
       weekly_hours: raw.weekly_hours,
     };
     this.enrollment
-      .updateCourseSubject(course.id, cs.subject_id, input)
+      .updateCourseSubject(course.id, cs.id, input)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -330,7 +323,7 @@ export class CourseDetailComponent {
     this.removeSubjectSubmitting.set(true);
     this.removeSubjectError.set(null);
     this.enrollment
-      .deleteCourseSubject(course.id, cs.subject_id)
+      .deleteCourseSubject(course.id, cs.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -389,12 +382,7 @@ export class CourseDetailComponent {
       .listCourseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<{
-          id: string;
-          subject_id: string;
-          weekly_hours: number;
-          subject: { id: string; code: string | null; name: string } | null;
-        }>) => {
+        next: (page: Page<CourseSubjectResponse>) => {
           this.courseSubjects.set(
             page.items.map((cs) => ({
               id: cs.id,
@@ -402,6 +390,7 @@ export class CourseDetailComponent {
               name: cs.subject?.name ?? null,
               code: cs.subject?.code ?? null,
               weekly_hours: cs.weekly_hours,
+              grading_regime: String(cs.grading_regime),
             })),
           );
           this.csLoading.set(false);
@@ -416,7 +405,6 @@ export class CourseDetailComponent {
     this.addError.set(null);
     this.addForm.reset({
       subject_id: '',
-      grading_scale: 'quantitative_1_20',
       weekly_hours: 0,
     });
     this.loadSubjectOptions();
@@ -438,7 +426,6 @@ export class CourseDetailComponent {
     const raw = this.addForm.getRawValue();
     const input: CreateCourseSubjectInput = {
       subject_id: raw.subject_id,
-      grading_scale: raw.grading_scale,
       weekly_hours: raw.weekly_hours,
     };
     this.enrollment
@@ -506,7 +493,7 @@ export class CourseDetailComponent {
 
   private loadSubjectOptions(): void {
     this.enrollment
-      .listSubjects({ limit: 100 })
+      .listSubjects({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page: Page<SubjectResponse>) => {

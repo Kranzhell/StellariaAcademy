@@ -75,8 +75,8 @@
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizado</dt>
-        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Régimen de calificación</dt>
+        <dd class="text-sm text-(--color-text)">{{ gradingRegime(c) }}</dd>
       </div>
     </dl>
 
@@ -103,6 +103,7 @@
               <span class="font-mono text-xs text-(--color-text-muted) shrink-0">{{ cs.code ?? '—' }}</span>
               <span class="font-medium text-(--color-text) truncate flex-1">{{ cs.name ?? '—' }}</span>
               <span class="text-xs text-(--color-text-muted) shrink-0">{{ cs.weekly_hours }}h/sem</span>
+              <span class="text-xs text-(--color-text-muted) shrink-0">{{ courseSubjectRegime(cs) }}</span>
               <button
                 type="button"
                 data-testid="open-edit-cs"
@@ -157,11 +158,6 @@
       helperText="Solo materias activas del catálogo."
       [formControl]="addForm.controls.subject_id" />
     <div class="grid gap-3 sm:grid-cols-2">
-      <stl-select
-        inputId="cs-grading-scale"
-        label="Escala"
-        [options]="gradingScaleOptions"
-        [formControl]="addForm.controls.grading_scale" />
       <stl-text-input
         inputId="cs-weekly-hours"
         label="Horas semanales"
@@ -262,11 +258,6 @@
   (openChange)="editSubjectOpen.set($event)"
   (cancel)="closeEditCourseSubjectDialog()">
   <form [id]="editSubjectFormId" [formGroup]="editSubjectForm" (ngSubmit)="submitEditCourseSubject()" class="flex flex-col gap-4" novalidate>
-    <stl-select
-      inputId="cs-edit-scale"
-      label="Escala"
-      [options]="gradingScaleOptions"
-      [formControl]="editSubjectForm.controls.grading_scale" />
     <stl-text-input
       inputId="cs-edit-hours"
       label="Horas semanales"

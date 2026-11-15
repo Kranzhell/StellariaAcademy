@@ -18,14 +18,23 @@ const course: CourseResponse = {
   section: 'A',
   homeroom_teacher_id: null,
   max_capacity: 30,
-  created_at: '2026-08-12T00:00:00Z',
-  updated_at: '2026-08-12T00:00:00Z',
+  grading_regime: 'quantitative_1_20',
   school_year: { id: '00000000-0000-0000-0000-0000000000b1', code: '2026', name: 'Año 2026' },
   academic_level: {
     id: '00000000-0000-0000-0000-0000000000b2',
     level_number: 1,
     name: '1er nivel',
+    stage: 'high_school',
+    grading_regime: 'quantitative_1_20',
   },
+};
+
+const emptyCourseSubjects: Page<unknown> = {
+  items: [],
+  page: 1,
+  page_size: 25,
+  total_pages: 1,
+  total_items: 0,
 };
 
 describe('CourseDetailComponent', () => {
@@ -57,7 +66,7 @@ describe('CourseDetailComponent', () => {
     const csReq = http.expectOne(
       `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects`,
     );
-    csReq.flush({ items: [], next_cursor: null } as Page<unknown>);
+    csReq.flush(emptyCourseSubjects);
   });
 
   it('renders the course section and year-school label', async () => {
@@ -65,7 +74,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
     http
       .expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects`)
-      .flush({ items: [], next_cursor: null } as Page<unknown>);
+      .flush(emptyCourseSubjects);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');

@@ -17,6 +17,8 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
+const PAGE_SIZE = 25;
+
 @Component({
   selector: 'stl-courses-list',
   imports: [
@@ -36,7 +38,8 @@ export class CoursesListComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly items = signal<CourseResponse[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly searchTerm = signal('');
 
@@ -70,7 +73,7 @@ export class CoursesListComponent {
     });
   });
 
-  protected readonly hasMore = computed(() => this.nextCursor() !== null);
+  protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -94,18 +97,21 @@ export class CoursesListComponent {
   });
 
   constructor() {
-    this.loadPage(null);
+    this.loadPage(1);
   }
 
-  protected loadPage(cursor: string | null): void {
+  protected loadPage(page: number): void {
     this.loading.set(true);
     this.enrollment
-      .listCourses(cursor === null ? undefined : { cursor })
+      .listCourses({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
-          this.items.update((current) => (cursor === null ? page.items : [...current, ...page.items]));
-          this.nextCursor.set(page.next_cursor);
+        next: (result: Page<CourseResponse>) => {
+          this.items.update((current) =>
+            page === 1 ? result.items : [...current, ...result.items],
+          );
+          this.page.set(result.page);
+          this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
         error: () => {
@@ -115,9 +121,8 @@ export class CoursesListComponent {
   }
 
   protected loadMore(): void {
-    const cursor = this.nextCursor();
-    if (cursor) {
-      this.loadPage(cursor);
+    if (this.hasMore() && !this.loading()) {
+      this.loadPage(this.page() + 1);
     }
   }
 

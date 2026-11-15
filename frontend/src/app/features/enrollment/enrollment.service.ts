@@ -114,17 +114,17 @@ export class EnrollmentService {
 
   updateCourseSubject(
     courseId: string,
-    subjectId: string,
+    courseSubjectId: string,
     input: UpdateCourseSubjectInput,
   ): Observable<CourseSubjectResponse> {
     return this.http.patch<CourseSubjectResponse>(
-      `/courses/${courseId}/subjects/${subjectId}`,
+      `/courses/${courseId}/subjects/${courseSubjectId}`,
       input,
     );
   }
 
-  deleteCourseSubject(courseId: string, subjectId: string): Observable<void> {
-    return this.http.delete<void>(`/courses/${courseId}/subjects/${subjectId}`);
+  deleteCourseSubject(courseId: string, courseSubjectId: string): Observable<void> {
+    return this.http.delete<void>(`/courses/${courseId}/subjects/${courseSubjectId}`);
   }
 
   // ── Teacher assignments ──────────────────────────────────────────────────

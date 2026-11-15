@@ -9,25 +9,15 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import {
-  GradingScale,
-  SubjectResponse,
-  UpdateSubjectInput,
-} from '@features/enrollment/enrollment.types';
-import {
-  formatDateTime,
-  gradingScaleLabel,
-  isQuantitativeScale,
-} from '@features/enrollment/utils/enrollment-presentation';
+import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 
-const GRADING_SCALE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'quantitative_1_20', label: 'Cuantitativa 1–20' },
-  { value: 'qualitative_letters_a_e', label: 'Cualitativa A–E' },
-  { value: 'qualitative_descriptive_ebra', label: 'Cualitativa E/B/R/A' },
+const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
+  { value: 'regular', label: 'Materia regular (Docente de Aula)' },
+  { value: 'specialty', label: 'Materia de especialidad' },
 ];
 
 @Component({
@@ -60,12 +50,12 @@ export class SubjectDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-subject-form';
-  protected readonly gradingScaleOptions = GRADING_SCALE_OPTIONS;
+  protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
   protected readonly editForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     code: new FormControl('', { nonNullable: true }),
-    default_grading_scale: new FormControl<GradingScale>('quantitative_1_20', { nonNullable: true }),
+    is_specialty: new FormControl('regular', { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
   });
 
@@ -85,22 +75,8 @@ export class SubjectDetailComponent {
     });
   }
 
-  protected scaleLabel(s: SubjectResponse): string {
-    return gradingScaleLabel(s.default_grading_scale);
-  }
-
-  protected scaleKind(s: SubjectResponse): string {
-    return isQuantitativeScale(s.default_grading_scale)
-      ? 'Cuantitativa'
-      : 'Cualitativa';
-  }
-
-  protected createdAtLabel(s: SubjectResponse): string {
-    return formatDateTime(s.created_at);
-  }
-
-  protected updatedAtLabel(s: SubjectResponse): string {
-    return formatDateTime(s.updated_at);
+  protected specialtyLabel(s: SubjectResponse): string {
+    return s.is_specialty ? 'Especialidad' : 'Materia regular';
   }
 
   // ── Editar ──────────────────────────────────────────────
@@ -112,7 +88,7 @@ export class SubjectDetailComponent {
     this.editForm.reset({
       name: s.name,
       code: s.code ?? '',
-      default_grading_scale: s.default_grading_scale as GradingScale,
+      is_specialty: s.is_specialty ? 'specialty' : 'regular',
       report_card_order: s.report_card_order,
     });
     this.editOpen.set(true);
@@ -134,7 +110,7 @@ export class SubjectDetailComponent {
     const input: UpdateSubjectInput = {
       name: raw.name.trim(),
       code: raw.code.trim() || null,
-      default_grading_scale: raw.default_grading_scale,
+      is_specialty: raw.is_specialty === 'specialty',
       report_card_order: raw.report_card_order ?? undefined,
     };
     this.enrollment

@@ -18,7 +18,6 @@ import {
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
-  formatDateTime,
 } from '@features/enrollment/utils/enrollment-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -102,16 +101,6 @@ export class EnrollmentDetailComponent {
 
   protected withdrawalDateLabel(): string {
     return formatDate(this.enrollmentData()?.withdrawal_date ?? null);
-  }
-
-  protected createdAtLabel(): string {
-    const e = this.enrollmentData();
-    return e ? formatDateTime(e.created_at) : '—';
-  }
-
-  protected updatedAtLabel(): string {
-    const e = this.enrollmentData();
-    return e ? formatDateTime(e.updated_at) : '—';
   }
 
   protected studentCode(): string {
