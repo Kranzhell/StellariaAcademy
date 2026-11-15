@@ -16,6 +16,7 @@ import {
   formatDate,
   formatDateTime,
 } from '@features/grading/utils/grading-presentation';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -23,7 +24,7 @@ const PAGE_SIZE = 20;
 
 @Component({
   selector: 'stl-annual-results-list',
-  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent, ConfirmDialogComponent],
   templateUrl: './annual-results-list.component.html',
   styleUrl: './annual-results-list.component.scss',
 })
@@ -73,6 +74,17 @@ export class AnnualResultsListComponent {
   protected readonly calculateSubmitting = signal(false);
   protected readonly calculateMessage = signal<string | null>(null);
   protected readonly calculateError = signal<string | null>(null);
+
+  protected readonly confirmOpen = signal(false);
+  protected readonly confirmError = signal<string | null>(null);
+  protected readonly existingResults = computed(() => this.items().length);
+  protected readonly confirmMessage = computed(() => {
+    const existing = this.existingResults();
+    if (existing > 0) {
+      return `Ya hay ${existing} resultado(s) anual(es). Al cerrar el año se recalcularán y las reparaciones registradas se descartarán. ¿Deseas continuar?`;
+    }
+    return 'Se consolidarán los 3 lapsos de la materia en la definitiva anual de cada estudiante. ¿Deseas continuar?';
+  });
 
   protected readonly filterForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -213,25 +225,41 @@ export class AnnualResultsListComponent {
       this.calculateError.set('Selecciona una materia para cerrar el año.');
       return;
     }
-    this.calculateSubmitting.set(true);
     this.calculateError.set(null);
     this.calculateMessage.set(null);
+    this.confirmError.set(null);
+    this.confirmOpen.set(true);
+  }
+
+  protected confirmCalculate(): void {
+    const courseSubjectId = this.selectedCourseSubjectId();
+    if (!courseSubjectId) {
+      this.confirmOpen.set(false);
+      return;
+    }
+    this.calculateSubmitting.set(true);
+    this.confirmError.set(null);
     this.grading
       .calculateAnnualResults(courseSubjectId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (summary) => {
           this.calculateSubmitting.set(false);
+          this.confirmOpen.set(false);
           this.calculateMessage.set(
             `Cierre anual completado: ${summary.calculated} estudiante(s); ${summary.skipped} omitido(s) por lapsos incompletos o sin calificaciones válidas.`,
           );
           this.loadPage(1);
         },
-        error: (err: { error?: { description?: string } }) => {
+        error: (err) => {
           this.calculateSubmitting.set(false);
-          this.calculateError.set(getApiErrorMessage(err, 'No se pudo cerrar el año.'));
+          this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el año.'));
         },
       });
+  }
+
+  protected closeCalculateConfirm(): void {
+    this.confirmOpen.set(false);
   }
 
   // ── Carga de dependencias ────────────────────────────────────────────────

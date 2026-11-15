@@ -229,3 +229,14 @@
     </div>
   </ng-template>
 </stl-form-dialog>
+
+<stl-confirm-dialog
+  [open]="confirmOpen()"
+  title="Cerrar lapso"
+  [message]="confirmMessage()"
+  confirmLabel="Cerrar lapso"
+  [submitting]="calculateSubmitting()"
+  [errorMessage]="confirmError()"
+  (openChange)="confirmOpen.set($event)"
+  (cancel)="closeCalculateConfirm()"
+  (confirm)="confirmCalculate()" />

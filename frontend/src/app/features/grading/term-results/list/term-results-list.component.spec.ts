@@ -79,6 +79,19 @@ describe('TermResultsListComponent', () => {
   let fixture: ComponentFixture<TermResultsListComponent>;
   let http: HttpTestingController;
 
+  beforeAll(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
+
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [TermResultsListComponent],
@@ -203,6 +216,8 @@ describe('TermResultsListComponent', () => {
     fixture.detectChanges();
 
     fixture.debugElement.query(By.css('[data-testid="calculate-term"]')).nativeElement.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]')).nativeElement.click();
     const request = http.expectOne(
       `${environment.apiBaseUrl}/course-subjects/cs-1/terms/term-1/results/calculate`,
     );

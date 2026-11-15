@@ -162,3 +162,14 @@
     }
   }
 </section>
+
+<stl-confirm-dialog
+  [open]="confirmOpen()"
+  title="Cerrar año"
+  [message]="confirmMessage()"
+  confirmLabel="Cerrar año"
+  [submitting]="calculateSubmitting()"
+  [errorMessage]="confirmError()"
+  (openChange)="confirmOpen.set($event)"
+  (cancel)="closeCalculateConfirm()"
+  (confirm)="confirmCalculate()" />

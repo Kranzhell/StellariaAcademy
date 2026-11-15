@@ -19,6 +19,7 @@ import {
   quantitativeGradeTone,
 } from '@features/grading/utils/grading-presentation';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -38,6 +39,7 @@ interface DescriptiveRow {
     TextInputComponent,
     SelectComponent,
     FormDialogComponent,
+    ConfirmDialogComponent,
   ],
   templateUrl: './term-results-list.component.html',
   styleUrl: './term-results-list.component.scss',
@@ -95,6 +97,17 @@ export class TermResultsListComponent {
 
   protected readonly selectedRegime = signal('');
   private courseSubjectRegimes = new Map<string, string>();
+
+  protected readonly confirmOpen = signal(false);
+  protected readonly confirmError = signal<string | null>(null);
+  protected readonly existingResults = computed(() => this.items().length);
+  protected readonly confirmMessage = computed(() => {
+    const existing = this.existingResults();
+    if (existing > 0) {
+      return `Ya hay ${existing} resultado(s) calculado(s) para este lapso. Al cerrar se recalcularán y se actualizará la fecha de cierre. ¿Deseas continuar?`;
+    }
+    return 'Se consolidarán las notas de la materia en el resultado del lapso. ¿Deseas continuar?';
+  });
 
   // ── Cierre descriptivo de Preescolar ─────────────────────────────────────
   protected readonly descriptiveOpen = signal(false);
@@ -266,15 +279,28 @@ export class TermResultsListComponent {
       this.openDescriptiveDialog();
       return;
     }
-    this.calculateSubmitting.set(true);
     this.calculateError.set(null);
     this.calculateMessage.set(null);
+    this.confirmError.set(null);
+    this.confirmOpen.set(true);
+  }
+
+  protected confirmCalculate(): void {
+    const courseSubjectId = this.filterForm.controls.course_subject_id.value;
+    const termId = this.filterForm.controls.term_id.value;
+    if (!courseSubjectId || !termId) {
+      this.confirmOpen.set(false);
+      return;
+    }
+    this.calculateSubmitting.set(true);
+    this.confirmError.set(null);
     this.grading
       .calculateTermResults(courseSubjectId, termId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (summary) => {
           this.calculateSubmitting.set(false);
+          this.confirmOpen.set(false);
           this.calculateMessage.set(
             `Lapso cerrado: ${summary.calculated} estudiante(s); ${summary.skipped} sin notas válidas.`,
           );
@@ -282,9 +308,13 @@ export class TermResultsListComponent {
         },
         error: (err) => {
           this.calculateSubmitting.set(false);
-          this.calculateError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
+          this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
         },
       });
+  }
+
+  protected closeCalculateConfirm(): void {
+    this.confirmOpen.set(false);
   }
 
   // ── Cierre descriptivo de Preescolar ─────────────────────────────────────
