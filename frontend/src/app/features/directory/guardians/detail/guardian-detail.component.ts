@@ -11,7 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -61,6 +61,8 @@ export class GuardianDetailComponent {
 
   protected readonly guardian = signal<GuardianResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly notFound = signal(false);
+  protected readonly loadError = signal<string | null>(null);
 
   // ── Estado del modal de edición ──────────────────
 
@@ -182,6 +184,7 @@ export class GuardianDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.directory
       .getGuardian(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -190,9 +193,20 @@ export class GuardianDetailComponent {
           this.guardian.set(g);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          if (getApiErrorStatus(err) === 404) {
+            this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el representante.'));
+          }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 }

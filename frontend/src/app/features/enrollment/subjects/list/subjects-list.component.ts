@@ -46,12 +46,13 @@ export class SubjectsListComponent {
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
@@ -95,6 +96,7 @@ export class SubjectsListComponent {
 
   protected loadPage(page: number): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.enrollment
       .listSubjects({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -107,11 +109,17 @@ export class SubjectsListComponent {
           this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar las materias.'));
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadPage(1);
+  }
+
 
   protected loadMore(): void {
     if (this.hasMore() && !this.loading()) {

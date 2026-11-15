@@ -49,11 +49,12 @@ export class SchoolYearsListComponent {
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
   // ── Estado del formulario de creación ───────────────────────────────────
@@ -190,6 +191,7 @@ export class SchoolYearsListComponent {
 
   protected loadPage(page: number): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.academicCalendar
       .listSchoolYears({ page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -202,11 +204,17 @@ export class SchoolYearsListComponent {
           this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los años escolares.'));
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadPage(1);
+  }
+
 
   protected loadMore(): void {
     if (this.hasMore() && !this.loading()) {

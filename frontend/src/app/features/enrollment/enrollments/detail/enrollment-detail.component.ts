@@ -8,7 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -64,6 +64,7 @@ export class EnrollmentDetailComponent {
 
   protected readonly enrollmentData = signal<EnrollmentResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   // ── Estado del modal editar status (state machine) ─────────
@@ -201,6 +202,7 @@ export class EnrollmentDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.enrollment
       .getEnrollment(id)
@@ -211,11 +213,19 @@ export class EnrollmentDetailComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 404) {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar la matrícula.'));
           }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 }

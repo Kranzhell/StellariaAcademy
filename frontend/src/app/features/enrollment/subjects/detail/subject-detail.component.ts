@@ -8,7 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -50,6 +50,7 @@ export class SubjectDetailComponent {
 
   protected readonly subject = signal<SubjectResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   // ── Estado del modal de edición ─────────────────────────────
@@ -172,6 +173,7 @@ export class SubjectDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.enrollment
       .getSubject(id)
@@ -182,11 +184,19 @@ export class SubjectDetailComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 404) {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar la materia.'));
           }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 }

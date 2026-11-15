@@ -146,6 +146,28 @@ describe('PeopleListComponent', () => {
     expect(input.value).toBe('');
   });
 
+  it('shows a retryable error state instead of an empty list when the GET fails', async () => {
+    await createComponent();
+    initialRequest.flush(
+      { error: 'internal_error', description: 'Fallo del servidor' },
+      { status: 500, statusText: 'Server Error' },
+    );
+    fixture.detectChanges();
+
+    const error = fixture.debugElement.query(By.css('[data-testid="load-error"]'));
+    expect(error).not.toBeNull();
+    expect(error.nativeElement.textContent).toContain('Fallo del servidor');
+    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).toBeNull();
+
+    fixture.debugElement.query(By.css('[data-testid="load-error"] button')).nativeElement.click();
+    const retry = http.expectOne(`${environment.apiBaseUrl}/people?page=1&page_size=25`);
+    retry.flush(emptyPage);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
+  });
+
   function componentTerm(): string {
     return fixture.componentInstance['searchTerm']();
   }

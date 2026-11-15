@@ -8,7 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -69,6 +69,7 @@ export class ScheduleSlotDetailComponent {
 
   protected readonly slot = signal<ScheduleSlotResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   // ── Estado del modal editar ────────────────────────────
@@ -271,6 +272,7 @@ export class ScheduleSlotDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.scheduling
       .getScheduleSlot(id)
@@ -281,11 +283,19 @@ export class ScheduleSlotDetailComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 404) {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el bloque horario.'));
           }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 }

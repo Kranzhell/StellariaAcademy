@@ -37,11 +37,12 @@ export class AcademicLevelsListComponent {
 
   protected readonly items = signal<AcademicLevelResponse[]>([]);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly isEmpty = computed(
-    () => this.items().length === 0 && !this.loading(),
+    () => this.items().length === 0 && !this.loading() && !this.loadError(),
   );
 
   /** Agrupa los niveles por etapa, en el orden pedagógico (Preescolar → Primaria → Bachillerato). */
@@ -68,6 +69,7 @@ export class AcademicLevelsListComponent {
 
   protected load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.academicCalendar
       .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -76,11 +78,17 @@ export class AcademicLevelsListComponent {
           this.items.set(levels);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los niveles académicos.'));
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.load();
+  }
+
 
   protected toggleActive(level: AcademicLevelResponse): void {
     this.saving.set(true);

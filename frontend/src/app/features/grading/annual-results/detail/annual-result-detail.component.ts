@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -37,6 +37,7 @@ export class AnnualResultDetailComponent {
 
   protected readonly result = signal<AnnualResultResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   protected readonly canManage = computed(() =>
@@ -73,6 +74,7 @@ export class AnnualResultDetailComponent {
 
   protected load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.grading
       .getAnnualResult(id)
@@ -82,13 +84,21 @@ export class AnnualResultDetailComponent {
           this.result.set(result);
           this.loading.set(false);
         },
-        error: (err: { status?: number }) => {
-          if (err.status === 403 || err.status === 404) {
+        error: (err) => {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el resultado anual.'));
           }
           this.loading.set(false);
         },
       });
+  }
+
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
   }
 
   protected statusLabel(result: AnnualResultResponse): string {

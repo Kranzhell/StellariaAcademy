@@ -38,6 +38,7 @@ export class AnnualResultsListComponent {
   protected readonly page = signal(0);
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly viaHomeroomView = signal(false);
@@ -46,7 +47,7 @@ export class AnnualResultsListComponent {
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly contextReady = computed(() => this.selectedCourseSubjectId() !== '');
   protected readonly isEmpty = computed(
-    () => this.contextReady() && this.items().length === 0 && !this.loading(),
+    () => this.contextReady() && this.items().length === 0 && !this.loading() && !this.loadError(),
   );
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -121,6 +122,7 @@ export class AnnualResultsListComponent {
     const courseSubjectId = this.filterForm.controls.course_subject_id.value;
     if (!courseSubjectId) return;
     this.loading.set(true);
+    this.loadError.set(null);
     this.grading
       .listAnnualResults(courseSubjectId, { page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -134,9 +136,17 @@ export class AnnualResultsListComponent {
           this.viaHomeroomView.set(response.via_homeroom_view);
           this.loading.set(false);
         },
-        error: () => this.loading.set(false),
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los resultados anuales.'));
+          this.loading.set(false);
+        },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadPage(1);
+  }
+
 
   protected loadMore(): void {
     if (this.hasMore()) {

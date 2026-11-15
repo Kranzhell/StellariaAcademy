@@ -69,6 +69,18 @@
         Volver al listado
       </a>
     </div>
+  } @else if (loadError(); as err) {
+    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+      <p class="font-medium">No se pudo cargar la información</p>
+      <p class="text-sm mt-1">{{ err }}</p>
+      <button
+        type="button"
+        (click)="retryLoad()"
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
+        Reintentar
+      </button>
+    </div>
   } @else if (grade(); as g) {
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
       <div class="flex flex-col gap-1">

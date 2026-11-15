@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 
+import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { AcademicLevelDetailComponent } from './academic-level-detail.component';
 import { environment } from '@env/environment';
@@ -39,6 +40,15 @@ describe('AcademicLevelDetailComponent', () => {
   afterEach(() => http.verify());
 
   function renderWithId(id: string): void {
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
     fixture = TestBed.createComponent(AcademicLevelDetailComponent);
     fixture.componentRef.setInput('id', id);
     fixture.detectChanges();

@@ -8,7 +8,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorCode } from '@core/errors/api-error';
+import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -83,11 +83,12 @@ export class ScheduleSlotsListComponent {
   protected readonly page = signal(1);
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading());
+  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
@@ -177,6 +178,7 @@ export class ScheduleSlotsListComponent {
 
   protected loadPage(page: number): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.scheduling
       .listScheduleSlots({ page, page_size: 25 })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -189,11 +191,17 @@ export class ScheduleSlotsListComponent {
           this.totalPages.set(result.total_pages);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los bloques horarios.'));
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadPage(1);
+  }
+
 
   protected loadMore(): void {
     if (this.hasMore()) {

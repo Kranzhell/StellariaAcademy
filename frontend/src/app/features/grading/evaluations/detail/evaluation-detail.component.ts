@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal } from '
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -33,6 +33,7 @@ export class EvaluationDetailComponent {
 
   protected readonly evaluation = signal<EvaluationResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   protected readonly deleteOpen = signal(false);
@@ -57,6 +58,7 @@ export class EvaluationDetailComponent {
 
   protected load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.grading
       .getEvaluation(id)
@@ -67,13 +69,21 @@ export class EvaluationDetailComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 404) {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar la evaluación.'));
           }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 
   protected statusLabel(s: EvaluationResponse['status']): string {
     return evaluationStatusLabel(s);

@@ -41,6 +41,7 @@ export class TermResultsListComponent {
   protected readonly page = signal(0);
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly viaHomeroomView = signal(false);
@@ -49,7 +50,7 @@ export class TermResultsListComponent {
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly contextReady = computed(() => this.selectedCourseSubjectId() !== '');
   protected readonly isEmpty = computed(
-    () => this.contextReady() && this.items().length === 0 && !this.loading(),
+    () => this.contextReady() && this.items().length === 0 && !this.loading() && !this.loadError(),
   );
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
@@ -132,6 +133,7 @@ export class TermResultsListComponent {
     const courseSubjectId = this.filterForm.controls.course_subject_id.value;
     if (!courseSubjectId) return;
     this.loading.set(true);
+    this.loadError.set(null);
     const termId = this.filterForm.controls.term_id.value || undefined;
     this.grading
       .listTermResults(courseSubjectId, { term_id: termId, page, page_size: PAGE_SIZE })
@@ -146,11 +148,17 @@ export class TermResultsListComponent {
           this.viaHomeroomView.set(response.via_homeroom_view);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los resultados por lapso.'));
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadPage(1);
+  }
+
 
   protected loadMore(): void {
     if (this.hasMore()) {

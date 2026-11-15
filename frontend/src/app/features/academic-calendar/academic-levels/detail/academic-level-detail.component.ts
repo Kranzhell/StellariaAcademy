@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, Input, inject, signal } from '@angular
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -36,6 +36,8 @@ export class AcademicLevelDetailComponent {
 
   protected readonly level = signal<AcademicLevelResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly notFound = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -76,6 +78,7 @@ export class AcademicLevelDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.academicCalendar
       .getAcademicLevel(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -84,9 +87,20 @@ export class AcademicLevelDetailComponent {
           this.level.set(l);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          if (getApiErrorStatus(err) === 404) {
+            this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el nivel académico.'));
+          }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id);
+  }
+
 }

@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { GradingService } from '@features/grading/grading.service';
 import { TermResultResponse } from '@features/grading/grading.types';
 import {
@@ -30,6 +31,7 @@ export class TermResultDetailComponent {
 
   protected readonly result = signal<TermResultResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
   /** El supervisor con GradeManage (Director/Coordinator) puede cerrar el
@@ -55,6 +57,7 @@ export class TermResultDetailComponent {
       return;
     }
     this.loading.set(true);
+    this.loadError.set(null);
     this.notFound.set(false);
     this.grading
       .listTermResults(courseSubjectId, { term_id: termId, page: 1, page_size: 50 })
@@ -70,13 +73,21 @@ export class TermResultDetailComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          if (err?.status === 403 || err?.status === 404) {
+          if (getApiErrorStatus(err) === 404) {
             this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el resultado del lapso.'));
           }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 
   protected gradeText(r: TermResultResponse): string {
     return formatGrade(r.quantitative_final, r.qualitative_ebra);

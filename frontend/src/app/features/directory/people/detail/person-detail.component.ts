@@ -11,7 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
@@ -81,6 +81,8 @@ export class PersonDetailComponent {
 
   protected readonly person = signal<PersonResponse | null>(null);
   protected readonly loading = signal(false);
+  protected readonly notFound = signal(false);
+  protected readonly loadError = signal<string | null>(null);
 
   // ── Estado del modal de edición ──────────────────
 
@@ -249,6 +251,7 @@ export class PersonDetailComponent {
 
   private load(id: string): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.directory
       .getPerson(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -257,9 +260,20 @@ export class PersonDetailComponent {
           this.person.set(p);
           this.loading.set(false);
         },
-        error: () => {
+        error: (err) => {
+          if (getApiErrorStatus(err) === 404) {
+            this.notFound.set(true);
+          } else {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar la persona.'));
+          }
           this.loading.set(false);
         },
       });
   }
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.notFound.set(false);
+    this.load(this.id());
+  }
+
 }
