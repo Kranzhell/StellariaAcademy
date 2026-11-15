@@ -13,6 +13,12 @@
             <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text)">
               {{ g.evaluation?.title ?? 'Sin evaluación asociada' }}
             </h1>
+            <p class="text-sm font-medium text-(--color-text)">
+              {{ studentLabel(g) }}
+              @if (g.student?.student_code) {
+                <span class="text-(--color-text-muted)">· {{ g.student?.student_code }}</span>
+              }
+            </p>
             <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
               <span>Registrada {{ gradedAtLabel(g) }}</span>
               @if (g.qualitative_ebra) {
@@ -84,12 +90,25 @@
   } @else if (grade(); as g) {
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ g.course_subject_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--color-text)">
+          {{ studentLabel(g) }}
+          @if (g.student?.student_code) {
+            <span class="text-(--color-text-muted)">· {{ g.student?.student_code }}</span>
+          }
+        </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ g.enrollment_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
+        <dd class="text-sm text-(--color-text)">{{ subjectLabel(g) }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel(g) }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
+        <dd class="text-sm text-(--color-text)">{{ termLabel(g) }}</dd>
       </div>
       @if (g.observation) {
         <div class="sm:col-span-2 flex flex-col gap-1">
@@ -100,13 +119,13 @@
       @if (g.supersedes_grade_id) {
         <div class="sm:col-span-2 flex flex-col gap-1">
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Sustituye a</dt>
-          <dd class="text-sm text-(--color-text) font-mono">{{ g.supersedes_grade_id }}</dd>
+          <dd class="text-sm text-(--color-text)">Una nota anterior corregida por este registro.</dd>
         </div>
       }
       @if (g.voided_at) {
         <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
           <p class="text-xs uppercase tracking-wide text-(--color-danger)">Anulada</p>
-          <p class="text-sm text-(--color-text)">El {{ voidedAtLabel(g) }} por <span class="font-mono">{{ g.voided_by_employee_id ?? '—' }}</span></p>
+          <p class="text-sm text-(--color-text)">El {{ voidedAtLabel(g) }}.</p>
           @if (g.void_reason) {
             <p class="text-sm text-(--color-text) italic">«{{ g.void_reason }}»</p>
           }

@@ -1,9 +1,10 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
+import { personDisplayName } from '@core/utils/person-name';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { GradingService } from '@features/grading/grading.service';
 import { TermResultResponse } from '@features/grading/grading.types';
@@ -26,7 +27,6 @@ export class TermResultDetailComponent {
 
   private readonly grading = inject(GradingService);
   private readonly session = inject(SessionService);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly result = signal<TermResultResponse | null>(null);
@@ -49,27 +49,15 @@ export class TermResultDetailComponent {
   }
 
   protected load(id: string): void {
-    const params = this.route.snapshot.queryParamMap;
-    const courseSubjectId = params.get('course_subject_id');
-    const termId = params.get('term_id');
-    if (!courseSubjectId || !termId) {
-      this.notFound.set(true);
-      return;
-    }
     this.loading.set(true);
     this.loadError.set(null);
     this.notFound.set(false);
     this.grading
-      .listTermResults(courseSubjectId, { term_id: termId, page: 1, page_size: 50 })
+      .getTermResult(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
-          const found = response.items.find((result) => result.id === id) ?? null;
-          if (found) {
-            found.via_homeroom_view = response.via_homeroom_view;
-          }
-          this.result.set(found);
-          this.notFound.set(found === null);
+        next: (result) => {
+          this.result.set(result);
           this.loading.set(false);
         },
         error: (err) => {
@@ -90,12 +78,29 @@ export class TermResultDetailComponent {
 
 
   protected gradeText(r: TermResultResponse): string {
-    return formatGrade(r.quantitative_final, r.qualitative_ebra);
+    const grade = formatGrade(r.quantitative_final, r.qualitative_ebra);
+    return grade === '—' && r.descriptive_summary ? 'Descriptivo' : grade;
+  }
+
+  protected studentLabel(r: TermResultResponse): string {
+    return personDisplayName(r.student?.first_names, r.student?.last_names);
+  }
+
+  protected subjectLabel(r: TermResultResponse): string {
+    return r.subject_name ?? '—';
+  }
+
+  protected courseLabel(r: TermResultResponse): string {
+    const course = r.course;
+    if (!course) return '—';
+    const level = course.academic_level_name ?? 'Curso';
+    return `${level} · Sección ${course.section}`;
   }
 
   protected gradeTone(r: TermResultResponse): string {
     if (r.quantitative_final) return quantitativeGradeTone(r.quantitative_final);
     if (r.qualitative_ebra) return qualitativeGradeTone(r.qualitative_ebra);
+    if (r.descriptive_summary) return 'bg-brand-300 text-brand-700';
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   }
 

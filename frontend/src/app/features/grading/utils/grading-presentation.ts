@@ -47,6 +47,12 @@ const DESCRIPTIVE_PROGRESS_LABELS: Record<DescriptiveProgress, string> = {
   consolidated: 'Consolidado',
 };
 
+const DESCRIPTIVE_PROGRESS_TONES: Record<DescriptiveProgress, string> = {
+  initiated: 'bg-warning-300 text-warning-700',
+  in_progress: 'bg-brand-300 text-brand-700',
+  consolidated: 'bg-brand-600 text-neutral-0',
+};
+
 const QUALITATIVE_GRADE_TONES: Record<QualitativeEbra, string> = {
   E: 'bg-brand-600 text-neutral-0',
   B: 'bg-brand-500 text-neutral-0',
@@ -106,6 +112,14 @@ export function qualitativeGradeLabel(letter: QualitativeEbra): string {
 /** Etiqueta humana del progreso descriptivo de Preescolar. */
 export function descriptiveProgressLabel(progress: DescriptiveProgress): string {
   return DESCRIPTIVE_PROGRESS_LABELS[progress] ?? progress;
+}
+
+/** Clase de Tailwind para el badge de progreso descriptivo. */
+export function descriptiveProgressTone(progress: DescriptiveProgress): string {
+  return (
+    DESCRIPTIVE_PROGRESS_TONES[progress] ??
+    'bg-(--color-surface-sunken) text-(--color-text-muted)'
+  );
 }
 
 /** Clase de Tailwind para el badge de letra EBRA. */

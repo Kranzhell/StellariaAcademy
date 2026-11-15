@@ -10,6 +10,12 @@
         </span>
         <div class="flex flex-col gap-1 min-w-0">
           <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text)">{{ termLabel(r) }}</h1>
+          <p class="text-sm font-medium text-(--color-text)">
+            {{ studentLabel(r) }}
+            @if (r.student?.student_code) {
+              <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+            }
+          </p>
           <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
             <span>Calculado {{ calculatedLabel(r) }}</span>
             @if (r.qualitative_ebra) {
@@ -57,17 +63,30 @@
   } @else if (result(); as r) {
     <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ r.course_subject_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--color-text)">
+          {{ studentLabel(r) }}
+          @if (r.student?.student_code) {
+            <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+          }
+        </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ r.enrollment_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
+        <dd class="text-sm text-(--color-text)">{{ subjectLabel(r) }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
+        <dd class="text-sm text-(--color-text)">{{ courseLabel(r) }}</dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
+        <dd class="text-sm text-(--color-text)">{{ termLabel(r) }}</dd>
       </div>
       @if (r.closed_at) {
         <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
           <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrado</p>
-          <p class="text-sm text-(--color-text)">El {{ closedAtLabel(r) }} por <span class="font-mono">{{ r.closed_by_employee_id ?? '—' }}</span></p>
+          <p class="text-sm text-(--color-text)">El {{ closedAtLabel(r) }}.</p>
         </div>
       }
       @if (r.descriptive_summary) {

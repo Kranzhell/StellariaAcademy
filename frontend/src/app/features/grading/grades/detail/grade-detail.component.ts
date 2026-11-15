@@ -7,13 +7,14 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
+import { personDisplayName } from '@core/utils/person-name';
 import { GradingService } from '@features/grading/grading.service';
 import {
   DescriptiveProgress,
@@ -22,6 +23,7 @@ import {
   QualitativeEbra,
 } from '@features/grading/grading.types';
 import {
+  descriptiveProgressTone,
   formatDateTime,
   formatGrade,
   qualitativeGradeLabel,
@@ -67,7 +69,6 @@ export class GradeDetailComponent {
 
   private readonly grading = inject(GradingService);
   private readonly session = inject(SessionService);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -109,34 +110,15 @@ export class GradeDetailComponent {
   }
 
   protected load(id: string): void {
-    const params = this.route.snapshot.queryParamMap;
-    const courseSubjectId = params.get('course_subject_id');
-    const evaluationId = params.get('evaluation_id');
-    const enrollmentId = params.get('enrollment_id');
-    if (!courseSubjectId || !evaluationId || !enrollmentId) {
-      this.notFound.set(true);
-      return;
-    }
     this.loading.set(true);
     this.loadError.set(null);
     this.notFound.set(false);
     this.grading
-      .listCourseSubjectGrades(courseSubjectId, {
-        evaluation_id: evaluationId,
-        enrollment_id: enrollmentId,
-        include_voided: true,
-        page: 1,
-        page_size: 50,
-      })
+      .getGrade(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
-          const found = response.items.find((grade) => grade.id === id) ?? null;
-          if (found) {
-            found.via_homeroom_view = response.via_homeroom_view;
-          }
-          this.grade.set(found);
-          this.notFound.set(found === null);
+        next: (grade) => {
+          this.grade.set(grade);
           this.loading.set(false);
         },
         error: (err) => {
@@ -157,13 +139,35 @@ export class GradeDetailComponent {
 
 
   protected gradeText(g: GradeResponse): string {
-    return formatGrade(g.quantitative_grade, g.qualitative_ebra);
+    return formatGrade(g.quantitative_grade, g.qualitative_ebra, g.descriptive_progress);
   }
 
   protected gradeTone(g: GradeResponse): string {
     if (g.quantitative_grade) return quantitativeGradeTone(g.quantitative_grade);
     if (g.qualitative_ebra) return qualitativeGradeTone(g.qualitative_ebra);
+    if (g.descriptive_progress) return descriptiveProgressTone(g.descriptive_progress);
     return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  }
+
+  protected studentLabel(g: GradeResponse): string {
+    return personDisplayName(g.student?.first_names, g.student?.last_names);
+  }
+
+  protected subjectLabel(g: GradeResponse): string {
+    return g.subject_name ?? '—';
+  }
+
+  protected courseLabel(g: GradeResponse): string {
+    const course = g.course;
+    if (!course) return '—';
+    const level = course.academic_level_name ?? 'Curso';
+    return `${level} · Sección ${course.section}`;
+  }
+
+  protected termLabel(g: GradeResponse): string {
+    if (!g.term) return '—';
+    const name = g.term.name ?? '';
+    return name ? `Lapso ${g.term.term_number} · ${name}` : `Lapso ${g.term.term_number}`;
   }
 
   protected qualitativeLabel(letter: NonNullable<GradeResponse['qualitative_ebra']>): string {

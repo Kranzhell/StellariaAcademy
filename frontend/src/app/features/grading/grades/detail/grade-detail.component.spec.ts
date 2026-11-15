@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
-import { GradeResponse, GradingPage } from '@features/grading/grading.types';
+import { GradeResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
 
 import { GradeDetailComponent } from './grade-detail.component';
@@ -32,25 +32,27 @@ const grade: GradeResponse = {
     term_id: '00000000-0000-0000-0000-000000000040',
     status: 'published',
   },
+  term: { id: '00000000-0000-0000-0000-000000000040', term_number: 1, name: 'Primer lapso' },
+  student: {
+    id: '00000000-0000-0000-0000-000000000050',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  subject_name: 'Matemática',
+  grading_regime: 'quantitative_1_20',
+  course: {
+    id: '00000000-0000-0000-0000-000000000060',
+    section: 'A',
+    school_year_id: '00000000-0000-0000-0000-000000000070',
+    academic_level_id: '00000000-0000-0000-0000-000000000080',
+    academic_level_name: '4.to Grado',
+    school_year_name: 'Año Escolar 2026-2027',
+  },
   via_homeroom_view: false,
 };
 
-const queryParams = {
-  course_subject_id: grade.course_subject_id,
-  evaluation_id: grade.evaluation_id,
-  enrollment_id: grade.enrollment_id,
-};
-
-const gradesUrl = `${environment.apiBaseUrl}/course-subjects/${grade.course_subject_id}/grades?evaluation_id=${grade.evaluation_id}&enrollment_id=${grade.enrollment_id}&include_voided=true&page=1&page_size=50`;
-
-const page = (items: GradeResponse[]): GradingPage<GradeResponse> => ({
-  items,
-  page: 1,
-  page_size: 50,
-  total_pages: 1,
-  total_items: items.length,
-  via_homeroom_view: false,
-});
+const gradeUrl = `${environment.apiBaseUrl}/grades/${grade.id}`;
 
 describe('GradeDetailComponent', () => {
   let fixture: ComponentFixture<GradeDetailComponent>;
@@ -69,20 +71,13 @@ describe('GradeDetailComponent', () => {
     }
   });
 
-  async function createComponent(
-    id: string,
-    params: Record<string, string> = queryParams,
-  ): Promise<void> {
+  async function createComponent(id: string): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [GradeDetailComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(params) } },
-        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(GradeDetailComponent);
@@ -93,19 +88,27 @@ describe('GradeDetailComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('loads the grade from the course-subject list and shows the evaluation title', async () => {
+  it('loads the grade by id and shows evaluation, student and subject names', async () => {
     await createComponent(grade.id);
-    const req = http.expectOne(gradesUrl);
+    const req = http.expectOne(gradeUrl);
     expect(req.request.method).toBe('GET');
-    req.flush(page([grade]));
+    req.flush(grade);
     fixture.detectChanges();
 
-    expect(fixture.debugElement.query(By.css('h1')).nativeElement.textContent).toContain('Examen 1');
+    const content = fixture.nativeElement.textContent as string;
+    expect(fixture.debugElement.query(By.css('h1')).nativeElement.textContent).toContain(
+      'Examen 1',
+    );
+    expect(content).toContain('Pérez, Ana');
+    expect(content).toContain('EST-1');
+    expect(content).toContain('Matemática');
+    expect(content).toContain('4.to Grado · Sección A');
+    expect(content).toContain('Lapso 1 · Primer lapso');
   });
 
-  it('shows the homeroom-view badge when the list is homeroom-only', async () => {
+  it('shows the homeroom-view badge when the grade is homeroom-only', async () => {
     await createComponent(grade.id);
-    http.expectOne(gradesUrl).flush({ ...page([grade]), via_homeroom_view: true });
+    http.expectOne(gradeUrl).flush({ ...grade, via_homeroom_view: true });
     fixture.detectChanges();
 
     const badges = fixture.debugElement.queryAll(By.css('[data-testid="homeroom-badge"]'));
@@ -113,26 +116,31 @@ describe('GradeDetailComponent', () => {
     expect(badges[0].nativeElement.textContent).toContain('Vista como docente-guía');
   });
 
-  it('hides the homeroom-view badge when the list is not homeroom-only', async () => {
+  it('hides the homeroom-view badge when the grade is not homeroom-only', async () => {
     await createComponent(grade.id);
-    http.expectOne(gradesUrl).flush(page([grade]));
+    http.expectOne(gradeUrl).flush(grade);
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('[data-testid="homeroom-badge"]'))).toBeNull();
   });
 
-  it('shows a not-found state when the grade is not in the list', async () => {
+  it('shows a not-found state when the backend responds 404', async () => {
     await createComponent('00000000-0000-0000-0000-000000000999');
-    http.expectOne(gradesUrl).flush(page([]));
+    http
+      .expectOne(`${environment.apiBaseUrl}/grades/00000000-0000-0000-0000-000000000999`)
+      .flush({ error: 'not_found' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
   });
 
-  it('shows a not-found state when the route lacks context params', async () => {
-    await createComponent(grade.id, {});
+  it('shows an error state when the backend responds 500', async () => {
+    await createComponent(grade.id);
+    http
+      .expectOne(gradeUrl)
+      .flush({ error: 'internal' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(fixture.debugElement.query(By.css('[data-testid="not-found"]'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).not.toBeNull();
   });
 });
