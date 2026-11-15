@@ -24,9 +24,10 @@ use crate::{
     models::{
         _entities::sea_orm_active_enums::TeacherAssignmentStatus,
         academic_terms, classrooms, course_subjects, courses, employees,
-        schedule_slots::{ActiveModel, Model, SlotFilters},
+        schedule_slots::{ActiveModel, Model, SlotFilters, SlotVisibility},
         school_years, teacher_assignments,
     },
+    services::teaching::teacher_scope::TeacherScope,
     services::{enrollments::ensure_year_open, scheduling::begin_txn},
     views::{
         common::Page,
@@ -111,32 +112,53 @@ pub async fn create(
     Ok(relations.response(&model))
 }
 
-/// Lista bloques activos paginados, con filtros por año, lapso, curso,
-/// docente, aula y día.
+/// Lista bloques activos paginados. Con `scope` (Docente autenticado) solo se
+/// devuelven sus asignaciones directas y las secciones donde es guía.
 pub async fn list(
     ctx: &AppContext,
     query: &ListScheduleSlotsQuery,
+    scope: Option<&TeacherScope>,
 ) -> Result<Page<ScheduleSlotResponse>> {
+    let visibility = scope.map(|scope| SlotVisibility {
+        course_subject_ids: scope.direct_course_subject_ids().to_vec(),
+        course_ids: scope.homeroom_course_ids().to_vec(),
+    });
     let filters = SlotFilters {
         school_year_id: query.school_year_id,
         term_id: query.term_id,
         course_id: query.course_id,
-        teacher_employee_id: query.teacher_employee_id,
+        // El alcance manda: un docente no puede filtrar la agenda de otro.
+        teacher_employee_id: if scope.is_some() {
+            None
+        } else {
+            query.teacher_employee_id
+        },
         classroom_id: query.classroom_id,
         day_of_week: query.day_of_week,
     };
-    let page = Model::paginate_active(&ctx.db, &query.pagination, &filters, None).await?;
+    let page =
+        Model::paginate_active(&ctx.db, &query.pagination, &filters, visibility.as_ref()).await?;
     let relations = Relations::load(&ctx.db, &page.page).await?;
     Ok(Page::map(page, |slot| relations.response(&slot)))
 }
 
-/// Devuelve un bloque activo por id.
+/// Devuelve un bloque activo por id. Un Docente solo ve bloques dentro de su
+/// alcance; fuera de él la respuesta es `404` para no filtrar existencia.
 ///
 /// # Errors
 ///
-/// `404` si no existe o está borrado.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<ScheduleSlotResponse> {
+/// `404` si no existe, está borrado o queda fuera del alcance docente.
+pub async fn get(
+    ctx: &AppContext,
+    id: Uuid,
+    scope: Option<&TeacherScope>,
+) -> Result<ScheduleSlotResponse> {
     let slot = Model::find_active_by_id(&ctx.db, id).await?;
+    if let Some(scope) = scope
+        && !scope.can_view_slot(&slot)
+    {
+        return Err(errors::not_found_error("Schedule slot was not found"));
+    }
     let relations = Relations::load(&ctx.db, std::slice::from_ref(&slot)).await?;
     Ok(relations.response(&slot))
 }
