@@ -17,12 +17,12 @@ use crate::{
     },
     errors,
     services::{
-        grading::{access::GradingAccess, evaluations, grades},
+        grading::{access::GradingAccess, evaluations, grades, term_results},
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
-        CreateEvaluationRequest, GradeRequest, ListEvaluationsQuery, ListGradesQuery,
-        UpdateEvaluationRequest, VoidGradeRequest,
+        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, ListEvaluationsQuery,
+        ListGradesQuery, ListTermResultsQuery, UpdateEvaluationRequest, VoidGradeRequest,
     },
 };
 
@@ -160,6 +160,33 @@ async fn list_course_subject_grades(
     format::json(grades::list_for_course_subject(&ctx, course_subject_id, &query, &access).await?)
 }
 
+// ── Resultados de lapso ────────────────────────────────────────────────────
+
+#[debug_handler]
+async fn calculate_term_results(
+    State(ctx): State<AppContext>,
+    Path((course_subject_id, term_id)): Path<(Uuid, Uuid)>,
+    user: CurrentUser,
+    _: RequirePermission<GradeManage>,
+    Json(req): Json<CalculateTermResultsRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    let access = access_for(&ctx, &user).await?;
+    format::json(term_results::calculate(&ctx, course_subject_id, term_id, &req, &access).await?)
+}
+
+#[debug_handler]
+async fn list_term_results(
+    State(ctx): State<AppContext>,
+    Path(course_subject_id): Path<Uuid>,
+    Query(query): Query<ListTermResultsQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    format::json(term_results::list(&ctx, course_subject_id, &query, &access).await?)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
@@ -185,5 +212,13 @@ pub fn routes() -> Routes {
         .add(
             "/course-subjects/{course_subject_id}/grades",
             get(list_course_subject_grades),
+        )
+        .add(
+            "/course-subjects/{course_subject_id}/terms/{term_id}/results/calculate",
+            post(calculate_term_results),
+        )
+        .add(
+            "/course-subjects/{course_subject_id}/term-results",
+            get(list_term_results),
         )
 }

@@ -7,9 +7,11 @@
 
 pub mod evaluations;
 pub mod grades;
+pub mod term_results;
 
 pub use evaluations::*;
 pub use grades::*;
+pub use term_results::*;
 
 use sea_orm::entity::prelude::Decimal;
 use serde::Serialize;
