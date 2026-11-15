@@ -108,3 +108,81 @@ fn dedup(values: Vec<Uuid>) -> Vec<Uuid> {
         .into_iter()
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use chrono::NaiveTime;
+    use sea_orm::entity::prelude::DateTimeWithTimeZone;
+
+    use super::*;
+
+    fn id(value: u128) -> Uuid {
+        Uuid::from_u128(value)
+    }
+
+    fn slot(course_subject_id: Uuid, course_id: Uuid) -> schedule_slots::Model {
+        let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+        schedule_slots::Model {
+            id: id(99),
+            school_year_id: id(1),
+            term_id: None,
+            course_id,
+            course_subject_id,
+            teacher_assignment_id: id(2),
+            teacher_employee_id: id(3),
+            classroom_id: None,
+            day_of_week: 1,
+            starts_at: NaiveTime::from_hms_opt(8, 0, 0).expect("valid start time"),
+            ends_at: NaiveTime::from_hms_opt(9, 0, 0).expect("valid end time"),
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+        }
+    }
+
+    fn scope(direct: Vec<Uuid>, homeroom: Vec<Uuid>) -> TeacherScope {
+        TeacherScope {
+            direct_course_subject_ids: direct,
+            homeroom_course_ids: homeroom,
+        }
+    }
+
+    #[test]
+    fn empty_scope_sees_nothing_and_writes_nothing() {
+        let scope = TeacherScope::empty();
+        assert!(scope.is_empty());
+        assert!(!scope.can_view_slot(&slot(id(10), id(20))));
+        assert!(!scope.can_write_course_subject(id(10)));
+    }
+
+    #[test]
+    fn direct_assignment_grants_view_and_write() {
+        let scope = scope(vec![id(10)], vec![]);
+        assert!(!scope.is_empty());
+        assert!(scope.can_view_slot(&slot(id(10), id(20))));
+        assert!(scope.can_write_course_subject(id(10)));
+        assert!(!scope.can_write_course_subject(id(11)));
+    }
+
+    #[test]
+    fn homeroom_grants_view_but_never_write() {
+        let scope = scope(vec![], vec![id(20)]);
+        assert!(!scope.is_empty());
+        assert!(scope.can_view_slot(&slot(id(10), id(20))));
+        assert!(!scope.can_write_course_subject(id(10)));
+        assert!(!scope.can_write_course_subject(id(21)));
+    }
+
+    #[test]
+    fn accessors_expose_the_direct_and_homeroom_ids() {
+        let scope = scope(vec![id(10), id(11)], vec![id(20)]);
+        assert_eq!(scope.direct_course_subject_ids(), &[id(10), id(11)]);
+        assert_eq!(scope.homeroom_course_ids(), &[id(20)]);
+    }
+
+    #[test]
+    fn a_slot_outside_both_columns_is_invisible() {
+        let scope = scope(vec![id(10)], vec![id(20)]);
+        assert!(!scope.can_view_slot(&slot(id(11), id(21))));
+    }
+}
