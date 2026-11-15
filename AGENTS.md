@@ -188,6 +188,29 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   (`courses.homeroom_teacher_id`) solo habilita lectura del horario de su
   sección. Borrar un curso soft-deletea en cascada materias, asignaciones y
   bloques.
+- **Grading (Fase 6a)**: servicios en
+  `services/grading/{access,evaluations,grades,term_results,preschool,calc}.rs`,
+  `controllers/grading.rs` fino y DTOs en `views/grading/`. Toda escritura
+  exige año abierto (`409 school_year_closed`) y lapso abierto o con
+  `force_open` (`409 academic_term_closed`). Los pesos y promedios se calculan
+  con `rust_decimal` (half-up a 2 decimales), nunca `f64`.
+  **Evaluaciones**: `draft → published → closed | cancelled` (terminales, sin
+  reapertura); `evaluation_number` y `created_by` los deriva el servicio; el
+  peso solo existe en Bachillerato y la suma de evaluaciones no canceladas no
+  supera 100% (`409 evaluation_weight_exceeded`). El cierre de lapso considera
+  evaluaciones `published`/`closed`.
+  **Notas** (`student_evaluation_grades`, append-only): exactamente un tipo por
+  régimen (numérica 1.00–20.00, EBRA `E/B/R/A` o progreso descriptivo); corregir
+  anula la vigente y crea otra con `supersedes_grade_id`; anular exige motivo y
+  la nota anulada se excluye del denominador del lapso (nunca se usa `0`).
+  **Cierre de lapso**: Bachillerato promedia exacto y exige pesos == 100%
+  (`409 evaluation_weights_incomplete`); Primaria sintetiza EBRA por moda
+  (desempate `E > B > R > A`); Preescolar persiste el `descriptive_summary`
+  enviado por el docente. **TeacherScope**: escribir exige asignación activa
+  (`403 forbidden` fuera de alcance); la guía solo lee con
+  `via_homeroom_view = true`. Códigos 409 adicionales:
+  `evaluation_status_invalid`, `evaluation_not_published`,
+  `grade_regime_mismatch`, `grade_already_voided`, `enrollment_not_active`.
 - **Contraseñas**: Argon2, **mínimo 8** caracteres. Login timing-safe contra
   enumeración de usuarios.
 - Comentarios y strings de log en español; mensajes de error al usuario
