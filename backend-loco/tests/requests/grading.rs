@@ -1330,3 +1330,564 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
     assert_eq!(status, 403);
     assert_eq!(body["error"], "forbidden");
 }
+
+// ── Fixtures de Fase 6b: anual, reparación, boletín, gradebook y alcance ──
+
+async fn calculate_annual(app: &TestApp, token: &str, course_subject_id: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post(&format!(
+            "/api/v1/course-subjects/{course_subject_id}/annual-result/calculate"
+        ))
+        .add_header(key, value)
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+async fn annual_results(app: &TestApp, token: &str, course_subject_id: &str) -> Value {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/course-subjects/{course_subject_id}/annual-results?page=1&page_size=50"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    body_json(&response.text())
+}
+
+async fn apply_remediation(
+    app: &TestApp,
+    token: &str,
+    annual_result_id: &str,
+    payload: Value,
+) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post(&format!(
+            "/api/v1/annual-results/{annual_result_id}/remediation"
+        ))
+        .add_header(key, value)
+        .json(&payload)
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+async fn report_card(app: &TestApp, token: &str, enrollment_id: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get(&format!("/api/v1/enrollments/{enrollment_id}/report-card"))
+        .add_header(key, value)
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+async fn my_scope(app: &TestApp, token: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get("/api/v1/my-scope")
+        .add_header(key, value)
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+async fn gradebook(
+    app: &TestApp,
+    token: &str,
+    course_subject_id: &str,
+    term_id: &str,
+) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/gradebook?course_subject_id={course_subject_id}&term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
+fn annual_for<'a>(results: &'a Value, enrollment_id: &str) -> &'a Value {
+    results["items"]
+        .as_array()
+        .expect("annual results should be an array")
+        .iter()
+        .find(|row| row["enrollment_id"] == enrollment_id)
+        .expect("annual result for enrollment")
+}
+
+fn scope_item<'a>(scope: &'a Value, course_subject_id: &str) -> &'a Value {
+    scope["course_subjects"]
+        .as_array()
+        .expect("scope course_subjects should be an array")
+        .iter()
+        .find(|row| row["id"] == course_subject_id)
+        .expect("course subject in scope")
+}
+
+// ── 8. Anual de Bachillerato: media exacta de 3 lapsos y CEIL ─────────────
+
+#[tokio::test]
+async fn annual_result_high_school_three_terms_average_and_ceil() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        open_term(&app, &director, &year_id, term_id).await;
+    }
+    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let teacher = create_employee(&app, &director, "DOC-ANUAL-CEIL", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática Anual", false).await;
+    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
+
+    let nine = create_student(&app, &director, "EST-ANUAL-9").await;
+    let ten = create_student(&app, &director, "EST-ANUAL-10").await;
+    let nine_enrollment = create_enrollment(&app, &director, &nine, &course).await;
+    let ten_enrollment = create_enrollment(&app, &director, &ten, &course).await;
+
+    for (index, term_id) in term_ids.iter().enumerate() {
+        let evaluation = create_evaluation(
+            &app,
+            &director,
+            &cs.id,
+            term_id,
+            &format!("Examen {}", index + 1),
+            Some(100.0),
+        )
+        .await;
+        publish(&app, &director, &id_of(&evaluation)).await;
+        put_quantitative(&app, &director, &id_of(&evaluation), &nine_enrollment, 9.0).await;
+        put_quantitative(&app, &director, &id_of(&evaluation), &ten_enrollment, 9.01).await;
+        let (status, body) = calculate(&app, &director, &cs.id, term_id, json!({})).await;
+        assert_eq!(status, 200, "cierre del lapso {index}: {body}");
+    }
+
+    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
+    assert_eq!(status, 200, "cierre anual: {body}");
+    assert_eq!(body["calculated"], 2);
+    assert_eq!(body["skipped"], 0);
+
+    let results = annual_results(&app, &director, &cs.id).await;
+    let nine_result = annual_for(&results, &nine_enrollment);
+    assert_eq!(nine_result["status"], "in_remediation");
+    assert_eq!(nine_result["regular_grade"], "9.00");
+    assert_eq!(nine_result["final_grade"], 9);
+    assert!(nine_result["final_letter"].is_null());
+
+    let ten_result = annual_for(&results, &ten_enrollment);
+    assert_eq!(ten_result["status"], "passed");
+    assert_eq!(ten_result["regular_grade"], "9.01");
+    assert_eq!(
+        ten_result["final_grade"], 10,
+        "CEIL(9.01) redondea a 10 y aprueba"
+    );
+}
+
+// ── 9. Reparación de Bachillerato y rechazo por régimen/estado ────────────
+
+#[tokio::test]
+async fn annual_result_high_school_remediation_lifecycle() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        open_term(&app, &director, &year_id, term_id).await;
+    }
+    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let teacher = create_employee(&app, &director, "DOC-REPA", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática Repa", false).await;
+    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
+
+    let approves = create_student(&app, &director, "EST-REPA-OK").await;
+    let fails = create_student(&app, &director, "EST-REPA-FAIL").await;
+    let already_passed = create_student(&app, &director, "EST-REPA-PASS").await;
+    let approves_enrollment = create_enrollment(&app, &director, &approves, &course).await;
+    let fails_enrollment = create_enrollment(&app, &director, &fails, &course).await;
+    let passed_enrollment = create_enrollment(&app, &director, &already_passed, &course).await;
+
+    for (index, term_id) in term_ids.iter().enumerate() {
+        let evaluation = create_evaluation(
+            &app,
+            &director,
+            &cs.id,
+            term_id,
+            &format!("Examen {}", index + 1),
+            Some(100.0),
+        )
+        .await;
+        publish(&app, &director, &id_of(&evaluation)).await;
+        put_quantitative(
+            &app,
+            &director,
+            &id_of(&evaluation),
+            &approves_enrollment,
+            8.0,
+        )
+        .await;
+        put_quantitative(
+            &app,
+            &director,
+            &id_of(&evaluation),
+            &fails_enrollment,
+            8.75,
+        )
+        .await;
+        put_quantitative(
+            &app,
+            &director,
+            &id_of(&evaluation),
+            &passed_enrollment,
+            15.0,
+        )
+        .await;
+        calculate(&app, &director, &cs.id, term_id, json!({})).await;
+    }
+    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
+    assert_eq!(status, 200, "cierre anual: {body}");
+
+    let results = annual_results(&app, &director, &cs.id).await;
+    let approves_id = id_of(annual_for(&results, &approves_enrollment));
+    let fails_id = id_of(annual_for(&results, &fails_enrollment));
+    let passed_id = id_of(annual_for(&results, &passed_enrollment));
+
+    // Reparación aprobada: 12.50 → CEIL 13 y passed_remediation.
+    let (status, body) = apply_remediation(
+        &app,
+        &director,
+        &approves_id,
+        json!({ "remediation_grade": 12.5, "remediation_notes": "Evaluación de revisión" }),
+    )
+    .await;
+    assert_eq!(status, 200, "reparación aprobada: {body}");
+    assert_eq!(body["status"], "passed_remediation");
+    assert_eq!(body["remediation_grade"], "12.50");
+    assert_eq!(body["final_grade"], 13);
+
+    let (status, body) = apply_remediation(
+        &app,
+        &director,
+        &approves_id,
+        json!({ "remediation_grade": 14.0 }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "annual_result_not_in_remediation");
+
+    // Reparación reprobada: 7.20 → failed y definitiva CEIL 8.
+    let (status, body) = apply_remediation(
+        &app,
+        &director,
+        &fails_id,
+        json!({ "remediation_grade": 7.2 }),
+    )
+    .await;
+    assert_eq!(status, 200, "reparación reprobada: {body}");
+    assert_eq!(body["status"], "failed");
+    assert_eq!(body["remediation_grade"], "7.20");
+    assert_eq!(body["final_grade"], 8);
+
+    // Un alumno ya aprobado no entra a reparación.
+    let (status, body) = apply_remediation(
+        &app,
+        &director,
+        &passed_id,
+        json!({ "remediation_grade": 15.0 }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "annual_result_not_in_remediation");
+
+    // Primaria: el cierre anual existe, pero la reparación se rechaza por régimen.
+    let primary = level_by_number(&app, &director, "primary", 3).await;
+    let language = create_subject(&app, &director, "Lengua Repa", false).await;
+    let primary_course =
+        create_course(&app, &director, &year_id, &primary, "B", Some(&teacher)).await;
+    let primary_cs = add_course_subject(&app, &director, &primary_course, &language, None).await;
+    let kid = create_student(&app, &director, "EST-REPA-PRIM").await;
+    let kid_enrollment = create_enrollment(&app, &director, &kid, &primary_course).await;
+    for (index, term_id) in term_ids.iter().enumerate() {
+        let evaluation = create_evaluation(
+            &app,
+            &director,
+            &primary_cs.id,
+            term_id,
+            &format!("Indicador {}", index + 1),
+            None,
+        )
+        .await;
+        publish(&app, &director, &id_of(&evaluation)).await;
+        put_ebra(&app, &director, &id_of(&evaluation), &kid_enrollment, "E").await;
+        calculate(&app, &director, &primary_cs.id, term_id, json!({})).await;
+    }
+    let (status, body) = calculate_annual(&app, &director, &primary_cs.id).await;
+    assert_eq!(status, 200, "cierre anual primaria: {body}");
+    let primary_results = annual_results(&app, &director, &primary_cs.id).await;
+    let primary_annual = id_of(annual_for(&primary_results, &kid_enrollment));
+    let (status, body) = apply_remediation(
+        &app,
+        &director,
+        &primary_annual,
+        json!({ "remediation_grade": 12.0 }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "remediation_regime_invalid");
+
+    // Año cerrado: el cierre anual deja de estar permitido.
+    close_year(&app, &director, &year_id).await;
+    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "school_year_closed");
+}
+
+// ── 10. Primaria: literal integral del grado y boletín incompleto ─────────
+
+#[tokio::test]
+async fn annual_result_and_report_card_primary_aggregates_all_subjects_and_all_three_terms_to_a_to_e()
+ {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        open_term(&app, &director, &year_id, term_id).await;
+    }
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let teacher = create_employee(&app, &director, "DOC-INTEGRAL", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática Integral", false).await;
+    let language = create_subject(&app, &director, "Lengua Integral", false).await;
+    let course = create_course(&app, &director, &year_id, &primary, "A", Some(&teacher)).await;
+    let math_cs = add_course_subject(&app, &director, &course, &math, None).await;
+    let language_cs = add_course_subject(&app, &director, &course, &language, None).await;
+
+    let student = create_student(&app, &director, "EST-INTEGRAL").await;
+    let enrollment = create_enrollment(&app, &director, &student, &course).await;
+
+    for (course_subject, letter) in [(&math_cs, "E"), (&language_cs, "B")] {
+        for (index, term_id) in term_ids.iter().enumerate() {
+            let evaluation = create_evaluation(
+                &app,
+                &director,
+                &course_subject.id,
+                term_id,
+                &format!("Indicador {}", index + 1),
+                None,
+            )
+            .await;
+            publish(&app, &director, &id_of(&evaluation)).await;
+            put_ebra(&app, &director, &id_of(&evaluation), &enrollment, letter).await;
+            let (status, body) =
+                calculate(&app, &director, &course_subject.id, term_id, json!({})).await;
+            assert_eq!(status, 200, "cierre de lapso: {body}");
+        }
+    }
+
+    let (status, body) = calculate_annual(&app, &director, &math_cs.id).await;
+    assert_eq!(status, 200, "anual de Matemática: {body}");
+    let (status, body) = calculate_annual(&app, &director, &language_cs.id).await;
+    assert_eq!(status, 200, "anual de Lengua: {body}");
+
+    let math_results = annual_results(&app, &director, &math_cs.id).await;
+    assert_eq!(annual_for(&math_results, &enrollment)["final_letter"], "A");
+    let language_results = annual_results(&app, &director, &language_cs.id).await;
+    assert_eq!(
+        annual_for(&language_results, &enrollment)["final_letter"],
+        "B"
+    );
+
+    let (status, card) = report_card(&app, &director, &enrollment).await;
+    assert_eq!(status, 200, "boletín integral: {card}");
+    assert_eq!(card["integral_letter"], "A");
+    assert!(card["general_average"].is_null());
+    assert_eq!(card["subjects"].as_array().expect("subjects").len(), 2);
+    let first_subject = &card["subjects"][0];
+    assert_eq!(
+        first_subject["term_results"]
+            .as_array()
+            .expect("terms")
+            .len(),
+        3
+    );
+
+    // Una materia sin lapsos cierra el año como omitida y bloquea el boletín.
+    let science = create_subject(&app, &director, "Ciencias Integral", false).await;
+    let science_cs = add_course_subject(&app, &director, &course, &science, None).await;
+    let (status, body) = calculate_annual(&app, &director, &science_cs.id).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["calculated"], 0);
+    assert_eq!(body["skipped"], 1);
+
+    let (status, card) = report_card(&app, &director, &enrollment).await;
+    assert_eq!(status, 409);
+    assert_eq!(card["error"], "report_card_incomplete");
+
+    // Retirar la materia incompleta restituye el literal integral.
+    let (key, value) = header(&director);
+    let deleted = app
+        .server
+        .delete(&format!(
+            "/api/v1/courses/{course}/subjects/{}",
+            science_cs.id
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (status, card) = report_card(&app, &director, &enrollment).await;
+    assert_eq!(status, 200, "boletín tras retirar la materia: {card}");
+    assert_eq!(card["integral_letter"], "A");
+}
+
+// ── 11. my-scope, gradebook y boletín: alcance docente y guía ─────────────
+
+#[tokio::test]
+async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &director, &year_id, "active").await;
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+
+    let guide = create_employee(&app, &director, "DOC-GUIA-6B", "teacher").await;
+    let specialist = create_employee(&app, &director, "DOC-ESP-6B", "teacher").await;
+    let high_school = level_by_number(&app, &director, "high_school", 4).await;
+    let math = create_subject(&app, &director, "Matemática 6b", false).await;
+    let history = create_subject(&app, &director, "Historia 6b", false).await;
+    let course = create_course(&app, &director, &year_id, &high_school, "A", Some(&guide)).await;
+    let math_cs = add_course_subject(&app, &director, &course, &math, Some(&guide)).await;
+    let history_cs =
+        add_course_subject(&app, &director, &course, &history, Some(&specialist)).await;
+    let math_eval = create_evaluation(
+        &app,
+        &director,
+        &math_cs.id,
+        &term_id,
+        "Examen de Matemática",
+        Some(100.0),
+    )
+    .await;
+    let history_eval = create_evaluation(
+        &app,
+        &director,
+        &history_cs.id,
+        &term_id,
+        "Ensayo de Historia",
+        Some(100.0),
+    )
+    .await;
+    publish(&app, &director, &id_of(&math_eval)).await;
+    publish(&app, &director, &id_of(&history_eval)).await;
+    let student = create_student(&app, &director, "EST-6B-SCOPE").await;
+    let enrollment = create_enrollment(&app, &director, &student, &course).await;
+
+    let guide_token = teacher_session(&app, &guide, "guia6b@test.edu").await;
+    let specialist_token = teacher_session(&app, &specialist, "especialista6b@test.edu").await;
+
+    // my-scope del guía: Matemática se escribe; Historia solo se lee.
+    let (status, scope) = my_scope(&app, &guide_token).await;
+    assert_eq!(status, 200, "my-scope del guía: {scope}");
+    assert!(
+        scope["stages"]
+            .as_array()
+            .expect("stages")
+            .contains(&json!("high_school"))
+    );
+    assert_eq!(scope_item(&scope, &math_cs.id)["can_write"], true);
+    assert_eq!(scope_item(&scope, &history_cs.id)["can_write"], false);
+
+    // Gradebook: asignación directa escribe; la guía de la sección solo lee.
+    let (status, math_book) = gradebook(&app, &guide_token, &math_cs.id, &term_id).await;
+    assert_eq!(status, 200, "gradebook propio: {math_book}");
+    assert_eq!(math_book["can_write"], true);
+    assert_eq!(math_book["via_homeroom_view"], false);
+    assert_eq!(
+        math_book["evaluations"]
+            .as_array()
+            .expect("evaluations")
+            .len(),
+        1
+    );
+    assert_eq!(
+        math_book["enrollments"]
+            .as_array()
+            .expect("enrollments")
+            .len(),
+        1
+    );
+    assert_eq!(
+        math_book["course_subject"]["grading_regime"],
+        "quantitative_1_20"
+    );
+
+    let (status, history_book) = gradebook(&app, &guide_token, &history_cs.id, &term_id).await;
+    assert_eq!(
+        status, 200,
+        "gradebook de la sección guiada: {history_book}"
+    );
+    assert_eq!(history_book["via_homeroom_view"], true);
+    assert_eq!(history_book["can_write"], false);
+
+    let (status, body) = gradebook(&app, &specialist_token, &math_cs.id, &term_id).await;
+    assert_eq!(status, 403, "el especialista no ve otra materia: {body}");
+
+    // Boletín: el guía lee toda la sección; el especialista no.
+    let (status, card) = report_card(&app, &guide_token, &enrollment).await;
+    assert_eq!(status, 200, "boletín del guía: {card}");
+    assert_eq!(card["via_homeroom_view"], true);
+    assert_eq!(card["subjects"].as_array().expect("subjects").len(), 2);
+
+    let (status, body) = report_card(&app, &specialist_token, &enrollment).await;
+    assert_eq!(status, 403, "el especialista no ve el boletín: {body}");
+
+    // Directivos: todo el año activo en solo lectura salvo asignación propia.
+    let (status, director_scope) = my_scope(&app, &director).await;
+    assert_eq!(status, 200, "my-scope del director: {director_scope}");
+    assert_eq!(scope_item(&director_scope, &math_cs.id)["can_write"], false);
+    assert_eq!(
+        scope_item(&director_scope, &history_cs.id)["can_write"],
+        false
+    );
+    let (status, director_book) = gradebook(&app, &director, &math_cs.id, &term_id).await;
+    assert_eq!(status, 200);
+    assert_eq!(director_book["can_write"], false);
+
+    // Administrativo: lectura global del boletín.
+    let administrative = create_employee(&app, &director, "ADM-6B", "administrative").await;
+    let administrative_token = teacher_session(&app, &administrative, "admin6b@test.edu").await;
+    let (status, card) = report_card(&app, &administrative_token, &enrollment).await;
+    assert_eq!(status, 200, "boletín del administrativo: {card}");
+    assert_eq!(card["via_homeroom_view"], false);
+}
