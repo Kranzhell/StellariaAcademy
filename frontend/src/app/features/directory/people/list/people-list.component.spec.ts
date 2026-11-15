@@ -249,6 +249,38 @@ describe('PeopleListComponent', () => {
       expect(cards[0].nativeElement.textContent).toContain('Lovelace');
     });
 
+    it('omits document_type when the number is empty (alta sin cédula)', async () => {
+      await createComponent();
+      initialRequest.flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        first_names: 'Niña',
+        last_names: 'Sin Cédula',
+        document_type: 'V',
+        document_number: '   ',
+        gender: 'female',
+      });
+
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="wizard-submit"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/people`);
+      expect(req.request.body.document_type).toBeUndefined();
+      expect(req.request.body.document_number).toBeUndefined();
+
+      req.flush(person('00000000-0000-0000-0000-000000000778', 'Sin Cédula'));
+    });
+
     it('shows the errorMessage inside the dialog when the POST fails', async () => {
       await createComponent();
       initialRequest.flush(emptyPage);

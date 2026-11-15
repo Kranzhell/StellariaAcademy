@@ -9,12 +9,12 @@ import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateEmployeeRequest,
-  DocumentType,
   EmployeeResponse,
   EmployeeType,
   GenderType,
   Page,
 } from '@features/directory/directory.types';
+import { documentNumberValidator, optionalDocumentPayload } from '@features/directory/utils/optional-document';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -133,7 +133,10 @@ export class EmployeesListComponent {
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     document_type: new FormControl('V', { nonNullable: true }),
-    document_number: new FormControl('', { nonNullable: true }),
+    document_number: new FormControl('', {
+      nonNullable: true,
+      validators: [documentNumberValidator()],
+    }),
     gender: new FormControl('female', { nonNullable: true }),
     birth_date: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
@@ -269,13 +272,14 @@ export class EmployeesListComponent {
     this.createSubmitting.set(true);
     this.createError.set(null);
     const raw = this.createForm.getRawValue();
+    const document = optionalDocumentPayload(raw);
     const request: CreateEmployeeRequest = {
       employee_type: raw.employee_type as EmployeeType,
       person: {
         first_names: raw.first_names.trim(),
         last_names: raw.last_names.trim(),
-        document_type: (raw.document_type || undefined) as DocumentType | undefined,
-        document_number: raw.document_number.trim() || undefined,
+        document_type: document.document_type,
+        document_number: document.document_number,
         gender: (raw.gender || undefined) as GenderType | undefined,
         birth_date: raw.birth_date || undefined,
         phone: raw.phone.trim() || undefined,

@@ -192,7 +192,7 @@
         <stl-text-input
           inputId="emp-document-number"
           label="Número de documento"
-          helperText="Sin separadores ni puntos."
+          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
           [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
           [touched]="createForm.controls.document_number.touched"
           [formControl]="createForm.controls.document_number" />
@@ -232,7 +232,7 @@
         <stl-text-input
           inputId="emp-employee-code"
           label="Código"
-          helperText="Opcional. Si lo omites, el backend puede auto-generarlo."
+          helperText="Opcional. Código interno del empleado; si lo omites queda vacío."
           [invalid]="createForm.controls.employee_code.invalid && createForm.controls.employee_code.touched"
           [touched]="createForm.controls.employee_code.touched"
           [formControl]="createForm.controls.employee_code" />
@@ -254,7 +254,7 @@
       <stl-date-input
         inputId="emp-hired-on"
         label="Fecha de ingreso"
-        helperText="Si la dejas vacía, se usará la fecha de hoy."
+        helperText="Opcional. Si la omites, el empleado queda sin fecha de ingreso."
         [invalid]="createForm.controls.hired_on.invalid && createForm.controls.hired_on.touched"
         [touched]="createForm.controls.hired_on.touched"
         [formControl]="createForm.controls.hired_on" />

@@ -157,7 +157,6 @@ describe('GuardiansListComponent', () => {
         person: {
           first_names: 'Ana',
           last_names: 'Lovelace',
-          document_type: 'V',
           gender: 'female',
         },
         occupation: 'Docente',

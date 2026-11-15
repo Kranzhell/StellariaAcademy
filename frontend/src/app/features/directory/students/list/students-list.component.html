@@ -170,7 +170,7 @@
         <stl-text-input
           inputId="stu-document-number"
           label="Número de documento"
-          helperText="Sin separadores ni puntos."
+          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
           [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
           [touched]="createForm.controls.document_number.touched"
           [formControl]="createForm.controls.document_number" />
@@ -202,14 +202,14 @@
         <stl-text-input
           inputId="stu-student-code"
           label="Código"
-          helperText="Opcional. Si lo omites, el backend puede auto-generarlo."
+          helperText="Opcional. Código interno del estudiante; si lo omites queda vacío."
           [invalid]="createForm.controls.student_code.invalid && createForm.controls.student_code.touched"
           [touched]="createForm.controls.student_code.touched"
           [formControl]="createForm.controls.student_code" />
         <stl-date-input
           inputId="stu-admission-date"
           label="Fecha de ingreso"
-          helperText="Si la dejas vacía, se usará la fecha de hoy."
+          helperText="Opcional. Si la omites, el estudiante queda sin fecha de ingreso."
           [invalid]="createForm.controls.admission_date.invalid && createForm.controls.admission_date.touched"
           [touched]="createForm.controls.admission_date.touched"
           [formControl]="createForm.controls.admission_date" />

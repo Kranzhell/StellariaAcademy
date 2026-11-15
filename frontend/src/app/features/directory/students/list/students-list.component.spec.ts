@@ -161,7 +161,6 @@ describe('StudentsListComponent', () => {
         person: {
           first_names: 'Ada',
           last_names: 'Lovelace',
-          document_type: 'V',
           gender: 'female',
         },
         student_code: 'EST-002',

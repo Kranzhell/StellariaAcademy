@@ -170,7 +170,7 @@
         <stl-text-input
           inputId="gua-document-number"
           label="Número de documento"
-          helperText="Sin separadores ni puntos."
+          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
           [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
           [touched]="createForm.controls.document_number.touched"
           [formControl]="createForm.controls.document_number" />

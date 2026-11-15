@@ -176,7 +176,7 @@
           label="Número de documento"
           [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
           [touched]="createForm.controls.document_number.touched"
-          helperText="Sin separadores ni puntos."
+          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
           [formControl]="createForm.controls.document_number" />
       </div>
     </fieldset>

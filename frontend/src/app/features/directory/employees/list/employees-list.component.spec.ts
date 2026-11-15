@@ -179,7 +179,6 @@ describe('EmployeesListComponent', () => {
         person: {
           first_names: 'Ada',
           last_names: 'Lovelace',
-          document_type: 'V',
           gender: 'female',
         },
         position: 'Docente titular',

@@ -166,7 +166,7 @@ export class PersonDetailComponent {
       birth_date: p.birth_date ?? '',
       address: p.address ?? '',
       phone: p.phone ?? '',
-      email: '',
+      email: p.email ?? '',
     });
     this.editOpen.set(true);
   }
@@ -192,10 +192,8 @@ export class PersonDetailComponent {
       birth_date: raw.birth_date || undefined,
       address: raw.address.trim() || undefined,
       phone: raw.phone.trim() || undefined,
-      // `email` no viene del GET (backend lo devuelve null), por lo que el
-      // form lo arranca vacío. Si el usuario lo deja vacío, enviamos ""
-      // para que el backend borre el citext; si lo rellena, persistimos
-      // el nuevo valor.
+      // El email se precarga con `person.email`: si el usuario lo borra, la
+      // cadena vacía limpia el contacto de forma intencional (no silenciosa).
       email: raw.email.trim(),
     };
     this.directory
