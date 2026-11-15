@@ -1,0 +1,144 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
+        <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Resultados anuales</h1>
+      </div>
+      <button
+        type="button"
+        data-testid="calculate-annual"
+        [disabled]="!canCalculate() || calculateSubmitting()"
+        (click)="calculate()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">workspace_premium</span>
+        Cerrar año
+      </button>
+    </div>
+  </header>
+
+  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
+    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
+    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Resultados anuales</a>
+    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Boletín</a>
+  </nav>
+
+  <form
+    [formGroup]="filterForm"
+    data-testid="annual-results-filter"
+    class="grid gap-3 sm:grid-cols-2 border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    <stl-select
+      inputId="annual-filter-course"
+      label="Curso"
+      [required]="true"
+      [options]="courseOptions()"
+      [formControl]="filterForm.controls.course_id" />
+    <stl-select
+      inputId="annual-filter-course-subject"
+      label="Materia"
+      [required]="true"
+      helperText="Selecciona primero un curso."
+      [options]="courseSubjectOptions()"
+      [formControl]="filterForm.controls.course_subject_id" />
+  </form>
+
+  @if (calculateMessage(); as message) {
+    <p data-testid="calculate-success" class="text-sm px-3 py-2 rounded-lg bg-(--color-surface) border border-(--color-border)">{{ message }}</p>
+  }
+  @if (calculateError(); as error) {
+    <p role="alert" data-testid="calculate-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ error }}</p>
+  }
+
+  @if (!contextReady()) {
+    <div data-testid="select-context" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">filter_alt</span>
+      <p class="font-medium text-(--color-text)">Selecciona un curso y una materia</p>
+      <p class="text-sm mt-1">El cierre anual consolida los 3 lapsos de la materia.</p>
+    </div>
+  } @else {
+    @if (viaHomeroomView()) {
+      <p class="text-xs px-3 py-2 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+        Vista de solo lectura como Docente Guía de la sección.
+      </p>
+    }
+
+    <stl-text-input
+      inputId="annual-results-search"
+      label="Buscar"
+      type="search"
+      placeholder="Código de estudiante o matrícula"
+      helperText="Filtra sobre los resultados ya cargados."
+      (input)="onSearch(($any($event.target)).value)" />
+
+    @if (isEmpty()) {
+      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">summarize</span>
+        <p class="font-medium text-(--color-text)">No hay resultados anuales todavía</p>
+        <p class="text-sm mt-1">Cierra el año para consolidar la definitiva de cada estudiante.</p>
+      </div>
+    } @else if (hasNoMatches()) {
+      <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+        <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+        <button
+          type="button"
+          (click)="clearSearch()"
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          Limpiar búsqueda
+        </button>
+      </div>
+    } @else {
+      <ul class="grid gap-3 sm:grid-cols-2">
+        @for (result of filtered(); track result.id) {
+          <li>
+            <a
+              [routerLink]="['/grading/annual-results', result.id]"
+              class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+              <span class="grid place-items-center size-12 shrink-0 rounded-lg text-base font-semibold {{ statusTone(result) }}" aria-hidden="true">
+                {{ finalLabel(result) }}
+              </span>
+              <span class="flex flex-col gap-0.5 min-w-0 flex-1">
+                <span class="flex items-center gap-1.5">
+                  <span class="font-medium text-(--color-text) truncate">{{ enrollmentLabel(result.enrollment_id) }}</span>
+                  @if (result.via_homeroom_view) {
+                    <span
+                      data-testid="homeroom-badge"
+                      title="Visible porque eres docente-guía del curso del estudiante"
+                      class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+                      <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+                      Guía
+                    </span>
+                  }
+                </span>
+                <span class="text-xs text-(--color-text-muted)">{{ statusLabel(result) }} · Cerrado {{ closedAtLabel(result) }}</span>
+                @if (result.remediation_grade) {
+                  <span class="text-xs text-(--color-text-muted)">Reparación: {{ result.remediation_grade }}</span>
+                }
+              </span>
+              <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (hasMore()) {
+        <button
+          type="button"
+          data-testid="load-more"
+          (click)="loadMore()"
+          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+          [disabled]="loading()">
+          @if (loading()) {
+            <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+            Cargando…
+          } @else {
+            Cargar más
+          }
+        </button>
+      }
+    }
+  }
+</section>

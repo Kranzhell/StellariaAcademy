@@ -1,13 +1,13 @@
 // =============================================================================
-// Grading DTOs — contrato Fase 6a (`backend-loco`)
+// Grading DTOs — contrato Fase 6b (`backend-loco`)
 // =============================================================================
-// Evaluaciones, notas y resultados de lapso. Paginación plana `page/page_size`
-// (`Page` de Loco) y decimales como string con 2 decimales (`"14.25"`).
-// El bloque `Gradebook`/`MyScope` queda marcado como pendiente de 6b: el
-// servicio conserva esos métodos contra sus endpoints hasta que se implementen.
+// Evaluaciones, notas, resultados de lapso y anuales, reparación, boletín,
+// gradebook y alcance. Paginación plana `page/page_size` (`Page` de Loco) y
+// decimales como string con 2 decimales (`"14.25"`). `final_grade` es el
+// entero `CEIL` de la definitiva anual de Bachillerato.
 // =============================================================================
 
-import type { AcademicStage, GradingScale } from '@features/enrollment/enrollment.types';
+import type { AcademicStage } from '@features/enrollment/enrollment.types';
 
 export interface Page<T> {
   items: T[];
@@ -29,6 +29,18 @@ export type QualitativeEbra = 'E' | 'B' | 'R' | 'A';
 
 /** Progreso descriptivo de Preescolar. */
 export type DescriptiveProgress = 'initiated' | 'in_progress' | 'consolidated';
+
+/** Estados del resultado anual por materia. */
+export type AnnualResultStatus =
+  | 'in_progress'
+  | 'promoted'
+  | 'passed'
+  | 'in_remediation'
+  | 'passed_remediation'
+  | 'failed';
+
+/** Literal final anual de Primaria. */
+export type FinalLetter = 'A' | 'B' | 'C' | 'D' | 'E';
 
 // ── Evaluations ────────────────────────────────────────────────────────────
 
@@ -176,41 +188,127 @@ export interface TermCalculationResponse {
   skipped: number;
 }
 
-// ── Gradebook + my-scope (pendiente 6b) ───────────────────────────────────
-// El backend de 6a no expone estos endpoints todavía; el servicio los conserva
-// para no romper el home ni el placeholder del gradebook hasta 6b.
+// ── Annual subject results + remediation ────────────────────────────────────
 
-export interface CourseSubjectGradebookSummary {
+export interface AnnualResultSummary {
+  id: string;
+  enrollment_id: string;
+  course_subject_id: string;
+  status: AnnualResultStatus;
+  regular_grade: string | null;
+  final_grade: number | null;
+  final_letter: FinalLetter | null;
+  remediation_grade: string | null;
+  remediation_date: string | null;
+  remediation_notes: string | null;
+  calculated_at: string;
+  closed_at: string | null;
+  closed_by_employee_id: string | null;
+}
+
+export interface AnnualResultResponse extends AnnualResultSummary {
+  via_homeroom_view: boolean;
+}
+
+export interface ListAnnualResultsParams {
+  enrollment_id?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface AnnualCalculationResponse {
+  calculated: number;
+  skipped: number;
+}
+
+export interface RemediationRequest {
+  remediation_grade: number;
+  remediation_date?: string;
+  remediation_notes?: string;
+}
+
+// ── Report card ─────────────────────────────────────────────────────────────
+
+export interface ReportCardStudent {
+  id: string;
+  student_code: string | null;
+  first_names: string;
+  last_names: string;
+}
+
+export interface ReportCardCourse {
+  id: string;
+  section: string;
+  school_year_id: string;
+  academic_level_id: string;
+  academic_level_name: string;
+  stage: AcademicStage | string;
+  grading_regime: string;
+}
+
+export interface ReportCardTermResult {
+  term_id: string;
+  term_number: number;
+  quantitative_final: string | null;
+  qualitative_ebra: QualitativeEbra | null;
+  descriptive_summary: string | null;
+}
+
+export interface ReportCardSubject {
+  course_subject_id: string;
+  subject_id: string;
+  subject_name: string;
+  report_card_order: number | null;
+  term_results: ReportCardTermResult[];
+  annual_result: AnnualResultSummary | null;
+}
+
+export interface ReportCardResponse {
+  enrollment_id: string;
+  student: ReportCardStudent;
+  course: ReportCardCourse;
+  terms: TermEvalSummary[];
+  subjects: ReportCardSubject[];
+  integral_letter: FinalLetter | null;
+  general_average: string | null;
+  via_homeroom_view: boolean;
+}
+
+// ── Gradebook + my-scope ────────────────────────────────────────────────────
+
+export interface GradebookCourseSubject {
   id: string;
   course_id: string;
   subject_id: string;
   course_section: string;
   subject_name: string;
-  grading_scale: GradingScale | string;
   course_stage: AcademicStage | string;
+  grading_regime: string;
 }
 
-export interface GradebookEnrollmentSummary {
+export interface GradebookEnrollment {
   id: string;
   student_id: string;
   student_code: string | null;
-  student_first_names: string | null;
-  student_last_names: string | null;
+  first_names: string | null;
+  last_names: string | null;
   status: string;
+}
+
+export interface GradebookResponse {
+  course_subject: GradebookCourseSubject;
+  term: TermEvalSummary;
+  evaluations: EvaluationResponse[];
+  enrollments: GradebookEnrollment[];
+  grades: GradeResponse[];
+  term_results: TermResultResponse[];
+  via_homeroom_view: boolean;
+  can_write: boolean;
 }
 
 export interface GradebookQuery {
   course_subject_id: string;
   term_id: string;
-}
-
-export interface GradebookResponse {
-  course_subject: CourseSubjectGradebookSummary;
-  term: TermEvalSummary;
-  evaluations: EvaluationResponse[];
-  enrollments: GradebookEnrollmentSummary[];
-  grades: GradeResponse[];
-  term_result: TermResultResponse | null;
 }
 
 export interface MyScopeResponse {
@@ -224,8 +322,9 @@ export interface MyScopeCourseSubject {
   course_section: string;
   subject_id: string;
   subject_name: string;
-  grading_scale: GradingScale | string;
   course_stage: AcademicStage | string;
+  grading_regime: string;
+  can_write: boolean;
   available_terms: TermEvalSummary[];
 }
 
@@ -241,6 +340,10 @@ export type GradingErrorCode =
   | 'grade_regime_mismatch'
   | 'grade_already_voided'
   | 'enrollment_not_active'
+  | 'annual_result_terms_incomplete'
+  | 'remediation_regime_invalid'
+  | 'annual_result_not_in_remediation'
+  | 'report_card_incomplete'
   | 'forbidden'
   | 'validation_error';
 

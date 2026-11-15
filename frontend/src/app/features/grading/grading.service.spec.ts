@@ -84,6 +84,47 @@ describe('GradingService', () => {
     req.flush({ calculated: 0, skipped: 0 });
   });
 
+  it('calculateAnnualResults hace POST al cierre anual', () => {
+    service.calculateAnnualResults('cs-1').subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/annual-result/calculate`,
+    );
+    expect(req.request.method).toBe('POST');
+    req.flush({ calculated: 1, skipped: 0 });
+  });
+
+  it('listAnnualResults hace GET /course-subjects/{id}/annual-results', () => {
+    service.listAnnualResults('cs-1', { page: 2, page_size: 20 }).subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results`,
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('page_size')).toBe('20');
+    req.flush({});
+  });
+
+  it('applyRemediation hace POST /annual-results/{id}/remediation', () => {
+    service
+      .applyRemediation('annual-1', { remediation_grade: 12.5, remediation_notes: 'Extra' })
+      .subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/annual-results/annual-1/remediation`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.remediation_grade).toBe(12.5);
+    req.flush({});
+  });
+
+  it('getReportCard hace GET /enrollments/{id}/report-card', () => {
+    service.getReportCard('enr-1').subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/enrollments/enr-1/report-card`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({});
+  });
+
   it('getGradebook hace GET /gradebook con course_subject_id y term_id', () => {
     service.getGradebook('cs-1', 't-1').subscribe();
     const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/gradebook`);
