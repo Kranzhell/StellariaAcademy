@@ -90,7 +90,8 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<StudentResponse> {
 }
 
 /// Edita un estudiante activo. `student_code` acepta cadena vacía para
-/// limpiarse; `exit_date` debe ser ≥ `admission_date`.
+/// limpiarse; `null` en `admission_date`/`exit_date` limpia la fecha; cuando
+/// ambas quedan presentes, `exit_date` debe ser ≥ `admission_date`.
 ///
 /// # Errors
 ///
@@ -102,8 +103,14 @@ pub async fn update(
     req: &UpdateStudentRequest,
 ) -> Result<StudentResponse> {
     let (model, person) = students::Model::find_active_with_person(&ctx.db, id).await?;
-    let admission_date = req.admission_date.or(model.admission_date);
-    let exit_date = req.exit_date.or(model.exit_date);
+    let admission_date = match req.admission_date {
+        Some(value) => value,
+        None => model.admission_date,
+    };
+    let exit_date = match req.exit_date {
+        Some(value) => value,
+        None => model.exit_date,
+    };
     if let (Some(admission_date), Some(exit_date)) = (admission_date, exit_date)
         && exit_date < admission_date
     {
@@ -122,10 +129,10 @@ pub async fn update(
         active.student_code = ActiveValue::Set(student_code.clone());
     }
     if let Some(admission_date) = req.admission_date {
-        active.admission_date = ActiveValue::Set(Some(admission_date));
+        active.admission_date = ActiveValue::Set(admission_date);
     }
     if let Some(exit_date) = req.exit_date {
-        active.exit_date = ActiveValue::Set(Some(exit_date));
+        active.exit_date = ActiveValue::Set(exit_date);
     }
 
     let updated = active.update(&ctx.db).await.map_err(|err| {

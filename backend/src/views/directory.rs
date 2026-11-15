@@ -178,6 +178,26 @@ pub fn validate_document_pair(
     }
 }
 
+/// Deserializa una fecha opcional con semántica tri-state en los `PATCH`:
+///
+/// * campo ausente → `None` (no tocar),
+/// * `null` explícito → `Some(None)` (limpiar la fecha),
+/// * `"YYYY-MM-DD"` → `Some(Some(fecha))` (fijar la fecha).
+pub mod serde_optional_date {
+    use chrono::NaiveDate;
+    use serde::{Deserialize, Deserializer};
+
+    /// # Errors
+    ///
+    /// Cuando el valor no es `null` ni una fecha `YYYY-MM-DD` válida.
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Option<NaiveDate>>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Option::<NaiveDate>::deserialize(deserializer).map(Some)
+    }
+}
+
 /// Valida un email de contacto (no es la credencial de acceso).
 ///
 /// # Errors
@@ -289,12 +309,14 @@ impl From<people::Model> for PersonResponse {
 ///
 /// Todos los campos son opcionales; el servicio exige al menos uno. La edición
 /// del documento se difiere (complejidad de UX ante el índice único parcial).
-/// `email: Some("")` borra el email de contacto.
+/// `email: Some("")` borra el email de contacto. `birth_date: null` limpia la
+/// fecha; omitirla la deja intacta.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdatePersonRequest {
     pub first_names: Option<String>,
     pub last_names: Option<String>,
-    pub birth_date: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "serde_optional_date::deserialize")]
+    pub birth_date: Option<Option<NaiveDate>>,
     pub gender: Option<String>,
     pub address: Option<String>,
     pub phone: Option<String>,
@@ -391,7 +413,8 @@ impl CreateEmployeeRequest {
 }
 
 /// Payload de `PATCH /api/v1/employees/{id}`. Todos opcionales; el servicio
-/// exige al menos uno. `None` deja el campo intacto.
+/// exige al menos uno. `None` deja el campo intacto; `ended_on: null` lo
+/// limpia (permite reactivar al empleado).
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateEmployeeRequest {
     pub employee_code: Option<String>,
@@ -399,7 +422,8 @@ pub struct UpdateEmployeeRequest {
     pub position: Option<String>,
     pub specialty: Option<String>,
     pub hired_on: Option<NaiveDate>,
-    pub ended_on: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "serde_optional_date::deserialize")]
+    pub ended_on: Option<Option<NaiveDate>>,
 }
 
 impl UpdateEmployeeRequest {
@@ -510,12 +534,15 @@ impl CreateStudentRequest {
 }
 
 /// Payload de `PATCH /api/v1/students/{id}`. Todos opcionales; el servicio
-/// exige al menos uno. `None` deja el campo intacto.
+/// exige al menos uno. `None` deja el campo intacto; `null` en una fecha la
+/// limpia.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateStudentRequest {
     pub student_code: Option<String>,
-    pub admission_date: Option<NaiveDate>,
-    pub exit_date: Option<NaiveDate>,
+    #[serde(default, deserialize_with = "serde_optional_date::deserialize")]
+    pub admission_date: Option<Option<NaiveDate>>,
+    #[serde(default, deserialize_with = "serde_optional_date::deserialize")]
+    pub exit_date: Option<Option<NaiveDate>>,
 }
 
 impl UpdateStudentRequest {

@@ -1238,3 +1238,144 @@ async fn bootstrap_can_run_without_a_document() {
     assert!(person.document_type.is_none());
     assert!(person.document_number.is_none());
 }
+
+// ── Fechas opcionales: `null` explícito limpia, ausente no toca ────────────
+
+#[tokio::test]
+async fn update_person_clears_the_birth_date_with_explicit_null() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let person = create_person(
+        &app,
+        &token,
+        json!({
+            "first_names": "Ana",
+            "last_names": "Pérez",
+            "birth_date": "2015-04-12"
+        }),
+    )
+    .await;
+    assert_eq!(person["birth_date"], "2015-04-12");
+
+    let cleared = app
+        .server
+        .patch(&format!("/api/v1/people/{}", id_of(&person)))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "birth_date": null }))
+        .await;
+    assert_eq!(cleared.status_code(), 200);
+    assert!(body_json(&cleared.text())["birth_date"].is_null());
+
+    // Omitir el campo deja la fecha intacta.
+    let restored = app
+        .server
+        .patch(&format!("/api/v1/people/{}", id_of(&person)))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "birth_date": "2016-05-01" }))
+        .await;
+    assert_eq!(body_json(&restored.text())["birth_date"], "2016-05-01");
+
+    let untouched = app
+        .server
+        .patch(&format!("/api/v1/people/{}", id_of(&person)))
+        .add_header(key, value)
+        .json(&json!({ "phone": "0414-0000000" }))
+        .await;
+    assert_eq!(untouched.status_code(), 200);
+    assert_eq!(
+        body_json(&untouched.text())["birth_date"],
+        "2016-05-01",
+        "omitir birth_date no debe borrarla"
+    );
+}
+
+#[tokio::test]
+async fn update_employee_clears_the_end_date_with_explicit_null() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let employee = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Ana", "last_names": "Uno" },
+            "employee_type": "teacher",
+            "hired_on": "2026-01-10"
+        }),
+    )
+    .await;
+    let id = id_of(&employee);
+
+    let ended = app
+        .server
+        .patch(&format!("/api/v1/employees/{id}"))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "ended_on": "2026-06-30" }))
+        .await;
+    assert_eq!(body_json(&ended.text())["ended_on"], "2026-06-30");
+
+    let cleared = app
+        .server
+        .patch(&format!("/api/v1/employees/{id}"))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "ended_on": null }))
+        .await;
+    assert_eq!(cleared.status_code(), 200);
+    assert!(body_json(&cleared.text())["ended_on"].is_null());
+
+    let untouched = app
+        .server
+        .patch(&format!("/api/v1/employees/{id}"))
+        .add_header(key, value)
+        .json(&json!({ "position": "Docente de aula" }))
+        .await;
+    assert_eq!(untouched.status_code(), 200);
+    assert!(body_json(&untouched.text())["ended_on"].is_null());
+    assert_eq!(body_json(&untouched.text())["position"], "Docente de aula");
+}
+
+#[tokio::test]
+async fn update_student_clears_admission_and_exit_dates_with_explicit_null() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let student = create_student(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Niña", "last_names": "Uno" },
+            "admission_date": "2026-09-01"
+        }),
+    )
+    .await;
+    let id = id_of(&student);
+
+    let with_exit = app
+        .server
+        .patch(&format!("/api/v1/students/{id}"))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "exit_date": "2026-12-15" }))
+        .await;
+    assert_eq!(body_json(&with_exit.text())["exit_date"], "2026-12-15");
+
+    let cleared = app
+        .server
+        .patch(&format!("/api/v1/students/{id}"))
+        .add_header(key.clone(), value.clone())
+        .json(&json!({ "admission_date": null, "exit_date": null }))
+        .await;
+    assert_eq!(cleared.status_code(), 200);
+    let body = body_json(&cleared.text());
+    assert!(body["admission_date"].is_null());
+    assert!(body["exit_date"].is_null());
+
+    let untouched = app
+        .server
+        .patch(&format!("/api/v1/students/{id}"))
+        .add_header(key, value)
+        .json(&json!({ "student_code": "EST-002" }))
+        .await;
+    assert_eq!(untouched.status_code(), 200);
+    assert!(body_json(&untouched.text())["admission_date"].is_null());
+}

@@ -132,7 +132,7 @@ pub async fn update(
         active.last_names = ActiveValue::Set(last_names.trim().to_string());
     }
     if let Some(birth_date) = req.birth_date {
-        active.birth_date = ActiveValue::Set(Some(birth_date));
+        active.birth_date = ActiveValue::Set(birth_date);
     }
     if let Some(gender) = req.gender.as_deref() {
         active.gender = ActiveValue::Set(parse_gender(gender).map_err(errors::validation_error)?);

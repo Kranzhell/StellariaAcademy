@@ -109,7 +109,8 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<EmployeeResponse> {
 }
 
 /// Edita un empleado activo. `employee_code`, `position` y `specialty` aceptan
-/// cadena vacía para limpiarse; `ended_on` debe ser ≥ `hired_on`.
+/// cadena vacía para limpiarse; `ended_on: null` limpia la fecha de egreso;
+/// cuando ambas fechas quedan presentes, `ended_on` debe ser ≥ `hired_on`.
 ///
 /// # Errors
 ///
@@ -122,7 +123,10 @@ pub async fn update(
 ) -> Result<EmployeeResponse> {
     let (model, person) = employees::Model::find_active_with_person(&ctx.db, id).await?;
     let hired_on = req.hired_on.or(model.hired_on);
-    let ended_on = req.ended_on.or(model.ended_on);
+    let ended_on = match req.ended_on {
+        Some(value) => value,
+        None => model.ended_on,
+    };
     if let (Some(hired_on), Some(ended_on)) = (hired_on, ended_on)
         && ended_on < hired_on
     {
@@ -154,7 +158,7 @@ pub async fn update(
         active.hired_on = ActiveValue::Set(Some(hired_on));
     }
     if let Some(ended_on) = req.ended_on {
-        active.ended_on = ActiveValue::Set(Some(ended_on));
+        active.ended_on = ActiveValue::Set(ended_on);
     }
 
     let updated = active.update(&ctx.db).await.map_err(|err| {
