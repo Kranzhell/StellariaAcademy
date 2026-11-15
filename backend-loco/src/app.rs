@@ -14,7 +14,7 @@ use migration::Migrator;
 use std::path::Path;
 
 #[allow(unused_imports)]
-use crate::{controllers, models::_entities::users, workers::downloader::DownloadWorker};
+use crate::{controllers, models::_entities::users, tasks, workers::downloader::DownloadWorker};
 
 pub struct App;
 
@@ -69,9 +69,9 @@ impl Hooks for App {
         Ok(())
     }
 
-    fn register_tasks(_tasks: &mut Tasks) {
-        // Las tareas de usuario del starter se retiraron: el alta del director
-        // se hace por `POST /api/v1/auth/bootstrap` (Fase 1).
+    fn register_tasks(tasks: &mut Tasks) {
+        // Escenario de demostración E2E: `cargo loco task seed`.
+        tasks.register(tasks::seed::Seed);
     }
 
     async fn truncate(ctx: &AppContext) -> Result<()> {
