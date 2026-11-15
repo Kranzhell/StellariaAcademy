@@ -1,31 +1,34 @@
 // =============================================================================
-// Grading DTOs
+// Grading DTOs — contrato Fase 6a (`backend-loco`)
 // =============================================================================
-// Espejo de `backend/src/modules/grading/dto.rs`. Mantener sincronizado
-// cuando el backend añada o cambie campos.
-//
-// Novedades Iteración 11:
-// - `GradeResponse.via_homeroom_view` y `TermResultResponse.via_homeroom_view`
-//   marcan con `true` las notas/resultados visibles para el solicitante
-//   únicamente porque es docente-guía del curso del estudiante (no porque
-//   imparta la materia). Ver ADR-0010 §D5-bis.3.
-//
-// Novedades Iteración 22 (ADR-0011):
-// - Nuevos tipos `GradebookResponse` + `MyScopeResponse` para la matriz
-//   del gradebook y el picker del home.
-// - `CourseSubjectEvalSummary` no cambia; los nuevos campos viven en
-//   `CourseSubjectGradebookSummary` (vista agregada del gradebook).
+// Evaluaciones, notas y resultados de lapso. Paginación plana `page/page_size`
+// (`Page` de Loco) y decimales como string con 2 decimales (`"14.25"`).
+// El bloque `Gradebook`/`MyScope` queda marcado como pendiente de 6b: el
+// servicio conserva esos métodos contra sus endpoints hasta que se implementen.
 // =============================================================================
 
 import type { AcademicStage, GradingScale } from '@features/enrollment/enrollment.types';
 
 export interface Page<T> {
   items: T[];
-  next_cursor: string | null;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
+}
+
+/** Página que además indica si el acceso es de solo lectura por ser guía. */
+export interface GradingPage<T> extends Page<T> {
+  via_homeroom_view: boolean;
 }
 
 export type EvaluationStatus = 'draft' | 'published' | 'closed' | 'cancelled';
-export type QualitativeGrade = 'E' | 'B' | 'R' | 'A' | 'C' | 'D';
+
+/** Escala EBRA de evaluaciones y lapsos de Primaria. */
+export type QualitativeEbra = 'E' | 'B' | 'R' | 'A';
+
+/** Progreso descriptivo de Preescolar. */
+export type DescriptiveProgress = 'initiated' | 'in_progress' | 'consolidated';
 
 // ── Evaluations ────────────────────────────────────────────────────────────
 
@@ -61,23 +64,28 @@ export interface EvaluationResponse {
 }
 
 export interface CreateEvaluationRequest {
-  course_subject_id: string;
   term_id: string;
   teacher_assignment_id?: string;
-  evaluation_number: number;
   title: string;
   description?: string;
   weight_percentage?: number;
   due_on?: string;
+}
+
+export interface UpdateEvaluationRequest {
+  title?: string;
+  description?: string | null;
+  weight_percentage?: number;
+  due_on?: string | null;
+  teacher_assignment_id?: string | null;
   status?: EvaluationStatus;
 }
 
 export interface ListEvaluationsParams {
-  cursor?: string;
-  limit?: number;
-  course_subject_id?: string;
   term_id?: string;
   status?: EvaluationStatus;
+  page?: number;
+  page_size?: number;
 }
 
 // ── Grades ──────────────────────────────────────────────────────────────────
@@ -86,6 +94,8 @@ export interface EvaluationSummaryForGrade {
   id: string;
   title: string;
   evaluation_number: number;
+  term_id: string;
+  status: EvaluationStatus;
 }
 
 export interface GradeResponse {
@@ -95,7 +105,8 @@ export interface GradeResponse {
   evaluation_id: string;
   graded_by_employee_id: string | null;
   quantitative_grade: string | null;
-  qualitative_grade: QualitativeGrade | null;
+  qualitative_ebra: QualitativeEbra | null;
+  descriptive_progress: DescriptiveProgress | null;
   observation: string | null;
   graded_at: string;
   voided_at: string | null;
@@ -106,42 +117,28 @@ export interface GradeResponse {
   via_homeroom_view: boolean;
 }
 
-export interface CreateGradeRequest {
-  enrollment_id: string;
-  course_subject_id: string;
-  evaluation_id: string;
-  graded_by_employee_id?: string;
+/** Payload de `PUT /evaluations/{id}/grades/{enrollment_id}`. Exactamente uno. */
+export interface GradeRequest {
   quantitative_grade?: number;
-  qualitative_grade?: QualitativeGrade;
+  qualitative_ebra?: QualitativeEbra;
+  descriptive_progress?: DescriptiveProgress;
   observation?: string;
-}
-
-export interface SupersedeGradeRequest {
-  quantitative_grade?: number;
-  qualitative_grade?: QualitativeGrade;
-  observation?: string;
-  graded_by_employee_id?: string;
-  reason: string;
 }
 
 export interface VoidGradeBody {
-  reason: string;
+  void_reason: string;
 }
 
 export interface ListGradesParams {
-  cursor?: string;
-  limit?: number;
-  enrollment_id?: string;
   evaluation_id?: string;
-  course_subject_id?: string;
+  enrollment_id?: string;
+  term_id?: string;
+  include_voided?: boolean;
+  page?: number;
+  page_size?: number;
 }
 
 // ── Term subject results ────────────────────────────────────────────────────
-
-export interface EnrollmentSummaryForResult {
-  id: string;
-  student_id: string;
-}
 
 export interface TermResultResponse {
   id: string;
@@ -149,38 +146,40 @@ export interface TermResultResponse {
   course_subject_id: string;
   term_id: string;
   quantitative_final: string | null;
-  qualitative_final: QualitativeGrade | null;
+  qualitative_ebra: QualitativeEbra | null;
+  descriptive_summary: string | null;
   calculated_at: string;
   closed_at: string | null;
   closed_by_employee_id: string | null;
-  enrollment: EnrollmentSummaryForResult | null;
-  course_subject: CourseSubjectEvalSummary | null;
   term: TermEvalSummary | null;
   via_homeroom_view: boolean;
 }
 
-export interface CreateTermResultRequest {
+export interface TermResultEntryInput {
   enrollment_id: string;
-  course_subject_id: string;
-  term_id: string;
-  quantitative_final?: number;
-  qualitative_final?: QualitativeGrade;
-  closed_by_employee_id?: string;
+  descriptive_summary: string;
+}
+
+export interface CalculateTermResultsRequest {
+  results?: TermResultEntryInput[];
 }
 
 export interface ListTermResultsParams {
-  cursor?: string;
-  limit?: number;
-  enrollment_id?: string;
-  course_subject_id?: string;
   term_id?: string;
+  page?: number;
+  page_size?: number;
 }
 
-// ── Gradebook (matriz agregada, Iter 22) ──────────────────────────────────
+/** Respuesta del cálculo de lapso: filas escritas y estudiantes omitidos. */
+export interface TermCalculationResponse {
+  calculated: number;
+  skipped: number;
+}
 
-/// Resumen enriquecido de `course_subject` para la grilla del gradebook.
-/// Trae `course_section`, `subject_name`, `grading_scale` y `course_stage`
-/// para que el cliente renderice la matriz sin joins adicionales.
+// ── Gradebook + my-scope (pendiente 6b) ───────────────────────────────────
+// El backend de 6a no expone estos endpoints todavía; el servicio los conserva
+// para no romper el home ni el placeholder del gradebook hasta 6b.
+
 export interface CourseSubjectGradebookSummary {
   id: string;
   course_id: string;
@@ -191,7 +190,6 @@ export interface CourseSubjectGradebookSummary {
   course_stage: AcademicStage | string;
 }
 
-/// Resumen de `enrollment` para la columna "estudiante" del gradebook.
 export interface GradebookEnrollmentSummary {
   id: string;
   student_id: string;
@@ -201,15 +199,11 @@ export interface GradebookEnrollmentSummary {
   status: string;
 }
 
-/// Query params para `GET /api/v1/gradebook`.
 export interface GradebookQuery {
   course_subject_id: string;
   term_id: string;
 }
 
-/// Respuesta agregada del gradebook. Una sola carga que devuelve todo
-/// lo necesario para renderizar la matriz `(evaluaciones × estudiantes)`.
-/// Ver ADR-0011 + propuesta `0005-gradebook-entry-surface.md`.
 export interface GradebookResponse {
   course_subject: CourseSubjectGradebookSummary;
   term: TermEvalSummary;
@@ -219,10 +213,6 @@ export interface GradebookResponse {
   term_result: TermResultResponse | null;
 }
 
-/// Respuesta del endpoint `GET /api/v1/my-scope`. Lista los
-/// `course_subjects` que el solicitante tiene en su `TeacherScope` con
-/// sus lapsos disponibles y las etapas presentes en el alcance. Es la
-/// pieza que el banner stage-aware y el picker del gradebook consumen.
 export interface MyScopeResponse {
   stages: (AcademicStage | string)[];
   course_subjects: MyScopeCourseSubject[];
@@ -239,15 +229,20 @@ export interface MyScopeCourseSubject {
   available_terms: TermEvalSummary[];
 }
 
-// ── Errores de dominio (ADR-0011) ───────────────────────────────────────
+// ── Errores de dominio ──────────────────────────────────────────────────────
 
-/// Códigos de error estables introducidos por ADR-0011. El cliente los
-/// usa para mostrar mensajes localizados y reintentar la acción.
 export type GradingErrorCode =
-  | 'scale_mismatch'
+  | 'academic_term_closed'
+  | 'school_year_closed'
+  | 'evaluation_weight_exceeded'
+  | 'evaluation_weights_incomplete'
+  | 'evaluation_status_invalid'
   | 'evaluation_not_published'
-  | 'forbidden_homeroom_only'
-  | 'term_result_teacher_forbidden';
+  | 'grade_regime_mismatch'
+  | 'grade_already_voided'
+  | 'enrollment_not_active'
+  | 'forbidden'
+  | 'validation_error';
 
 export interface GradingError extends Error {
   code: GradingErrorCode | string;

@@ -3,30 +3,33 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  CalculateTermResultsRequest,
   CreateEvaluationRequest,
-  CreateGradeRequest,
-  CreateTermResultRequest,
   EvaluationResponse,
+  GradeRequest,
   GradeResponse,
   GradebookResponse,
+  GradingPage,
   ListEvaluationsParams,
   ListGradesParams,
   ListTermResultsParams,
   MyScopeResponse,
-  Page,
-  SupersedeGradeRequest,
+  TermCalculationResponse,
   TermResultResponse,
+  UpdateEvaluationRequest,
   VoidGradeBody,
 } from './grading.types';
 
 // =============================================================================
-// GradingService
+// GradingService — contrato Fase 6a
 // =============================================================================
-// Cliente HTTP del feature grading. Cubre los 14 endpoints del backend
-// (filtrados por el TeacherScope del solicitante cuando el rol es Teacher):
-// 3 listados paginados, 3 gets, 3 creates, 1 supersede, 1 void, 1 delete-eval,
-// 1 gradebook (matriz agregada), 1 my-scope (resumen del alcance del docente).
-// NO guarda estado: la paginación la gestiona cada componente.
+// Evaluaciones y notas se direccionan por `course_subject` (lectura/escritura
+// de evaluaciones), por `evaluation` (notas) y por `course_subject` (resultados
+// de lapso). El backend aplica `TeacherScope`: la guía solo lee y las
+// respuestas de listado traen `via_homeroom_view`.
+//
+// `getGradebook`/`getMyScope` siguen apuntando a sus endpoints hasta que se
+// implementen en la Fase 6b.
 // =============================================================================
 
 @Service()
@@ -35,18 +38,32 @@ export class GradingService {
 
   // ── Evaluations ────────────────────────────────────────────────────────────
 
-  listEvaluations(params?: ListEvaluationsParams): Observable<Page<EvaluationResponse>> {
-    return this.http.get<Page<EvaluationResponse>>('/evaluations', {
-      params: this.buildParams(params),
-    });
+  listEvaluations(
+    courseSubjectId: string,
+    params?: ListEvaluationsParams,
+  ): Observable<GradingPage<EvaluationResponse>> {
+    return this.http.get<GradingPage<EvaluationResponse>>(
+      `/course-subjects/${courseSubjectId}/evaluations`,
+      { params: this.buildParams(params) },
+    );
   }
 
   getEvaluation(id: string): Observable<EvaluationResponse> {
     return this.http.get<EvaluationResponse>(`/evaluations/${id}`);
   }
 
-  createEvaluation(input: CreateEvaluationRequest): Observable<EvaluationResponse> {
-    return this.http.post<EvaluationResponse>('/evaluations', input);
+  createEvaluation(
+    courseSubjectId: string,
+    input: CreateEvaluationRequest,
+  ): Observable<EvaluationResponse> {
+    return this.http.post<EvaluationResponse>(
+      `/course-subjects/${courseSubjectId}/evaluations`,
+      input,
+    );
+  }
+
+  updateEvaluation(id: string, input: UpdateEvaluationRequest): Observable<EvaluationResponse> {
+    return this.http.patch<EvaluationResponse>(`/evaluations/${id}`, input);
   }
 
   deleteEvaluation(id: string): Observable<void> {
@@ -55,49 +72,73 @@ export class GradingService {
 
   // ── Grades ─────────────────────────────────────────────────────────────────
 
-  listGrades(params?: ListGradesParams): Observable<Page<GradeResponse>> {
-    return this.http.get<Page<GradeResponse>>('/grades', {
-      params: this.buildParams(params),
-    });
+  listEvaluationGrades(
+    evaluationId: string,
+    params?: ListGradesParams,
+  ): Observable<GradingPage<GradeResponse>> {
+    return this.http.get<GradingPage<GradeResponse>>(
+      `/evaluations/${evaluationId}/grades`,
+      { params: this.buildParams(params) },
+    );
   }
 
-  getGrade(id: string): Observable<GradeResponse> {
-    return this.http.get<GradeResponse>(`/grades/${id}`);
+  listCourseSubjectGrades(
+    courseSubjectId: string,
+    params?: ListGradesParams,
+  ): Observable<GradingPage<GradeResponse>> {
+    return this.http.get<GradingPage<GradeResponse>>(
+      `/course-subjects/${courseSubjectId}/grades`,
+      { params: this.buildParams(params) },
+    );
   }
 
-  createGrade(input: CreateGradeRequest): Observable<GradeResponse> {
-    return this.http.post<GradeResponse>('/grades', input);
+  upsertGrade(
+    evaluationId: string,
+    enrollmentId: string,
+    input: GradeRequest,
+  ): Observable<GradeResponse> {
+    return this.http.put<GradeResponse>(
+      `/evaluations/${evaluationId}/grades/${enrollmentId}`,
+      input,
+    );
   }
 
-  supersedeGrade(id: string, input: SupersedeGradeRequest): Observable<GradeResponse> {
-    return this.http.patch<GradeResponse>(`/grades/${id}`, input);
-  }
-
-  voidGrade(id: string, body: VoidGradeBody): Observable<void> {
-    return this.http.delete<void>(`/grades/${id}`, { body });
+  voidGrade(
+    evaluationId: string,
+    enrollmentId: string,
+    body: VoidGradeBody,
+  ): Observable<GradeResponse> {
+    return this.http.post<GradeResponse>(
+      `/evaluations/${evaluationId}/grades/${enrollmentId}/void`,
+      body,
+    );
   }
 
   // ── Term subject results ───────────────────────────────────────────────────
 
-  listTermResults(params?: ListTermResultsParams): Observable<Page<TermResultResponse>> {
-    return this.http.get<Page<TermResultResponse>>('/term-results', {
-      params: this.buildParams(params),
-    });
+  listTermResults(
+    courseSubjectId: string,
+    params?: ListTermResultsParams,
+  ): Observable<GradingPage<TermResultResponse>> {
+    return this.http.get<GradingPage<TermResultResponse>>(
+      `/course-subjects/${courseSubjectId}/term-results`,
+      { params: this.buildParams(params) },
+    );
   }
 
-  getTermResult(id: string): Observable<TermResultResponse> {
-    return this.http.get<TermResultResponse>(`/term-results/${id}`);
+  calculateTermResults(
+    courseSubjectId: string,
+    termId: string,
+    input: CalculateTermResultsRequest = {},
+  ): Observable<TermCalculationResponse> {
+    return this.http.post<TermCalculationResponse>(
+      `/course-subjects/${courseSubjectId}/terms/${termId}/results/calculate`,
+      input,
+    );
   }
 
-  createTermResult(input: CreateTermResultRequest): Observable<TermResultResponse> {
-    return this.http.post<TermResultResponse>('/term-results', input);
-  }
+  // ── Gradebook + my-scope (pendiente 6b) ──────────────────────────────────
 
-  // ── Gradebook + my-scope (Iter 22) ────────────────────────────────────────
-
-  /// Devuelve la matriz agregada del gradebook para
-  /// `(course_subject_id, term_id)`. Filtra por `TeacherScope` cuando
-  /// el solicitante es docente: 404 si la materia está fuera del alcance.
   getGradebook(courseSubjectId: string, termId: string): Observable<GradebookResponse> {
     return this.http.get<GradebookResponse>('/gradebook', {
       params: this.buildParams({
@@ -107,9 +148,6 @@ export class GradingService {
     });
   }
 
-  /// Resumen del alcance del solicitante (etapas + course_subjects con
-  /// sus lapsos). El docente lo consume para alimentar el picker del
-  /// gradebook y el banner stage-aware del home.
   getMyScope(): Observable<MyScopeResponse> {
     return this.http.get<MyScopeResponse>('/my-scope');
   }

@@ -15,8 +15,8 @@
             </h1>
             <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
               <span>Registrada {{ gradedAtLabel(g) }}</span>
-              @if (g.qualitative_grade) {
-                <span>· {{ qualitativeLabel(g.qualitative_grade) }}</span>
+              @if (g.qualitative_ebra) {
+                <span>· {{ qualitativeLabel(g.qualitative_ebra) }}</span>
               }
               @if (g.supersedes_grade_id) {
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">Corrección</span>
@@ -117,7 +117,7 @@
     <form [id]="supersedeFormId" [formGroup]="supersedeForm" (ngSubmit)="submitSupersede()" class="flex flex-col gap-4" novalidate>
       <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
         <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Tipo de nota</legend>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
             type="button"
             data-testid="supersede-mode-quantitative"
@@ -125,38 +125,52 @@
             [class]="supersedeForm.controls.mode.value === 'quantitative'
               ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
               : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
-            Cuantitativa (0-20)
+            Numérica (1–20)
           </button>
           <button
             type="button"
-            data-testid="supersede-mode-qualitative"
-            (click)="setMode('qualitative')"
-            [class]="supersedeForm.controls.mode.value === 'qualitative'
+            data-testid="supersede-mode-ebra"
+            (click)="setMode('ebra')"
+            [class]="supersedeForm.controls.mode.value === 'ebra'
               ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
               : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
-            Cualitativa (letra)
+            EBRA
+          </button>
+          <button
+            type="button"
+            data-testid="supersede-mode-descriptive"
+            (click)="setMode('descriptive')"
+            [class]="supersedeForm.controls.mode.value === 'descriptive'
+              ? 'flex-1 px-3 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium'
+              : 'flex-1 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors'">
+            Descriptivo
           </button>
         </div>
 
         @if (supersedeForm.controls.mode.value === 'quantitative') {
           <stl-text-input
             inputId="supersede-quantitative"
-            label="Nota cuantitativa"
+            label="Nota numérica"
             [required]="true"
-            pattern="^(?:[0-9]|1[0-9]|20)(?:\.\d{1,2})?$"
-            helperText="Entre 0 y 20 con hasta 2 decimales."
+            pattern="^(?:[1-9]|1[0-9]|20)(?:\.\d{1,2})?$"
+            helperText="Entre 1.00 y 20.00 con hasta 2 decimales."
             [invalid]="supersedeForm.controls.quantitative_grade.invalid && supersedeForm.controls.quantitative_grade.touched"
             [touched]="supersedeForm.controls.quantitative_grade.touched"
             [formControl]="supersedeForm.controls.quantitative_grade" />
-        } @else {
+        } @else if (supersedeForm.controls.mode.value === 'ebra') {
           <stl-select
-            inputId="supersede-qualitative"
-            label="Nota cualitativa"
+            inputId="supersede-ebra"
+            label="Letra EBRA"
             [options]="qualitativeOptions"
             [required]="true"
-            [invalid]="supersedeForm.controls.qualitative_grade.invalid && supersedeForm.controls.qualitative_grade.touched"
-            [touched]="supersedeForm.controls.qualitative_grade.touched"
-            [formControl]="supersedeForm.controls.qualitative_grade" />
+            [formControl]="supersedeForm.controls.qualitative_ebra" />
+        } @else {
+          <stl-select
+            inputId="supersede-descriptive"
+            label="Progreso descriptivo"
+            [options]="descriptiveOptions"
+            [required]="true"
+            [formControl]="supersedeForm.controls.descriptive_progress" />
         }
       </fieldset>
 

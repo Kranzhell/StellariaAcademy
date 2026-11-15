@@ -11,7 +11,7 @@
         (click)="openCreateDialog()"
         class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
         <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
-        Crear nota
+        Registrar nota
       </button>
     </div>
   </header>
@@ -22,99 +22,142 @@
     <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
   </nav>
 
-  <stl-text-input
-    inputId="grades-search"
-    label="Buscar"
-    type="search"
-    placeholder="Título de evaluación u observación"
-    helperText="Filtra sobre los resultados ya cargados. Carga más para ampliar la búsqueda."
-    (input)="onSearch(($any($event.target)).value)" />
+  <form
+    [formGroup]="filterForm"
+    data-testid="grades-filter"
+    class="grid gap-3 sm:grid-cols-3 border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    <stl-select
+      inputId="grade-filter-course"
+      label="Curso"
+      [required]="true"
+      [options]="courseOptions()"
+      [formControl]="filterForm.controls.course_id" />
+    <stl-select
+      inputId="grade-filter-course-subject"
+      label="Materia"
+      [required]="true"
+      helperText="Selecciona primero un curso."
+      [options]="courseSubjectOptions()"
+      [formControl]="filterForm.controls.course_subject_id" />
+    <stl-select
+      inputId="grade-filter-term"
+      label="Lapso"
+      [options]="termOptions()"
+      [formControl]="filterForm.controls.term_id" />
+  </form>
 
-  @if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grade</span>
-      <p class="font-medium text-(--color-text)">No hay notas registradas todavía</p>
-      <p class="text-sm mt-1">Pídele al director o coordinador que capture la primera.</p>
-    </div>
-  } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
-      <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
-      <button
-        type="button"
-        (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
-        Limpiar búsqueda
-      </button>
+  @if (!contextReady()) {
+    <div data-testid="select-context" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">filter_alt</span>
+      <p class="font-medium text-(--color-text)">Selecciona un curso y una materia</p>
+      <p class="text-sm mt-1">Las notas se listan por materia del curso.</p>
     </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (grade of filtered(); track grade.id) {
-        <li>
-          <a
-            [routerLink]="['/grading/grades', grade.id]"
-            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg text-base font-semibold {{ gradeTone(grade) }}" aria-hidden="true">
-              {{ gradeText(grade) }}
-            </span>
-            <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="flex items-center gap-1.5">
-                <span class="font-medium text-(--color-text) truncate">{{ evaluationTitle(grade) }}</span>
-                @if (grade.via_homeroom_view) {
-                  <span
-                    data-testid="homeroom-badge"
-                    title="Visible porque eres docente-guía del curso del estudiante, no porque impartas esta materia"
-                    class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
-                    <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
-                    Guía
-                  </span>
-                }
-              </span>
-              <span class="text-xs text-(--color-text-muted)">
-                {{ gradedAtLabel(grade) }}
-                @if (grade.qualitative_grade) {
-                  · {{ qualitativeLabel(grade.qualitative_grade) }}
-                }
-              </span>
-              @if (grade.observation) {
-                <span class="text-xs text-(--color-text-muted) italic line-clamp-1">«{{ grade.observation }}»</span>
-              }
-            </span>
-            <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
-          </a>
-        </li>
-      }
-    </ul>
+    @if (viaHomeroomView()) {
+      <p class="text-xs px-3 py-2 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+        Vista de solo lectura como Docente Guía de la sección.
+      </p>
+    }
 
-    @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        @if (loading()) {
-          <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
-          Cargando…
-        } @else {
-          Cargar más
+    <stl-text-input
+      inputId="grades-search"
+      label="Buscar"
+      type="search"
+      placeholder="Título de evaluación u observación"
+      helperText="Filtra sobre los resultados ya cargados."
+      (input)="onSearch(($any($event.target)).value)" />
+
+    @if (isEmpty()) {
+      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grade</span>
+        <p class="font-medium text-(--color-text)">No hay notas registradas todavía</p>
+        <p class="text-sm mt-1">Registra la primera nota de esta materia.</p>
+      </div>
+    } @else if (hasNoMatches()) {
+      <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+        <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+        <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
+        <button
+          type="button"
+          (click)="clearSearch()"
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          Limpiar búsqueda
+        </button>
+      </div>
+    } @else {
+      <ul class="grid gap-3 sm:grid-cols-2">
+        @for (grade of filtered(); track grade.id) {
+          <li>
+            <a
+              [routerLink]="['/grading/grades', grade.id]"
+              [queryParams]="{
+                course_subject_id: grade.course_subject_id,
+                evaluation_id: grade.evaluation_id,
+                enrollment_id: grade.enrollment_id
+              }"
+              class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+              <span class="grid place-items-center size-12 shrink-0 rounded-lg text-base font-semibold {{ gradeTone(grade) }}" aria-hidden="true">
+                {{ gradeText(grade) }}
+              </span>
+              <span class="flex flex-col gap-0.5 min-w-0 flex-1">
+                <span class="flex items-center gap-1.5">
+                  <span class="font-medium text-(--color-text) truncate">{{ evaluationTitle(grade) }}</span>
+                  @if (grade.via_homeroom_view) {
+                    <span
+                      data-testid="homeroom-badge"
+                      title="Visible porque eres docente-guía del curso del estudiante, no porque impartas esta materia"
+                      class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+                      <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+                      Guía
+                    </span>
+                  }
+                </span>
+                <span class="text-xs text-(--color-text-muted)">
+                  {{ gradedAtLabel(grade) }}
+                  @if (grade.qualitative_ebra) {
+                    · {{ qualitativeLabel(grade.qualitative_ebra) }}
+                  }
+                </span>
+                @if (grade.observation) {
+                  <span class="text-xs text-(--color-text-muted) italic line-clamp-1">«{{ grade.observation }}»</span>
+                }
+              </span>
+              <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
+            </a>
+          </li>
         }
-      </button>
+      </ul>
+
+      @if (hasMore()) {
+        <button
+          type="button"
+          data-testid="load-more"
+          (click)="loadMore()"
+          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+          [disabled]="loading()">
+          @if (loading()) {
+            <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+            Cargando…
+          } @else {
+            Cargar más
+          }
+        </button>
+      }
     }
   }
 </section>
 
 <stl-wizard-form-dialog
   [open]="createOpen()"
-  title="Crear nota"
+  title="Registrar nota"
   [steps]="steps"
   [currentStep]="currentStep()"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
   [formId]="createFormId"
-  submitLabel="Crear nota"
+  submitLabel="Registrar nota"
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()"
   (next)="onNext()"
@@ -136,7 +179,7 @@
         label="Curso"
         [required]="true"
         helperText="Cargará las materias y matrículas del curso."
-        [options]="courseOptions()"
+        [options]="createCourseOptions()"
         [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
         [touched]="createForm.controls.course_id.touched"
         [formControl]="createForm.controls.course_id" />
@@ -149,7 +192,7 @@
         label="Materia del curso"
         [required]="true"
         helperText="Cargará las evaluaciones activas en el siguiente paso."
-        [options]="courseSubjectOptions()"
+        [options]="createCourseSubjectOptions()"
         [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
         [touched]="createForm.controls.course_subject_id.touched"
         [formControl]="createForm.controls.course_subject_id" />
@@ -174,20 +217,27 @@
         [invalid]="createForm.controls.enrollment_id.invalid && createForm.controls.enrollment_id.touched"
         [touched]="createForm.controls.enrollment_id.touched"
         [formControl]="createForm.controls.enrollment_id" />
-      <div class="grid gap-3 sm:grid-cols-2">
+      <p class="text-xs text-(--color-text-muted)">
+        Usa exactamente un tipo de calificación según la etapa: numérica (Bachillerato), EBRA (Primaria) o progreso descriptivo (Preescolar).
+      </p>
+      <div class="grid gap-3 sm:grid-cols-3">
         <stl-text-input
           inputId="grade-quantitative"
-          label="Nota cuantitativa (0–20)"
+          label="Numérica (1–20)"
           type="text"
-          helperText="Escala venezolana. Opcional si ingresas cualitativa."
           [invalid]="createForm.controls.quantitative_grade.invalid && createForm.controls.quantitative_grade.touched"
           [touched]="createForm.controls.quantitative_grade.touched"
           [formControl]="createForm.controls.quantitative_grade" />
         <stl-select
           inputId="grade-qualitative"
-          label="Letra cualitativa (opcional)"
+          label="EBRA (Primaria)"
           [options]="qualitativeOptions"
-          [formControl]="createForm.controls.qualitative_grade" />
+          [formControl]="createForm.controls.qualitative_ebra" />
+        <stl-select
+          inputId="grade-descriptive"
+          label="Progreso (Preescolar)"
+          [options]="descriptiveOptions"
+          [formControl]="createForm.controls.descriptive_progress" />
       </div>
       <stl-text-input
         inputId="grade-observation"

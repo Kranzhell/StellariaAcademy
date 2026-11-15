@@ -12,8 +12,8 @@
           <h1 class="text-2xl md:text-3xl font-(--font-display) text-(--color-text)">{{ termLabel(r) }}</h1>
           <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
             <span>Calculado {{ calculatedLabel(r) }}</span>
-            @if (r.qualitative_final) {
-              <span>· {{ qualitativeLabel(r.qualitative_final) }}</span>
+            @if (r.qualitative_ebra) {
+              <span>· {{ qualitativeLabel(r.qualitative_ebra) }}</span>
             }
             @if (r.via_homeroom_view) {
               <span
@@ -56,6 +56,12 @@
         <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
           <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrado</p>
           <p class="text-sm text-(--color-text)">El {{ closedAtLabel(r) }} por <span class="font-mono">{{ r.closed_by_employee_id ?? '—' }}</span></p>
+        </div>
+      }
+      @if (r.descriptive_summary) {
+        <div class="sm:col-span-2 flex flex-col gap-1">
+          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Resumen descriptivo</dt>
+          <dd class="text-sm text-(--color-text) whitespace-pre-line">{{ r.descriptive_summary }}</dd>
         </div>
       }
     </dl>
