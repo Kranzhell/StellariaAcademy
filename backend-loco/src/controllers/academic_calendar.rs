@@ -10,9 +10,13 @@ use loco_rs::{model::query::PaginationQuery, prelude::*};
 use uuid::Uuid;
 
 use crate::{
+    auth::CurrentUser,
     core::authz::{AcademicCalendarManage, AcademicCalendarRead, RequirePermission},
     errors,
-    services::academic_calendar::{levels, terms, years},
+    services::{
+        academic_calendar::{levels, terms, years},
+        audit::AuditActor,
+    },
     views::academic_calendar::{
         CreateSchoolYearRequest, UpdateLevelRequest, UpdateSchoolYearRequest, UpdateTermRequest,
     },
@@ -53,11 +57,13 @@ async fn get_school_year(
 async fn update_school_year(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<AcademicCalendarManage>,
     Json(params): Json<UpdateSchoolYearRequest>,
 ) -> Result<Response> {
     params.validate().map_err(errors::validation_error)?;
-    format::json(years::update(&ctx, id, &params).await?)
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(years::update(&ctx, id, &params, &actor).await?)
 }
 
 // ── Academic terms (nested under school year) ──────────────────────────────
@@ -84,11 +90,13 @@ async fn get_term(
 async fn update_term(
     State(ctx): State<AppContext>,
     Path((year_id, term_id)): Path<(Uuid, Uuid)>,
+    user: CurrentUser,
     _: RequirePermission<AcademicCalendarManage>,
     Json(params): Json<UpdateTermRequest>,
 ) -> Result<Response> {
     params.validate().map_err(errors::validation_error)?;
-    format::json(terms::update(&ctx, year_id, term_id, &params).await?)
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(terms::update(&ctx, year_id, term_id, &params, &actor).await?)
 }
 
 // ── Academic levels ────────────────────────────────────────────────────────

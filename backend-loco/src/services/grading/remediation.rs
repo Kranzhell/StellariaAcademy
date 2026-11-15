@@ -20,6 +20,7 @@ use crate::{
         annual_subject_results::{ActiveModel, Model},
     },
     services::{
+        audit::{self, action},
         directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
@@ -27,7 +28,7 @@ use crate::{
             load_course_subject_context,
         },
     },
-    views::grading::{AnnualResultResponse, RemediationRequest},
+    views::grading::{AnnualResultResponse, RemediationRequest, annual_status_to_str},
 };
 
 /// Aplica la reparación y actualiza la definitiva anual.
@@ -85,6 +86,8 @@ pub async fn apply(
     } else {
         AnnualResultStatus::Failed
     };
+    let previous_status = current.status;
+    let previous_final_grade = current.final_grade;
     let mut active: ActiveModel = current.into();
     active.status = ActiveValue::Set(status);
     active.final_grade = ActiveValue::Set(Some(final_grade));
@@ -97,6 +100,25 @@ pub async fn apply(
     active.closed_at = ActiveValue::Set(Some(now));
     active.closed_by_employee_id = ActiveValue::Set(access.actor_employee_id());
     let updated = active.update(&txn).await?;
+    let event = audit::AuditEvent::new(
+        "annual_subject_results",
+        updated.id,
+        action::ANNUAL_REMEDIATION_APPLIED,
+    )
+    .before(serde_json::json!({
+        "status": annual_status_to_str(previous_status),
+        "final_grade": previous_final_grade,
+    }))
+    .after(serde_json::json!({
+        "status": annual_status_to_str(updated.status),
+        "remediation_grade": updated.remediation_grade,
+        "final_grade": updated.final_grade,
+    }));
+    let event = match updated.remediation_notes.as_deref() {
+        Some(notes) => event.reason(notes),
+        None => event,
+    };
+    audit::record(&txn, &access.audit_actor(), &event).await?;
     txn.commit().await?;
     Ok(AnnualResultResponse::from_parts(
         &updated,

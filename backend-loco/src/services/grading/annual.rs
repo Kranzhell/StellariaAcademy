@@ -32,6 +32,7 @@ use crate::{
         course_subjects, student_evaluation_grades, term_subject_results,
     },
     services::{
+        audit::{self, action},
         enrollments::ensure_year_open,
         grading::{
             access::GradingAccess,
@@ -179,6 +180,20 @@ pub async fn calculate(
         .await?;
         calculated += 1;
     }
+    audit::record(
+        &txn,
+        &access.audit_actor(),
+        &audit::AuditEvent::new(
+            "course_subjects",
+            course_subject_id,
+            action::ANNUAL_RESULT_CALCULATED,
+        )
+        .after(serde_json::json!({
+            "calculated": calculated,
+            "skipped": skipped,
+        })),
+    )
+    .await?;
     txn.commit().await?;
     Ok(AnnualCalculationResponse {
         calculated,

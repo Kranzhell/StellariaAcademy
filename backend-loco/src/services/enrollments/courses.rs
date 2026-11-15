@@ -18,6 +18,7 @@ use crate::{
         courses::{ActiveModel, Model},
         enrollments, schedule_slots, school_years, teacher_assignments,
     },
+    services::audit::{self, AuditActor, action},
     services::directory::unique_violation_constraint,
     services::enrollments::{
         begin_txn, ensure_homeroom_assignments, ensure_teaching_employee, ensure_year_open,
@@ -139,6 +140,7 @@ pub async fn update(
     ctx: &AppContext,
     id: Uuid,
     req: &UpdateCourseRequest,
+    actor: &AuditActor,
 ) -> Result<CourseResponse> {
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
     let school_year = ensure_year_open(&ctx.db, course.school_year_id).await?;
@@ -193,6 +195,17 @@ pub async fn update(
         if let Some(new_homeroom) = new_homeroom {
             ensure_homeroom_assignments(&txn, updated.id, new_homeroom, today, now).await?;
         }
+    }
+
+    if homeroom_changed {
+        audit::record(
+            &txn,
+            actor,
+            &audit::AuditEvent::new("courses", updated.id, action::COURSE_HOMEROOM_CHANGED)
+                .before(serde_json::json!({ "homeroom_teacher_id": previous_homeroom }))
+                .after(serde_json::json!({ "homeroom_teacher_id": new_homeroom })),
+        )
+        .await?;
     }
 
     txn.commit().await?;

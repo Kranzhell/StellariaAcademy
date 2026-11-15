@@ -32,16 +32,17 @@ use crate::{
 
 /// Resuelve el alcance de grading del solicitante una sola vez por petición.
 async fn access_for(ctx: &AppContext, user: &CurrentUser) -> Result<GradingAccess> {
+    let user_id = Some(user.0.sub);
     let employee_id = user.0.employee_id;
     match Role::from_claim(&user.0.role) {
-        Some(Role::Director | Role::Coordinator) => Ok(GradingAccess::full(employee_id)),
-        Some(Role::Administrative) => Ok(GradingAccess::read_only(employee_id)),
+        Some(Role::Director | Role::Coordinator) => Ok(GradingAccess::full(user_id, employee_id)),
+        Some(Role::Administrative) => Ok(GradingAccess::read_only(user_id, employee_id)),
         Some(Role::Teacher) => {
             let scope = match employee_id {
                 Some(employee_id) => teacher_scope::resolve(ctx, employee_id).await?,
                 None => TeacherScope::empty(),
             };
-            Ok(GradingAccess::teacher(employee_id, scope))
+            Ok(GradingAccess::teacher(user_id, employee_id, scope))
         }
         None => Err(errors::forbidden()),
     }
