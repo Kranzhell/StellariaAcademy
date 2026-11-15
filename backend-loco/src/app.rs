@@ -58,9 +58,11 @@ impl Hooks for App {
 
         // Sondas de RBAC disponibles únicamente en tests.
         if ctx.environment == Environment::Test {
-            routes.add_route(controllers::probe::routes())
-        } else {
             routes
+                .add_route(controllers::probe::routes())
+                .add_route(controllers::api_fallback::routes())
+        } else {
+            routes.add_route(controllers::api_fallback::routes())
         }
     }
 
