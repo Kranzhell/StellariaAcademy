@@ -9,13 +9,17 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::GenderType,
+        employees, guardians,
         people::{self, ActiveModel, Model},
+        students,
     },
     services::directory::{map_unique_violation, trimmed_opt, trimmed_text},
     views::{
         common::Page,
         directory::{
-            PersonInput, PersonResponse, UpdatePersonRequest, parse_document_type, parse_gender,
+            EmployeeProfileRef, GuardianProfileRef, PersonInput, PersonProfilesResponse,
+            PersonResponse, StudentProfileRef, UpdatePersonRequest, employee_type_to_str,
+            parse_document_type, parse_gender,
         },
     },
 };
@@ -107,6 +111,43 @@ pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<Pers
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<PersonResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     Ok(PersonResponse::from(&model))
+}
+
+/// Devuelve los perfiles activos (empleado, estudiante, representante) que
+/// cuelgan de una persona activa.
+///
+/// # Errors
+///
+/// `404` si la persona no existe o está borrada; error de base en otro caso.
+pub async fn profiles(ctx: &AppContext, id: Uuid) -> Result<PersonProfilesResponse> {
+    Model::find_active_by_id(&ctx.db, id).await?;
+
+    let employee = employees::Model::find_active_by_person_id(&ctx.db, id)
+        .await?
+        .map(|employee| EmployeeProfileRef {
+            id: employee.id,
+            employee_code: employee.employee_code.clone(),
+            employee_type: employee_type_to_str(employee.employee_type).to_string(),
+            position: employee.position.clone(),
+        });
+    let student = students::Model::find_active_by_person_id(&ctx.db, id)
+        .await?
+        .map(|student| StudentProfileRef {
+            id: student.id,
+            student_code: student.student_code.clone(),
+        });
+    let guardian = guardians::Model::find_active_by_person_id(&ctx.db, id)
+        .await?
+        .map(|guardian| GuardianProfileRef {
+            id: guardian.id,
+            occupation: guardian.occupation.clone(),
+        });
+
+    Ok(PersonProfilesResponse {
+        employee,
+        student,
+        guardian,
+    })
 }
 
 /// Edita los datos de contacto de una persona activa.

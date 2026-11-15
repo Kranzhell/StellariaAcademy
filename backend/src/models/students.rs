@@ -77,6 +77,23 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Busca el estudiante activo de una persona (a lo sumo uno por el
+    /// `UNIQUE(person_id)`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_active_by_person_id(
+        db: &impl ConnectionTrait,
+        person_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::PersonId.eq(person_id))
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?)
+    }
+
     /// Lista estudiantes activos con su persona, paginados.
     ///
     /// # Errors

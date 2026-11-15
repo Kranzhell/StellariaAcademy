@@ -1379,3 +1379,91 @@ async fn update_student_clears_admission_and_exit_dates_with_explicit_null() {
     assert_eq!(untouched.status_code(), 200);
     assert!(body_json(&untouched.text())["admission_date"].is_null());
 }
+
+// ── Perfiles vinculados de una persona ─────────────────────────────────────
+
+#[tokio::test]
+async fn person_profiles_lists_the_linked_profiles() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let employee_person = create_person(&app, &token, person_payload("Carlos", "Docente")).await;
+    let employee = create_employee(
+        &app,
+        &token,
+        json!({
+            "person_id": id_of(&employee_person),
+            "employee_type": "teacher",
+            "employee_code": "DOC-777"
+        }),
+    )
+    .await;
+
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/people/{}/profiles",
+            id_of(&employee_person)
+        ))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    assert_eq!(body["employee"]["id"], id_of(&employee));
+    assert_eq!(body["employee"]["employee_type"], "teacher");
+    assert_eq!(body["employee"]["employee_code"], "DOC-777");
+    assert!(body["student"].is_null());
+    assert!(body["guardian"].is_null());
+
+    let guardian_person = create_person(&app, &token, person_payload("Rosa", "Madre")).await;
+    let guardian = create_guardian(
+        &app,
+        &token,
+        json!({
+            "person_id": id_of(&guardian_person),
+            "occupation": "Ingeniera"
+        }),
+    )
+    .await;
+
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/people/{}/profiles",
+            id_of(&guardian_person)
+        ))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    assert_eq!(body["guardian"]["id"], id_of(&guardian));
+    assert_eq!(body["guardian"]["occupation"], "Ingeniera");
+    assert!(body["employee"].is_null());
+    assert!(body["student"].is_null());
+}
+
+#[tokio::test]
+async fn person_profiles_returns_nulls_for_a_plain_person_and_404_when_missing() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let person = create_person(&app, &token, person_payload("Ana", "Pérez")).await;
+    let response = app
+        .server
+        .get(&format!("/api/v1/people/{}/profiles", id_of(&person)))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    assert!(body["employee"].is_null());
+    assert!(body["student"].is_null());
+    assert!(body["guardian"].is_null());
+
+    let missing = app
+        .server
+        .get(&format!("/api/v1/people/{}/profiles", uuid::Uuid::new_v4()))
+        .add_header(key, value)
+        .await;
+    assert_eq!(missing.status_code(), 404);
+    assert_eq!(error_code(&missing.text()), "not_found");
+}

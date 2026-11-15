@@ -664,6 +664,42 @@ impl GuardianResponse {
 }
 
 // =============================================================================
+// Perfiles vinculados de una persona
+// =============================================================================
+
+/// Resumen del perfil de empleado para `GET /api/v1/people/{id}/profiles`.
+#[derive(Debug, Serialize)]
+pub struct EmployeeProfileRef {
+    pub id: Uuid,
+    pub employee_code: Option<String>,
+    pub employee_type: String,
+    pub position: Option<String>,
+}
+
+/// Resumen del perfil de estudiante.
+#[derive(Debug, Serialize)]
+pub struct StudentProfileRef {
+    pub id: Uuid,
+    pub student_code: Option<String>,
+}
+
+/// Resumen del perfil de representante.
+#[derive(Debug, Serialize)]
+pub struct GuardianProfileRef {
+    pub id: Uuid,
+    pub occupation: Option<String>,
+}
+
+/// Respuesta de `GET /api/v1/people/{id}/profiles`: los perfiles activos que
+/// cuelgan de la persona (cada uno es opcional).
+#[derive(Debug, Serialize)]
+pub struct PersonProfilesResponse {
+    pub employee: Option<EmployeeProfileRef>,
+    pub student: Option<StudentProfileRef>,
+    pub guardian: Option<GuardianProfileRef>,
+}
+
+// =============================================================================
 // Relación estudiante-representante
 // =============================================================================
 

@@ -54,6 +54,17 @@ async fn get_person(
     format::json(people::get(&ctx, id).await?)
 }
 
+/// Perfiles activos que cuelgan de la persona (empleado/estudiante/
+/// representante). Mismo permiso que `GET /people/{id}`.
+#[debug_handler]
+async fn get_person_profiles(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<PersonRead>,
+) -> Result<Response> {
+    format::json(people::profiles(&ctx, id).await?)
+}
+
 #[debug_handler]
 async fn update_person(
     State(ctx): State<AppContext>,
@@ -277,6 +288,7 @@ pub fn routes() -> Routes {
             "/people/{id}",
             get(get_person).patch(update_person).delete(delete_person),
         )
+        .add("/people/{id}/profiles", get(get_person_profiles))
         .add("/employees", get(list_employees).post(create_employee))
         .add(
             "/employees/{id}",
