@@ -189,5 +189,28 @@ describe('PersonDetailComponent', () => {
       req.flush(null);
       fixture.detectChanges();
     });
+
+    it('keeps the confirm dialog open with the backend message when the delete fails', () => {
+      renderWithId(person.id);
+      http.expectOne(`${environment.apiBaseUrl}/people/${person.id}`).flush(person);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="delete-person"]')).nativeElement.click();
+      fixture.detectChanges();
+      fixture.debugElement.query(By.css('[data-testid="confirm-danger"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/people/${person.id}`)
+        .flush(
+          { error: 'conflict', description: 'La persona tiene dependencias activas.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
+      const error = fixture.debugElement.query(By.css('[data-testid="confirm-error"]'));
+      expect(error?.nativeElement.textContent).toContain('La persona tiene dependencias activas.');
+    });
   });
 });

@@ -39,7 +39,7 @@ describe('SubjectsListComponent', () => {
   let fixture: ComponentFixture<SubjectsListComponent>;
   let http: HttpTestingController;
 
-  async function createComponent(): Promise<void> {
+  async function createComponent(role: 'director' | 'teacher' = 'director'): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [SubjectsListComponent],
       providers: [
@@ -50,12 +50,12 @@ describe('SubjectsListComponent', () => {
     }).compileComponents();
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
-      username: 'director',
+      username: role,
       expires_at: '2030-01-01T00:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: null,
-      email: 'director@example.com',
-      role: 'director',
+      email: `${role}@example.com`,
+      role,
     });
     fixture = TestBed.createComponent(SubjectsListComponent);
     http = TestBed.inject(HttpTestingController);
@@ -98,5 +98,62 @@ describe('SubjectsListComponent', () => {
     );
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
+  });
+
+  it('hides the create button for a role without SubjectManage', async () => {
+    await createComponent('teacher');
+    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).toBeNull();
+  });
+
+  describe('create subject dialog', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('binds the footer submit to the projected form and POSTs the payload', async () => {
+      await createComponent();
+      http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({
+        name: 'Biología',
+        code: '',
+        is_specialty: 'regular',
+        report_card_order: null,
+      });
+
+      const submit = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+        .nativeElement as HTMLButtonElement;
+      expect(submit.getAttribute('form')).toBe('create-subject-form');
+
+      const form = fixture.debugElement.query(By.css('form#create-subject-form'))
+        .nativeElement as HTMLFormElement;
+      form.requestSubmit();
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ name: 'Biología', is_specialty: false });
+      req.flush(subject('00000000-0000-0000-0000-000000000002'));
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
+    });
   });
 });

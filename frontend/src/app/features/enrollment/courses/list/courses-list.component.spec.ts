@@ -126,4 +126,41 @@ describe('CoursesListComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
     ).toBeNull();
   });
+
+  it('hides the create button for Administrative (no CourseManage)', async () => {
+    await createComponent(Role.Administrative);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).toBeNull();
+  });
+
+  it('shows the create button for Director (CourseManage)', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).not.toBeNull();
+  });
+
+  it('shows a retryable error state when the GET fails instead of an empty list', async () => {
+    await createComponent();
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+      { error: 'internal_error', description: 'Fallo del servidor' },
+      { status: 500, statusText: 'Server Error' },
+    );
+    fixture.detectChanges();
+
+    const error = fixture.debugElement.query(By.css('[data-testid="load-error"]'));
+    expect(error).not.toBeNull();
+    expect(error.nativeElement.textContent).toContain('Fallo del servidor');
+    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).toBeNull();
+
+    error.query(By.css('button')).nativeElement.click();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).toBeNull();
+  });
 });
