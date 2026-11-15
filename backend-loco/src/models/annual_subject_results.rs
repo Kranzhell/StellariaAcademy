@@ -1,5 +1,15 @@
-pub use super::_entities::annual_subject_results::{ActiveModel, Entity, Model};
-use sea_orm::entity::prelude::*;
+//! Queries de resultados anuales: consolidado por estudiante y materia.
+//!
+//! El cálculo por régimen (promedio + `CEIL`, literal `A`–`E` o promoción
+//! descriptiva) y la reparación viven en
+//! `services/grading/{annual,remediation}.rs`; aquí solo se leen y filtran
+//! filas.
+
+pub use super::_entities::annual_subject_results::{ActiveModel, Column, Entity, Model};
+use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
+use loco_rs::prelude::*;
+use sea_orm::{QueryOrder, entity::prelude::*};
+
 pub type AnnualSubjectResults = Entity;
 
 #[async_trait::async_trait]
@@ -12,11 +22,59 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-// implement your read-oriented logic here
-impl Model {}
+impl Model {
+    /// Busca el resultado anual de un estudiante en una materia.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_for(
+        db: &impl ConnectionTrait,
+        enrollment_id: Uuid,
+        course_subject_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .one(db)
+            .await?)
+    }
 
-// implement your write-oriented logic here
-impl ActiveModel {}
+    /// Lista los resultados anuales de una materia de curso, paginados y
+    /// filtrables por matrícula.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_for_course_subject(
+        db: &DatabaseConnection,
+        course_subject_id: Uuid,
+        enrollment_id: Option<Uuid>,
+        query: &PaginationQuery,
+    ) -> Result<PageResponse<Self>> {
+        let mut select = Entity::find().filter(Column::CourseSubjectId.eq(course_subject_id));
+        if let Some(enrollment_id) = enrollment_id {
+            select = select.filter(Column::EnrollmentId.eq(enrollment_id));
+        }
+        select = select
+            .order_by_asc(Column::EnrollmentId)
+            .order_by_asc(Column::Id);
+        fetch_page(db, select, query).await
+    }
 
-// implement your custom finders, selectors oriented logic here
-impl Entity {}
+    /// Lista todos los resultados anuales de una matrícula.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_for_enrollment(
+        db: &impl ConnectionTrait,
+        enrollment_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .order_by_asc(Column::CourseSubjectId)
+            .all(db)
+            .await?)
+    }
+}
