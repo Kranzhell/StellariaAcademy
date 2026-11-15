@@ -86,6 +86,75 @@
         Ver perfil de persona
       </a>
     </section>
+
+    @if (canReadUsers()) {
+      <section class="bg-(--color-surface) border border-(--color-border) rounded-xl p-5 flex flex-col gap-3" data-testid="system-access">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-medium text-(--color-text)">Acceso al sistema</h2>
+            <p class="text-xs text-(--color-text-muted)">
+              La cuenta se vincula a este empleado; su rol se deriva del tipo de empleado.
+            </p>
+          </div>
+          @if (account(); as user) {
+            <span
+              class="text-xs px-2 py-0.5 rounded-full shrink-0 font-medium"
+              [class.bg-emerald-100]="user.status === 'active'"
+              [class.text-emerald-700]="user.status === 'active'"
+              [class.bg-amber-100]="user.status !== 'active'"
+              [class.text-amber-700]="user.status !== 'active'">
+              {{ statusLabel(user.status) }}
+            </span>
+          }
+        </div>
+
+        @if (accountLoading()) {
+          <p class="text-sm text-(--color-text-muted)">Consultando acceso…</p>
+        } @else if (accountError(); as err) {
+          <div role="alert" class="text-sm text-(--color-danger)">
+            <p>{{ err }}</p>
+            <button
+              type="button"
+              (click)="retryAccount()"
+              class="mt-2 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm text-(--color-text)">
+              Reintentar
+            </button>
+          </div>
+        } @else if (account(); as user) {
+          <dl class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Usuario</dt>
+              <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ user.username }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email de acceso</dt>
+              <dd class="mt-1 text-(--color-text)">{{ user.email }}</dd>
+            </div>
+          </dl>
+          <div>
+            <button
+              type="button"
+              data-testid="reset-user-password"
+              (click)="openResetPassword()"
+              class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+              Restablecer contraseña
+            </button>
+          </div>
+        } @else {
+          <p class="text-sm text-(--color-text-muted)">Este empleado todavía no tiene cuenta de acceso.</p>
+          <div>
+            <button
+              type="button"
+              data-testid="enable-system-access"
+              (click)="openCreateAccount()"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+              <span class="material-symbols-outlined text-lg" aria-hidden="true">key</span>
+              Habilitar acceso al sistema
+            </button>
+          </div>
+        }
+      </section>
+    }
   } @else if (loading()) {
     <p class="text-(--color-text-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
@@ -190,3 +259,99 @@
   (openChange)="onTypeChangeOpenChange($event)"
   (cancel)="cancelTypeChange()"
   (confirm)="confirmTypeChange()" />
+
+<stl-form-dialog
+  [open]="createAccountOpen()"
+  title="Habilitar acceso al sistema"
+  submitLabel="Crear cuenta"
+  cancelLabel="Cancelar"
+  [submitting]="createAccountSubmitting()"
+  [errorMessage]="createAccountError()"
+  [formId]="createAccountFormId"
+  (openChange)="createAccountOpen.set($event)"
+  (cancel)="closeCreateAccount()">
+  <form [id]="createAccountFormId" [formGroup]="createAccountForm" (ngSubmit)="submitCreateAccount()" class="flex flex-col gap-4" novalidate>
+    <stl-text-input
+      inputId="account-username"
+      label="Usuario"
+      helperText="Alias de acceso: 3–32 caracteres, empieza por letra."
+      [required]="true"
+      [invalid]="createAccountForm.controls.username.invalid && createAccountForm.controls.username.touched"
+      [touched]="createAccountForm.controls.username.touched"
+      [formControl]="createAccountForm.controls.username" />
+    <stl-text-input
+      inputId="account-email"
+      label="Email de acceso"
+      type="email"
+      [required]="true"
+      [invalid]="createAccountForm.controls.email.invalid && createAccountForm.controls.email.touched"
+      [touched]="createAccountForm.controls.email.touched"
+      [formControl]="createAccountForm.controls.email" />
+    <div class="flex flex-col gap-1">
+      <label for="account-password" class="text-sm font-medium text-(--color-text)">Contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <stl-password-input
+        inputId="account-password"
+        autocomplete="new-password"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="createAccountForm.controls.password.invalid && createAccountForm.controls.password.touched"
+        [touched]="createAccountForm.controls.password.touched"
+        [formControl]="createAccountForm.controls.password" />
+      <p class="text-xs text-(--color-text-muted)">Mínimo 8 caracteres.</p>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="account-confirm-password" class="text-sm font-medium text-(--color-text)">Confirmar contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <stl-password-input
+        inputId="account-confirm-password"
+        autocomplete="new-password"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="createAccountForm.hasError('passwordMismatch') && createAccountForm.controls.confirmPassword.touched"
+        [touched]="createAccountForm.controls.confirmPassword.touched"
+        [formControl]="createAccountForm.controls.confirmPassword" />
+      @if (createAccountForm.hasError('passwordMismatch') && createAccountForm.controls.confirmPassword.touched) {
+        <p class="text-xs text-(--color-danger)">Las contraseñas no coinciden.</p>
+      }
+    </div>
+  </form>
+</stl-form-dialog>
+
+<stl-form-dialog
+  [open]="resetPasswordOpen()"
+  title="Restablecer contraseña"
+  submitLabel="Restablecer"
+  cancelLabel="Cancelar"
+  [submitting]="resetPasswordSubmitting()"
+  [errorMessage]="resetPasswordError()"
+  [formId]="resetPasswordFormId"
+  (openChange)="resetPasswordOpen.set($event)"
+  (cancel)="closeResetPassword()">
+  <form [id]="resetPasswordFormId" [formGroup]="resetPasswordForm" (ngSubmit)="submitResetPassword()" class="flex flex-col gap-4" novalidate>
+    <div class="flex flex-col gap-1">
+      <label for="reset-account-password" class="text-sm font-medium text-(--color-text)">Nueva contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <stl-password-input
+        inputId="reset-account-password"
+        autocomplete="new-password"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="resetPasswordForm.controls.password.invalid && resetPasswordForm.controls.password.touched"
+        [touched]="resetPasswordForm.controls.password.touched"
+        [formControl]="resetPasswordForm.controls.password" />
+      <p class="text-xs text-(--color-text-muted)">Mínimo 8 caracteres.</p>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="reset-account-confirm-password" class="text-sm font-medium text-(--color-text)">Confirmar contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <stl-password-input
+        inputId="reset-account-confirm-password"
+        autocomplete="new-password"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="resetPasswordForm.hasError('passwordMismatch') && resetPasswordForm.controls.confirmPassword.touched"
+        [touched]="resetPasswordForm.controls.confirmPassword.touched"
+        [formControl]="resetPasswordForm.controls.confirmPassword" />
+      @if (resetPasswordForm.hasError('passwordMismatch') && resetPasswordForm.controls.confirmPassword.touched) {
+        <p class="text-xs text-(--color-danger)">Las contraseñas no coinciden.</p>
+      }
+    </div>
+  </form>
+</stl-form-dialog>

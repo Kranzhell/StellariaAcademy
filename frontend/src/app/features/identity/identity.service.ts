@@ -5,10 +5,14 @@ import { Observable } from 'rxjs';
 import {
   BootstrapRequest,
   BootstrapResponse,
+  CreateUserRequest,
   ForgotRequest,
   LoginRequest,
   LoginResponse,
   ResetRequest,
+  ResetUserPasswordRequest,
+  UserPage,
+  UserResponse,
 } from './identity.types';
 
 // =============================================================================
@@ -39,5 +43,24 @@ export class IdentityService {
 
   reset(request: ResetRequest): Observable<void> {
     return this.http.post<void>('/auth/reset', request);
+  }
+
+  // ── Administración de cuentas (Director / Coordinador) ────────────────
+
+  listUsers(employeeId: string): Observable<UserPage> {
+    return this.http.get<UserPage>('/users', {
+      params: { employee_id: employeeId },
+    });
+  }
+
+  createUser(request: CreateUserRequest): Observable<UserResponse> {
+    return this.http.post<UserResponse>('/users', request);
+  }
+
+  resetUserPassword(
+    userId: string,
+    request: ResetUserPasswordRequest,
+  ): Observable<UserResponse> {
+    return this.http.post<UserResponse>(`/users/${userId}/reset-password`, request);
   }
 }

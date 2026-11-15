@@ -53,3 +53,39 @@ export interface ResetRequest {
   token: string;
   password: string;
 }
+
+// =============================================================================
+// Administración de cuentas (`/api/v1/users`, solo Director/Coordinador)
+// =============================================================================
+
+export type UserStatus = 'active' | 'inactive' | 'blocked';
+
+export interface UserResponse {
+  user_id: string;
+  username: string;
+  email: string;
+  status: UserStatus;
+  employee_id: string | null;
+  created_at: string;
+}
+
+export interface UserPage {
+  items: UserResponse[];
+  page: number;
+  page_size: number;
+  total_pages: number;
+  total_items: number;
+}
+
+/** POST /users: habilita el acceso de un empleado existente. */
+export interface CreateUserRequest {
+  employee_id: string;
+  username: string;
+  email: string;
+  password: string;
+}
+
+/** POST /users/{id}/reset-password. */
+export interface ResetUserPasswordRequest {
+  password: string;
+}

@@ -8,7 +8,14 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
@@ -16,6 +23,12 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
+import { IdentityService } from '@features/identity/identity.service';
+import {
+  CreateUserRequest,
+  UserResponse,
+  UserStatus,
+} from '@features/identity/identity.types';
 import {
   EmployeeResponse,
   EmployeeType,
@@ -26,6 +39,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -58,6 +72,18 @@ const DOCUMENT_TYPE_LABELS = new Map([
   ['P', 'Pasaporte'],
 ]);
 
+const USER_STATUS_LABEL: Record<UserStatus, string> = {
+  active: 'Activo',
+  inactive: 'Inactivo',
+  blocked: 'Bloqueado',
+};
+
+function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const password = control.get('password')?.value;
+  const confirmPassword = control.get('confirmPassword')?.value;
+  return password === confirmPassword ? null : { passwordMismatch: true };
+}
+
 @Component({
   selector: 'stl-employee-detail',
   imports: [
@@ -66,6 +92,7 @@ const DOCUMENT_TYPE_LABELS = new Map([
     ConfirmDialogComponent,
     DateInputComponent,
     FormDialogComponent,
+    PasswordInputComponent,
     SelectComponent,
     TextInputComponent,
   ],
@@ -79,10 +106,12 @@ export class EmployeeDetailComponent {
   protected readonly editFormId = 'edit-employee-form';
 
   private readonly directory = inject(DirectoryService);
+  private readonly identity = inject(IdentityService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.EmployeeManage));
+  protected readonly canReadUsers = computed(() => this.session.can(Permission.UserRead));
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -112,6 +141,53 @@ export class EmployeeDetailComponent {
     hired_on: new FormControl('', { nonNullable: true }),
     ended_on: new FormControl('', { nonNullable: true }),
   });
+
+  // ── Acceso al sistema (cuenta vinculada al empleado) ──
+
+  protected readonly account = signal<UserResponse | null>(null);
+  protected readonly accountLoading = signal(false);
+  protected readonly accountError = signal<string | null>(null);
+
+  protected readonly createAccountOpen = signal(false);
+  protected readonly createAccountSubmitting = signal(false);
+  protected readonly createAccountError = signal<string | null>(null);
+  protected readonly createAccountFormId = 'create-employee-account-form';
+  protected readonly createAccountForm = new FormGroup(
+    {
+      username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      email: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.email],
+      }),
+      password: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.minLength(8)],
+      }),
+      confirmPassword: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required],
+      }),
+    },
+    { validators: passwordsMatchValidator },
+  );
+
+  protected readonly resetPasswordOpen = signal(false);
+  protected readonly resetPasswordSubmitting = signal(false);
+  protected readonly resetPasswordError = signal<string | null>(null);
+  protected readonly resetPasswordFormId = 'reset-employee-password-form';
+  protected readonly resetPasswordForm = new FormGroup(
+    {
+      password: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.minLength(8)],
+      }),
+      confirmPassword: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required],
+      }),
+    },
+    { validators: passwordsMatchValidator },
+  );
 
   // ── Estado del modal de confirmación de borrado ──────
 
@@ -269,6 +345,117 @@ export class EmployeeDetailComponent {
       });
   }
 
+  // ── Acceso al sistema ──────────────────────────────
+
+  protected statusLabel(status: UserStatus): string {
+    return USER_STATUS_LABEL[status] ?? status;
+  }
+
+  protected openCreateAccount(): void {
+    const e = this.employee();
+    if (!e) return;
+    this.createAccountError.set(null);
+    this.createAccountForm.reset({
+      username: this.suggestedUsername(),
+      email: e.person.email ?? '',
+      password: '',
+      confirmPassword: '',
+    });
+    this.createAccountOpen.set(true);
+  }
+
+  protected closeCreateAccount(): void {
+    this.createAccountOpen.set(false);
+  }
+
+  protected submitCreateAccount(): void {
+    const e = this.employee();
+    if (!e) return;
+    if (this.createAccountForm.invalid) {
+      this.createAccountForm.markAllAsTouched();
+      this.createAccountError.set(
+        this.createAccountForm.hasError('passwordMismatch')
+          ? 'Las contraseñas no coinciden.'
+          : 'Revisa los campos del formulario.',
+      );
+      return;
+    }
+    const raw = this.createAccountForm.getRawValue();
+    const request: CreateUserRequest = {
+      employee_id: e.id,
+      username: raw.username.trim(),
+      email: raw.email.trim(),
+      password: raw.password,
+    };
+    this.createAccountSubmitting.set(true);
+    this.createAccountError.set(null);
+    this.identity
+      .createUser(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => {
+          this.account.set(user);
+          this.createAccountSubmitting.set(false);
+          this.createAccountOpen.set(false);
+          this.toast.success('Acceso al sistema habilitado.');
+        },
+        error: (err) => {
+          this.createAccountSubmitting.set(false);
+          this.createAccountError.set(
+            getApiErrorMessage(err, 'No se pudo habilitar el acceso al sistema.'),
+          );
+        },
+      });
+  }
+
+  protected openResetPassword(): void {
+    this.resetPasswordError.set(null);
+    this.resetPasswordForm.reset({ password: '', confirmPassword: '' });
+    this.resetPasswordOpen.set(true);
+  }
+
+  protected closeResetPassword(): void {
+    this.resetPasswordOpen.set(false);
+  }
+
+  protected submitResetPassword(): void {
+    const account = this.account();
+    if (!account) return;
+    if (this.resetPasswordForm.invalid) {
+      this.resetPasswordForm.markAllAsTouched();
+      this.resetPasswordError.set(
+        this.resetPasswordForm.hasError('passwordMismatch')
+          ? 'Las contraseñas no coinciden.'
+          : 'Revisa los campos del formulario.',
+      );
+      return;
+    }
+    const raw = this.resetPasswordForm.getRawValue();
+    this.resetPasswordSubmitting.set(true);
+    this.resetPasswordError.set(null);
+    this.identity
+      .resetUserPassword(account.user_id, { password: raw.password })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.resetPasswordSubmitting.set(false);
+          this.resetPasswordOpen.set(false);
+          this.toast.success('Contraseña restablecida.');
+        },
+        error: (err) => {
+          this.resetPasswordSubmitting.set(false);
+          this.resetPasswordError.set(
+            getApiErrorMessage(err, 'No se pudo restablecer la contraseña.'),
+          );
+        },
+      });
+  }
+
+  protected retryAccount(): void {
+    this.accountError.set(null);
+    this.loadAccount(this.id());
+  }
+
   // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
@@ -314,6 +501,9 @@ export class EmployeeDetailComponent {
         next: (e) => {
           this.employee.set(e);
           this.loading.set(false);
+          if (this.canReadUsers()) {
+            this.loadAccount(e.id);
+          }
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
@@ -331,6 +521,39 @@ export class EmployeeDetailComponent {
     this.load(this.id());
   }
 
+
+  private loadAccount(employeeId: string): void {
+    this.accountLoading.set(true);
+    this.accountError.set(null);
+    this.identity
+      .listUsers(employeeId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.account.set(page.items[0] ?? null);
+          this.accountLoading.set(false);
+        },
+        error: (err) => {
+          this.accountLoading.set(false);
+          this.accountError.set(
+            getApiErrorMessage(err, 'No se pudo consultar el acceso al sistema.'),
+          );
+        },
+      });
+  }
+
+  private suggestedUsername(): string {
+    const e = this.employee();
+    if (!e) return '';
+    return `${e.person.first_names}.${e.person.last_names}`
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9._]+/g, '.')
+      .replace(/\.+/g, '.')
+      .replace(/^\.|\.$/g, '')
+      .slice(0, 32);
+  }
 
   private formatDate(iso: string | null): string | null {
     if (!iso) return null;

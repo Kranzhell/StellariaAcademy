@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { EmployeeResponse } from '@features/directory/directory.types';
+import { UserPage, UserResponse } from '@features/identity/identity.types';
 import { environment } from '@env/environment';
 
 import { EmployeeDetailComponent } from './employee-detail.component';
@@ -33,6 +34,14 @@ const employee: EmployeeResponse = {
     phone: null,
     email: null,
   },
+};
+
+const emptyUsers: UserPage = {
+  items: [],
+  page: 1,
+  page_size: 25,
+  total_pages: 0,
+  total_items: 0,
 };
 
 describe('EmployeeDetailComponent', () => {
@@ -70,17 +79,30 @@ describe('EmployeeDetailComponent', () => {
     fixture.detectChanges();
   }
 
+  function flushEmployee(
+    response: EmployeeResponse = employee,
+    users: UserPage = emptyUsers,
+  ): void {
+    http.expectOne(`${environment.apiBaseUrl}/employees/${response.id}`).flush(response);
+    http
+      .expectOne(`${environment.apiBaseUrl}/users?employee_id=${response.id}`)
+      .flush(users);
+    fixture.detectChanges();
+  }
+
   it('fetches the employee by id on init', () => {
     render(employee.id);
     const req = http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`);
     expect(req.request.method).toBe('GET');
     req.flush(employee);
+    http
+      .expectOne(`${environment.apiBaseUrl}/users?employee_id=${employee.id}`)
+      .flush(emptyUsers);
   });
 
   it('renders the employee fields including the nested person', () => {
     render(employee.id);
-    http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
-    fixture.detectChanges();
+    flushEmployee();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('Docente de Matemáticas');
@@ -103,8 +125,7 @@ describe('EmployeeDetailComponent', () => {
 
     it('opens the dialog prefilled with the current values', () => {
       render(employee.id);
-      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
-      fixture.detectChanges();
+      flushEmployee();
 
       fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
       fixture.detectChanges();
@@ -116,8 +137,7 @@ describe('EmployeeDetailComponent', () => {
     it('sends ended_on null when the field is emptied (reactivar al empleado)', () => {
       const withEndDate: EmployeeResponse = { ...employee, ended_on: '2026-06-30' };
       render(employee.id);
-      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(withEndDate);
-      fixture.detectChanges();
+      flushEmployee(withEndDate);
 
       fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
       fixture.detectChanges();
@@ -138,8 +158,7 @@ describe('EmployeeDetailComponent', () => {
 
     it('asks for confirmation before changing employee_type', () => {
       render(employee.id);
-      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
-      fixture.detectChanges();
+      flushEmployee();
 
       fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
       fixture.detectChanges();
@@ -171,8 +190,7 @@ describe('EmployeeDetailComponent', () => {
 
     it('PATCHes the form payload and updates the displayed employee', () => {
       render(employee.id);
-      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
-      fixture.detectChanges();
+      flushEmployee();
 
       fixture.debugElement.query(By.css('[data-testid="edit-employee"]')).nativeElement.click();
       fixture.detectChanges();
@@ -204,6 +222,111 @@ describe('EmployeeDetailComponent', () => {
     });
   });
 
+  describe('system access card', () => {
+    const account: UserResponse = {
+      user_id: '00000000-0000-0000-0000-0000000000a1',
+      username: 'ada.lovelace',
+      email: 'ada@test.edu',
+      status: 'active',
+      employee_id: employee.id,
+      created_at: '2026-01-01T00:00:00Z',
+    };
+
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('offers to enable access when the employee has no account', () => {
+      render(employee.id);
+      flushEmployee();
+
+      expect(
+        fixture.debugElement.query(By.css('[data-testid="enable-system-access"]')),
+      ).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('todavía no tiene cuenta');
+    });
+
+    it('creates the account from the card and shows it', () => {
+      render(employee.id);
+      flushEmployee();
+
+      fixture.debugElement
+        .query(By.css('[data-testid="enable-system-access"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createAccountForm'].patchValue({
+        username: 'ada.lovelace',
+        email: 'ada@test.edu',
+        password: 'password123',
+        confirmPassword: 'password123',
+      });
+      fixture.detectChanges();
+
+      const formEl = fixture.debugElement.query(
+        By.css(`#${component['createAccountFormId']}`),
+      ).nativeElement as HTMLFormElement;
+      formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      const req = http.expectOne(`${environment.apiBaseUrl}/users`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        employee_id: employee.id,
+        username: 'ada.lovelace',
+        email: 'ada@test.edu',
+        password: 'password123',
+      });
+      req.flush(account);
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent;
+      expect(text).toContain('ada.lovelace');
+      expect(text).toContain('Activo');
+    });
+
+    it('resets the password of the linked account', () => {
+      render(employee.id);
+      flushEmployee(employee, { ...emptyUsers, items: [account], total_items: 1 });
+
+      fixture.debugElement
+        .query(By.css('[data-testid="reset-user-password"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['resetPasswordForm'].patchValue({
+        password: 'new-password-123',
+        confirmPassword: 'new-password-123',
+      });
+      fixture.detectChanges();
+
+      const formEl = fixture.debugElement.query(
+        By.css(`#${component['resetPasswordFormId']}`),
+      ).nativeElement as HTMLFormElement;
+      formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/users/${account.user_id}/reset-password`,
+      );
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ password: 'new-password-123' });
+      req.flush(account);
+      fixture.detectChanges();
+    });
+  });
+
   describe('delete employee confirmation', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {
@@ -220,8 +343,7 @@ describe('EmployeeDetailComponent', () => {
 
     it('opens the confirm dialog and DELETEs the employee on confirm', () => {
       render(employee.id);
-      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
-      fixture.detectChanges();
+      flushEmployee();
 
       fixture.debugElement.query(By.css('[data-testid="delete-employee"]')).nativeElement.click();
       fixture.detectChanges();
