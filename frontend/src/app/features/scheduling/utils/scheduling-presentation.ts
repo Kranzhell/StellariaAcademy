@@ -5,7 +5,8 @@
 // Mantiene consistente el render de labels y formatos de tiempo.
 // =============================================================================
 
-import { DAY_OF_WEEK_LABEL } from '../scheduling.types';
+import { DAY_OF_WEEK_LABEL, ScheduleSlotResponse } from '../scheduling.types';
+import { personDisplayName } from '@core/utils/person-name';
 import { parseLocalDate } from '@core/utils/local-date';
 
 /** Etiqueta humana para el día de la semana (1 = lunes … 7 = domingo). */
@@ -30,4 +31,26 @@ export function formatDateTime(iso: string | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(parseLocalDate(iso));
+}
+
+/** "Nivel · Sección X" del curso del bloque; nunca IDs crudos. */
+export function slotCourseLabel(slot: ScheduleSlotResponse): string {
+  const course = slot.course;
+  if (!course) return '—';
+  return `${course.academic_level_name ?? 'Curso'} · Sección ${course.section}`;
+}
+
+/** Nombre de la materia del bloque. */
+export function slotSubjectLabel(slot: ScheduleSlotResponse): string {
+  return slot.course_subject?.subject_name ?? 'Materia';
+}
+
+/** Nombre legible del docente del bloque. */
+export function slotTeacherLabel(slot: ScheduleSlotResponse): string {
+  const assignment = slot.teacher_assignment;
+  return personDisplayName(
+    assignment?.first_names,
+    assignment?.last_names,
+    assignment ? 'Docente' : 'Sin docente',
+  );
 }

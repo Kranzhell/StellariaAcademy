@@ -33,11 +33,14 @@ const slot: ScheduleSlotResponse = {
     section: 'A',
     school_year_id: '00000000-0000-0000-0000-0000000000b1',
     academic_level_id: '00000000-0000-0000-0000-0000000000c5',
+    academic_level_name: '3.er Año',
+    school_year_name: 'Año 2026',
   },
   course_subject: {
     id: '00000000-0000-0000-0000-0000000000c2',
     course_id: '00000000-0000-0000-0000-0000000000c1',
     subject_id: '00000000-0000-0000-0000-0000000000c6',
+    subject_name: 'Matemática',
   },
   teacher_assignment: {
     id: '00000000-0000-0000-0000-0000000000c3',
@@ -45,6 +48,8 @@ const slot: ScheduleSlotResponse = {
     employee_id: '00000000-0000-0000-0000-0000000000c7',
     role: 'primary',
     status: 'active',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
   },
   classroom: { id: '00000000-0000-0000-0000-0000000000c4', code: 'AULA-1', name: 'Aula 101' },
 };

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -12,6 +12,7 @@ import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
@@ -23,13 +24,17 @@ import {
   ClassroomResponse,
   CreateScheduleSlotInput,
   DAY_OF_WEEK_LABEL,
+  ListScheduleSlotsParams,
   Page,
   ScheduleSlotResponse,
   scheduleOverlapCopy,
 } from '@features/scheduling/scheduling.types';
 import {
   dayOfWeekLabel,
-  timeLabel,
+  slotCourseLabel,
+  slotSubjectLabel,
+  slotTeacherLabel,
+  timeLabel as formatTime,
 } from '@features/scheduling/utils/scheduling-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -74,10 +79,16 @@ export class ScheduleSlotsListComponent {
   private readonly scheduling = inject(SchedulingService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly enrollment = inject(EnrollmentService);
+  private readonly directory = inject(DirectoryService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.ScheduleManage));
+  /** El filtro por docente exige leer empleados (docente no lo tiene). */
+  protected readonly canFilterTeachers = computed(() =>
+    this.session.can(Permission.EmployeeRead),
+  );
 
   protected readonly items = signal<ScheduleSlotResponse[]>([]);
   protected readonly page = signal(1);
@@ -87,26 +98,72 @@ export class ScheduleSlotsListComponent {
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
+  protected readonly viewMode = signal<'list' | 'grid'>('list');
+  protected readonly gridDays = [1, 2, 3, 4, 5].map((day) => ({
+    value: day,
+    label: DAY_OF_WEEK_LABEL[day],
+  }));
+
+  // ── Barra de filtros conectada al backend ────────────────
+
+  protected readonly filterForm = new FormGroup({
+    school_year_id: new FormControl('', { nonNullable: true }),
+    course_id: new FormControl('', { nonNullable: true }),
+    teacher_employee_id: new FormControl('', { nonNullable: true }),
+    classroom_id: new FormControl('', { nonNullable: true }),
+    term_id: new FormControl('', { nonNullable: true }),
+  });
+  protected readonly filterSchoolYearOptions = signal<SelectOption[]>([]);
+  protected readonly filterCourseOptions = signal<SelectOption[]>([]);
+  protected readonly filterTeacherOptions = signal<SelectOption[]>([]);
+  protected readonly filterClassroomOptions = signal<SelectOption[]>([]);
+  protected readonly filterTermOptions = signal<SelectOption[]>([]);
+
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
 
-  /** Filtra client-side por día, aula, sección y nombre del año escolar. */
+  /** Filtra client-side por día, aula, sección, materia y docente. */
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
       return this.items();
     }
     return this.items().filter((s) => {
-      const day = dayOfWeekLabel(s.day_of_week);
-      const classroom = s.classroom?.code ?? '';
-      const section = s.course?.section ?? '';
-      const sy = s.school_year?.name ?? '';
-      return `${day} ${classroom} ${section} ${sy}`.toLowerCase().includes(term);
+      const haystack = [
+        dayOfWeekLabel(s.day_of_week),
+        s.classroom?.code ?? '',
+        slotCourseLabel(s),
+        slotSubjectLabel(s),
+        slotTeacherLabel(s),
+        s.school_year?.name ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(term);
     });
   });
+
+  /** Filas de la grilla semanal: franja horaria × Lunes–Viernes. */
+  protected readonly gridRows = computed(() => {
+    const slots = this.filtered().filter((slot) => slot.day_of_week <= 5);
+    const times = [...new Set(slots.map((slot) => formatTime(slot.starts_at)))].sort();
+    return times.map((time) => ({
+      time,
+      cells: this.gridDays.map((day) =>
+        slots.filter(
+          (slot) => slot.day_of_week === day.value && formatTime(slot.starts_at) === time,
+        ),
+      ),
+    }));
+  });
+
+  /** Aviso cuando la grilla solo puede pintar la primera página de 100. */
+  protected readonly gridTruncated = computed(
+    () => this.viewMode() === 'grid' && this.totalPages() > 1,
+  );
 
   // ── Estado del modal crear (wizard 3 pasos) ────────────
 
@@ -144,7 +201,45 @@ export class ScheduleSlotsListComponent {
         this.searchTerm.set(value);
       });
 
-    this.loadPage(1);
+    // Enlace desde el detalle de aula: preselecciona esa aula en modo grilla.
+    const classroomFromQuery = this.route.snapshot.queryParamMap.get('classroom_id');
+    if (classroomFromQuery) {
+      this.filterForm.controls.classroom_id.setValue(classroomFromQuery, { emitEvent: false });
+      this.viewMode.set('grid');
+    }
+
+    // Cambiar el año reinicia curso/lapso y recarga con los nuevos filtros.
+    this.filterForm.controls.school_year_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((syId) => {
+        this.filterForm.controls.term_id.setValue('', { emitEvent: false });
+        this.filterForm.controls.course_id.setValue('', { emitEvent: false });
+        this.filterTermOptions.set([]);
+        this.loadCoursesForFilter(syId);
+        if (syId) {
+          this.loadTermsForFilter(syId);
+        }
+        this.loadPage(1);
+      });
+
+    // Cualquier otro filtro recarga la primera página contra el backend.
+    for (const control of [
+      this.filterForm.controls.course_id,
+      this.filterForm.controls.teacher_employee_id,
+      this.filterForm.controls.classroom_id,
+      this.filterForm.controls.term_id,
+    ]) {
+      control.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((value) => {
+          if (value) {
+            this.viewMode.set('grid');
+          }
+          this.loadPage(1);
+        });
+    }
+
+    this.loadFilterDependencies();
 
     // Carga lazy de dependencias: al cambiar el año escolar se cargan los
     // lapsos, al cambiar el curso se cargan sus materias, al cambiar la
@@ -180,7 +275,11 @@ export class ScheduleSlotsListComponent {
     this.loading.set(true);
     this.loadError.set(null);
     this.scheduling
-      .listScheduleSlots({ page, page_size: 25 })
+      .listScheduleSlots({
+        ...this.buildFilterParams(),
+        page,
+        page_size: this.viewMode() === 'grid' ? 100 : 25,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<ScheduleSlotResponse>) => {
@@ -194,6 +293,128 @@ export class ScheduleSlotsListComponent {
         error: (err) => {
           this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los bloques horarios.'));
           this.loading.set(false);
+        },
+      });
+  }
+
+  /** Filtros activos en el formato que consume `GET /schedule-slots`. */
+  private buildFilterParams(): ListScheduleSlotsParams {
+    const raw = this.filterForm.getRawValue();
+    return {
+      school_year_id: raw.school_year_id || undefined,
+      course_id: raw.course_id || undefined,
+      teacher_employee_id: raw.teacher_employee_id || undefined,
+      classroom_id: raw.classroom_id || undefined,
+      term_id: raw.term_id || undefined,
+    };
+  }
+
+  protected toggleView(mode: 'list' | 'grid'): void {
+    if (this.viewMode() === mode) {
+      return;
+    }
+    this.viewMode.set(mode);
+    this.loadPage(1);
+  }
+
+  protected clearFilters(): void {
+    this.filterForm.reset(
+      {
+        school_year_id: '',
+        course_id: '',
+        teacher_employee_id: '',
+        classroom_id: '',
+        term_id: '',
+      },
+      { emitEvent: false },
+    );
+    this.filterCourseOptions.set([]);
+    this.filterTermOptions.set([]);
+    this.viewMode.set('list');
+    this.loadPage(1);
+  }
+
+  private loadFilterDependencies(): void {
+    this.academicCalendar
+      .listSchoolYears({ page: 1, page_size: 50 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.filterSchoolYearOptions.set(
+            page.items.map((year) => ({ value: year.id, label: year.name })),
+          );
+          const active = page.items.find((year) => year.status === 'active');
+          if (active) {
+            // Dispara el valueChanges del año y, con él, la primera carga.
+            this.filterForm.controls.school_year_id.setValue(active.id);
+          } else {
+            this.loadPage(1);
+          }
+        },
+        error: () => this.loadPage(1),
+      });
+    this.scheduling
+      .listClassrooms({ page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<ClassroomResponse>) => {
+          this.filterClassroomOptions.set(
+            page.items.map((classroom) => ({ value: classroom.id, label: classroom.code })),
+          );
+        },
+      });
+    if (this.canFilterTeachers()) {
+      this.directory
+        .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (page) => {
+            this.filterTeacherOptions.set([
+              { value: '', label: 'Todos los docentes' },
+              ...page.items.map((employee) => ({
+                value: employee.id,
+                label: `${employee.person.first_names} ${employee.person.last_names}${employee.employee_code ? ` (${employee.employee_code})` : ''}`,
+              })),
+            ]);
+          },
+        });
+    }
+  }
+
+  private loadCoursesForFilter(schoolYearId: string): void {
+    if (!schoolYearId) {
+      this.filterCourseOptions.set([]);
+      return;
+    }
+    this.enrollment
+      .listCourses({ school_year_id: schoolYearId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<CourseResponse>) => {
+          this.filterCourseOptions.set([
+            { value: '', label: 'Todos los cursos' },
+            ...page.items.map((course) => ({
+              value: course.id,
+              label: `${course.academic_level?.name ?? 'Curso'} · Sección ${course.section}`,
+            })),
+          ]);
+        },
+      });
+  }
+
+  private loadTermsForFilter(schoolYearId: string): void {
+    this.academicCalendar
+      .listTerms(schoolYearId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (terms) => {
+          this.filterTermOptions.set([
+            { value: '', label: 'Todo el año' },
+            ...terms.map((term) => ({
+              value: term.id,
+              label: term.name ?? `Lapso ${term.term_number}`,
+            })),
+          ]);
         },
       });
   }
@@ -214,7 +435,11 @@ export class ScheduleSlotsListComponent {
   }
 
   protected slotLabel(s: ScheduleSlotResponse): string {
-    return `${dayOfWeekLabel(s.day_of_week)} · ${timeLabel(s.starts_at)}–${timeLabel(s.ends_at)}`;
+    return `${dayOfWeekLabel(s.day_of_week)} · ${formatTime(s.starts_at)}–${formatTime(s.ends_at)}`;
+  }
+
+  protected timeLabel(value: string | null | undefined): string {
+    return formatTime(value);
   }
 
   protected classroomLabel(s: ScheduleSlotResponse): string {
@@ -222,7 +447,15 @@ export class ScheduleSlotsListComponent {
   }
 
   protected courseLabel(s: ScheduleSlotResponse): string {
-    return s.course?.section ?? '—';
+    return slotCourseLabel(s);
+  }
+
+  protected subjectLabel(s: ScheduleSlotResponse): string {
+    return slotSubjectLabel(s);
+  }
+
+  protected teacherLabel(s: ScheduleSlotResponse): string {
+    return slotTeacherLabel(s);
   }
 
   // ── Wizard de creación ──────────────────────────────────

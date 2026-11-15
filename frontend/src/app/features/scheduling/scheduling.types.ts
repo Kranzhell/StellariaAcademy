@@ -72,12 +72,17 @@ export interface CourseSlotSummary {
   section: string;
   school_year_id: string;
   academic_level_id: string;
+  /// Nivel académico legible (p. ej. `3.er Año`).
+  academic_level_name: string | null;
+  /// Año escolar legible.
+  school_year_name: string | null;
 }
 
 export interface CourseSubjectSlotSummary {
   id: string;
   course_id: string;
   subject_id: string;
+  subject_name: string | null;
 }
 
 export interface TeacherAssignmentSlotSummary {
@@ -86,6 +91,8 @@ export interface TeacherAssignmentSlotSummary {
   employee_id: string;
   role: string;
   status: string;
+  first_names: string | null;
+  last_names: string | null;
 }
 
 export interface ClassroomSlotSummary {

@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
+import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { Page, ScheduleSlotResponse } from '@features/scheduling/scheduling.types';
@@ -32,11 +33,14 @@ const slot = (id: string): ScheduleSlotResponse => ({
     section: 'A',
     school_year_id: '00000000-0000-0000-0000-0000000000b1',
     academic_level_id: '00000000-0000-0000-0000-0000000000c5',
+    academic_level_name: '3.er Año',
+    school_year_name: 'Año 2026',
   },
   course_subject: {
     id: '00000000-0000-0000-0000-0000000000c2',
     course_id: '00000000-0000-0000-0000-0000000000c1',
     subject_id: '00000000-0000-0000-0000-0000000000c6',
+    subject_name: 'Matemática',
   },
   teacher_assignment: {
     id: '00000000-0000-0000-0000-0000000000c3',
@@ -44,6 +48,8 @@ const slot = (id: string): ScheduleSlotResponse => ({
     employee_id: '00000000-0000-0000-0000-0000000000c7',
     role: 'primary',
     status: 'active',
+    first_names: 'Ada',
+    last_names: 'Lovelace',
   },
   classroom: { id: '00000000-0000-0000-0000-0000000000c4', code: 'AULA-1', name: 'Aula 101' },
 });
@@ -63,7 +69,7 @@ function pageOf(
 }
 
 const emptyPage = pageOf([]);
-const firstPageUrl = `${environment.apiBaseUrl}/schedule-slots?page=1&page_size=25`;
+const emptyList = { items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 };
 
 describe('ScheduleSlotsListComponent', () => {
   let fixture: ComponentFixture<ScheduleSlotsListComponent>;
@@ -83,40 +89,62 @@ describe('ScheduleSlotsListComponent', () => {
     }
   });
 
-  async function createComponent(): Promise<void> {
+  async function createComponent(
+    options: { role?: Role; queryParams?: Record<string, string> } = {},
+  ): Promise<void> {
+    const { role = Role.Director, queryParams = {} } = options;
     await TestBed.configureTestingModule({
       imports: [ScheduleSlotsListComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+        },
       ],
     }).compileComponents();
+    sessionStorage.clear();
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
       username: 'director',
       expires_at: '2030-01-01T00:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: null,
-      email: 'director@example.com',
-      role: 'director',
+      email: `${role}@example.com`,
+      role,
     });
     fixture = TestBed.createComponent(ScheduleSlotsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(firstPageUrl);
+
+    // Dependencias de la barra de filtros.
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+      .flush(emptyList);
+    http
+      .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
+      .flush(emptyList);
+    if (role !== Role.Teacher) {
+      http
+        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
+        .flush(emptyList);
+    }
+    fixture.detectChanges();
+    initialRequest = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/schedule-slots`);
   }
 
   function expectCreateDependencies(): void {
     http
       .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
-      .flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
+      .flush(emptyList);
     http
       .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
-      .flush({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 });
+      .flush(emptyList);
     http
       .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
-      .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
+      .flush(emptyList);
   }
 
   afterEach(() => http.verify());
@@ -124,6 +152,8 @@ describe('ScheduleSlotsListComponent', () => {
   it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
+    expect(initialRequest.request.params.get('page')).toBe('1');
+    expect(initialRequest.request.params.get('page_size')).toBe('25');
     initialRequest.flush(emptyPage);
   });
 
@@ -134,27 +164,73 @@ describe('ScheduleSlotsListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
-  it('renders one card per slot with link to the detail and weekday label', async () => {
+  it('renders one card per slot with subject, course, teacher and weekday label', async () => {
     await createComponent();
-    initialRequest.flush(
-      pageOf([slot('00000000-0000-0000-0000-000000000001')]),
-    );
+    initialRequest.flush(pageOf([slot('00000000-0000-0000-0000-000000000001')]));
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(
       By.css('a[href*="/scheduling/schedule-slots/"]'),
     );
     expect(cards.length).toBe(1);
-    expect(cards[0].nativeElement.textContent).toContain('Lunes');
-    expect(cards[0].nativeElement.textContent).toContain('08:00–09:00');
+    const text = cards[0].nativeElement.textContent as string;
+    expect(text).toContain('Matemática');
+    expect(text).toContain('3.er Año · Sección A');
+    expect(text).toContain('Lovelace, Ada');
+    expect(text).toContain('AULA-1');
+    expect(text).toContain('Lunes');
+    expect(text).toContain('08:00–09:00');
   });
 
   it('shows a Load more button when total_pages is greater than page', async () => {
     await createComponent();
-    initialRequest.flush(
-      pageOf([slot('00000000-0000-0000-0000-000000000001')], 1, 2),
-    );
+    initialRequest.flush(pageOf([slot('00000000-0000-0000-0000-000000000001')], 1, 2));
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
+  });
+
+  it('filters server-side by course and switches to the weekly grid', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+
+    fixture.componentInstance['filterForm'].controls.course_id.setValue(
+      '00000000-0000-0000-0000-0000000000c1',
+    );
+    fixture.detectChanges();
+
+    const filtered = http.expectOne(
+      (r) =>
+        r.url === `${environment.apiBaseUrl}/schedule-slots` &&
+        r.params.get('course_id') === '00000000-0000-0000-0000-0000000000c1',
+    );
+    expect(filtered.request.params.get('page_size')).toBe('100');
+    filtered.flush(pageOf([slot('00000000-0000-0000-0000-000000000001')]));
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('table caption'))?.nativeElement.textContent).toContain(
+      'Grilla semanal',
+    );
+    const gridText = fixture.nativeElement.textContent as string;
+    expect(gridText).toContain('Lunes');
+    expect(gridText).toContain('Matemática');
+  });
+
+  it('preselects the classroom from ?classroom_id and opens the grid', async () => {
+    await createComponent({
+      queryParams: { classroom_id: '00000000-0000-0000-0000-0000000000c4' },
+    });
+    expect(initialRequest.request.params.get('classroom_id')).toBe(
+      '00000000-0000-0000-0000-0000000000c4',
+    );
+    expect(initialRequest.request.params.get('page_size')).toBe('100');
+    initialRequest.flush(emptyPage);
+  });
+
+  it('hides the teacher filter for roles without EmployeeRead', async () => {
+    await createComponent({ role: Role.Teacher });
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('#filter-teacher'))).toBeNull();
   });
 
   describe('create schedule slot modal', () => {

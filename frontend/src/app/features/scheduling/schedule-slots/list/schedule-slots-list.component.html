@@ -23,11 +23,78 @@
     <a routerLink="/scheduling/schedule-slots" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Bloques horarios</a>
   </nav>
 
+  <form
+    [formGroup]="filterForm"
+    class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4"
+    aria-label="Filtros de horarios">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Filtros</h2>
+      <div class="inline-flex rounded-lg border border-(--color-border) overflow-hidden text-sm" role="group" aria-label="Vista de horarios">
+        <button
+          type="button"
+          data-testid="view-list"
+          (click)="toggleView('list')"
+          class="px-3 py-1.5 transition-colors"
+          [class]="viewMode() === 'list' ? 'bg-(--color-accent) text-(--color-accent-contrast)' : 'bg-(--color-surface) text-(--color-text-muted) hover:bg-(--color-surface-sunken)'">
+          Lista
+        </button>
+        <button
+          type="button"
+          data-testid="view-grid"
+          (click)="toggleView('grid')"
+          class="px-3 py-1.5 transition-colors"
+          [class]="viewMode() === 'grid' ? 'bg-(--color-accent) text-(--color-accent-contrast)' : 'bg-(--color-surface) text-(--color-text-muted) hover:bg-(--color-surface-sunken)'">
+          Grilla semanal
+        </button>
+      </div>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <stl-select
+        inputId="filter-school-year"
+        label="Año escolar"
+        [options]="filterSchoolYearOptions()"
+        [formControl]="filterForm.controls.school_year_id" />
+      <stl-select
+        inputId="filter-term"
+        label="Lapso"
+        [options]="filterTermOptions()"
+        helperText="Requiere elegir un año escolar."
+        [formControl]="filterForm.controls.term_id" />
+      <stl-select
+        inputId="filter-course"
+        label="Curso"
+        [options]="filterCourseOptions()"
+        [formControl]="filterForm.controls.course_id" />
+      @if (canFilterTeachers()) {
+        <stl-select
+          inputId="filter-teacher"
+          label="Docente"
+          [options]="filterTeacherOptions()"
+          [formControl]="filterForm.controls.teacher_employee_id" />
+      }
+      <stl-select
+        inputId="filter-classroom"
+        label="Aula"
+        [options]="filterClassroomOptions()"
+        [formControl]="filterForm.controls.classroom_id" />
+    </div>
+    <div>
+      <button
+        type="button"
+        data-testid="clear-filters"
+        (click)="clearFilters()"
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">filter_alt_off</span>
+        Limpiar filtros
+      </button>
+    </div>
+  </form>
+
   <stl-text-input
     inputId="slots-search"
     label="Buscar"
     type="search"
-    placeholder="Día, código de aula o sección"
+    placeholder="Día, aula, curso, materia o docente"
     helperText="Filtra sobre los resultados ya cargados."
     [formControl]="searchControl" />
 
@@ -62,6 +129,53 @@
         Limpiar búsqueda
       </button>
     </div>
+  } @else if (viewMode() === 'grid') {
+    @if (gridTruncated()) {
+      <p class="text-xs text-(--color-text-muted)">
+        La grilla muestra los primeros 100 bloques; afina los filtros para ver el resto.
+      </p>
+    }
+    @if (gridRows().length === 0) {
+      <div data-testid="grid-empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <p class="font-medium text-(--color-text)">No hay bloques de lunes a viernes con estos filtros</p>
+        <p class="text-sm mt-1">Ajusta el año, el curso, el docente o el aula.</p>
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-sm">
+          <caption class="sr-only">Grilla semanal de bloques horarios</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--color-text-muted) p-2 border-b border-(--color-border)">Franja</th>
+              @for (day of gridDays; track day.value) {
+                <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--color-text-muted) p-2 border-b border-(--color-border)">{{ day.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of gridRows(); track row.time) {
+              <tr>
+                <th scope="row" class="align-top text-left font-mono text-xs text-(--color-text-muted) p-2 border-b border-(--color-border)">{{ row.time }}</th>
+                @for (cell of row.cells; track $index) {
+                  <td class="align-top p-2 border-b border-(--color-border)">
+                    @for (s of cell; track s.id) {
+                      <a
+                        [routerLink]="['/scheduling/schedule-slots', s.id]"
+                        class="flex flex-col gap-0.5 rounded-lg border border-(--color-border) bg-(--color-surface) p-2 mb-1 last:mb-0 hover:border-(--color-accent) transition-colors">
+                        <span class="font-medium text-(--color-text)">{{ subjectLabel(s) }}</span>
+                        <span class="text-xs text-(--color-text)">{{ courseLabel(s) }}</span>
+                        <span class="text-xs text-(--color-text-muted)">{{ teacherLabel(s) }}</span>
+                        <span class="text-xs text-(--color-text-muted)">{{ classroomLabel(s) }} · {{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
+                      </a>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
       @for (s of filtered(); track s.id) {
@@ -73,10 +187,10 @@
               {{ classroomLabel(s) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--color-text) truncate">{{ slotLabel(s) }}</span>
-              <span class="text-xs text-(--color-text-muted)">
-                Sección {{ courseLabel(s) }}
-              </span>
+              <span class="font-medium text-(--color-text) truncate">{{ subjectLabel(s) }}</span>
+              <span class="text-xs text-(--color-text)">{{ courseLabel(s) }}</span>
+              <span class="text-xs text-(--color-text-muted)">{{ teacherLabel(s) }}</span>
+              <span class="text-xs text-(--color-text-muted)">{{ slotLabel(s) }}</span>
             </span>
             <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
           </a>
