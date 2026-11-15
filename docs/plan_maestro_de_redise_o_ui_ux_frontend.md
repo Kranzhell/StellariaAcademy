@@ -137,6 +137,31 @@ Arma el plan en modo Plan para cubrir:
 
 ## ETAPA 3 — Cursos, Cargas Docentes, Matrículas y Grilla de Horarios
 
+> **Estado:** completada (12 commits: 2 de backend, 9 de frontend y 1 de
+> documentación). Cierra los hallazgos `#18`, `#19`, `#23`, `#30` y las
+> fricciones de `flujo-ui-ux-creacion-cursos.md`. El enriquecimiento de DTOs
+> (docente, estudiante, curso, materia y aula por nombre) se registra en
+> `docs/decisions/0004-summaries-legibles-matricula-horarios.md`; no hubo
+> migraciones.
+>
+> **Resultado:**
+> - Alta de curso con años no cerrados (vigente preseleccionado), niveles
+>   activos, docente guía opcional con `employee.read`, toast y redirección a
+>   la ficha para configurar materias.
+> - Ficha de curso con nombre del docente guía, 100 materias, badge
+>   Regular/Especialidad, docente vigente por materia y bloque de estado de
+>   configuración con enlace `?course_id=` a matrícula.
+> - `report_card_order` expuesto en crear/editar materia; asignaciones con
+>   docente, materia y curso legibles, buscador en español y `routerLinkActive`
+>   real en el subnav de matrícula.
+> - Matrículas con estudiante/curso/año legibles, transiciones legales por
+>   estado (`repeating` puede reintegrarse o cerrarse) y sin fuga de matrículas
+>   ajenas mientras el docente resuelve su alcance homeroom.
+> - Horarios con filtros de backend (año, lapso, curso, docente, aula), grilla
+>   semanal L–V por franja, detalle con materia/docente, enlace desde el aula y
+>   wizard que filtra cursos por año, asignaciones activas y horas `HH:MM` con
+>   `fin > inicio`.
+
 ### 3.1 Objetivos de la Etapa 3
 
 1. **Rediseñar el alta y configuración de un Curso (`/enrollment/courses` y `/:id` — `flujo-ui-ux-creacion-cursos.md`):**
