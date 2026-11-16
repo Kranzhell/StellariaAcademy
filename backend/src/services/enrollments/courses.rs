@@ -105,6 +105,8 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         section: ActiveValue::Set(plan.new_section),
         homeroom_teacher_id: ActiveValue::Set(req.homeroom_teacher_id),
         max_capacity: ActiveValue::Set(req.max_capacity),
+        assistant_teacher_id: ActiveValue::Set(None),
+        substitute_teacher_id: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),

@@ -802,6 +802,8 @@ async fn insert_legacy_course(
         section: ActiveValue::Set(section.to_string()),
         homeroom_teacher_id: ActiveValue::Set(None),
         max_capacity: ActiveValue::Set(30),
+        assistant_teacher_id: ActiveValue::Set(None),
+        substitute_teacher_id: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),

@@ -3,8 +3,7 @@
 //! Patrón:
 //!   1. Una sola vez por proceso (`tokio::sync::OnceCell`) y serializado entre
 //!      procesos con un advisory lock de PostgreSQL, se crea la base plantilla
-//!      `stellaria_test_template` y se le aplican las migraciones (`m0001` y
-//!      `m0002`).
+//!      `stellaria_test_template` y se le aplican las migraciones.
 //!   2. La plantilla se recrea cuando cambia el hash de las migraciones
 //!      (calculado en compile-time con `include_str!`).
 //!   3. Cada test llama `TestApp::spawn()`, que crea una base efímera
@@ -75,6 +74,7 @@ fn migration_hash() -> String {
     include_str!("../../migration/src/m0001_baseline_schema.rs").hash(&mut hasher);
     include_str!("../../migration/src/m0002_seed_academic_levels.rs").hash(&mut hasher);
     include_str!("../../migration/src/m0003_users_username.rs").hash(&mut hasher);
+    include_str!("../../migration/src/m0004_course_team_and_subject_stages.rs").hash(&mut hasher);
     format!("{:016x}", hasher.finish())
 }
 

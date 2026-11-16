@@ -80,6 +80,8 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
         name: ActiveValue::Set(req.name.trim().to_string()),
         is_specialty: ActiveValue::Set(req.is_specialty),
         report_card_order: ActiveValue::Set(req.report_card_order),
+        applies_to_preschool: ActiveValue::Set(req.preschool.unwrap_or(false)),
+        applies_to_primary: ActiveValue::Set(req.primary.unwrap_or(true)),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),

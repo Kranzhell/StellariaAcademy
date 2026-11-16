@@ -28,8 +28,6 @@ pub enum Relation {
     AcademicAuditLogs,
     #[sea_orm(has_many = "super::annual_subject_results::Entity")]
     AnnualSubjectResults,
-    #[sea_orm(has_many = "super::courses::Entity")]
-    Courses,
     #[sea_orm(has_many = "super::evaluations::Entity")]
     Evaluations,
     #[sea_orm(
@@ -57,12 +55,6 @@ impl Related<super::academic_audit_logs::Entity> for Entity {
 impl Related<super::annual_subject_results::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::AnnualSubjectResults.def()
-    }
-}
-
-impl Related<super::courses::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Courses.def()
     }
 }
 

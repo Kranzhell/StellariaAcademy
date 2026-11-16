@@ -21,6 +21,8 @@ pub struct Model {
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    pub assistant_teacher_id: Option<Uuid>,
+    pub substitute_teacher_id: Option<Uuid>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -37,12 +39,28 @@ pub enum Relation {
     CourseSubjects,
     #[sea_orm(
         belongs_to = "super::employees::Entity",
+        from = "Column::AssistantTeacherId",
+        to = "super::employees::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    AssistantTeacher,
+    #[sea_orm(
+        belongs_to = "super::employees::Entity",
         from = "Column::HomeroomTeacherId",
         to = "super::employees::Column::Id",
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    Employees,
+    HomeroomTeacher,
+    #[sea_orm(
+        belongs_to = "super::employees::Entity",
+        from = "Column::SubstituteTeacherId",
+        to = "super::employees::Column::Id",
+        on_update = "NoAction",
+        on_delete = "Restrict"
+    )]
+    SubstituteTeacher,
     #[sea_orm(has_many = "super::enrollments::Entity")]
     Enrollments,
     #[sea_orm(has_many = "super::schedule_slots::Entity")]
@@ -66,12 +84,6 @@ impl Related<super::academic_levels::Entity> for Entity {
 impl Related<super::course_subjects::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::CourseSubjects.def()
-    }
-}
-
-impl Related<super::employees::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Employees.def()
     }
 }
 
