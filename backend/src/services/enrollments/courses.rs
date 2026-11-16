@@ -5,6 +5,8 @@
 //! en las materias regulares del curso. En Bachillerato el
 //! `homeroom_teacher_id` es solo Profesor Guía y no se auto-asigna.
 
+use std::collections::{HashMap, HashSet};
+
 use loco_rs::prelude::*;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter,
@@ -24,16 +26,18 @@ use crate::{
     services::directory::unique_violation_constraint,
     services::enrollments::{
         PersonLookup, begin_txn, ensure_course_subject, ensure_homeroom_assignments,
-        ensure_teaching_employee, ensure_year_open, load_course_with_level, load_employee_summary,
-        lock_school_year, pensum, sections,
-        specialists::{ensure_homeroom_available, ensure_year_specialists_for_course},
+        ensure_teaching_employee, ensure_year_open, load_course_with_level, lock_school_year,
+        pensum, sections,
+        specialists::{
+            CourseRole, ensure_course_role_available, ensure_year_specialists_for_course,
+        },
         stage_uses_homeroom,
         subject_scope::SubjectScope,
     },
     views::{
         common::Page,
         enrollments::{
-            CourseResponse, CreateCourseRequest, EmployeeSummary, ListCoursesQuery,
+            CourseResponse, CourseTeam, CreateCourseRequest, EmployeeSummary, ListCoursesQuery,
             UpdateCourseRequest,
         },
     },
@@ -56,7 +60,8 @@ use crate::{
 /// `409 academic_level_inactive` cuando el nivel no está habilitado;
 /// `409 school_year_closed`; `409 employee_not_active` /
 /// `employee_not_eligible_for_teaching`; `409 teacher_already_assigned_in_year`
-/// si el Docente de Aula ya tiene una dedicación exclusiva en el año;
+/// si algún miembro del equipo de aula ya tiene una dedicación exclusiva en el
+/// año (guía, auxiliar, suplente o especialista);
 /// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
@@ -69,8 +74,15 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         return Err(errors::academic_level_inactive());
     }
     let school_year = ensure_year_open(&ctx.db, req.school_year_id).await?;
-    if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
-        ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
+
+    let team = [
+        req.homeroom_teacher_id,
+        req.assistant_teacher_id,
+        req.substitute_teacher_id,
+    ];
+    ensure_distinct_course_team(team)?;
+    for employee_id in team.into_iter().flatten() {
+        ensure_teaching_employee(&ctx.db, employee_id).await?;
     }
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
@@ -81,9 +93,9 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     // Serializa la numeración: primero el año (cubre la carrera "sin
     // hermanos"), después las filas de los cursos hermanos en orden fijo.
     lock_school_year(&txn, req.school_year_id).await?;
-    if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
-        // Regla A: un Docente Guía por año y sin especialidades activas.
-        ensure_homeroom_available(&txn, req.school_year_id, homeroom_teacher_id, None).await?;
+    // Exclusividad del equipo de aula: un docente, un cargo por año.
+    for employee_id in team.into_iter().flatten() {
+        ensure_course_role_available(&txn, req.school_year_id, employee_id, None).await?;
     }
     let siblings = Model::lock_active_for_year_and_level(
         &txn,
@@ -105,8 +117,8 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         section: ActiveValue::Set(plan.new_section),
         homeroom_teacher_id: ActiveValue::Set(req.homeroom_teacher_id),
         max_capacity: ActiveValue::Set(req.max_capacity),
-        assistant_teacher_id: ActiveValue::Set(None),
-        substitute_teacher_id: ActiveValue::Set(None),
+        assistant_teacher_id: ActiveValue::Set(req.assistant_teacher_id),
+        substitute_teacher_id: ActiveValue::Set(req.substitute_teacher_id),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),
@@ -149,7 +161,7 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         &model,
         &level,
         Some(&school_year),
-        homeroom_summary(&ctx.db, &model).await?,
+        course_team(&ctx.db, &model).await?,
     );
     response.copied_from_course_id = inherited.source_course_id;
     response.copied_course_subjects = inherited.copied;
@@ -214,22 +226,84 @@ fn section_limit_error(_: sections::SectionLimitReached) -> Error {
     )
 }
 
-/// Summary del Docente de Aula / Profesor Guía, si el curso tiene uno.
+/// Equipos de aula de un conjunto de cursos, con nombres legibles y sin N+1.
 ///
 /// # Errors
 ///
-/// Cuando falla la consulta del empleado o de su persona.
-async fn homeroom_summary(
+/// Cuando falla la consulta de empleados o de sus personas.
+async fn course_teams(
     db: &impl ConnectionTrait,
-    course: &Model,
-) -> Result<Option<EmployeeSummary>> {
-    let Some(employee_id) = course.homeroom_teacher_id else {
-        return Ok(None);
-    };
-    let Some(employee) = employees::Entity::find_by_id(employee_id).one(db).await? else {
-        return Ok(None);
-    };
-    Ok(Some(load_employee_summary(db, &employee).await?))
+    courses: &[&Model],
+) -> Result<HashMap<Uuid, CourseTeam>> {
+    let teacher_ids: Vec<Uuid> = courses
+        .iter()
+        .flat_map(|course| {
+            [
+                course.homeroom_teacher_id,
+                course.assistant_teacher_id,
+                course.substitute_teacher_id,
+            ]
+        })
+        .flatten()
+        .collect();
+    if teacher_ids.is_empty() {
+        return Ok(courses
+            .iter()
+            .map(|course| (course.id, CourseTeam::default()))
+            .collect());
+    }
+
+    let employees = employees::Entity::find()
+        .filter(employees::Column::Id.is_in(teacher_ids))
+        .all(db)
+        .await?;
+    let person_lookup = PersonLookup::load(db, employees.iter().map(|e| e.person_id)).await?;
+    let employee_map: HashMap<Uuid, employees::Model> = employees
+        .into_iter()
+        .map(|employee| (employee.id, employee))
+        .collect();
+
+    Ok(courses
+        .iter()
+        .map(|course| {
+            let summary = |employee_id: Option<Uuid>| {
+                employee_id
+                    .and_then(|id| employee_map.get(&id))
+                    .map(|employee| {
+                        EmployeeSummary::from_parts(employee, person_lookup.get(employee.person_id))
+                    })
+            };
+            (
+                course.id,
+                CourseTeam {
+                    homeroom: summary(course.homeroom_teacher_id),
+                    assistant: summary(course.assistant_teacher_id),
+                    substitute: summary(course.substitute_teacher_id),
+                },
+            )
+        })
+        .collect())
+}
+
+/// Equipo de aula de un curso, con nombres legibles.
+///
+/// # Errors
+///
+/// Cuando falla la consulta de empleados o de sus personas.
+async fn course_team(db: &impl ConnectionTrait, course: &Model) -> Result<CourseTeam> {
+    let mut teams = course_teams(db, &[course]).await?;
+    Ok(teams.remove(&course.id).unwrap_or_default())
+}
+
+/// Los tres cargos del equipo de aula deben ser docentes distintos.
+fn ensure_distinct_course_team(team: [Option<Uuid>; 3]) -> Result<()> {
+    let mut seen = HashSet::new();
+    for employee_id in team.into_iter().flatten() {
+        if !seen.insert(employee_id) {
+            return Err(errors::teacher_already_assigned_in_year());
+        }
+    }
+    Ok(())
 }
 
 /// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
@@ -251,41 +325,18 @@ pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<Cou
         .filter(school_years::Column::Id.is_in(year_ids))
         .all(&ctx.db)
         .await?;
-    let year_map: std::collections::HashMap<Uuid, school_years::Model> =
+    let year_map: HashMap<Uuid, school_years::Model> =
         years.into_iter().map(|year| (year.id, year)).collect();
-
-    let homeroom_ids: Vec<Uuid> = page
-        .page
-        .iter()
-        .filter_map(|(course, _level)| course.homeroom_teacher_id)
-        .collect();
-    let homeroom_employees = employees::Entity::find()
-        .filter(employees::Column::Id.is_in(homeroom_ids))
-        .all(&ctx.db)
-        .await?;
-    let person_lookup = PersonLookup::load(
-        &ctx.db,
-        homeroom_employees.iter().map(|employee| employee.person_id),
-    )
-    .await?;
-    let employee_map: std::collections::HashMap<Uuid, employees::Model> = homeroom_employees
-        .into_iter()
-        .map(|employee| (employee.id, employee))
-        .collect();
+    let courses: Vec<&Model> = page.page.iter().map(|(course, _level)| course).collect();
+    let mut teams = course_teams(&ctx.db, &courses).await?;
 
     Ok(Page::map(page, |(course, level)| {
         let level = level.expect("course.academic_level_id is NOT NULL and FK-enforced");
-        let homeroom_teacher = course
-            .homeroom_teacher_id
-            .and_then(|id| employee_map.get(&id))
-            .map(|employee| {
-                EmployeeSummary::from_parts(employee, person_lookup.get(employee.person_id))
-            });
         CourseResponse::from_parts(
             &course,
             &level,
             year_map.get(&course.school_year_id),
-            homeroom_teacher,
+            teams.remove(&course.id).unwrap_or_default(),
         )
     }))
 }
@@ -304,14 +355,18 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
         &course,
         &level,
         school_year.as_ref(),
-        homeroom_summary(&ctx.db, &course).await?,
+        course_team(&ctx.db, &course).await?,
     ))
 }
 
 /// Edita un curso activo.
 ///
-/// La sección no se edita: la gobierna la numeración automática. En
-/// Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
+/// La sección no se edita: la gobierna la numeración automática. El equipo de
+/// aula es tri-estado por columna (ausente conserva, `null` desvincula, UUID
+/// fija) y sus cargos son mutuamente excluyentes en el año. Auxiliar y
+/// suplente no generan asignaciones de materia ni acceso a notas.
+///
+/// En Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
 /// una sola transacción las asignaciones `primary` de `A` en materias regulares
 /// (`valid_until = hoy`) y crea las de `B` (`valid_from = hoy`), preservando a
 /// los especialistas. Desvincular el docente de aula inactiva las de `A`.
@@ -320,8 +375,8 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
 ///
 /// `404` si no existe; `409 school_year_closed`; `409 employee_not_active` /
 /// `employee_not_eligible_for_teaching`;
-/// `409 teacher_already_assigned_in_year` si el nuevo Docente de Aula ya tiene
-/// una dedicación exclusiva en el año;
+/// `409 teacher_already_assigned_in_year` si algún miembro del equipo de aula
+/// ya tiene una dedicación exclusiva en el año;
 /// `409 course_capacity_below_current` si el cupo baja de las matrículas activas.
 pub async fn update(
     ctx: &AppContext,
@@ -332,11 +387,19 @@ pub async fn update(
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
     let school_year = ensure_year_open(&ctx.db, course.school_year_id).await?;
 
-    let new_homeroom = req
-        .homeroom_teacher_id
-        .unwrap_or(course.homeroom_teacher_id);
-    if let Some(homeroom_teacher_id) = new_homeroom {
-        ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
+    let previous_homeroom = course.homeroom_teacher_id;
+    let previous_assistant = course.assistant_teacher_id;
+    let previous_substitute = course.substitute_teacher_id;
+    let new_homeroom = req.homeroom_teacher_id.unwrap_or(previous_homeroom);
+    let new_assistant = req.assistant_teacher_id.unwrap_or(previous_assistant);
+    let new_substitute = req.substitute_teacher_id.unwrap_or(previous_substitute);
+
+    ensure_distinct_course_team([new_homeroom, new_assistant, new_substitute])?;
+    for employee_id in [new_homeroom, new_assistant, new_substitute]
+        .into_iter()
+        .flatten()
+    {
+        ensure_teaching_employee(&ctx.db, employee_id).await?;
     }
     if let Some(max_capacity) = req.max_capacity {
         let active = enrollments::Model::count_active_in_course(&ctx.db, course.id).await?;
@@ -350,20 +413,43 @@ pub async fn update(
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
-    let previous_homeroom = course.homeroom_teacher_id;
     let homeroom_changed = req.homeroom_teacher_id.is_some() && previous_homeroom != new_homeroom;
+    let assistant_changed =
+        req.assistant_teacher_id.is_some() && previous_assistant != new_assistant;
+    let substitute_changed =
+        req.substitute_teacher_id.is_some() && previous_substitute != new_substitute;
 
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
-    if homeroom_changed && let Some(new_homeroom) = new_homeroom {
-        // Regla A: un Docente Guía por año y sin especialidades activas.
-        ensure_homeroom_available(&txn, course.school_year_id, new_homeroom, Some(course.id))
+    // Serializa la validación de exclusividad con el resto de escrituras del
+    // año (el índice único de guías cubre la carrera, pero los tres cargos del
+    // equipo de aula se validan en el servicio).
+    lock_school_year(&txn, course.school_year_id).await?;
+    for (changed, employee_id, role) in [
+        (homeroom_changed, new_homeroom, CourseRole::Homeroom),
+        (assistant_changed, new_assistant, CourseRole::Assistant),
+        (substitute_changed, new_substitute, CourseRole::Substitute),
+    ] {
+        if changed && let Some(employee_id) = employee_id {
+            ensure_course_role_available(
+                &txn,
+                course.school_year_id,
+                employee_id,
+                Some((course.id, role)),
+            )
             .await?;
+        }
     }
 
     let mut active: ActiveModel = course.into();
     if req.homeroom_teacher_id.is_some() {
         active.homeroom_teacher_id = ActiveValue::Set(new_homeroom);
+    }
+    if req.assistant_teacher_id.is_some() {
+        active.assistant_teacher_id = ActiveValue::Set(new_assistant);
+    }
+    if req.substitute_teacher_id.is_some() {
+        active.substitute_teacher_id = ActiveValue::Set(new_substitute);
     }
     if let Some(max_capacity) = req.max_capacity {
         active.max_capacity = ActiveValue::Set(max_capacity);
@@ -397,12 +483,29 @@ pub async fn update(
         .await?;
     }
 
+    if assistant_changed || substitute_changed {
+        audit::record(
+            &txn,
+            actor,
+            &audit::AuditEvent::new("courses", updated.id, action::COURSE_TEAM_CHANGED)
+                .before(serde_json::json!({
+                    "assistant_teacher_id": previous_assistant,
+                    "substitute_teacher_id": previous_substitute,
+                }))
+                .after(serde_json::json!({
+                    "assistant_teacher_id": new_assistant,
+                    "substitute_teacher_id": new_substitute,
+                })),
+        )
+        .await?;
+    }
+
     txn.commit().await?;
     Ok(CourseResponse::from_parts(
         &updated,
         &level,
         Some(&school_year),
-        homeroom_summary(&ctx.db, &updated).await?,
+        course_team(&ctx.db, &updated).await?,
     ))
 }
 
@@ -480,6 +583,11 @@ fn map_course_unique(err: DbErr) -> Error {
             "course_year_level_section_taken",
             "A course with this section already exists for the school year and level",
         ),
+        Some(
+            "ux_courses_one_homeroom_per_year"
+            | "ux_courses_one_assistant_per_year"
+            | "ux_courses_one_substitute_per_year",
+        ) => errors::teacher_already_assigned_in_year(),
         _ => err.into(),
     }
 }

@@ -151,26 +151,30 @@ pub(crate) async fn year_specialist_for_subject(
     Ok(assignments.first().map(|assignment| assignment.employee_id))
 }
 
-/// Regla A: el Docente Guía no puede repetir curso en el año ni ser
-/// especialista en el mismo año.
+/// Rol del equipo de aula que ocupa un docente en un curso.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CourseRole {
+    Homeroom,
+    Assistant,
+    Substitute,
+}
+
+/// Exclusividad del equipo de aula: un docente activo no puede ocupar dos
+/// cargos (guía, auxiliar, suplente o especialista) en el mismo año escolar.
+///
+/// `ignore` permite reenviar el mismo slot de un curso sin conflicto consigo
+/// mismo (p. ej. guardar de nuevo el auxiliar actual).
 ///
 /// # Errors
 ///
 /// `409 teacher_already_assigned_in_year` si ya tiene una dedicación exclusiva.
-pub(crate) async fn ensure_homeroom_available(
+pub(crate) async fn ensure_course_role_available(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
     employee_id: Uuid,
-    excluded_course_id: Option<Uuid>,
+    ignore: Option<(Uuid, CourseRole)>,
 ) -> Result<()> {
-    let homerooms = courses::Model::list_active_homeroom_for_employee(
-        db,
-        school_year_id,
-        employee_id,
-        excluded_course_id,
-    )
-    .await?;
-    if !homerooms.is_empty() {
+    if course_role_conflict(db, school_year_id, employee_id, ignore).await? {
         return Err(errors::teacher_already_assigned_in_year());
     }
     if employee_has_active_specialty(db, school_year_id, employee_id, None).await? {
@@ -179,8 +183,8 @@ pub(crate) async fn ensure_homeroom_available(
     Ok(())
 }
 
-/// Regla B: el especialista no puede ser Docente Guía ni especialista de otra
-/// materia de especialidad en el año.
+/// Regla B: el especialista no puede ocupar un cargo del equipo de aula ni ser
+/// especialista de otra materia de especialidad en el año.
 ///
 /// # Errors
 ///
@@ -191,16 +195,35 @@ pub(crate) async fn ensure_specialist_available(
     employee_id: Uuid,
     subject_id: Uuid,
 ) -> Result<()> {
-    let homerooms =
-        courses::Model::list_active_homeroom_for_employee(db, school_year_id, employee_id, None)
-            .await?;
-    if !homerooms.is_empty() {
+    if course_role_conflict(db, school_year_id, employee_id, None).await? {
         return Err(errors::teacher_already_assigned_in_year());
     }
     if employee_has_active_specialty(db, school_year_id, employee_id, Some(subject_id)).await? {
         return Err(errors::teacher_already_assigned_in_year());
     }
     Ok(())
+}
+
+/// Indica si el docente ocupa alguno de los tres cargos del equipo de aula en
+/// un curso activo del año, ignorando opcionalmente el slot que se reenvía.
+async fn course_role_conflict(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+    employee_id: Uuid,
+    ignore: Option<(Uuid, CourseRole)>,
+) -> Result<bool> {
+    for course in courses::Model::list_active_for_year(db, school_year_id).await? {
+        let holds = |teacher_id: Option<Uuid>, role: CourseRole| {
+            teacher_id == Some(employee_id) && ignore != Some((course.id, role))
+        };
+        if holds(course.homeroom_teacher_id, CourseRole::Homeroom)
+            || holds(course.assistant_teacher_id, CourseRole::Assistant)
+            || holds(course.substitute_teacher_id, CourseRole::Substitute)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Regla C: una materia de especialidad admite un único especialista por año.
@@ -549,10 +572,10 @@ pub async fn delete_specialist_assignment(
 
 /// Docentes activos que pueden recibir una dedicación exclusiva en el año.
 ///
-/// Excluye a los Docentes Guía de los cursos activos del año (salvo el curso en
-/// edición, vía `exclude_course_id`) y a los especialistas ya asignados. Si
-/// `for` llega con un valor, solo se valida (`homeroom`/`specialist`); ambos
-/// usan la misma unión de exclusiones.
+/// Excluye a quienes ya ocupan cualquier cargo del equipo de aula (guía,
+/// auxiliar o suplente) o imparten una especialidad. `exclude_course_id` solo
+/// exime el **mismo slot** del curso en edición: al editar el guía sigue
+/// apareciendo su guía actual, al editar el auxiliar su auxiliar actual, etc.
 ///
 /// # Errors
 ///
@@ -561,32 +584,53 @@ pub async fn available_teachers(
     ctx: &AppContext,
     query: &AvailableTeachersQuery,
 ) -> Result<Vec<EmployeeSummary>> {
-    if let Some(role) = query.for_role.as_deref()
-        && !matches!(role.trim(), "homeroom" | "specialist")
-    {
-        return Err(errors::validation_error(format!(
-            "invalid availability target '{role}'"
-        )));
+    let target = match query.for_role.as_deref() {
+        None => None,
+        Some(role) => Some(match role.trim() {
+            "homeroom" => AvailabilityTarget::Homeroom,
+            "assistant" => AvailabilityTarget::Assistant,
+            "substitute" => AvailabilityTarget::Substitute,
+            "specialist" => AvailabilityTarget::Specialist,
+            other => {
+                return Err(errors::validation_error(format!(
+                    "invalid availability target '{other}'"
+                )));
+            }
+        }),
+    };
+
+    let mut busy: HashSet<Uuid> = HashSet::new();
+    for course in courses::Model::list_active_for_year(&ctx.db, query.school_year_id).await? {
+        let editing = Some(course.id) == query.exclude_course_id;
+        if !(editing && target == Some(AvailabilityTarget::Homeroom))
+            && let Some(teacher_id) = course.homeroom_teacher_id
+        {
+            busy.insert(teacher_id);
+        }
+        if !(editing && target == Some(AvailabilityTarget::Assistant))
+            && let Some(teacher_id) = course.assistant_teacher_id
+        {
+            busy.insert(teacher_id);
+        }
+        if !(editing && target == Some(AvailabilityTarget::Substitute))
+            && let Some(teacher_id) = course.substitute_teacher_id
+        {
+            busy.insert(teacher_id);
+        }
     }
-    let homeroom_ids: HashSet<Uuid> =
-        courses::Model::list_active_for_year(&ctx.db, query.school_year_id)
-            .await?
-            .into_iter()
-            .filter(|course| Some(course.id) != query.exclude_course_id)
-            .filter_map(|course| course.homeroom_teacher_id)
-            .collect();
+
     let specialty_ids: Vec<Uuid> = year_course_subjects(&ctx.db, query.school_year_id)
         .await?
         .into_iter()
         .filter(|row| row.subject.is_specialty)
         .map(|row| row.course_subject.id)
         .collect();
-    let specialist_ids: HashSet<Uuid> =
+    busy.extend(
         teacher_assignments::Model::list_active_primary_in_courses(&ctx.db, &specialty_ids)
             .await?
             .into_iter()
-            .map(|assignment| assignment.employee_id)
-            .collect();
+            .map(|assignment| assignment.employee_id),
+    );
 
     let available = employees::Entity::find()
         .filter(employees::Column::DeletedAt.is_null())
@@ -600,9 +644,7 @@ pub async fn available_teachers(
         .all(&ctx.db)
         .await?
         .into_iter()
-        .filter(|employee| {
-            !homeroom_ids.contains(&employee.id) && !specialist_ids.contains(&employee.id)
-        })
+        .filter(|employee| !busy.contains(&employee.id))
         .collect::<Vec<_>>();
     let person_lookup =
         PersonLookup::load(&ctx.db, available.iter().map(|employee| employee.person_id)).await?;
@@ -612,6 +654,15 @@ pub async fn available_teachers(
             EmployeeSummary::from_parts(employee, person_lookup.get(employee.person_id))
         })
         .collect())
+}
+
+/// Destino de disponibilidad solicitado por la UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AvailabilityTarget {
+    Homeroom,
+    Assistant,
+    Substitute,
+    Specialist,
 }
 
 /// Snapshot estable de una asignación para los `before_data`/`after_data`.

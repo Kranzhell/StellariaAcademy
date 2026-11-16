@@ -41,7 +41,7 @@ use crate::{
     services::directory::unique_violation_constraint,
     views::{
         academic_calendar::regime_to_str,
-        enrollments::{EmployeeSummary, EnrollmentCourseSummary, EnrollmentStudentSummary},
+        enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary},
     },
 };
 
@@ -188,21 +188,6 @@ pub(crate) async fn load_course_summary(
         level.as_ref().map(|level| level.name.as_str()),
         year.as_ref().map(|year| year.name.as_str()),
     ))
-}
-
-/// Summary legible de un empleado con el nombre de su persona vinculada.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de la persona.
-pub(crate) async fn load_employee_summary(
-    db: &impl ConnectionTrait,
-    employee: &employees::Model,
-) -> Result<EmployeeSummary> {
-    let person = people::Entity::find_by_id(employee.person_id)
-        .one(db)
-        .await?;
-    Ok(EmployeeSummary::from_parts(employee, person.as_ref()))
 }
 
 /// Summary legible de un estudiante con el nombre de su persona vinculada.

@@ -356,6 +356,10 @@ pub struct CreateCourseRequest {
     pub school_year_id: Uuid,
     pub academic_level_id: Uuid,
     pub homeroom_teacher_id: Option<Uuid>,
+    /// Docente auxiliar / asistente del aula (sin acceso a notas).
+    pub assistant_teacher_id: Option<Uuid>,
+    /// Docente suplente / secundario del aula (sin acceso a notas).
+    pub substitute_teacher_id: Option<Uuid>,
     #[serde(default = "default_capacity")]
     pub max_capacity: i32,
 }
@@ -380,13 +384,17 @@ impl CreateCourseRequest {
 
 /// Payload de `PATCH /api/v1/courses/{id}`.
 ///
-/// `homeroom_teacher_id` es tri-estado: ausente conserva, `null` desvincula y
-/// un UUID fija el docente de aula. La sección no se edita a mano: la gobierna
-/// la numeración automática del servicio.
+/// Los tres docentes del equipo de aula son tri-estado: ausente conserva,
+/// `null` desvincula y un UUID fija el docente. La sección no se edita a mano:
+/// la gobierna la numeración automática del servicio.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateCourseRequest {
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
     pub homeroom_teacher_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "deserialize_optional_uuid")]
+    pub assistant_teacher_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "deserialize_optional_uuid")]
+    pub substitute_teacher_id: Option<Option<Uuid>>,
     pub max_capacity: Option<i32>,
 }
 
@@ -404,7 +412,11 @@ impl UpdateCourseRequest {
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        if self.homeroom_teacher_id.is_none() && self.max_capacity.is_none() {
+        if self.homeroom_teacher_id.is_none()
+            && self.assistant_teacher_id.is_none()
+            && self.substitute_teacher_id.is_none()
+            && self.max_capacity.is_none()
+        {
             return Err("at least one field must be provided".to_string());
         }
         if let Some(max_capacity) = self.max_capacity
@@ -461,6 +473,8 @@ pub struct CourseResponse {
     pub academic_level_id: Uuid,
     pub section: String,
     pub homeroom_teacher_id: Option<Uuid>,
+    pub assistant_teacher_id: Option<Uuid>,
+    pub substitute_teacher_id: Option<Uuid>,
     pub max_capacity: i32,
     /// Régimen de calificación derivado de la etapa del nivel; nunca se elige
     /// en el formulario.
@@ -470,6 +484,10 @@ pub struct CourseResponse {
     /// Docente de Aula / Profesor Guía con su nombre legible: la UI nunca
     /// muestra el UUID crudo.
     pub homeroom_teacher: Option<EmployeeSummary>,
+    /// Docente auxiliar / asistente del aula (sin acceso a notas).
+    pub assistant_teacher: Option<EmployeeSummary>,
+    /// Docente suplente / secundario del aula (sin acceso a notas).
+    pub substitute_teacher: Option<EmployeeSummary>,
     /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
     pub copied_from_course_id: Option<Uuid>,
     /// Cantidad de materias copiadas desde `copied_from_course_id`.
@@ -479,13 +497,21 @@ pub struct CourseResponse {
     pub populated_course_subjects: usize,
 }
 
+/// Equipo de aula de un curso, enriquecido con nombres legibles.
+#[derive(Debug, Default, Serialize)]
+pub struct CourseTeam {
+    pub homeroom: Option<EmployeeSummary>,
+    pub assistant: Option<EmployeeSummary>,
+    pub substitute: Option<EmployeeSummary>,
+}
+
 impl CourseResponse {
     #[must_use]
     pub fn from_parts(
         course: &courses::Model,
         level: &academic_levels::Model,
         school_year: Option<&school_years::Model>,
-        homeroom_teacher: Option<EmployeeSummary>,
+        team: CourseTeam,
     ) -> Self {
         Self {
             id: course.id,
@@ -493,11 +519,15 @@ impl CourseResponse {
             academic_level_id: course.academic_level_id,
             section: course.section.clone(),
             homeroom_teacher_id: course.homeroom_teacher_id,
+            assistant_teacher_id: course.assistant_teacher_id,
+            substitute_teacher_id: course.substitute_teacher_id,
             max_capacity: course.max_capacity,
             grading_regime: regime_to_str(level.grading_regime).to_string(),
             school_year: school_year.map(SchoolYearSummary::from),
             academic_level: AcademicLevelSummary::from(level),
-            homeroom_teacher,
+            homeroom_teacher: team.homeroom,
+            assistant_teacher: team.assistant,
+            substitute_teacher: team.substitute,
             copied_from_course_id: None,
             copied_course_subjects: 0,
             populated_course_subjects: 0,

@@ -54,6 +54,8 @@ pub mod action {
     pub const TERM_FORCE_OPEN_CHANGED: &str = "academic_term.force_open_changed";
     /// Reemplazo o desvinculación de `courses.homeroom_teacher_id`.
     pub const COURSE_HOMEROOM_CHANGED: &str = "course.homeroom_changed";
+    /// Reemplazo o desvinculación del auxiliar/suplente del curso.
+    pub const COURSE_TEAM_CHANGED: &str = "course.team_changed";
     /// Alta de una asignación docente.
     pub const TEACHER_ASSIGNMENT_CREATED: &str = "teacher_assignment.created";
     /// Edición de una asignación docente.

@@ -221,6 +221,8 @@ struct Staff {
     primary_teacher_b: Uuid,
     primary_specialist: Uuid,
     ef_specialist: Uuid,
+    primary_assistant: Uuid,
+    primary_substitute: Uuid,
 }
 
 async fn create_staff(ctx: &AppContext) -> Result<Staff> {
@@ -294,6 +296,26 @@ async fn create_staff(ctx: &AppContext) -> Result<Staff> {
         "deportes@stellaria.edu.ve",
     )
     .await?;
+    let (primary_assistant, _) = create_staff_account(
+        ctx,
+        "DOC-006",
+        "teacher",
+        "María",
+        "Gómez",
+        "docente.auxiliar",
+        "auxiliar@stellaria.edu.ve",
+    )
+    .await?;
+    let (primary_substitute, _) = create_staff_account(
+        ctx,
+        "DOC-007",
+        "teacher",
+        "Pedro",
+        "Rivas",
+        "docente.suplente",
+        "suplente@stellaria.edu.ve",
+    )
+    .await?;
 
     tracing::info!("seed: personal docente y administrativo creado");
     Ok(Staff {
@@ -302,6 +324,8 @@ async fn create_staff(ctx: &AppContext) -> Result<Staff> {
         primary_teacher_b,
         primary_specialist,
         ef_specialist,
+        primary_assistant,
+        primary_substitute,
     })
 }
 
@@ -447,9 +471,16 @@ struct CourseSeed {
 
 async fn build_preescolar(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<CourseSeed> {
     let level = level_id(ctx, "preschool", 3).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.preescolar_teacher))
-        .await?
-        .id;
+    let course_id = create_course(
+        ctx,
+        demo.year_id,
+        level,
+        Some(staff.preescolar_teacher),
+        None,
+        None,
+    )
+    .await?
+    .id;
     // El curso nace con el pensum de su etapa (Lengua, Matemática y Ciencias).
     let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
@@ -475,9 +506,16 @@ async fn build_preescolar(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Resul
 
 async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<CourseSeed> {
     let level = level_id(ctx, "primary", 4).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher))
-        .await?
-        .id;
+    let course_id = create_course(
+        ctx,
+        demo.year_id,
+        level,
+        Some(staff.primary_teacher),
+        Some(staff.primary_assistant),
+        Some(staff.primary_substitute),
+    )
+    .await?
+    .id;
     // El curso nace con las seis materias de Primaria.
     let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
@@ -493,7 +531,15 @@ async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<C
 
     // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) con
     // su propio Docente Guía y hereda automáticamente el pensum de la hermana.
-    let sibling = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher_b)).await?;
+    let sibling = create_course(
+        ctx,
+        demo.year_id,
+        level,
+        Some(staff.primary_teacher_b),
+        None,
+        None,
+    )
+    .await?;
     tracing::info!(
         section = %sibling.section,
         copied = sibling.copied_course_subjects,
@@ -557,6 +603,8 @@ async fn create_course(
     year_id: Uuid,
     level_id: Uuid,
     homeroom_teacher_id: Option<Uuid>,
+    assistant_teacher_id: Option<Uuid>,
+    substitute_teacher_id: Option<Uuid>,
 ) -> Result<CourseResponse> {
     courses::create(
         ctx,
@@ -564,6 +612,8 @@ async fn create_course(
             school_year_id: year_id,
             academic_level_id: level_id,
             homeroom_teacher_id,
+            assistant_teacher_id,
+            substitute_teacher_id,
             max_capacity: 30,
         },
     )
