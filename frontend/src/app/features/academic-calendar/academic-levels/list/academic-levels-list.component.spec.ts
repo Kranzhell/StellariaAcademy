@@ -36,7 +36,7 @@ const highSchoolLevel: AcademicLevelResponse = {
   stage: 'high_school',
   grading_regime: 'quantitative_1_20',
   stage_order: 3,
-  is_active: true,
+  is_active: false,
 };
 
 describe('AcademicLevelsListComponent', () => {
@@ -128,5 +128,17 @@ describe('AcademicLevelsListComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Inactivo');
+  });
+
+  it('marks high school as upcoming and hides its toggle', async () => {
+    await createComponent();
+    initialRequest.flush([highSchoolLevel, preschoolLevel]);
+    fixture.detectChanges();
+
+    const html = fixture.nativeElement.textContent as string;
+    expect(html).toContain('Próximamente (No habilitado)');
+    // Solo el nivel de Preescolar conserva su botón de activación.
+    const toggles = fixture.debugElement.queryAll(By.css('[data-testid="toggle-level"]'));
+    expect(toggles.length).toBe(1);
   });
 });

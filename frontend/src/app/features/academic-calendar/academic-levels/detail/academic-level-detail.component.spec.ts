@@ -20,6 +20,16 @@ const levelFixture: AcademicLevelResponse = {
   is_active: true,
 };
 
+const highSchoolFixture: AcademicLevelResponse = {
+  id: '00000000-0000-0000-0000-000000000021',
+  level_number: 1,
+  name: '1.er Año',
+  stage: 'high_school',
+  grading_regime: 'quantitative_1_20',
+  stage_order: 3,
+  is_active: false,
+};
+
 describe('AcademicLevelDetailComponent', () => {
   let fixture: ComponentFixture<AcademicLevelDetailComponent>;
   let http: HttpTestingController;
@@ -90,5 +100,16 @@ describe('AcademicLevelDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Deshabilitado');
+  });
+
+  it('shows the upcoming badge and no toggle for high school levels', () => {
+    renderWithId(highSchoolFixture.id);
+    http
+      .expectOne(`${environment.apiBaseUrl}/academic-levels/${highSchoolFixture.id}`)
+      .flush(highSchoolFixture);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Próximamente (No habilitado)');
+    expect(fixture.debugElement.query(By.css('[data-testid="toggle-level"]'))).toBeNull();
   });
 });

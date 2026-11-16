@@ -314,14 +314,14 @@ export class CoursesListComponent {
           }
         },
       });
-    // Solo niveles habilitados; el resto no puede recibir cursos nuevos.
+    // Solo niveles habilitados y fuera de la etapa apagada (Bachillerato).
     this.academicCalendar
       .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (levels) => {
           const selectable = [...levels]
-            .filter((level) => level.is_active)
+            .filter((level) => level.is_active && level.stage !== 'high_school')
             .sort((a, b) => a.level_number - b.level_number);
           this.academicLevelOptions.set(
             selectable.map((level) => ({ value: level.id, label: level.name })),

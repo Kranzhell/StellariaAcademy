@@ -44,9 +44,14 @@
     <div class="flex flex-col gap-5">
       @for (group of groups(); track group.stage) {
         <section class="flex flex-col gap-3">
-          <header class="flex items-center justify-between">
+          <header class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-medium text-(--color-text)">{{ group.label }}</h2>
-            <span class="text-xs text-(--color-text-muted)">
+            <span class="flex items-center gap-2 text-xs text-(--color-text-muted)">
+              @if (group.stage === 'high_school') {
+                <span class="px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">
+                  Próximamente (No habilitado)
+                </span>
+              }
               {{ group.items.length }} {{ group.items.length === 1 ? 'nivel' : 'niveles' }}
             </span>
           </header>
@@ -61,7 +66,11 @@
                       <h3 class="font-medium text-(--color-text)">{{ level.name }}</h3>
                       <p class="text-sm text-(--color-text-muted)">Nivel {{ level.level_number }}</p>
                     </div>
-                    @if (!level.is_active) {
+                    @if (level.stage === 'high_school') {
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">
+                        Próximamente (No habilitado)
+                      </span>
+                    } @else if (!level.is_active) {
                       <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">
                         Inactivo
                       </span>
@@ -71,14 +80,16 @@
                     Régimen: {{ gradingRegimeLabel[level.grading_regime] }}
                   </p>
                 </a>
-                <button
-                  type="button"
-                  data-testid="toggle-level"
-                  (click)="toggleActive(level)"
-                  [disabled]="saving()"
-                  class="self-start px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text-muted) hover:border-(--color-accent) transition-colors disabled:opacity-50">
-                  {{ level.is_active ? 'Deshabilitar' : 'Habilitar' }}
-                </button>
+                @if (level.stage !== 'high_school') {
+                  <button
+                    type="button"
+                    data-testid="toggle-level"
+                    (click)="toggleActive(level)"
+                    [disabled]="saving()"
+                    class="self-start px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text-muted) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+                    {{ level.is_active ? 'Deshabilitar' : 'Habilitar' }}
+                  </button>
+                }
               </li>
             }
           </ul>
