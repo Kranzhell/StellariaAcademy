@@ -474,6 +474,9 @@ pub struct CourseResponse {
     pub copied_from_course_id: Option<Uuid>,
     /// Cantidad de materias copiadas desde `copied_from_course_id`.
     pub copied_course_subjects: usize,
+    /// Cantidad de materias del catálogo enlazadas automáticamente al crear el
+    /// curso (cuando no había pensum que heredar).
+    pub populated_course_subjects: usize,
 }
 
 impl CourseResponse {
@@ -497,6 +500,7 @@ impl CourseResponse {
             homeroom_teacher,
             copied_from_course_id: None,
             copied_course_subjects: 0,
+            populated_course_subjects: 0,
         }
     }
 }

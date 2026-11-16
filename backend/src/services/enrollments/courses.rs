@@ -18,14 +18,16 @@ use crate::{
         _entities::sea_orm_active_enums::AcademicStage,
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
-        employees, enrollments, schedule_slots, school_years, teacher_assignments,
+        employees, enrollments, schedule_slots, school_years, subjects, teacher_assignments,
     },
     services::audit::{self, AuditActor, action},
     services::directory::unique_violation_constraint,
     services::enrollments::{
-        PersonLookup, begin_txn, ensure_homeroom_assignments, ensure_teaching_employee,
-        ensure_year_open, load_course_with_level, load_employee_summary, lock_school_year, pensum,
-        sections, stage_uses_homeroom,
+        PersonLookup, begin_txn, ensure_course_subject, ensure_homeroom_assignments,
+        ensure_teaching_employee, ensure_year_open, load_course_with_level, load_employee_summary,
+        lock_school_year, pensum, sections, stage_uses_homeroom,
+        specialists::{ensure_homeroom_available, ensure_year_specialists_for_course},
+        subject_scope::SubjectScope,
     },
     views::{
         common::Page,
@@ -41,8 +43,10 @@ use crate::{
 /// academic_level_id)`: la primera nace `U`, la segunda promueve la `U` a `A` y
 /// toma `B`, y las siguientes toman la primera letra libre de `A`..`Z`.
 ///
-/// En Preescolar/Primaria, si trae Docente de Aula, se auto-asignan en la misma
-/// transacción las materias regulares ya existentes.
+/// Ningún curso nace vacío: si no hereda el pensum de una sección hermana ni
+/// del mismo nivel del año anterior, se puebla con el catálogo activo de su
+/// etapa. Después se auto-asignan el Docente de Aula (materias regulares) y los
+/// especialistas ya vigentes del año (materias de especialidad).
 ///
 /// # Errors
 ///
@@ -50,8 +54,9 @@ use crate::{
 /// cuando el nivel pertenece a la etapa Bachillerato (apagada);
 /// `409 academic_level_inactive` cuando el nivel no está habilitado;
 /// `409 school_year_closed`; `409 employee_not_active` /
-/// `employee_not_eligible_for_teaching`; `409 course_max_sections_reached`
-/// cuando `A`..`Z` están ocupadas.
+/// `employee_not_eligible_for_teaching`; `409 teacher_already_assigned_in_year`
+/// si el Docente de Aula ya tiene una dedicación exclusiva en el año;
+/// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
     // La etapa se valida antes de abrir la transacción: Bachillerato está
@@ -75,6 +80,10 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     // Serializa la numeración: primero el año (cubre la carrera "sin
     // hermanos"), después las filas de los cursos hermanos en orden fijo.
     lock_school_year(&txn, req.school_year_id).await?;
+    if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
+        // Regla A: un Docente Guía por año y sin especialidades activas.
+        ensure_homeroom_available(&txn, req.school_year_id, homeroom_teacher_id, None).await?;
+    }
     let siblings = Model::lock_active_for_year_and_level(
         &txn,
         req.school_year_id,
@@ -116,11 +125,21 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     )
     .await?;
 
+    // Ningún curso nace vacío: sin fuente de herencia se puebla con el
+    // catálogo activo de su etapa.
+    let populated = if inherited.copied == 0 {
+        populate_from_catalog(&txn, model.id, level.stage, now).await?
+    } else {
+        0
+    };
+
     if stage_uses_homeroom(level.stage)
         && let Some(homeroom_teacher_id) = model.homeroom_teacher_id
     {
         ensure_homeroom_assignments(&txn, model.id, homeroom_teacher_id, today, now).await?;
     }
+    // Un curso nuevo hereda también a los especialistas ya vigentes del año.
+    ensure_year_specialists_for_course(&txn, model.id, req.school_year_id, today, now).await?;
 
     txn.commit().await?;
     let mut response = CourseResponse::from_parts(
@@ -131,7 +150,38 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     );
     response.copied_from_course_id = inherited.source_course_id;
     response.copied_course_subjects = inherited.copied;
+    response.populated_course_subjects = populated;
     Ok(response)
+}
+
+/// Puebla el pensum de un curso recién creado con todas las materias activas
+/// del catálogo que correspondan a la etapa de su nivel.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta o inserción.
+async fn populate_from_catalog(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+    stage: AcademicStage,
+    now: DateTimeWithTimeZone,
+) -> Result<usize> {
+    let mut populated = 0;
+    for subject in subjects::Model::list_active(db, None).await? {
+        let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
+        if !scope.matches_stage(stage) {
+            continue;
+        }
+        if course_subjects::Model::find_active_in_course_by_subject(db, course_id, subject.id)
+            .await?
+            .is_some()
+        {
+            continue;
+        }
+        ensure_course_subject(db, course_id, subject.id, subject.report_card_order, now).await?;
+        populated += 1;
+    }
+    Ok(populated)
 }
 
 /// Aplica un renombrado de sección a un curso hermano, conservando su id y
@@ -267,6 +317,8 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
 ///
 /// `404` si no existe; `409 school_year_closed`; `409 employee_not_active` /
 /// `employee_not_eligible_for_teaching`;
+/// `409 teacher_already_assigned_in_year` si el nuevo Docente de Aula ya tiene
+/// una dedicación exclusiva en el año;
 /// `409 course_capacity_below_current` si el cupo baja de las matrículas activas.
 pub async fn update(
     ctx: &AppContext,
@@ -300,6 +352,11 @@ pub async fn update(
 
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
+    if homeroom_changed && let Some(new_homeroom) = new_homeroom {
+        // Regla A: un Docente Guía por año y sin especialidades activas.
+        ensure_homeroom_available(&txn, course.school_year_id, new_homeroom, Some(course.id))
+            .await?;
+    }
 
     let mut active: ActiveModel = course.into();
     if req.homeroom_teacher_id.is_some() {
