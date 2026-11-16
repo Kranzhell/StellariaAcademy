@@ -13,21 +13,11 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
-import {
-  composeSubjectCode,
-  draftFromSubject,
-  draftHasScope,
-} from '@features/enrollment/utils/subject-scope';
-import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { draftFromSubject } from '@features/enrollment/utils/subject-scope';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
-
-const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'regular', label: 'Materia regular (Docente de Aula)' },
-  { value: 'specialty', label: 'Materia de especialidad' },
-];
 
 @Component({
   selector: 'stl-subject-detail',
@@ -35,7 +25,6 @@ const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
     RouterLink,
     ReactiveFormsModule,
     TextInputComponent,
-    SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
   ],
@@ -64,14 +53,12 @@ export class SubjectDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-subject-form';
-  protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
   protected readonly editForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    is_specialty: new FormControl('regular', { nonNullable: true }),
+    is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({
-      mnemonic: new FormControl('', { nonNullable: true }),
       preschool: new FormControl(false, { nonNullable: true }),
       primary: new FormControl(false, { nonNullable: true }),
     }),
@@ -109,7 +96,7 @@ export class SubjectDetailComponent {
     this.editError.set(null);
     this.editForm.reset({
       name: s.name,
-      is_specialty: s.is_specialty ? 'specialty' : 'regular',
+      is_specialty: s.is_specialty,
       report_card_order: s.report_card_order,
       scope: draftFromSubject(s),
     });
@@ -127,19 +114,19 @@ export class SubjectDetailComponent {
       return;
     }
     const raw = this.editForm.getRawValue();
-    if (draftHasScope(raw.scope) && !raw.scope.mnemonic.trim()) {
-      this.editError.set('Indica un código/mnemónico para la materia con alcance.');
-      return;
-    }
     this.editSubmitting.set(true);
     this.editError.set(null);
-    const code = composeSubjectCode(raw.scope);
     const input: UpdateSubjectInput = {
       name: raw.name.trim(),
-      code: code || null,
-      is_specialty: raw.is_specialty === 'specialty',
+      is_specialty: raw.is_specialty,
       report_card_order: raw.report_card_order ?? undefined,
     };
+    // Sin etapas marcadas se conserva el alcance actual (incluidas materias
+    // legacy globales); con etapas, el backend recompone el código.
+    if (raw.scope.preschool || raw.scope.primary) {
+      input.preschool = raw.scope.preschool;
+      input.primary = raw.scope.primary;
+    }
     this.enrollment
       .updateSubject(s.id, input)
       .pipe(takeUntilDestroyed(this.destroyRef))

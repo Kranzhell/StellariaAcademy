@@ -122,23 +122,23 @@
       [touched]="createForm.controls.name.touched"
       helperText="Como aparece en el catálogo oficial. Único entre materias activas."
       [formControl]="createForm.controls.name" />
-    <div class="grid gap-3 sm:grid-cols-2">
-      <stl-text-input
-        inputId="subject-code"
-        label="Código / mnemónico"
-        helperText="Prefijo corto (LEN, MAT, FIS). El alcance se elige abajo."
-        [formControl]="createForm.controls.scope.controls.mnemonic" />
-      <stl-select
-        inputId="subject-specialty"
-        label="Tipo de materia"
-        helperText="Las de especialidad nunca se auto-asignan al Docente de Aula."
-        [options]="specialtyOptions"
-        [formControl]="createForm.controls.is_specialty" />
-    </div>
+    <label class="flex items-start gap-2.5 rounded-lg border border-(--color-border) p-3 text-sm text-(--color-text)">
+      <input
+        type="checkbox"
+        data-testid="subject-specialty"
+        class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
+        formControlName="is_specialty" />
+      <span class="flex flex-col gap-0.5">
+        <span class="font-medium">¿Es materia de especialidad?</span>
+        <span class="text-xs text-(--color-text-muted)">
+          Las regulares las imparte el Docente Guía del curso; las de especialidad, un Especialista del año.
+        </span>
+      </span>
+    </label>
     <fieldset class="flex flex-col gap-2 rounded-lg border border-(--color-border) p-3">
-      <legend class="px-1 text-sm font-medium text-(--color-text)">Alcance en el pensum</legend>
+      <legend class="px-1 text-sm font-medium text-(--color-text)">Etapas</legend>
       <p class="text-xs text-(--color-text-muted)">
-        Sin etapas marcadas la materia es global: aparece en cualquier curso.
+        La materia se agrega automáticamente al pensum de los cursos de estas etapas. El código interno se genera solo.
       </p>
       <div formGroupName="scope" class="flex flex-wrap gap-4 text-sm text-(--color-text)">
         <label class="inline-flex items-center gap-2">

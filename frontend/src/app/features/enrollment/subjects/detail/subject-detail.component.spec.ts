@@ -125,14 +125,13 @@ describe('SubjectDetailComponent', () => {
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
       name: 'Matemáticas',
-      code: 'MAT-1',
       is_specialty: false,
       report_card_order: 3,
     });
     req.flush({ ...subject, report_card_order: 3 });
   });
 
-  it('preloads the scope from the subject and recomposes the code on save', async () => {
+  it('preloads the scope from the subject and sends the stage flags on save', async () => {
     if (!HTMLDialogElement.prototype.showModal) {
       HTMLDialogElement.prototype.showModal = function (): void {
         this.setAttribute('open', '');
@@ -153,7 +152,6 @@ describe('SubjectDetailComponent', () => {
 
     const component = fixture.componentInstance;
     const scope = component['editForm'].controls.scope;
-    expect(scope.controls.mnemonic.value).toBe('FIS');
     expect(scope.controls.primary.value).toBe(true);
     expect(scope.controls.preschool.value).toBe(false);
 
@@ -167,9 +165,10 @@ describe('SubjectDetailComponent', () => {
     const req = http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`);
     expect(req.request.body).toEqual({
       name: 'Física',
-      code: 'FIS.PRE.PRI',
       is_specialty: false,
       report_card_order: 1,
+      preschool: true,
+      primary: true,
     });
     req.flush({ ...scopedSubject, code: 'FIS.PRE.PRI' });
   });

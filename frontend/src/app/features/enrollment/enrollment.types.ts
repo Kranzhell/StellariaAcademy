@@ -72,6 +72,9 @@ export interface CreateSubjectInput {
   name: string;
   is_specialty?: boolean;
   report_card_order?: number;
+  /// Etapas del alcance cuando no se envía `code` (la UI ya no escribe códigos).
+  preschool?: boolean;
+  primary?: boolean;
 }
 
 export interface UpdateSubjectInput {
@@ -79,6 +82,8 @@ export interface UpdateSubjectInput {
   name?: string;
   is_specialty?: boolean;
   report_card_order?: number;
+  preschool?: boolean;
+  primary?: boolean;
 }
 
 export interface ListSubjectsParams {
@@ -122,6 +127,8 @@ export interface CourseResponse {
   copied_from_course_id?: string | null;
   /// Cantidad de materias copiadas desde `copied_from_course_id`.
   copied_course_subjects?: number;
+  /// Cantidad de materias del catálogo enlazadas automáticamente al crear el curso.
+  populated_course_subjects?: number;
 }
 
 export interface CreateCourseInput {
@@ -252,6 +259,41 @@ export interface ListTeacherAssignmentsParams {
   page_size?: number;
   course_subject_id?: string;
   employee_id?: string;
+}
+
+// ── Specialist assignments (especialista del año) ────────────────────────
+
+export interface SpecialistAssignmentResponse {
+  subject: SubjectSummary;
+  employee: EmployeeSummary;
+  /// Cantidad de cursos/secciones del año que atiende.
+  course_subjects: number;
+}
+
+export interface CreateSpecialistAssignmentInput {
+  school_year_id: string;
+  subject_id: string;
+  employee_id: string;
+}
+
+export interface ListSpecialistAssignmentsParams {
+  page?: number;
+  page_size?: number;
+  school_year_id?: string;
+}
+
+export interface DeleteSpecialistAssignmentParams {
+  school_year_id: string;
+  subject_id: string;
+  employee_id: string;
+}
+
+export interface AvailableTeachersParams {
+  school_year_id: string;
+  /// `homeroom` o `specialist` (misma unión de exclusiones del año).
+  for?: 'homeroom' | 'specialist';
+  /// Curso en edición: su Docente Guía actual sigue siendo elegible.
+  exclude_course_id?: string;
 }
 
 // ── Enrollments ───────────────────────────────────────────────────────────

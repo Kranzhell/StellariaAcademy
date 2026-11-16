@@ -3,21 +3,27 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AvailableTeachersParams,
   CourseResponse,
   CourseSubjectResponse,
   CreateCourseInput,
   CreateCourseSubjectInput,
   CreateEnrollmentInput,
+  CreateSpecialistAssignmentInput,
   CreateSubjectInput,
   CreateTeacherAssignmentInput,
   DeleteCourseSubjectParams,
+  DeleteSpecialistAssignmentParams,
+  EmployeeSummary,
   EnrollmentResponse,
   ListCourseSubjectsParams,
   ListCoursesParams,
   ListEnrollmentsParams,
+  ListSpecialistAssignmentsParams,
   ListSubjectsParams,
   ListTeacherAssignmentsParams,
   Page,
+  SpecialistAssignmentResponse,
   SubjectResponse,
   TeacherAssignmentResponse,
   UpdateCourseInput,
@@ -164,6 +170,34 @@ export class EnrollmentService {
 
   deleteTeacherAssignment(id: string): Observable<void> {
     return this.http.delete<void>(`/teacher-assignments/${id}`);
+  }
+
+  // ── Specialist assignments (especialista del año) ─────────────────────────
+
+  listSpecialistAssignments(
+    params?: ListSpecialistAssignmentsParams,
+  ): Observable<Page<SpecialistAssignmentResponse>> {
+    return this.http.get<Page<SpecialistAssignmentResponse>>('/specialist-assignments', {
+      params: this.buildParams(params),
+    });
+  }
+
+  createSpecialistAssignment(
+    input: CreateSpecialistAssignmentInput,
+  ): Observable<SpecialistAssignmentResponse> {
+    return this.http.post<SpecialistAssignmentResponse>('/specialist-assignments', input);
+  }
+
+  deleteSpecialistAssignment(params: DeleteSpecialistAssignmentParams): Observable<void> {
+    return this.http.delete<void>('/specialist-assignments', {
+      params: this.buildParams(params),
+    });
+  }
+
+  availableTeachers(params: AvailableTeachersParams): Observable<EmployeeSummary[]> {
+    return this.http.get<EmployeeSummary[]>('/specialist-assignments/available-teachers', {
+      params: this.buildParams(params),
+    });
   }
 
   // ── Enrollments ───────────────────────────────────────────────────────────

@@ -142,7 +142,7 @@ describe('SubjectsListComponent', () => {
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
         name: 'Biología',
-        is_specialty: 'regular',
+        is_specialty: false,
         report_card_order: null,
       });
 
@@ -157,14 +157,19 @@ describe('SubjectsListComponent', () => {
 
       const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ name: 'Biología', is_specialty: false });
+      expect(req.request.body).toEqual({
+        name: 'Biología',
+        is_specialty: false,
+        preschool: false,
+        primary: true,
+      });
       req.flush(subject('00000000-0000-0000-0000-000000000002'));
       fixture.detectChanges();
 
       expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
     });
 
-    it('sends report_card_order when provided', async () => {
+    it('sends report_card_order and the selected stages when provided', async () => {
       await createComponent();
       http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
       fixture.detectChanges();
@@ -175,10 +180,9 @@ describe('SubjectsListComponent', () => {
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
         name: 'Biología',
-        is_specialty: 'specialty',
+        is_specialty: true,
         report_card_order: 2,
         scope: {
-          mnemonic: 'bio',
           preschool: true,
           primary: true,
         },
@@ -192,8 +196,9 @@ describe('SubjectsListComponent', () => {
       const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
       expect(req.request.body).toEqual({
         name: 'Biología',
-        code: 'BIO.PRE.PRI',
         is_specialty: true,
+        preschool: true,
+        primary: true,
         report_card_order: 2,
       });
       req.flush(subject('00000000-0000-0000-0000-000000000003'));

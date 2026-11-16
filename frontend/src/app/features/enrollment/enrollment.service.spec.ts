@@ -6,11 +6,14 @@ import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { environment } from '@env/environment';
 
 import {
+  AvailableTeachersParams,
   CreateCourseInput,
   CreateCourseSubjectInput,
   CreateEnrollmentInput,
+  CreateSpecialistAssignmentInput,
   CreateSubjectInput,
   CreateTeacherAssignmentInput,
+  DeleteSpecialistAssignmentParams,
   UpdateCourseInput,
   UpdateCourseSubjectInput,
   UpdateEnrollmentStatusInput,
@@ -161,6 +164,58 @@ describe('EnrollmentService', () => {
     const req = http.expectOne(`${environment.apiBaseUrl}/teacher-assignments/ta1`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
+  });
+
+  // ── Specialist assignments (especialista del año) ────────────────────────
+
+  it('GETs /specialist-assignments with the school year', () => {
+    service.listSpecialistAssignments({ school_year_id: 'sy1', page: 1, page_size: 50 }).subscribe();
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/specialist-assignments?school_year_id=sy1&page=1&page_size=50`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
+  });
+
+  it('POSTs /specialist-assignments on createSpecialistAssignment', () => {
+    const input: CreateSpecialistAssignmentInput = {
+      school_year_id: 'sy1',
+      subject_id: 's1',
+      employee_id: 'e1',
+    };
+    service.createSpecialistAssignment(input).subscribe();
+    const req = http.expectOne(`${environment.apiBaseUrl}/specialist-assignments`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(input);
+    req.flush({ subject: { id: 's1' }, employee: { id: 'e1' }, course_subjects: 2 });
+  });
+
+  it('DELETEs /specialist-assignments with year, subject and employee', () => {
+    const params: DeleteSpecialistAssignmentParams = {
+      school_year_id: 'sy1',
+      subject_id: 's1',
+      employee_id: 'e1',
+    };
+    service.deleteSpecialistAssignment(params).subscribe();
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/specialist-assignments?school_year_id=sy1&subject_id=s1&employee_id=e1`,
+    );
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  it('GETs the available teachers of a year', () => {
+    const params: AvailableTeachersParams = {
+      school_year_id: 'sy1',
+      for: 'specialist',
+      exclude_course_id: 'c1',
+    };
+    service.availableTeachers(params).subscribe();
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=sy1&for=specialist&exclude_course_id=c1`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 
   // ── Enrollments ──────────────────────────────────────────────────────────

@@ -12,21 +12,11 @@ import {
   Page,
   SubjectResponse,
 } from '@features/enrollment/enrollment.types';
-import {
-  DEFAULT_SCOPE_DRAFT,
-  draftHasScope,
-  composeSubjectCode,
-} from '@features/enrollment/utils/subject-scope';
-import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { DEFAULT_SCOPE_DRAFT } from '@features/enrollment/utils/subject-scope';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
 const PAGE_SIZE = 25;
-
-const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'regular', label: 'Materia regular (Docente de Aula)' },
-  { value: 'specialty', label: 'Materia de especialidad' },
-];
 
 @Component({
   selector: 'stl-subjects-list',
@@ -35,7 +25,6 @@ const SPECIALTY_OPTIONS: ReadonlyArray<SelectOption> = [
     RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
-    SelectComponent,
     FormDialogComponent,
   ],
   templateUrl: './subjects-list.component.html',
@@ -55,7 +44,6 @@ export class SubjectsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  protected readonly specialtyOptions = SPECIALTY_OPTIONS;
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
@@ -85,10 +73,9 @@ export class SubjectsListComponent {
 
   protected readonly createForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    is_specialty: new FormControl('regular', { nonNullable: true }),
+    is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({
-      mnemonic: new FormControl(DEFAULT_SCOPE_DRAFT.mnemonic, { nonNullable: true }),
       preschool: new FormControl(DEFAULT_SCOPE_DRAFT.preschool, { nonNullable: true }),
       primary: new FormControl(DEFAULT_SCOPE_DRAFT.primary, { nonNullable: true }),
     }),
@@ -159,7 +146,7 @@ export class SubjectsListComponent {
     this.createError.set(null);
     this.createForm.reset({
       name: '',
-      is_specialty: 'regular',
+      is_specialty: false,
       report_card_order: null,
       scope: { ...DEFAULT_SCOPE_DRAFT },
     });
@@ -176,16 +163,17 @@ export class SubjectsListComponent {
       return;
     }
     const raw = this.createForm.getRawValue();
-    if (draftHasScope(raw.scope) && !raw.scope.mnemonic.trim()) {
-      this.createError.set('Indica un código/mnemónico para la materia con alcance.');
+    if (!raw.scope.preschool && !raw.scope.primary) {
+      this.createError.set('Selecciona al menos una etapa (Preescolar o Primaria).');
       return;
     }
     this.createSubmitting.set(true);
     this.createError.set(null);
     const input: CreateSubjectInput = {
       name: raw.name.trim(),
-      code: composeSubjectCode(raw.scope) || undefined,
-      is_specialty: raw.is_specialty === 'specialty',
+      is_specialty: raw.is_specialty,
+      preschool: raw.scope.preschool,
+      primary: raw.scope.primary,
       report_card_order: raw.report_card_order ?? undefined,
     };
     this.enrollment
