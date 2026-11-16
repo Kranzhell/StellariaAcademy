@@ -101,6 +101,17 @@ export class EvaluationsListComponent {
   private coursesById = new Map<string, CourseResponse>();
   private courseSubjectRegimes = new Map<string, string>();
 
+  /**
+   * Solo el régimen cuantitativo (Bachillerato) usa pesos porcentuales; en
+   * Preescolar y Primaria el peso y el acumulado del lapso no se muestran.
+   */
+  protected readonly filterRegime = computed(
+    () => this.courseSubjectRegimes.get(this.selectedCourseSubjectId()) ?? null,
+  );
+  protected readonly createRegime = computed(
+    () => this.courseSubjectRegimes.get(this.createForm.controls.course_subject_id.value) ?? null,
+  );
+
   protected readonly filterForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -439,6 +450,10 @@ export class EvaluationsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
+          this.courseSubjectRegimes = new Map([
+            ...this.courseSubjectRegimes,
+            ...page.items.map((cs) => [cs.id, cs.grading_regime] as const),
+          ]);
           this.createCourseSubjectOptions.set(
             page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
           );

@@ -121,11 +121,17 @@ describe('EvaluationsListComponent', () => {
     http
       .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
       .flush({
-        items: [],
+        items: [
+          {
+            id: 'cs-1',
+            subject: { id: 'subject-1', name: 'Matemática' },
+            grading_regime: 'qualitative_primary',
+          },
+        ],
         page: 1,
         page_size: 100,
-        total_pages: 0,
-        total_items: 0,
+        total_pages: 1,
+        total_items: 1,
       });
     http
       .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
@@ -159,6 +165,44 @@ describe('EvaluationsListComponent', () => {
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/grading/evaluations/"]'));
     expect(cards.length).toBe(1);
     expect(cards[0].nativeElement.textContent).toContain('Examen 1');
+    // Primaria no pondera: el peso de la evaluación no se muestra.
+    expect(cards[0].nativeElement.textContent).not.toContain('30.00%');
+  });
+
+  it('shows the weight badge only for the quantitative regime', async () => {
+    await createComponent();
+    const component = fixture.componentInstance as EvaluationsListComponent;
+    component['filterForm'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .flush({
+        items: [
+          {
+            id: 'cs-1',
+            subject: { id: 'subject-1', name: 'Matemática' },
+            grading_regime: 'quantitative_1_20',
+          },
+        ],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
+      .flush([
+        { id: 'term-1', term_number: 1, name: 'Primer Lapso', is_open: true },
+      ]);
+    component['filterForm'].controls.course_subject_id.setValue('cs-1');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/course-subjects/cs-1/evaluations?page=1&page_size=20`,
+      )
+      .flush(page([evaluation('eval-1', 'Examen 1')]));
+    fixture.detectChanges();
+
+    const card = fixture.debugElement.query(By.css('a[href*="/grading/evaluations/"]'));
+    expect(card.nativeElement.textContent).toContain('30.00%');
   });
 
   it('shows an empty state when the course subject has no evaluations', async () => {

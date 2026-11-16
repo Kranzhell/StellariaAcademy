@@ -63,6 +63,10 @@ export class EvaluationDetailComponent {
   protected readonly editFormId = 'edit-evaluation-form';
   protected readonly editShowWeight = signal(false);
   protected readonly termWeightTotal = signal<number | null>(null);
+  /** Solo el régimen cuantitativo (Bachillerato) lleva peso porcentual. */
+  protected readonly isWeighted = computed(
+    () => (this.evaluation()?.weight_percentage ?? null) !== null,
+  );
 
   protected readonly transitionConfirmOpen = signal(false);
   protected readonly pendingStatus = signal<EvaluationStatus | null>(null);
@@ -259,7 +263,7 @@ export class EvaluationDetailComponent {
       });
   }
 
-  /** Pesos acumulados del lapso en Bachillerato (las demás etapas no pesan). */
+  /** Pesos acumulados del lapso en Bachillerato (el resto de etapas no pesa). */
   private loadTermWeight(e: EvaluationResponse): void {
     if (e.weight_percentage === null) {
       this.termWeightTotal.set(null);

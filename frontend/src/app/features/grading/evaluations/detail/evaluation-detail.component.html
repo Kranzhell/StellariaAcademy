@@ -126,7 +126,7 @@
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
         <dd class="text-sm text-(--color-text) font-mono">{{ e.course_subject_id }}</dd>
       </div>
-      @if (e.weight_percentage) {
+      @if (isWeighted()) {
         <div class="flex flex-col gap-1">
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Peso</dt>
           <dd class="text-sm text-(--color-text)">{{ e.weight_percentage }}%</dd>

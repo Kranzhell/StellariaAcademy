@@ -48,7 +48,7 @@
       [formControl]="filterForm.controls.term_id" />
   </form>
 
-  @if (termWeightTotal() !== null) {
+  @if (filterRegime() === 'quantitative_1_20' && termWeightTotal() !== null) {
     <p
       data-testid="term-weight-total"
       class="text-sm px-3 py-2 rounded-lg bg-(--color-surface) border border-(--color-border)">
@@ -124,7 +124,7 @@
               <div class="flex items-center justify-between gap-2 text-xs text-(--color-text-muted)">
                 <span>#{{ evaluation.evaluation_number }}</span>
                 <span class="flex items-center gap-2">
-                  @if (evaluation.weight_percentage) {
+                  @if (filterRegime() === 'quantitative_1_20' && evaluation.weight_percentage) {
                     <span>{{ evaluation.weight_percentage }}%</span>
                   }
                   @if (evaluation.due_on) {
@@ -233,14 +233,16 @@
         [invalid]="createForm.controls.title.invalid && createForm.controls.title.touched"
         [touched]="createForm.controls.title.touched"
         [formControl]="createForm.controls.title" />
-      <stl-text-input
-        inputId="eval-weight"
-        label="Peso % (solo Bachillerato)"
-        type="text"
-        helperText="Obligatorio en Bachillerato (0.01–100); la suma del lapso no puede superar 100."
-        [invalid]="createForm.controls.weight_percentage.invalid && createForm.controls.weight_percentage.touched"
-        [touched]="createForm.controls.weight_percentage.touched"
-        [formControl]="createForm.controls.weight_percentage" />
+      @if (createRegime() === 'quantitative_1_20') {
+        <stl-text-input
+          inputId="eval-weight"
+          label="Peso % (solo Bachillerato)"
+          type="text"
+          helperText="Obligatorio en Bachillerato (0.01–100); la suma del lapso no puede superar 100."
+          [invalid]="createForm.controls.weight_percentage.invalid && createForm.controls.weight_percentage.touched"
+          [touched]="createForm.controls.weight_percentage.touched"
+          [formControl]="createForm.controls.weight_percentage" />
+      }
       <stl-date-input
         inputId="eval-due-on"
         label="Fecha de entrega (opcional)"
