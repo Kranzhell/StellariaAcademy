@@ -263,10 +263,14 @@ export class CourseDetailComponent {
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-course-form';
   protected readonly teacherOptionsForEdit = signal<SelectOption[]>([]);
+  protected readonly assistantOptionsForEdit = signal<SelectOption[]>([]);
+  protected readonly substituteOptionsForEdit = signal<SelectOption[]>([]);
 
   protected readonly editForm = new FormGroup({
     max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
     homeroom_teacher_id: new FormControl('', { nonNullable: true }),
+    assistant_teacher_id: new FormControl('', { nonNullable: true }),
+    substitute_teacher_id: new FormControl('', { nonNullable: true }),
   });
 
   // ── Estado del modal editar course_subject ─────────────────
@@ -317,6 +321,11 @@ export class CourseDetailComponent {
 
   protected courseSubjectRegime(cs: CourseSubjectSummary): string {
     return gradingRegimeLabel(cs.grading_regime);
+  }
+
+  protected teamMemberLabel(teacher: EmployeeSummary): string {
+    const name = personDisplayName(teacher.first_names, teacher.last_names, 'Docente');
+    return teacher.employee_code ? `${name} (${teacher.employee_code})` : name;
   }
 
   protected homeroomTeacherLabel(): string {
@@ -374,8 +383,10 @@ export class CourseDetailComponent {
     this.editForm.reset({
       max_capacity: c.max_capacity,
       homeroom_teacher_id: c.homeroom_teacher_id ?? '',
+      assistant_teacher_id: c.assistant_teacher_id ?? '',
+      substitute_teacher_id: c.substitute_teacher_id ?? '',
     });
-    this.loadTeacherOptionsForEdit();
+    this.loadTeamOptionsForEdit();
     this.editOpen.set(true);
   }
 
@@ -408,6 +419,8 @@ export class CourseDetailComponent {
     const input: UpdateCourseInput = {
       max_capacity: raw.max_capacity ?? c.max_capacity,
       homeroom_teacher_id: raw.homeroom_teacher_id || null,
+      assistant_teacher_id: raw.assistant_teacher_id || null,
+      substitute_teacher_id: raw.substitute_teacher_id || null,
     };
     this.enrollment
       .updateCourse(c.id, input)
@@ -542,31 +555,38 @@ export class CourseDetailComponent {
       });
   }
 
-  private loadTeacherOptionsForEdit(): void {
+  private loadTeamOptionsForEdit(): void {
     const course = this.course();
     const empty: SelectOption[] = [{ value: '', label: 'Sin asignar' }];
     if (!course || !this.canReadEmployees()) {
       return;
     }
-    // El propio Docente Guía actual sigue apareciendo al editar el curso.
-    this.enrollment
-      .availableTeachers({
-        school_year_id: course.school_year_id,
-        for: 'homeroom',
-        exclude_course_id: course.id,
-      })
+    const request = (role: 'homeroom' | 'assistant' | 'substitute') =>
+      this.enrollment
+        .availableTeachers({
+          school_year_id: course.school_year_id,
+          for: role,
+          exclude_course_id: course.id,
+        })
+        .pipe(catchError(() => of<EmployeeSummary[]>([])));
+    // El titular actual de cada slot sigue apareciendo al editar el curso.
+    forkJoin({
+      homeroom: request('homeroom'),
+      assistant: request('assistant'),
+      substitute: request('substitute'),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (employees: EmployeeSummary[]) => {
-          this.teacherOptionsForEdit.set([
-            ...empty,
-            ...employees.map((employee) => ({
-              value: employee.id,
-              label: this.employeeLabel(employee),
-            })),
-          ]);
-        },
-        error: () => this.teacherOptionsForEdit.set(empty),
+      .subscribe(({ homeroom, assistant, substitute }) => {
+        const options = (employees: EmployeeSummary[]): SelectOption[] => [
+          ...empty,
+          ...employees.map((employee) => ({
+            value: employee.id,
+            label: this.employeeLabel(employee),
+          })),
+        ];
+        this.teacherOptionsForEdit.set(options(homeroom));
+        this.assistantOptionsForEdit.set(options(assistant));
+        this.substituteOptionsForEdit.set(options(substitute));
       });
   }
 

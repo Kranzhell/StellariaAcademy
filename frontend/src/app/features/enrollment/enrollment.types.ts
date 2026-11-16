@@ -107,6 +107,12 @@ export interface CourseResponse {
   academic_level: AcademicLevelSummary;
   /// Docente de Aula / Profesor Guía con nombre legible (nunca el UUID solo).
   homeroom_teacher: EmployeeSummary | null;
+  /// Docente auxiliar / asistente del aula (sin acceso a notas).
+  assistant_teacher_id?: string | null;
+  assistant_teacher?: EmployeeSummary | null;
+  /// Docente suplente / secundario del aula (sin acceso a notas).
+  substitute_teacher_id?: string | null;
+  substitute_teacher?: EmployeeSummary | null;
   /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
   copied_from_course_id?: string | null;
   /// Cantidad de materias copiadas desde `copied_from_course_id`.
@@ -119,11 +125,15 @@ export interface CreateCourseInput {
   school_year_id: string;
   academic_level_id: string;
   homeroom_teacher_id?: string | null;
+  assistant_teacher_id?: string | null;
+  substitute_teacher_id?: string | null;
   max_capacity?: number;
 }
 
 export interface UpdateCourseInput {
   homeroom_teacher_id?: string | null;
+  assistant_teacher_id?: string | null;
+  substitute_teacher_id?: string | null;
   max_capacity?: number;
 }
 
@@ -274,8 +284,8 @@ export interface DeleteSpecialistAssignmentParams {
 
 export interface AvailableTeachersParams {
   school_year_id: string;
-  /// `homeroom` o `specialist` (misma unión de exclusiones del año).
-  for?: 'homeroom' | 'specialist';
+  /// Cargo que se va a cubrir; define qué slot del curso en edición se exime.
+  for?: 'homeroom' | 'assistant' | 'substitute' | 'specialist';
   /// Curso en edición: su Docente Guía actual sigue siendo elegible.
   exclude_course_id?: string;
 }

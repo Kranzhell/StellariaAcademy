@@ -190,13 +190,27 @@
         [touched]="createForm.controls.max_capacity.touched"
         [formControl]="createForm.controls.max_capacity" />
     </div>
-    @if (canPickHomeroom()) {
-      <stl-select
-        inputId="course-homeroom-teacher"
-        label="Docente de Aula / Guía (opcional)"
-        [options]="teacherOptions()"
-        helperText="En Preescolar y Primaria se autoasigna a las materias regulares."
-        [formControl]="createForm.controls.homeroom_teacher_id" />
+    @if (canPickTeam()) {
+      <div class="grid gap-3 sm:grid-cols-3">
+        <stl-select
+          inputId="course-homeroom-teacher"
+          label="Docente Guía (opcional)"
+          [options]="teacherOptions()"
+          helperText="En Preescolar y Primaria se autoasigna a las materias regulares."
+          [formControl]="createForm.controls.homeroom_teacher_id" />
+        <stl-select
+          inputId="course-assistant-teacher"
+          label="Docente Auxiliar (opcional)"
+          [options]="assistantOptions()"
+          helperText="Acompaña el aula sin acceso a notas."
+          [formControl]="createForm.controls.assistant_teacher_id" />
+        <stl-select
+          inputId="course-substitute-teacher"
+          label="Docente Suplente (opcional)"
+          [options]="substituteOptions()"
+          helperText="Cubre ausencias sin acceso a notas."
+          [formControl]="createForm.controls.substitute_teacher_id" />
+      </div>
     }
   </form>
 </stl-form-dialog>

@@ -20,6 +20,10 @@ const course: CourseResponse = {
   section: 'A',
   homeroom_teacher_id: null,
   homeroom_teacher: null,
+  assistant_teacher_id: null,
+  assistant_teacher: null,
+  substitute_teacher_id: null,
+  substitute_teacher: null,
   max_capacity: 30,
   grading_regime: 'qualitative_primary',
   school_year: { id: '00000000-0000-0000-0000-0000000000b1', code: '2026', name: 'Año 2026' },
@@ -75,6 +79,14 @@ const homeroomCourse: CourseResponse = {
     employee_type: 'teacher',
     first_names: 'Ada',
     last_names: 'Lovelace',
+  },
+  assistant_teacher_id: '00000000-0000-0000-0000-0000000000c2',
+  assistant_teacher: {
+    id: '00000000-0000-0000-0000-0000000000c2',
+    employee_code: 'DOC-2',
+    employee_type: 'teacher',
+    first_names: 'Grace',
+    last_names: 'Hopper',
   },
 };
 
@@ -323,6 +335,93 @@ describe('CourseDetailComponent', () => {
       'MUS · Música',
       'CNA · Ciencias Naturales · Preescolar',
     ]);
+  });
+
+  it('shows the classroom team in the course card', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(siblingsUrl).flush(siblingsPage);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Docente auxiliar');
+    expect(text).toContain('Hopper, Grace');
+    expect(text).toContain('Docente suplente');
+  });
+
+  it('edits the classroom team with tri-state ids', async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(siblingsUrl).flush(siblingsPage);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="open-edit-course"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    const free = {
+      id: '00000000-0000-0000-0000-0000000000c9',
+      employee_code: 'DOC-9',
+      employee_type: 'teacher',
+      first_names: 'Pedro',
+      last_names: 'Rivas',
+    };
+    for (const role of ['homeroom', 'assistant', 'substitute']) {
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=${course.school_year_id}&for=${role}&exclude_course_id=${COURSE_ID}`,
+        )
+        .flush([free]);
+    }
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const form = component['editForm'];
+    expect(form.controls.assistant_teacher_id.value).toBe(
+      '00000000-0000-0000-0000-0000000000c2',
+    );
+    form.patchValue({
+      assistant_teacher_id: '',
+      substitute_teacher_id: free.id,
+    });
+
+    const htmlForm = fixture.debugElement.query(By.css('form#edit-course-form'))
+      .nativeElement as HTMLFormElement;
+    htmlForm.requestSubmit();
+    fixture.detectChanges();
+
+    const req = http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      max_capacity: homeroomCourse.max_capacity,
+      homeroom_teacher_id: homeroomCourse.homeroom_teacher_id,
+      assistant_teacher_id: null,
+      substitute_teacher_id: free.id,
+    });
+    req.flush({
+      ...homeroomCourse,
+      assistant_teacher_id: null,
+      assistant_teacher: null,
+      substitute_teacher_id: free.id,
+      substitute_teacher: free,
+    });
   });
 
   it('shows a not-found state when GET returns 404', async () => {

@@ -7,6 +7,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
@@ -68,14 +70,21 @@ export class CoursesListComponent {
 
   protected readonly showHomeroomBanner = computed(() => this.myEmployeeId() !== null);
   protected readonly canCreate = computed(() => this.session.can(Permission.CourseManage));
-  /** El selector de Docente de Aula solo existe si puede leer empleados. */
-  protected readonly canPickHomeroom = computed(() => this.session.can(Permission.EmployeeRead));
+  /** Los selectores del equipo de aula solo existen si puede leer empleados. */
+  protected readonly canPickTeam = computed(() => this.session.can(Permission.EmployeeRead));
 
-  /** Si hay employeeId del docente, filtra a los cursos donde es homeroom. */
+  /** Si hay employeeId del docente, filtra a los cursos donde integra el equipo de aula. */
   protected readonly filtered = computed(() => {
     const myId = this.myEmployeeId();
     const items = this.items();
-    const base = myId ? items.filter((c) => c.homeroom_teacher_id === myId) : items;
+    const base = myId
+      ? items.filter(
+          (c) =>
+            c.homeroom_teacher_id === myId ||
+            c.assistant_teacher_id === myId ||
+            c.substitute_teacher_id === myId,
+        )
+      : items;
 
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
@@ -105,6 +114,8 @@ export class CoursesListComponent {
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
   protected readonly academicLevelOptions = signal<SelectOption[]>([]);
   protected readonly teacherOptions = signal<SelectOption[]>([]);
+  protected readonly assistantOptions = signal<SelectOption[]>([]);
+  protected readonly substituteOptions = signal<SelectOption[]>([]);
   /// Vista previa de la letra que tomará el curso nuevo (calculada por el
   /// espejo del algoritmo del backend).
   protected readonly sectionPreview = signal<SectionPreview | null>(null);
@@ -115,6 +126,8 @@ export class CoursesListComponent {
     academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
     homeroom_teacher_id: new FormControl('', { nonNullable: true }),
+    assistant_teacher_id: new FormControl('', { nonNullable: true }),
+    substitute_teacher_id: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
@@ -128,7 +141,9 @@ export class CoursesListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((schoolYearId) => {
         this.createForm.controls.homeroom_teacher_id.setValue('');
-        this.loadTeacherOptions(schoolYearId);
+        this.createForm.controls.assistant_teacher_id.setValue('');
+        this.createForm.controls.substitute_teacher_id.setValue('');
+        this.loadTeamOptions(schoolYearId);
         this.refreshSectionPreview();
       });
     this.createForm.controls.academic_level_id.valueChanges
@@ -202,6 +217,8 @@ export class CoursesListComponent {
       academic_level_id: '',
       max_capacity: 30,
       homeroom_teacher_id: '',
+      assistant_teacher_id: '',
+      substitute_teacher_id: '',
     });
     this.loadCreateDependencies(prefill);
     this.createOpen.set(true);
@@ -236,6 +253,8 @@ export class CoursesListComponent {
       academic_level_id: raw.academic_level_id,
       max_capacity: raw.max_capacity ?? 30,
       homeroom_teacher_id: raw.homeroom_teacher_id || null,
+      assistant_teacher_id: raw.assistant_teacher_id || null,
+      substitute_teacher_id: raw.substitute_teacher_id || null,
     };
     this.enrollment
       .createCourse(input)
@@ -341,27 +360,38 @@ export class CoursesListComponent {
       });
   }
 
-  /// El selector de Docente Guía solo muestra docentes disponibles en el año.
-  private loadTeacherOptions(schoolYearId: string): void {
+  /// Los selectores del equipo de aula solo muestran docentes libres del año.
+  private loadTeamOptions(schoolYearId: string): void {
     const empty: SelectOption[] = [{ value: '', label: 'Sin asignar' }];
-    if (!this.canPickHomeroom() || !schoolYearId) {
+    if (!this.canPickTeam() || !schoolYearId) {
       this.teacherOptions.set(empty);
+      this.assistantOptions.set(empty);
+      this.substituteOptions.set(empty);
       return;
     }
-    this.enrollment
-      .availableTeachers({ school_year_id: schoolYearId, for: 'homeroom' })
+    forkJoin({
+      homeroom: this.enrollment
+        .availableTeachers({ school_year_id: schoolYearId, for: 'homeroom' })
+        .pipe(catchError(() => of<EmployeeSummary[]>([]))),
+      assistant: this.enrollment
+        .availableTeachers({ school_year_id: schoolYearId, for: 'assistant' })
+        .pipe(catchError(() => of<EmployeeSummary[]>([]))),
+      substitute: this.enrollment
+        .availableTeachers({ school_year_id: schoolYearId, for: 'substitute' })
+        .pipe(catchError(() => of<EmployeeSummary[]>([]))),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (employees: EmployeeSummary[]) => {
-          this.teacherOptions.set([
-            ...empty,
-            ...employees.map((employee) => ({
-              value: employee.id,
-              label: this.employeeLabel(employee),
-            })),
-          ]);
-        },
-        error: () => this.teacherOptions.set(empty),
+      .subscribe(({ homeroom, assistant, substitute }) => {
+        const options = (employees: EmployeeSummary[]): SelectOption[] => [
+          ...empty,
+          ...employees.map((employee) => ({
+            value: employee.id,
+            label: this.employeeLabel(employee),
+          })),
+        ];
+        this.teacherOptions.set(options(homeroom));
+        this.assistantOptions.set(options(assistant));
+        this.substituteOptions.set(options(substitute));
       });
   }
 

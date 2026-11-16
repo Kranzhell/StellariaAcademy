@@ -79,11 +79,31 @@
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad máxima</dt>
         <dd class="text-sm text-(--color-text)">{{ c.max_capacity }}</dd>
       </div>
-      <div class="flex flex-col gap-1 sm:col-span-2">
+      <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente-guía</dt>
         <dd class="text-sm text-(--color-text)">
           @if (c.homeroom_teacher) {
             {{ homeroomTeacherLabel() }}
+          } @else {
+            <span class="text-(--color-text-muted)">Sin asignar</span>
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente auxiliar</dt>
+        <dd class="text-sm text-(--color-text)">
+          @if (c.assistant_teacher) {
+            {{ teamMemberLabel(c.assistant_teacher) }}
+          } @else {
+            <span class="text-(--color-text-muted)">Sin asignar</span>
+          }
+        </dd>
+      </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente suplente</dt>
+        <dd class="text-sm text-(--color-text)">
+          @if (c.substitute_teacher) {
+            {{ teamMemberLabel(c.substitute_teacher) }}
           } @else {
             <span class="text-(--color-text-muted)">Sin asignar</span>
           }
@@ -421,12 +441,26 @@
       [touched]="editForm.controls.max_capacity.touched"
       [formControl]="editForm.controls.max_capacity" />
     @if (canReadEmployees()) {
-      <stl-select
-        inputId="course-edit-homeroom"
-        label="Docente-guía"
-        [options]="teacherOptionsForEdit()"
-        helperText="Opcional. 'Sin asignar' para desasignar."
-        [formControl]="editForm.controls.homeroom_teacher_id" />
+      <div class="grid gap-3 sm:grid-cols-3">
+        <stl-select
+          inputId="course-edit-homeroom"
+          label="Docente-guía"
+          [options]="teacherOptionsForEdit()"
+          helperText="Opcional. 'Sin asignar' para desasignar."
+          [formControl]="editForm.controls.homeroom_teacher_id" />
+        <stl-select
+          inputId="course-edit-assistant"
+          label="Docente auxiliar"
+          [options]="assistantOptionsForEdit()"
+          helperText="Sin acceso a notas."
+          [formControl]="editForm.controls.assistant_teacher_id" />
+        <stl-select
+          inputId="course-edit-substitute"
+          label="Docente suplente"
+          [options]="substituteOptionsForEdit()"
+          helperText="Sin acceso a notas."
+          [formControl]="editForm.controls.substitute_teacher_id" />
+      </div>
     }
   </form>
 </stl-form-dialog>

@@ -29,6 +29,10 @@ const course = (id: string, homeroomTeacherId: string | null): CourseResponse =>
     grading_regime: 'quantitative_1_20',
   },
   homeroom_teacher: null,
+  assistant_teacher_id: null,
+  assistant_teacher: null,
+  substitute_teacher_id: null,
+  substitute_teacher: null,
 });
 
 function pageOf(
@@ -205,19 +209,22 @@ describe('CoursesListComponent', () => {
         { id: 'level-inactive', level_number: 5, name: '5.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: false },
         { id: 'level-high-school', level_number: 1, name: '1.er Año', stage: 'high_school', grading_regime: 'quantitative_1_20', stage_order: 3, is_active: true },
       ]);
-      http
-        .expectOne(
-          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=homeroom`,
-        )
-        .flush([
-          {
-            id: TEACHER_ID,
-            employee_code: 'DOC-001',
-            employee_type: 'teacher',
-            first_names: 'Ada',
-            last_names: 'Lovelace',
-          },
-        ]);
+      const available = [
+        {
+          id: TEACHER_ID,
+          employee_code: 'DOC-001',
+          employee_type: 'teacher',
+          first_names: 'Ada',
+          last_names: 'Lovelace',
+        },
+      ];
+      for (const role of ['homeroom', 'assistant', 'substitute']) {
+        http
+          .expectOne(
+            `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=${role}`,
+          )
+          .flush(available);
+      }
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
@@ -261,6 +268,8 @@ describe('CoursesListComponent', () => {
         academic_level_id: 'level-active',
         max_capacity: 30,
         homeroom_teacher_id: TEACHER_ID,
+        assistant_teacher_id: null,
+        substitute_teacher_id: null,
       });
       req.flush({ ...course('00000000-0000-0000-0000-000000000001', TEACHER_ID), section: 'A' });
       fixture.detectChanges();
@@ -293,11 +302,13 @@ describe('CoursesListComponent', () => {
       http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
         { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
       ]);
-      http
-        .expectOne(
-          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=homeroom`,
-        )
-        .flush([]);
+      for (const role of ['homeroom', 'assistant', 'substitute']) {
+        http
+          .expectOne(
+            `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=${role}`,
+          )
+          .flush([]);
+      }
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
