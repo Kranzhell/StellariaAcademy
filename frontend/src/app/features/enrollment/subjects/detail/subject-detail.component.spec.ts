@@ -18,26 +18,16 @@ const subject: SubjectResponse = {
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
-  scope: {
-    kind: 'global',
-    preschool: false,
-    primary: false,
-    high_school_years: null,
-    label: 'Global',
-  },
+  applies_to_preschool: false,
+  applies_to_primary: true,
 };
 
 const scopedSubject: SubjectResponse = {
   ...subject,
-  code: 'FIS.PRI',
+  code: 'FIS',
   name: 'Física',
-  scope: {
-    kind: 'scoped',
-    preschool: false,
-    primary: true,
-    high_school_years: null,
-    label: 'Primaria',
-  },
+  applies_to_preschool: false,
+  applies_to_primary: true,
 };
 
 describe('SubjectDetailComponent', () => {
@@ -127,11 +117,13 @@ describe('SubjectDetailComponent', () => {
       name: 'Matemáticas',
       is_specialty: false,
       report_card_order: 3,
+      applies_to_preschool: false,
+      applies_to_primary: true,
     });
     req.flush({ ...subject, report_card_order: 3 });
   });
 
-  it('preloads the scope from the subject and sends the stage flags on save', async () => {
+  it('preloads the stages from the subject and sends the flags on save', async () => {
     if (!HTMLDialogElement.prototype.showModal) {
       HTMLDialogElement.prototype.showModal = function (): void {
         this.setAttribute('open', '');
@@ -152,11 +144,11 @@ describe('SubjectDetailComponent', () => {
 
     const component = fixture.componentInstance;
     const scope = component['editForm'].controls.scope;
-    expect(scope.controls.primary.value).toBe(true);
-    expect(scope.controls.preschool.value).toBe(false);
+    expect(scope.controls.applies_to_primary.value).toBe(true);
+    expect(scope.controls.applies_to_preschool.value).toBe(false);
 
-    // Ampliar el alcance a Preescolar y Primaria.
-    scope.controls.preschool.setValue(true);
+    // Ampliar las etapas a Preescolar y Primaria.
+    scope.controls.applies_to_preschool.setValue(true);
     const form = fixture.debugElement.query(By.css('form#edit-subject-form'))
       .nativeElement as HTMLFormElement;
     form.requestSubmit();
@@ -167,9 +159,9 @@ describe('SubjectDetailComponent', () => {
       name: 'Física',
       is_specialty: false,
       report_card_order: 1,
-      preschool: true,
-      primary: true,
+      applies_to_preschool: true,
+      applies_to_primary: true,
     });
-    req.flush({ ...scopedSubject, code: 'FIS.PRE.PRI' });
+    req.flush({ ...scopedSubject });
   });
 });

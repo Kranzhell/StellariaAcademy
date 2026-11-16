@@ -11,21 +11,14 @@ import { environment } from '@env/environment';
 
 import { SubjectsListComponent } from './subjects-list.component';
 
-const GLOBAL_SCOPE = {
-  kind: 'global' as const,
-  preschool: false,
-  primary: false,
-  high_school_years: null,
-  label: 'Global',
-};
-
 const subject = (id: string): SubjectResponse => ({
   id,
   code: `MAT-${id.slice(-3)}`,
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
-  scope: GLOBAL_SCOPE,
+  applies_to_preschool: false,
+  applies_to_primary: true,
 });
 
 function pageOf(
@@ -160,8 +153,8 @@ describe('SubjectsListComponent', () => {
       expect(req.request.body).toEqual({
         name: 'Biología',
         is_specialty: false,
-        preschool: false,
-        primary: true,
+        applies_to_preschool: false,
+        applies_to_primary: true,
       });
       req.flush(subject('00000000-0000-0000-0000-000000000002'));
       fixture.detectChanges();
@@ -183,8 +176,8 @@ describe('SubjectsListComponent', () => {
         is_specialty: true,
         report_card_order: 2,
         scope: {
-          preschool: true,
-          primary: true,
+          applies_to_preschool: true,
+          applies_to_primary: true,
         },
       });
 
@@ -197,8 +190,8 @@ describe('SubjectsListComponent', () => {
       expect(req.request.body).toEqual({
         name: 'Biología',
         is_specialty: true,
-        preschool: true,
-        primary: true,
+        applies_to_preschool: true,
+        applies_to_primary: true,
         report_card_order: 2,
       });
       req.flush(subject('00000000-0000-0000-0000-000000000003'));

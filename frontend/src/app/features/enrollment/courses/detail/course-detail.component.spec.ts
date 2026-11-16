@@ -21,14 +21,14 @@ const course: CourseResponse = {
   homeroom_teacher_id: null,
   homeroom_teacher: null,
   max_capacity: 30,
-  grading_regime: 'quantitative_1_20',
+  grading_regime: 'qualitative_primary',
   school_year: { id: '00000000-0000-0000-0000-0000000000b1', code: '2026', name: 'Año 2026' },
   academic_level: {
     id: '00000000-0000-0000-0000-0000000000b2',
     level_number: 1,
     name: '1er nivel',
-    stage: 'high_school',
-    grading_regime: 'quantitative_1_20',
+    stage: 'primary',
+    grading_regime: 'qualitative_primary',
   },
 };
 
@@ -42,7 +42,7 @@ const emptyCourseSubjects: Page<unknown> = {
 
 const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
 const enrollmentCountUrl = `${environment.apiBaseUrl}/enrollments?course_id=${COURSE_ID}&status=active&page=1&page_size=1`;
-const pensumUrl = `${environment.apiBaseUrl}/subjects?stage=high_school&page=1&page_size=100`;
+const pensumUrl = `${environment.apiBaseUrl}/subjects?stage=primary&page=1&page_size=100`;
 const emptySubjectsPage = {
   items: [],
   page: 1,
@@ -85,27 +85,17 @@ const subjectsCatalog: SubjectResponse[] = [
     name: 'Música',
     is_specialty: true,
     report_card_order: null,
-    scope: {
-      kind: 'global',
-      preschool: false,
-      primary: false,
-      high_school_years: null,
-      label: 'Global',
-    },
+    applies_to_preschool: false,
+    applies_to_primary: true,
   },
   {
     id: 'subject-science',
-    code: 'CNA.PRE',
+    code: 'CNA',
     name: 'Ciencias Naturales',
     is_specialty: false,
     report_card_order: null,
-    scope: {
-      kind: 'scoped',
-      preschool: true,
-      primary: false,
-      high_school_years: null,
-      label: 'Preescolar',
-    },
+    applies_to_preschool: true,
+    applies_to_primary: false,
   },
 ];
 
@@ -331,7 +321,7 @@ describe('CourseDetailComponent', () => {
 
     expect(labels()).toEqual([
       'MUS · Música',
-      'CNA.PRE · Ciencias Naturales · Preescolar',
+      'CNA · Ciencias Naturales · Preescolar',
     ]);
   });
 

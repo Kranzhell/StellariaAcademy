@@ -32,7 +32,10 @@ import {
 } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { sectionLabel } from '@features/enrollment/utils/section-planning';
-import { matchesCourseLevel } from '@features/enrollment/utils/subject-scope';
+import {
+  subjectAppliesToStage,
+  subjectStageLabel,
+} from '@features/enrollment/utils/subject-stages';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -210,30 +213,25 @@ export class CourseDetailComponent {
       return [];
     }
     const stage = course.academic_level.stage;
-    const levelNumber = course.academic_level.level_number;
     const alreadyInCourse = new Set(this.courseSubjects().map((cs) => cs.subject_id));
     const available = this.subjectCatalog().filter(
       (subject) => !alreadyInCourse.has(subject.id),
     );
     const matching = available.filter((subject) =>
-      matchesCourseLevel(subject.scope, stage, levelNumber),
+      subjectAppliesToStage(subject, stage),
     );
     const others = available.filter(
-      (subject) => !matchesCourseLevel(subject.scope, stage, levelNumber),
+      (subject) => !subjectAppliesToStage(subject, stage),
     );
     const options: SelectOption[] = [
       ...matching
-        .filter((subject) => subject.scope.kind !== 'global')
-        .map((subject) => this.subjectOption(subject)),
-      ...matching
-        .filter((subject) => subject.scope.kind === 'global')
         .map((subject) => this.subjectOption(subject)),
     ];
     if (this.showOtherStages()) {
       options.push(
         ...others.map((subject) => ({
           value: subject.id,
-          label: `${this.subjectLabel(subject)} · ${subject.scope.label}`,
+          label: `${this.subjectLabel(subject)} · ${subjectStageLabel(subject)}`,
         })),
       );
     }
@@ -950,6 +948,10 @@ export class CourseDetailComponent {
         next: (page) => this.hasSiblings.set(page.total_items > 1),
         error: () => this.hasSiblings.set(false),
       });
+  }
+
+  protected stageLabel(subject: SubjectResponse): string {
+    return subjectStageLabel(subject);
   }
 
   private subjectLabel(subject: SubjectResponse): string {

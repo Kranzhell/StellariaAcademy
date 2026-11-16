@@ -13,7 +13,10 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
-import { draftFromSubject } from '@features/enrollment/utils/subject-scope';
+import {
+  draftFromSubject,
+  subjectStageLabel,
+} from '@features/enrollment/utils/subject-stages';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -59,8 +62,8 @@ export class SubjectDetailComponent {
     is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({
-      preschool: new FormControl(false, { nonNullable: true }),
-      primary: new FormControl(false, { nonNullable: true }),
+      applies_to_preschool: new FormControl(false, { nonNullable: true }),
+      applies_to_primary: new FormControl(true, { nonNullable: true }),
     }),
   });
 
@@ -85,7 +88,7 @@ export class SubjectDetailComponent {
   }
 
   protected scopeLabel(s: SubjectResponse): string {
-    return s.scope.label;
+    return subjectStageLabel(s);
   }
 
   // ── Editar ──────────────────────────────────────────────
@@ -122,10 +125,10 @@ export class SubjectDetailComponent {
       report_card_order: raw.report_card_order ?? undefined,
     };
     // Sin etapas marcadas se conserva el alcance actual (incluidas materias
-    // legacy globales); con etapas, el backend recompone el código.
-    if (raw.scope.preschool || raw.scope.primary) {
-      input.preschool = raw.scope.preschool;
-      input.primary = raw.scope.primary;
+    // legacy sin etapa); con etapas, el backend actualiza las columnas.
+    if (raw.scope.applies_to_preschool || raw.scope.applies_to_primary) {
+      input.applies_to_preschool = raw.scope.applies_to_preschool;
+      input.applies_to_primary = raw.scope.applies_to_primary;
     }
     this.enrollment
       .updateSubject(s.id, input)

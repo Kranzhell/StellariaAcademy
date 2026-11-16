@@ -196,7 +196,7 @@
                 <span class="flex flex-col min-w-0">
                   <span class="text-(--color-text) truncate">{{ row.subject.name }}</span>
                   <span class="text-xs text-(--color-text-muted)">
-                    {{ row.subject.is_specialty ? 'Especialidad' : 'Regular' }} · {{ row.subject.scope.label }}
+                    {{ row.subject.is_specialty ? 'Especialidad' : 'Regular' }} · {{ stageLabel(row.subject) }}
                   </span>
                 </span>
               </label>

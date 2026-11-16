@@ -42,29 +42,14 @@ export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
 
 // ── Subjects ──────────────────────────────────────────────────────────────
 
-export interface HighSchoolYears {
-  from: number;
-  to: number;
-}
-
-/// Alcance derivado de `subjects.code`.
-export interface SubjectScopeResponse {
-  /// `global` (visible en cualquier curso) o `scoped`.
-  kind: 'global' | 'scoped' | string;
-  preschool: boolean;
-  primary: boolean;
-  high_school_years: HighSchoolYears | null;
-  /// Etiqueta en español, lista para chips (`Primaria · Bachillerato 1.º–5.º`).
-  label: string;
-}
-
 export interface SubjectResponse {
   id: string;
   code: string | null;
   name: string;
   is_specialty: boolean;
   report_card_order: number | null;
-  scope: SubjectScopeResponse;
+  applies_to_preschool: boolean;
+  applies_to_primary: boolean;
 }
 
 export interface CreateSubjectInput {
@@ -72,9 +57,9 @@ export interface CreateSubjectInput {
   name: string;
   is_specialty?: boolean;
   report_card_order?: number;
-  /// Etapas del alcance cuando no se envía `code` (la UI ya no escribe códigos).
-  preschool?: boolean;
-  primary?: boolean;
+  /// Etapas en las que se dicta la materia (la UI ya no escribe códigos).
+  applies_to_preschool?: boolean;
+  applies_to_primary?: boolean;
 }
 
 export interface UpdateSubjectInput {
@@ -82,8 +67,8 @@ export interface UpdateSubjectInput {
   name?: string;
   is_specialty?: boolean;
   report_card_order?: number;
-  preschool?: boolean;
-  primary?: boolean;
+  applies_to_preschool?: boolean;
+  applies_to_primary?: boolean;
 }
 
 export interface ListSubjectsParams {
@@ -91,7 +76,6 @@ export interface ListSubjectsParams {
   page_size?: number;
   is_specialty?: boolean;
   stage?: AcademicStage | string;
-  level_number?: number;
 }
 
 // ── Courses ───────────────────────────────────────────────────────────────

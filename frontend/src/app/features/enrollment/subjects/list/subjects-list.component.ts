@@ -12,7 +12,10 @@ import {
   Page,
   SubjectResponse,
 } from '@features/enrollment/enrollment.types';
-import { DEFAULT_SCOPE_DRAFT } from '@features/enrollment/utils/subject-scope';
+import {
+  DEFAULT_SUBJECT_STAGES,
+  subjectStageLabel,
+} from '@features/enrollment/utils/subject-stages';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 
@@ -60,7 +63,7 @@ export class SubjectsListComponent {
     return this.items().filter((s) => {
       const code = s.code ?? '';
       const name = s.name ?? '';
-      return `${code} ${name} ${s.scope.label}`.toLowerCase().includes(term);
+      return `${code} ${name} ${subjectStageLabel(s)}`.toLowerCase().includes(term);
     });
   });
 
@@ -76,8 +79,12 @@ export class SubjectsListComponent {
     is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({
-      preschool: new FormControl(DEFAULT_SCOPE_DRAFT.preschool, { nonNullable: true }),
-      primary: new FormControl(DEFAULT_SCOPE_DRAFT.primary, { nonNullable: true }),
+      applies_to_preschool: new FormControl(DEFAULT_SUBJECT_STAGES.applies_to_preschool, {
+        nonNullable: true,
+      }),
+      applies_to_primary: new FormControl(DEFAULT_SUBJECT_STAGES.applies_to_primary, {
+        nonNullable: true,
+      }),
     }),
   });
 
@@ -133,11 +140,11 @@ export class SubjectsListComponent {
   }
 
   protected scopeLabel(s: SubjectResponse): string {
-    return s.scope.label;
+    return subjectStageLabel(s);
   }
 
   protected mnemonic(s: SubjectResponse): string {
-    return (s.code ?? '').split('.')[0] || '—';
+    return s.code ?? '—';
   }
 
   // ── Wizard de creación ──────────────────────────────────────
@@ -148,7 +155,7 @@ export class SubjectsListComponent {
       name: '',
       is_specialty: false,
       report_card_order: null,
-      scope: { ...DEFAULT_SCOPE_DRAFT },
+      scope: { ...DEFAULT_SUBJECT_STAGES },
     });
     this.createOpen.set(true);
   }
@@ -163,7 +170,7 @@ export class SubjectsListComponent {
       return;
     }
     const raw = this.createForm.getRawValue();
-    if (!raw.scope.preschool && !raw.scope.primary) {
+    if (!raw.scope.applies_to_preschool && !raw.scope.applies_to_primary) {
       this.createError.set('Selecciona al menos una etapa (Preescolar o Primaria).');
       return;
     }
@@ -172,8 +179,8 @@ export class SubjectsListComponent {
     const input: CreateSubjectInput = {
       name: raw.name.trim(),
       is_specialty: raw.is_specialty,
-      preschool: raw.scope.preschool,
-      primary: raw.scope.primary,
+      applies_to_preschool: raw.scope.applies_to_preschool,
+      applies_to_primary: raw.scope.applies_to_primary,
       report_card_order: raw.report_card_order ?? undefined,
     };
     this.enrollment
