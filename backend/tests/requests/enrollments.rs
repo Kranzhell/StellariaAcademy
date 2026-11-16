@@ -150,6 +150,18 @@ async fn get_json(app: &TestApp, token: &str, path: &str) -> (u16, Value) {
     (response.status_code().as_u16(), body_json(&response.text()))
 }
 
+/// Busca el id de la materia de curso cuyo `subject_id` coincide.
+fn course_subject_id_for(subjects: &Value, subject_id: &str) -> String {
+    subjects["items"]
+        .as_array()
+        .expect("course subjects items")
+        .iter()
+        .find(|item| item["subject_id"] == subject_id)
+        .and_then(|item| item["id"].as_str())
+        .expect("course subject for subject")
+        .to_string()
+}
+
 async fn add_course_subject(
     app: &TestApp,
     token: &str,
@@ -636,6 +648,140 @@ async fn deleting_a_section_renumbers_the_last_one_to_unique() {
     let (_, last_course) =
         get_json(&app, &token, &format!("/api/v1/courses/{}", id_of(&first))).await;
     assert_eq!(last_course["section"], "U");
+}
+
+// ── Pensum heredado por sección ────────────────────────────────────────────
+
+#[tokio::test]
+async fn new_section_inherits_the_sibling_pensum() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+
+    let first = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let subject = create_subject(&app, &token, "Matemática", false).await;
+    add_course_subject(&app, &token, &id_of(&first), &id_of(&subject), None).await;
+
+    let second = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    assert_eq!(second["section"], "B");
+    assert_eq!(second["copied_from_course_id"], id_of(&first));
+    assert_eq!(second["copied_course_subjects"], 1);
+
+    let (status, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(subjects["total_items"], 1);
+    assert_eq!(subjects["items"][0]["subject_id"], id_of(&subject));
+    assert_eq!(subjects["items"][0]["weekly_hours"], 4);
+}
+
+#[tokio::test]
+async fn new_section_inherits_from_the_previous_school_year_when_needed() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let first_year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+
+    let previous = create_course(&app, &token, &id_of(&first_year), &primary, None, 30).await;
+    let subject = create_subject(&app, &token, "Ciencias Naturales", false).await;
+    add_course_subject(&app, &token, &id_of(&previous), &id_of(&subject), None).await;
+
+    let second_year = create_year(&app, &token, 2027).await;
+    let next = create_course(&app, &token, &id_of(&second_year), &primary, None, 30).await;
+    assert_eq!(next["section"], "U");
+    assert_eq!(next["copied_from_course_id"], id_of(&previous));
+    assert_eq!(next["copied_course_subjects"], 1);
+
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&next)
+        ),
+    )
+    .await;
+    assert_eq!(subjects["items"][0]["subject_id"], id_of(&subject));
+}
+
+#[tokio::test]
+async fn inherited_regular_subjects_get_the_new_homeroom_assignment() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let previous_teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let new_teacher = create_employee(&app, &token, "DOC-002", "teacher").await;
+
+    let first = create_course(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&previous_teacher)),
+        30,
+    )
+    .await;
+    let regular = create_subject(&app, &token, "Matemática", false).await;
+    let specialty = create_subject(&app, &token, "Música", true).await;
+    add_course_subject(&app, &token, &id_of(&first), &id_of(&regular), None).await;
+    add_course_subject(&app, &token, &id_of(&first), &id_of(&specialty), None).await;
+
+    let second = create_course(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&new_teacher)),
+        30,
+    )
+    .await;
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+
+    let inherited_regular = course_subject_id_for(&subjects, &id_of(&regular));
+    let inherited_specialty = course_subject_id_for(&subjects, &id_of(&specialty));
+
+    let regular_assignments = assignments_for_course_subject(&app, &inherited_regular).await;
+    let primaries = active_primary(&regular_assignments);
+    assert_eq!(primaries.len(), 1);
+    assert_eq!(primaries[0].employee_id, uuid(&id_of(&new_teacher)));
+
+    assert!(
+        assignments_for_course_subject(&app, &inherited_specialty)
+            .await
+            .is_empty(),
+        "las especialidades heredadas no se auto-asignan"
+    );
+}
+
+#[tokio::test]
+async fn new_section_without_a_pensum_source_starts_empty() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
+    assert_eq!(course["copied_course_subjects"], 0);
+    assert!(course["copied_from_course_id"].is_null());
 }
 
 #[tokio::test]

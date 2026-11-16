@@ -91,6 +91,24 @@ impl Model {
         Ok(query.one(db).await?)
     }
 
+    /// Devuelve el año escolar inmediatamente anterior a `before` por fecha de
+    /// inicio, sin importar su estado: los años cerrados conservan el pensum
+    /// histórico que heredan las secciones nuevas.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_immediately_previous(
+        db: &impl ConnectionTrait,
+        before: chrono::NaiveDate,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::StartDate.lt(before))
+            .order_by_desc(Column::StartDate)
+            .one(db)
+            .await?)
+    }
+
     /// Lista años escolares paginados, del más reciente al más antiguo.
     ///
     /// # Errors

@@ -383,6 +383,10 @@ pub struct CourseResponse {
     /// Docente de Aula / Profesor Guía con su nombre legible: la UI nunca
     /// muestra el UUID crudo.
     pub homeroom_teacher: Option<EmployeeSummary>,
+    /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
+    pub copied_from_course_id: Option<Uuid>,
+    /// Cantidad de materias copiadas desde `copied_from_course_id`.
+    pub copied_course_subjects: usize,
 }
 
 impl CourseResponse {
@@ -404,6 +408,8 @@ impl CourseResponse {
             school_year: school_year.map(SchoolYearSummary::from),
             academic_level: AcademicLevelSummary::from(level),
             homeroom_teacher,
+            copied_from_course_id: None,
+            copied_course_subjects: 0,
         }
     }
 }

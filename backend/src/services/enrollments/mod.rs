@@ -10,6 +10,7 @@ pub mod course_subjects;
 pub mod courses;
 #[allow(clippy::module_inception)]
 pub mod enrollments;
+pub mod pensum;
 pub mod sections;
 pub mod subjects;
 pub mod teacher_assignments;

@@ -23,7 +23,7 @@ use crate::{
     services::directory::unique_violation_constraint,
     services::enrollments::{
         PersonLookup, begin_txn, ensure_homeroom_assignments, ensure_teaching_employee,
-        ensure_year_open, load_course_with_level, load_employee_summary, lock_school_year,
+        ensure_year_open, load_course_with_level, load_employee_summary, lock_school_year, pensum,
         sections, stage_uses_homeroom,
     },
     views::{
@@ -91,6 +91,19 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     .await
     .map_err(map_course_unique)?;
 
+    // La sección nueva hereda el pensum del grado antes de resolver la
+    // auto-asignación del Docente de Aula, que cubre las materias regulares
+    // recién copiadas.
+    let inherited = pensum::inherit(
+        &txn,
+        model.id,
+        req.academic_level_id,
+        &siblings,
+        school_year.start_date,
+        now,
+    )
+    .await?;
+
     if stage_uses_homeroom(level.stage)
         && let Some(homeroom_teacher_id) = model.homeroom_teacher_id
     {
@@ -98,12 +111,15 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     }
 
     txn.commit().await?;
-    Ok(CourseResponse::from_parts(
+    let mut response = CourseResponse::from_parts(
         &model,
         &level,
         Some(&school_year),
         homeroom_summary(&ctx.db, &model).await?,
-    ))
+    );
+    response.copied_from_course_id = inherited.source_course_id;
+    response.copied_course_subjects = inherited.copied;
+    Ok(response)
 }
 
 /// Aplica un renombrado de sección a un curso hermano, conservando su id y
