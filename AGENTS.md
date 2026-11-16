@@ -167,6 +167,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `course_max_sections_reached`, `course_capacity_exceeded`,
   `course_capacity_below_current`, `course_subject_already_in_course`,
   `teacher_assignment_multiple_primary`, `teacher_assignment_duplicate`,
+  `teacher_already_assigned_in_year`, `specialty_already_assigned_in_year`,
+  `subject_not_specialty`,
   `student_already_enrolled_in_year`, `student_already_enrolled_in_course`,
   `enrollment_invalid_status_transition`, `high_school_stage_disabled` y
   `academic_level_inactive`.
@@ -186,12 +188,33 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   cálculo cuantitativo y la reparación **no se borran**: sus tests HTTP quedan
   con `#[ignore = "TODO: high_school_stage_disabled"]`. Reactivar = retirar los
   candados de los tres servicios + seeder/UI (ver ADR-0008).
+- **Etapa 7 — Modelo SAGAC (materias, pensum y especialistas)**: la UI ya no
+  escribe `code`; `POST/PATCH /subjects` acepta `preschool`/`primary`
+  (`primary` por defecto) y el backend compone `MNE.PRE`/`MNE.PRI` con sufijo
+  numérico ante colisión (`code` sigue aceptándose para la seed y clientes
+  legacy). Crear una materia la propaga a los `course_subjects` de los cursos
+  activos de años no cerrados que matcheen su etapa, auto-asignando el Docente
+  de Aula (regular) o el especialista del año (especialidad); ampliar etapas en
+  `PATCH` enlaza los cursos nuevos. Ningún curso nace vacío: sin pensum heredado
+  se puebla con el catálogo activo de su etapa (`populated_course_subjects`). El
+  «especialista del año» es una vista materializada sobre `teacher_assignments`
+  (`role='primary'`, `status='active'`) de la materia en todos los cursos del
+  año, **sin tablas nuevas**: `POST/GET/DELETE /api/v1/specialist-assignments` y
+  `GET .../available-teachers?school_year_id=&for=homeroom|specialist&exclude_course_id=`.
+  Reglas de exclusividad por año, validadas transaccionalmente con
+  `FOR UPDATE` sobre el año: **A)** un docente es Docente Guía de un solo curso
+  y no puede serlo si imparte una especialidad; **B)** un especialista imparte
+  una sola materia de especialidad y nunca es Docente Guía; **C)** una materia
+  de especialidad admite un único especialista titular por año. Códigos
+  `409 teacher_already_assigned_in_year`, `409 specialty_already_assigned_in_year`
+  y `409 subject_not_specialty`. Ver ADR-0009.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
   Preescolar/Primaria el Docente de Aula se auto-asigna (`role='primary'`,
   `status='active'`) a las materias `is_specialty = false`; las especialidades
-  y todo Bachillerato exigen asignación explícita en `teacher_assignments`.
+  se asignan por año con `/specialist-assignments` (Etapa 7) y Bachillerato
+  exige asignación explícita en `teacher_assignments`.
   `course_subjects` se direcciona por su propio id
   (`/courses/{course_id}/subjects/{course_subject_id}`).
 - **Secciones y pensum (Fase 5)**: `section` **no** se recibe ni se edita; el
@@ -202,7 +225,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   reservada) y el agotamiento responde `409 course_max_sections_reached`; al
   borrar, la última sección viva vuelve a `U`. La sección nueva **hereda** el
   pensum (`subject_id`, `weekly_hours`, `report_card_order`) de la hermana más
-  completa del año o, si no hay, del mismo nivel en el año anterior;
+  completa del año o, si no hay, del mismo nivel en el año anterior; si tampoco
+  hay fuente, se puebla con el catálogo activo de su etapa (Etapa 7).
   `propagate_to_siblings` replica alta/horas/baja en las hermanas. El alcance de
   `subjects` se codifica en `code` (`PRE`, `PRI`, `BAC`, `BAC{n}`,
   `BAC{n}-{m}`; sin sufijos = global), la API expone `scope` derivado y
