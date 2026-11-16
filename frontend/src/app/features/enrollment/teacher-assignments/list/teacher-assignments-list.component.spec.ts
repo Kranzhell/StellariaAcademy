@@ -5,58 +5,61 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
-import { Page, TeacherAssignmentResponse } from '@features/enrollment/enrollment.types';
+import { SessionService } from '@core/session/session.service';
+import { Page, SpecialistAssignmentResponse } from '@features/enrollment/enrollment.types';
 import { environment } from '@env/environment';
 
 import { TeacherAssignmentsListComponent } from './teacher-assignments-list.component';
 
-const ta = (id: string): TeacherAssignmentResponse => ({
-  id,
-  course_subject_id: '00000000-0000-0000-0000-0000000000c1',
-  employee_id: '00000000-0000-0000-0000-0000000000c2',
-  role: 'primary',
-  status: 'active',
-  valid_from: '2026-01-01',
-  valid_until: null,
-  workload_percentage: '100.00',
-  course_subject: {
-    id: '00000000-0000-0000-0000-0000000000c1',
-    course_id: '00000000-0000-0000-0000-0000000000c3',
-    subject_id: '00000000-0000-0000-0000-0000000000c4',
-    subject_name: 'Física',
-    course: {
-      id: '00000000-0000-0000-0000-0000000000c3',
-      section: 'A',
-      school_year_id: '00000000-0000-0000-0000-0000000000c5',
-      academic_level_id: '00000000-0000-0000-0000-0000000000c6',
-      academic_level_name: '3.er Año',
-      school_year_name: 'Año Escolar 2026-2027',
-    },
+const YEAR_ID = '00000000-0000-0000-0000-0000000000e1';
+
+const specialist = (): SpecialistAssignmentResponse => ({
+  subject: {
+    id: '00000000-0000-0000-0000-0000000000e2',
+    code: 'ING.PRI',
+    name: 'Inglés',
+    is_specialty: true,
   },
   employee: {
-    id: '00000000-0000-0000-0000-0000000000c2',
-    employee_code: 'EMP-1',
+    id: '00000000-0000-0000-0000-0000000000e3',
+    employee_code: 'DOC-003',
     employee_type: 'teacher',
-    first_names: 'Ada',
-    last_names: 'Lovelace',
+    first_names: 'Emily',
+    last_names: 'Torres',
   },
+  course_subjects: 2,
 });
 
-function pageOf(
-  items: TeacherAssignmentResponse[],
-  page = 1,
-  totalPages = 1,
-): Page<TeacherAssignmentResponse> {
+function pageOf(items: SpecialistAssignmentResponse[]): Page<SpecialistAssignmentResponse> {
   return {
     items,
-    page,
-    page_size: 25,
-    total_pages: totalPages,
+    page: 1,
+    page_size: 50,
+    total_pages: 1,
     total_items: items.length,
   };
 }
 
 const emptyPage = pageOf([]);
+const yearsPage = {
+  items: [
+    {
+      id: YEAR_ID,
+      code: '2026-2027',
+      name: 'Año Escolar 2026-2027',
+      start_date: '2026-09-01',
+      end_date: '2027-07-31',
+      status: 'active',
+    },
+  ],
+  page: 1,
+  page_size: 50,
+  total_pages: 1,
+  total_items: 1,
+};
+
+const yearsUrl = `${environment.apiBaseUrl}/school-years?page=1&page_size=50`;
+const specialistsUrl = `${environment.apiBaseUrl}/specialist-assignments?school_year_id=${YEAR_ID}&page=1&page_size=50`;
 
 describe('TeacherAssignmentsListComponent', () => {
   let fixture: ComponentFixture<TeacherAssignmentsListComponent>;
@@ -71,76 +74,143 @@ describe('TeacherAssignmentsListComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
     fixture = TestBed.createComponent(TeacherAssignmentsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   }
 
-  afterEach(() => http.verify());
+  function flushInitialLoad(items: SpecialistAssignmentResponse[] = []): void {
+    http.expectOne(yearsUrl).flush(yearsPage);
+    http.expectOne(specialistsUrl).flush(pageOf(items));
+    fixture.detectChanges();
+  }
 
-  it('fetches the first page on init with page/page_size', async () => {
-    await createComponent();
-    const req = http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('page')).toBe('1');
-    expect(req.request.params.get('page_size')).toBe('25');
-    req.flush(emptyPage);
+  beforeEach(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
   });
 
-  it('shows an empty state when no assignments are returned', async () => {
+  afterEach(() => http.verify());
+
+  it('loads the school years and preselects the active one', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(yearsUrl).flush(yearsPage);
+    http.expectOne(specialistsUrl).flush(emptyPage);
     fixture.detectChanges();
+
+    expect(fixture.componentInstance['selectedYear']()).toBe(YEAR_ID);
+  });
+
+  it('renders the specialist with subject, teacher and course count', async () => {
+    await createComponent();
+    flushInitialLoad([specialist()]);
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Inglés');
+    expect(text).toContain('Torres, Emily');
+    expect(text).toContain('DOC-003');
+    expect(text).toContain('2 secciones del año');
+  });
+
+  it('shows an empty state when the year has no specialists', async () => {
+    await createComponent();
+    flushInitialLoad([]);
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
-  it('renders one card per assignment with link to the detail', async () => {
+  it('creates a specialist assignment for the selected year', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
-      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
-    );
+    flushInitialLoad([]);
+
+    fixture.debugElement
+      .query(By.css('[data-testid="open-create-specialist"]'))
+      .nativeElement.click();
     fixture.detectChanges();
-    const cards = fixture.debugElement.queryAll(
-      By.css('a[href*="/enrollment/teacher-assignments/"]'),
-    );
-    expect(cards.length).toBe(1);
-    expect(cards[0].nativeElement.textContent).toContain('Principal');
+
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/subjects?is_specialty=true&page=1&page_size=100`,
+      )
+      .flush({
+        items: [specialist().subject],
+        page: 1,
+        page_size: 100,
+        total_pages: 1,
+        total_items: 1,
+      });
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=${YEAR_ID}&for=specialist`,
+      )
+      .flush([specialist().employee]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['createForm'].patchValue({
+      subject_id: specialist().subject.id,
+      employee_id: specialist().employee.id,
+    });
+
+    const form = fixture.debugElement.query(By.css('form#create-specialist-form'))
+      .nativeElement as HTMLFormElement;
+    form.requestSubmit();
+    fixture.detectChanges();
+
+    const req = http.expectOne(`${environment.apiBaseUrl}/specialist-assignments`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      school_year_id: YEAR_ID,
+      subject_id: specialist().subject.id,
+      employee_id: specialist().employee.id,
+    });
+    req.flush(specialist());
+
+    http.expectOne(specialistsUrl).flush(pageOf([specialist()]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Inglés');
   });
 
-  it('shows a Load more button when total_pages is greater than page', async () => {
+  it('removes a specialist assignment with the year, subject and employee', async () => {
     await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
-      pageOf([ta('00000000-0000-0000-0000-000000000001')], 1, 2),
-    );
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
-  });
+    flushInitialLoad([specialist()]);
 
-  it('renders teacher, subject and course names instead of raw ids', async () => {
-    await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
-      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
-    );
-    fixture.detectChanges();
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Lovelace, Ada');
-    expect(text).toContain('Física · 3.er Año · Sección A');
-  });
-
-  it('filters by the Spanish role label', async () => {
-    await createComponent();
-    http.expectOne(`${environment.apiBaseUrl}/teacher-assignments?page=1&page_size=25`).flush(
-      pageOf([ta('00000000-0000-0000-0000-000000000001')]),
-    );
+    fixture.debugElement
+      .query(By.css('[data-testid="remove-specialist"]'))
+      .nativeElement.click();
     fixture.detectChanges();
 
-    fixture.componentInstance['searchControl'].setValue('principal');
+    const confirm = fixture.debugElement
+      .queryAll(By.css('stl-confirm-dialog button'))
+      .find((button) => button.nativeElement.textContent.includes('Quitar'));
+    expect(confirm).toBeDefined();
+    (confirm!.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const cards = fixture.debugElement.queryAll(
-      By.css('a[href*="/enrollment/teacher-assignments/"]'),
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/specialist-assignments?school_year_id=${YEAR_ID}&subject_id=${specialist().subject.id}&employee_id=${specialist().employee.id}`,
     );
-    expect(cards.length).toBe(1);
-    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).toBeNull();
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    http.expectOne(specialistsUrl).flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 });

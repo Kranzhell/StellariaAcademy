@@ -1,58 +1,85 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
+import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { Page, TeacherAssignmentResponse } from '@features/enrollment/enrollment.types';
 import {
-  courseLabel,
-  formatDate,
-} from '@features/enrollment/utils/enrollment-presentation';
+  EmployeeSummary,
+  Page,
+  SpecialistAssignmentResponse,
+  SubjectResponse,
+} from '@features/enrollment/enrollment.types';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '@shared/toast/toast.service';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 50;
+const CATALOG_SIZE = 100;
 
 @Component({
   selector: 'stl-teacher-assignments-list',
-  imports: [RouterLink, RouterLinkActive, ReactiveFormsModule, TextInputComponent],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    ReactiveFormsModule,
+    TextInputComponent,
+    SelectComponent,
+    FormDialogComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './teacher-assignments-list.component.html',
   styleUrl: './teacher-assignments-list.component.scss',
 })
 export class TeacherAssignmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
+  private readonly academicCalendar = inject(AcademicCalendarService);
+  private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
-  protected readonly items = signal<TeacherAssignmentResponse[]>([]);
-  protected readonly page = signal(1);
-  protected readonly totalPages = signal(1);
+  protected readonly canManage = computed(() =>
+    this.session.can(Permission.TeacherAssignmentManage),
+  );
+
+  protected readonly items = signal<SpecialistAssignmentResponse[]>([]);
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
-  protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
+  /// Año escolar visible: especialistas del año seleccionado.
+  protected readonly yearControl = new FormControl('', { nonNullable: true });
+  protected readonly yearOptions = signal<SelectOption[]>([]);
+  protected readonly selectedYear = signal('');
+
+  protected readonly isEmpty = computed(
+    () => this.items().length === 0 && !this.loading() && !this.loadError(),
+  );
   protected readonly hasNoMatches = computed(
     () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
 
-  /** Filtra client-side por etiquetas en español, nombres y códigos. */
+  /** Filtra client-side por materia, docente y código. */
   protected readonly filtered = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
       return this.items();
     }
-    return this.items().filter((t) => {
+    return this.items().filter((item) => {
       const haystack = [
-        this.teacherName(t),
-        t.employee?.employee_code ?? '',
-        this.roleLabel(t),
-        this.statusLabel(t),
-        t.course_subject?.subject_name ?? '',
-        courseLabel(t.course_subject?.course),
+        item.subject.name,
+        this.employeeName(item.employee),
+        item.employee.employee_code ?? '',
       ]
         .join(' ')
         .toLowerCase();
@@ -60,100 +87,263 @@ export class TeacherAssignmentsListComponent {
     });
   });
 
+  // ── Modal de asignación ─────────────────────────────────────
+
+  protected readonly createOpen = signal(false);
+  protected readonly createSubmitting = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly createFormId = 'create-specialist-form';
+  protected readonly subjectOptions = signal<SelectOption[]>([]);
+  protected readonly teacherOptions = signal<SelectOption[]>([]);
+  protected readonly optionsLoading = signal(false);
+
+  protected readonly createForm = new FormGroup({
+    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
+
+  // ── Confirmación de baja ────────────────────────────────────
+
+  protected readonly deleteOpen = signal(false);
+  protected readonly deleteSubmitting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+  protected readonly deleting = signal<SpecialistAssignmentResponse | null>(null);
+
   constructor() {
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        this.searchTerm.set(value);
-      });
+      .subscribe((value) => this.searchTerm.set(value));
 
-    this.loadPage(1);
-  }
-
-  protected loadPage(page: number): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.enrollment
-      .listTeacherAssignments({ page, page_size: PAGE_SIZE })
+    this.yearControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result: Page<TeacherAssignmentResponse>) => {
-          this.items.update((current) =>
-            page === 1 ? result.items : [...current, ...result.items],
-          );
-          this.page.set(result.page);
-          this.totalPages.set(result.total_pages);
-          this.loading.set(false);
-        },
-        error: (err) => {
-          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar las asignaciones.'));
-          this.loading.set(false);
-        },
+      .subscribe((yearId) => {
+        this.selectedYear.set(yearId);
+        this.loadSpecialists(yearId);
       });
-  }
-  protected retryLoad(): void {
-    this.loadError.set(null);
-    this.loadPage(1);
+
+    this.createForm.controls.school_year_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((yearId) => this.loadCreateOptions(yearId));
+
+    this.loadYears();
   }
 
+  protected readOnlyHint(): string {
+    return this.canManage()
+      ? 'Un especialista imparte una sola materia en todo el año.'
+      : 'Vista de solo lectura: tu rol no administra asignaciones.';
+  }
 
-  protected loadMore(): void {
-    if (this.hasMore() && !this.loading()) {
-      this.loadPage(this.page() + 1);
-    }
+  protected employeeName(employee: EmployeeSummary): string {
+    return personDisplayName(
+      employee.first_names,
+      employee.last_names,
+      employee.employee_code ?? 'Docente',
+    );
+  }
+
+  protected employeeCode(employee: EmployeeSummary): string {
+    return employee.employee_code ?? '—';
+  }
+
+  protected courseCountLabel(item: SpecialistAssignmentResponse): string {
+    return item.course_subjects === 1
+      ? '1 sección'
+      : `${item.course_subjects} secciones`;
   }
 
   protected clearSearch(): void {
     this.searchControl.setValue('');
   }
 
-  protected roleLabel(t: TeacherAssignmentResponse): string {
-    return ({
-      primary: 'Principal',
-      co_teacher: 'Co-docente',
-      assistant: 'Asistente',
-      substitute: 'Suplente',
-    } as Record<string, string>)[t.role] ?? t.role;
+  protected retryLoad(): void {
+    this.loadError.set(null);
+    this.loadSpecialists(this.selectedYear());
   }
 
-  protected statusLabel(t: TeacherAssignmentResponse): string {
-    return ({
-      active: 'Activa',
-      inactive: 'Inactiva',
-    } as Record<string, string>)[t.status] ?? t.status;
+  // ── Carga ──────────────────────────────────────────────────
+
+  private loadYears(): void {
+    this.academicCalendar
+      .listSchoolYears({ page: 1, page_size: PAGE_SIZE })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          const selectable = page.items.filter((year) => year.status !== 'closed');
+          this.yearOptions.set(
+            selectable.map((year) => ({ value: year.id, label: year.name })),
+          );
+          const preferred =
+            selectable.find((year) => year.status === 'active') ?? selectable[0];
+          if (preferred) {
+            this.yearControl.setValue(preferred.id);
+          }
+        },
+        error: () => {
+          this.yearOptions.set([]);
+          this.loadError.set('No se pudieron cargar los años escolares.');
+        },
+      });
   }
 
-  protected statusTone(t: TeacherAssignmentResponse): string {
-    return t.status === 'active'
-      ? 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)'
-      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  private loadSpecialists(yearId: string): void {
+    if (!yearId) {
+      this.items.set([]);
+      return;
+    }
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.enrollment
+      .listSpecialistAssignments({ school_year_id: yearId, page: 1, page_size: PAGE_SIZE })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.items.set(page.items);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.items.set([]);
+          this.loadError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los especialistas del año.'),
+          );
+          this.loading.set(false);
+        },
+      });
   }
 
-  protected employeeCode(t: TeacherAssignmentResponse): string {
-    return t.employee?.employee_code ?? '—';
+  // ── Crear ──────────────────────────────────────────────────
+
+  protected openCreateDialog(): void {
+    this.createError.set(null);
+    this.createForm.reset({
+      school_year_id: this.selectedYear(),
+      subject_id: '',
+      employee_id: '',
+    });
+    this.createOpen.set(true);
   }
 
-  protected teacherName(t: TeacherAssignmentResponse): string {
-    return personDisplayName(
-      t.employee?.first_names,
-      t.employee?.last_names,
-      t.employee?.employee_code ?? 'Docente sin nombre',
-    );
+  protected closeCreateDialog(): void {
+    this.createOpen.set(false);
   }
 
-  protected subjectLabel(t: TeacherAssignmentResponse): string {
-    return t.course_subject?.subject_name ?? 'Materia';
+  private loadCreateOptions(yearId: string): void {
+    if (!yearId) {
+      this.subjectOptions.set([]);
+      this.teacherOptions.set([]);
+      return;
+    }
+    this.optionsLoading.set(true);
+    forkJoin({
+      subjects: this.enrollment
+        .listSubjects({ is_specialty: true, page: 1, page_size: CATALOG_SIZE })
+        .pipe(
+          catchError(() =>
+            of<Page<SubjectResponse>>({
+              items: [],
+              page: 1,
+              page_size: CATALOG_SIZE,
+              total_pages: 0,
+              total_items: 0,
+            }),
+          ),
+        ),
+      teachers: this.enrollment
+        .availableTeachers({ school_year_id: yearId, for: 'specialist' })
+        .pipe(catchError(() => of<EmployeeSummary[]>([]))),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ subjects, teachers }) => {
+        const assigned = new Set(this.items().map((item) => item.subject.id));
+        this.subjectOptions.set(
+          subjects.items
+            .filter((subject) => subject.is_specialty && !assigned.has(subject.id))
+            .map((subject) => ({ value: subject.id, label: subject.name })),
+        );
+        this.teacherOptions.set(
+          teachers.map((employee) => ({
+            value: employee.id,
+            label: `${this.employeeName(employee)} (${this.employeeCode(employee)})`,
+          })),
+        );
+        this.optionsLoading.set(false);
+      });
   }
 
-  protected courseLabel(t: TeacherAssignmentResponse): string {
-    return courseLabel(t.course_subject?.course);
+  protected submitCreate(): void {
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.createForm.getRawValue();
+    this.createSubmitting.set(true);
+    this.createError.set(null);
+    this.enrollment
+      .createSpecialistAssignment({
+        school_year_id: raw.school_year_id,
+        subject_id: raw.subject_id,
+        employee_id: raw.employee_id,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.createSubmitting.set(false);
+          this.createOpen.set(false);
+          this.toast.success(
+            `${created.subject.name} asignada a ${this.courseCountLabel(created)}.`,
+          );
+          if (this.selectedYear() !== raw.school_year_id) {
+            this.yearControl.setValue(raw.school_year_id);
+          } else {
+            this.loadSpecialists(raw.school_year_id);
+          }
+        },
+        error: (err) => {
+          this.createSubmitting.set(false);
+          this.createError.set(getApiErrorMessage(err, 'No se pudo asignar el especialista.'));
+        },
+      });
   }
 
-  protected workloadLabel(t: TeacherAssignmentResponse): string {
-    return `${t.workload_percentage}%`;
+  // ── Quitar ─────────────────────────────────────────────────
+
+  protected openDeleteDialog(item: SpecialistAssignmentResponse): void {
+    this.deleteError.set(null);
+    this.deleting.set(item);
+    this.deleteOpen.set(true);
   }
 
-  protected validUntilLabel(t: TeacherAssignmentResponse): string {
-    return t.valid_until ? `Hasta ${formatDate(t.valid_until)}` : 'Vigente';
+  protected closeDeleteDialog(): void {
+    this.deleteOpen.set(false);
+  }
+
+  protected confirmDelete(): void {
+    const item = this.deleting();
+    const yearId = this.selectedYear();
+    if (!item || !yearId) return;
+    this.deleteSubmitting.set(true);
+    this.deleteError.set(null);
+    this.enrollment
+      .deleteSpecialistAssignment({
+        school_year_id: yearId,
+        subject_id: item.subject.id,
+        employee_id: item.employee.id,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deleteSubmitting.set(false);
+          this.deleteOpen.set(false);
+          this.toast.success('Asignación de especialista retirada.');
+          this.loadSpecialists(yearId);
+        },
+        error: (err) => {
+          this.deleteSubmitting.set(false);
+          this.deleteError.set(
+            getApiErrorMessage(err, 'No se pudo quitar la asignación.'),
+          );
+        },
+      });
   }
 }

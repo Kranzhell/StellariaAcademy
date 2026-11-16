@@ -1,7 +1,8 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
     <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Asignaciones</h1>
+    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Especialistas del año</h1>
+    <p class="text-sm text-(--color-text-muted)">{{ readOnlyHint() }}</p>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
@@ -11,15 +12,35 @@
     <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
   </nav>
 
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <stl-select
+      inputId="specialists-year"
+      label="Año escolar"
+      helperText="Los especialistas se asignan por año y cubren todos sus cursos."
+      [options]="yearOptions()"
+      [formControl]="yearControl" />
+    @if (canManage()) {
+      <button
+        type="button"
+        data-testid="open-create-specialist"
+        (click)="openCreateDialog()"
+        [disabled]="!selectedYear()"
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        Asignar especialista
+      </button>
+    }
+  </div>
+
   <stl-text-input
     inputId="ta-search"
     label="Buscar"
     type="search"
-    placeholder="Docente, materia, curso, rol o estado"
-    helperText="Filtra sobre los resultados ya cargados. Carga más para ampliar la búsqueda."
+    placeholder="Materia o docente"
+    helperText="Filtra sobre los especialistas ya cargados del año."
     [formControl]="searchControl" />
 
-    @if (loadError(); as err) {
+  @if (loadError(); as err) {
     <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
@@ -31,11 +52,13 @@
         Reintentar
       </button>
     </div>
+  } @else if (loading()) {
+    <p class="text-sm text-(--color-text-muted)">Cargando especialistas…</p>
   } @else if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
       <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">assignment_ind</span>
-      <p class="font-medium text-(--color-text)">No hay asignaciones registradas todavía</p>
-      <p class="text-sm mt-1">Las asignaciones docentes se crean al vincular un empleado con una materia de un curso.</p>
+      <p class="font-medium text-(--color-text)">No hay especialistas asignados en este año</p>
+      <p class="text-sm mt-1">Asigna un docente a cada materia de especialidad y cubrirá todas las secciones del año.</p>
     </div>
   } @else if (hasNoMatches()) {
     <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
@@ -52,48 +75,87 @@
     </div>
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
-      @for (t of filtered(); track t.id) {
-        <li>
-          <a
-            [routerLink]="['/enrollment/teacher-assignments', t.id]"
-            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text) font-mono text-xs" aria-hidden="true">
-              {{ employeeCode(t) }}
+      @for (item of filtered(); track item.subject.id + item.employee.id) {
+        <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+          <div class="flex items-start gap-3">
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-mono text-xs" aria-hidden="true">
+              {{ item.subject.code ?? '—' }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-medium text-(--color-text)">{{ teacherName(t) }}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {{ statusTone(t) }}">
-                  {{ statusLabel(t) }}
-                </span>
-              </span>
-              <span class="text-xs text-(--color-text)">
-                {{ subjectLabel(t) }} · {{ courseLabel(t) }}
+              <span class="font-medium text-(--color-text) truncate">{{ item.subject.name }}</span>
+              <span class="text-sm text-(--color-text)">
+                {{ employeeName(item.employee) }}
+                <span class="text-(--color-text-muted)">({{ employeeCode(item.employee) }})</span>
               </span>
               <span class="text-xs text-(--color-text-muted)">
-                {{ roleLabel(t) }} · Carga {{ workloadLabel(t) }} · {{ validUntilLabel(t) }}
+                {{ courseCountLabel(item) }} del año
               </span>
             </span>
-            <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
-          </a>
+            @if (canManage()) {
+              <button
+                type="button"
+                data-testid="remove-specialist"
+                (click)="openDeleteDialog(item)"
+                class="size-8 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
+                aria-label="Quitar asignación">
+                <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+              </button>
+            }
+          </div>
         </li>
       }
     </ul>
-
-    @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        @if (loading()) {
-          <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
-          Cargando…
-        } @else {
-          Cargar más
-        }
-      </button>
-    }
   }
 </section>
+
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Asignar especialista"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  submitLabel="Asignar"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+    <stl-select
+      inputId="specialist-year"
+      label="Año escolar"
+      [options]="yearOptions()"
+      [required]="true"
+      [formControl]="createForm.controls.school_year_id" />
+    <stl-select
+      inputId="specialist-subject"
+      label="Materia de especialidad"
+      [options]="subjectOptions()"
+      [required]="true"
+      [invalid]="createForm.controls.subject_id.invalid && createForm.controls.subject_id.touched"
+      [touched]="createForm.controls.subject_id.touched"
+      helperText="Solo materias de especialidad que aún no tienen especialista en el año."
+      [formControl]="createForm.controls.subject_id" />
+    <stl-select
+      inputId="specialist-teacher"
+      label="Docente disponible"
+      [options]="teacherOptions()"
+      [required]="true"
+      [invalid]="createForm.controls.employee_id.invalid && createForm.controls.employee_id.touched"
+      [touched]="createForm.controls.employee_id.touched"
+      helperText="Solo docentes sin curso guía ni otra especialidad en el año."
+      [formControl]="createForm.controls.employee_id" />
+    @if (optionsLoading()) {
+      <p class="text-xs text-(--color-text-muted)">Cargando materias y docentes disponibles…</p>
+    }
+  </form>
+</stl-form-dialog>
+
+<stl-confirm-dialog
+  [submitting]="deleteSubmitting()"
+  [errorMessage]="deleteError()"
+  [open]="deleteOpen()"
+  confirmTone="danger"
+  title="Quitar especialista"
+  message="¿Quitar esta asignación? Las materias del curso se conservan y quedan sin docente titular."
+  confirmLabel="Quitar"
+  (openChange)="deleteOpen.set($event)"
+  (cancel)="closeDeleteDialog()"
+  (confirm)="confirmDelete()" />
