@@ -149,27 +149,7 @@
           <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="primary" />
           Primaria
         </label>
-        <label class="inline-flex items-center gap-2">
-          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="highSchool" />
-          Bachillerato
-        </label>
       </div>
-      @if (createForm.controls.scope.controls.highSchool.value) {
-        <div class="grid gap-3 sm:grid-cols-2">
-          <stl-text-input
-            inputId="subject-scope-from"
-            label="Desde año"
-            type="number"
-            helperText="1.º = desde el primer año."
-            [formControl]="createForm.controls.scope.controls.highSchoolFrom" />
-          <stl-text-input
-            inputId="subject-scope-to"
-            label="Hasta año"
-            type="number"
-            helperText="5.º = hasta el último año."
-            [formControl]="createForm.controls.scope.controls.highSchoolTo" />
-        </div>
-      }
     </fieldset>
     <stl-text-input
       inputId="subject-report-order"

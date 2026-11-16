@@ -86,17 +86,17 @@ const subjectsCatalog: SubjectResponse[] = [
     },
   },
   {
-    id: 'subject-physics',
-    code: 'FIS.BAC3',
-    name: 'Física',
+    id: 'subject-science',
+    code: 'CNA.PRE',
+    name: 'Ciencias Naturales',
     is_specialty: false,
     report_card_order: null,
     scope: {
       kind: 'scoped',
-      preschool: false,
+      preschool: true,
       primary: false,
-      high_school_years: { from: 3, to: 5 },
-      label: 'Bachillerato 3.º–5.º',
+      high_school_years: null,
+      label: 'Preescolar',
     },
   },
 ];
@@ -316,7 +316,7 @@ describe('CourseDetailComponent', () => {
 
     expect(labels()).toEqual([
       'MUS · Música',
-      'FIS.BAC3 · Física · Bachillerato 3.º–5.º',
+      'CNA.PRE · Ciencias Naturales · Preescolar',
     ]);
   });
 

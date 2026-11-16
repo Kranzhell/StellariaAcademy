@@ -74,15 +74,6 @@ export class SubjectDetailComponent {
       mnemonic: new FormControl('', { nonNullable: true }),
       preschool: new FormControl(false, { nonNullable: true }),
       primary: new FormControl(false, { nonNullable: true }),
-      highSchool: new FormControl(false, { nonNullable: true }),
-      highSchoolFrom: new FormControl(1, {
-        nonNullable: true,
-        validators: [Validators.min(1), Validators.max(5)],
-      }),
-      highSchoolTo: new FormControl(5, {
-        nonNullable: true,
-        validators: [Validators.min(1), Validators.max(5)],
-      }),
     }),
   });
 

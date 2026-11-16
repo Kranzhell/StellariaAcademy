@@ -91,15 +91,6 @@ export class SubjectsListComponent {
       mnemonic: new FormControl(DEFAULT_SCOPE_DRAFT.mnemonic, { nonNullable: true }),
       preschool: new FormControl(DEFAULT_SCOPE_DRAFT.preschool, { nonNullable: true }),
       primary: new FormControl(DEFAULT_SCOPE_DRAFT.primary, { nonNullable: true }),
-      highSchool: new FormControl(DEFAULT_SCOPE_DRAFT.highSchool, { nonNullable: true }),
-      highSchoolFrom: new FormControl(DEFAULT_SCOPE_DRAFT.highSchoolFrom, {
-        nonNullable: true,
-        validators: [Validators.min(1), Validators.max(5)],
-      }),
-      highSchoolTo: new FormControl(DEFAULT_SCOPE_DRAFT.highSchoolTo, {
-        nonNullable: true,
-        validators: [Validators.min(1), Validators.max(5)],
-      }),
     }),
   });
 

@@ -29,14 +29,14 @@ const subject: SubjectResponse = {
 
 const scopedSubject: SubjectResponse = {
   ...subject,
-  code: 'FIS.BAC3',
+  code: 'FIS.PRI',
   name: 'Física',
   scope: {
     kind: 'scoped',
     preschool: false,
-    primary: false,
-    high_school_years: { from: 3, to: 5 },
-    label: 'Bachillerato 3.º–5.º',
+    primary: true,
+    high_school_years: null,
+    label: 'Primaria',
   },
 };
 
@@ -146,7 +146,7 @@ describe('SubjectDetailComponent', () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`).flush(scopedSubject);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Bachillerato 3.º–5.º');
+    expect(fixture.nativeElement.textContent).toContain('Primaria');
 
     fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
     fixture.detectChanges();
@@ -154,11 +154,11 @@ describe('SubjectDetailComponent', () => {
     const component = fixture.componentInstance;
     const scope = component['editForm'].controls.scope;
     expect(scope.controls.mnemonic.value).toBe('FIS');
-    expect(scope.controls.highSchool.value).toBe(true);
-    expect(scope.controls.highSchoolFrom.value).toBe(3);
+    expect(scope.controls.primary.value).toBe(true);
+    expect(scope.controls.preschool.value).toBe(false);
 
-    // Ampliar el alcance a todo Bachillerato.
-    scope.controls.highSchoolFrom.setValue(1);
+    // Ampliar el alcance a Preescolar y Primaria.
+    scope.controls.preschool.setValue(true);
     const form = fixture.debugElement.query(By.css('form#edit-subject-form'))
       .nativeElement as HTMLFormElement;
     form.requestSubmit();
@@ -167,10 +167,10 @@ describe('SubjectDetailComponent', () => {
     const req = http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`);
     expect(req.request.body).toEqual({
       name: 'Física',
-      code: 'FIS.BAC',
+      code: 'FIS.PRE.PRI',
       is_specialty: false,
       report_card_order: 1,
     });
-    req.flush({ ...scopedSubject, code: 'FIS.BAC' });
+    req.flush({ ...scopedSubject, code: 'FIS.PRE.PRI' });
   });
 });

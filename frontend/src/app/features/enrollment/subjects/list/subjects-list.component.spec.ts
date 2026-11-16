@@ -179,11 +179,8 @@ describe('SubjectsListComponent', () => {
         report_card_order: 2,
         scope: {
           mnemonic: 'bio',
-          preschool: false,
+          preschool: true,
           primary: true,
-          highSchool: true,
-          highSchoolFrom: 3,
-          highSchoolTo: 5,
         },
       });
 
@@ -195,7 +192,7 @@ describe('SubjectsListComponent', () => {
       const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
       expect(req.request.body).toEqual({
         name: 'Biología',
-        code: 'BIO.PRI.BAC3-5',
+        code: 'BIO.PRE.PRI',
         is_specialty: true,
         report_card_order: 2,
       });
