@@ -13,8 +13,7 @@
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DatabaseTransaction,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, DatabaseTransaction, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -30,11 +29,12 @@ use crate::{
     services::enrollments::{
         NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
         insert_primary_assignment, level_regime, load_course_with_level, lock_school_year,
-        map_course_subject_unique, stage_uses_homeroom,
+        map_course_subject_unique,
         specialists::{
             ensure_specialist_available, ensure_specialty_subject_free,
             ensure_year_specialist_assignment,
         },
+        stage_uses_homeroom,
     },
     views::{
         common::Page,

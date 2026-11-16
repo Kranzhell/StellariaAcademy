@@ -93,8 +93,7 @@ pub async fn create(
     {
         lock_school_year(&txn, course.school_year_id).await?;
         ensure_specialist_available(&txn, course.school_year_id, employee.id, subject.id).await?;
-        ensure_specialty_subject_free(&txn, course.school_year_id, subject.id, employee.id)
-            .await?;
+        ensure_specialty_subject_free(&txn, course.school_year_id, subject.id, employee.id).await?;
     }
     let assignment = insert_assignment(
         &txn,

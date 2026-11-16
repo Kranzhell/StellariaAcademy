@@ -25,8 +25,9 @@ use crate::{
     services::enrollments::{
         PersonLookup, begin_txn, ensure_course_subject, ensure_homeroom_assignments,
         ensure_teaching_employee, ensure_year_open, load_course_with_level, load_employee_summary,
-        lock_school_year, pensum, sections, stage_uses_homeroom,
+        lock_school_year, pensum, sections,
         specialists::{ensure_homeroom_available, ensure_year_specialists_for_course},
+        stage_uses_homeroom,
         subject_scope::SubjectScope,
     },
     views::{

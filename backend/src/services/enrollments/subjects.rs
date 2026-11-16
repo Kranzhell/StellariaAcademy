@@ -288,14 +288,9 @@ async fn propagate(
             if !matches_now || matched_before {
                 continue;
             }
-            let course_subject = ensure_course_subject(
-                txn,
-                course.id,
-                subject.id,
-                subject.report_card_order,
-                now,
-            )
-            .await?;
+            let course_subject =
+                ensure_course_subject(txn, course.id, subject.id, subject.report_card_order, now)
+                    .await?;
             auto_assign(
                 txn,
                 &course,
@@ -519,10 +514,7 @@ mod tests {
     #[test]
     fn code_includes_the_selected_stages() {
         assert_eq!(compose_subject_code("Ciencias", false, true), "CIE.PRI");
-        assert_eq!(
-            compose_subject_code("Lengua", true, true),
-            "LEN.PRE.PRI"
-        );
+        assert_eq!(compose_subject_code("Lengua", true, true), "LEN.PRE.PRI");
         assert_eq!(compose_subject_code("Arte", true, false), "ART.PRE");
     }
 }
