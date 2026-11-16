@@ -6,8 +6,12 @@ use uuid::Uuid;
 
 use crate::{
     errors,
-    models::subjects::{ActiveModel, Model},
+    models::{
+        _entities::sea_orm_active_enums::AcademicStage,
+        subjects::{ActiveModel, Model},
+    },
     services::directory::{trimmed_opt, trimmed_text, unique_violation_constraint},
+    services::enrollments::subject_scope::SubjectScope,
     views::{
         common::Page,
         enrollments::{
@@ -44,9 +48,80 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
 }
 
 /// Lista materias activas paginadas (`page`/`page_size`).
+///
+/// Con `stage` (y opcionalmente `level_number`) filtra por el alcance que
+/// codifica `subjects.code`. El filtro se resuelve en Rust sobre el catálogo
+/// activo —es pequeño y el alcance no es una columna— y luego se repagina el
+/// vector para conservar el contrato de `Page`.
+///
+/// # Errors
+///
+/// `400 validation_error` si la etapa no es oficial o si `level_number` llega
+/// sin `stage`.
 pub async fn list(ctx: &AppContext, query: &ListSubjectsQuery) -> Result<Page<SubjectResponse>> {
-    let page = Model::paginate_active(&ctx.db, &query.pagination, query.is_specialty).await?;
-    Ok(Page::from_query(page))
+    if query.stage.is_none() && query.level_number.is_none() {
+        let page = Model::paginate_active(&ctx.db, &query.pagination, query.is_specialty).await?;
+        return Ok(Page::from_query(page));
+    }
+
+    let stage = query
+        .stage
+        .as_deref()
+        .map(parse_stage)
+        .transpose()
+        .map_err(errors::validation_error)?;
+    if stage.is_none() && query.level_number.is_some() {
+        return Err(errors::validation_error(
+            "stage is required when level_number is provided",
+        ));
+    }
+
+    let subjects: Vec<SubjectResponse> = Model::list_active(&ctx.db, query.is_specialty)
+        .await?
+        .into_iter()
+        .filter(|subject| {
+            let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
+            match (stage, query.level_number) {
+                (Some(stage), Some(level_number)) => scope.matches_level(stage, level_number),
+                (Some(stage), None) => scope.matches_stage(stage),
+                (None, _) => true,
+            }
+        })
+        .map(SubjectResponse::from)
+        .collect();
+
+    Ok(paginate_items(subjects, &query.pagination))
+}
+
+/// Interpreta el `stage` recibido por la API.
+fn parse_stage(raw: &str) -> Result<AcademicStage, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "preschool" => Ok(AcademicStage::Preschool),
+        "primary" => Ok(AcademicStage::Primary),
+        "high_school" => Ok(AcademicStage::HighSchool),
+        other => Err(format!("invalid stage '{other}'")),
+    }
+}
+
+/// Pagina en memoria un vector ya filtrado, conservando la metadata de Loco.
+fn paginate_items<T>(items: Vec<T>, query: &loco_rs::model::query::PaginationQuery) -> Page<T> {
+    let page = query.page.max(1);
+    let page_size = query.page_size.max(1);
+    let total_items = items.len() as u64;
+    let total_pages = total_items.div_ceil(page_size);
+    let start = (page - 1).saturating_mul(page_size).min(total_items) as usize;
+    let items = items
+        .into_iter()
+        .skip(start)
+        .take(page_size as usize)
+        .collect();
+    Page {
+        items,
+        page,
+        page_size,
+        total_pages,
+        total_items,
+    }
 }
 
 /// Devuelve una materia activa por id.

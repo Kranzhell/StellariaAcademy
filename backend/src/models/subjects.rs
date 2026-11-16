@@ -41,6 +41,29 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Lista todas las materias activas, ordenadas por nombre.
+    ///
+    /// Es la base del filtrado por alcance: el alcance vive en el `code`, así
+    /// que se resuelve en Rust sobre el catálogo activo.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active(
+        db: &impl ConnectionTrait,
+        is_specialty: Option<bool>,
+    ) -> ModelResult<Vec<Self>> {
+        let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(is_specialty) = is_specialty {
+            select = select.filter(Column::IsSpecialty.eq(is_specialty));
+        }
+        Ok(select
+            .order_by_asc(Column::Name)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
     /// Lista materias activas paginadas, con filtro opcional por especialidad.
     ///
     /// # Errors

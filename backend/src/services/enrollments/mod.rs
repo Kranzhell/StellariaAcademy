@@ -12,6 +12,7 @@ pub mod courses;
 pub mod enrollments;
 pub mod pensum;
 pub mod sections;
+pub mod subject_scope;
 pub mod subjects;
 pub mod teacher_assignments;
 

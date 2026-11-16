@@ -15,6 +15,7 @@ use crate::models::_entities::{
     sea_orm_active_enums::{EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus},
     students, subjects, teacher_assignments,
 };
+use crate::services::enrollments::subject_scope::{SubjectScope, YearSpan};
 
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 
@@ -176,13 +177,14 @@ pub struct CreateSubjectRequest {
 }
 
 impl CreateSubjectRequest {
-    /// Valida la forma del payload de materia.
+    /// Valida la forma del payload de materia, incluido el alcance del código.
     ///
     /// # Errors
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_code(self.code.as_deref())?;
+        SubjectScope::parse(self.code.as_deref())?;
         validate_name(&self.name)?;
         validate_report_order(self.report_card_order)
     }
@@ -213,6 +215,7 @@ impl UpdateSubjectRequest {
             return Err("at least one field must be provided".to_string());
         }
         validate_code(self.code.as_deref())?;
+        SubjectScope::parse(self.code.as_deref())?;
         if let Some(name) = self.name.as_deref() {
             validate_name(name)?;
         }
@@ -227,16 +230,73 @@ pub struct SubjectResponse {
     pub name: String,
     pub is_specialty: bool,
     pub report_card_order: Option<i32>,
+    /// Alcance derivado de `code`: etapa(s) y rango de años de Bachillerato.
+    pub scope: SubjectScopeResponse,
+}
+
+/// Rango de años de Bachillerato en el que aplica una materia.
+#[derive(Debug, Serialize)]
+pub struct HighSchoolYears {
+    pub from: i16,
+    pub to: i16,
+}
+
+/// Alcance de una materia tal como lo consume la UI.
+#[derive(Debug, Serialize)]
+pub struct SubjectScopeResponse {
+    /// `global` (visible en cualquier curso) o `scoped`.
+    pub kind: String,
+    pub preschool: bool,
+    pub primary: bool,
+    pub high_school_years: Option<HighSchoolYears>,
+    /// Etiqueta corta en español (`Primaria · Bachillerato 1.º–5.º`).
+    pub label: String,
+}
+
+impl From<&SubjectScope> for SubjectScopeResponse {
+    fn from(scope: &SubjectScope) -> Self {
+        match scope {
+            SubjectScope::Global => Self {
+                kind: "global".to_string(),
+                preschool: false,
+                primary: false,
+                high_school_years: None,
+                label: scope.label(),
+            },
+            SubjectScope::Scoped {
+                preschool,
+                primary,
+                high_school,
+            } => Self {
+                kind: "scoped".to_string(),
+                preschool: *preschool,
+                primary: *primary,
+                high_school_years: high_school.map(HighSchoolYears::from),
+                label: scope.label(),
+            },
+        }
+    }
+}
+
+impl From<YearSpan> for HighSchoolYears {
+    fn from(span: YearSpan) -> Self {
+        Self {
+            from: span.from,
+            to: span.to,
+        }
+    }
 }
 
 impl From<&subjects::Model> for SubjectResponse {
     fn from(model: &subjects::Model) -> Self {
+        let scope = SubjectScope::parse(model.code.as_deref()).unwrap_or_default();
         Self {
             id: model.id,
             code: model.code.clone(),
             name: model.name.clone(),
             is_specialty: model.is_specialty,
             report_card_order: model.report_card_order,
+            scope: SubjectScopeResponse::from(&scope),
         }
     }
 }
@@ -248,9 +308,14 @@ impl From<subjects::Model> for SubjectResponse {
 }
 
 /// Query string de `GET /api/v1/subjects`.
+///
+/// `stage` y `level_number` filtran el catálogo por el alcance derivado del
+/// `code`; `level_number` exige `stage` (solo Bachillerato tiene años).
 #[derive(Debug, Deserialize)]
 pub struct ListSubjectsQuery {
     pub is_specialty: Option<bool>,
+    pub stage: Option<String>,
+    pub level_number: Option<i16>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
