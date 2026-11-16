@@ -4,6 +4,9 @@
 
 Accepted
 
+> **Enmendado por ADR-0012:** el apagado de `high_school` se aplica en la base
+> con `m0004`; `levels.rs` ya no normaliza `is_active` en memoria.
+
 ## Date
 
 2026-11-15

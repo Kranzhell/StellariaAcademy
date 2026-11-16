@@ -4,6 +4,9 @@
 
 Accepted
 
+> **Enmendado por ADR-0012:** `propagate_to_siblings` se retiró; el pensum
+> ya no se sincroniza manualmente entre secciones.
+
 ## Date
 
 2026-11-16

@@ -4,6 +4,9 @@
 
 Accepted
 
+> **Sustituido por ADR-0012:** el alcance ya no vive en `subjects.code`; se
+> persiste en `applies_to_preschool` / `applies_to_primary`.
+
 ## Date
 
 2026-11-16

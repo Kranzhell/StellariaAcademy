@@ -145,7 +145,9 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
 - **Sin SQL crudo** en repositories/services: builders SeaORM/sea-query
   (skill `sea-orm-no-raw-sql`). Las migraciones sí son DDL explícito.
 - **La migración es la fuente de verdad del schema**: `m0001_baseline_schema`
-  (21 tablas) + `m0002_seed_academic_levels` (15 niveles). Regenerar
+  (21 tablas) + `m0002_seed_academic_levels` (15 niveles) +
+  `m0003_users_username` (alias de acceso) + `m0004_course_team_and_subject_stages`
+  (etapas de materia, equipo de aula e índices de exclusividad). Regenerar
   entities con `cargo loco db entities` (skill `sea-orm-cli`).
 - **RBAC**: 4 roles (`director`, `coordinator`, `teacher`, `administrative`)
   derivados de `employees.employee_type`. El JWT lleva los claims tipados
@@ -177,44 +179,58 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
 - **Etapa 6 — Bachillerato apagado (TODO a futuro)**: solo Preescolar y
   Primaria están operativos. `PATCH /academic-levels/{id}` sobre `high_school`
   y `POST /courses` sobre un nivel `high_school` responden
-  `409 high_school_stage_disabled`; `list`/`get` de niveles fuerzan
-  `is_active = false` para esa etapa y un nivel inactivo responde
-  `409 academic_level_inactive`. `SubjectScope::parse` solo acepta `PRE`/`PRI`
-  (cualquier `BAC*` → `400 validation_error`); las materias legacy conservan su
-  estructura. El seeder desactiva los cinco niveles, siembra solo materias
-  `PRE`/`PRI` y traslada la segunda sección demo a 4.º Grado. La UI muestra
-  «Próximamente (No habilitado)», excluye la etapa del alta de cursos, reduce el
-  builder de materias y oculta pesos fuera de `quantitative_1_20`. El motor de
-  cálculo cuantitativo y la reparación **no se borran**: sus tests HTTP quedan
-  con `#[ignore = "TODO: high_school_stage_disabled"]`. Reactivar = retirar los
-  candados de los tres servicios + seeder/UI (ver ADR-0008).
+  `409 high_school_stage_disabled`; desde `m0004` los niveles de esa etapa
+  quedan `is_active = false` **en la base** (sin normalización en memoria) y un
+  nivel inactivo responde `409 academic_level_inactive`. El seeder siembra solo
+  materias de Preescolar/Primaria y traslada la segunda sección demo a 4.º
+  Grado. La UI muestra «Próximamente (No habilitado)», excluye la etapa del alta
+  de cursos y oculta pesos fuera de `quantitative_1_20`. El motor de cálculo
+  cuantitativo y la reparación **no se borran**: sus tests HTTP quedan con
+  `#[ignore = "TODO: high_school_stage_disabled"]`. Reactivar = retirar los
+  candados de los tres servicios + UI + los flags `applies_to_*` (ver ADR-0008 y
+  ADR-0012).
 - **Etapa 7 — Modelo SAGAC (materias, pensum y especialistas)**: la UI ya no
-  escribe `code`; `POST/PATCH /subjects` acepta `preschool`/`primary`
-  (`primary` por defecto) y el backend compone `MNE.PRE`/`MNE.PRI` con sufijo
-  numérico ante colisión (`code` sigue aceptándose para la seed y clientes
-  legacy). Crear una materia la propaga a los `course_subjects` de los cursos
-  activos de años no cerrados que matcheen su etapa, auto-asignando el Docente
+  escribe `code`; `POST/PATCH /subjects` recibe `applies_to_preschool` y
+  `applies_to_primary` (`primary` por defecto, al menos una obligatoria) y el
+  backend compone un mnemónico limpio desde el nombre con sufijo numérico ante
+  colisión (`code` sigue aceptándose para la seed y clientes legacy; no admite
+  puntos). Crear una materia la propaga a los `course_subjects` de los cursos
+  activos de años no cerrados que matcheen sus etapas, auto-asignando el Docente
   de Aula (regular) o el especialista del año (especialidad); ampliar etapas en
   `PATCH` enlaza los cursos nuevos. Ningún curso nace vacío: sin pensum heredado
   se puebla con el catálogo activo de su etapa (`populated_course_subjects`). El
   «especialista del año» es una vista materializada sobre `teacher_assignments`
   (`role='primary'`, `status='active'`) de la materia en todos los cursos del
   año, **sin tablas nuevas**: `POST/GET/DELETE /api/v1/specialist-assignments` y
-  `GET .../available-teachers?school_year_id=&for=homeroom|specialist&exclude_course_id=`.
+  `GET .../available-teachers?school_year_id=&for=homeroom|assistant|substitute|specialist&exclude_course_id=`.
   Reglas de exclusividad por año, validadas transaccionalmente con
-  `FOR UPDATE` sobre el año: **A)** un docente es Docente Guía de un solo curso
-  y no puede serlo si imparte una especialidad; **B)** un especialista imparte
-  una sola materia de especialidad y nunca es Docente Guía; **C)** una materia
-  de especialidad admite un único especialista titular por año. Códigos
+  `FOR UPDATE` sobre el año: **A)** un docente ocupa un solo cargo del equipo de
+  aula (Guía, Auxiliar o Suplente) y no puede compaginarlo con una especialidad;
+  **B)** un especialista imparte una sola materia de especialidad y nunca ocupa
+  un cargo de aula; **C)** una materia de especialidad admite un único
+  especialista titular por año. Códigos
   `409 teacher_already_assigned_in_year`, `409 specialty_already_assigned_in_year`
-  y `409 subject_not_specialty`. Ver ADR-0011.
+  y `409 subject_not_specialty`. Ver ADR-0011 y ADR-0012.
+- **Etapa 8 — Saneamiento `m0004` (equipo de aula y etapas en columnas)**: la
+  migración `m0004_course_team_and_subject_stages` añade
+  `subjects.applies_to_preschool`/`applies_to_primary`, apaga Bachillerato en la
+  base y agrega `courses.assistant_teacher_id`/`substitute_teacher_id`. El
+  «equipo de aula» (Guía, Auxiliar, Suplente) es mutuamente excluyente por
+  docente y año junto con Especialista; los índices únicos parciales
+  `ux_courses_one_{homeroom,assistant,substitute}_per_year` blindan los
+  duplicados y se mapean a `409 teacher_already_assigned_in_year`. Auxiliar y
+  suplente **no** generan `teacher_assignments` ni acceso a `/grading`. Las
+  materias ya no se administran por excepción de curso: se retiró
+  `propagate_to_siblings`, `course-detail` es solo lectura y el pensum se
+  gobierna por materia/etapa. Ver ADR-0012.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
   Preescolar/Primaria el Docente de Aula se auto-asigna (`role='primary'`,
   `status='active'`) a las materias `is_specialty = false`; las especialidades
-  se asignan por año con `/specialist-assignments` (Etapa 7) y Bachillerato
-  exige asignación explícita en `teacher_assignments`.
+  se asignan por año con `/specialist-assignments` (Etapa 7). El Auxiliar y el
+  Suplente del curso son roles de acompañamiento: no reciben asignaciones de
+  materia y no pueden leer ni escribir notas.
   `course_subjects` se direcciona por su propio id
   (`/courses/{course_id}/subjects/{course_subject_id}`).
 - **Secciones y pensum (Fase 5)**: `section` **no** se recibe ni se edita; el
@@ -226,11 +242,11 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   borrar, la última sección viva vuelve a `U`. La sección nueva **hereda** el
   pensum (`subject_id`, `weekly_hours`, `report_card_order`) de la hermana más
   completa del año o, si no hay, del mismo nivel en el año anterior; si tampoco
-  hay fuente, se puebla con el catálogo activo de su etapa (Etapa 7).
-  `propagate_to_siblings` replica alta/horas/baja en las hermanas. El alcance de
-  `subjects` se codifica en `code` (`PRE`, `PRI`, `BAC`, `BAC{n}`,
-  `BAC{n}-{m}`; sin sufijos = global), la API expone `scope` derivado y
-  `GET /subjects` filtra por `stage`/`level_number`. Ver ADR-0006 y ADR-0007.
+  hay fuente, se puebla con el catálogo activo de su etapa (Etapa 7). No hay
+  sincronización manual entre hermanas: el pensum se administra por materia y
+  etapa. El alcance de `subjects` vive en `applies_to_preschool` /
+  `applies_to_primary`; la API expone ambos flags y `GET /subjects` filtra en
+  SQL por `stage`. Ver ADR-0006, ADR-0007 y ADR-0012.
 - **Scheduling (Fase 5)**: `classrooms` exige `capacity > 0` (default 30) y
   `code` único —también frente a aulas borradas lógicamente—. Los
   `schedule_slots` **derivan** `school_year_id` del curso y
