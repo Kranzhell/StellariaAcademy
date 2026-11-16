@@ -26,14 +26,14 @@ use uuid::Uuid;
 use crate::{
     models::{
         _entities::sea_orm_active_enums::{AcademicStage, TeacherAssignmentStatus},
-        academic_levels, teacher_assignments,
+        academic_levels, course_subjects as course_subjects_model, teacher_assignments,
         users::{self, RegisterParams},
     },
     services::{
         academic_calendar::{levels, terms, years},
         audit::AuditActor,
         directory::{employees, guardians, links, students},
-        enrollments::{course_subjects, courses, enrollments, subjects},
+        enrollments::{courses, enrollments, specialists, subjects},
         grading::{access::GradingAccess, annual, evaluations, grades, report_card, term_results},
         identity::auth,
         scheduling::{classrooms, slots},
@@ -46,8 +46,8 @@ use crate::{
             LinkGuardianRequest, PersonInput,
         },
         enrollments::{
-            CourseResponse, CreateCourseRequest, CreateCourseSubjectRequest,
-            CreateEnrollmentRequest, CreateSubjectRequest,
+            CourseResponse, CreateCourseRequest, CreateEnrollmentRequest,
+            CreateSpecialistAssignmentRequest, CreateSubjectRequest,
         },
         grading::{
             CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, TermResultEntry,
@@ -115,11 +115,12 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     let demo = create_calendar(ctx, &actor).await?;
     deactivate_high_school_levels(ctx).await?;
     let staff = create_staff(ctx).await?;
-    let subjects = create_subjects(ctx).await?;
+    let specialties = create_subjects(ctx).await?;
 
     let classrooms = create_classrooms(ctx).await?;
-    let preescolar = build_preescolar(ctx, &demo, &staff, &subjects).await?;
-    let primary = build_primary(ctx, &demo, &staff, &subjects).await?;
+    let preescolar = build_preescolar(ctx, &demo, &staff).await?;
+    let primary = build_primary(ctx, &demo, &staff).await?;
+    assign_specialists(ctx, &demo, &staff, &specialties).await?;
 
     seed_preescolar_grading(ctx, &demo, &preescolar, &access).await?;
     seed_primary_grading(ctx, &demo, &primary, &access).await?;
@@ -217,7 +218,9 @@ async fn deactivate_high_school_levels(ctx: &AppContext) -> Result<()> {
 struct Staff {
     preescolar_teacher: Uuid,
     primary_teacher: Uuid,
+    primary_teacher_b: Uuid,
     primary_specialist: Uuid,
+    ef_specialist: Uuid,
 }
 
 async fn create_staff(ctx: &AppContext) -> Result<Staff> {
@@ -261,6 +264,16 @@ async fn create_staff(ctx: &AppContext) -> Result<Staff> {
         "primaria@stellaria.edu.ve",
     )
     .await?;
+    let (primary_teacher_b, _) = create_staff_account(
+        ctx,
+        "DOC-004",
+        "teacher",
+        "Daniela",
+        "Suárez",
+        "docente.primaria2",
+        "primaria2@stellaria.edu.ve",
+    )
+    .await?;
     let (primary_specialist, _) = create_staff_account(
         ctx,
         "DOC-003",
@@ -271,12 +284,24 @@ async fn create_staff(ctx: &AppContext) -> Result<Staff> {
         "ingles@stellaria.edu.ve",
     )
     .await?;
+    let (ef_specialist, _) = create_staff_account(
+        ctx,
+        "DOC-005",
+        "teacher",
+        "Carlos",
+        "Mendoza",
+        "docente.deportes",
+        "deportes@stellaria.edu.ve",
+    )
+    .await?;
 
     tracing::info!("seed: personal docente y administrativo creado");
     Ok(Staff {
         preescolar_teacher,
         primary_teacher,
+        primary_teacher_b,
         primary_specialist,
+        ef_specialist,
     })
 }
 
@@ -331,30 +356,26 @@ async fn create_staff_account(
 
 // ── Materias ───────────────────────────────────────────────────────────────
 
-struct Subjects {
-    lengua: Uuid,
-    matematica: Uuid,
-    ciencias: Uuid,
-    sociales: Uuid,
+/// Materias de especialidad que la seed necesita para asignar especialistas.
+struct Specialties {
     ingles: Uuid,
     educacion_fisica: Uuid,
 }
 
 /// El `code` de cada materia declara su alcance en el pensum (`PRE`, `PRI`).
 /// Etapa 6: Bachillerato apagado, así que no se siembran materias `BAC*`.
-async fn create_subjects(ctx: &AppContext) -> Result<Subjects> {
-    let lengua = create_subject(ctx, "LEN.PRE.PRI", "Lengua y Literatura", false, 1).await?;
-    let matematica = create_subject(ctx, "MAT.PRE.PRI", "Matemática", false, 2).await?;
-    let ciencias = create_subject(ctx, "CNA.PRE.PRI", "Ciencias Naturales", false, 3).await?;
-    let sociales = create_subject(ctx, "CSO.PRI", "Ciencias Sociales", false, 4).await?;
-    let ingles = create_subject(ctx, "ING.PRE.PRI", "Inglés", true, 5).await?;
-    let educacion_fisica = create_subject(ctx, "EFI.PRE.PRI", "Educación Física", true, 6).await?;
+/// Las especialidades quedan acotadas a Primaria para que el curso de
+/// Preescolar nazca con su pensum demo (Lengua, Matemática y Ciencias) y el de
+/// Primaria con las seis materias.
+async fn create_subjects(ctx: &AppContext) -> Result<Specialties> {
+    create_subject(ctx, "LEN.PRE.PRI", "Lengua y Literatura", false, 1).await?;
+    create_subject(ctx, "MAT.PRE.PRI", "Matemática", false, 2).await?;
+    create_subject(ctx, "CNA.PRE.PRI", "Ciencias Naturales", false, 3).await?;
+    create_subject(ctx, "CSO.PRI", "Ciencias Sociales", false, 4).await?;
+    let ingles = create_subject(ctx, "ING.PRI", "Inglés", true, 5).await?;
+    let educacion_fisica = create_subject(ctx, "EFI.PRI", "Educación Física", true, 6).await?;
     tracing::info!("seed: materias del pensum creadas");
-    Ok(Subjects {
-        lengua,
-        matematica,
-        ciencias,
-        sociales,
+    Ok(Specialties {
         ingles,
         educacion_fisica,
     })
@@ -424,21 +445,13 @@ struct CourseSeed {
     enrollments: Vec<Uuid>,
 }
 
-async fn build_preescolar(
-    ctx: &AppContext,
-    demo: &Demo,
-    staff: &Staff,
-    subjects: &Subjects,
-) -> Result<CourseSeed> {
+async fn build_preescolar(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<CourseSeed> {
     let level = level_id(ctx, "preschool", 3).await?;
     let course_id = create_course(ctx, demo.year_id, level, Some(staff.preescolar_teacher))
         .await?
         .id;
-    let course_subjects = vec![
-        add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
-        add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
-        add_course_subject(ctx, course_id, subjects.ciencias, None, 3).await?,
-    ];
+    // El curso nace con el pensum de su etapa (Lengua, Matemática y Ciencias).
+    let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
         ctx,
         course_id,
@@ -449,6 +462,10 @@ async fn build_preescolar(
         ],
     )
     .await?;
+    tracing::info!(
+        subjects = course_subjects.len(),
+        "seed: pensum de Preescolar auto-poblado"
+    );
     Ok(CourseSeed {
         course_id,
         course_subjects,
@@ -456,38 +473,13 @@ async fn build_preescolar(
     })
 }
 
-async fn build_primary(
-    ctx: &AppContext,
-    demo: &Demo,
-    staff: &Staff,
-    subjects: &Subjects,
-) -> Result<CourseSeed> {
+async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<CourseSeed> {
     let level = level_id(ctx, "primary", 4).await?;
     let course_id = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher))
         .await?
         .id;
-    let course_subjects = vec![
-        add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
-        add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
-        add_course_subject(ctx, course_id, subjects.ciencias, None, 3).await?,
-        add_course_subject(ctx, course_id, subjects.sociales, None, 4).await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.ingles,
-            Some(staff.primary_specialist),
-            5,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.educacion_fisica,
-            Some(staff.primary_specialist),
-            6,
-        )
-        .await?,
-    ];
+    // El curso nace con las seis materias de Primaria.
+    let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
         ctx,
         course_id,
@@ -499,9 +491,9 @@ async fn build_primary(
     )
     .await?;
 
-    // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) y
-    // hereda automáticamente el pensum de la sección hermana.
-    let sibling = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher)).await?;
+    // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) con
+    // su propio Docente Guía y hereda automáticamente el pensum de la hermana.
+    let sibling = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher_b)).await?;
     tracing::info!(
         section = %sibling.section,
         copied = sibling.copied_course_subjects,
@@ -513,6 +505,38 @@ async fn build_primary(
         course_subjects,
         enrollments,
     })
+}
+
+/// Asigna los especialistas del año (Inglés y Educación Física) con el modelo
+/// SAGAC: un docente por materia, replicado en todas las secciones del año.
+async fn assign_specialists(
+    ctx: &AppContext,
+    demo: &Demo,
+    staff: &Staff,
+    specialties: &Specialties,
+) -> Result<()> {
+    let rows = [
+        (specialties.ingles, staff.primary_specialist),
+        (specialties.educacion_fisica, staff.ef_specialist),
+    ];
+    for (subject_id, employee_id) in rows {
+        let assignment = specialists::create_specialist_assignment(
+            ctx,
+            &CreateSpecialistAssignmentRequest {
+                school_year_id: demo.year_id,
+                subject_id,
+                employee_id,
+            },
+            &AuditActor::system(),
+        )
+        .await?;
+        tracing::info!(
+            subject = %assignment.subject.name,
+            courses = assignment.course_subjects,
+            "seed: especialista del año asignado"
+        );
+    }
+    Ok(())
 }
 
 async fn level_id(ctx: &AppContext, stage: &str, level_number: i16) -> Result<Uuid> {
@@ -546,27 +570,19 @@ async fn create_course(
     .await
 }
 
-async fn add_course_subject(
-    ctx: &AppContext,
-    course_id: Uuid,
-    subject_id: Uuid,
-    teacher_employee_id: Option<Uuid>,
-    order: i32,
-) -> Result<Uuid> {
-    let course_subject = course_subjects::create(
-        ctx,
-        course_id,
-        &CreateCourseSubjectRequest {
-            subject_id,
-            weekly_hours: 4,
-            report_card_order: Some(order),
-            teacher_employee_id,
-            teacher_role: None,
-            propagate_to_siblings: false,
-        },
-    )
-    .await?;
-    Ok(course_subject.id)
+/// Ids de las materias activas del curso, en el orden del boletín.
+async fn course_subject_ids(ctx: &AppContext, course_id: Uuid) -> Result<Vec<Uuid>> {
+    let mut rows = course_subjects_model::Model::list_active_for_course(&ctx.db, course_id).await?;
+    rows.sort_by_key(|(course_subject, _subject)| {
+        (
+            course_subject.report_card_order.unwrap_or(i32::MAX),
+            course_subject.id,
+        )
+    });
+    Ok(rows
+        .into_iter()
+        .map(|(course_subject, _subject)| course_subject.id)
+        .collect())
 }
 
 async fn create_students_and_enrollments(
