@@ -4,15 +4,18 @@
 //! en `subjects.code` como sufijos estructurados tras el mnemónico:
 //!
 //! - `PRE` → Preescolar;
-//! - `PRI` → Primaria;
-//! - `BAC` → Bachillerato completo (1.º–5.º);
-//! - `BAC{n}` → Bachillerato desde el año `n`;
-//! - `BAC{n}-{m}` → Bachillerato del año `n` al `m`.
+//! - `PRI` → Primaria.
 //!
-//! Ejemplos: `MAT.PRI.BAC` (Matemática de Primaria y todo Bachillerato),
-//! `FIS.BAC3` (Física desde 3.er año), `LEN.PRE.PRI` (Lengua de Preescolar y
-//! Primaria). Un código sin sufijos —o una materia sin código— es **global**:
-//! se muestra al final del selector y puede asociarse a cualquier curso.
+//! **Etapa 6:** Bachillerato está apagado. Los sufijos `BAC`, `BAC{n}` y
+//! `BAC{n}-{m}` están reservados para cuando la etapa vuelva y hoy el parser
+//! los rechaza (`400 validation_error`). Las materias legacy que ya tengan un
+//! alcance `BAC*` en la base conservan su estructura (`SubjectScope::Scoped`)
+//! y siguen etiquetándose/matcheándose como antes.
+//!
+//! Ejemplos: `LEN.PRE.PRI` (Lengua de Preescolar y Primaria), `MAT.PRI`
+//! (Matemática solo de Primaria). Un código sin sufijos —o una materia sin
+//! código— es **global**: se muestra al final del selector y puede asociarse a
+//! cualquier curso.
 
 use crate::models::_entities::sea_orm_active_enums::AcademicStage;
 
@@ -71,11 +74,13 @@ impl SubjectScope {
                 "" => return Err("code has an empty scope segment".to_string()),
                 "PRE" => scope.enable_preschool(),
                 "PRI" => scope.enable_primary(),
-                "BAC" => scope.enable_high_school(HIGH_SCHOOL_FULL),
-                other => {
-                    let span = parse_high_school_span(other)?;
-                    scope.enable_high_school(span);
+                // Etapa 6: Bachillerato apagado. `BAC`, `BAC{n}` y `BAC{n}-{m}`
+                // quedan reservados para el TODO de reactivación; el parser
+                // solo admite Preescolar y Primaria.
+                other if other.starts_with("BAC") => {
+                    return Err(format!("high school scope '{other}' is disabled"));
                 }
+                other => return Err(format!("unknown subject scope '{other}'")),
             }
         }
         Ok(scope)
@@ -161,59 +166,6 @@ impl SubjectScope {
             *primary = true;
         }
     }
-
-    fn enable_high_school(&mut self, span: YearSpan) {
-        if matches!(self, Self::Global) {
-            *self = Self::Scoped {
-                preschool: false,
-                primary: false,
-                high_school: Some(span),
-            };
-        }
-        if let Self::Scoped { high_school, .. } = self {
-            *high_school = Some(match *high_school {
-                Some(existing) => YearSpan {
-                    from: existing.from.min(span.from),
-                    to: existing.to.max(span.to),
-                },
-                None => span,
-            });
-        }
-    }
-}
-
-fn parse_high_school_span(token: &str) -> Result<YearSpan, String> {
-    let Some(rest) = token.strip_prefix("BAC") else {
-        return Err(format!("unknown subject scope '{token}'"));
-    };
-    if rest.is_empty() {
-        return Ok(HIGH_SCHOOL_FULL);
-    }
-    if let Some((from, to)) = rest.split_once('-') {
-        let from = parse_year(from)?;
-        let to = parse_year(to)?;
-        if to < from {
-            return Err(format!("invalid high school year range '{token}'"));
-        }
-        return Ok(YearSpan { from, to });
-    }
-    let from = parse_year(rest)?;
-    Ok(YearSpan {
-        from,
-        to: HIGH_SCHOOL_LAST_YEAR,
-    })
-}
-
-fn parse_year(raw: &str) -> Result<i16, String> {
-    let year: i16 = raw
-        .parse()
-        .map_err(|_| format!("invalid high school year '{raw}'"))?;
-    if !(HIGH_SCHOOL_FIRST_YEAR..=HIGH_SCHOOL_LAST_YEAR).contains(&year) {
-        return Err(format!(
-            "high school year must be between {HIGH_SCHOOL_FIRST_YEAR} and {HIGH_SCHOOL_LAST_YEAR}"
-        ));
-    }
-    Ok(year)
 }
 
 fn high_school_label(span: YearSpan) -> String {
@@ -228,7 +180,7 @@ fn high_school_label(span: YearSpan) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{HIGH_SCHOOL_FIRST_YEAR, HIGH_SCHOOL_LAST_YEAR, SubjectScope, YearSpan};
+    use super::{HIGH_SCHOOL_LAST_YEAR, SubjectScope, YearSpan};
 
     #[test]
     fn codes_without_scope_are_global() {
@@ -238,67 +190,83 @@ mod tests {
     }
 
     #[test]
-    fn multi_stage_codes_are_parsed() {
+    fn preschool_and_primary_codes_are_parsed() {
         assert_eq!(
-            SubjectScope::parse(Some("MAT.PRI.BAC")),
+            SubjectScope::parse(Some("LEN.PRE.PRI")),
+            Ok(SubjectScope::Scoped {
+                preschool: true,
+                primary: true,
+                high_school: None,
+            })
+        );
+        assert_eq!(
+            SubjectScope::parse(Some("MAT.PRI")),
             Ok(SubjectScope::Scoped {
                 preschool: false,
                 primary: true,
-                high_school: Some(YearSpan {
-                    from: HIGH_SCHOOL_FIRST_YEAR,
-                    to: HIGH_SCHOOL_LAST_YEAR,
-                }),
+                high_school: None,
+            })
+        );
+        assert_eq!(
+            SubjectScope::parse(Some("CNA.PRE")),
+            Ok(SubjectScope::Scoped {
+                preschool: true,
+                primary: false,
+                high_school: None,
             })
         );
     }
 
     #[test]
-    fn high_school_year_ranges_are_parsed() {
-        assert_eq!(
-            SubjectScope::parse(Some("FIS.BAC3")),
-            Ok(SubjectScope::Scoped {
-                preschool: false,
-                primary: false,
-                high_school: Some(YearSpan { from: 3, to: 5 }),
-            })
-        );
-        assert_eq!(
-            SubjectScope::parse(Some("HVE.BAC1-2")),
-            Ok(SubjectScope::Scoped {
-                preschool: false,
-                primary: false,
-                high_school: Some(YearSpan { from: 1, to: 2 }),
-            })
-        );
+    fn high_school_tokens_are_disabled() {
+        for code in [
+            "MAT.BAC",
+            "FIS.BAC3",
+            "HVE.BAC1-2",
+            "MAT.PRI.BAC",
+            "MAT.BAC9",
+            "MAT.BAC5-3",
+        ] {
+            assert!(
+                SubjectScope::parse(Some(code)).is_err(),
+                "el alcance {code} debe rechazarse en la Etapa 6"
+            );
+        }
     }
 
     #[test]
     fn invalid_tokens_are_rejected() {
-        assert!(SubjectScope::parse(Some("MAT.BAC9")).is_err());
-        assert!(SubjectScope::parse(Some("MAT.BAC5-3")).is_err());
         assert!(SubjectScope::parse(Some("MAT.FOO")).is_err());
         assert!(SubjectScope::parse(Some("MAT.")).is_err());
     }
 
     #[test]
     fn scope_matches_stage_and_level() {
-        let scope = SubjectScope::parse(Some("MAT.PRI.BAC3-4")).expect("valid scope");
-        assert!(!scope.matches_stage(super::AcademicStage::Preschool));
+        let scope = SubjectScope::parse(Some("LEN.PRE.PRI")).expect("valid scope");
+        assert!(scope.matches_stage(super::AcademicStage::Preschool));
         assert!(scope.matches_stage(super::AcademicStage::Primary));
-        assert!(scope.matches_level(super::AcademicStage::HighSchool, 3));
-        assert!(scope.matches_level(super::AcademicStage::HighSchool, 4));
-        assert!(!scope.matches_level(super::AcademicStage::HighSchool, 2));
+        assert!(!scope.matches_stage(super::AcademicStage::HighSchool));
         assert!(scope.matches_level(super::AcademicStage::Primary, 4));
     }
 
     #[test]
+    fn legacy_high_school_scopes_keep_matching_and_labeling() {
+        // Las materias ya sembradas con alcance BAC conservan su estructura.
+        let legacy = SubjectScope::Scoped {
+            preschool: false,
+            primary: false,
+            high_school: Some(YearSpan {
+                from: 3,
+                to: HIGH_SCHOOL_LAST_YEAR,
+            }),
+        };
+        assert_eq!(legacy.label(), "Bachillerato 3.º–5.º");
+        assert!(legacy.matches_level(super::AcademicStage::HighSchool, 4));
+        assert!(!legacy.matches_level(super::AcademicStage::HighSchool, 2));
+    }
+
+    #[test]
     fn labels_are_human_readable() {
-        assert_eq!(
-            SubjectScope::parse(Some("FIS.BAC3"))
-                .expect("valid")
-                .label(),
-            "Bachillerato 3.º–5.º"
-        );
         assert_eq!(
             SubjectScope::parse(Some("LEN.PRE.PRI"))
                 .expect("valid")

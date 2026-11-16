@@ -397,17 +397,18 @@ async fn subject_scope_is_derived_from_structured_codes() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
 
-    let math = create_scoped_subject(&app, &token, "MAT.PRI.BAC", "Matemática").await;
-    assert_eq!(math["scope"]["kind"], "scoped");
-    assert_eq!(math["scope"]["primary"], true);
-    assert_eq!(math["scope"]["preschool"], false);
-    assert_eq!(math["scope"]["high_school_years"]["from"], 1);
-    assert_eq!(math["scope"]["high_school_years"]["to"], 5);
-    assert_eq!(math["scope"]["label"], "Primaria · Bachillerato");
+    let both = create_scoped_subject(&app, &token, "LEN.PRE.PRI", "Lengua y Literatura").await;
+    assert_eq!(both["scope"]["kind"], "scoped");
+    assert_eq!(both["scope"]["preschool"], true);
+    assert_eq!(both["scope"]["primary"], true);
+    assert!(both["scope"]["high_school_years"].is_null());
+    assert_eq!(both["scope"]["label"], "Preescolar · Primaria");
 
-    let physics = create_scoped_subject(&app, &token, "FIS.BAC3", "Física").await;
-    assert_eq!(physics["scope"]["high_school_years"]["from"], 3);
-    assert_eq!(physics["scope"]["label"], "Bachillerato 3.º–5.º");
+    let primary_only = create_scoped_subject(&app, &token, "MAT.PRI", "Matemática").await;
+    assert_eq!(primary_only["scope"]["primary"], true);
+    assert_eq!(primary_only["scope"]["preschool"], false);
+    assert!(primary_only["scope"]["high_school_years"].is_null());
+    assert_eq!(primary_only["scope"]["label"], "Primaria");
 
     let global = create_subject(&app, &token, "Música", true).await;
     assert_eq!(global["scope"]["kind"], "global");
@@ -419,28 +420,26 @@ async fn list_subjects_filters_by_stage_and_level() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     create_scoped_subject(&app, &token, "LEN.PRE.PRI", "Lengua y Literatura").await;
-    create_scoped_subject(&app, &token, "MAT.PRI.BAC", "Matemática").await;
-    create_scoped_subject(&app, &token, "FIS.BAC3", "Física").await;
-    create_scoped_subject(&app, &token, "HVE.BAC1-2", "Historia de Venezuela").await;
+    create_scoped_subject(&app, &token, "MAT.PRI", "Matemática").await;
+    create_scoped_subject(&app, &token, "CNA.PRE", "Ciencias Naturales").await;
     create_subject(&app, &token, "Música", true).await;
 
-    let (_, high_school) = get_json(
+    let (_, primary) = get_json(
         &app,
         &token,
-        "/api/v1/subjects?stage=high_school&level_number=3&page=1&page_size=10",
+        "/api/v1/subjects?stage=primary&level_number=3&page=1&page_size=10",
     )
     .await;
-    let names: Vec<&str> = high_school["items"]
+    let names: Vec<&str> = primary["items"]
         .as_array()
         .expect("items")
         .iter()
         .filter_map(|item| item["name"].as_str())
         .collect();
-    assert!(names.contains(&"Matemática"), "BAC completo: {names:?}");
-    assert!(names.contains(&"Física"), "desde 3.er año: {names:?}");
+    assert!(names.contains(&"Lengua y Literatura"), "PRE.PRI: {names:?}");
+    assert!(names.contains(&"Matemática"), "solo Primaria: {names:?}");
     assert!(names.contains(&"Música"), "las globales siempre: {names:?}");
-    assert!(!names.contains(&"Lengua y Literatura"));
-    assert!(!names.contains(&"Historia de Venezuela"));
+    assert!(!names.contains(&"Ciencias Naturales"));
 
     let (_, preschool) = get_json(
         &app,
@@ -455,9 +454,24 @@ async fn list_subjects_filters_by_stage_and_level() {
         .filter_map(|item| item["name"].as_str())
         .collect();
     assert!(names.contains(&"Lengua y Literatura"));
+    assert!(names.contains(&"Ciencias Naturales"));
     assert!(names.contains(&"Música"));
     assert!(!names.contains(&"Matemática"));
-    assert!(!names.contains(&"Física"));
+
+    // Bachillerato está apagado: solo quedan visibles las materias globales.
+    let (_, high_school) = get_json(
+        &app,
+        &token,
+        "/api/v1/subjects?stage=high_school&level_number=3&page=1&page_size=10",
+    )
+    .await;
+    let names: Vec<&str> = high_school["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .filter_map(|item| item["name"].as_str())
+        .collect();
+    assert_eq!(names, vec!["Música"], "Bachillerato solo ve globales");
 
     let (status, _) = get_json(&app, &token, "/api/v1/subjects?level_number=3").await;
     assert_eq!(status, 400, "level_number exige stage");
@@ -477,6 +491,10 @@ async fn subject_scope_rejects_invalid_tokens() {
     let (token, _key, _value) = director_session(&app).await;
 
     for (code, name) in [
+        ("MAT.BAC", "Bachillerato completo"),
+        ("MAT.BAC3", "Desde 3.er año"),
+        ("MAT.BAC1-2", "Rango de años"),
+        ("MAT.PRI.BAC", "Primaria y Bachillerato"),
         ("MAT.BAC9", "Fuera de rango"),
         ("MAT.BAC5-3", "Rango invertido"),
         ("MAT.FOO", "Token desconocido"),
@@ -493,8 +511,10 @@ async fn subject_scope_rejects_invalid_tokens() {
         assert_eq!(error_code(&response.text()), "validation_error");
     }
 
-    let valid = create_scoped_subject(&app, &token, "HVE.BAC1-2", "Historia").await;
-    assert_eq!(valid["scope"]["high_school_years"]["to"], 2);
+    let valid = create_scoped_subject(&app, &token, "LEN.PRE.PRI", "Lengua").await;
+    assert_eq!(valid["scope"]["preschool"], true);
+    assert_eq!(valid["scope"]["primary"], true);
+    assert!(valid["scope"]["high_school_years"].is_null());
 }
 
 #[tokio::test]
