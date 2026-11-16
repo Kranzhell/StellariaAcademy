@@ -2,11 +2,11 @@
 //!
 //! Puebla una base **limpia** usando los servicios de dominio (nunca HTTP), de
 //! modo que la propia seed respete las invariantes pedagógicas y genere trazas
-//! reales de auditoría. El escenario cubre Preescolar, Primaria y Bachillerato:
-//! año activo con tres lapsos abiertos, personal con credenciales de acceso,
-//! aulas, bloques horarios, estudiantes con representantes, matrículas,
-//! evaluaciones, notas, cierres de lapso, cierres anuales y una reparación
-//! aprobada.
+//! reales de auditoría. **Etapa 6:** el escenario cubre solo Preescolar y
+//! Primaria (Bachillerato está apagado): año activo con tres lapsos abiertos,
+//! personal con credenciales de acceso, aulas, bloques horarios, estudiantes
+//! con representantes, matrículas, evaluaciones, notas, cierres de lapso,
+//! cierres anuales y una segunda sección de Primaria con pensum heredado.
 //!
 //! Uso:
 //!
@@ -18,15 +18,15 @@
 //! Falla de forma explícita si la base ya tiene usuarios.
 
 use async_trait::async_trait;
-use chrono::{NaiveDate, NaiveTime};
+use chrono::NaiveTime;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use crate::{
     models::{
-        _entities::sea_orm_active_enums::{AnnualResultStatus, TeacherAssignmentStatus},
-        annual_subject_results, teacher_assignments,
+        _entities::sea_orm_active_enums::{AcademicStage, TeacherAssignmentStatus},
+        academic_levels, teacher_assignments,
         users::{self, RegisterParams},
     },
     services::{
@@ -34,10 +34,7 @@ use crate::{
         audit::AuditActor,
         directory::{employees, guardians, links, students},
         enrollments::{course_subjects, courses, enrollments, subjects},
-        grading::{
-            access::GradingAccess, annual, evaluations, grades, remediation, report_card,
-            term_results,
-        },
+        grading::{access::GradingAccess, annual, evaluations, grades, report_card, term_results},
         identity::auth,
         scheduling::{classrooms, slots},
     },
@@ -53,8 +50,8 @@ use crate::{
             CreateEnrollmentRequest, CreateSubjectRequest,
         },
         grading::{
-            CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, RemediationRequest,
-            TermResultEntry, UpdateEvaluationRequest,
+            CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, TermResultEntry,
+            UpdateEvaluationRequest,
         },
         scheduling::{CreateClassroomRequest, CreateScheduleSlotRequest},
     },
@@ -74,7 +71,7 @@ impl Task for Seed {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "seed".to_string(),
-            detail: "Puebla una base limpia con el colegio de demostración (Preescolar, Primaria y Bachillerato)"
+            detail: "Puebla una base limpia con el colegio de demostración (Preescolar y Primaria)"
                 .to_string(),
         }
     }
@@ -116,29 +113,19 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     tracing::info!(director = DIRECTOR_USERNAME, "seed: director creado");
 
     let demo = create_calendar(ctx, &actor).await?;
+    deactivate_high_school_levels(ctx).await?;
     let staff = create_staff(ctx).await?;
     let subjects = create_subjects(ctx).await?;
 
     let classrooms = create_classrooms(ctx).await?;
     let preescolar = build_preescolar(ctx, &demo, &staff, &subjects).await?;
     let primary = build_primary(ctx, &demo, &staff, &subjects).await?;
-    let bachillerato = build_bachillerato(ctx, &demo, &staff, &subjects).await?;
 
     seed_preescolar_grading(ctx, &demo, &preescolar, &access).await?;
     seed_primary_grading(ctx, &demo, &primary, &access).await?;
-    seed_bachillerato_grading(ctx, &demo, &bachillerato, &access).await?;
-    close_annual_results(ctx, &[&preescolar, &primary, &bachillerato], &access).await?;
-    apply_demo_remediation(ctx, &bachillerato, &access).await?;
-    create_schedule_slots(
-        ctx,
-        &demo,
-        &preescolar,
-        &primary,
-        &bachillerato,
-        &classrooms,
-    )
-    .await?;
-    verify_report_cards(ctx, &primary, &bachillerato, &access).await?;
+    close_annual_results(ctx, &[&preescolar, &primary], &access).await?;
+    create_schedule_slots(ctx, &demo, &preescolar, &primary, &classrooms).await?;
+    verify_report_cards(ctx, &primary, &access).await?;
 
     tracing::info!(
         username = DIRECTOR_USERNAME,
@@ -197,6 +184,33 @@ async fn create_calendar(ctx: &AppContext, actor: &AuditActor) -> Result<Demo> {
     })
 }
 
+/// Apaga los niveles de Bachillerato en la base (Etapa 6).
+///
+/// `m0002` los sembró activos y las migraciones no se tocan; la seed escribe
+/// `is_active = false` para que el catálogo quede coherente con el candado de
+/// la API (los servicios además normalizan la etapa a inactiva).
+async fn deactivate_high_school_levels(ctx: &AppContext) -> Result<()> {
+    let levels = academic_levels::Entity::find()
+        .filter(academic_levels::Column::Stage.eq(AcademicStage::HighSchool))
+        .all(&ctx.db)
+        .await?;
+    let mut deactivated = 0_u64;
+    for level in levels {
+        if !level.is_active {
+            continue;
+        }
+        let mut active: academic_levels::ActiveModel = level.into();
+        active.is_active = ActiveValue::Set(false);
+        active.update(&ctx.db).await?;
+        deactivated += 1;
+    }
+    tracing::info!(
+        deactivated,
+        "seed: niveles de Bachillerato deshabilitados (Etapa 6)"
+    );
+    Ok(())
+}
+
 // ── Personal ───────────────────────────────────────────────────────────────
 
 /// Empleados con acceso al sistema, indexados por clave legible.
@@ -204,10 +218,6 @@ struct Staff {
     preescolar_teacher: Uuid,
     primary_teacher: Uuid,
     primary_specialist: Uuid,
-    math_teacher: Uuid,
-    language_teacher: Uuid,
-    science_teacher: Uuid,
-    history_teacher: Uuid,
 }
 
 async fn create_staff(ctx: &AppContext) -> Result<Staff> {
@@ -261,56 +271,12 @@ async fn create_staff(ctx: &AppContext) -> Result<Staff> {
         "ingles@stellaria.edu.ve",
     )
     .await?;
-    let (math_teacher, _) = create_staff_account(
-        ctx,
-        "DOC-004",
-        "teacher",
-        "Pedro",
-        "Salazar",
-        "docente.matematica",
-        "matematica@stellaria.edu.ve",
-    )
-    .await?;
-    let (language_teacher, _) = create_staff_account(
-        ctx,
-        "DOC-005",
-        "teacher",
-        "Gabriela",
-        "Mendoza",
-        "docente.lengua",
-        "lengua@stellaria.edu.ve",
-    )
-    .await?;
-    let (science_teacher, _) = create_staff_account(
-        ctx,
-        "DOC-006",
-        "teacher",
-        "Ricardo",
-        "Vargas",
-        "docente.ciencias",
-        "ciencias@stellaria.edu.ve",
-    )
-    .await?;
-    let (history_teacher, _) = create_staff_account(
-        ctx,
-        "DOC-007",
-        "teacher",
-        "Beatriz",
-        "Castro",
-        "docente.historia",
-        "historia@stellaria.edu.ve",
-    )
-    .await?;
 
     tracing::info!("seed: personal docente y administrativo creado");
     Ok(Staff {
         preescolar_teacher,
         primary_teacher,
         primary_specialist,
-        math_teacher,
-        language_teacher,
-        science_teacher,
-        history_teacher,
     })
 }
 
@@ -372,23 +338,17 @@ struct Subjects {
     sociales: Uuid,
     ingles: Uuid,
     educacion_fisica: Uuid,
-    historia: Uuid,
-    fisica: Uuid,
-    quimica: Uuid,
 }
 
-/// El `code` de cada materia declara su alcance en el pensum (`PRE`, `PRI`,
-/// `BAC`, `BAC{n}`); la UI filtra por él en el selector de materias.
+/// El `code` de cada materia declara su alcance en el pensum (`PRE`, `PRI`).
+/// Etapa 6: Bachillerato apagado, así que no se siembran materias `BAC*`.
 async fn create_subjects(ctx: &AppContext) -> Result<Subjects> {
     let lengua = create_subject(ctx, "LEN.PRE.PRI", "Lengua y Literatura", false, 1).await?;
-    let matematica = create_subject(ctx, "MAT.PRI.BAC", "Matemática", false, 2).await?;
+    let matematica = create_subject(ctx, "MAT.PRE.PRI", "Matemática", false, 2).await?;
     let ciencias = create_subject(ctx, "CNA.PRE.PRI", "Ciencias Naturales", false, 3).await?;
     let sociales = create_subject(ctx, "CSO.PRI", "Ciencias Sociales", false, 4).await?;
-    let ingles = create_subject(ctx, "ING.PRI.BAC", "Inglés", true, 5).await?;
-    let educacion_fisica = create_subject(ctx, "EFI.PRI.BAC", "Educación Física", true, 6).await?;
-    let historia = create_subject(ctx, "HVE.BAC", "Historia de Venezuela", true, 7).await?;
-    let fisica = create_subject(ctx, "FIS.BAC3", "Física", false, 8).await?;
-    let quimica = create_subject(ctx, "QUI.BAC3", "Química", false, 9).await?;
+    let ingles = create_subject(ctx, "ING.PRE.PRI", "Inglés", true, 5).await?;
+    let educacion_fisica = create_subject(ctx, "EFI.PRE.PRI", "Educación Física", true, 6).await?;
     tracing::info!("seed: materias del pensum creadas");
     Ok(Subjects {
         lengua,
@@ -397,9 +357,6 @@ async fn create_subjects(ctx: &AppContext) -> Result<Subjects> {
         sociales,
         ingles,
         educacion_fisica,
-        historia,
-        fisica,
-        quimica,
     })
 }
 
@@ -428,7 +385,6 @@ async fn create_subject(
 struct Classrooms {
     preescolar: Uuid,
     primaria: Uuid,
-    bachillerato: Uuid,
 }
 
 async fn create_classrooms(ctx: &AppContext) -> Result<Classrooms> {
@@ -450,20 +406,10 @@ async fn create_classrooms(ctx: &AppContext) -> Result<Classrooms> {
         },
     )
     .await?;
-    let bachillerato = classrooms::create(
-        ctx,
-        &CreateClassroomRequest {
-            code: "BAC-C3".to_string(),
-            name: Some("Aula 3.er Año C".to_string()),
-            capacity: Some(35),
-        },
-    )
-    .await?;
     tracing::info!("seed: aulas creadas");
     Ok(Classrooms {
         preescolar: preescolar.id,
         primaria: primaria.id,
-        bachillerato: bachillerato.id,
     })
 }
 
@@ -550,99 +496,14 @@ async fn build_primary(
         ],
     )
     .await?;
-    Ok(CourseSeed {
-        course_id,
-        course_subjects,
-        enrollments,
-    })
-}
-
-async fn build_bachillerato(
-    ctx: &AppContext,
-    demo: &Demo,
-    staff: &Staff,
-    subjects: &Subjects,
-) -> Result<CourseSeed> {
-    let level = level_id(ctx, "high_school", 3).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.history_teacher))
-        .await?
-        .id;
-    let course_subjects = vec![
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.matematica,
-            Some(staff.math_teacher),
-            1,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.lengua,
-            Some(staff.language_teacher),
-            2,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.ciencias,
-            Some(staff.science_teacher),
-            3,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.historia,
-            Some(staff.history_teacher),
-            4,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.ingles,
-            Some(staff.primary_specialist),
-            5,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.fisica,
-            Some(staff.science_teacher),
-            6,
-        )
-        .await?,
-        add_course_subject(
-            ctx,
-            course_id,
-            subjects.quimica,
-            Some(staff.science_teacher),
-            7,
-        )
-        .await?,
-    ];
-    let enrollments = create_students_and_enrollments(
-        ctx,
-        course_id,
-        &[
-            ("BAC-001", "Andrés", "Castillo", "Patricia", "Castillo"),
-            ("BAC-002", "Daniela", "Flores", "Miguel", "Flores"),
-            ("BAC-003", "Gabriel", "Peña", "Lucía", "Peña"),
-        ],
-    )
-    .await?;
 
     // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) y
     // hereda automáticamente el pensum de la sección hermana.
-    let sibling = create_course(ctx, demo.year_id, level, Some(staff.language_teacher)).await?;
+    let sibling = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher)).await?;
     tracing::info!(
         section = %sibling.section,
         copied = sibling.copied_course_subjects,
-        "seed: segunda sección de 3.er Año con pensum heredado"
+        "seed: segunda sección de 4.º Grado con pensum heredado"
     );
 
     Ok(CourseSeed {
@@ -890,55 +751,6 @@ async fn seed_primary_grading(
     Ok(())
 }
 
-async fn seed_bachillerato_grading(
-    ctx: &AppContext,
-    demo: &Demo,
-    course: &CourseSeed,
-    access: &GradingAccess,
-) -> Result<()> {
-    // Dos estudiantes aprueban y uno queda en reparación (8.00 en las 5 materias).
-    let scores = [14.0_f64, 15.0, 8.0];
-    for course_subject_id in &course.course_subjects {
-        for (term_index, term_id) in demo.term_ids.iter().enumerate() {
-            let evaluation = create_evaluation(
-                ctx,
-                *course_subject_id,
-                *term_id,
-                &format!("Evaluación integral {}", term_index + 1),
-                Some(100.0),
-                access,
-            )
-            .await?;
-            for (student_index, enrollment_id) in course.enrollments.iter().enumerate() {
-                grades::upsert(
-                    ctx,
-                    evaluation,
-                    *enrollment_id,
-                    &GradeRequest {
-                        quantitative_grade: Some(scores[student_index]),
-                        qualitative_ebra: None,
-                        descriptive_progress: None,
-                        observation: None,
-                        reason: None,
-                    },
-                    access,
-                )
-                .await?;
-            }
-            term_results::calculate(
-                ctx,
-                *course_subject_id,
-                *term_id,
-                &CalculateTermResultsRequest::default(),
-                access,
-            )
-            .await?;
-        }
-    }
-    tracing::info!("seed: cierre cuantitativo de Bachillerato");
-    Ok(())
-}
-
 async fn create_evaluation(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -992,49 +804,11 @@ async fn close_annual_results(
     Ok(())
 }
 
-async fn apply_demo_remediation(
-    ctx: &AppContext,
-    bachillerato: &CourseSeed,
-    access: &GradingAccess,
-) -> Result<()> {
-    let failing = *bachillerato
-        .enrollments
-        .last()
-        .ok_or_else(|| Error::Message("seed: missing bachillerato enrollment".to_string()))?;
-    let results = annual_subject_results::Entity::find()
-        .filter(annual_subject_results::Column::EnrollmentId.eq(failing))
-        .all(&ctx.db)
-        .await?;
-    let mut remediated = 0_u64;
-    for result in results {
-        if result.status != AnnualResultStatus::InRemediation {
-            continue;
-        }
-        remediation::apply(
-            ctx,
-            result.id,
-            &RemediationRequest {
-                remediation_grade: 12.5,
-                remediation_date: Some(
-                    NaiveDate::from_ymd_opt(YEAR_START + 1, 7, 20).expect("fecha"),
-                ),
-                remediation_notes: Some("Reparación de demostración aprobada".to_string()),
-            },
-            access,
-        )
-        .await?;
-        remediated += 1;
-    }
-    tracing::info!(remediated, "seed: reparación anual aplicada");
-    Ok(())
-}
-
 async fn create_schedule_slots(
     ctx: &AppContext,
     demo: &Demo,
     preescolar: &CourseSeed,
     primary: &CourseSeed,
-    bachillerato: &CourseSeed,
     classrooms: &Classrooms,
 ) -> Result<()> {
     let term_id = demo
@@ -1042,34 +816,6 @@ async fn create_schedule_slots(
         .first()
         .copied()
         .ok_or_else(|| Error::Message("seed: missing term".to_string()))?;
-
-    let bach_subjects = &bachillerato.course_subjects;
-    let first_assignment = active_assignment(ctx, bach_subjects[0]).await?;
-    create_slot(
-        ctx,
-        term_id,
-        bachillerato.course_id,
-        bach_subjects[0],
-        first_assignment,
-        classrooms.bachillerato,
-        1,
-        (7, 0),
-        (8, 30),
-    )
-    .await?;
-    let second_assignment = active_assignment(ctx, bach_subjects[1]).await?;
-    create_slot(
-        ctx,
-        term_id,
-        bachillerato.course_id,
-        bach_subjects[1],
-        second_assignment,
-        classrooms.bachillerato,
-        1,
-        (8, 45),
-        (10, 15),
-    )
-    .await?;
 
     let primary_assignment = active_assignment(ctx, primary.course_subjects[0]).await?;
     create_slot(
@@ -1154,18 +900,12 @@ fn time((hour, minute): (u32, u32)) -> NaiveTime {
 async fn verify_report_cards(
     ctx: &AppContext,
     primary: &CourseSeed,
-    bachillerato: &CourseSeed,
     access: &GradingAccess,
 ) -> Result<()> {
     let primary_card = report_card::get(ctx, primary.enrollments[0], access).await?;
-    let bach_card = report_card::get(ctx, bachillerato.enrollments[0], access).await?;
     tracing::info!(
         integral_letter = ?primary_card.integral_letter,
         "seed: boletín de Primaria disponible"
-    );
-    tracing::info!(
-        general_average = ?bach_card.general_average,
-        "seed: boletín de Bachillerato disponible"
     );
     Ok(())
 }
@@ -1182,10 +922,6 @@ fn log_credentials() {
         ("docente.preescolar", "preescolar@stellaria.edu.ve"),
         ("docente.primaria", "primaria@stellaria.edu.ve"),
         ("docente.ingles", "ingles@stellaria.edu.ve"),
-        ("docente.matematica", "matematica@stellaria.edu.ve"),
-        ("docente.lengua", "lengua@stellaria.edu.ve"),
-        ("docente.ciencias", "ciencias@stellaria.edu.ve"),
-        ("docente.historia", "historia@stellaria.edu.ve"),
     ] {
         tracing::info!(username, email, "seed: credencial");
     }
