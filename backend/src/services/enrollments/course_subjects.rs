@@ -31,6 +31,10 @@ use crate::{
         NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
         insert_primary_assignment, level_regime, load_course_with_level, lock_school_year,
         map_course_subject_unique, stage_uses_homeroom,
+        specialists::{
+            ensure_specialist_available, ensure_specialty_subject_free,
+            ensure_year_specialist_assignment,
+        },
     },
     views::{
         common::Page,
@@ -43,11 +47,18 @@ use crate::{
 
 /// Agrega una materia al curso.
 ///
+/// Las materias regulares se auto-asignan al Docente de Aula del curso
+/// (Preescolar/Primaria). Las de especialidad se auto-asignan al especialista
+/// vigente del año, si ya existe; un docente explícito sobre una especialidad
+/// valida las reglas B y C del año.
+///
 /// # Errors
 ///
 /// `404` si el curso o la materia no existen; `409 school_year_closed`;
 /// `409 course_subject_already_in_course`; `409 employee_not_active` /
-/// `409 employee_not_eligible_for_teaching` si el docente explícito no es válido.
+/// `409 employee_not_eligible_for_teaching` si el docente explícito no es válido;
+/// `409 teacher_already_assigned_in_year` / `409 specialty_already_assigned_in_year`
+/// si el docente explícito rompe la exclusividad del año.
 pub async fn create(
     ctx: &AppContext,
     course_id: Uuid,
@@ -72,6 +83,20 @@ pub async fn create(
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
+    if subject.is_specialty {
+        // El especialista del año se resuelve con el año bloqueado: la
+        // asignación automática y las reglas B/C se serializan con el resto de
+        // escrituras del año.
+        lock_school_year(&txn, course.school_year_id).await?;
+        if let Some(employee) = explicit_employee.as_ref()
+            && explicit_role == TeacherAssignmentRole::Primary
+        {
+            ensure_specialist_available(&txn, course.school_year_id, employee.id, subject.id)
+                .await?;
+            ensure_specialty_subject_free(&txn, course.school_year_id, subject.id, employee.id)
+                .await?;
+        }
+    }
     let siblings = if req.propagate_to_siblings {
         lock_siblings(&txn, &course).await?
     } else {
@@ -104,7 +129,17 @@ pub async fn create(
         )
         .await?;
     } else {
-        auto_assign_homeroom(&txn, &course, level.stage, &subject, model.id, today, now).await?;
+        auto_assign_subject(
+            &txn,
+            &course,
+            level.stage,
+            &subject,
+            model.id,
+            course.school_year_id,
+            today,
+            now,
+        )
+        .await?;
     }
 
     for sibling in &siblings {
@@ -115,6 +150,7 @@ pub async fn create(
             &subject,
             req.weekly_hours,
             req.report_card_order,
+            course.school_year_id,
             today,
             now,
         )
@@ -328,7 +364,8 @@ async fn auto_assign_homeroom(
 }
 
 /// Replica una materia en una sección hermana: actualiza horas/orden si ya
-/// existía o la inserta con la auto-asignación de su propio Docente de Aula.
+/// existía o la inserta con la auto-asignación de su propio Docente de Aula o
+/// del especialista vigente del año.
 #[allow(clippy::too_many_arguments)]
 async fn sync_subject_in_sibling(
     txn: &DatabaseTransaction,
@@ -337,6 +374,7 @@ async fn sync_subject_in_sibling(
     subject: &subjects::Model,
     weekly_hours: i16,
     report_card_order: Option<i32>,
+    school_year_id: Uuid,
     today: chrono::NaiveDate,
     now: DateTimeWithTimeZone,
 ) -> Result<()> {
@@ -348,8 +386,18 @@ async fn sync_subject_in_sibling(
         if report_card_order.is_some() {
             active.report_card_order = ActiveValue::Set(report_card_order);
         }
-        active.update(txn).await?;
-        return Ok(());
+        let updated = active.update(txn).await?;
+        return auto_assign_subject(
+            txn,
+            sibling,
+            stage,
+            subject,
+            updated.id,
+            school_year_id,
+            today,
+            now,
+        )
+        .await;
     }
     let created = insert_row(
         txn,
@@ -360,7 +408,35 @@ async fn sync_subject_in_sibling(
         now,
     )
     .await?;
-    auto_assign_homeroom(txn, sibling, stage, subject, created.id, today, now).await
+    auto_assign_subject(
+        txn,
+        sibling,
+        stage,
+        subject,
+        created.id,
+        school_year_id,
+        today,
+        now,
+    )
+    .await
+}
+
+/// Auto-asigna la materia a su Docente de Aula (regular) o al especialista
+/// vigente del año (especialidad), sin duplicar titulares.
+#[allow(clippy::too_many_arguments)]
+async fn auto_assign_subject(
+    txn: &DatabaseTransaction,
+    course: &courses::Model,
+    stage: AcademicStage,
+    subject: &subjects::Model,
+    course_subject_id: Uuid,
+    school_year_id: Uuid,
+    today: chrono::NaiveDate,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    auto_assign_homeroom(txn, course, stage, subject, course_subject_id, today, now).await?;
+    ensure_year_specialist_assignment(txn, course_subject_id, subject, school_year_id, today, now)
+        .await
 }
 
 /// Inactiva asignaciones activas y aplica soft-delete a una materia de curso.

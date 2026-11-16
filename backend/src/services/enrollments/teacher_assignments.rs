@@ -24,7 +24,8 @@ use crate::{
     services::enrollments::{
         CourseLookup, NewAssignment, PersonLookup, begin_txn, ensure_teaching_employee,
         ensure_year_open, insert_assignment, load_course_any, load_course_summary,
-        map_teacher_assignment_unique,
+        lock_school_year, map_teacher_assignment_unique,
+        specialists::{ensure_specialist_available, ensure_specialty_subject_free},
     },
     views::{
         common::Page,
@@ -39,12 +40,18 @@ use crate::{
 
 /// Crea una asignación docente explícita.
 ///
+/// Sobre una materia de especialidad con `role = primary` y `status = active`
+/// aplica las reglas del modelo SAGAC: el docente no puede ser Docente Guía ni
+/// especialista de otra materia del año (Regla B) y la materia admite un único
+/// especialista por año (Regla C).
+///
 /// # Errors
 ///
-/// `404` si la materia de curso o el empleado no existen;
+/// `404` si la materia de curso, la materia o el empleado no existen;
 /// `409 school_year_closed`; `409 employee_not_active` /
 /// `employee_not_eligible_for_teaching`; `409 teacher_assignment_multiple_primary`
-/// / `409 teacher_assignment_duplicate`.
+/// / `409 teacher_assignment_duplicate` / `409 teacher_already_assigned_in_year`
+/// / `409 specialty_already_assigned_in_year`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateTeacherAssignmentRequest,
@@ -55,6 +62,10 @@ pub async fn create(
     let course = load_course_any(&ctx.db, course_subject.course_id).await?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
     let employee = ensure_teaching_employee(&ctx.db, req.employee_id).await?;
+    let subject = subjects::Entity::find_by_id(course_subject.subject_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(|| errors::not_found_error("Subject was not found"))?;
 
     let role = req
         .role
@@ -76,6 +87,15 @@ pub async fn create(
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
+    if subject.is_specialty
+        && role == TeacherAssignmentRole::Primary
+        && status == TeacherAssignmentStatus::Active
+    {
+        lock_school_year(&txn, course.school_year_id).await?;
+        ensure_specialist_available(&txn, course.school_year_id, employee.id, subject.id).await?;
+        ensure_specialty_subject_free(&txn, course.school_year_id, subject.id, employee.id)
+            .await?;
+    }
     let assignment = insert_assignment(
         &txn,
         NewAssignment {
