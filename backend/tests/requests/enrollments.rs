@@ -103,6 +103,25 @@ async fn level_id(app: &TestApp, token: &str, stage: &str) -> String {
         .to_string()
 }
 
+/// Devuelve el id del primer nivel de una etapa, sin filtrar por `is_active`.
+async fn level_by_stage(app: &TestApp, token: &str, stage: &str) -> String {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get("/api/v1/academic-levels")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    let levels = body.as_array().expect("levels should be an array");
+    levels
+        .iter()
+        .find(|level| level["stage"] == stage)
+        .and_then(|level| level["id"].as_str())
+        .expect("level for stage")
+        .to_string()
+}
+
 async fn create_subject(app: &TestApp, token: &str, name: &str, is_specialty: bool) -> Value {
     let (key, value) = header(token);
     let response = app
@@ -532,7 +551,6 @@ async fn course_derives_grading_regime_from_stage() {
     let year_id = id_of(&year);
     let preschool = level_id(&app, &token, "preschool").await;
     let primary = level_id(&app, &token, "primary").await;
-    let high_school = level_id(&app, &token, "high_school").await;
 
     let preschool_course = create_course(&app, &token, &year_id, &preschool, None, 30).await;
     assert_eq!(preschool_course["grading_regime"], "descriptive");
@@ -548,9 +566,61 @@ async fn course_derives_grading_regime_from_stage() {
 
     let primary_course = create_course(&app, &token, &year_id, &primary, None, 30).await;
     assert_eq!(primary_course["grading_regime"], "qualitative_primary");
+}
 
-    let high_school_course = create_course(&app, &token, &year_id, &high_school, None, 30).await;
-    assert_eq!(high_school_course["grading_regime"], "quantitative_1_20");
+#[tokio::test]
+async fn course_creation_is_blocked_on_high_school_levels() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let high_school = level_by_stage(&app, &token, "high_school").await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": high_school,
+            "max_capacity": 30
+        }))
+        .await;
+    assert_eq!(response.status_code(), 409);
+    assert_eq!(error_code(&response.text()), "high_school_stage_disabled");
+}
+
+#[tokio::test]
+async fn course_creation_is_blocked_on_inactive_levels() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!("/api/v1/academic-levels/{primary}"))
+        .add_header(key, value)
+        .json(&json!({ "is_active": false }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "max_capacity": 30
+        }))
+        .await;
+    assert_eq!(response.status_code(), 409);
+    assert_eq!(error_code(&response.text()), "academic_level_inactive");
 }
 
 #[tokio::test]
@@ -981,10 +1051,10 @@ async fn propagating_weekly_hours_updates_every_sibling() {
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
     let year_id = id_of(&year);
-    let high_school = level_id(&app, &token, "high_school").await;
+    let primary = level_id(&app, &token, "primary").await;
 
-    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
-    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let first = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Física", false).await;
 
     let (key, value) = header(&token);
@@ -1031,10 +1101,10 @@ async fn propagating_a_delete_removes_the_subject_from_siblings() {
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
     let year_id = id_of(&year);
-    let high_school = level_id(&app, &token, "high_school").await;
+    let primary = level_id(&app, &token, "primary").await;
 
-    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
-    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let first = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Química", false).await;
 
     let (key, value) = header(&token);
@@ -1083,10 +1153,10 @@ async fn without_propagation_siblings_are_untouched() {
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
     let year_id = id_of(&year);
-    let high_school = level_id(&app, &token, "high_school").await;
+    let primary = level_id(&app, &token, "primary").await;
 
-    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
-    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let first = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Historia", false).await;
 
     add_course_subject(&app, &token, &id_of(&first), &id_of(&subject), None).await;
@@ -1403,6 +1473,7 @@ async fn replacing_homeroom_inactivates_previous_primary_and_keeps_specialists()
 }
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn high_school_never_auto_assigns_homeroom() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
@@ -1437,8 +1508,8 @@ async fn course_subject_routes_use_course_subject_id() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let course_id = id_of(&course);
     let subject = create_subject(&app, &token, "Química", false).await;
     let course_subject = add_course_subject(&app, &token, &course_id, &id_of(&subject), None).await;
@@ -1503,8 +1574,8 @@ async fn course_subject_rejects_duplicate_subject() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Química", false).await;
     add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
 
@@ -1529,8 +1600,8 @@ async fn teacher_assignment_unique_primary_and_duplicate_rules() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Física", false).await;
     let course_subject =
         add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
@@ -1607,8 +1678,8 @@ async fn inactivating_teacher_assignment_sets_valid_until_today() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Física", false).await;
     let course_subject =
         add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
@@ -1648,8 +1719,8 @@ async fn teacher_assignment_rejects_non_teaching_employee_and_invalid_workload()
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let subject = create_subject(&app, &token, "Física", false).await;
     let course_subject =
         add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
@@ -1692,8 +1763,8 @@ async fn teacher_assignment_list_filters_and_soft_delete() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let course = create_course(&app, &token, &id_of(&year), &high_school, None, 30).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &id_of(&year), &primary, None, 30).await;
     let physics = create_subject(&app, &token, "Física", false).await;
     let chemistry = create_subject(&app, &token, "Química", false).await;
     let physics_cs =

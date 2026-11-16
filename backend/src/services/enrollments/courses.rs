@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
+        _entities::sea_orm_active_enums::AcademicStage,
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
         employees, enrollments, schedule_slots, school_years, teacher_assignments,
@@ -45,11 +46,22 @@ use crate::{
 ///
 /// # Errors
 ///
-/// `404` si el año o el nivel no existen; `409 school_year_closed`;
-/// `409 employee_not_active` / `employee_not_eligible_for_teaching`;
-/// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
+/// `404` si el año o el nivel no existen; `409 high_school_stage_disabled`
+/// cuando el nivel pertenece a la etapa Bachillerato (apagada);
+/// `409 academic_level_inactive` cuando el nivel no está habilitado;
+/// `409 school_year_closed`; `409 employee_not_active` /
+/// `employee_not_eligible_for_teaching`; `409 course_max_sections_reached`
+/// cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
+    // La etapa se valida antes de abrir la transacción: Bachillerato está
+    // apagado (Etapa 6) y los niveles inactivos no reciben cursos nuevos.
+    if level.stage == AcademicStage::HighSchool {
+        return Err(errors::high_school_stage_disabled());
+    }
+    if !level.is_active {
+        return Err(errors::academic_level_inactive());
+    }
     let school_year = ensure_year_open(&ctx.db, req.school_year_id).await?;
     if let Some(homeroom_teacher_id) = req.homeroom_teacher_id {
         ensure_teaching_employee(&ctx.db, homeroom_teacher_id).await?;
