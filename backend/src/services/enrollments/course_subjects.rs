@@ -3,13 +3,11 @@
 //! Auto-asignación del Docente de Aula: al agregar una materia regular
 //! (`is_specialty = false`) a un curso de Preescolar/Primaria con
 //! `homeroom_teacher_id`, se crea su asignación `primary` activa salvo que el
-//! payload traiga un docente explícito. Las materias de especialidad nunca se
-//! auto-asignan.
+//! payload traiga un docente explícito. Las materias de especialidad se
+//! auto-asignan al especialista vigente del año, si ya existe.
 //!
-//! Sincronización opcional: con `propagate_to_siblings`, el alta, la edición de
-//! horas/orden y la baja se replican en las demás secciones del mismo
-//! `(school_year_id, academic_level_id)` para mantener alineado el pensum del
-//! grado.
+//! El pensum se administra por materia y etapa (no por excepción de curso): la
+//! UI ya no crea, edita ni quita materias desde el detalle del curso.
 
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -97,12 +95,6 @@ pub async fn create(
                 .await?;
         }
     }
-    let siblings = if req.propagate_to_siblings {
-        lock_siblings(&txn, &course).await?
-    } else {
-        Vec::new()
-    };
-
     let model = insert_row(
         &txn,
         course.id,
@@ -135,21 +127,6 @@ pub async fn create(
             level.stage,
             &subject,
             model.id,
-            course.school_year_id,
-            today,
-            now,
-        )
-        .await?;
-    }
-
-    for sibling in &siblings {
-        sync_subject_in_sibling(
-            &txn,
-            sibling,
-            level.stage,
-            &subject,
-            req.weekly_hours,
-            req.report_card_order,
             course.school_year_id,
             today,
             now,
@@ -222,11 +199,6 @@ pub async fn update(
 
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
-    let siblings = if req.propagate_to_siblings {
-        lock_siblings(&txn, &course).await?
-    } else {
-        Vec::new()
-    };
 
     let mut active: ActiveModel = model.into();
     if let Some(weekly_hours) = req.weekly_hours {
@@ -237,22 +209,6 @@ pub async fn update(
     }
     let updated = active.update(&txn).await?;
 
-    for sibling in &siblings {
-        let Some(existing) =
-            Model::find_active_in_course_by_subject(&txn, sibling.id, updated.subject_id).await?
-        else {
-            continue;
-        };
-        let mut sibling_active: ActiveModel = existing.into();
-        if let Some(weekly_hours) = req.weekly_hours {
-            sibling_active.weekly_hours = ActiveValue::Set(weekly_hours);
-        }
-        if let Some(report_card_order) = req.report_card_order {
-            sibling_active.report_card_order = ActiveValue::Set(Some(report_card_order));
-        }
-        sibling_active.update(&txn).await?;
-    }
-
     txn.commit().await?;
     Ok(CourseSubjectResponse::from_parts(
         &updated,
@@ -262,61 +218,25 @@ pub async fn update(
 }
 
 /// Aplica soft-delete a una materia del curso e inactiva sus asignaciones
-/// docentes activas. Con `propagate`, la quita también de las secciones
-/// hermanas del mismo grado y año.
+/// docentes activas.
 ///
 /// # Errors
 ///
 /// `404` si no existe; `409 school_year_closed`.
-pub async fn delete(
-    ctx: &AppContext,
-    course_id: Uuid,
-    course_subject_id: Uuid,
-    propagate: bool,
-) -> Result<()> {
+pub async fn delete(ctx: &AppContext, course_id: Uuid, course_subject_id: Uuid) -> Result<()> {
     let (course, _level) = load_course_with_level(&ctx.db, course_id).await?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
     let model = Model::find_active_in_course(&ctx.db, course_id, course_subject_id).await?;
-    let subject_id = model.subject_id;
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
-    let siblings = if propagate {
-        lock_siblings(&txn, &course).await?
-    } else {
-        Vec::new()
-    };
 
     soft_delete(&txn, model, today, now).await?;
 
-    for sibling in &siblings {
-        if let Some(existing) =
-            Model::find_active_in_course_by_subject(&txn, sibling.id, subject_id).await?
-        {
-            soft_delete(&txn, existing, today, now).await?;
-        }
-    }
-
     txn.commit().await?;
     Ok(())
-}
-
-/// Bloquea el año y las secciones hermanas en orden fijo para serializar la
-/// sincronización del pensum.
-async fn lock_siblings(
-    txn: &DatabaseTransaction,
-    course: &courses::Model,
-) -> Result<Vec<courses::Model>> {
-    lock_school_year(txn, course.school_year_id).await?;
-    Ok(courses::Model::lock_active_for_year_and_level(
-        txn,
-        course.school_year_id,
-        course.academic_level_id,
-        Some(course.id),
-    )
-    .await?)
 }
 
 /// Inserta la fila de `course_subjects` y traduce el índice único.
@@ -361,64 +281,6 @@ async fn auto_assign_homeroom(
         insert_primary_assignment(txn, course_subject_id, homeroom_teacher_id, today, now).await?;
     }
     Ok(())
-}
-
-/// Replica una materia en una sección hermana: actualiza horas/orden si ya
-/// existía o la inserta con la auto-asignación de su propio Docente de Aula o
-/// del especialista vigente del año.
-#[allow(clippy::too_many_arguments)]
-async fn sync_subject_in_sibling(
-    txn: &DatabaseTransaction,
-    sibling: &courses::Model,
-    stage: AcademicStage,
-    subject: &subjects::Model,
-    weekly_hours: i16,
-    report_card_order: Option<i32>,
-    school_year_id: Uuid,
-    today: chrono::NaiveDate,
-    now: DateTimeWithTimeZone,
-) -> Result<()> {
-    if let Some(existing) =
-        Model::find_active_in_course_by_subject(txn, sibling.id, subject.id).await?
-    {
-        let mut active: ActiveModel = existing.into();
-        active.weekly_hours = ActiveValue::Set(weekly_hours);
-        if report_card_order.is_some() {
-            active.report_card_order = ActiveValue::Set(report_card_order);
-        }
-        let updated = active.update(txn).await?;
-        return auto_assign_subject(
-            txn,
-            sibling,
-            stage,
-            subject,
-            updated.id,
-            school_year_id,
-            today,
-            now,
-        )
-        .await;
-    }
-    let created = insert_row(
-        txn,
-        sibling.id,
-        subject.id,
-        weekly_hours,
-        report_card_order,
-        now,
-    )
-    .await?;
-    auto_assign_subject(
-        txn,
-        sibling,
-        stage,
-        subject,
-        created.id,
-        school_year_id,
-        today,
-        now,
-    )
-    .await
 }
 
 /// Auto-asigna la materia a su Docente de Aula (regular) o al especialista
