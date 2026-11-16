@@ -182,7 +182,29 @@ pub(super) async fn create_subject(
         .server
         .post("/api/v1/subjects")
         .add_header(key, value)
-        .json(&json!({ "name": name, "is_specialty": is_specialty }))
+        // Alcance Preescolar: los cursos de estos tests son de Primaria, así
+        // que la auto-propagación de materias no altera los fixtures.
+        .json(&json!({ "name": name, "is_specialty": is_specialty, "preschool": true, "primary": false }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(status, 201, "create subject failed ({status}): {body}");
+    id_of(&body_json(&body))
+}
+
+/// Crea una materia de alcance Primaria (para fixtures con cursos Preescolar).
+pub(super) async fn create_primary_subject(
+    app: &TestApp,
+    token: &str,
+    name: &str,
+    is_specialty: bool,
+) -> String {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/subjects")
+        .add_header(key, value)
+        .json(&json!({ "name": name, "is_specialty": is_specialty, "primary": true, "preschool": false }))
         .await;
     let status = response.status_code();
     let body = response.text();
@@ -727,9 +749,16 @@ async fn grade_regime_enforcement_by_stage() {
 
     // ── Preescolar: descriptivo ───────────────────────────────────────────
     let preschool = level_by_number(&app, &director, "preschool", 2).await;
-    let play = create_subject(&app, &director, "Juego", false).await;
-    let preschool_course =
-        create_course(&app, &director, &year_id, &preschool, Some(&teacher)).await;
+    let play = create_primary_subject(&app, &director, "Juego", false).await;
+    let preschool_teacher = create_employee(&app, &director, "DOC-PRE-1", "teacher").await;
+    let preschool_course = create_course(
+        &app,
+        &director,
+        &year_id,
+        &preschool,
+        Some(&preschool_teacher),
+    )
+    .await;
     let preschool_cs = add_course_subject(&app, &director, &preschool_course, &play, None).await;
     let preschool_eval = create_evaluation(
         &app,
@@ -1020,9 +1049,16 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
 
     // ── Preescolar: resumen descriptivo ──────────────────────────────────
     let preschool = level_by_number(&app, &director, "preschool", 3).await;
-    let play = create_subject(&app, &director, "Juego", false).await;
-    let preschool_course =
-        create_course(&app, &director, &year_id, &preschool, Some(&teacher)).await;
+    let play = create_primary_subject(&app, &director, "Juego", false).await;
+    let preschool_teacher = create_employee(&app, &director, "DOC-PRE-2", "teacher").await;
+    let preschool_course = create_course(
+        &app,
+        &director,
+        &year_id,
+        &preschool,
+        Some(&preschool_teacher),
+    )
+    .await;
     let preschool_cs = add_course_subject(&app, &director, &preschool_course, &play, None).await;
     let evaluation = create_evaluation(
         &app,
