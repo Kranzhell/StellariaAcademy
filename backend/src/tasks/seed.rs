@@ -374,6 +374,8 @@ async fn create_subject(
             name: name.to_string(),
             is_specialty,
             report_card_order: Some(order),
+            preschool: None,
+            primary: None,
         },
     )
     .await?;

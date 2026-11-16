@@ -13,7 +13,7 @@
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DatabaseTransaction, DbErr,
+    ActiveModelTrait, ActiveValue, DatabaseTransaction,
     entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
@@ -27,11 +27,10 @@ use crate::{
         course_subjects::{ActiveModel, Model},
         courses, subjects,
     },
-    services::directory::unique_violation_constraint,
     services::enrollments::{
         NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
         insert_primary_assignment, level_regime, load_course_with_level, lock_school_year,
-        stage_uses_homeroom,
+        map_course_subject_unique, stage_uses_homeroom,
     },
     views::{
         common::Page,
@@ -379,15 +378,4 @@ async fn soft_delete(
     active.deleted_at = ActiveValue::Set(Some(now));
     active.update(txn).await?;
     Ok(())
-}
-
-/// Traduce las violaciones del índice único de materias de curso.
-fn map_course_subject_unique(err: DbErr) -> Error {
-    match unique_violation_constraint(&err) {
-        Some("ux_course_subjects_course_subject_active") => errors::business_conflict(
-            "course_subject_already_in_course",
-            "This subject is already assigned to the course",
-        ),
-        _ => err.into(),
-    }
 }

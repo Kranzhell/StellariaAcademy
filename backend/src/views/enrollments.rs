@@ -167,6 +167,11 @@ pub fn workload_to_decimal(workload: f64) -> Result<sea_orm::prelude::Decimal, S
 // =============================================================================
 
 /// Payload de `POST /api/v1/subjects`.
+///
+/// La UI no envía `code`: el backend lo compone con las iniciales del nombre y
+/// las etapas elegidas (`preschool`/`primary`, con `primary` por defecto). El
+/// `code` sigue aceptándose para compatibilidad con clientes antiguos, la seed
+/// y los tests.
 #[derive(Debug, Deserialize)]
 pub struct CreateSubjectRequest {
     pub code: Option<String>,
@@ -174,6 +179,10 @@ pub struct CreateSubjectRequest {
     #[serde(default)]
     pub is_specialty: bool,
     pub report_card_order: Option<i32>,
+    /// Etapa Preescolar del alcance cuando no se envía `code`.
+    pub preschool: Option<bool>,
+    /// Etapa Primaria del alcance cuando no se envía `code` (default `true`).
+    pub primary: Option<bool>,
 }
 
 impl CreateSubjectRequest {
@@ -184,20 +193,31 @@ impl CreateSubjectRequest {
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_code(self.code.as_deref())?;
-        SubjectScope::parse(self.code.as_deref())?;
+        let has_code = self
+            .code
+            .as_deref()
+            .is_some_and(|code| !code.trim().is_empty());
+        if has_code {
+            SubjectScope::parse(self.code.as_deref())?;
+        } else if !self.primary.unwrap_or(true) && !self.preschool.unwrap_or(false) {
+            return Err("select at least one stage (preschool or primary)".to_string());
+        }
         validate_name(&self.name)?;
         validate_report_order(self.report_card_order)
     }
 }
 
 /// Payload de `PATCH /api/v1/subjects/{id}`. Todos los campos son opcionales;
-/// el servicio exige al menos uno. `code: ""` limpia el código.
+/// el servicio exige al menos uno. `code: ""` limpia el código. Las etapas
+/// recomponen el código desde el mnemónico actual.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateSubjectRequest {
     pub code: Option<String>,
     pub name: Option<String>,
     pub is_specialty: Option<bool>,
     pub report_card_order: Option<i32>,
+    pub preschool: Option<bool>,
+    pub primary: Option<bool>,
 }
 
 impl UpdateSubjectRequest {
@@ -211,6 +231,8 @@ impl UpdateSubjectRequest {
             && self.name.is_none()
             && self.is_specialty.is_none()
             && self.report_card_order.is_none()
+            && self.preschool.is_none()
+            && self.primary.is_none()
         {
             return Err("at least one field must be provided".to_string());
         }

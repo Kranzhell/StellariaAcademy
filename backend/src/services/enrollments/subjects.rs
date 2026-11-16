@@ -1,17 +1,37 @@
 //! Casos de uso de matrículas: materias.
+//!
+//! El `code` no se escribe a mano en la UI: se deriva del nombre y de las
+//! etapas elegidas (`MNE.PRE`, `MNE.PRI`) y se mantiene único con sufijos
+//! numéricos. Cada alta o cambio de alcance propaga la materia al pensum de los
+//! cursos activos de los años abiertos que correspondan a su etapa, con la
+//! auto-asignación del Docente de Aula (regular) o del especialista del año
+//! (especialidad).
 
+use chrono::NaiveDate;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, DbErr, entity::prelude::DateTimeWithTimeZone};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
+    entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::AcademicStage,
-        subjects::{ActiveModel, Model},
+        _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus},
+        courses as courses_model, school_years,
+        subjects::{ActiveModel, Column, Entity, Model},
+        teacher_assignments,
     },
-    services::directory::{trimmed_opt, trimmed_text, unique_violation_constraint},
-    services::enrollments::subject_scope::SubjectScope,
+    services::directory::{trimmed_text, unique_violation_constraint},
+    services::enrollments::{
+        begin_txn, ensure_course_subject, insert_primary_assignment, lock_school_year,
+        specialists::{
+            ensure_year_specialist_assignment, year_course_subjects, year_courses_with_stage,
+        },
+        stage_uses_homeroom,
+        subject_scope::SubjectScope,
+    },
     views::{
         common::Page,
         enrollments::{
@@ -20,19 +40,43 @@ use crate::{
     },
 };
 
-/// Crea una materia. La escala de calificación no se persiste: se deriva de la
-/// etapa del nivel del curso.
+/// Número máximo de sufijos probados al generar un código de materia.
+const MAX_CODE_ATTEMPTS: u32 = 100;
+/// Mnemónico de reserva cuando el nombre no aporta caracteres alfanuméricos.
+const FALLBACK_MNEMONIC: &str = "SUB";
+
+/// Crea una materia.
+///
+/// Si el payload no trae `code`, el servicio lo compone con las iniciales del
+/// nombre y las etapas (`Preescolar`/`Primaria`); si lo trae, se respeta
+/// (compatibilidad con la API anterior y la seed). La escala de calificación no
+/// se persiste: se deriva de la etapa del nivel del curso.
 ///
 /// # Errors
 ///
+/// `400 validation_error` si no se elige etapa (sin `code`);
 /// `409 subject_code_taken` / `409 subject_name_taken` si hay duplicados
 /// activos.
 pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<SubjectResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
-    let txn = ctx.db.begin().await?;
+    let explicit_code = req.code.as_deref().and_then(trimmed_text);
+    let base_code = match &explicit_code {
+        Some(code) => code.clone(),
+        None => compose_subject_code(
+            &req.name,
+            req.preschool.unwrap_or(false),
+            req.primary.unwrap_or(true),
+        ),
+    };
+    let code = match &explicit_code {
+        Some(code) => code.clone(),
+        None => available_code(&ctx.db, &base_code).await?,
+    };
+
+    let txn = begin_txn(ctx).await?;
     let model = ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
-        code: ActiveValue::Set(trimmed_opt(&req.code)),
+        code: ActiveValue::Set(Some(code)),
         name: ActiveValue::Set(req.name.trim().to_string()),
         is_specialty: ActiveValue::Set(req.is_specialty),
         report_card_order: ActiveValue::Set(req.report_card_order),
@@ -43,6 +87,7 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
     .insert(&txn)
     .await
     .map_err(map_subject_unique)?;
+    propagate(&txn, &model, None, now).await?;
     txn.commit().await?;
     Ok(SubjectResponse::from(&model))
 }
@@ -136,15 +181,27 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SubjectResponse> {
 
 /// Edita una materia activa. `code: Some("")` limpia el código.
 ///
+/// Las etapas (`preschool`/`primary`) recomponen el código desde el mnemónico
+/// actual. Si el alcance se expande, la materia se enlaza a los cursos que
+/// pasan a matchear; si `is_specialty` cambia, se inactivan las asignaciones
+/// del régimen anterior dentro de la misma transacción.
+///
 /// # Errors
 ///
-/// `404` si no existe; `409 subject_code_taken` / `409 subject_name_taken`.
+/// `404` si no existe; `400 validation_error` si no queda ninguna etapa;
+/// `409 subject_code_taken` / `409 subject_name_taken`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
     req: &UpdateSubjectRequest,
 ) -> Result<SubjectResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
+    let previous_scope = SubjectScope::parse(model.code.as_deref()).unwrap_or_default();
+    let previous_specialty = model.is_specialty;
+    let current_code = model.code.clone();
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+
+    let txn = begin_txn(ctx).await?;
     let mut active: ActiveModel = model.into();
     if let Some(code) = req.code.as_deref() {
         active.code = ActiveValue::Set(trimmed_text(code));
@@ -158,7 +215,35 @@ pub async fn update(
     if let Some(report_card_order) = req.report_card_order {
         active.report_card_order = ActiveValue::Set(Some(report_card_order));
     }
-    let updated = active.update(&ctx.db).await.map_err(map_subject_unique)?;
+    if req.preschool.is_some() || req.primary.is_some() {
+        let preschool = req
+            .preschool
+            .unwrap_or(previous_scope.matches_stage(AcademicStage::Preschool));
+        let primary = req
+            .primary
+            .unwrap_or(previous_scope.matches_stage(AcademicStage::Primary));
+        if !preschool && !primary {
+            return Err(errors::validation_error(
+                "select at least one stage (preschool or primary)",
+            ));
+        }
+        let mnemonic = current_code
+            .as_deref()
+            .and_then(|code| code.split('.').next())
+            .map(str::trim)
+            .filter(|mnemonic| !mnemonic.is_empty())
+            .unwrap_or(FALLBACK_MNEMONIC);
+        active.code = ActiveValue::Set(Some(compose_subject_code_from_mnemonic(
+            mnemonic, preschool, primary,
+        )));
+    }
+    let updated = active.update(&txn).await.map_err(map_subject_unique)?;
+
+    if previous_specialty != updated.is_specialty {
+        handle_specialty_flip(&txn, &updated, previous_specialty, now).await?;
+    }
+    propagate(&txn, &updated, Some(&previous_scope), now).await?;
+    txn.commit().await?;
     Ok(SubjectResponse::from(&updated))
 }
 
@@ -175,8 +260,231 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
+/// Enlaza la materia al pensum de los cursos de los años abiertos cuyo nivel
+/// matchee el alcance.
+///
+/// Con `previous_scope`, solo se enlazan los cursos que **no** matcheaban el
+/// alcance anterior (expansión de etapa); así una edición no re-agrega materias
+/// que el usuario quitó a mano de un curso.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta o inserción.
+async fn propagate(
+    txn: &sea_orm::DatabaseTransaction,
+    subject: &Model,
+    previous_scope: Option<&SubjectScope>,
+    now: DateTimeWithTimeZone,
+) -> Result<usize> {
+    let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
+    let today = chrono::Local::now().date_naive();
+    let mut linked = 0;
+    for year in open_years(txn).await? {
+        lock_school_year(txn, year.id).await?;
+        for (course, stage) in year_courses_with_stage(txn, year.id).await? {
+            let matches_now = scope.matches_stage(stage);
+            let matched_before =
+                previous_scope.is_some_and(|previous| previous.matches_stage(stage));
+            if !matches_now || matched_before {
+                continue;
+            }
+            let course_subject = ensure_course_subject(
+                txn,
+                course.id,
+                subject.id,
+                subject.report_card_order,
+                now,
+            )
+            .await?;
+            auto_assign(
+                txn,
+                &course,
+                stage,
+                subject,
+                course_subject.id,
+                year.id,
+                today,
+                now,
+            )
+            .await?;
+            linked += 1;
+        }
+    }
+    Ok(linked)
+}
+
+/// Auto-asigna la materia recién enlazada: Docente de Aula si es regular,
+/// especialista vigente del año si es especialidad.
+#[allow(clippy::too_many_arguments)]
+async fn auto_assign(
+    txn: &sea_orm::DatabaseTransaction,
+    course: &courses_model::Model,
+    stage: AcademicStage,
+    subject: &Model,
+    course_subject_id: Uuid,
+    school_year_id: Uuid,
+    today: NaiveDate,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    if subject.is_specialty {
+        return ensure_year_specialist_assignment(
+            txn,
+            course_subject_id,
+            subject,
+            school_year_id,
+            today,
+            now,
+        )
+        .await;
+    }
+    if stage_uses_homeroom(stage)
+        && let Some(homeroom_teacher_id) = course.homeroom_teacher_id
+        && !teacher_assignments::Model::has_active_primary(txn, course_subject_id).await?
+    {
+        insert_primary_assignment(txn, course_subject_id, homeroom_teacher_id, today, now).await?;
+    }
+    Ok(())
+}
+
+/// Ajusta las asignaciones vigentes cuando una materia cambia de régimen.
+///
+/// Regular → especialidad: se retiran las asignaciones del Docente de Aula
+/// (la materia pasa a esperar especialista). Especialidad → regular: se retiran
+/// las del especialista y el Docente de Aula vuelve a cubrirla.
+async fn handle_specialty_flip(
+    txn: &sea_orm::DatabaseTransaction,
+    subject: &Model,
+    was_specialty: bool,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    let today = chrono::Local::now().date_naive();
+    for year in open_years(txn).await? {
+        lock_school_year(txn, year.id).await?;
+        for row in year_course_subjects(txn, year.id).await? {
+            if row.subject.id != subject.id {
+                continue;
+            }
+            teacher_assignments::Model::inactivate_active_for_course_subject(
+                txn,
+                row.course_subject.id,
+                today,
+                now,
+            )
+            .await?;
+            if was_specialty
+                && stage_uses_homeroom(row.stage)
+                && let Some(homeroom_teacher_id) = row.course.homeroom_teacher_id
+            {
+                insert_primary_assignment(
+                    txn,
+                    row.course_subject.id,
+                    homeroom_teacher_id,
+                    today,
+                    now,
+                )
+                .await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Años escolares no cerrados, en orden ascendente de id (orden de lock).
+async fn open_years(db: &impl ConnectionTrait) -> Result<Vec<school_years::Model>> {
+    Ok(school_years::Entity::find()
+        .filter(school_years::Column::Status.ne(SchoolYearStatus::Closed))
+        .order_by_asc(school_years::Column::Id)
+        .all(db)
+        .await?)
+}
+
+/// Busca el primer código libre partiendo del mnemónico base.
+///
+/// La comprobación previa evita abortar la transacción del alta si el código
+/// ya existe; una carrera residual se resuelve con el índice único
+/// (`409 subject_code_taken`).
+async fn available_code(db: &impl ConnectionTrait, base: &str) -> Result<String> {
+    for attempt in 1..=MAX_CODE_ATTEMPTS {
+        let candidate = if attempt == 1 {
+            base.to_string()
+        } else {
+            format!("{base}{attempt}")
+        };
+        let exists = Entity::find()
+            .filter(Column::Code.eq(&candidate))
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .is_some();
+        if !exists {
+            return Ok(candidate);
+        }
+    }
+    Err(errors::business_conflict(
+        "subject_code_taken",
+        "Could not generate a unique subject code",
+    ))
+}
+
+/// Compone el código interno de la materia desde su nombre y etapas.
+fn compose_subject_code(name: &str, preschool: bool, primary: bool) -> String {
+    compose_subject_code_from_mnemonic(&subject_mnemonic(name), preschool, primary)
+}
+
+/// Compone el código a partir de un mnemónico ya resuelto.
+fn compose_subject_code_from_mnemonic(mnemonic: &str, preschool: bool, primary: bool) -> String {
+    let mnemonic = mnemonic.trim().to_ascii_uppercase();
+    let mut parts = vec![if mnemonic.is_empty() {
+        FALLBACK_MNEMONIC.to_string()
+    } else {
+        mnemonic
+    }];
+    if preschool {
+        parts.push("PRE".to_string());
+    }
+    if primary {
+        parts.push("PRI".to_string());
+    }
+    parts.join(".")
+}
+
+/// Deriva un mnemónico legible del nombre: tres letras de una palabra única o
+/// la inicial de hasta tres palabras.
+fn subject_mnemonic(name: &str) -> String {
+    let normalized = normalize_ascii(name);
+    let words: Vec<&str> = normalized
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let mnemonic: String = match words.as_slice() {
+        [] => String::new(),
+        [word] => word.chars().take(3).collect(),
+        words => words
+            .iter()
+            .filter_map(|word| word.chars().next())
+            .take(3)
+            .collect(),
+    };
+    mnemonic.to_ascii_uppercase()
+}
+
+/// Quita los diacríticos frecuentes del español para construir mnemónicos.
+fn normalize_ascii(text: &str) -> String {
+    text.chars()
+        .map(|character| match character {
+            'á' | 'à' | 'ä' | 'â' | 'ã' | 'Á' | 'À' | 'Ä' | 'Â' | 'Ã' => 'a',
+            'é' | 'è' | 'ë' | 'ê' | 'É' | 'È' | 'Ë' | 'Ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' | 'Í' | 'Ì' | 'Ï' | 'Î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' | 'Ó' | 'Ò' | 'Ö' | 'Ô' | 'Õ' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' | 'Ú' | 'Ù' | 'Ü' | 'Û' => 'u',
+            'ñ' | 'Ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
 /// Traduce las violaciones de los índices únicos de `subjects`.
-fn map_subject_unique(err: DbErr) -> Error {
+fn map_subject_unique(err: sea_orm::DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_subjects_code_active") => errors::business_conflict(
             "subject_code_taken",
@@ -187,5 +495,34 @@ fn map_subject_unique(err: DbErr) -> Error {
             "A subject with this name already exists",
         ),
         _ => err.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{compose_subject_code, subject_mnemonic};
+
+    #[test]
+    fn mnemonic_uses_initials_of_multiple_words() {
+        assert_eq!(subject_mnemonic("Ciencias Naturales"), "CN");
+        assert_eq!(subject_mnemonic("Educación Física"), "EF");
+        assert_eq!(subject_mnemonic("Lengua y Literatura"), "LYL");
+    }
+
+    #[test]
+    fn mnemonic_uses_three_letters_for_a_single_word() {
+        assert_eq!(subject_mnemonic("Matemática"), "MAT");
+        assert_eq!(subject_mnemonic("Inglés"), "ING");
+        assert_eq!(subject_mnemonic("  "), "");
+    }
+
+    #[test]
+    fn code_includes_the_selected_stages() {
+        assert_eq!(compose_subject_code("Ciencias", false, true), "CIE.PRI");
+        assert_eq!(
+            compose_subject_code("Lengua", true, true),
+            "LEN.PRE.PRI"
+        );
+        assert_eq!(compose_subject_code("Arte", true, false), "ART.PRE");
     }
 }

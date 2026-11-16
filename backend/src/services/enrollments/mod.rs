@@ -12,6 +12,7 @@ pub mod courses;
 pub mod enrollments;
 pub mod pensum;
 pub mod sections;
+pub mod specialists;
 pub mod subject_scope;
 pub mod subjects;
 pub mod teacher_assignments;
@@ -46,6 +47,10 @@ use crate::{
 
 /// Rol y carga con los que se crea una asignación automática de Docente de Aula.
 const DEFAULT_HOMEROOM_WORKLOAD_CENTS: i64 = 10_000;
+
+/// Horas semanales con las que una materia se enlaza automáticamente al pensum
+/// de un curso (auto-población y propagación). La UI puede editarlas después.
+pub(crate) const AUTO_WEEKLY_HOURS: i16 = 4;
 
 /// Abre una transacción de escritura del dominio.
 ///
@@ -446,6 +451,55 @@ pub(crate) async fn ensure_homeroom_assignments(
         insert_primary_assignment(db, course_subject.id, employee_id, today, now).await?;
     }
     Ok(())
+}
+
+/// Enlaza una materia del catálogo a un curso si aún no tiene una fila activa.
+///
+/// La usan la auto-población del pensum (alta de curso), la propagación de
+/// materias (alta/edición de materia) y el servicio de especialistas. Si la
+/// materia ya estaba activa en el curso, conserva horas y orden existentes.
+///
+/// # Errors
+///
+/// `409 course_subject_already_in_course` si una carrera intenta duplicarla.
+pub(crate) async fn ensure_course_subject(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+    subject_id: Uuid,
+    report_card_order: Option<i32>,
+    now: DateTimeWithTimeZone,
+) -> Result<course_subjects_model::Model> {
+    if let Some(existing) =
+        course_subjects_model::Model::find_active_in_course_by_subject(db, course_id, subject_id)
+            .await?
+    {
+        return Ok(existing);
+    }
+    course_subjects_model::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        course_id: ActiveValue::Set(course_id),
+        subject_id: ActiveValue::Set(subject_id),
+        weekly_hours: ActiveValue::Set(AUTO_WEEKLY_HOURS),
+        report_card_order: ActiveValue::Set(report_card_order),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        deleted_at: ActiveValue::Set(None),
+    }
+    .insert(db)
+    .await
+    .map_err(map_course_subject_unique)
+}
+
+/// Traduce las violaciones del índice único de materias de curso.
+#[must_use]
+pub(crate) fn map_course_subject_unique(err: DbErr) -> Error {
+    match unique_violation_constraint(&err) {
+        Some("ux_course_subjects_course_subject_active") => errors::business_conflict(
+            "course_subject_already_in_course",
+            "This subject is already assigned to the course",
+        ),
+        _ => err.into(),
+    }
 }
 
 /// Traduce las violaciones de los índices únicos de `teacher_assignments`.
