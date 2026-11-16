@@ -1,4 +1,4 @@
-# ADR-0009: Modelo SAGAC: pensum automático y exclusividad docente por año
+# ADR-0011: Modelo SAGAC: pensum automático y exclusividad docente por año
 
 ## Status
 

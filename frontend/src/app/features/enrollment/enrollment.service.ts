@@ -36,10 +36,10 @@ import {
 // =============================================================================
 // EnrollmentService
 // =============================================================================
-// Cliente HTTP del feature enrollment. Cubre los 32 endpoints del backend
-// (Iteración 15 write MVP): 5 listados paginados, 5 gets por id, 5 POST, 4
-// PATCH (courses/course_subjects/subjects/teacher_assignments +
-// update_enrollment_status que es un PATCH semántico), 5 DELETE.
+// Cliente HTTP del feature enrollment. Cubre los endpoints de materias, cursos,
+// materias de curso, asignaciones docentes, especialistas del año y matrículas:
+// listados paginados, gets por id, POST, PATCH y DELETE. Los especialistas se
+// asignan por año (`/specialist-assignments`) y no por materia de curso.
 //
 // El docente (Teacher) ve los cursos donde es homeroom-teacher y los
 // listados asociados (course_subjects, teacher_assignments, enrollments de

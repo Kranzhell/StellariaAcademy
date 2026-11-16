@@ -207,7 +207,7 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   una sola materia de especialidad y nunca es Docente Guía; **C)** una materia
   de especialidad admite un único especialista titular por año. Códigos
   `409 teacher_already_assigned_in_year`, `409 specialty_already_assigned_in_year`
-  y `409 subject_not_specialty`. Ver ADR-0009.
+  y `409 subject_not_specialty`. Ver ADR-0011.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
