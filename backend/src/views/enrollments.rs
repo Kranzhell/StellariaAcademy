@@ -15,7 +15,6 @@ use crate::models::_entities::{
     sea_orm_active_enums::{EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus},
     students, subjects, teacher_assignments,
 };
-use crate::services::enrollments::subject_scope::{SubjectScope, YearSpan};
 
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 
@@ -114,10 +113,17 @@ fn validate_report_order(order: Option<i32>) -> Result<(), String> {
 }
 
 fn validate_code(code: Option<&str>) -> Result<(), String> {
-    if let Some(code) = code
-        && code.trim().chars().count() > 30
-    {
-        return Err("code must be at most 30 characters".to_string());
+    if let Some(code) = code {
+        let trimmed = code.trim();
+        if trimmed.chars().count() > 30 {
+            return Err("code must be at most 30 characters".to_string());
+        }
+        if trimmed.contains('.') {
+            return Err(
+                "code must not contain stage tokens; use applies_to_preschool/applies_to_primary"
+                    .to_string(),
+            );
+        }
     }
     Ok(())
 }
@@ -168,10 +174,9 @@ pub fn workload_to_decimal(workload: f64) -> Result<sea_orm::prelude::Decimal, S
 
 /// Payload de `POST /api/v1/subjects`.
 ///
-/// La UI no envía `code`: el backend lo compone con las iniciales del nombre y
-/// las etapas elegidas (`preschool`/`primary`, con `primary` por defecto). El
-/// `code` sigue aceptándose para compatibilidad con clientes antiguos, la seed
-/// y los tests.
+/// La UI no envía `code`: el backend compone un mnemónico limpio desde el
+/// nombre y lo desambigua con sufijo numérico. Las etapas viajan en columnas
+/// explícitas; `applies_to_primary` es `true` por defecto.
 #[derive(Debug, Deserialize)]
 pub struct CreateSubjectRequest {
     pub code: Option<String>,
@@ -179,27 +184,25 @@ pub struct CreateSubjectRequest {
     #[serde(default)]
     pub is_specialty: bool,
     pub report_card_order: Option<i32>,
-    /// Etapa Preescolar del alcance cuando no se envía `code`.
-    pub preschool: Option<bool>,
-    /// Etapa Primaria del alcance cuando no se envía `code` (default `true`).
-    pub primary: Option<bool>,
+    #[serde(default)]
+    pub applies_to_preschool: bool,
+    #[serde(default = "default_applies_to_primary")]
+    pub applies_to_primary: bool,
+}
+
+fn default_applies_to_primary() -> bool {
+    true
 }
 
 impl CreateSubjectRequest {
-    /// Valida la forma del payload de materia, incluido el alcance del código.
+    /// Valida la forma del payload de materia.
     ///
     /// # Errors
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_code(self.code.as_deref())?;
-        let has_code = self
-            .code
-            .as_deref()
-            .is_some_and(|code| !code.trim().is_empty());
-        if has_code {
-            SubjectScope::parse(self.code.as_deref())?;
-        } else if !self.primary.unwrap_or(true) && !self.preschool.unwrap_or(false) {
+        if !self.applies_to_preschool && !self.applies_to_primary {
             return Err("select at least one stage (preschool or primary)".to_string());
         }
         validate_name(&self.name)?;
@@ -208,16 +211,15 @@ impl CreateSubjectRequest {
 }
 
 /// Payload de `PATCH /api/v1/subjects/{id}`. Todos los campos son opcionales;
-/// el servicio exige al menos uno. `code: ""` limpia el código. Las etapas
-/// recomponen el código desde el mnemónico actual.
+/// el servicio exige al menos uno. `code: ""` limpia el código.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateSubjectRequest {
     pub code: Option<String>,
     pub name: Option<String>,
     pub is_specialty: Option<bool>,
     pub report_card_order: Option<i32>,
-    pub preschool: Option<bool>,
-    pub primary: Option<bool>,
+    pub applies_to_preschool: Option<bool>,
+    pub applies_to_primary: Option<bool>,
 }
 
 impl UpdateSubjectRequest {
@@ -231,13 +233,15 @@ impl UpdateSubjectRequest {
             && self.name.is_none()
             && self.is_specialty.is_none()
             && self.report_card_order.is_none()
-            && self.preschool.is_none()
-            && self.primary.is_none()
+            && self.applies_to_preschool.is_none()
+            && self.applies_to_primary.is_none()
         {
             return Err("at least one field must be provided".to_string());
         }
         validate_code(self.code.as_deref())?;
-        SubjectScope::parse(self.code.as_deref())?;
+        if self.applies_to_preschool == Some(false) && self.applies_to_primary == Some(false) {
+            return Err("select at least one stage (preschool or primary)".to_string());
+        }
         if let Some(name) = self.name.as_deref() {
             validate_name(name)?;
         }
@@ -252,73 +256,20 @@ pub struct SubjectResponse {
     pub name: String,
     pub is_specialty: bool,
     pub report_card_order: Option<i32>,
-    /// Alcance derivado de `code`: etapa(s) y rango de años de Bachillerato.
-    pub scope: SubjectScopeResponse,
-}
-
-/// Rango de años de Bachillerato en el que aplica una materia.
-#[derive(Debug, Serialize)]
-pub struct HighSchoolYears {
-    pub from: i16,
-    pub to: i16,
-}
-
-/// Alcance de una materia tal como lo consume la UI.
-#[derive(Debug, Serialize)]
-pub struct SubjectScopeResponse {
-    /// `global` (visible en cualquier curso) o `scoped`.
-    pub kind: String,
-    pub preschool: bool,
-    pub primary: bool,
-    pub high_school_years: Option<HighSchoolYears>,
-    /// Etiqueta corta en español (`Primaria · Bachillerato 1.º–5.º`).
-    pub label: String,
-}
-
-impl From<&SubjectScope> for SubjectScopeResponse {
-    fn from(scope: &SubjectScope) -> Self {
-        match scope {
-            SubjectScope::Global => Self {
-                kind: "global".to_string(),
-                preschool: false,
-                primary: false,
-                high_school_years: None,
-                label: scope.label(),
-            },
-            SubjectScope::Scoped {
-                preschool,
-                primary,
-                high_school,
-            } => Self {
-                kind: "scoped".to_string(),
-                preschool: *preschool,
-                primary: *primary,
-                high_school_years: high_school.map(HighSchoolYears::from),
-                label: scope.label(),
-            },
-        }
-    }
-}
-
-impl From<YearSpan> for HighSchoolYears {
-    fn from(span: YearSpan) -> Self {
-        Self {
-            from: span.from,
-            to: span.to,
-        }
-    }
+    pub applies_to_preschool: bool,
+    pub applies_to_primary: bool,
 }
 
 impl From<&subjects::Model> for SubjectResponse {
     fn from(model: &subjects::Model) -> Self {
-        let scope = SubjectScope::parse(model.code.as_deref()).unwrap_or_default();
         Self {
             id: model.id,
             code: model.code.clone(),
             name: model.name.clone(),
             is_specialty: model.is_specialty,
             report_card_order: model.report_card_order,
-            scope: SubjectScopeResponse::from(&scope),
+            applies_to_preschool: model.applies_to_preschool,
+            applies_to_primary: model.applies_to_primary,
         }
     }
 }
@@ -331,13 +282,11 @@ impl From<subjects::Model> for SubjectResponse {
 
 /// Query string de `GET /api/v1/subjects`.
 ///
-/// `stage` y `level_number` filtran el catálogo por el alcance derivado del
-/// `code`; `level_number` exige `stage` (solo Bachillerato tiene años).
+/// `stage` filtra en SQL por `applies_to_preschool` / `applies_to_primary`.
 #[derive(Debug, Deserialize)]
 pub struct ListSubjectsQuery {
     pub is_specialty: Option<bool>,
     pub stage: Option<String>,
-    pub level_number: Option<i16>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }

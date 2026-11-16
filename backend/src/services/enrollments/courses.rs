@@ -32,7 +32,6 @@ use crate::{
             CourseRole, ensure_course_role_available, ensure_year_specialists_for_course,
         },
         stage_uses_homeroom,
-        subject_scope::SubjectScope,
     },
     views::{
         common::Page,
@@ -183,8 +182,7 @@ async fn populate_from_catalog(
 ) -> Result<usize> {
     let mut populated = 0;
     for subject in subjects::Model::list_active(db, None).await? {
-        let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
-        if !scope.matches_stage(stage) {
+        if !subject.stage_flags().applies_to(stage) {
             continue;
         }
         if course_subjects::Model::find_active_in_course_by_subject(db, course_id, subject.id)

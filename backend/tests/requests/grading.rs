@@ -184,7 +184,7 @@ pub(super) async fn create_subject(
         .add_header(key, value)
         // Alcance Preescolar: los cursos de estos tests son de Primaria, así
         // que la auto-propagación de materias no altera los fixtures.
-        .json(&json!({ "name": name, "is_specialty": is_specialty, "preschool": true, "primary": false }))
+        .json(&json!({ "name": name, "is_specialty": is_specialty, "applies_to_preschool": true, "applies_to_primary": false }))
         .await;
     let status = response.status_code();
     let body = response.text();
@@ -204,7 +204,7 @@ pub(super) async fn create_primary_subject(
         .server
         .post("/api/v1/subjects")
         .add_header(key, value)
-        .json(&json!({ "name": name, "is_specialty": is_specialty, "primary": true, "preschool": false }))
+        .json(&json!({ "name": name, "is_specialty": is_specialty, "applies_to_preschool": false, "applies_to_primary": true }))
         .await;
     let status = response.status_code();
     let body = response.text();

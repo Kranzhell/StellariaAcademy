@@ -386,18 +386,19 @@ struct Specialties {
     educacion_fisica: Uuid,
 }
 
-/// El `code` de cada materia declara su alcance en el pensum (`PRE`, `PRI`).
-/// Etapa 6: Bachillerato apagado, así que no se siembran materias `BAC*`.
-/// Las especialidades quedan acotadas a Primaria para que el curso de
-/// Preescolar nazca con su pensum demo (Lengua, Matemática y Ciencias) y el de
-/// Primaria con las seis materias.
+/// El `code` de cada materia es un mnemónico limpio; las etapas viven en
+/// `applies_to_preschool` / `applies_to_primary`. Etapa 6: Bachillerato
+/// apagado, así que no se siembran materias `BAC*`. Las especialidades quedan
+/// acotadas a Primaria para que el curso de Preescolar nazca con su pensum demo
+/// (Lengua, Matemática y Ciencias) y el de Primaria con las seis materias.
 async fn create_subjects(ctx: &AppContext) -> Result<Specialties> {
-    create_subject(ctx, "LEN.PRE.PRI", "Lengua y Literatura", false, 1).await?;
-    create_subject(ctx, "MAT.PRE.PRI", "Matemática", false, 2).await?;
-    create_subject(ctx, "CNA.PRE.PRI", "Ciencias Naturales", false, 3).await?;
-    create_subject(ctx, "CSO.PRI", "Ciencias Sociales", false, 4).await?;
-    let ingles = create_subject(ctx, "ING.PRI", "Inglés", true, 5).await?;
-    let educacion_fisica = create_subject(ctx, "EFI.PRI", "Educación Física", true, 6).await?;
+    create_subject(ctx, "LEN", "Lengua y Literatura", false, 1, true, true).await?;
+    create_subject(ctx, "MAT", "Matemática", false, 2, true, true).await?;
+    create_subject(ctx, "CNA", "Ciencias Naturales", false, 3, true, true).await?;
+    create_subject(ctx, "CSO", "Ciencias Sociales", false, 4, false, true).await?;
+    let ingles = create_subject(ctx, "ING", "Inglés", true, 5, false, true).await?;
+    let educacion_fisica =
+        create_subject(ctx, "EFI", "Educación Física", true, 6, false, true).await?;
     tracing::info!("seed: materias del pensum creadas");
     Ok(Specialties {
         ingles,
@@ -405,12 +406,15 @@ async fn create_subjects(ctx: &AppContext) -> Result<Specialties> {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn create_subject(
     ctx: &AppContext,
     code: &str,
     name: &str,
     is_specialty: bool,
     order: i32,
+    applies_to_preschool: bool,
+    applies_to_primary: bool,
 ) -> Result<Uuid> {
     let subject = subjects::create(
         ctx,
@@ -419,8 +423,8 @@ async fn create_subject(
             name: name.to_string(),
             is_specialty,
             report_card_order: Some(order),
-            preschool: None,
-            primary: None,
+            applies_to_preschool,
+            applies_to_primary,
         },
     )
     .await?;

@@ -190,7 +190,7 @@ async fn create_subject(app: &TestApp, token: &str, name: &str, is_specialty: bo
         .add_header(key, value)
         // Alcance Preescolar: los cursos de estos tests son de Primaria, así
         // que la auto-propagación de materias no altera los fixtures.
-        .json(&json!({ "name": name, "is_specialty": is_specialty, "preschool": true, "primary": false }))
+        .json(&json!({ "name": name, "is_specialty": is_specialty, "applies_to_preschool": true, "applies_to_primary": false }))
         .await;
     let status = response.status_code();
     let body = response.text();

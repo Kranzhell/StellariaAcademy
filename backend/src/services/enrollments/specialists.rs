@@ -42,7 +42,7 @@ use crate::{
         enrollments::{
             NewAssignment, PersonLookup, begin_txn, ensure_course_subject,
             ensure_teaching_employee, ensure_year_open, insert_assignment,
-            insert_primary_assignment, lock_school_year, subject_scope::SubjectScope,
+            insert_primary_assignment, lock_school_year,
         },
     },
     views::{
@@ -378,7 +378,7 @@ pub async fn create_specialist_assignment(
         return Err(errors::subject_not_specialty());
     }
     let employee = ensure_teaching_employee(&ctx.db, req.employee_id).await?;
-    let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
+    let stage_flags = subject.stage_flags();
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
 
@@ -390,7 +390,7 @@ pub async fn create_specialist_assignment(
 
     let mut course_subjects = 0;
     for (course, stage) in year_courses_with_stage(&txn, req.school_year_id).await? {
-        if !scope.matches_stage(stage) {
+        if !stage_flags.applies_to(stage) {
             continue;
         }
         let course_subject =

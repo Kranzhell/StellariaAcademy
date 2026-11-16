@@ -1,11 +1,11 @@
 //! Casos de uso de matrículas: materias.
 //!
-//! El `code` no se escribe a mano en la UI: se deriva del nombre y de las
-//! etapas elegidas (`MNE.PRE`, `MNE.PRI`) y se mantiene único con sufijos
-//! numéricos. Cada alta o cambio de alcance propaga la materia al pensum de los
-//! cursos activos de los años abiertos que correspondan a su etapa, con la
-//! auto-asignación del Docente de Aula (regular) o del especialista del año
-//! (especialidad).
+//! El `code` no se escribe a mano en la UI: se deriva del nombre como mnemónico
+//! limpio y se mantiene único con sufijos numéricos. Las etapas viven en
+//! `applies_to_preschool` / `applies_to_primary`. Cada alta o cambio de alcance
+//! propaga la materia al pensum de los cursos activos de los años abiertos que
+//! correspondan a su etapa, con la auto-asignación del Docente de Aula
+//! (regular) o del especialista del año (especialidad).
 
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
@@ -20,7 +20,7 @@ use crate::{
     models::{
         _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus},
         courses as courses_model, school_years,
-        subjects::{ActiveModel, Column, Entity, Model},
+        subjects::{ActiveModel, Column, Entity, Model, StageFlags, SubjectStage},
         teacher_assignments,
     },
     services::directory::{trimmed_text, unique_violation_constraint},
@@ -30,7 +30,6 @@ use crate::{
             ensure_year_specialist_assignment, year_course_subjects, year_courses_with_stage,
         },
         stage_uses_homeroom,
-        subject_scope::SubjectScope,
     },
     views::{
         common::Page,
@@ -47,30 +46,37 @@ const FALLBACK_MNEMONIC: &str = "SUB";
 
 /// Crea una materia.
 ///
-/// Si el payload no trae `code`, el servicio lo compone con las iniciales del
-/// nombre y las etapas (`Preescolar`/`Primaria`); si lo trae, se respeta
-/// (compatibilidad con la API anterior y la seed). La escala de calificación no
-/// se persiste: se deriva de la etapa del nivel del curso.
+/// Si el payload no trae `code`, el servicio compone un mnemónico limpio con
+/// las iniciales del nombre; si lo trae, se respeta (compatibilidad con la seed
+/// y clientes legacy). La escala de calificación no se persiste: se deriva de
+/// la etapa del nivel del curso.
 ///
 /// # Errors
 ///
-/// `400 validation_error` si no se elige etapa (sin `code`);
+/// `400 validation_error` si no se elige etapa;
 /// `409 subject_code_taken` / `409 subject_name_taken` si hay duplicados
 /// activos.
 pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<SubjectResponse> {
+    if !req.applies_to_preschool && !req.applies_to_primary {
+        return Err(errors::validation_error(
+            "select at least one stage (preschool or primary)",
+        ));
+    }
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
-    let explicit_code = req.code.as_deref().and_then(trimmed_text);
-    let base_code = match &explicit_code {
-        Some(code) => code.clone(),
-        None => compose_subject_code(
-            &req.name,
-            req.preschool.unwrap_or(false),
-            req.primary.unwrap_or(true),
-        ),
-    };
-    let code = match &explicit_code {
-        Some(code) => code.clone(),
-        None => available_code(&ctx.db, &base_code).await?,
+    let code = match req.code.as_deref().and_then(trimmed_text) {
+        Some(code) => code,
+        None => {
+            let base = subject_mnemonic(&req.name);
+            available_code(
+                &ctx.db,
+                if base.is_empty() {
+                    FALLBACK_MNEMONIC
+                } else {
+                    &base
+                },
+            )
+            .await?
+        }
     };
 
     let txn = begin_txn(ctx).await?;
@@ -80,8 +86,8 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
         name: ActiveValue::Set(req.name.trim().to_string()),
         is_specialty: ActiveValue::Set(req.is_specialty),
         report_card_order: ActiveValue::Set(req.report_card_order),
-        applies_to_preschool: ActiveValue::Set(req.preschool.unwrap_or(false)),
-        applies_to_primary: ActiveValue::Set(req.primary.unwrap_or(true)),
+        applies_to_preschool: ActiveValue::Set(req.applies_to_preschool),
+        applies_to_primary: ActiveValue::Set(req.applies_to_primary),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),
@@ -96,78 +102,32 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
 
 /// Lista materias activas paginadas (`page`/`page_size`).
 ///
-/// Con `stage` (y opcionalmente `level_number`) filtra por el alcance que
-/// codifica `subjects.code`. El filtro se resuelve en Rust sobre el catálogo
-/// activo —es pequeño y el alcance no es una columna— y luego se repagina el
-/// vector para conservar el contrato de `Page`.
+/// Con `stage`, el filtro se resuelve en SQL sobre `applies_to_preschool` /
+/// `applies_to_primary`. `high_school` se rechaza porque la etapa está apagada.
 ///
 /// # Errors
 ///
 /// `400 validation_error` si la etapa no es oficial o si `level_number` llega
 /// sin `stage`.
 pub async fn list(ctx: &AppContext, query: &ListSubjectsQuery) -> Result<Page<SubjectResponse>> {
-    if query.stage.is_none() && query.level_number.is_none() {
-        let page = Model::paginate_active(&ctx.db, &query.pagination, query.is_specialty).await?;
-        return Ok(Page::from_query(page));
-    }
-
     let stage = query
         .stage
         .as_deref()
-        .map(parse_stage)
+        .map(parse_subject_stage)
         .transpose()
         .map_err(errors::validation_error)?;
-    if stage.is_none() && query.level_number.is_some() {
-        return Err(errors::validation_error(
-            "stage is required when level_number is provided",
-        ));
-    }
-
-    let subjects: Vec<SubjectResponse> = Model::list_active(&ctx.db, query.is_specialty)
-        .await?
-        .into_iter()
-        .filter(|subject| {
-            let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
-            match (stage, query.level_number) {
-                (Some(stage), Some(level_number)) => scope.matches_level(stage, level_number),
-                (Some(stage), None) => scope.matches_stage(stage),
-                (None, _) => true,
-            }
-        })
-        .map(SubjectResponse::from)
-        .collect();
-
-    Ok(paginate_items(subjects, &query.pagination))
+    let page =
+        Model::paginate_active(&ctx.db, &query.pagination, query.is_specialty, stage).await?;
+    Ok(Page::from_query(page))
 }
 
 /// Interpreta el `stage` recibido por la API.
-fn parse_stage(raw: &str) -> Result<AcademicStage, String> {
+fn parse_subject_stage(raw: &str) -> Result<SubjectStage, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "preschool" => Ok(AcademicStage::Preschool),
-        "primary" => Ok(AcademicStage::Primary),
-        "high_school" => Ok(AcademicStage::HighSchool),
+        "preschool" => Ok(SubjectStage::Preschool),
+        "primary" => Ok(SubjectStage::Primary),
+        "high_school" => Err("high school stage is disabled".to_string()),
         other => Err(format!("invalid stage '{other}'")),
-    }
-}
-
-/// Pagina en memoria un vector ya filtrado, conservando la metadata de Loco.
-fn paginate_items<T>(items: Vec<T>, query: &loco_rs::model::query::PaginationQuery) -> Page<T> {
-    let page = query.page.max(1);
-    let page_size = query.page_size.max(1);
-    let total_items = items.len() as u64;
-    let total_pages = total_items.div_ceil(page_size);
-    let start = (page - 1).saturating_mul(page_size).min(total_items) as usize;
-    let items = items
-        .into_iter()
-        .skip(start)
-        .take(page_size as usize)
-        .collect();
-    Page {
-        items,
-        page,
-        page_size,
-        total_pages,
-        total_items,
     }
 }
 
@@ -183,10 +143,10 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SubjectResponse> {
 
 /// Edita una materia activa. `code: Some("")` limpia el código.
 ///
-/// Las etapas (`preschool`/`primary`) recomponen el código desde el mnemónico
-/// actual. Si el alcance se expande, la materia se enlaza a los cursos que
-/// pasan a matchear; si `is_specialty` cambia, se inactivan las asignaciones
-/// del régimen anterior dentro de la misma transacción.
+/// Las etapas se actualizan en sus columnas y, si el alcance se expande, la
+/// materia se enlaza a los cursos que pasan a matchear. Si `is_specialty`
+/// cambia, se inactivan las asignaciones del régimen anterior dentro de la
+/// misma transacción.
 ///
 /// # Errors
 ///
@@ -198,9 +158,8 @@ pub async fn update(
     req: &UpdateSubjectRequest,
 ) -> Result<SubjectResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
-    let previous_scope = SubjectScope::parse(model.code.as_deref()).unwrap_or_default();
+    let previous_flags = model.stage_flags();
     let previous_specialty = model.is_specialty;
-    let current_code = model.code.clone();
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
 
     let txn = begin_txn(ctx).await?;
@@ -217,34 +176,23 @@ pub async fn update(
     if let Some(report_card_order) = req.report_card_order {
         active.report_card_order = ActiveValue::Set(Some(report_card_order));
     }
-    if req.preschool.is_some() || req.primary.is_some() {
-        let preschool = req
-            .preschool
-            .unwrap_or(previous_scope.matches_stage(AcademicStage::Preschool));
-        let primary = req
-            .primary
-            .unwrap_or(previous_scope.matches_stage(AcademicStage::Primary));
+    if req.applies_to_preschool.is_some() || req.applies_to_primary.is_some() {
+        let preschool = req.applies_to_preschool.unwrap_or(previous_flags.preschool);
+        let primary = req.applies_to_primary.unwrap_or(previous_flags.primary);
         if !preschool && !primary {
             return Err(errors::validation_error(
                 "select at least one stage (preschool or primary)",
             ));
         }
-        let mnemonic = current_code
-            .as_deref()
-            .and_then(|code| code.split('.').next())
-            .map(str::trim)
-            .filter(|mnemonic| !mnemonic.is_empty())
-            .unwrap_or(FALLBACK_MNEMONIC);
-        active.code = ActiveValue::Set(Some(compose_subject_code_from_mnemonic(
-            mnemonic, preschool, primary,
-        )));
+        active.applies_to_preschool = ActiveValue::Set(preschool);
+        active.applies_to_primary = ActiveValue::Set(primary);
     }
     let updated = active.update(&txn).await.map_err(map_subject_unique)?;
 
     if previous_specialty != updated.is_specialty {
         handle_specialty_flip(&txn, &updated, previous_specialty, now).await?;
     }
-    propagate(&txn, &updated, Some(&previous_scope), now).await?;
+    propagate(&txn, &updated, Some(previous_flags), now).await?;
     txn.commit().await?;
     Ok(SubjectResponse::from(&updated))
 }
@@ -263,9 +211,9 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
 }
 
 /// Enlaza la materia al pensum de los cursos de los años abiertos cuyo nivel
-/// matchee el alcance.
+/// matchee sus etapas.
 ///
-/// Con `previous_scope`, solo se enlazan los cursos que **no** matcheaban el
+/// Con `previous_flags`, solo se enlazan los cursos que **no** matcheaban el
 /// alcance anterior (expansión de etapa); así una edición no re-agrega materias
 /// que el usuario quitó a mano de un curso.
 ///
@@ -275,18 +223,17 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
 async fn propagate(
     txn: &sea_orm::DatabaseTransaction,
     subject: &Model,
-    previous_scope: Option<&SubjectScope>,
+    previous_flags: Option<StageFlags>,
     now: DateTimeWithTimeZone,
 ) -> Result<usize> {
-    let scope = SubjectScope::parse(subject.code.as_deref()).unwrap_or_default();
+    let flags = subject.stage_flags();
     let today = chrono::Local::now().date_naive();
     let mut linked = 0;
     for year in open_years(txn).await? {
         lock_school_year(txn, year.id).await?;
         for (course, stage) in year_courses_with_stage(txn, year.id).await? {
-            let matches_now = scope.matches_stage(stage);
-            let matched_before =
-                previous_scope.is_some_and(|previous| previous.matches_stage(stage));
+            let matches_now = flags.applies_to(stage);
+            let matched_before = previous_flags.is_some_and(|previous| previous.applies_to(stage));
             if !matches_now || matched_before {
                 continue;
             }
@@ -423,28 +370,6 @@ async fn available_code(db: &impl ConnectionTrait, base: &str) -> Result<String>
     ))
 }
 
-/// Compone el código interno de la materia desde su nombre y etapas.
-fn compose_subject_code(name: &str, preschool: bool, primary: bool) -> String {
-    compose_subject_code_from_mnemonic(&subject_mnemonic(name), preschool, primary)
-}
-
-/// Compone el código a partir de un mnemónico ya resuelto.
-fn compose_subject_code_from_mnemonic(mnemonic: &str, preschool: bool, primary: bool) -> String {
-    let mnemonic = mnemonic.trim().to_ascii_uppercase();
-    let mut parts = vec![if mnemonic.is_empty() {
-        FALLBACK_MNEMONIC.to_string()
-    } else {
-        mnemonic
-    }];
-    if preschool {
-        parts.push("PRE".to_string());
-    }
-    if primary {
-        parts.push("PRI".to_string());
-    }
-    parts.join(".")
-}
-
 /// Deriva un mnemónico legible del nombre: tres letras de una palabra única o
 /// la inicial de hasta tres palabras.
 fn subject_mnemonic(name: &str) -> String {
@@ -497,7 +422,7 @@ fn map_subject_unique(err: sea_orm::DbErr) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use super::{compose_subject_code, subject_mnemonic};
+    use super::subject_mnemonic;
 
     #[test]
     fn mnemonic_uses_initials_of_multiple_words() {
@@ -511,12 +436,5 @@ mod tests {
         assert_eq!(subject_mnemonic("Matemática"), "MAT");
         assert_eq!(subject_mnemonic("Inglés"), "ING");
         assert_eq!(subject_mnemonic("  "), "");
-    }
-
-    #[test]
-    fn code_includes_the_selected_stages() {
-        assert_eq!(compose_subject_code("Ciencias", false, true), "CIE.PRI");
-        assert_eq!(compose_subject_code("Lengua", true, true), "LEN.PRE.PRI");
-        assert_eq!(compose_subject_code("Arte", true, false), "ART.PRE");
     }
 }

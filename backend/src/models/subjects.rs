@@ -9,7 +9,38 @@ use loco_rs::model::query::{PageResponse, PaginationQuery, paginate as paginate_
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
 
+use super::_entities::sea_orm_active_enums::AcademicStage;
+
 pub type Subjects = Entity;
+
+/// Etapas activas por las que se puede filtrar el catálogo de materias.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubjectStage {
+    Preschool,
+    Primary,
+}
+
+/// Etapas a las que aplica una materia.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StageFlags {
+    pub preschool: bool,
+    pub primary: bool,
+}
+
+impl StageFlags {
+    /// Indica si la materia se dicta en la etapa dada.
+    ///
+    /// Bachillerato está apagado: ninguna materia aplica a esa etapa hasta que
+    /// se reactive el modelo (ver ADR-0008 y ADR-0012).
+    #[must_use]
+    pub fn applies_to(self, stage: AcademicStage) -> bool {
+        match stage {
+            AcademicStage::Preschool => self.preschool,
+            AcademicStage::Primary => self.primary,
+            AcademicStage::HighSchool => false,
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -41,10 +72,16 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Etapas a las que aplica la materia.
+    #[must_use]
+    pub fn stage_flags(&self) -> StageFlags {
+        StageFlags {
+            preschool: self.applies_to_preschool,
+            primary: self.applies_to_primary,
+        }
+    }
+
     /// Lista todas las materias activas, ordenadas por nombre.
-    ///
-    /// Es la base del filtrado por alcance: el alcance vive en el `code`, así
-    /// que se resuelve en Rust sobre el catálogo activo.
     ///
     /// # Errors
     ///
@@ -64,7 +101,10 @@ impl Model {
             .await?)
     }
 
-    /// Lista materias activas paginadas, con filtro opcional por especialidad.
+    /// Lista materias activas paginadas, con filtros por especialidad y etapa.
+    ///
+    /// El filtro de etapa se resuelve en SQL sobre `applies_to_preschool` /
+    /// `applies_to_primary`: el catálogo ya no codifica el alcance en `code`.
     ///
     /// # Errors
     ///
@@ -73,10 +113,20 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
         is_specialty: Option<bool>,
+        stage: Option<SubjectStage>,
     ) -> Result<PageResponse<Self>> {
         let mut select = Entity::find().filter(Column::DeletedAt.is_null());
         if let Some(is_specialty) = is_specialty {
             select = select.filter(Column::IsSpecialty.eq(is_specialty));
+        }
+        match stage {
+            Some(SubjectStage::Preschool) => {
+                select = select.filter(Column::AppliesToPreschool.eq(true));
+            }
+            Some(SubjectStage::Primary) => {
+                select = select.filter(Column::AppliesToPrimary.eq(true));
+            }
+            None => {}
         }
         select = select.order_by_asc(Column::Name).order_by_asc(Column::Id);
         paginate_query(db, select, None, query).await
