@@ -508,16 +508,16 @@ async fn primary_specialist_slot_does_not_conflict_with_homeroom_teacher() {
     );
 }
 
-// ── 3. Profesor multidisciplinario en Bachillerato ─────────────────────────
+// ── 3. Profesor multidisciplinario en Primaria ─────────────────────────────
 
 #[tokio::test]
-async fn teacher_scope_high_school_multidisciplinary() {
+async fn teacher_scope_multidisciplinary_across_levels() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let fifth = level_by_number(&app, &director, "high_school", 5).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
+    let fifth = level_by_number(&app, &director, "primary", 5).await;
 
     let multi = create_employee(&app, &director, "DOC-MULTI", "teacher").await;
     let other = create_employee(&app, &director, "DOC-OTHER", "teacher").await;
@@ -616,13 +616,13 @@ async fn teacher_scope_high_school_multidisciplinary() {
 // ── 4. Profesor Guía que además dicta materias ─────────────────────────────
 
 #[tokio::test]
-async fn teacher_scope_high_school_homeroom_plus_subject() {
+async fn teacher_scope_homeroom_plus_subject() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let fourth = level_by_number(&app, &director, "high_school", 4).await;
-    let second = level_by_number(&app, &director, "high_school", 2).await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
+    let second = level_by_number(&app, &director, "primary", 2).await;
 
     let guide = create_employee(&app, &director, "DOC-GUIA", "teacher").await;
     let history_teacher = create_employee(&app, &director, "DOC-HIST", "teacher").await;
@@ -631,7 +631,7 @@ async fn teacher_scope_high_school_homeroom_plus_subject() {
     let history = create_subject(&app, &director, "Historia", false).await;
     let physics = create_subject(&app, &director, "Física", false).await;
 
-    // 4.to Año A: guía y docente de Matemática; Historia la dicta otro.
+    // 4.to Grado A: guía y docente de Matemática; Historia la dicta otro.
     let course_fourth = create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
     let math_fourth =
         add_assigned_subject(&app, &director, &course_fourth, &math, Some(&guide)).await;
@@ -644,7 +644,7 @@ async fn teacher_scope_high_school_homeroom_plus_subject() {
     )
     .await;
 
-    // 2.do Año B: dicta Matemática; Física la dicta otro.
+    // 2.do Grado B: dicta Matemática; Física la dicta otro.
     let course_second = create_course(&app, &director, &year_id, &second, None).await;
     let math_second =
         add_assigned_subject(&app, &director, &course_second, &math, Some(&guide)).await;
@@ -743,7 +743,7 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-OWN", "teacher").await;
     let other = create_employee(&app, &director, "DOC-AJENO", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
@@ -867,8 +867,8 @@ async fn slot_conflict_multidisciplinary_teacher_across_years() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let fifth = level_by_number(&app, &director, "high_school", 5).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
+    let fifth = level_by_number(&app, &director, "primary", 5).await;
     let multi = create_employee(&app, &director, "DOC-MULTI", "teacher").await;
     let castellano = create_subject(&app, &director, "Castellano", false).await;
     let biologia = create_subject(&app, &director, "Biología", false).await;
@@ -931,7 +931,7 @@ async fn slot_conflict_same_course_different_subjects() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let first = create_employee(&app, &director, "DOC-C1", "teacher").await;
     let second = create_employee(&app, &director, "DOC-C2", "teacher").await;
     let castellano = create_subject(&app, &director, "Castellano", false).await;
@@ -983,7 +983,7 @@ async fn slot_conflict_same_classroom_and_null_classroom_allowed() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
     let classroom_id = id_of(&classroom);
 
@@ -1076,7 +1076,7 @@ async fn slot_conflict_annual_vs_term_semantics() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-TERM", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let course = create_course(&app, &director, &year_id, &third, None).await;
@@ -1152,7 +1152,7 @@ async fn slot_update_triggers_overlap_and_allows_self() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let first = create_employee(&app, &director, "DOC-U1", "teacher").await;
     let second = create_employee(&app, &director, "DOC-U2", "teacher").await;
     let castellano = create_subject(&app, &director, "Castellano", false).await;
@@ -1269,7 +1269,7 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-FK", "teacher").await;
     let other_teacher = create_employee(&app, &director, "DOC-FK2", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
@@ -1433,7 +1433,7 @@ async fn slot_rejects_invalid_time_range_and_closed_school_year() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-CLOSED", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let course = create_course(&app, &director, &year_id, &third, None).await;
@@ -1514,7 +1514,7 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-CAS", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let physics = create_subject(&app, &director, "Física", false).await;
@@ -1698,7 +1698,7 @@ async fn list_schedule_slots_filters_and_paginates() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-LIST", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
@@ -1761,7 +1761,7 @@ async fn teacher_without_assignments_sees_nothing() {
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-OWNER", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let course = create_course(&app, &director, &year_id, &third, None).await;

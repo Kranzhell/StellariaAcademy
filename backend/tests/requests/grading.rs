@@ -450,7 +450,7 @@ pub(super) async fn put_quantitative(
     .await
 }
 
-async fn put_ebra(
+pub(super) async fn put_ebra(
     app: &TestApp,
     token: &str,
     evaluation_id: &str,
@@ -516,6 +516,7 @@ async fn list_evaluations(app: &TestApp, token: &str, course_subject_id: &str) -
 // ── 1. Ciclo de vida y tope de pesos en Bachillerato ──────────────────────
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn evaluation_lifecycle_and_weight_cap_high_school() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
@@ -668,9 +669,7 @@ async fn grade_regime_enforcement_by_stage() {
     let year_id = id_of(&year);
     let term = terms_of_year(&app, &director, &year_id).await;
     let term_id = term[0]["id"].as_str().expect("term id").to_string();
-    let second_term = term[1]["id"].as_str().expect("term id").to_string();
     open_term(&app, &director, &year_id, &term_id).await;
-    open_term(&app, &director, &year_id, &second_term).await;
 
     let teacher = create_employee(&app, &director, "DOC-REG", "teacher").await;
 
@@ -778,6 +777,22 @@ async fn grade_regime_enforcement_by_stage() {
     .await;
     assert_eq!(status, 400);
     assert_eq!(body["error"], "validation_error");
+}
+
+#[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
+async fn grade_regime_enforcement_high_school() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let term = terms_of_year(&app, &director, &year_id).await;
+    let term_id = term[0]["id"].as_str().expect("term id").to_string();
+    let second_term = term[1]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+    open_term(&app, &director, &year_id, &second_term).await;
+
+    let teacher = create_employee(&app, &director, "DOC-REG-HS", "teacher").await;
 
     // ── Bachillerato: 1.00–20.00 ──────────────────────────────────────────
     let high_school = level_by_number(&app, &director, "high_school", 3).await;
@@ -831,6 +846,7 @@ async fn grade_regime_enforcement_by_stage() {
 // ── 3. Una nota anulada se excluye del denominador ────────────────────────
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn grade_voiding_excludes_from_term_calculation() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
@@ -903,6 +919,7 @@ async fn grade_voiding_excludes_from_term_calculation() {
 // ── 4. Cierre de Bachillerato: decimal exacto y pesos completos ───────────
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn term_result_high_school_exact_decimal_no_ceil() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
@@ -1066,17 +1083,16 @@ async fn closed_term_and_closed_year_block_grading_mutations() {
     let term = terms_of_year(&app, &director, &year_id).await;
     let term_id = term[0]["id"].as_str().expect("term id").to_string();
     open_term(&app, &director, &year_id, &term_id).await;
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-WIN", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-    let evaluation =
-        create_evaluation(&app, &director, &cs.id, &term_id, "Examen", Some(100.0)).await;
+    let evaluation = create_evaluation(&app, &director, &cs.id, &term_id, "Examen", None).await;
     publish(&app, &director, &id_of(&evaluation)).await;
     let student = create_student(&app, &director, "EST-WIN").await;
     let enrollment = create_enrollment(&app, &director, &student, &course).await;
-    put_quantitative(&app, &director, &id_of(&evaluation), &enrollment, 15.0).await;
+    put_ebra(&app, &director, &id_of(&evaluation), &enrollment, "E").await;
 
     // Lapso cerrado: crear evaluación, cargar nota y recalcular se bloquean.
     patch_term(
@@ -1094,16 +1110,14 @@ async fn closed_term_and_closed_year_block_grading_mutations() {
         &cs.id,
         &json!({
             "term_id": term_id,
-            "title": "Nueva",
-            "weight_percentage": 1.0
+            "title": "Nueva"
         }),
     )
     .await;
     assert_eq!(status, 409);
     assert_eq!(body["error"], "academic_term_closed");
 
-    let (status, body) =
-        put_quantitative(&app, &director, &id_of(&evaluation), &enrollment, 16.0).await;
+    let (status, body) = put_ebra(&app, &director, &id_of(&evaluation), &enrollment, "B").await;
     assert_eq!(status, 409);
     assert_eq!(body["error"], "academic_term_closed");
 
@@ -1120,8 +1134,7 @@ async fn closed_term_and_closed_year_block_grading_mutations() {
         json!({ "force_open": true }),
     )
     .await;
-    let (status, body) =
-        put_quantitative(&app, &director, &id_of(&evaluation), &enrollment, 16.0).await;
+    let (status, body) = put_ebra(&app, &director, &id_of(&evaluation), &enrollment, "B").await;
     assert_eq!(status, 200, "force_open re-habilita: {body}");
 
     // Año cerrado: todo se bloquea con school_year_closed.
@@ -1133,16 +1146,14 @@ async fn closed_term_and_closed_year_block_grading_mutations() {
         &cs.id,
         &json!({
             "term_id": term_id,
-            "title": "Nueva",
-            "weight_percentage": 1.0
+            "title": "Nueva"
         }),
     )
     .await;
     assert_eq!(status, 409);
     assert_eq!(body["error"], "school_year_closed");
 
-    let (status, body) =
-        put_quantitative(&app, &director, &id_of(&evaluation), &enrollment, 17.0).await;
+    let (status, body) = put_ebra(&app, &director, &id_of(&evaluation), &enrollment, "A").await;
     assert_eq!(status, 409);
     assert_eq!(body["error"], "school_year_closed");
 
@@ -1249,60 +1260,47 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
     .await;
     assert_eq!(status, 403);
 
-    // ── Bachillerato: Profesor Guía + otra materia ───────────────────────
+    // ── Primaria: Docente Guía + otra materia ────────────────────────────
     let guide = create_employee(&app, &director, "DOC-GUIA", "teacher").await;
     let history_teacher = create_employee(&app, &director, "DOC-HIST", "teacher").await;
-    let high_school = level_by_number(&app, &director, "high_school", 4).await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
     let guide_math = create_subject(&app, &director, "Matemática Avanzada", false).await;
     let history = create_subject(&app, &director, "Historia", false).await;
-    let hs_course = create_course(&app, &director, &year_id, &high_school, Some(&guide)).await;
-    let guide_cs = add_course_subject(&app, &director, &hs_course, &guide_math, Some(&guide)).await;
+    let guide_course = create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
+    let guide_cs =
+        add_course_subject(&app, &director, &guide_course, &guide_math, Some(&guide)).await;
     let history_cs = add_course_subject(
         &app,
         &director,
-        &hs_course,
+        &guide_course,
         &history,
         Some(&history_teacher),
     )
     .await;
-    let guide_eval = create_evaluation(
-        &app,
-        &director,
-        &guide_cs.id,
-        &term_id,
-        "Examen",
-        Some(90.0),
-    )
-    .await;
-    let history_eval = create_evaluation(
-        &app,
-        &director,
-        &history_cs.id,
-        &term_id,
-        "Ensayo",
-        Some(100.0),
-    )
-    .await;
+    let guide_eval =
+        create_evaluation(&app, &director, &guide_cs.id, &term_id, "Examen", None).await;
+    let history_eval =
+        create_evaluation(&app, &director, &history_cs.id, &term_id, "Ensayo", None).await;
     publish(&app, &director, &id_of(&guide_eval)).await;
     publish(&app, &director, &id_of(&history_eval)).await;
-    let hs_student = create_student(&app, &director, "EST-GUIA").await;
-    let hs_enrollment = create_enrollment(&app, &director, &hs_student, &hs_course).await;
+    let guide_student = create_student(&app, &director, "EST-GUIA").await;
+    let guide_enrollment = create_enrollment(&app, &director, &guide_student, &guide_course).await;
 
     let guide_token = teacher_session(&app, &guide, "guia4@test.edu").await;
     let (status, body) = post_evaluation(
         &app,
         &guide_token,
         &guide_cs.id,
-        &json!({ "term_id": term_id, "title": "Examen propio", "weight_percentage": 10.0 }),
+        &json!({ "term_id": term_id, "title": "Examen propio" }),
     )
     .await;
     assert_eq!(status, 201, "el guía califica su materia: {body}");
-    put_quantitative(
+    put_ebra(
         &app,
         &guide_token,
         &id_of(&guide_eval),
-        &hs_enrollment,
-        15.0,
+        &guide_enrollment,
+        "E",
     )
     .await;
 
@@ -1314,18 +1312,18 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
         &app,
         &guide_token,
         &history_cs.id,
-        &json!({ "term_id": term_id, "title": "Intento ajeno", "weight_percentage": 1.0 }),
+        &json!({ "term_id": term_id, "title": "Intento ajeno" }),
     )
     .await;
     assert_eq!(status, 403);
     assert_eq!(body["error"], "forbidden");
 
-    let (status, _body) = put_quantitative(
+    let (status, _body) = put_ebra(
         &app,
         &guide_token,
         &id_of(&history_eval),
-        &hs_enrollment,
-        18.0,
+        &guide_enrollment,
+        "B",
     )
     .await;
     assert_eq!(status, 403);
@@ -1464,6 +1462,7 @@ fn scope_item<'a>(scope: &'a Value, course_subject_id: &str) -> &'a Value {
 // ── 8. Anual de Bachillerato: media exacta de 3 lapsos y CEIL ─────────────
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn annual_result_high_school_three_terms_average_and_ceil() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
@@ -1529,6 +1528,7 @@ async fn annual_result_high_school_three_terms_average_and_ceil() {
 // ── 9. Reparación de Bachillerato y rechazo por régimen/estado ────────────
 
 #[tokio::test]
+#[ignore = "TODO: high_school_stage_disabled"]
 async fn annual_result_high_school_remediation_lifecycle() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
@@ -1802,40 +1802,55 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     let year_id = id_of(&year);
     patch_year_status(&app, &director, &year_id, "active").await;
     let terms = terms_of_year(&app, &director, &year_id).await;
-    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
-    open_term(&app, &director, &year_id, &term_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        open_term(&app, &director, &year_id, term_id).await;
+    }
+    let term_id = term_ids[0].clone();
 
     let guide = create_employee(&app, &director, "DOC-GUIA-6B", "teacher").await;
     let specialist = create_employee(&app, &director, "DOC-ESP-6B", "teacher").await;
-    let high_school = level_by_number(&app, &director, "high_school", 4).await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
     let math = create_subject(&app, &director, "Matemática 6b", false).await;
     let history = create_subject(&app, &director, "Historia 6b", false).await;
-    let course = create_course(&app, &director, &year_id, &high_school, Some(&guide)).await;
+    let course = create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
     let math_cs = add_course_subject(&app, &director, &course, &math, Some(&guide)).await;
     let history_cs =
         add_course_subject(&app, &director, &course, &history, Some(&specialist)).await;
-    let math_eval = create_evaluation(
-        &app,
-        &director,
-        &math_cs.id,
-        &term_id,
-        "Examen de Matemática",
-        Some(100.0),
-    )
-    .await;
-    let history_eval = create_evaluation(
-        &app,
-        &director,
-        &history_cs.id,
-        &term_id,
-        "Ensayo de Historia",
-        Some(100.0),
-    )
-    .await;
-    publish(&app, &director, &id_of(&math_eval)).await;
-    publish(&app, &director, &id_of(&history_eval)).await;
     let student = create_student(&app, &director, "EST-6B-SCOPE").await;
     let enrollment = create_enrollment(&app, &director, &student, &course).await;
+
+    // Primaria exige los 3 lapsos calculados en todas las materias para el
+    // boletín; se preparan notas EBRA y cierres de lapso desde el inicio.
+    for (index, term_id) in term_ids.iter().enumerate() {
+        let math_eval = create_evaluation(
+            &app,
+            &director,
+            &math_cs.id,
+            term_id,
+            &format!("Examen de Matemática {}", index + 1),
+            None,
+        )
+        .await;
+        let history_eval = create_evaluation(
+            &app,
+            &director,
+            &history_cs.id,
+            term_id,
+            &format!("Ensayo de Historia {}", index + 1),
+            None,
+        )
+        .await;
+        publish(&app, &director, &id_of(&math_eval)).await;
+        publish(&app, &director, &id_of(&history_eval)).await;
+        put_ebra(&app, &director, &id_of(&math_eval), &enrollment, "E").await;
+        put_ebra(&app, &director, &id_of(&history_eval), &enrollment, "B").await;
+        calculate(&app, &director, &math_cs.id, term_id, json!({})).await;
+        calculate(&app, &director, &history_cs.id, term_id, json!({})).await;
+    }
 
     let guide_token = teacher_session(&app, &guide, "guia6b@test.edu").await;
     let specialist_token = teacher_session(&app, &specialist, "especialista6b@test.edu").await;
@@ -1847,7 +1862,7 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
         scope["stages"]
             .as_array()
             .expect("stages")
-            .contains(&json!("high_school"))
+            .contains(&json!("primary"))
     );
     assert_eq!(scope_item(&scope, &math_cs.id)["can_write"], true);
     assert_eq!(scope_item(&scope, &history_cs.id)["can_write"], false);
@@ -1873,7 +1888,7 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     );
     assert_eq!(
         math_book["course_subject"]["grading_regime"],
-        "quantitative_1_20"
+        "qualitative_primary"
     );
 
     let (status, history_book) = gradebook(&app, &guide_token, &history_cs.id, &term_id).await;
@@ -1954,7 +1969,7 @@ fn assert_identity(value: &Value, student_code: &str, subject_name: &str) {
     );
     assert_eq!(value["subject_name"], subject_name, "materia: {value}");
     assert_eq!(
-        value["grading_regime"], "quantitative_1_20",
+        value["grading_regime"], "qualitative_primary",
         "régimen: {value}"
     );
     assert_eq!(value["course"]["section"], "U", "sección: {value}");
@@ -1978,7 +1993,7 @@ async fn grade_term_and_annual_responses_embed_readable_identity() {
     let term_id = terms[0]["id"].as_str().expect("term id").to_string();
     open_term(&app, &director, &year_id, &term_id).await;
 
-    let third = level_by_number(&app, &director, "high_school", 3).await;
+    let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-ENRICH", "teacher").await;
     let subject_name = "Matemática Enriquecida";
     let subject = create_subject(&app, &director, subject_name, false).await;
@@ -1994,12 +2009,12 @@ async fn grade_term_and_annual_responses_embed_readable_identity() {
         &course_subject.id,
         &term_id,
         "Examen enriquecido",
-        Some(100.0),
+        None,
     )
     .await;
     let evaluation_id = id_of(&evaluation);
     publish(&app, &director, &evaluation_id).await;
-    let (status, body) = put_quantitative(&app, &director, &evaluation_id, &enrollment, 14.0).await;
+    let (status, body) = put_ebra(&app, &director, &evaluation_id, &enrollment, "E").await;
     assert_eq!(status, 200, "carga de nota falló: {body}");
 
     // Listado de notas: estudiante, materia, régimen, curso y lapso legibles.
@@ -2059,12 +2074,12 @@ async fn grade_term_and_annual_responses_embed_readable_identity() {
             &course_subject.id,
             &other_term_id,
             "Examen del lapso",
-            Some(100.0),
+            None,
         )
         .await;
         let other_id = id_of(&other);
         publish(&app, &director, &other_id).await;
-        let (status, body) = put_quantitative(&app, &director, &other_id, &enrollment, 14.0).await;
+        let (status, body) = put_ebra(&app, &director, &other_id, &enrollment, "E").await;
         assert_eq!(status, 200, "carga de nota del lapso falló: {body}");
         let (status, body) = calculate(
             &app,
