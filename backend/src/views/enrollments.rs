@@ -821,6 +821,54 @@ pub struct ListTeacherAssignmentsQuery {
 }
 
 // =============================================================================
+// Specialist assignments (especialista del año)
+// =============================================================================
+
+/// Payload de `POST /api/v1/specialist-assignments`.
+#[derive(Debug, Deserialize)]
+pub struct CreateSpecialistAssignmentRequest {
+    pub school_year_id: Uuid,
+    pub subject_id: Uuid,
+    pub employee_id: Uuid,
+}
+
+/// Query string de `GET /api/v1/specialist-assignments`.
+#[derive(Debug, Deserialize)]
+pub struct ListSpecialistAssignmentsQuery {
+    pub school_year_id: Option<Uuid>,
+    #[serde(flatten)]
+    pub pagination: PaginationQuery,
+}
+
+/// Query string de `DELETE /api/v1/specialist-assignments`.
+#[derive(Debug, Deserialize)]
+pub struct DeleteSpecialistAssignmentQuery {
+    pub school_year_id: Uuid,
+    pub subject_id: Uuid,
+    pub employee_id: Uuid,
+}
+
+/// Query string de `GET /api/v1/specialist-assignments/available-teachers`.
+#[derive(Debug, Deserialize)]
+pub struct AvailableTeachersQuery {
+    pub school_year_id: Uuid,
+    /// `homeroom` o `specialist`; ambos usan la misma unión de exclusiones.
+    #[serde(rename = "for")]
+    pub for_role: Option<String>,
+    /// Curso en edición: su Docente Guía actual sigue siendo elegible.
+    pub exclude_course_id: Option<Uuid>,
+}
+
+/// Especialista del año agrupado por `(materia, docente)`.
+#[derive(Debug, Serialize)]
+pub struct SpecialistAssignmentResponse {
+    pub subject: SubjectSummary,
+    pub employee: EmployeeSummary,
+    /// Cantidad de cursos/secciones del año que atiende.
+    pub course_subjects: usize,
+}
+
+// =============================================================================
 // Enrollments
 // =============================================================================
 

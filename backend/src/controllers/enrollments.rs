@@ -18,14 +18,17 @@ use crate::{
     errors,
     services::{
         audit::AuditActor,
-        enrollments::{course_subjects, courses, enrollments, subjects, teacher_assignments},
+        enrollments::{
+            course_subjects, courses, enrollments, specialists, subjects, teacher_assignments,
+        },
     },
     views::enrollments::{
-        CreateCourseRequest, CreateCourseSubjectRequest, CreateEnrollmentRequest,
-        CreateSubjectRequest, CreateTeacherAssignmentRequest, DeleteCourseSubjectQuery,
-        ListCoursesQuery, ListEnrollmentsQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery,
-        UpdateCourseRequest, UpdateCourseSubjectRequest, UpdateEnrollmentRequest,
-        UpdateSubjectRequest, UpdateTeacherAssignmentRequest,
+        AvailableTeachersQuery, CreateCourseRequest, CreateCourseSubjectRequest,
+        CreateEnrollmentRequest, CreateSpecialistAssignmentRequest, CreateSubjectRequest,
+        CreateTeacherAssignmentRequest, DeleteCourseSubjectQuery, DeleteSpecialistAssignmentQuery,
+        ListCoursesQuery, ListEnrollmentsQuery, ListSpecialistAssignmentsQuery, ListSubjectsQuery,
+        ListTeacherAssignmentsQuery, UpdateCourseRequest, UpdateCourseSubjectRequest,
+        UpdateEnrollmentRequest, UpdateSubjectRequest, UpdateTeacherAssignmentRequest,
     },
 };
 
@@ -258,8 +261,52 @@ async fn delete_teacher_assignment(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Enrollments ────────────────────────────────────────────────────────────
+// ── Specialist assignments (especialista del año) ──────────────────────────
 
+#[debug_handler]
+async fn create_specialist_assignment(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    _: RequirePermission<TeacherAssignmentManage>,
+    Json(req): Json<CreateSpecialistAssignmentRequest>,
+) -> Result<Response> {
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(specialists::create_specialist_assignment(&ctx, &req, &actor).await?)
+}
+
+#[debug_handler]
+async fn list_specialist_assignments(
+    State(ctx): State<AppContext>,
+    Query(query): Query<ListSpecialistAssignmentsQuery>,
+    _: RequirePermission<TeacherAssignmentRead>,
+) -> Result<Response> {
+    format::json(specialists::list_specialist_assignments(&ctx, &query).await?)
+}
+
+#[debug_handler]
+async fn delete_specialist_assignment(
+    State(ctx): State<AppContext>,
+    Query(query): Query<DeleteSpecialistAssignmentQuery>,
+    user: CurrentUser,
+    _: RequirePermission<TeacherAssignmentManage>,
+) -> Result<Response> {
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    specialists::delete_specialist_assignment(&ctx, &query, &actor).await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
+}
+
+#[debug_handler]
+async fn available_teachers(
+    State(ctx): State<AppContext>,
+    Query(query): Query<AvailableTeachersQuery>,
+    _: RequirePermission<TeacherAssignmentRead>,
+) -> Result<Response> {
+    format::json(specialists::available_teachers(&ctx, &query).await?)
+}
+
+// ── Enrollments ────────────────────────────────────────────────────────────
 #[debug_handler]
 async fn create_enrollment(
     State(ctx): State<AppContext>,
@@ -344,6 +391,16 @@ pub fn routes() -> Routes {
             get(get_teacher_assignment)
                 .patch(update_teacher_assignment)
                 .delete(delete_teacher_assignment),
+        )
+        .add(
+            "/specialist-assignments",
+            get(list_specialist_assignments)
+                .post(create_specialist_assignment)
+                .delete(delete_specialist_assignment),
+        )
+        .add(
+            "/specialist-assignments/available-teachers",
+            get(available_teachers),
         )
         .add(
             "/enrollments",
