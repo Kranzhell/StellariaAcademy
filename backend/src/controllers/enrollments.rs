@@ -22,10 +22,10 @@ use crate::{
     },
     views::enrollments::{
         CreateCourseRequest, CreateCourseSubjectRequest, CreateEnrollmentRequest,
-        CreateSubjectRequest, CreateTeacherAssignmentRequest, ListCoursesQuery,
-        ListEnrollmentsQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery, UpdateCourseRequest,
-        UpdateCourseSubjectRequest, UpdateEnrollmentRequest, UpdateSubjectRequest,
-        UpdateTeacherAssignmentRequest,
+        CreateSubjectRequest, CreateTeacherAssignmentRequest, DeleteCourseSubjectQuery,
+        ListCoursesQuery, ListEnrollmentsQuery, ListSubjectsQuery, ListTeacherAssignmentsQuery,
+        UpdateCourseRequest, UpdateCourseSubjectRequest, UpdateEnrollmentRequest,
+        UpdateSubjectRequest, UpdateTeacherAssignmentRequest,
     },
 };
 
@@ -186,9 +186,16 @@ async fn update_course_subject(
 async fn delete_course_subject(
     State(ctx): State<AppContext>,
     Path((course_id, course_subject_id)): Path<(Uuid, Uuid)>,
+    Query(query): Query<DeleteCourseSubjectQuery>,
     _: RequirePermission<CourseSubjectManage>,
 ) -> Result<Response> {
-    course_subjects::delete(&ctx, course_id, course_subject_id).await?;
+    course_subjects::delete(
+        &ctx,
+        course_id,
+        course_subject_id,
+        query.propagate_to_siblings,
+    )
+    .await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 

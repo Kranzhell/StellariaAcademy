@@ -784,6 +784,203 @@ async fn new_section_without_a_pensum_source_starts_empty() {
     assert!(course["copied_from_course_id"].is_null());
 }
 
+// ── Sincronización opcional entre secciones hermanas ───────────────────────
+
+#[tokio::test]
+async fn propagating_a_subject_keeps_sibling_pensums_aligned() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let previous_teacher = create_employee(&app, &token, "DOC-001", "teacher").await;
+    let new_teacher = create_employee(&app, &token, "DOC-002", "teacher").await;
+
+    let first = create_course(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&previous_teacher)),
+        30,
+    )
+    .await;
+    let second = create_course(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&new_teacher)),
+        30,
+    )
+    .await;
+    let subject = create_subject(&app, &token, "Matemática", false).await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&first)))
+        .add_header(key, value)
+        .json(&json!({
+            "subject_id": id_of(&subject),
+            "weekly_hours": 5,
+            "propagate_to_siblings": true
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+
+    let (_, siblings) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+    assert_eq!(siblings["total_items"], 1);
+    assert_eq!(siblings["items"][0]["weekly_hours"], 5);
+
+    // La sección hermana auto-asigna su propio Docente de Aula a la materia
+    // regular recién propagada.
+    let propagated_cs = course_subject_id_for(&siblings, &id_of(&subject));
+    let assignments = assignments_for_course_subject(&app, &propagated_cs).await;
+    let primaries = active_primary(&assignments);
+    assert_eq!(primaries.len(), 1);
+    assert_eq!(primaries[0].employee_id, uuid(&id_of(&new_teacher)));
+}
+
+#[tokio::test]
+async fn propagating_weekly_hours_updates_every_sibling() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let high_school = level_id(&app, &token, "high_school").await;
+
+    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let subject = create_subject(&app, &token, "Física", false).await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&first)))
+        .add_header(key, value)
+        .json(&json!({
+            "subject_id": id_of(&subject),
+            "weekly_hours": 4,
+            "propagate_to_siblings": true
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+    let course_subject_id = id_of(&body_json(&created.text()));
+
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!(
+            "/api/v1/courses/{}/subjects/{course_subject_id}",
+            id_of(&first)
+        ))
+        .add_header(key, value)
+        .json(&json!({ "weekly_hours": 7, "propagate_to_siblings": true }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+
+    let (_, siblings) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+    assert_eq!(siblings["items"][0]["weekly_hours"], 7);
+}
+
+#[tokio::test]
+async fn propagating_a_delete_removes_the_subject_from_siblings() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let high_school = level_id(&app, &token, "high_school").await;
+
+    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let subject = create_subject(&app, &token, "Química", false).await;
+
+    let (key, value) = header(&token);
+    let created = app
+        .server
+        .post(&format!("/api/v1/courses/{}/subjects", id_of(&first)))
+        .add_header(key, value)
+        .json(&json!({
+            "subject_id": id_of(&subject),
+            "weekly_hours": 4,
+            "propagate_to_siblings": true
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201);
+    let course_subject_id = id_of(&body_json(&created.text()));
+
+    let (key, value) = header(&token);
+    let deleted = app
+        .server
+        .delete(&format!(
+            "/api/v1/courses/{}/subjects/{course_subject_id}?propagate_to_siblings=true",
+            id_of(&first)
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 204);
+
+    let (_, siblings) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+    assert_eq!(
+        siblings["total_items"], 0,
+        "la materia también sale de la sección hermana"
+    );
+}
+
+#[tokio::test]
+async fn without_propagation_siblings_are_untouched() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let high_school = level_id(&app, &token, "high_school").await;
+
+    let first = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let second = create_course(&app, &token, &year_id, &high_school, None, 30).await;
+    let subject = create_subject(&app, &token, "Historia", false).await;
+
+    add_course_subject(&app, &token, &id_of(&first), &id_of(&subject), None).await;
+
+    let (_, siblings) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&second)
+        ),
+    )
+    .await;
+    assert_eq!(
+        siblings["total_items"], 0,
+        "sin el flag, la sección hermana no cambia"
+    );
+}
+
 #[tokio::test]
 async fn course_homeroom_must_be_an_active_teaching_employee() {
     let app = TestApp::spawn().await;

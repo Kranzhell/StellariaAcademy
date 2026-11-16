@@ -434,6 +434,9 @@ pub struct ListCoursesQuery {
 /// con `teacher_role` (default `primary`). Si no viene y el curso es de
 /// Preescolar/Primaria con materia regular y Docente de Aula, el servicio
 /// auto-asigna al docente de aula.
+///
+/// `propagate_to_siblings` replica el alta en las demás secciones del mismo
+/// `(año, nivel)` para mantener alineado el pensum del grado.
 #[derive(Debug, Deserialize)]
 pub struct CreateCourseSubjectRequest {
     pub subject_id: Uuid,
@@ -442,6 +445,8 @@ pub struct CreateCourseSubjectRequest {
     pub report_card_order: Option<i32>,
     pub teacher_employee_id: Option<Uuid>,
     pub teacher_role: Option<String>,
+    #[serde(default)]
+    pub propagate_to_siblings: bool,
 }
 
 impl CreateCourseSubjectRequest {
@@ -470,6 +475,9 @@ impl CreateCourseSubjectRequest {
 pub struct UpdateCourseSubjectRequest {
     pub weekly_hours: Option<i16>,
     pub report_card_order: Option<i32>,
+    /// Replica los cambios de horas/orden en las secciones hermanas.
+    #[serde(default)]
+    pub propagate_to_siblings: bool,
 }
 
 impl UpdateCourseSubjectRequest {
@@ -489,6 +497,14 @@ impl UpdateCourseSubjectRequest {
         }
         validate_report_order(self.report_card_order)
     }
+}
+
+/// Query string de `DELETE /api/v1/courses/{course_id}/subjects/{id}`.
+#[derive(Debug, Default, Deserialize)]
+pub struct DeleteCourseSubjectQuery {
+    /// Quita la materia también de las secciones hermanas.
+    #[serde(default)]
+    pub propagate_to_siblings: bool,
 }
 
 #[derive(Debug, Serialize)]

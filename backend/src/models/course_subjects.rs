@@ -61,6 +61,28 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Busca la materia activa de un curso por `subject_id`.
+    ///
+    /// La usan la propagación y la herencia de pensum entre secciones, donde
+    /// el identificador relevante es la materia del catálogo y no la fila de
+    /// `course_subjects` de una sección concreta.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_active_in_course_by_subject(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+        subject_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::SubjectId.eq(subject_id))
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?)
+    }
+
     /// Lista las materias activas de un curso con su materia, paginadas.
     ///
     /// # Errors

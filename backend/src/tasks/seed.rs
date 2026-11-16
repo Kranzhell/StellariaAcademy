@@ -660,6 +660,7 @@ async fn add_course_subject(
             report_card_order: Some(order),
             teacher_employee_id,
             teacher_role: None,
+            propagate_to_siblings: false,
         },
     )
     .await?;
