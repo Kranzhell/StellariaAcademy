@@ -49,8 +49,8 @@ use crate::{
             LinkGuardianRequest, PersonInput,
         },
         enrollments::{
-            CreateCourseRequest, CreateCourseSubjectRequest, CreateEnrollmentRequest,
-            CreateSubjectRequest,
+            CourseResponse, CreateCourseRequest, CreateCourseSubjectRequest,
+            CreateEnrollmentRequest, CreateSubjectRequest,
         },
         grading::{
             CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, RemediationRequest,
@@ -373,16 +373,22 @@ struct Subjects {
     ingles: Uuid,
     educacion_fisica: Uuid,
     historia: Uuid,
+    fisica: Uuid,
+    quimica: Uuid,
 }
 
+/// El `code` de cada materia declara su alcance en el pensum (`PRE`, `PRI`,
+/// `BAC`, `BAC{n}`); la UI filtra por él en el selector de materias.
 async fn create_subjects(ctx: &AppContext) -> Result<Subjects> {
-    let lengua = create_subject(ctx, "LEN", "Lengua y Literatura", false, 1).await?;
-    let matematica = create_subject(ctx, "MAT", "Matemática", false, 2).await?;
-    let ciencias = create_subject(ctx, "CNA", "Ciencias Naturales", false, 3).await?;
-    let sociales = create_subject(ctx, "CSO", "Ciencias Sociales", false, 4).await?;
-    let ingles = create_subject(ctx, "ING", "Inglés", true, 5).await?;
-    let educacion_fisica = create_subject(ctx, "EFI", "Educación Física", true, 6).await?;
-    let historia = create_subject(ctx, "HVE", "Historia de Venezuela", true, 7).await?;
+    let lengua = create_subject(ctx, "LEN.PRE.PRI", "Lengua y Literatura", false, 1).await?;
+    let matematica = create_subject(ctx, "MAT.PRI.BAC", "Matemática", false, 2).await?;
+    let ciencias = create_subject(ctx, "CNA.PRE.PRI", "Ciencias Naturales", false, 3).await?;
+    let sociales = create_subject(ctx, "CSO.PRI", "Ciencias Sociales", false, 4).await?;
+    let ingles = create_subject(ctx, "ING.PRI.BAC", "Inglés", true, 5).await?;
+    let educacion_fisica = create_subject(ctx, "EFI.PRI.BAC", "Educación Física", true, 6).await?;
+    let historia = create_subject(ctx, "HVE.BAC", "Historia de Venezuela", true, 7).await?;
+    let fisica = create_subject(ctx, "FIS.BAC3", "Física", false, 8).await?;
+    let quimica = create_subject(ctx, "QUI.BAC3", "Química", false, 9).await?;
     tracing::info!("seed: materias del pensum creadas");
     Ok(Subjects {
         lengua,
@@ -392,6 +398,8 @@ async fn create_subjects(ctx: &AppContext) -> Result<Subjects> {
         ingles,
         educacion_fisica,
         historia,
+        fisica,
+        quimica,
     })
 }
 
@@ -475,7 +483,9 @@ async fn build_preescolar(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "preschool", 3).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.preescolar_teacher)).await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.preescolar_teacher))
+        .await?
+        .id;
     let course_subjects = vec![
         add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
         add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
@@ -505,7 +515,9 @@ async fn build_primary(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "primary", 4).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher)).await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher))
+        .await?
+        .id;
     let course_subjects = vec![
         add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
         add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
@@ -552,7 +564,9 @@ async fn build_bachillerato(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "high_school", 3).await?;
-    let course_id = create_course(ctx, demo.year_id, level, Some(staff.history_teacher)).await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.history_teacher))
+        .await?
+        .id;
     let course_subjects = vec![
         add_course_subject(
             ctx,
@@ -594,6 +608,22 @@ async fn build_bachillerato(
             5,
         )
         .await?,
+        add_course_subject(
+            ctx,
+            course_id,
+            subjects.fisica,
+            Some(staff.science_teacher),
+            6,
+        )
+        .await?,
+        add_course_subject(
+            ctx,
+            course_id,
+            subjects.quimica,
+            Some(staff.science_teacher),
+            7,
+        )
+        .await?,
     ];
     let enrollments = create_students_and_enrollments(
         ctx,
@@ -605,6 +635,16 @@ async fn build_bachillerato(
         ],
     )
     .await?;
+
+    // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) y
+    // hereda automáticamente el pensum de la sección hermana.
+    let sibling = create_course(ctx, demo.year_id, level, Some(staff.language_teacher)).await?;
+    tracing::info!(
+        section = %sibling.section,
+        copied = sibling.copied_course_subjects,
+        "seed: segunda sección de 3.er Año con pensum heredado"
+    );
+
     Ok(CourseSeed {
         course_id,
         course_subjects,
@@ -630,8 +670,8 @@ async fn create_course(
     year_id: Uuid,
     level_id: Uuid,
     homeroom_teacher_id: Option<Uuid>,
-) -> Result<Uuid> {
-    let course = courses::create(
+) -> Result<CourseResponse> {
+    courses::create(
         ctx,
         &CreateCourseRequest {
             school_year_id: year_id,
@@ -640,8 +680,7 @@ async fn create_course(
             max_capacity: 30,
         },
     )
-    .await?;
-    Ok(course.id)
+    .await
 }
 
 async fn add_course_subject(
