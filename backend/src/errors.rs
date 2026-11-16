@@ -113,6 +113,27 @@ pub fn business_conflict(code: &str, message: impl Into<String>) -> Error {
     custom(StatusCode::CONFLICT, code, message)
 }
 
+/// `409 high_school_stage_disabled` — la etapa Bachillerato está apagada
+/// (Etapa 6): no se activan sus niveles ni se crean cursos en ellos.
+#[must_use]
+pub fn high_school_stage_disabled() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "high_school_stage_disabled",
+        "High school stage is disabled",
+    )
+}
+
+/// `409 academic_level_inactive` — el nivel no está habilitado para matrícula.
+#[must_use]
+pub fn academic_level_inactive() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "academic_level_inactive",
+        "Academic level is not active",
+    )
+}
+
 /// `500 internal_error` — error no expuesto al cliente.
 #[must_use]
 pub fn internal_error() -> Error {

@@ -396,6 +396,10 @@ async fn academic_levels_are_listed_seeded_and_toggleable() {
         .find(|level| level["stage"] == "high_school")
         .expect("high_school level");
     assert_eq!(high_school["grading_regime"], "quantitative_1_20");
+    assert_eq!(
+        high_school["is_active"], false,
+        "Bachillerato se lista deshabilitado"
+    );
 
     let level_id = levels[0]["id"].as_str().expect("level id");
     let (status, updated) = patch_json(
@@ -410,6 +414,43 @@ async fn academic_levels_are_listed_seeded_and_toggleable() {
 
     let (_, level) = get_json(&app, &format!("/api/v1/academic-levels/{level_id}"), &token).await;
     assert_eq!(level["is_active"], false);
+}
+
+#[tokio::test]
+async fn high_school_levels_are_locked_to_inactive() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+
+    let (status, levels) = get_json(&app, "/api/v1/academic-levels", &token).await;
+    assert_eq!(status, 200);
+    let levels = levels.as_array().expect("levels array");
+    let high_school = levels
+        .iter()
+        .find(|level| level["stage"] == "high_school")
+        .expect("high_school level");
+    assert_eq!(
+        high_school["is_active"], false,
+        "Bachillerato se lista siempre deshabilitado"
+    );
+    let level_id = high_school["id"].as_str().expect("level id");
+
+    let (status, body) = patch_json(
+        &app,
+        &format!("/api/v1/academic-levels/{level_id}"),
+        &token,
+        json!({ "is_active": true }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "high_school_stage_disabled");
+
+    let (status, level) =
+        get_json(&app, &format!("/api/v1/academic-levels/{level_id}"), &token).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        level["is_active"], false,
+        "el detalle también fuerza is_active = false"
+    );
 }
 
 #[tokio::test]
