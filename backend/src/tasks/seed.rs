@@ -25,8 +25,8 @@ use uuid::Uuid;
 
 use crate::{
     models::{
-        _entities::sea_orm_active_enums::{AcademicStage, TeacherAssignmentStatus},
-        academic_levels, course_subjects as course_subjects_model, teacher_assignments,
+        _entities::sea_orm_active_enums::TeacherAssignmentStatus,
+        course_subjects as course_subjects_model, teacher_assignments,
         users::{self, RegisterParams},
     },
     services::{
@@ -113,7 +113,6 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     tracing::info!(director = DIRECTOR_USERNAME, "seed: director creado");
 
     let demo = create_calendar(ctx, &actor).await?;
-    deactivate_high_school_levels(ctx).await?;
     let staff = create_staff(ctx).await?;
     let specialties = create_subjects(ctx).await?;
 
@@ -183,33 +182,6 @@ async fn create_calendar(ctx: &AppContext, actor: &AuditActor) -> Result<Demo> {
         year_id: year.id,
         term_ids: term_models.iter().map(|term| term.id).collect(),
     })
-}
-
-/// Apaga los niveles de Bachillerato en la base (Etapa 6).
-///
-/// `m0002` los sembró activos y las migraciones no se tocan; la seed escribe
-/// `is_active = false` para que el catálogo quede coherente con el candado de
-/// la API (los servicios además normalizan la etapa a inactiva).
-async fn deactivate_high_school_levels(ctx: &AppContext) -> Result<()> {
-    let levels = academic_levels::Entity::find()
-        .filter(academic_levels::Column::Stage.eq(AcademicStage::HighSchool))
-        .all(&ctx.db)
-        .await?;
-    let mut deactivated = 0_u64;
-    for level in levels {
-        if !level.is_active {
-            continue;
-        }
-        let mut active: academic_levels::ActiveModel = level.into();
-        active.is_active = ActiveValue::Set(false);
-        active.update(&ctx.db).await?;
-        deactivated += 1;
-    }
-    tracing::info!(
-        deactivated,
-        "seed: niveles de Bachillerato deshabilitados (Etapa 6)"
-    );
-    Ok(())
 }
 
 // ── Personal ───────────────────────────────────────────────────────────────
