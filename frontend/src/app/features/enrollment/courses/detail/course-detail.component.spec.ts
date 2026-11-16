@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { CourseResponse, Page, SubjectResponse } from '@features/enrollment/enrollment.types';
+import { CourseResponse, Page } from '@features/enrollment/enrollment.types';
 import { environment } from '@env/environment';
 
 import { CourseDetailComponent } from './course-detail.component';
@@ -46,22 +46,7 @@ const emptyCourseSubjects: Page<unknown> = {
 
 const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
 const enrollmentCountUrl = `${environment.apiBaseUrl}/enrollments?course_id=${COURSE_ID}&status=active&page=1&page_size=1`;
-const pensumUrl = `${environment.apiBaseUrl}/subjects?stage=primary&page=1&page_size=100`;
-const emptySubjectsPage = {
-  items: [],
-  page: 1,
-  page_size: 100,
-  total_pages: 1,
-  total_items: 0,
-};
-const siblingsUrl = `${environment.apiBaseUrl}/courses?school_year_id=${course.school_year_id}&academic_level_id=${course.academic_level_id}&page=1&page_size=100`;
-const siblingsPage = {
-  items: [course],
-  page: 1,
-  page_size: 100,
-  total_pages: 1,
-  total_items: 1,
-};
+
 const activeEnrollments = {
   items: [],
   page: 1,
@@ -89,27 +74,6 @@ const homeroomCourse: CourseResponse = {
     last_names: 'Hopper',
   },
 };
-
-const subjectsCatalog: SubjectResponse[] = [
-  {
-    id: 'subject-music',
-    code: 'MUS',
-    name: 'Música',
-    is_specialty: true,
-    report_card_order: null,
-    applies_to_preschool: false,
-    applies_to_primary: true,
-  },
-  {
-    id: 'subject-science',
-    code: 'CNA',
-    name: 'Ciencias Naturales',
-    is_specialty: false,
-    report_card_order: null,
-    applies_to_preschool: true,
-    applies_to_primary: false,
-  },
-];
 
 describe('CourseDetailComponent', () => {
   let fixture: ComponentFixture<CourseDetailComponent>;
@@ -164,18 +128,14 @@ describe('CourseDetailComponent', () => {
     courseReq.flush(course);
     const csReq = http.expectOne(courseSubjectsUrl);
     csReq.flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
   });
 
   it('renders the course section and year-school label', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');
@@ -187,9 +147,7 @@ describe('CourseDetailComponent', () => {
       .expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`)
       .flush({ ...course, section: 'U' });
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección Única');
   });
@@ -198,9 +156,7 @@ describe('CourseDetailComponent', () => {
     await createComponent(Role.Director);
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -219,9 +175,7 @@ describe('CourseDetailComponent', () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Lovelace, Ada (DOC-1)');
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -249,9 +203,7 @@ describe('CourseDetailComponent', () => {
       total_pages: 1,
       total_items: 1,
     });
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     http
       .expectOne(
         `${environment.apiBaseUrl}/teacher-assignments?course_subject_id=cs-1&page=1&page_size=20`,
@@ -287,63 +239,27 @@ describe('CourseDetailComponent', () => {
     expect(text).toContain('Especialidad');
     expect(text).toContain('Principal:');
     expect(text).toContain('Lovelace, Ada');
-  });
 
-  it('keeps subjects from other stages behind an explicit toggle', async () => {
-    await createComponent(Role.Director);
-    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
-    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush({
-      ...siblingsPage,
-      items: [
-        course,
-        { ...course, id: '00000000-0000-0000-0000-0000000000a2', section: 'B' },
-      ],
-      total_items: 2,
-    });
-    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
-    fixture.detectChanges();
-
-    fixture.debugElement
-      .query(By.css('[data-testid="open-add-subject"]'))
-      .nativeElement.click();
-    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=100`).flush({
-      items: subjectsCatalog,
-      page: 1,
-      page_size: 100,
-      total_pages: 1,
-      total_items: subjectsCatalog.length,
-    });
-    fixture.detectChanges();
-
-    const component = fixture.componentInstance;
-    const labels = () => component['subjectOptions']().map((option) => option.label);
-    expect(labels()).toEqual(['MUS · Música']);
-    expect(
-      fixture.debugElement.query(By.css('[data-testid="add-subject-propagate"]')),
-    ).not.toBeNull();
-
-    const toggle = fixture.debugElement.query(
-      By.css('[data-testid="add-subject-other-stages"]'),
-    ).nativeElement as HTMLInputElement;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(labels()).toEqual([
-      'MUS · Música',
-      'CNA · Ciencias Naturales · Preescolar',
-    ]);
+    // La lista es solo lectura: no hay excepciones de pensum por curso.
+    for (const testId of [
+      'open-add-subject',
+      'open-edit-cs',
+      'open-remove-cs',
+      'open-assign',
+      'assign-specialist',
+      'config-add-subject',
+    ]) {
+      expect(fixture.debugElement.query(By.css(`[data-testid="${testId}"]`))).toBeNull();
+    }
+    const links = fixture.debugElement.queryAll(By.css('a[href="/enrollment/teacher-assignments"]'));
+    expect(links.length).toBeGreaterThan(0);
   });
 
   it('shows the classroom team in the course card', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent as string;
@@ -366,9 +282,7 @@ describe('CourseDetailComponent', () => {
     await createComponent(Role.Director);
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     fixture.debugElement
@@ -438,9 +352,7 @@ describe('CourseDetailComponent', () => {
     await createComponent(Role.Director);
     http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
-    http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
-    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     const block = fixture.debugElement.query(By.css('[data-testid="course-config-status"]'));

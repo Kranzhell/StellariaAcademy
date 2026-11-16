@@ -152,16 +152,6 @@
             Abrir nueva sección de {{ levelLabel() }}
           </button>
         }
-        @if (canManageSubjects() && courseSubjects().length === 0) {
-          <button
-            type="button"
-            data-testid="config-add-subject"
-            (click)="openAddSubjectDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-            Agregar materia
-          </button>
-        }
         @if (canEnroll()) {
           <a
             data-testid="config-enroll"
@@ -175,75 +165,27 @@
       </div>
     </section>
 
-    <section class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
-      <div class="flex flex-wrap items-start justify-between gap-2">
+    <section class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-1">
-          <h2 class="text-lg font-medium text-(--color-text)">Pensum del grado</h2>
+          <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
           <p class="text-xs text-(--color-text-muted)">
-            Marca las materias que se dictan en este curso. Sin excepciones, el curso usa el pensum completo de su etapa.
+            El pensum se define por materia y etapa; aquí solo se consulta quién la dicta.
           </p>
         </div>
-        @if (hasSiblings()) {
-          <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
-            <input
-              type="checkbox"
-              data-testid="pensum-propagate"
-              class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
-              [checked]="propagatePensum()"
-              (change)="togglePropagatePensum($event)" />
-            <span>Aplicar a las secciones hermanas</span>
-          </label>
-        }
-      </div>
-      @if (pensumError(); as err) {
-        <p role="alert" class="text-xs text-(--color-danger)">{{ err }}</p>
-      }
-      @if (pensumLoading()) {
-        <p class="text-sm text-(--color-text-muted)">Cargando catálogo…</p>
-      } @else if (pensumRows().length === 0) {
-        <p class="text-sm text-(--color-text-muted)">No hay materias del catálogo para esta etapa.</p>
-      } @else {
-        <ul class="grid gap-2 sm:grid-cols-2">
-          @for (row of pensumRows(); track row.subject.id) {
-            <li>
-              <label class="flex items-center gap-2.5 rounded-lg border border-(--color-border) p-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  class="size-4 rounded border-(--color-border) accent-(--color-accent)"
-                  [checked]="row.courseSubject !== null"
-                  [disabled]="!canManageSubjects() || pensumSaving() === row.subject.id"
-                  (change)="togglePensumEvent(row.subject, $event)" />
-                <span class="flex flex-col min-w-0">
-                  <span class="text-(--color-text) truncate">{{ row.subject.name }}</span>
-                  <span class="text-xs text-(--color-text-muted)">
-                    {{ row.subject.is_specialty ? 'Especialidad' : 'Regular' }} · {{ stageLabel(row.subject) }}
-                  </span>
-                </span>
-              </label>
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
-    <section class="flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
-        @if (canManageSubjects()) {
-        <button
-          type="button"
-          data-testid="open-add-subject"
-          (click)="openAddSubjectDialog()"
-          class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
-          Agregar materia
-        </button>
-        }
+        <a
+          routerLink="/enrollment/teacher-assignments"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">assignment_ind</span>
+          Gestionar asignaciones
+        </a>
       </div>
       @if (csLoading()) {
         <p class="text-sm text-(--color-text-muted)">Cargando…</p>
       } @else if (courseSubjects().length === 0) {
-        <p class="text-sm text-(--color-text-muted)">Este curso aún no tiene materias asignadas.</p>
+        <p data-testid="no-course-subjects" class="text-sm text-(--color-text-muted)">
+          Este curso aún no tiene materias asignadas.
+        </p>
       } @else {
         <ul class="grid gap-2 sm:grid-cols-2">
           @for (cs of courseSubjects(); track cs.id) {
@@ -254,42 +196,15 @@
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ specialtyTone(cs) }}">
                   {{ specialtyLabel(cs) }}
                 </span>
-                <span class="text-xs text-(--color-text-muted) shrink-0">{{ cs.weekly_hours }}h/sem</span>
-                <span class="text-xs text-(--color-text-muted) shrink-0">{{ courseSubjectRegime(cs) }}</span>
-                @if (canManageSubjects()) {
-                <button
-                  type="button"
-                  data-testid="open-edit-cs"
-                  (click)="openEditCourseSubjectDialog(cs)"
-                  class="size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
-                  aria-label="Editar materia del curso">
-                  <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
-                </button>
-                }
-                @if (canManageSubjects()) {
-                <button
-                  type="button"
-                  data-testid="open-remove-cs"
-                  (click)="openRemoveCourseSubjectDialog(cs)"
-                  class="size-7 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
-                  aria-label="Quitar materia del curso">
-                  <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
-                </button>
-                }
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 @if (activeTeachers(cs).length === 0) {
-                  <span class="text-(--color-text-muted)">Sin docente asignado</span>
-                  @if (cs.is_specialty && canManageAssignments()) {
-                    <button
-                      type="button"
-                      data-testid="assign-specialist"
-                      (click)="openSpecialistDialog(cs)"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium hover:opacity-90 transition-opacity">
-                      <span class="material-symbols-outlined text-sm" aria-hidden="true">person_add</span>
-                      Asignar especialista
-                    </button>
-                  }
+                  <span class="text-(--color-text-muted)">Sin docente asignado.</span>
+                  <a
+                    routerLink="/enrollment/teacher-assignments"
+                    class="font-medium text-(--color-accent) hover:underline">
+                    Asignar en especialistas del año
+                  </a>
                 } @else {
                   @for (teacher of activeTeachers(cs); track teacher.id) {
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text)">
@@ -303,124 +218,9 @@
           }
         </ul>
       }
-      <div>
-        @if (canManageAssignments()) {
-        <button
-          type="button"
-          data-testid="open-assign"
-          (click)="openAssignDialog()"
-          [disabled]="courseSubjects().length === 0"
-          class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-(--color-surface) border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">person_add</span>
-          Asignar docente a una materia
-        </button>
-        }
-      </div>
     </section>
   }
 </section>
-
-<stl-form-dialog
-  [open]="addOpen()"
-  title="Agregar materia al curso"
-  [submitting]="addSubmitting()"
-  [errorMessage]="addError()"
-  [formId]="addFormId"
-  submitLabel="Agregar"
-  (openChange)="addOpen.set($event)"
-  (cancel)="closeAddSubjectDialog()">
-  <form [id]="addFormId" [formGroup]="addForm" (ngSubmit)="submitAddSubject()" class="flex flex-col gap-4" novalidate>
-    <stl-select
-      inputId="cs-subject"
-      label="Materia"
-      [options]="subjectOptions()"
-      [required]="true"
-      [invalid]="addForm.controls.subject_id.invalid && addForm.controls.subject_id.touched"
-      [touched]="addForm.controls.subject_id.touched"
-      helperText="Se muestran las materias del nivel del curso y las globales."
-      [formControl]="addForm.controls.subject_id" />
-    <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
-      <input
-        type="checkbox"
-        data-testid="add-subject-other-stages"
-        class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
-        [checked]="showOtherStages()"
-        (change)="toggleOtherStages($event)" />
-      <span>Mostrar también materias de la otra etapa</span>
-    </label>
-    @if (hasSiblings()) {
-      <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
-        <input
-          type="checkbox"
-          data-testid="add-subject-propagate"
-          class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
-          [checked]="propagateAdd()"
-          (change)="togglePropagateAdd($event)" />
-        <span>Aplicar a todas las secciones del nivel</span>
-      </label>
-    }
-    <div class="grid gap-3 sm:grid-cols-2">
-      <stl-text-input
-        inputId="cs-weekly-hours"
-        label="Horas semanales"
-        type="number"
-        helperText="Carga horaria. Default 0."
-        [invalid]="addForm.controls.weekly_hours.invalid && addForm.controls.weekly_hours.touched"
-        [touched]="addForm.controls.weekly_hours.touched"
-        [formControl]="addForm.controls.weekly_hours" />
-    </div>
-  </form>
-</stl-form-dialog>
-
-<stl-form-dialog
-  [open]="assignOpen()"
-  title="Asignar docente"
-  [submitting]="assignSubmitting()"
-  [errorMessage]="assignError()"
-  [formId]="assignFormId"
-  submitLabel="Asignar"
-  (openChange)="assignOpen.set($event)"
-  (cancel)="closeAssignDialog()">
-  <form [id]="assignFormId" [formGroup]="assignForm" (ngSubmit)="submitAssign()" class="flex flex-col gap-4" novalidate>
-    <stl-select
-      inputId="ta-cs"
-      label="Materia del curso"
-      [options]="courseSubjectOptions()"
-      [required]="true"
-      [invalid]="assignForm.controls.course_subject_id.invalid && assignForm.controls.course_subject_id.touched"
-      [touched]="assignForm.controls.course_subject_id.touched"
-      helperText="Solo materias asignadas a este curso."
-      [formControl]="assignForm.controls.course_subject_id" />
-    <stl-select
-      inputId="ta-employee"
-      label="Docente"
-      [options]="teacherOptions()"
-      [required]="true"
-      [invalid]="assignForm.controls.employee_id.invalid && assignForm.controls.employee_id.touched"
-      [touched]="assignForm.controls.employee_id.touched"
-      [formControl]="assignForm.controls.employee_id" />
-    <div class="grid gap-3 sm:grid-cols-3">
-      <stl-select
-        inputId="ta-role"
-        label="Rol"
-        [options]="roleOptions"
-        [formControl]="assignForm.controls.role" />
-      <stl-select
-        inputId="ta-status"
-        label="Estado"
-        [options]="statusOptions"
-        [formControl]="assignForm.controls.status" />
-      <stl-text-input
-        inputId="ta-workload"
-        label="Carga (%)"
-        type="number"
-        helperText="0–100. Default 100."
-        [invalid]="assignForm.controls.workload_percentage.invalid && assignForm.controls.workload_percentage.touched"
-        [touched]="assignForm.controls.workload_percentage.touched"
-        [formControl]="assignForm.controls.workload_percentage" />
-    </div>
-  </form>
-</stl-form-dialog>
 
 <stl-form-dialog
   [open]="editOpen()"
@@ -465,37 +265,6 @@
   </form>
 </stl-form-dialog>
 
-<stl-form-dialog
-  [open]="editSubjectOpen()"
-  title="Editar materia del curso"
-  [submitting]="editSubjectSubmitting()"
-  [errorMessage]="editSubjectError()"
-  [formId]="editSubjectFormId"
-  submitLabel="Guardar cambios"
-  (openChange)="editSubjectOpen.set($event)"
-  (cancel)="closeEditCourseSubjectDialog()">
-  <form [id]="editSubjectFormId" [formGroup]="editSubjectForm" (ngSubmit)="submitEditCourseSubject()" class="flex flex-col gap-4" novalidate>
-    <stl-text-input
-      inputId="cs-edit-hours"
-      label="Horas semanales"
-      type="number"
-      [invalid]="editSubjectForm.controls.weekly_hours.invalid && editSubjectForm.controls.weekly_hours.touched"
-      [touched]="editSubjectForm.controls.weekly_hours.touched"
-      [formControl]="editSubjectForm.controls.weekly_hours" />
-    @if (hasSiblings()) {
-      <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
-        <input
-          type="checkbox"
-          data-testid="edit-subject-propagate"
-          class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
-          [checked]="propagateEdit()"
-          (change)="togglePropagateEdit($event)" />
-        <span>Aplicar a todas las secciones del nivel</span>
-      </label>
-    }
-  </form>
-</stl-form-dialog>
-
 <stl-confirm-dialog
   [submitting]="deleteSubmitting()"
   [errorMessage]="deleteError()"
@@ -507,54 +276,3 @@
   (openChange)="deleteOpen.set($event)"
   (cancel)="closeDeleteCourseDialog()"
   (confirm)="confirmDeleteCourse()" />
-
-<stl-confirm-dialog
-  [submitting]="removeSubjectSubmitting()"
-  [errorMessage]="removeSubjectError()"
-  [open]="removeSubjectOpen()"
-  confirmTone="danger"
-  title="Quitar materia del curso"
-  message="¿Quitar esta materia del curso? La materia sigue en el catálogo global."
-  confirmLabel="Quitar"
-  (openChange)="removeSubjectOpen.set($event)"
-  (cancel)="closeRemoveCourseSubjectDialog()"
-  (confirm)="confirmRemoveCourseSubject()">
-  @if (hasSiblings()) {
-    <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
-      <input
-        type="checkbox"
-        data-testid="remove-subject-propagate"
-        class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
-        [checked]="propagateRemove()"
-        (change)="togglePropagateRemove($event)" />
-      <span>Quitar también de todas las secciones del nivel</span>
-    </label>
-  }
-</stl-confirm-dialog>
-
-<stl-form-dialog
-  [open]="specialistOpen()"
-  title="Asignar especialista del año"
-  [submitting]="specialistSubmitting()"
-  [errorMessage]="specialistError()"
-  [formId]="specialistFormId"
-  submitLabel="Asignar"
-  (openChange)="specialistOpen.set($event)"
-  (cancel)="closeSpecialistDialog()">
-  <form [id]="specialistFormId" [formGroup]="specialistForm" (ngSubmit)="submitSpecialist()" class="flex flex-col gap-4" novalidate>
-    <p class="text-sm text-(--color-text-muted)">
-      Materia:
-      <strong class="text-(--color-text)">{{ specialistSubject()?.name ?? '—' }}</strong>.
-      El especialista la dictará en todos los cursos del año.
-    </p>
-    <stl-select
-      inputId="specialist-employee"
-      label="Docente especialista"
-      [options]="specialistTeacherOptions()"
-      [required]="true"
-      [invalid]="specialistForm.controls.employee_id.invalid && specialistForm.controls.employee_id.touched"
-      [touched]="specialistForm.controls.employee_id.touched"
-      helperText="Solo docentes disponibles en el año (sin guía ni otra especialidad)."
-      [formControl]="specialistForm.controls.employee_id" />
-  </form>
-</stl-form-dialog>

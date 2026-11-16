@@ -8,14 +8,12 @@ import { environment } from '@env/environment';
 import {
   AvailableTeachersParams,
   CreateCourseInput,
-  CreateCourseSubjectInput,
   CreateEnrollmentInput,
   CreateSpecialistAssignmentInput,
   CreateSubjectInput,
   CreateTeacherAssignmentInput,
   DeleteSpecialistAssignmentParams,
   UpdateCourseInput,
-  UpdateCourseSubjectInput,
   UpdateEnrollmentStatusInput,
   UpdateSubjectInput,
   UpdateTeacherAssignmentInput,
@@ -107,33 +105,6 @@ describe('EnrollmentService', () => {
         r.params.get('page_size') === '10',
     );
     req.flush({ items: [], page: 2, page_size: 10, total_pages: 1, total_items: 0 });
-  });
-
-  // ── Course subjects ─────────────────────────────────────────────────────
-
-  it('POSTs /courses/{id}/subjects on createCourseSubject', () => {
-    const input: CreateCourseSubjectInput = { subject_id: 's1', weekly_hours: 4 };
-    service.createCourseSubject('c1', input).subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/courses/c1/subjects`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(input);
-    req.flush({ id: 'cs1' });
-  });
-
-  it('PATCHes /courses/{id}/subjects/{course_subject_id} on updateCourseSubject', () => {
-    const input: UpdateCourseSubjectInput = { weekly_hours: 6 };
-    service.updateCourseSubject('c1', 'cs1', input).subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/courses/c1/subjects/cs1`);
-    expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual(input);
-    req.flush({ id: 'cs1' });
-  });
-
-  it('DELETEs /courses/{id}/subjects/{course_subject_id} on deleteCourseSubject', () => {
-    service.deleteCourseSubject('c1', 'cs1').subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/courses/c1/subjects/cs1`);
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null);
   });
 
   // ── Teacher assignments ─────────────────────────────────────────────────

@@ -7,12 +7,10 @@ import {
   CourseResponse,
   CourseSubjectResponse,
   CreateCourseInput,
-  CreateCourseSubjectInput,
   CreateEnrollmentInput,
   CreateSpecialistAssignmentInput,
   CreateSubjectInput,
   CreateTeacherAssignmentInput,
-  DeleteCourseSubjectParams,
   DeleteSpecialistAssignmentParams,
   EmployeeSummary,
   EnrollmentResponse,
@@ -27,7 +25,6 @@ import {
   SubjectResponse,
   TeacherAssignmentResponse,
   UpdateCourseInput,
-  UpdateCourseSubjectInput,
   UpdateEnrollmentStatusInput,
   UpdateSubjectInput,
   UpdateTeacherAssignmentInput,
@@ -110,35 +107,6 @@ export class EnrollmentService {
     return this.http.get<Page<CourseSubjectResponse>>(`/courses/${courseId}/subjects`, {
       params: this.buildParams(params),
     });
-  }
-
-  createCourseSubject(
-    courseId: string,
-    input: CreateCourseSubjectInput,
-  ): Observable<CourseSubjectResponse> {
-    return this.http.post<CourseSubjectResponse>(`/courses/${courseId}/subjects`, input);
-  }
-
-  updateCourseSubject(
-    courseId: string,
-    courseSubjectId: string,
-    input: UpdateCourseSubjectInput,
-  ): Observable<CourseSubjectResponse> {
-    return this.http.patch<CourseSubjectResponse>(
-      `/courses/${courseId}/subjects/${courseSubjectId}`,
-      input,
-    );
-  }
-
-  deleteCourseSubject(
-    courseId: string,
-    courseSubjectId: string,
-    params?: DeleteCourseSubjectParams,
-  ): Observable<void> {
-    return this.http.delete<void>(
-      `/courses/${courseId}/subjects/${courseSubjectId}`,
-      { params: this.buildParams(params) },
-    );
   }
 
   // ── Teacher assignments ──────────────────────────────────────────────────

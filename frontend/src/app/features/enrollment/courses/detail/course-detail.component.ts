@@ -14,40 +14,22 @@ import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   CourseResponse,
   CourseSubjectResponse,
-  CreateCourseSubjectInput,
-  CreateTeacherAssignmentInput,
   EmployeeSummary,
   Page,
-  SubjectResponse,
   TeacherAssignmentResponse,
-  TeacherAssignmentRole,
-  TeacherAssignmentStatus,
   UpdateCourseInput,
-  UpdateCourseSubjectInput,
 } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { sectionLabel } from '@features/enrollment/utils/section-planning';
-import {
-  subjectAppliesToStage,
-  subjectStageLabel,
-} from '@features/enrollment/utils/subject-stages';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
-
-const ROLE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'primary', label: 'Principal' },
-  { value: 'co_teacher', label: 'Co-docente' },
-  { value: 'assistant', label: 'Asistente' },
-  { value: 'substitute', label: 'Suplente' },
-];
 
 const ROLE_LABEL: Readonly<Record<string, string>> = {
   primary: 'Principal',
@@ -55,11 +37,6 @@ const ROLE_LABEL: Readonly<Record<string, string>> = {
   assistant: 'Asistente',
   substitute: 'Suplente',
 };
-
-const STATUS_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'active', label: 'Activa' },
-  { value: 'inactive', label: 'Inactiva' },
-];
 
 interface CourseSubjectSummary {
   id: string;
@@ -90,67 +67,25 @@ export class CourseDetailComponent {
   protected readonly id = input('');
 
   private readonly enrollment = inject(EnrollmentService);
-  private readonly directory = inject(DirectoryService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   private readonly session = inject(SessionService);
 
   protected readonly canManageCourse = computed(() => this.session.can(Permission.CourseManage));
-  protected readonly canManageSubjects = computed(() =>
-    this.session.can(Permission.CourseSubjectManage),
-  );
-  protected readonly canManageAssignments = computed(() =>
-    this.session.can(Permission.TeacherAssignmentManage),
-  );
-  /** Sin `EmployeeRead`, `GET /employees` responde 403: no se llama. */
   protected readonly canReadEmployees = computed(() => this.session.can(Permission.EmployeeRead));
+  protected readonly canEnroll = computed(() => this.session.can(Permission.EnrollmentManage));
 
   protected readonly course = signal<CourseResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  /// Estudiantes activos del curso (para el estado de configuración).
+  /** Matrículas activas del curso para el checklist de configuración. */
   protected readonly activeEnrollmentCount = signal<number | null>(null);
 
-  /// Materias del curso (course_subjects). Se cargan al renderizar el detail.
   protected readonly courseSubjects = signal<CourseSubjectSummary[]>([]);
   protected readonly csLoading = signal(false);
-
-  // ── Pensum por checkboxes ──────────────────────────────────
-
-  /// Catálogo de materias que aplican a la etapa del curso.
-  protected readonly pensumSubjects = signal<SubjectResponse[]>([]);
-  protected readonly pensumLoading = signal(false);
-  protected readonly pensumSaving = signal<string | null>(null);
-  protected readonly pensumError = signal<string | null>(null);
-  /// Replica el alta/baja en las secciones hermanas del grado.
-  protected readonly propagatePensum = signal(false);
-
-  /// Cruza el catálogo de la etapa con las materias activas del curso.
-  protected readonly pensumRows = computed(() => {
-    const inCourse = new Map(this.courseSubjects().map((cs) => [cs.subject_id, cs]));
-    return this.pensumSubjects().map((subject) => ({
-      subject,
-      courseSubject: inCourse.get(subject.id) ?? null,
-    }));
-  });
-
-  // ── Especialista del año (modal) ───────────────────────────
-
-  protected readonly specialistOpen = signal(false);
-  protected readonly specialistSubmitting = signal(false);
-  protected readonly specialistError = signal<string | null>(null);
-  protected readonly specialistSubject = signal<CourseSubjectSummary | null>(null);
-  protected readonly specialistTeacherOptions = signal<SelectOption[]>([]);
-  protected readonly specialistFormId = 'assign-specialist-form';
-
-  protected readonly specialistForm = new FormGroup({
-    employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-  });
-
-  protected readonly canEnroll = computed(() => this.session.can(Permission.EnrollmentManage));
 
   /// Checklist de configuración del curso con acciones directas para lo que falte.
   protected readonly configStatus = computed(() => {
@@ -184,78 +119,6 @@ export class CourseDetailComponent {
     ];
   });
 
-  // ── Estado del modal agregar materia ─────────────────────────
-
-  protected readonly addOpen = signal(false);
-  protected readonly addSubmitting = signal(false);
-  protected readonly addError = signal<string | null>(null);
-  protected readonly addFormId = 'add-course-subject-form';
-  protected readonly subjectCatalog = signal<SubjectResponse[]>([]);
-  protected readonly showOtherStages = signal(false);
-  protected readonly propagateAdd = signal(false);
-  /// Hay más de una sección viva del mismo (año, nivel): habilitan los flags
-  /// de sincronización del pensum.
-  protected readonly hasSiblings = signal(false);
-
-  protected readonly addForm = new FormGroup({
-    subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
-  });
-
-  /**
-   * Materias del selector: por defecto solo las que aplican al nivel del curso
-   * (y las globales). Las de otras etapas/años quedan detrás de un checkbox
-   * explícito para no mezclar pensums.
-   */
-  protected readonly subjectOptions = computed<SelectOption[]>(() => {
-    const course = this.course();
-    if (!course) {
-      return [];
-    }
-    const stage = course.academic_level.stage;
-    const alreadyInCourse = new Set(this.courseSubjects().map((cs) => cs.subject_id));
-    const available = this.subjectCatalog().filter(
-      (subject) => !alreadyInCourse.has(subject.id),
-    );
-    const matching = available.filter((subject) =>
-      subjectAppliesToStage(subject, stage),
-    );
-    const others = available.filter(
-      (subject) => !subjectAppliesToStage(subject, stage),
-    );
-    const options: SelectOption[] = [
-      ...matching
-        .map((subject) => this.subjectOption(subject)),
-    ];
-    if (this.showOtherStages()) {
-      options.push(
-        ...others.map((subject) => ({
-          value: subject.id,
-          label: `${this.subjectLabel(subject)} · ${subjectStageLabel(subject)}`,
-        })),
-      );
-    }
-    return options;
-  });
-
-  // ── Estado del modal asignar docente ────────────────────────
-
-  protected readonly assignOpen = signal(false);
-  protected readonly assignSubmitting = signal(false);
-  protected readonly assignError = signal<string | null>(null);
-  protected readonly assignFormId = 'assign-teacher-form';
-  protected readonly roleOptions = ROLE_OPTIONS;
-  protected readonly statusOptions = STATUS_OPTIONS;
-  protected readonly teacherOptions = signal<SelectOption[]>([]);
-
-  protected readonly assignForm = new FormGroup({
-    course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    role: new FormControl<TeacherAssignmentRole>('primary', { nonNullable: true }),
-    status: new FormControl<TeacherAssignmentStatus>('active', { nonNullable: true }),
-    workload_percentage: new FormControl<number | null>(100, { validators: [Validators.min(0), Validators.max(100)] }),
-  });
-
   // ── Estado del modal editar curso ─────────────────────────
 
   protected readonly editOpen = signal(false);
@@ -273,30 +136,11 @@ export class CourseDetailComponent {
     substitute_teacher_id: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal editar course_subject ─────────────────
-
-  protected readonly editSubjectOpen = signal(false);
-  protected readonly editSubjectSubmitting = signal(false);
-  protected readonly editSubjectError = signal<string | null>(null);
-  protected readonly editSubjectFormId = 'edit-course-subject-form';
-  protected readonly editingCourseSubject = signal<CourseSubjectSummary | null>(null);
-  protected readonly propagateEdit = signal(false);
-
-  protected readonly editSubjectForm = new FormGroup({
-    weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
-  });
-
   // ── Estado del confirm delete ────────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
-
-  protected readonly removeSubjectOpen = signal(false);
-  protected readonly removeSubjectSubmitting = signal(false);
-  protected readonly removeSubjectError = signal<string | null>(null);
-  protected readonly removingCourseSubject = signal<CourseSubjectSummary | null>(null);
-  protected readonly propagateRemove = signal(false);
 
   constructor() {
     effect(() => {
@@ -361,13 +205,6 @@ export class CourseDetailComponent {
 
   protected activeTeachers(cs: CourseSubjectSummary): TeacherAssignmentResponse[] {
     return cs.teachers.filter((assignment) => assignment.status === 'active');
-  }
-
-  protected courseSubjectOptions(): SelectOption[] {
-    return this.courseSubjects().map((cs) => ({
-      value: cs.id,
-      label: `${cs.name ?? '—'}${cs.code ? ` (${cs.code})` : ''}`,
-    }));
   }
 
   // ── Editar curso ──────────────────────────────────────
@@ -438,52 +275,6 @@ export class CourseDetailComponent {
       });
   }
 
-  // ── Editar course_subject ───────────────────────────────
-
-  protected openEditCourseSubjectDialog(cs: CourseSubjectSummary): void {
-    this.editSubjectError.set(null);
-    this.propagateEdit.set(false);
-    this.editingCourseSubject.set(cs);
-    this.editSubjectForm.reset({
-      weekly_hours: cs.weekly_hours,
-    });
-    this.editSubjectOpen.set(true);
-  }
-
-  protected closeEditCourseSubjectDialog(): void {
-    this.editSubjectOpen.set(false);
-  }
-
-  protected submitEditCourseSubject(): void {
-    const course = this.course();
-    const cs = this.editingCourseSubject();
-    if (!course || !cs || this.editSubjectForm.invalid) {
-      this.editSubjectForm.markAllAsTouched();
-      return;
-    }
-    this.editSubjectSubmitting.set(true);
-    this.editSubjectError.set(null);
-    const raw = this.editSubjectForm.getRawValue();
-    const input: UpdateCourseSubjectInput = {
-      weekly_hours: raw.weekly_hours ?? cs.weekly_hours,
-      propagate_to_siblings: this.propagateEdit(),
-    };
-    this.enrollment
-      .updateCourseSubject(course.id, cs.id, input)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.editSubjectSubmitting.set(false);
-          this.editSubjectOpen.set(false);
-          this.loadCourseSubjects(course.id);
-        },
-        error: (err) => {
-          this.editSubjectSubmitting.set(false);
-          this.editSubjectError.set(getApiErrorMessage(err, 'No se pudo actualizar la materia del curso.'));
-        },
-      });
-  }
-
   // ── Eliminar curso ──────────────────────────────────────
 
   protected openDeleteCourseDialog(): void {
@@ -513,44 +304,6 @@ export class CourseDetailComponent {
         error: (err) => {
           this.deleteSubmitting.set(false);
           this.deleteError.set(getApiErrorMessage(err, 'No se pudo eliminar el curso.'));
-        },
-      });
-  }
-
-  // ── Eliminar course_subject ────────────────────────────
-
-  protected openRemoveCourseSubjectDialog(cs: CourseSubjectSummary): void {
-    this.removeSubjectError.set(null);
-    this.propagateRemove.set(false);
-    this.removingCourseSubject.set(cs);
-    this.removeSubjectOpen.set(true);
-  }
-
-  protected closeRemoveCourseSubjectDialog(): void {
-    this.removeSubjectOpen.set(false);
-  }
-
-  protected confirmRemoveCourseSubject(): void {
-    const course = this.course();
-    const cs = this.removingCourseSubject();
-    if (!course || !cs) return;
-    this.removeSubjectSubmitting.set(true);
-    this.removeSubjectError.set(null);
-    this.enrollment
-      .deleteCourseSubject(course.id, cs.id, {
-        propagate_to_siblings: this.propagateRemove(),
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.removeSubjectSubmitting.set(false);
-          this.removeSubjectOpen.set(false);
-          this.toast.success('Materia quitada del curso.');
-          this.loadCourseSubjects(course.id);
-        },
-        error: (err) => {
-          this.removeSubjectSubmitting.set(false);
-          this.removeSubjectError.set(getApiErrorMessage(err, 'No se pudo eliminar la materia del curso.'));
         },
       });
   }
@@ -615,8 +368,6 @@ export class CourseDetailComponent {
           this.loading.set(false);
           this.loadCourseSubjects(c.id);
           this.loadEnrollmentCount(c.id);
-          this.loadSiblings(c);
-          this.loadPensumCatalog(c);
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
@@ -628,12 +379,12 @@ export class CourseDetailComponent {
         },
       });
   }
+
   protected retryLoad(): void {
     this.loadError.set(null);
     this.notFound.set(false);
     this.load(this.id());
   }
-
 
   private loadCourseSubjects(courseId: string): void {
     this.csLoading.set(true);
@@ -664,7 +415,8 @@ export class CourseDetailComponent {
   }
 
   /// Carga las asignaciones de cada materia para mostrar su docente vigente.
-  private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {    if (courseSubjects.length === 0) {
+  private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {
+    if (courseSubjects.length === 0) {
       return;
     }
     forkJoin(
@@ -689,154 +441,6 @@ export class CourseDetailComponent {
       });
   }
 
-  // ── Pensum por checkboxes ──────────────────────────────────
-
-  /// Carga el catálogo de materias que aplican a la etapa del curso.
-  private loadPensumCatalog(course: CourseResponse): void {
-    this.pensumLoading.set(true);
-    this.pensumError.set(null);
-    this.enrollment
-      .listSubjects({
-        stage: course.academic_level.stage,
-        page: 1,
-        page_size: 100,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page: Page<SubjectResponse>) => {
-          this.pensumSubjects.set(page.items);
-          this.pensumLoading.set(false);
-        },
-        error: () => {
-          this.pensumSubjects.set([]);
-          this.pensumLoading.set(false);
-        },
-      });
-  }
-
-  /// Activa o desactiva una materia del pensum del curso (y opcionalmente de
-  /// sus secciones hermanas).
-  protected togglePensum(subject: SubjectResponse, checked: boolean): void {
-    const course = this.course();
-    if (!course || this.pensumSaving()) {
-      return;
-    }
-    this.pensumError.set(null);
-    const propagate = this.propagatePensum();
-    if (checked) {
-      this.pensumSaving.set(subject.id);
-      this.enrollment
-        .createCourseSubject(course.id, {
-          subject_id: subject.id,
-          propagate_to_siblings: propagate,
-        })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => this.afterPensumChange(course.id),
-          error: (err) => this.failPensum(err),
-        });
-      return;
-    }
-    const existing = this.courseSubjects().find((cs) => cs.subject_id === subject.id);
-    if (!existing) {
-      return;
-    }
-    this.pensumSaving.set(subject.id);
-    this.enrollment
-      .deleteCourseSubject(course.id, existing.id, { propagate_to_siblings: propagate })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => this.afterPensumChange(course.id),
-        error: (err) => this.failPensum(err),
-      });
-  }
-
-  protected togglePensumEvent(subject: SubjectResponse, event: Event): void {
-    this.togglePensum(subject, (event.target as HTMLInputElement).checked);
-  }
-
-  private afterPensumChange(courseId: string): void {
-    this.pensumSaving.set(null);
-    this.loadCourseSubjects(courseId);
-  }
-
-  private failPensum(err: unknown): void {
-    this.pensumSaving.set(null);
-    this.pensumError.set(getApiErrorMessage(err, 'No se pudo actualizar el pensum.'));
-  }
-
-  protected togglePropagatePensum(event: Event): void {
-    this.propagatePensum.set((event.target as HTMLInputElement).checked);
-  }
-
-  // ── Especialista del año ───────────────────────────────────
-
-  protected hasActiveTeacher(cs: CourseSubjectSummary): boolean {
-    return this.activeTeachers(cs).length > 0;
-  }
-
-  /// Abre la asignación del especialista del año para una materia que aún no
-  /// tiene titular.
-  protected openSpecialistDialog(cs: CourseSubjectSummary): void {
-    const course = this.course();
-    if (!course) return;
-    this.specialistError.set(null);
-    this.specialistSubject.set(cs);
-    this.specialistForm.reset({ employee_id: '' });
-    this.specialistTeacherOptions.set([]);
-    this.enrollment
-      .availableTeachers({ school_year_id: course.school_year_id, for: 'specialist' })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (employees: EmployeeSummary[]) => {
-          this.specialistTeacherOptions.set(
-            employees.map((employee) => ({
-              value: employee.id,
-              label: this.employeeLabel(employee),
-            })),
-          );
-        },
-        error: () => this.specialistTeacherOptions.set([]),
-      });
-    this.specialistOpen.set(true);
-  }
-
-  protected closeSpecialistDialog(): void {
-    this.specialistOpen.set(false);
-  }
-
-  protected submitSpecialist(): void {
-    const course = this.course();
-    const cs = this.specialistSubject();
-    if (!course || !cs || this.specialistForm.invalid) {
-      this.specialistForm.markAllAsTouched();
-      return;
-    }
-    this.specialistSubmitting.set(true);
-    this.specialistError.set(null);
-    this.enrollment
-      .createSpecialistAssignment({
-        school_year_id: course.school_year_id,
-        subject_id: cs.subject_id,
-        employee_id: this.specialistForm.controls.employee_id.value,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.specialistSubmitting.set(false);
-          this.specialistOpen.set(false);
-          this.toast.success('Especialista asignado al año.');
-          this.loadCourseSubjects(course.id);
-        },
-        error: (err) => {
-          this.specialistSubmitting.set(false);
-          this.specialistError.set(
-            getApiErrorMessage(err, 'No se pudo asignar el especialista.'),
-          );
-        },
-      });
-  }
-
   private employeeLabel(employee: EmployeeSummary): string {
     const name = [employee.first_names, employee.last_names]
       .filter((part): part is string => Boolean(part))
@@ -845,182 +449,5 @@ export class CourseDetailComponent {
     return employee.employee_code
       ? `${name || 'Docente'} (${employee.employee_code})`
       : name || 'Docente';
-  }
-
-  protected openAddSubjectDialog(): void {
-    this.addError.set(null);
-    this.propagateAdd.set(false);
-    this.showOtherStages.set(false);
-    this.addForm.reset({
-      subject_id: '',
-      weekly_hours: 0,
-    });
-    this.loadSubjectOptions();
-    this.addOpen.set(true);
-  }
-
-  protected closeAddSubjectDialog(): void {
-    this.addOpen.set(false);
-  }
-
-  protected submitAddSubject(): void {
-    const course = this.course();
-    if (!course || this.addForm.invalid) {
-      this.addForm.markAllAsTouched();
-      return;
-    }
-    this.addSubmitting.set(true);
-    this.addError.set(null);
-    const raw = this.addForm.getRawValue();
-    const input: CreateCourseSubjectInput = {
-      subject_id: raw.subject_id,
-      weekly_hours: raw.weekly_hours ?? 0,
-      propagate_to_siblings: this.propagateAdd(),
-    };
-    this.enrollment
-      .createCourseSubject(course.id, input)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.addSubmitting.set(false);
-          this.addOpen.set(false);
-          this.loadCourseSubjects(course.id);
-        },
-        error: (err) => {
-          this.addSubmitting.set(false);
-          this.addError.set(getApiErrorMessage(err, 'No se pudo agregar la materia al curso.'));
-        },
-      });
-  }
-
-  protected openAssignDialog(): void {
-    this.assignError.set(null);
-    this.assignForm.reset({
-      course_subject_id: '',
-      employee_id: '',
-      role: 'primary',
-      status: 'active',
-      workload_percentage: 100,
-    });
-    this.loadTeacherOptions();
-    this.assignOpen.set(true);
-  }
-
-  protected closeAssignDialog(): void {
-    this.assignOpen.set(false);
-  }
-
-  protected submitAssign(): void {
-    if (this.assignForm.invalid) {
-      this.assignForm.markAllAsTouched();
-      return;
-    }
-    this.assignSubmitting.set(true);
-    this.assignError.set(null);
-    const raw = this.assignForm.getRawValue();
-    const input: CreateTeacherAssignmentInput = {
-      course_subject_id: raw.course_subject_id,
-      employee_id: raw.employee_id,
-      role: raw.role,
-      status: raw.status,
-      workload_percentage: raw.workload_percentage ?? 100,
-    };
-    this.enrollment
-      .createTeacherAssignment(input)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.assignSubmitting.set(false);
-          this.assignOpen.set(false);
-          this.toast.success('Docente asignado a la materia.');
-          const course = this.course();
-          if (course) {
-            this.loadCourseSubjects(course.id);
-          }
-        },
-        error: (err) => {
-          this.assignSubmitting.set(false);
-          this.assignError.set(getApiErrorMessage(err, 'No se pudo crear la asignación docente.'));
-        },
-      });
-  }
-
-  private loadSubjectOptions(): void {
-    this.enrollment
-      .listSubjects({ page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page: Page<SubjectResponse>) => this.subjectCatalog.set(page.items),
-      });
-  }
-
-  /// Cuenta las secciones hermanas del mismo año y nivel.
-  private loadSiblings(course: CourseResponse): void {
-    this.enrollment
-      .listCourses({
-        school_year_id: course.school_year_id,
-        academic_level_id: course.academic_level_id,
-        page: 1,
-        page_size: 100,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => this.hasSiblings.set(page.total_items > 1),
-        error: () => this.hasSiblings.set(false),
-      });
-  }
-
-  protected stageLabel(subject: SubjectResponse): string {
-    return subjectStageLabel(subject);
-  }
-
-  private subjectLabel(subject: SubjectResponse): string {
-    return subject.code ? `${subject.code} · ${subject.name}` : subject.name;
-  }
-
-  private subjectOption(subject: SubjectResponse): SelectOption {
-    return { value: subject.id, label: this.subjectLabel(subject) };
-  }
-
-  protected toggleOtherStages(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.showOtherStages.set(checked);
-    const stillVisible = this.subjectOptions().some(
-      (option) => option.value === this.addForm.controls.subject_id.value,
-    );
-    if (!stillVisible) {
-      this.addForm.controls.subject_id.setValue('');
-    }
-  }
-
-  protected togglePropagateAdd(event: Event): void {
-    this.propagateAdd.set((event.target as HTMLInputElement).checked);
-  }
-
-  protected togglePropagateEdit(event: Event): void {
-    this.propagateEdit.set((event.target as HTMLInputElement).checked);
-  }
-
-  protected togglePropagateRemove(event: Event): void {
-    this.propagateRemove.set((event.target as HTMLInputElement).checked);
-  }
-
-  private loadTeacherOptions(): void {
-    if (!this.canReadEmployees()) {
-      return;
-    }
-    this.directory
-      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.teacherOptions.set(
-            page.items.map((e) => ({
-              value: e.id,
-              label: `${e.person.first_names} ${e.person.last_names}${e.employee_code ? ` (${e.employee_code})` : ''}`,
-            })),
-          );
-        },
-      });
   }
 }

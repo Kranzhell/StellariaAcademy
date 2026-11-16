@@ -165,30 +165,6 @@ export interface CourseSubjectResponse {
   subject: SubjectSummary;
 }
 
-export interface CreateCourseSubjectInput {
-  subject_id: string;
-  weekly_hours?: number;
-  report_card_order?: number;
-  /// Docente explícito; si se omite, el backend auto-asigna al Docente de Aula
-  /// en Preescolar/Primaria para materias regulares.
-  teacher_employee_id?: string;
-  teacher_role?: TeacherAssignmentRole;
-  /// Replica el alta en las demás secciones del mismo año y nivel.
-  propagate_to_siblings?: boolean;
-}
-
-export interface UpdateCourseSubjectInput {
-  weekly_hours?: number;
-  report_card_order?: number;
-  /// Replica horas y orden en las demás secciones del mismo año y nivel.
-  propagate_to_siblings?: boolean;
-}
-
-export interface DeleteCourseSubjectParams {
-  /// Quita la materia también de las secciones hermanas.
-  propagate_to_siblings?: boolean;
-}
-
 export interface ListCourseSubjectsParams {
   page?: number;
   page_size?: number;
