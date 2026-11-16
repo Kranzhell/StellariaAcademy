@@ -475,14 +475,7 @@ async fn build_preescolar(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "preschool", 3).await?;
-    let course_id = create_course(
-        ctx,
-        demo.year_id,
-        level,
-        "A",
-        Some(staff.preescolar_teacher),
-    )
-    .await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.preescolar_teacher)).await?;
     let course_subjects = vec![
         add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
         add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
@@ -512,8 +505,7 @@ async fn build_primary(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "primary", 4).await?;
-    let course_id =
-        create_course(ctx, demo.year_id, level, "B", Some(staff.primary_teacher)).await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.primary_teacher)).await?;
     let course_subjects = vec![
         add_course_subject(ctx, course_id, subjects.lengua, None, 1).await?,
         add_course_subject(ctx, course_id, subjects.matematica, None, 2).await?,
@@ -560,8 +552,7 @@ async fn build_bachillerato(
     subjects: &Subjects,
 ) -> Result<CourseSeed> {
     let level = level_id(ctx, "high_school", 3).await?;
-    let course_id =
-        create_course(ctx, demo.year_id, level, "C", Some(staff.history_teacher)).await?;
+    let course_id = create_course(ctx, demo.year_id, level, Some(staff.history_teacher)).await?;
     let course_subjects = vec![
         add_course_subject(
             ctx,
@@ -638,7 +629,6 @@ async fn create_course(
     ctx: &AppContext,
     year_id: Uuid,
     level_id: Uuid,
-    section: &str,
     homeroom_teacher_id: Option<Uuid>,
 ) -> Result<Uuid> {
     let course = courses::create(
@@ -646,7 +636,6 @@ async fn create_course(
         &CreateCourseRequest {
             school_year_id: year_id,
             academic_level_id: level_id,
-            section: section.to_string(),
             homeroom_teacher_id,
             max_capacity: 30,
         },

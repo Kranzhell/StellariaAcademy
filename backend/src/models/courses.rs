@@ -90,4 +90,55 @@ impl Model {
             .order_by_desc(Column::Id);
         fetch_page(db, select, query).await
     }
+
+    /// Lista los cursos activos de un `(año, nivel)`, ordenados por id.
+    ///
+    /// Es la vista estable que usan la numeración de secciones y la herencia
+    /// de pensum entre secciones hermanas.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_for_year_and_level(
+        db: &impl ConnectionTrait,
+        school_year_id: Uuid,
+        academic_level_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::SchoolYearId.eq(school_year_id))
+            .filter(Column::AcademicLevelId.eq(academic_level_id))
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
+    /// Igual que [`Self::list_active_for_year_and_level`], pero bloquea las
+    /// filas con `FOR UPDATE` para serializar la numeración de secciones.
+    ///
+    /// El orden fijo por `id` evita interbloqueos entre transacciones
+    /// concurrentes que tocan las mismas secciones.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn lock_active_for_year_and_level(
+        db: &impl ConnectionTrait,
+        school_year_id: Uuid,
+        academic_level_id: Uuid,
+        excluded: Option<Uuid>,
+    ) -> ModelResult<Vec<Self>> {
+        let mut select = Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::SchoolYearId.eq(school_year_id))
+            .filter(Column::AcademicLevelId.eq(academic_level_id));
+        if let Some(excluded) = excluded {
+            select = select.filter(Column::Id.ne(excluded));
+        }
+        Ok(select
+            .order_by_asc(Column::Id)
+            .lock_exclusive()
+            .all(db)
+            .await?)
+    }
 }

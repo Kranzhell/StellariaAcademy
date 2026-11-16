@@ -196,7 +196,6 @@ pub(super) async fn create_course(
     token: &str,
     year_id: &str,
     level_id: &str,
-    section: &str,
     homeroom_teacher_id: Option<&str>,
 ) -> String {
     let (key, value) = header(token);
@@ -207,7 +206,6 @@ pub(super) async fn create_course(
         .json(&json!({
             "school_year_id": year_id,
             "academic_level_id": level_id,
-            "section": section,
             "homeroom_teacher_id": homeroom_teacher_id,
             "max_capacity": 30
         }))
@@ -529,7 +527,7 @@ async fn evaluation_lifecycle_and_weight_cap_high_school() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-EVAL", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     // Borrador con número autoasignado y peso de 60%.
@@ -679,8 +677,7 @@ async fn grade_regime_enforcement_by_stage() {
     // ── Primaria: EBRA ────────────────────────────────────────────────────
     let primary = level_by_number(&app, &director, "primary", 3).await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let primary_course =
-        create_course(&app, &director, &year_id, &primary, "A", Some(&teacher)).await;
+    let primary_course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
     let primary_cs = add_course_subject(&app, &director, &primary_course, &math, None).await;
     let primary_eval = create_evaluation(
         &app,
@@ -733,7 +730,7 @@ async fn grade_regime_enforcement_by_stage() {
     let preschool = level_by_number(&app, &director, "preschool", 2).await;
     let play = create_subject(&app, &director, "Juego", false).await;
     let preschool_course =
-        create_course(&app, &director, &year_id, &preschool, "A", Some(&teacher)).await;
+        create_course(&app, &director, &year_id, &preschool, Some(&teacher)).await;
     let preschool_cs = add_course_subject(&app, &director, &preschool_course, &play, None).await;
     let preschool_eval = create_evaluation(
         &app,
@@ -785,7 +782,7 @@ async fn grade_regime_enforcement_by_stage() {
     // ── Bachillerato: 1.00–20.00 ──────────────────────────────────────────
     let high_school = level_by_number(&app, &director, "high_school", 3).await;
     let physics = create_subject(&app, &director, "Física", false).await;
-    let hs_course = create_course(&app, &director, &year_id, &high_school, "A", None).await;
+    let hs_course = create_course(&app, &director, &year_id, &high_school, None).await;
     let hs_cs = add_course_subject(&app, &director, &hs_course, &physics, Some(&teacher)).await;
     let hs_eval =
         create_evaluation(&app, &director, &hs_cs.id, &term_id, "Examen", Some(100.0)).await;
@@ -845,7 +842,7 @@ async fn grade_voiding_excludes_from_term_calculation() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-VOID", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     let first = create_evaluation(&app, &director, &cs.id, &term_id, "Examen 1", Some(60.0)).await;
@@ -919,7 +916,7 @@ async fn term_result_high_school_exact_decimal_no_ceil() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-CEIL", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
     let student = create_student(&app, &director, "EST-CEIL").await;
     let enrollment = create_enrollment(&app, &director, &student, &course).await;
@@ -971,8 +968,7 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
     // ── Primaria: moda EBRA ──────────────────────────────────────────────
     let primary = level_by_number(&app, &director, "primary", 4).await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let primary_course =
-        create_course(&app, &director, &year_id, &primary, "A", Some(&teacher)).await;
+    let primary_course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
     let primary_cs = add_course_subject(&app, &director, &primary_course, &math, None).await;
     let student = create_student(&app, &director, "EST-PRIM").await;
     let enrollment = create_enrollment(&app, &director, &student, &primary_course).await;
@@ -1009,7 +1005,7 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
     let preschool = level_by_number(&app, &director, "preschool", 3).await;
     let play = create_subject(&app, &director, "Juego", false).await;
     let preschool_course =
-        create_course(&app, &director, &year_id, &preschool, "A", Some(&teacher)).await;
+        create_course(&app, &director, &year_id, &preschool, Some(&teacher)).await;
     let preschool_cs = add_course_subject(&app, &director, &preschool_course, &play, None).await;
     let evaluation = create_evaluation(
         &app,
@@ -1073,7 +1069,7 @@ async fn closed_term_and_closed_year_block_grading_mutations() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-WIN", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
     let evaluation =
         create_evaluation(&app, &director, &cs.id, &term_id, "Examen", Some(100.0)).await;
@@ -1173,7 +1169,7 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
     let primary = level_by_number(&app, &director, "primary", 3).await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let english = create_subject(&app, &director, "Inglés", true).await;
-    let course = create_course(&app, &director, &year_id, &primary, "A", Some(&homeroom)).await;
+    let course = create_course(&app, &director, &year_id, &primary, Some(&homeroom)).await;
     let math_cs = add_course_subject(&app, &director, &course, &math, None).await;
     let english_cs =
         add_course_subject(&app, &director, &course, &english, Some(&specialist)).await;
@@ -1259,7 +1255,7 @@ async fn teacher_scope_grading_write_and_homeroom_readonly() {
     let high_school = level_by_number(&app, &director, "high_school", 4).await;
     let guide_math = create_subject(&app, &director, "Matemática Avanzada", false).await;
     let history = create_subject(&app, &director, "Historia", false).await;
-    let hs_course = create_course(&app, &director, &year_id, &high_school, "A", Some(&guide)).await;
+    let hs_course = create_course(&app, &director, &year_id, &high_school, Some(&guide)).await;
     let guide_cs = add_course_subject(&app, &director, &hs_course, &guide_math, Some(&guide)).await;
     let history_cs = add_course_subject(
         &app,
@@ -1484,7 +1480,7 @@ async fn annual_result_high_school_three_terms_average_and_ceil() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-ANUAL-CEIL", "teacher").await;
     let math = create_subject(&app, &director, "Matemática Anual", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     let nine = create_student(&app, &director, "EST-ANUAL-9").await;
@@ -1549,7 +1545,7 @@ async fn annual_result_high_school_remediation_lifecycle() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-REPA", "teacher").await;
     let math = create_subject(&app, &director, "Matemática Repa", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     let approves = create_student(&app, &director, "EST-REPA-OK").await;
@@ -1654,8 +1650,7 @@ async fn annual_result_high_school_remediation_lifecycle() {
     // Primaria: el cierre anual existe, pero la reparación se rechaza por régimen.
     let primary = level_by_number(&app, &director, "primary", 3).await;
     let language = create_subject(&app, &director, "Lengua Repa", false).await;
-    let primary_course =
-        create_course(&app, &director, &year_id, &primary, "B", Some(&teacher)).await;
+    let primary_course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
     let primary_cs = add_course_subject(&app, &director, &primary_course, &language, None).await;
     let kid = create_student(&app, &director, "EST-REPA-PRIM").await;
     let kid_enrollment = create_enrollment(&app, &director, &kid, &primary_course).await;
@@ -1715,7 +1710,7 @@ async fn annual_result_and_report_card_primary_aggregates_all_subjects_and_all_t
     let teacher = create_employee(&app, &director, "DOC-INTEGRAL", "teacher").await;
     let math = create_subject(&app, &director, "Matemática Integral", false).await;
     let language = create_subject(&app, &director, "Lengua Integral", false).await;
-    let course = create_course(&app, &director, &year_id, &primary, "A", Some(&teacher)).await;
+    let course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
     let math_cs = add_course_subject(&app, &director, &course, &math, None).await;
     let language_cs = add_course_subject(&app, &director, &course, &language, None).await;
 
@@ -1815,7 +1810,7 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     let high_school = level_by_number(&app, &director, "high_school", 4).await;
     let math = create_subject(&app, &director, "Matemática 6b", false).await;
     let history = create_subject(&app, &director, "Historia 6b", false).await;
-    let course = create_course(&app, &director, &year_id, &high_school, "A", Some(&guide)).await;
+    let course = create_course(&app, &director, &year_id, &high_school, Some(&guide)).await;
     let math_cs = add_course_subject(&app, &director, &course, &math, Some(&guide)).await;
     let history_cs =
         add_course_subject(&app, &director, &course, &history, Some(&specialist)).await;
@@ -1962,7 +1957,7 @@ fn assert_identity(value: &Value, student_code: &str, subject_name: &str) {
         value["grading_regime"], "quantitative_1_20",
         "régimen: {value}"
     );
-    assert_eq!(value["course"]["section"], "A", "sección: {value}");
+    assert_eq!(value["course"]["section"], "U", "sección: {value}");
     assert!(
         value["course"]["academic_level_name"].is_string(),
         "nivel legible: {value}"
@@ -1987,7 +1982,7 @@ async fn grade_term_and_annual_responses_embed_readable_identity() {
     let teacher = create_employee(&app, &director, "DOC-ENRICH", "teacher").await;
     let subject_name = "Matemática Enriquecida";
     let subject = create_subject(&app, &director, subject_name, false).await;
-    let course_id = create_course(&app, &director, &year_id, &third, "A", Some(&teacher)).await;
+    let course_id = create_course(&app, &director, &year_id, &third, Some(&teacher)).await;
     let course_subject =
         add_course_subject(&app, &director, &course_id, &subject, Some(&teacher)).await;
     let student = create_student(&app, &director, "EST-ENRICH").await;

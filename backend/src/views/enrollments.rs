@@ -129,14 +129,6 @@ fn validate_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_section(section: &str) -> Result<(), String> {
-    let trimmed = section.trim();
-    if trimmed.is_empty() || trimmed.chars().count() > 10 {
-        return Err("section must be between 1 and 10 characters".to_string());
-    }
-    Ok(())
-}
-
 fn validate_workload(workload: Option<f64>) -> Result<(), String> {
     if let Some(workload) = workload
         && (!workload.is_finite() || !(0.0..=100.0).contains(&workload))
@@ -268,11 +260,14 @@ pub struct ListSubjectsQuery {
 // =============================================================================
 
 /// Payload de `POST /api/v1/courses`.
+///
+/// La letra de la sección **no** se recibe: el servicio la calcula dentro de la
+/// transacción a partir de las secciones hermanas del mismo año y nivel
+/// (`U` para la primera, luego `A`..`Z`).
 #[derive(Debug, Deserialize)]
 pub struct CreateCourseRequest {
     pub school_year_id: Uuid,
     pub academic_level_id: Uuid,
-    pub section: String,
     pub homeroom_teacher_id: Option<Uuid>,
     #[serde(default = "default_capacity")]
     pub max_capacity: i32,
@@ -289,7 +284,6 @@ impl CreateCourseRequest {
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        validate_section(&self.section)?;
         if self.max_capacity <= 0 {
             return Err("max_capacity must be greater than zero".to_string());
         }
@@ -300,11 +294,10 @@ impl CreateCourseRequest {
 /// Payload de `PATCH /api/v1/courses/{id}`.
 ///
 /// `homeroom_teacher_id` es tri-estado: ausente conserva, `null` desvincula y
-/// un UUID fija el docente de aula. Las fechas no se editan aquí: viven en el
-/// año escolar.
+/// un UUID fija el docente de aula. La sección no se edita a mano: la gobierna
+/// la numeración automática del servicio.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateCourseRequest {
-    pub section: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
     pub homeroom_teacher_id: Option<Option<Uuid>>,
     pub max_capacity: Option<i32>,
@@ -324,14 +317,8 @@ impl UpdateCourseRequest {
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        if self.section.is_none()
-            && self.homeroom_teacher_id.is_none()
-            && self.max_capacity.is_none()
-        {
+        if self.homeroom_teacher_id.is_none() && self.max_capacity.is_none() {
             return Err("at least one field must be provided".to_string());
-        }
-        if let Some(section) = self.section.as_deref() {
-            validate_section(section)?;
         }
         if let Some(max_capacity) = self.max_capacity
             && max_capacity <= 0

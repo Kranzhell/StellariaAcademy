@@ -23,7 +23,8 @@ use crate::{
     services::directory::unique_violation_constraint,
     services::enrollments::{
         PersonLookup, begin_txn, ensure_homeroom_assignments, ensure_teaching_employee,
-        ensure_year_open, load_course_with_level, load_employee_summary, stage_uses_homeroom,
+        ensure_year_open, load_course_with_level, load_employee_summary, lock_school_year,
+        sections, stage_uses_homeroom,
     },
     views::{
         common::Page,
@@ -34,14 +35,19 @@ use crate::{
     },
 };
 
-/// Crea un curso. En Preescolar/Primaria, si trae Docente de Aula, se
-/// auto-asignan en la misma transacción las materias regulares ya existentes.
+/// Crea un curso. La letra de la sección se calcula dentro de la transacción a
+/// partir de los cursos hermanos del mismo `(school_year_id,
+/// academic_level_id)`: la primera nace `U`, la segunda promueve la `U` a `A` y
+/// toma `B`, y las siguientes toman la primera letra libre de `A`..`Z`.
+///
+/// En Preescolar/Primaria, si trae Docente de Aula, se auto-asignan en la misma
+/// transacción las materias regulares ya existentes.
 ///
 /// # Errors
 ///
 /// `404` si el año o el nivel no existen; `409 school_year_closed`;
 /// `409 employee_not_active` / `employee_not_eligible_for_teaching`;
-/// `409 course_year_level_section_taken`.
+/// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
     let school_year = ensure_year_open(&ctx.db, req.school_year_id).await?;
@@ -54,11 +60,27 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, req.school_year_id).await?;
 
+    // Serializa la numeración: primero el año (cubre la carrera "sin
+    // hermanos"), después las filas de los cursos hermanos en orden fijo.
+    lock_school_year(&txn, req.school_year_id).await?;
+    let siblings = Model::lock_active_for_year_and_level(
+        &txn,
+        req.school_year_id,
+        req.academic_level_id,
+        None,
+    )
+    .await?;
+    let plan = sections::plan(siblings.iter().map(|course| course.section.as_str()))
+        .map_err(section_limit_error)?;
+    for rename in &plan.renames {
+        rename_section(&txn, &siblings, rename).await?;
+    }
+
     let model = ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         school_year_id: ActiveValue::Set(req.school_year_id),
         academic_level_id: ActiveValue::Set(req.academic_level_id),
-        section: ActiveValue::Set(req.section.trim().to_string()),
+        section: ActiveValue::Set(plan.new_section),
         homeroom_teacher_id: ActiveValue::Set(req.homeroom_teacher_id),
         max_capacity: ActiveValue::Set(req.max_capacity),
         created_at: ActiveValue::Set(now),
@@ -82,6 +104,33 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
         Some(&school_year),
         homeroom_summary(&ctx.db, &model).await?,
     ))
+}
+
+/// Aplica un renombrado de sección a un curso hermano, conservando su id y
+/// todas sus matrículas, asignaciones y horarios.
+async fn rename_section(
+    txn: &sea_orm::DatabaseTransaction,
+    siblings: &[Model],
+    rename: &sections::SectionRename,
+) -> Result<()> {
+    let Some(sibling) = siblings
+        .iter()
+        .find(|course| course.section.trim().eq_ignore_ascii_case(&rename.current))
+    else {
+        return Ok(());
+    };
+    let mut active: ActiveModel = sibling.clone().into();
+    active.section = ActiveValue::Set(rename.target.clone());
+    active.update(txn).await.map_err(map_course_unique)?;
+    Ok(())
+}
+
+/// Traduce el agotamiento de letras a un conflicto estable de negocio.
+fn section_limit_error(_: sections::SectionLimitReached) -> Error {
+    errors::business_conflict(
+        "course_max_sections_reached",
+        "The school year and level already have the maximum number of sections (A-Z)",
+    )
 }
 
 /// Summary del Docente de Aula / Profesor Guía, si el curso tiene uno.
@@ -180,7 +229,8 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
 
 /// Edita un curso activo.
 ///
-/// En Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
+/// La sección no se edita: la gobierna la numeración automática. En
+/// Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
 /// una sola transacción las asignaciones `primary` de `A` en materias regulares
 /// (`valid_until = hoy`) y crea las de `B` (`valid_from = hoy`), preservando a
 /// los especialistas. Desvincular el docente de aula inactiva las de `A`.
@@ -188,7 +238,7 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
 /// # Errors
 ///
 /// `404` si no existe; `409 school_year_closed`; `409 employee_not_active` /
-/// `employee_not_eligible_for_teaching`; `409 course_year_level_section_taken`;
+/// `employee_not_eligible_for_teaching`;
 /// `409 course_capacity_below_current` si el cupo baja de las matrículas activas.
 pub async fn update(
     ctx: &AppContext,
@@ -224,9 +274,6 @@ pub async fn update(
     ensure_year_open(&txn, course.school_year_id).await?;
 
     let mut active: ActiveModel = course.into();
-    if let Some(section) = req.section.as_deref() {
-        active.section = ActiveValue::Set(section.trim().to_string());
-    }
     if req.homeroom_teacher_id.is_some() {
         active.homeroom_teacher_id = ActiveValue::Set(new_homeroom);
     }
@@ -272,7 +319,8 @@ pub async fn update(
 }
 
 /// Aplica soft-delete a un curso y a sus materias activas, inactivando sus
-/// asignaciones docentes en la misma transacción.
+/// asignaciones docentes en la misma transacción. Si tras el borrado queda una
+/// sola sección viva del `(año, nivel)`, la renumera a `U` (Única).
 ///
 /// # Errors
 ///
@@ -285,6 +333,14 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
+    lock_school_year(&txn, course.school_year_id).await?;
+    let siblings = Model::lock_active_for_year_and_level(
+        &txn,
+        course.school_year_id,
+        course.academic_level_id,
+        Some(course.id),
+    )
+    .await?;
 
     let course_subjects = course_subjects::Model::list_active_for_course(&txn, course.id).await?;
     for (course_subject, _subject) in course_subjects {
@@ -312,6 +368,19 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let mut active: ActiveModel = course.into();
     active.deleted_at = ActiveValue::Set(Some(now));
     active.update(&txn).await?;
+
+    // La última sección viva de un grado recupera la letra única.
+    if let [last] = siblings.as_slice()
+        && !last
+            .section
+            .trim()
+            .eq_ignore_ascii_case(sections::UNIQUE_SECTION)
+    {
+        let mut last_active: ActiveModel = last.clone().into();
+        last_active.section = ActiveValue::Set(sections::UNIQUE_SECTION.to_string());
+        last_active.update(&txn).await?;
+    }
+
     txn.commit().await?;
     Ok(())
 }

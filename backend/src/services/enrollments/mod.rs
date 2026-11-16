@@ -10,6 +10,7 @@ pub mod course_subjects;
 pub mod courses;
 #[allow(clippy::module_inception)]
 pub mod enrollments;
+pub mod sections;
 pub mod subjects;
 pub mod teacher_assignments;
 
@@ -18,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter,
+    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter, QuerySelect,
     entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
@@ -73,6 +74,26 @@ pub(crate) async fn ensure_year_open(
         ));
     }
     Ok(year)
+}
+
+/// Bloquea la fila del año escolar para serializar la numeración de secciones.
+///
+/// El `FOR UPDATE` sobre el año es la guarda de la carrera entre dos altas
+/// simultáneas de la primera sección de un grado (`A`..`Z` se reparten bajo un
+/// único escritor); después se bloquean las filas de los cursos hermanos.
+///
+/// # Errors
+///
+/// `404` si el año no existe.
+pub(crate) async fn lock_school_year(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+) -> Result<school_years::Model> {
+    school_years::Entity::find_by_id(school_year_id)
+        .lock_exclusive()
+        .one(db)
+        .await?
+        .ok_or_else(|| errors::not_found_error("School year was not found"))
 }
 
 /// Carga un empleado y exige que esté activo y sea apto para docencia.

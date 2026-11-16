@@ -150,7 +150,7 @@ async fn homeroom_and_teacher_assignment_changes_are_audited() {
     let teacher_a = create_employee(&app, &token, "DOC-AUDIT-A", "teacher").await;
     let teacher_b = create_employee(&app, &token, "DOC-AUDIT-B", "teacher").await;
     let subject = create_subject(&app, &token, "Matemática Auditoría", false).await;
-    let course_id = create_course(&app, &token, &year_id, &primary, "A", Some(&teacher_a)).await;
+    let course_id = create_course(&app, &token, &year_id, &primary, Some(&teacher_a)).await;
     let course_subject = add_course_subject(&app, &token, &course_id, &subject, None).await;
 
     // Reemplazo del Docente de Aula.
@@ -255,7 +255,7 @@ async fn grade_void_remediation_and_annual_closure_are_audited() {
     let third = level_by_number(&app, &token, "high_school", 3).await;
     let teacher = create_employee(&app, &token, "DOC-AUDIT-G", "teacher").await;
     let math = create_subject(&app, &token, "Matemática Auditoría G", false).await;
-    let course_id = create_course(&app, &token, &year_id, &third, "A", Some(&teacher)).await;
+    let course_id = create_course(&app, &token, &year_id, &third, Some(&teacher)).await;
     let course_subject = add_course_subject(&app, &token, &course_id, &math, Some(&teacher)).await;
 
     let student = create_student(&app, &token, "EST-AUDIT-G").await;
@@ -367,7 +367,7 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
     let third = level_by_number(&app, &token, "high_school", 3).await;
     let teacher = create_employee(&app, &token, "DOC-AUDIT-R", "teacher").await;
     let math = create_subject(&app, &token, "Matemática Auditoría R", false).await;
-    let course_id = create_course(&app, &token, &year_id, &third, "A", Some(&teacher)).await;
+    let course_id = create_course(&app, &token, &year_id, &third, Some(&teacher)).await;
     let course_subject = add_course_subject(&app, &token, &course_id, &math, Some(&teacher)).await;
     let student = create_student(&app, &token, "EST-AUDIT-R").await;
     let enrollment = create_enrollment(&app, &token, &student, &course_id).await;

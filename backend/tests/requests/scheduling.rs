@@ -201,7 +201,6 @@ async fn create_course(
     token: &str,
     year_id: &str,
     level_id: &str,
-    section: &str,
     homeroom_teacher_id: Option<&str>,
 ) -> String {
     let (key, value) = header(token);
@@ -212,7 +211,6 @@ async fn create_course(
         .json(&json!({
             "school_year_id": year_id,
             "academic_level_id": level_id,
-            "section": section,
             "homeroom_teacher_id": homeroom_teacher_id,
             "max_capacity": 30
         }))
@@ -379,29 +377,14 @@ async fn teacher_scope_primary_homeroom_and_specialist_isolation() {
     let english = create_subject(&app, &director, "Inglés", true).await;
 
     // 3.er Grado A: materia regular auto-asignada al Docente de Aula + Inglés.
-    let course_three = create_course(
-        &app,
-        &director,
-        &year_id,
-        &third,
-        "A",
-        Some(&homeroom_three),
-    )
-    .await;
+    let course_three =
+        create_course(&app, &director, &year_id, &third, Some(&homeroom_three)).await;
     let regular_three = add_assigned_subject(&app, &director, &course_three, &math, None).await;
     let english_three =
         add_assigned_subject(&app, &director, &course_three, &english, Some(&specialist)).await;
 
     // 4.to Grado A: el mismo especialista dicta Inglés.
-    let course_four = create_course(
-        &app,
-        &director,
-        &year_id,
-        &fourth,
-        "A",
-        Some(&homeroom_four),
-    )
-    .await;
+    let course_four = create_course(&app, &director, &year_id, &fourth, Some(&homeroom_four)).await;
     let english_four =
         add_assigned_subject(&app, &director, &course_four, &english, Some(&specialist)).await;
 
@@ -482,7 +465,7 @@ async fn primary_specialist_slot_does_not_conflict_with_homeroom_teacher() {
     let music = create_subject(&app, &director, "Música", true).await;
 
     // 3.er Grado A: el Docente de Aula dicta Matemática.
-    let course_a = create_course(&app, &director, &year_id, &third, "A", Some(&homeroom)).await;
+    let course_a = create_course(&app, &director, &year_id, &third, Some(&homeroom)).await;
     let regular = add_assigned_subject(&app, &director, &course_a, &math, None).await;
     create_slot_ok(
         &app,
@@ -501,7 +484,7 @@ async fn primary_specialist_slot_does_not_conflict_with_homeroom_teacher() {
     .await;
 
     // 3.er Grado B: el especialista dicta Música en la misma franja.
-    let course_b = create_course(&app, &director, &year_id, &third, "B", None).await;
+    let course_b = create_course(&app, &director, &year_id, &third, None).await;
     let specialty =
         add_assigned_subject(&app, &director, &course_b, &music, Some(&specialist)).await;
     let (status, body) = post_slot(
@@ -543,13 +526,13 @@ async fn teacher_scope_high_school_multidisciplinary() {
     let historia = create_subject(&app, &director, "Historia", false).await;
     let quimica = create_subject(&app, &director, "Química", false).await;
 
-    let course_third = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course_third = create_course(&app, &director, &year_id, &third, None).await;
     let castellano_cs =
         add_assigned_subject(&app, &director, &course_third, &castellano, Some(&multi)).await;
     let historia_cs =
         add_assigned_subject(&app, &director, &course_third, &historia, Some(&other)).await;
 
-    let course_fifth = create_course(&app, &director, &year_id, &fifth, "A", None).await;
+    let course_fifth = create_course(&app, &director, &year_id, &fifth, None).await;
     let biologia_cs =
         add_assigned_subject(&app, &director, &course_fifth, &biologia, Some(&multi)).await;
     let quimica_cs =
@@ -649,7 +632,7 @@ async fn teacher_scope_high_school_homeroom_plus_subject() {
     let physics = create_subject(&app, &director, "Física", false).await;
 
     // 4.to Año A: guía y docente de Matemática; Historia la dicta otro.
-    let course_fourth = create_course(&app, &director, &year_id, &fourth, "A", Some(&guide)).await;
+    let course_fourth = create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
     let math_fourth =
         add_assigned_subject(&app, &director, &course_fourth, &math, Some(&guide)).await;
     let history_fourth = add_assigned_subject(
@@ -662,7 +645,7 @@ async fn teacher_scope_high_school_homeroom_plus_subject() {
     .await;
 
     // 2.do Año B: dicta Matemática; Física la dicta otro.
-    let course_second = create_course(&app, &director, &year_id, &second, "B", None).await;
+    let course_second = create_course(&app, &director, &year_id, &second, None).await;
     let math_second =
         add_assigned_subject(&app, &director, &course_second, &math, Some(&guide)).await;
     let physics_second = add_assigned_subject(
@@ -768,7 +751,7 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
     let classroom_id = id_of(&classroom);
 
-    let my_course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let my_course = create_course(&app, &director, &year_id, &third, None).await;
     let mine = add_assigned_subject(&app, &director, &my_course, &math, Some(&teacher)).await;
     let my_slot = create_slot_ok(
         &app,
@@ -786,7 +769,7 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
     )
     .await;
 
-    let other_course = create_course(&app, &director, &year_id, &third, "B", None).await;
+    let other_course = create_course(&app, &director, &year_id, &third, None).await;
     let foreign =
         add_assigned_subject(&app, &director, &other_course, &physics, Some(&other)).await;
     let foreign_slot = create_slot_ok(
@@ -890,10 +873,10 @@ async fn slot_conflict_multidisciplinary_teacher_across_years() {
     let castellano = create_subject(&app, &director, "Castellano", false).await;
     let biologia = create_subject(&app, &director, "Biología", false).await;
 
-    let course_third = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course_third = create_course(&app, &director, &year_id, &third, None).await;
     let castellano_cs =
         add_assigned_subject(&app, &director, &course_third, &castellano, Some(&multi)).await;
-    let course_fifth = create_course(&app, &director, &year_id, &fifth, "B", None).await;
+    let course_fifth = create_course(&app, &director, &year_id, &fifth, None).await;
     let biologia_cs =
         add_assigned_subject(&app, &director, &course_fifth, &biologia, Some(&multi)).await;
 
@@ -953,7 +936,7 @@ async fn slot_conflict_same_course_different_subjects() {
     let second = create_employee(&app, &director, "DOC-C2", "teacher").await;
     let castellano = create_subject(&app, &director, "Castellano", false).await;
     let biologia = create_subject(&app, &director, "Biología", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs = add_assigned_subject(&app, &director, &course, &castellano, Some(&first)).await;
     let second_cs = add_assigned_subject(&app, &director, &course, &biologia, Some(&second)).await;
 
@@ -1005,15 +988,10 @@ async fn slot_conflict_same_classroom_and_null_classroom_allowed() {
     let classroom_id = id_of(&classroom);
 
     let mut fixtures = Vec::new();
-    for (section, code) in [
-        ("A", "DOC-1"),
-        ("B", "DOC-2"),
-        ("C", "DOC-3"),
-        ("D", "DOC-4"),
-    ] {
+    for code in ["DOC-1", "DOC-2", "DOC-3", "DOC-4"] {
         let teacher = create_employee(&app, &director, code, "teacher").await;
         let subject = create_subject(&app, &director, &format!("Materia {code}"), false).await;
-        let course = create_course(&app, &director, &year_id, &third, section, None).await;
+        let course = create_course(&app, &director, &year_id, &third, None).await;
         let assigned =
             add_assigned_subject(&app, &director, &course, &subject, Some(&teacher)).await;
         fixtures.push((course, assigned));
@@ -1101,7 +1079,7 @@ async fn slot_conflict_annual_vs_term_semantics() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-TERM", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
     let terms = terms_of_year(&app, &director, &year_id).await;
     let term_ids: Vec<&str> = terms
@@ -1181,7 +1159,7 @@ async fn slot_update_triggers_overlap_and_allows_self() {
     let biologia = create_subject(&app, &director, "Biología", false).await;
     let classroom = create_classroom(&app, &director, "B-201", None, None).await;
     let classroom_id = id_of(&classroom);
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs = add_assigned_subject(&app, &director, &course, &castellano, Some(&first)).await;
     let second_cs = add_assigned_subject(&app, &director, &course, &biologia, Some(&second)).await;
 
@@ -1240,7 +1218,7 @@ async fn slot_update_triggers_overlap_and_allows_self() {
     // Mover ambos a un aula y día ya ocupados por otro curso: choque de aula.
     let third_teacher = create_employee(&app, &director, "DOC-U3", "teacher").await;
     let quimica = create_subject(&app, &director, "Química", false).await;
-    let other_course = create_course(&app, &director, &year_id, &third, "B", None).await;
+    let other_course = create_course(&app, &director, &year_id, &third, None).await;
     let other_cs = add_assigned_subject(
         &app,
         &director,
@@ -1298,8 +1276,8 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     let physics = create_subject(&app, &director, "Física", false).await;
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
     let classroom_id = id_of(&classroom);
-    let first_course = create_course(&app, &director, &year_id, &third, "A", None).await;
-    let second_course = create_course(&app, &director, &year_id, &third, "B", None).await;
+    let first_course = create_course(&app, &director, &year_id, &third, None).await;
+    let second_course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs =
         add_assigned_subject(&app, &director, &first_course, &math, Some(&teacher)).await;
     let second_cs = add_assigned_subject(
@@ -1458,7 +1436,7 @@ async fn slot_rejects_invalid_time_range_and_closed_school_year() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-CLOSED", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     for (day, starts, ends) in [
@@ -1542,7 +1520,7 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
     let physics = create_subject(&app, &director, "Física", false).await;
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
     let classroom_id = id_of(&classroom);
-    let first_course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let first_course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs =
         add_assigned_subject(&app, &director, &first_course, &math, Some(&teacher)).await;
     let slot = create_slot_ok(
@@ -1587,7 +1565,7 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
     assert_eq!(body_json(&list.text())["total_items"], 0);
 
     // El docente y el aula quedan libres en esa franja para otro curso.
-    let second_course = create_course(&app, &director, &year_id, &third, "B", None).await;
+    let second_course = create_course(&app, &director, &year_id, &third, None).await;
     let second_cs =
         add_assigned_subject(&app, &director, &second_course, &physics, Some(&teacher)).await;
     create_slot_ok(
@@ -1725,7 +1703,7 @@ async fn list_schedule_slots_filters_and_paginates() {
     let math = create_subject(&app, &director, "Matemática", false).await;
     let classroom = create_classroom(&app, &director, "A-101", None, None).await;
     let classroom_id = id_of(&classroom);
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     for (day, start, end) in [
@@ -1786,7 +1764,7 @@ async fn teacher_without_assignments_sees_nothing() {
     let third = level_by_number(&app, &director, "high_school", 3).await;
     let teacher = create_employee(&app, &director, "DOC-OWNER", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, "A", None).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
     create_slot_ok(
         &app,
