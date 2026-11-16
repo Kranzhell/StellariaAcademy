@@ -18,6 +18,26 @@ const subject: SubjectResponse = {
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
+  scope: {
+    kind: 'global',
+    preschool: false,
+    primary: false,
+    high_school_years: null,
+    label: 'Global',
+  },
+};
+
+const scopedSubject: SubjectResponse = {
+  ...subject,
+  code: 'FIS.BAC3',
+  name: 'Física',
+  scope: {
+    kind: 'scoped',
+    preschool: false,
+    primary: false,
+    high_school_years: { from: 3, to: 5 },
+    label: 'Bachillerato 3.º–5.º',
+  },
 };
 
 describe('SubjectDetailComponent', () => {
@@ -110,5 +130,47 @@ describe('SubjectDetailComponent', () => {
       report_card_order: 3,
     });
     req.flush({ ...subject, report_card_order: 3 });
+  });
+
+  it('preloads the scope from the subject and recomposes the code on save', async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`).flush(scopedSubject);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Bachillerato 3.º–5.º');
+
+    fixture.debugElement.query(By.css('[data-testid="open-edit"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const scope = component['editForm'].controls.scope;
+    expect(scope.controls.mnemonic.value).toBe('FIS');
+    expect(scope.controls.highSchool.value).toBe(true);
+    expect(scope.controls.highSchoolFrom.value).toBe(3);
+
+    // Ampliar el alcance a todo Bachillerato.
+    scope.controls.highSchoolFrom.setValue(1);
+    const form = fixture.debugElement.query(By.css('form#edit-subject-form'))
+      .nativeElement as HTMLFormElement;
+    form.requestSubmit();
+    fixture.detectChanges();
+
+    const req = http.expectOne(`${environment.apiBaseUrl}/subjects/${SUBJECT_ID}`);
+    expect(req.request.body).toEqual({
+      name: 'Física',
+      code: 'FIS.BAC',
+      is_specialty: false,
+      report_card_order: 1,
+    });
+    req.flush({ ...scopedSubject, code: 'FIS.BAC' });
   });
 });

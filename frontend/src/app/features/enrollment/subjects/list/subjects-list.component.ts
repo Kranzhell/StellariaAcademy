@@ -12,6 +12,11 @@ import {
   Page,
   SubjectResponse,
 } from '@features/enrollment/enrollment.types';
+import {
+  DEFAULT_SCOPE_DRAFT,
+  draftHasScope,
+  composeSubjectCode,
+} from '@features/enrollment/utils/subject-scope';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -67,7 +72,7 @@ export class SubjectsListComponent {
     return this.items().filter((s) => {
       const code = s.code ?? '';
       const name = s.name ?? '';
-      return `${code} ${name}`.toLowerCase().includes(term);
+      return `${code} ${name} ${s.scope.label}`.toLowerCase().includes(term);
     });
   });
 
@@ -80,9 +85,22 @@ export class SubjectsListComponent {
 
   protected readonly createForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    code: new FormControl('', { nonNullable: true }),
     is_specialty: new FormControl('regular', { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
+    scope: new FormGroup({
+      mnemonic: new FormControl(DEFAULT_SCOPE_DRAFT.mnemonic, { nonNullable: true }),
+      preschool: new FormControl(DEFAULT_SCOPE_DRAFT.preschool, { nonNullable: true }),
+      primary: new FormControl(DEFAULT_SCOPE_DRAFT.primary, { nonNullable: true }),
+      highSchool: new FormControl(DEFAULT_SCOPE_DRAFT.highSchool, { nonNullable: true }),
+      highSchoolFrom: new FormControl(DEFAULT_SCOPE_DRAFT.highSchoolFrom, {
+        nonNullable: true,
+        validators: [Validators.min(1), Validators.max(5)],
+      }),
+      highSchoolTo: new FormControl(DEFAULT_SCOPE_DRAFT.highSchoolTo, {
+        nonNullable: true,
+        validators: [Validators.min(1), Validators.max(5)],
+      }),
+    }),
   });
 
   constructor() {
@@ -136,15 +154,23 @@ export class SubjectsListComponent {
     return s.is_specialty ? 'Especialidad' : 'Materia regular';
   }
 
+  protected scopeLabel(s: SubjectResponse): string {
+    return s.scope.label;
+  }
+
+  protected mnemonic(s: SubjectResponse): string {
+    return (s.code ?? '').split('.')[0] || '—';
+  }
+
   // ── Wizard de creación ──────────────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
     this.createForm.reset({
       name: '',
-      code: '',
       is_specialty: 'regular',
       report_card_order: null,
+      scope: { ...DEFAULT_SCOPE_DRAFT },
     });
     this.createOpen.set(true);
   }
@@ -158,12 +184,16 @@ export class SubjectsListComponent {
       this.createForm.markAllAsTouched();
       return;
     }
+    const raw = this.createForm.getRawValue();
+    if (draftHasScope(raw.scope) && !raw.scope.mnemonic.trim()) {
+      this.createError.set('Indica un código/mnemónico para la materia con alcance.');
+      return;
+    }
     this.createSubmitting.set(true);
     this.createError.set(null);
-    const raw = this.createForm.getRawValue();
     const input: CreateSubjectInput = {
       name: raw.name.trim(),
-      code: raw.code.trim() || undefined,
+      code: composeSubjectCode(raw.scope) || undefined,
       is_specialty: raw.is_specialty === 'specialty',
       report_card_order: raw.report_card_order ?? undefined,
     };

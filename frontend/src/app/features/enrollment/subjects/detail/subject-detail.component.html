@@ -71,6 +71,10 @@
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Tipo</dt>
         <dd class="text-sm text-(--color-text)">{{ specialtyLabel(s) }}</dd>
       </div>
+      <div class="flex flex-col gap-1">
+        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Alcance</dt>
+        <dd class="text-sm text-(--color-text)">{{ scopeLabel(s) }}</dd>
+      </div>
       @if (s.report_card_order !== null) {
         <div class="flex flex-col gap-1">
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Orden en boletín</dt>
@@ -101,11 +105,9 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <stl-text-input
         inputId="subject-edit-code"
-        label="Código"
-        helperText="Vacío para borrar el código. Único entre activas."
-        [invalid]="editForm.controls.code.invalid && editForm.controls.code.touched"
-        [touched]="editForm.controls.code.touched"
-        [formControl]="editForm.controls.code" />
+        label="Código / mnemónico"
+        helperText="Prefijo corto (LEN, MAT, FIS). Vacío para borrar el código."
+        [formControl]="editForm.controls.scope.controls.mnemonic" />
       <stl-select
         inputId="subject-edit-specialty"
         label="Tipo de materia"
@@ -113,6 +115,42 @@
         [options]="specialtyOptions"
         [formControl]="editForm.controls.is_specialty" />
     </div>
+    <fieldset class="flex flex-col gap-2 rounded-lg border border-(--color-border) p-3">
+      <legend class="px-1 text-sm font-medium text-(--color-text)">Alcance en el pensum</legend>
+      <p class="text-xs text-(--color-text-muted)">
+        Sin etapas marcadas la materia es global: aparece en cualquier curso.
+      </p>
+      <div formGroupName="scope" class="flex flex-wrap gap-4 text-sm text-(--color-text)">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="preschool" />
+          Preescolar
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="primary" />
+          Primaria
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="highSchool" />
+          Bachillerato
+        </label>
+      </div>
+      @if (editForm.controls.scope.controls.highSchool.value) {
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="subject-edit-scope-from"
+            label="Desde año"
+            type="number"
+            helperText="1.º = desde el primer año."
+            [formControl]="editForm.controls.scope.controls.highSchoolFrom" />
+          <stl-text-input
+            inputId="subject-edit-scope-to"
+            label="Hasta año"
+            type="number"
+            helperText="5.º = hasta el último año."
+            [formControl]="editForm.controls.scope.controls.highSchoolTo" />
+        </div>
+      }
+    </fieldset>
     <stl-text-input
       inputId="subject-edit-report-order"
       label="Orden en el boletín"

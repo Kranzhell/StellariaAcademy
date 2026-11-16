@@ -11,12 +11,21 @@ import { environment } from '@env/environment';
 
 import { SubjectsListComponent } from './subjects-list.component';
 
+const GLOBAL_SCOPE = {
+  kind: 'global' as const,
+  preschool: false,
+  primary: false,
+  high_school_years: null,
+  label: 'Global',
+};
+
 const subject = (id: string): SubjectResponse => ({
   id,
   code: `MAT-${id.slice(-3)}`,
   name: 'Matemáticas',
   is_specialty: false,
   report_card_order: 1,
+  scope: GLOBAL_SCOPE,
 });
 
 function pageOf(
@@ -133,7 +142,6 @@ describe('SubjectsListComponent', () => {
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
         name: 'Biología',
-        code: '',
         is_specialty: 'regular',
         report_card_order: null,
       });
@@ -167,9 +175,16 @@ describe('SubjectsListComponent', () => {
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
         name: 'Biología',
-        code: 'BIO',
         is_specialty: 'specialty',
         report_card_order: 2,
+        scope: {
+          mnemonic: 'bio',
+          preschool: false,
+          primary: true,
+          highSchool: true,
+          highSchoolFrom: 3,
+          highSchoolTo: 5,
+        },
       });
 
       const form = fixture.debugElement.query(By.css('form#create-subject-form'))
@@ -180,7 +195,7 @@ describe('SubjectsListComponent', () => {
       const req = http.expectOne(`${environment.apiBaseUrl}/subjects`);
       expect(req.request.body).toEqual({
         name: 'Biología',
-        code: 'BIO',
+        code: 'BIO.PRI.BAC3-5',
         is_specialty: true,
         report_card_order: 2,
       });

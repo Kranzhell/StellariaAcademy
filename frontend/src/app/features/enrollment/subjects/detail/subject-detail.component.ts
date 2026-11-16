@@ -13,6 +13,11 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
+import {
+  composeSubjectCode,
+  draftFromSubject,
+  draftHasScope,
+} from '@features/enrollment/utils/subject-scope';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -63,9 +68,22 @@ export class SubjectDetailComponent {
 
   protected readonly editForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    code: new FormControl('', { nonNullable: true }),
     is_specialty: new FormControl('regular', { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
+    scope: new FormGroup({
+      mnemonic: new FormControl('', { nonNullable: true }),
+      preschool: new FormControl(false, { nonNullable: true }),
+      primary: new FormControl(false, { nonNullable: true }),
+      highSchool: new FormControl(false, { nonNullable: true }),
+      highSchoolFrom: new FormControl(1, {
+        nonNullable: true,
+        validators: [Validators.min(1), Validators.max(5)],
+      }),
+      highSchoolTo: new FormControl(5, {
+        nonNullable: true,
+        validators: [Validators.min(1), Validators.max(5)],
+      }),
+    }),
   });
 
   // ── Estado del confirm de borrado ──────────────────────────
@@ -88,6 +106,10 @@ export class SubjectDetailComponent {
     return s.is_specialty ? 'Especialidad' : 'Materia regular';
   }
 
+  protected scopeLabel(s: SubjectResponse): string {
+    return s.scope.label;
+  }
+
   // ── Editar ──────────────────────────────────────────────
 
   protected openEditDialog(): void {
@@ -96,9 +118,9 @@ export class SubjectDetailComponent {
     this.editError.set(null);
     this.editForm.reset({
       name: s.name,
-      code: s.code ?? '',
       is_specialty: s.is_specialty ? 'specialty' : 'regular',
       report_card_order: s.report_card_order,
+      scope: draftFromSubject(s),
     });
     this.editOpen.set(true);
   }
@@ -113,12 +135,17 @@ export class SubjectDetailComponent {
       this.editForm.markAllAsTouched();
       return;
     }
+    const raw = this.editForm.getRawValue();
+    if (draftHasScope(raw.scope) && !raw.scope.mnemonic.trim()) {
+      this.editError.set('Indica un código/mnemónico para la materia con alcance.');
+      return;
+    }
     this.editSubmitting.set(true);
     this.editError.set(null);
-    const raw = this.editForm.getRawValue();
+    const code = composeSubjectCode(raw.scope);
     const input: UpdateSubjectInput = {
       name: raw.name.trim(),
-      code: raw.code.trim() || null,
+      code: code || null,
       is_specialty: raw.is_specialty === 'specialty',
       report_card_order: raw.report_card_order ?? undefined,
     };

@@ -42,12 +42,29 @@ export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
 
 // ── Subjects ──────────────────────────────────────────────────────────────
 
+export interface HighSchoolYears {
+  from: number;
+  to: number;
+}
+
+/// Alcance derivado de `subjects.code`.
+export interface SubjectScopeResponse {
+  /// `global` (visible en cualquier curso) o `scoped`.
+  kind: 'global' | 'scoped' | string;
+  preschool: boolean;
+  primary: boolean;
+  high_school_years: HighSchoolYears | null;
+  /// Etiqueta en español, lista para chips (`Primaria · Bachillerato 1.º–5.º`).
+  label: string;
+}
+
 export interface SubjectResponse {
   id: string;
   code: string | null;
   name: string;
   is_specialty: boolean;
   report_card_order: number | null;
+  scope: SubjectScopeResponse;
 }
 
 export interface CreateSubjectInput {
@@ -68,6 +85,8 @@ export interface ListSubjectsParams {
   page?: number;
   page_size?: number;
   is_specialty?: boolean;
+  stage?: AcademicStage | string;
+  level_number?: number;
 }
 
 // ── Courses ───────────────────────────────────────────────────────────────
@@ -153,11 +172,20 @@ export interface CreateCourseSubjectInput {
   /// en Preescolar/Primaria para materias regulares.
   teacher_employee_id?: string;
   teacher_role?: TeacherAssignmentRole;
+  /// Replica el alta en las demás secciones del mismo año y nivel.
+  propagate_to_siblings?: boolean;
 }
 
 export interface UpdateCourseSubjectInput {
   weekly_hours?: number;
   report_card_order?: number;
+  /// Replica horas y orden en las demás secciones del mismo año y nivel.
+  propagate_to_siblings?: boolean;
+}
+
+export interface DeleteCourseSubjectParams {
+  /// Quita la materia también de las secciones hermanas.
+  propagate_to_siblings?: boolean;
 }
 
 export interface ListCourseSubjectsParams {

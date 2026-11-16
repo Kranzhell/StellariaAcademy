@@ -256,8 +256,28 @@
       [required]="true"
       [invalid]="addForm.controls.subject_id.invalid && addForm.controls.subject_id.touched"
       [touched]="addForm.controls.subject_id.touched"
-      helperText="Solo materias activas del catálogo."
+      helperText="Se muestran las materias del nivel del curso y las globales."
       [formControl]="addForm.controls.subject_id" />
+    <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
+      <input
+        type="checkbox"
+        data-testid="add-subject-other-stages"
+        class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
+        [checked]="showOtherStages()"
+        (change)="toggleOtherStages($event)" />
+      <span>Mostrar también materias de otras etapas/años</span>
+    </label>
+    @if (hasSiblings()) {
+      <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
+        <input
+          type="checkbox"
+          data-testid="add-subject-propagate"
+          class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
+          [checked]="propagateAdd()"
+          (change)="togglePropagateAdd($event)" />
+        <span>Aplicar a todas las secciones del nivel</span>
+      </label>
+    }
     <div class="grid gap-3 sm:grid-cols-2">
       <stl-text-input
         inputId="cs-weekly-hours"
@@ -367,6 +387,17 @@
       [invalid]="editSubjectForm.controls.weekly_hours.invalid && editSubjectForm.controls.weekly_hours.touched"
       [touched]="editSubjectForm.controls.weekly_hours.touched"
       [formControl]="editSubjectForm.controls.weekly_hours" />
+    @if (hasSiblings()) {
+      <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
+        <input
+          type="checkbox"
+          data-testid="edit-subject-propagate"
+          class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
+          [checked]="propagateEdit()"
+          (change)="togglePropagateEdit($event)" />
+        <span>Aplicar a todas las secciones del nivel</span>
+      </label>
+    }
   </form>
 </stl-form-dialog>
 
@@ -392,4 +423,16 @@
   confirmLabel="Quitar"
   (openChange)="removeSubjectOpen.set($event)"
   (cancel)="closeRemoveCourseSubjectDialog()"
-  (confirm)="confirmRemoveCourseSubject()" />
+  (confirm)="confirmRemoveCourseSubject()">
+  @if (hasSiblings()) {
+    <label class="flex items-start gap-2 text-sm text-(--color-text-muted)">
+      <input
+        type="checkbox"
+        data-testid="remove-subject-propagate"
+        class="mt-0.5 size-4 rounded border-(--color-border) accent-(--color-accent)"
+        [checked]="propagateRemove()"
+        (change)="togglePropagateRemove($event)" />
+      <span>Quitar también de todas las secciones del nivel</span>
+    </label>
+  }
+</stl-confirm-dialog>

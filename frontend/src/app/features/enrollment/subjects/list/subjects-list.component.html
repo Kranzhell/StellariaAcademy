@@ -72,12 +72,12 @@
             [routerLink]="['/enrollment/subjects', subject.id]"
             class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
             <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text-muted) font-mono text-sm" aria-hidden="true">
-              {{ subject.code ?? '—' }}
+              {{ mnemonic(subject) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
               <span class="font-medium text-(--color-text) truncate">{{ subject.name }}</span>
               <span class="text-xs text-(--color-text-muted)">
-                {{ specialtyLabel(subject) }}
+                {{ specialtyLabel(subject) }} · {{ scopeLabel(subject) }}
               </span>
             </span>
             <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
@@ -125,11 +125,9 @@
     <div class="grid gap-3 sm:grid-cols-2">
       <stl-text-input
         inputId="subject-code"
-        label="Código"
-        helperText="Opcional. Si lo omites, el backend puede auto-generarlo."
-        [invalid]="createForm.controls.code.invalid && createForm.controls.code.touched"
-        [touched]="createForm.controls.code.touched"
-        [formControl]="createForm.controls.code" />
+        label="Código / mnemónico"
+        helperText="Prefijo corto (LEN, MAT, FIS). El alcance se elige abajo."
+        [formControl]="createForm.controls.scope.controls.mnemonic" />
       <stl-select
         inputId="subject-specialty"
         label="Tipo de materia"
@@ -137,6 +135,42 @@
         [options]="specialtyOptions"
         [formControl]="createForm.controls.is_specialty" />
     </div>
+    <fieldset class="flex flex-col gap-2 rounded-lg border border-(--color-border) p-3">
+      <legend class="px-1 text-sm font-medium text-(--color-text)">Alcance en el pensum</legend>
+      <p class="text-xs text-(--color-text-muted)">
+        Sin etapas marcadas la materia es global: aparece en cualquier curso.
+      </p>
+      <div formGroupName="scope" class="flex flex-wrap gap-4 text-sm text-(--color-text)">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="preschool" />
+          Preescolar
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="primary" />
+          Primaria
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" class="size-4 rounded border-(--color-border) accent-(--color-accent)" formControlName="highSchool" />
+          Bachillerato
+        </label>
+      </div>
+      @if (createForm.controls.scope.controls.highSchool.value) {
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="subject-scope-from"
+            label="Desde año"
+            type="number"
+            helperText="1.º = desde el primer año."
+            [formControl]="createForm.controls.scope.controls.highSchoolFrom" />
+          <stl-text-input
+            inputId="subject-scope-to"
+            label="Hasta año"
+            type="number"
+            helperText="5.º = hasta el último año."
+            [formControl]="createForm.controls.scope.controls.highSchoolTo" />
+        </div>
+      }
+    </fieldset>
     <stl-text-input
       inputId="subject-report-order"
       label="Orden en el boletín"

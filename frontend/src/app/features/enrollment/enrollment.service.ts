@@ -10,6 +10,7 @@ import {
   CreateEnrollmentInput,
   CreateSubjectInput,
   CreateTeacherAssignmentInput,
+  DeleteCourseSubjectParams,
   EnrollmentResponse,
   ListCourseSubjectsParams,
   ListCoursesParams,
@@ -123,8 +124,15 @@ export class EnrollmentService {
     );
   }
 
-  deleteCourseSubject(courseId: string, courseSubjectId: string): Observable<void> {
-    return this.http.delete<void>(`/courses/${courseId}/subjects/${courseSubjectId}`);
+  deleteCourseSubject(
+    courseId: string,
+    courseSubjectId: string,
+    params?: DeleteCourseSubjectParams,
+  ): Observable<void> {
+    return this.http.delete<void>(
+      `/courses/${courseId}/subjects/${courseSubjectId}`,
+      { params: this.buildParams(params) },
+    );
   }
 
   // ── Teacher assignments ──────────────────────────────────────────────────

@@ -31,6 +31,7 @@ import {
 } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { sectionLabel } from '@features/enrollment/utils/section-planning';
+import { matchesCourseLevel } from '@features/enrollment/utils/subject-scope';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -153,11 +154,57 @@ export class CourseDetailComponent {
   protected readonly addSubmitting = signal(false);
   protected readonly addError = signal<string | null>(null);
   protected readonly addFormId = 'add-course-subject-form';
-  protected readonly subjectOptions = signal<SelectOption[]>([]);
+  protected readonly subjectCatalog = signal<SubjectResponse[]>([]);
+  protected readonly showOtherStages = signal(false);
+  protected readonly propagateAdd = signal(false);
+  /// Hay más de una sección viva del mismo (año, nivel): habilitan los flags
+  /// de sincronización del pensum.
+  protected readonly hasSiblings = signal(false);
 
   protected readonly addForm = new FormGroup({
     subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
+  });
+
+  /**
+   * Materias del selector: por defecto solo las que aplican al nivel del curso
+   * (y las globales). Las de otras etapas/años quedan detrás de un checkbox
+   * explícito para no mezclar pensums.
+   */
+  protected readonly subjectOptions = computed<SelectOption[]>(() => {
+    const course = this.course();
+    if (!course) {
+      return [];
+    }
+    const stage = course.academic_level.stage;
+    const levelNumber = course.academic_level.level_number;
+    const alreadyInCourse = new Set(this.courseSubjects().map((cs) => cs.subject_id));
+    const available = this.subjectCatalog().filter(
+      (subject) => !alreadyInCourse.has(subject.id),
+    );
+    const matching = available.filter((subject) =>
+      matchesCourseLevel(subject.scope, stage, levelNumber),
+    );
+    const others = available.filter(
+      (subject) => !matchesCourseLevel(subject.scope, stage, levelNumber),
+    );
+    const options: SelectOption[] = [
+      ...matching
+        .filter((subject) => subject.scope.kind !== 'global')
+        .map((subject) => this.subjectOption(subject)),
+      ...matching
+        .filter((subject) => subject.scope.kind === 'global')
+        .map((subject) => this.subjectOption(subject)),
+    ];
+    if (this.showOtherStages()) {
+      options.push(
+        ...others.map((subject) => ({
+          value: subject.id,
+          label: `${this.subjectLabel(subject)} · ${subject.scope.label}`,
+        })),
+      );
+    }
+    return options;
   });
 
   // ── Estado del modal asignar docente ────────────────────────
@@ -198,6 +245,7 @@ export class CourseDetailComponent {
   protected readonly editSubjectError = signal<string | null>(null);
   protected readonly editSubjectFormId = 'edit-course-subject-form';
   protected readonly editingCourseSubject = signal<CourseSubjectSummary | null>(null);
+  protected readonly propagateEdit = signal(false);
 
   protected readonly editSubjectForm = new FormGroup({
     weekly_hours: new FormControl<number | null>(0, { validators: [Validators.min(0)] }),
@@ -213,6 +261,7 @@ export class CourseDetailComponent {
   protected readonly removeSubjectSubmitting = signal(false);
   protected readonly removeSubjectError = signal<string | null>(null);
   protected readonly removingCourseSubject = signal<CourseSubjectSummary | null>(null);
+  protected readonly propagateRemove = signal(false);
 
   constructor() {
     effect(() => {
@@ -349,6 +398,7 @@ export class CourseDetailComponent {
 
   protected openEditCourseSubjectDialog(cs: CourseSubjectSummary): void {
     this.editSubjectError.set(null);
+    this.propagateEdit.set(false);
     this.editingCourseSubject.set(cs);
     this.editSubjectForm.reset({
       weekly_hours: cs.weekly_hours,
@@ -372,6 +422,7 @@ export class CourseDetailComponent {
     const raw = this.editSubjectForm.getRawValue();
     const input: UpdateCourseSubjectInput = {
       weekly_hours: raw.weekly_hours ?? cs.weekly_hours,
+      propagate_to_siblings: this.propagateEdit(),
     };
     this.enrollment
       .updateCourseSubject(course.id, cs.id, input)
@@ -426,6 +477,7 @@ export class CourseDetailComponent {
 
   protected openRemoveCourseSubjectDialog(cs: CourseSubjectSummary): void {
     this.removeSubjectError.set(null);
+    this.propagateRemove.set(false);
     this.removingCourseSubject.set(cs);
     this.removeSubjectOpen.set(true);
   }
@@ -441,7 +493,9 @@ export class CourseDetailComponent {
     this.removeSubjectSubmitting.set(true);
     this.removeSubjectError.set(null);
     this.enrollment
-      .deleteCourseSubject(course.id, cs.id)
+      .deleteCourseSubject(course.id, cs.id, {
+        propagate_to_siblings: this.propagateRemove(),
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -502,6 +556,7 @@ export class CourseDetailComponent {
           this.loading.set(false);
           this.loadCourseSubjects(c.id);
           this.loadEnrollmentCount(c.id);
+          this.loadSiblings(c);
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
@@ -576,6 +631,8 @@ export class CourseDetailComponent {
 
   protected openAddSubjectDialog(): void {
     this.addError.set(null);
+    this.propagateAdd.set(false);
+    this.showOtherStages.set(false);
     this.addForm.reset({
       subject_id: '',
       weekly_hours: 0,
@@ -600,6 +657,7 @@ export class CourseDetailComponent {
     const input: CreateCourseSubjectInput = {
       subject_id: raw.subject_id,
       weekly_hours: raw.weekly_hours ?? 0,
+      propagate_to_siblings: this.propagateAdd(),
     };
     this.enrollment
       .createCourseSubject(course.id, input)
@@ -674,15 +732,55 @@ export class CourseDetailComponent {
       .listSubjects({ page: 1, page_size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<SubjectResponse>) => {
-          this.subjectOptions.set(
-            page.items.map((s) => ({
-              value: s.id,
-              label: s.code ? `${s.code} · ${s.name}` : s.name,
-            })),
-          );
-        },
+        next: (page: Page<SubjectResponse>) => this.subjectCatalog.set(page.items),
       });
+  }
+
+  /// Cuenta las secciones hermanas del mismo año y nivel.
+  private loadSiblings(course: CourseResponse): void {
+    this.enrollment
+      .listCourses({
+        school_year_id: course.school_year_id,
+        academic_level_id: course.academic_level_id,
+        page: 1,
+        page_size: 100,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => this.hasSiblings.set(page.total_items > 1),
+        error: () => this.hasSiblings.set(false),
+      });
+  }
+
+  private subjectLabel(subject: SubjectResponse): string {
+    return subject.code ? `${subject.code} · ${subject.name}` : subject.name;
+  }
+
+  private subjectOption(subject: SubjectResponse): SelectOption {
+    return { value: subject.id, label: this.subjectLabel(subject) };
+  }
+
+  protected toggleOtherStages(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.showOtherStages.set(checked);
+    const stillVisible = this.subjectOptions().some(
+      (option) => option.value === this.addForm.controls.subject_id.value,
+    );
+    if (!stillVisible) {
+      this.addForm.controls.subject_id.setValue('');
+    }
+  }
+
+  protected togglePropagateAdd(event: Event): void {
+    this.propagateAdd.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected togglePropagateEdit(event: Event): void {
+    this.propagateEdit.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected togglePropagateRemove(event: Event): void {
+    this.propagateRemove.set((event.target as HTMLInputElement).checked);
   }
 
   private loadTeacherOptions(): void {
