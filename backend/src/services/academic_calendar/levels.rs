@@ -15,19 +15,16 @@ use crate::{
 
 /// Lista los 15 niveles sembrados, ordenados por etapa y número.
 ///
-/// La etapa Bachillerato está apagada (Etapa 6): sus niveles se exponen con
-/// `is_active = false` aunque `m0002` los haya sembrado activos.
+/// La migración `m0004` apaga Bachillerato en la base (`is_active = false`),
+/// así que la respuesta refleja el estado persistido sin normalizaciones en
+/// memoria.
 ///
 /// # Errors
 ///
 /// Cuando falla la consulta.
 pub async fn list(ctx: &AppContext) -> Result<Vec<AcademicLevelResponse>> {
     let levels = AcademicLevel::list_all(&ctx.db).await?;
-    Ok(levels
-        .iter()
-        .map(AcademicLevelResponse::from)
-        .map(normalize)
-        .collect())
+    Ok(levels.iter().map(AcademicLevelResponse::from).collect())
 }
 
 /// Devuelve un nivel por id.
@@ -37,7 +34,7 @@ pub async fn list(ctx: &AppContext) -> Result<Vec<AcademicLevelResponse>> {
 /// Cuando no existe.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<AcademicLevelResponse> {
     let level = AcademicLevel::find_by_uuid(&ctx.db, id).await?;
-    Ok(normalize(AcademicLevelResponse::from(&level)))
+    Ok(AcademicLevelResponse::from(&level))
 }
 
 /// Habilita o deshabilita un nivel.
@@ -63,15 +60,4 @@ pub async fn update_is_active(
     active.is_active = ActiveValue::Set(is_active);
     let updated = active.update(&ctx.db).await?;
     Ok(AcademicLevelResponse::from(&updated))
-}
-
-/// Fuerza `is_active = false` en los niveles de Bachillerato.
-///
-/// `m0002` sembró esos niveles activos y las migraciones no se tocan; el
-/// apagado de la etapa se aplica en la capa de servicio.
-fn normalize(mut level: AcademicLevelResponse) -> AcademicLevelResponse {
-    if level.stage == "high_school" {
-        level.is_active = false;
-    }
-    level
 }
