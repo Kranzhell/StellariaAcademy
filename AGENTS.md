@@ -164,10 +164,11 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `school_year_closed`, `employee_not_active`,
   `employee_not_eligible_for_teaching`, `subject_code_taken`,
   `subject_name_taken`, `course_year_level_section_taken`,
-  `course_capacity_exceeded`, `course_capacity_below_current`,
-  `course_subject_already_in_course`, `teacher_assignment_multiple_primary`,
-  `teacher_assignment_duplicate`, `student_already_enrolled_in_year`,
-  `student_already_enrolled_in_course` y `enrollment_invalid_status_transition`.
+  `course_max_sections_reached`, `course_capacity_exceeded`,
+  `course_capacity_below_current`, `course_subject_already_in_course`,
+  `teacher_assignment_multiple_primary`, `teacher_assignment_duplicate`,
+  `student_already_enrolled_in_year`, `student_already_enrolled_in_course` y
+  `enrollment_invalid_status_transition`.
   La administración de cuentas (`/api/v1/users`) añade
   `employee_already_has_user` y `username_taken`, y reutiliza `email_taken`.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
@@ -178,6 +179,19 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   y todo Bachillerato exigen asignación explícita en `teacher_assignments`.
   `course_subjects` se direcciona por su propio id
   (`/courses/{course_id}/subjects/{course_subject_id}`).
+- **Secciones y pensum (Fase 5)**: `section` **no** se recibe ni se edita; el
+  servicio la numera dentro de la transacción (`FOR UPDATE` sobre el año y los
+  hermanos, orden fijo): la primera sección es `U` (Única), la segunda promueve
+  la `U` a `A` conservando id/matrículas/asignaciones/horarios y nace `B`, las
+  siguientes toman la primera letra libre de `A`–`T`/`V`–`Z` (la `U` está
+  reservada) y el agotamiento responde `409 course_max_sections_reached`; al
+  borrar, la última sección viva vuelve a `U`. La sección nueva **hereda** el
+  pensum (`subject_id`, `weekly_hours`, `report_card_order`) de la hermana más
+  completa del año o, si no hay, del mismo nivel en el año anterior;
+  `propagate_to_siblings` replica alta/horas/baja en las hermanas. El alcance de
+  `subjects` se codifica en `code` (`PRE`, `PRI`, `BAC`, `BAC{n}`,
+  `BAC{n}-{m}`; sin sufijos = global), la API expone `scope` derivado y
+  `GET /subjects` filtra por `stage`/`level_number`. Ver ADR-0006 y ADR-0007.
 - **Scheduling (Fase 5)**: `classrooms` exige `capacity > 0` (default 30) y
   `code` único —también frente a aulas borradas lógicamente—. Los
   `schedule_slots` **derivan** `school_year_id` del curso y

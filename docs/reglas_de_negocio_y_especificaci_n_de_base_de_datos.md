@@ -259,3 +259,18 @@ La distinción operativa depende del `academic_stage` del nivel asociado al curs
     1. **`course_schedule_conflict`:** El mismo `course_id` no puede tener dos bloques solapados.
     2. **`teacher_schedule_conflict`:** El mismo `teacher_employee_id` no puede estar asignado a dos bloques solapados en ningún curso del colegio. En Primaria/Preescolar, durante el bloque de un especialista (`is_specialty = true`), el `teacher_employee_id` del slot es el especialista, por lo que el Docente de Aula queda libre en esa franja sin generar falso conflicto.
     3. **`classroom_schedule_conflict`:** Si `classroom_id IS NOT NULL`, la misma aula física no puede ocuparse en dos bloques solapados.
+### 5.4 Secciones Automáticas y Pensum por Nivel (Fase 5)
+
+* **La sección no se elige en formularios.** `courses.section` se deriva dentro de la transacción del alta a partir de los cursos hermanos del mismo `(school_year_id, academic_level_id)`:
+  1. **Sin hermanos** → el curso nace `U` (Única).
+  2. **Un único hermano `U`** → ese curso se renombra a `A` conservando su `id` (y por tanto matrículas, asignaciones y horarios) y el nuevo nace `B`.
+  3. **Dos o más hermanos** → una `U` legada se normaliza a la primera letra libre y el nuevo curso toma la siguiente.
+  4. **Sin letras libres** → `409 course_max_sections_reached`.
+* **La `U` está reservada**: las secciones numeradas son `A`–`T` y `V`–`Z`; un grado admite como máximo 26 secciones contando la única.
+* **Borrado:** si tras el soft-delete queda una sola sección activa del `(año, nivel)` y su letra no es `U`, se renumera a `U` en la misma transacción.
+* **Concurrencia:** la numeración bloquea la fila del año escolar y luego los cursos hermanos (`FOR UPDATE`, orden fijo por `id`). `ux_courses_year_level_section_active` queda como red de seguridad.
+* **`PATCH /courses/{id}`** solo edita `max_capacity` y `homeroom_teacher_id`; la sección no es editable.
+* **Herencia del pensum:** al crear una sección se copian `subject_id`, `weekly_hours` y `report_card_order` de la sección hermana con más materias activas del mismo año; si no hay fuente en el año, del curso del mismo `academic_level_id` en el año escolar inmediatamente anterior. En Preescolar/Primaria la auto-asignación del Docente de Aula cubre después las materias regulares heredadas; las especialidades quedan para asignación manual. No se copian asignaciones docentes.
+* **Sincronización opcional:** `POST`/`PATCH /courses/{id}/subjects` acepta `propagate_to_siblings` y `DELETE` acepta `?propagate_to_siblings=true`. Con el flag, el alta, la edición de horas/orden o la baja se replican en las secciones hermanas del mismo año y nivel (cada una con su propio Docente de Aula); sin el flag nada cambia.
+* **Alcance de materias (`subjects.code`):** el catálogo no tiene etapa/nivel. El `code` admite sufijos tras el mnemónico: `PRE` (Preescolar), `PRI` (Primaria), `BAC` (Bachillerato 1.º–5.º), `BAC{n}` (desde el año `n`) y `BAC{n}-{m}` (rango). Ejemplos: `MAT.PRI.BAC`, `FIS.BAC3`, `LEN.PRE.PRI`. Un código sin sufijos es global (visible en cualquier curso).
+* **Validación y filtrado:** crear/editar materia valida los sufijos (`400 validation_error` si son inválidos); `GET /subjects?stage=…&level_number=…` filtra por alcance (`level_number` exige `stage`); las respuestas exponen `scope` derivado (`kind`, etapas, rango de años y etiqueta). El filtro es una ayuda de UX: no bloquea asociar una materia fuera de alcance a un curso.
