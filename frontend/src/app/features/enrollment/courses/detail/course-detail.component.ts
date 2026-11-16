@@ -21,6 +21,7 @@ import {
   CourseSubjectResponse,
   CreateCourseSubjectInput,
   CreateTeacherAssignmentInput,
+  EmployeeSummary,
   Page,
   SubjectResponse,
   TeacherAssignmentResponse,
@@ -113,6 +114,38 @@ export class CourseDetailComponent {
   /// Materias del curso (course_subjects). Se cargan al renderizar el detail.
   protected readonly courseSubjects = signal<CourseSubjectSummary[]>([]);
   protected readonly csLoading = signal(false);
+
+  // ── Pensum por checkboxes ──────────────────────────────────
+
+  /// Catálogo de materias que aplican a la etapa del curso.
+  protected readonly pensumSubjects = signal<SubjectResponse[]>([]);
+  protected readonly pensumLoading = signal(false);
+  protected readonly pensumSaving = signal<string | null>(null);
+  protected readonly pensumError = signal<string | null>(null);
+  /// Replica el alta/baja en las secciones hermanas del grado.
+  protected readonly propagatePensum = signal(false);
+
+  /// Cruza el catálogo de la etapa con las materias activas del curso.
+  protected readonly pensumRows = computed(() => {
+    const inCourse = new Map(this.courseSubjects().map((cs) => [cs.subject_id, cs]));
+    return this.pensumSubjects().map((subject) => ({
+      subject,
+      courseSubject: inCourse.get(subject.id) ?? null,
+    }));
+  });
+
+  // ── Especialista del año (modal) ───────────────────────────
+
+  protected readonly specialistOpen = signal(false);
+  protected readonly specialistSubmitting = signal(false);
+  protected readonly specialistError = signal<string | null>(null);
+  protected readonly specialistSubject = signal<CourseSubjectSummary | null>(null);
+  protected readonly specialistTeacherOptions = signal<SelectOption[]>([]);
+  protected readonly specialistFormId = 'assign-specialist-form';
+
+  protected readonly specialistForm = new FormGroup({
+    employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
 
   protected readonly canEnroll = computed(() => this.session.can(Permission.EnrollmentManage));
 
@@ -512,22 +545,30 @@ export class CourseDetailComponent {
   }
 
   private loadTeacherOptionsForEdit(): void {
-    if (!this.canReadEmployees()) {
+    const course = this.course();
+    const empty: SelectOption[] = [{ value: '', label: 'Sin asignar' }];
+    if (!course || !this.canReadEmployees()) {
       return;
     }
-    this.directory
-      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
+    // El propio Docente Guía actual sigue apareciendo al editar el curso.
+    this.enrollment
+      .availableTeachers({
+        school_year_id: course.school_year_id,
+        for: 'homeroom',
+        exclude_course_id: course.id,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (employees: EmployeeSummary[]) => {
           this.teacherOptionsForEdit.set([
-            { value: '', label: 'Sin asignar' },
-            ...page.items.map((e) => ({
-              value: e.id,
-              label: `${e.person.first_names} ${e.person.last_names}${e.employee_code ? ` (${e.employee_code})` : ''}`,
+            ...empty,
+            ...employees.map((employee) => ({
+              value: employee.id,
+              label: this.employeeLabel(employee),
             })),
           ]);
         },
+        error: () => this.teacherOptionsForEdit.set(empty),
       });
   }
 
@@ -557,6 +598,7 @@ export class CourseDetailComponent {
           this.loadCourseSubjects(c.id);
           this.loadEnrollmentCount(c.id);
           this.loadSiblings(c);
+          this.loadPensumCatalog(c);
         },
         error: (err) => {
           if (getApiErrorStatus(err) === 404) {
@@ -627,6 +669,164 @@ export class CourseDetailComponent {
           })),
         );
       });
+  }
+
+  // ── Pensum por checkboxes ──────────────────────────────────
+
+  /// Carga el catálogo de materias que aplican a la etapa del curso.
+  private loadPensumCatalog(course: CourseResponse): void {
+    this.pensumLoading.set(true);
+    this.pensumError.set(null);
+    this.enrollment
+      .listSubjects({
+        stage: course.academic_level.stage,
+        page: 1,
+        page_size: 100,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: Page<SubjectResponse>) => {
+          this.pensumSubjects.set(page.items);
+          this.pensumLoading.set(false);
+        },
+        error: () => {
+          this.pensumSubjects.set([]);
+          this.pensumLoading.set(false);
+        },
+      });
+  }
+
+  /// Activa o desactiva una materia del pensum del curso (y opcionalmente de
+  /// sus secciones hermanas).
+  protected togglePensum(subject: SubjectResponse, checked: boolean): void {
+    const course = this.course();
+    if (!course || this.pensumSaving()) {
+      return;
+    }
+    this.pensumError.set(null);
+    const propagate = this.propagatePensum();
+    if (checked) {
+      this.pensumSaving.set(subject.id);
+      this.enrollment
+        .createCourseSubject(course.id, {
+          subject_id: subject.id,
+          propagate_to_siblings: propagate,
+        })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => this.afterPensumChange(course.id),
+          error: (err) => this.failPensum(err),
+        });
+      return;
+    }
+    const existing = this.courseSubjects().find((cs) => cs.subject_id === subject.id);
+    if (!existing) {
+      return;
+    }
+    this.pensumSaving.set(subject.id);
+    this.enrollment
+      .deleteCourseSubject(course.id, existing.id, { propagate_to_siblings: propagate })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.afterPensumChange(course.id),
+        error: (err) => this.failPensum(err),
+      });
+  }
+
+  protected togglePensumEvent(subject: SubjectResponse, event: Event): void {
+    this.togglePensum(subject, (event.target as HTMLInputElement).checked);
+  }
+
+  private afterPensumChange(courseId: string): void {
+    this.pensumSaving.set(null);
+    this.loadCourseSubjects(courseId);
+  }
+
+  private failPensum(err: unknown): void {
+    this.pensumSaving.set(null);
+    this.pensumError.set(getApiErrorMessage(err, 'No se pudo actualizar el pensum.'));
+  }
+
+  protected togglePropagatePensum(event: Event): void {
+    this.propagatePensum.set((event.target as HTMLInputElement).checked);
+  }
+
+  // ── Especialista del año ───────────────────────────────────
+
+  protected hasActiveTeacher(cs: CourseSubjectSummary): boolean {
+    return this.activeTeachers(cs).length > 0;
+  }
+
+  /// Abre la asignación del especialista del año para una materia que aún no
+  /// tiene titular.
+  protected openSpecialistDialog(cs: CourseSubjectSummary): void {
+    const course = this.course();
+    if (!course) return;
+    this.specialistError.set(null);
+    this.specialistSubject.set(cs);
+    this.specialistForm.reset({ employee_id: '' });
+    this.specialistTeacherOptions.set([]);
+    this.enrollment
+      .availableTeachers({ school_year_id: course.school_year_id, for: 'specialist' })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (employees: EmployeeSummary[]) => {
+          this.specialistTeacherOptions.set(
+            employees.map((employee) => ({
+              value: employee.id,
+              label: this.employeeLabel(employee),
+            })),
+          );
+        },
+        error: () => this.specialistTeacherOptions.set([]),
+      });
+    this.specialistOpen.set(true);
+  }
+
+  protected closeSpecialistDialog(): void {
+    this.specialistOpen.set(false);
+  }
+
+  protected submitSpecialist(): void {
+    const course = this.course();
+    const cs = this.specialistSubject();
+    if (!course || !cs || this.specialistForm.invalid) {
+      this.specialistForm.markAllAsTouched();
+      return;
+    }
+    this.specialistSubmitting.set(true);
+    this.specialistError.set(null);
+    this.enrollment
+      .createSpecialistAssignment({
+        school_year_id: course.school_year_id,
+        subject_id: cs.subject_id,
+        employee_id: this.specialistForm.controls.employee_id.value,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.specialistSubmitting.set(false);
+          this.specialistOpen.set(false);
+          this.toast.success('Especialista asignado al año.');
+          this.loadCourseSubjects(course.id);
+        },
+        error: (err) => {
+          this.specialistSubmitting.set(false);
+          this.specialistError.set(
+            getApiErrorMessage(err, 'No se pudo asignar el especialista.'),
+          );
+        },
+      });
+  }
+
+  private employeeLabel(employee: EmployeeSummary): string {
+    const name = [employee.first_names, employee.last_names]
+      .filter((part): part is string => Boolean(part))
+      .join(' ')
+      .trim();
+    return employee.employee_code
+      ? `${name || 'Docente'} (${employee.employee_code})`
+      : name || 'Docente';
   }
 
   protected openAddSubjectDialog(): void {

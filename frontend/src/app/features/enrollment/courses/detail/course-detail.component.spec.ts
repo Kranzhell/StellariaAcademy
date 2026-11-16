@@ -42,6 +42,14 @@ const emptyCourseSubjects: Page<unknown> = {
 
 const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
 const enrollmentCountUrl = `${environment.apiBaseUrl}/enrollments?course_id=${COURSE_ID}&status=active&page=1&page_size=1`;
+const pensumUrl = `${environment.apiBaseUrl}/subjects?stage=high_school&page=1&page_size=100`;
+const emptySubjectsPage = {
+  items: [],
+  page: 1,
+  page_size: 100,
+  total_pages: 1,
+  total_items: 0,
+};
 const siblingsUrl = `${environment.apiBaseUrl}/courses?school_year_id=${course.school_year_id}&academic_level_id=${course.academic_level_id}&page=1&page_size=100`;
 const siblingsPage = {
   items: [course],
@@ -156,6 +164,7 @@ describe('CourseDetailComponent', () => {
     csReq.flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
   });
 
   it('renders the course section and year-school label', async () => {
@@ -164,6 +173,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');
@@ -177,6 +187,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección Única');
   });
@@ -187,6 +198,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -207,6 +219,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Lovelace, Ada (DOC-1)');
     expect(fixture.nativeElement.textContent).not.toContain(
@@ -236,6 +249,7 @@ describe('CourseDetailComponent', () => {
     });
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     http
       .expectOne(
         `${environment.apiBaseUrl}/teacher-assignments?course_subject_id=cs-1&page=1&page_size=20`,
@@ -286,6 +300,7 @@ describe('CourseDetailComponent', () => {
       total_items: 2,
     });
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     fixture.debugElement
@@ -336,6 +351,7 @@ describe('CourseDetailComponent', () => {
     http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
     http.expectOne(siblingsUrl).flush(siblingsPage);
     http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(pensumUrl).flush(emptySubjectsPage);
     fixture.detectChanges();
 
     const block = fixture.debugElement.query(By.css('[data-testid="course-config-status"]'));

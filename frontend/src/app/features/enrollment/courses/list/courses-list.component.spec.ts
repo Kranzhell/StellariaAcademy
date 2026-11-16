@@ -206,26 +206,18 @@ describe('CoursesListComponent', () => {
         { id: 'level-high-school', level_number: 1, name: '1.er Año', stage: 'high_school', grading_regime: 'quantitative_1_20', stage_order: 3, is_active: true },
       ]);
       http
-        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
-        .flush({
-          items: [
-            {
-              id: TEACHER_ID,
-              person_id: 'person-1',
-              employee_code: 'DOC-001',
-              employee_type: 'teacher',
-              position: null,
-              specialty: null,
-              hired_on: null,
-              ended_on: null,
-              person: { id: 'person-1', first_names: 'Ada', last_names: 'Lovelace' },
-            },
-          ],
-          page: 1,
-          page_size: 100,
-          total_pages: 1,
-          total_items: 1,
-        });
+        .expectOne(
+          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=homeroom`,
+        )
+        .flush([
+          {
+            id: TEACHER_ID,
+            employee_code: 'DOC-001',
+            employee_type: 'teacher',
+            first_names: 'Ada',
+            last_names: 'Lovelace',
+          },
+        ]);
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
@@ -302,8 +294,10 @@ describe('CoursesListComponent', () => {
         { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
       ]);
       http
-        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
-        .flush({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 });
+        .expectOne(
+          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=homeroom`,
+        )
+        .flush([]);
       fixture.detectChanges();
 
       const component = fixture.componentInstance;

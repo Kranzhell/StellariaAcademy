@@ -12,9 +12,8 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse, CreateCourseInput, Page } from '@features/enrollment/enrollment.types';
+import { CourseResponse, CreateCourseInput, EmployeeSummary, Page } from '@features/enrollment/enrollment.types';
 import {
   SectionPreview,
   planSectionPreview,
@@ -43,7 +42,6 @@ const PAGE_SIZE = 25;
 export class CoursesListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
-  private readonly directory = inject(DirectoryService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -128,7 +126,11 @@ export class CoursesListComponent {
 
     this.createForm.controls.school_year_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshSectionPreview());
+      .subscribe((schoolYearId) => {
+        this.createForm.controls.homeroom_teacher_id.setValue('');
+        this.loadTeacherOptions(schoolYearId);
+        this.refreshSectionPreview();
+      });
     this.createForm.controls.academic_level_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refreshSectionPreview());
@@ -244,9 +246,12 @@ export class CoursesListComponent {
           this.createOpen.set(false);
           const title = this.courseTitle(created);
           const inherited = created.copied_course_subjects ?? 0;
+          const populated = created.populated_course_subjects ?? 0;
+          const subjects = inherited > 0 ? inherited : populated;
+          const origin = inherited > 0 ? 'heredada' : 'del catálogo';
           this.toast.success(
-            inherited > 0
-              ? `Curso ${title} creado con ${inherited} materia${inherited === 1 ? '' : 's'} heredada${inherited === 1 ? '' : 's'}.`
+            subjects > 0
+              ? `Curso ${title} creado con ${subjects} materia${subjects === 1 ? '' : 's'} ${origin}${subjects === 1 ? '' : 's'}.`
               : `Curso ${title} creado. Configura sus materias y docente guía.`,
           );
           this.router.navigate(['/enrollment/courses', created.id]);
@@ -334,25 +339,39 @@ export class CoursesListComponent {
           }
         },
       });
-    if (this.canPickHomeroom()) {
-      this.loadTeacherOptions();
-    }
   }
 
-  private loadTeacherOptions(): void {
-    this.directory
-      .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
+  /// El selector de Docente Guía solo muestra docentes disponibles en el año.
+  private loadTeacherOptions(schoolYearId: string): void {
+    const empty: SelectOption[] = [{ value: '', label: 'Sin asignar' }];
+    if (!this.canPickHomeroom() || !schoolYearId) {
+      this.teacherOptions.set(empty);
+      return;
+    }
+    this.enrollment
+      .availableTeachers({ school_year_id: schoolYearId, for: 'homeroom' })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (employees: EmployeeSummary[]) => {
           this.teacherOptions.set([
-            { value: '', label: 'Sin asignar' },
-            ...page.items.map((employee) => ({
+            ...empty,
+            ...employees.map((employee) => ({
               value: employee.id,
-              label: `${employee.person.first_names} ${employee.person.last_names}${employee.employee_code ? ` (${employee.employee_code})` : ''}`,
+              label: this.employeeLabel(employee),
             })),
           ]);
         },
+        error: () => this.teacherOptions.set(empty),
       });
+  }
+
+  private employeeLabel(employee: EmployeeSummary): string {
+    const name = [employee.first_names, employee.last_names]
+      .filter((part): part is string => Boolean(part))
+      .join(' ')
+      .trim();
+    return employee.employee_code
+      ? `${name || 'Docente'} (${employee.employee_code})`
+      : name || 'Docente';
   }
 }
