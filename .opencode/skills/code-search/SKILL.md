@@ -5,52 +5,59 @@ description: Use when the task involves searching, reading, navigating, or explo
 
 # Code Search Skill
 
-## Rule: always use `greplm-search` subagent for code tasks
+## Regla: usa el MCP `greplm` directamente, siempre
 
-When you need to search, navigate, or explore the codebase — any task that involves finding files, understanding code structure, symbol lookup, call graphs, references, or reading code — you MUST use the `task` tool with `subagent_type: "greplm-search"`.
+El servidor MCP `greplm` está habilitado en `opencode.json`. Cuando la tarea
+implique buscar, navegar o entender código — localizar archivos, símbolos,
+llamadas, referencias, patrones o la estructura del repo — **la primera
+herramienta que se llama es una `greplm_*`**, no `grep`/`rg`/`find` ni una
+lectura completa de archivo.
 
-**Never use `explore` or `general` for code tasks.** Only use them for shell commands, build scripts, or non-code research.
+No delegues la búsqueda a un sub-agente: ya no existe un `greplm-search`.
+Hazlo en la sesión principal con estas herramientas.
 
-## How to call code search tasks
+## Herramientas MCP
 
-```
-task(
-  description = "Describe what code you need",
-  prompt = "What to search for and what to return",
-  subagent_type = "greplm-search"
-)
-```
+| Herramienta | Uso |
+|---|---|
+| `greplm_build_context` | **Empieza aquí**: código relevante para la tarea dentro de un presupuesto de tokens. |
+| `greplm_index_project` | Construir/refrescar el índice (incremental; `indexed 0 files` = sin cambios). |
+| `greplm_search_code` | Búsqueda de contenido rankeada (regex, `lang`, whole-word, exhaustive). |
+| `greplm_find_symbol` | Definiciones de símbolos (exacto, prefijo, subcadena, difuso). |
+| `greplm_goto_definition` | Salto a definición tipado (archivo, línea, columna). |
+| `greplm_find_callers` / `greplm_find_callees` | Grafo de llamadas: quién llama / a qué llama. |
+| `greplm_impact_of` | Radio de impacto antes de modificar un símbolo. |
+| `greplm_find_references` / `greplm_resolved_references` | Referencias y usos resueltos (definiciones, llamadas, imports). |
+| `greplm_structural_search` | Patrones AST que una regex no puede expresar. |
+| `greplm_changed_since` | Archivos y símbolos cambiados desde una revisión git. |
+| `greplm_symbol_history` / `greplm_git_blame` | Historia de un símbolo y blame por línea. |
+| `greplm_get_file_outline` | Outline de los símbolos de un archivo, en orden. |
+| `greplm_repo_summary` | Estadísticas del repo. |
 
-## Examples of code tasks (USE greplm-search)
+## Flujo recomendado
 
-- "find files related to X"
-- "where is function Y defined"
-- "who calls function Z"
-- "show me the implementation of X"
-- "find all usages of Y"
-- "what symbols are in file X"
-- "search for pattern X in the codebase"
-- "explain how X works"
-- "build context for task X" (greplm pack)
+1. Localiza con `greplm_build_context`; si la consulta es concreta, usa
+   `greplm_search_code` o `greplm_find_symbol`.
+2. Antes de editar un símbolo: `greplm_impact_of` +
+   `greplm_find_callers`/`greplm_find_callees`.
+3. Resuelve tipos con `greplm_goto_definition` y todos los usos con
+   `greplm_find_references`.
+4. Usa `greplm_structural_search` cuando importe la forma del código.
+5. Usa `greplm_git_blame`/`greplm_symbol_history`/`greplm_changed_since` para
+   entender la evolución.
 
-## Non-code tasks (use explore or general)
+## Cuándo sí usar `grep`/`read`
 
-- Running `cargo build`, `pnpm test`, etc.
-- Drafting documentation
-- Git operations (staging, committing)
-- Shell operations
+- Confirmación puntual de una cadena literal exacta.
+- Archivos que no son código (`.env`, YAML de config, Markdown, binarios).
+- Cuando greplm no tenga el lenguaje indexado o el índice esté incompleto.
 
-## Greplm tools available
+Cita rutas y líneas tal cual las emite greplm; no recalcules números de línea
+leyendo el archivo.
 
-- `greplm_search_code` — content search (ranked)
-- `greplm_find_symbol` — symbol definitions
-- `greplm_goto_definition` — navigate to definition
-- `greplm_find_callers` / `greplm_find_callees` — call graph
-- `greplm_impact_of` — blast radius analysis
-- `greplm_resolved_references` — references + definitions
-- `greplm_structural_search` — AST pattern search
-- `greplm_build_context` — token-budgeted context pack
-- `greplm_changed_since` — files changed since revision
-- `greplm_symbol_history` — symbol commit history
-- `greplm_git_blame` — blame for a line
-- `greplm_repo_summary` — repo stats
+## Tareas que NO son de búsqueda de código
+
+- Ejecutar `cargo build`, `pnpm test`, etc.
+- Redactar documentación.
+- Operaciones git (staging, commits).
+- Operaciones de shell.

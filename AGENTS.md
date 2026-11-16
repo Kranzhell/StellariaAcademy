@@ -52,7 +52,7 @@ entidad SeaORM directamente, el código se reestructura antes del merge.
 | `SECURITY.md`    | Política pública de reporte de vulnerabilidades.                     |
 | `.agents/`       | Skills locales de OpenCode (incluye `loco`).                         |
 | `.github/`       | CI (workflows) y configuración de GitHub Copilot.                    |
-| `.opencode/`     | Configuración de OpenCode (agente greplm-search, skill code-search). |
+| `.opencode/`     | Configuración de OpenCode (MCP `greplm` en `opencode.json`, skill code-search). |
 
 Cada proyecto es independiente: no hay workspace manager unificado. Cargo
 gestiona el backend, pnpm el frontend.
@@ -282,30 +282,72 @@ repo. Excepciones: referencias de solo lectura fuera del repo para
 resolver tooling, y `/tmp/opencode` como buffer efímero aprobado.
 
 <!-- greplm:begin -->
-## Code search & navigation: prefer greplm
+## Búsqueda y navegación de código: MCP `greplm` (por defecto)
 
-Use **greplm** instead of grep/ripgrep/find for searching and navigating this codebase. It returns ranked, jump-ready locations with real code intelligence (call graph, typed go-to-definition, structural/AST search, git history) and is far cheaper on context than reading whole files.
+El repo tiene configurado el servidor MCP **`greplm`** en `opencode.json`
+(herramientas `greplm_*`). Úsalo **antes que `grep`/`rg`/`find`** y **antes de
+abrir archivos completos** en casi cualquier tarea que implique leer, buscar o
+entender código. Devuelve ubicaciones rankeadas y listas para saltar al
+código, con inteligencia real (grafo de llamadas, go-to-definition tipado,
+búsqueda estructural/AST, historial git) y consume mucho menos contexto que
+leer archivos enteros.
 
-- Search: `greplm search "<query>"` — add `--word` (whole identifier), `-e '<regex>'`, `--lang <lang>`, or `--exhaustive` for grep-parity full matches.
-- Task context: `greplm pack "<task>" --budget 8000` — load exactly the relevant code instead of opening files blindly.
-- Navigate: `greplm def <file> <line> <col>`, `greplm callers <sym>`, `greplm callees <sym>`, `greplm impact <sym>`, `greplm xref <sym>`.
-- Structural: `greplm ast '<pattern>' --lang <lang>` for matches regex can't express.
-- History: `greplm blame <file> <line>`, `greplm history <sym>`, `greplm changed <rev>`.
+Regla práctica: si vas a buscar, navegar o entender código, **la primera
+llamada es a una herramienta `greplm_*`**; solo cae a `grep`/`read` como
+confirmación puntual de una cadena exacta o cuando greplm no cubra el caso
+(archivos que no son código, binarios, `.env`, etc.).
 
-Run `greplm index` once to build/refresh the index (incremental; `indexed 0 files` means nothing changed, not an empty index). `greplm serve` keeps it hot for an agent loop. Add `--json` for machine-readable output.
+Herramientas MCP disponibles:
 
-Drop to raw grep only for a quick one-off confirmation of an exact string.
+- `greplm_build_context` — **empieza aquí**: carga el código relevante para la
+  tarea con un presupuesto de tokens (`budget`, p. ej. 8000) en lugar de abrir
+  archivos a ciegas.
+- `greplm_index_project` — construye o actualiza el índice (incremental). Una
+  vez por sesión o tras cambios grandes; `indexed 0 files` significa «sin
+  cambios», no índice vacío.
+- `greplm_search_code` — búsqueda de contenido rankeada (regex, lang,
+  whole-word, exhaustive).
+- `greplm_find_symbol` / `greplm_goto_definition` — definiciones y salto a
+  definición tipado.
+- `greplm_find_callers` / `greplm_find_callees` — grafo de llamadas.
+- `greplm_impact_of` — radio de impacto antes de modificar un símbolo.
+- `greplm_find_references` / `greplm_resolved_references` — referencias y usos
+  resueltos (definiciones, llamadas, imports).
+- `greplm_structural_search` — patrones AST que una regex no expresa.
+- `greplm_changed_since` / `greplm_symbol_history` / `greplm_git_blame` —
+  historial: archivos y símbolos tocados desde una revisión, historia de un
+  símbolo y blame por línea.
+- `greplm_get_file_outline` / `greplm_repo_summary` — outline de un archivo y
+  estadísticas del repo.
 
-### Sub-agents (task tool)
+Flujo recomendado:
 
-When launching a sub-agent via the `task` tool, **always use `subagent_type: "greplm-search"`**
-for codebase exploration, search, and navigation tasks. Only use `subagent_type: "explore"` or
-`subagent_type: "general"` for tasks that do not involve searching or reading code
-(e.g. running a build command, drafting a document, executing a one-off script).
+1. `greplm_build_context` (o `greplm_search_code`/`greplm_find_symbol` si la
+   consulta es concreta) para localizar el código.
+2. Antes de tocar un símbolo: `greplm_impact_of`, más `greplm_find_callers` /
+   `greplm_find_callees` para mapear el grafo.
+3. `greplm_goto_definition` para resolver tipos y `greplm_find_references`
+   para todos los usos.
+4. `greplm_structural_search` cuando la forma del código importa más que el
+   texto.
+5. `greplm_git_blame` / `greplm_symbol_history` / `greplm_changed_since` para
+   entender por qué el código es como es.
 
-| `subagent_type` | Uses greplm MCP | Appropriate use |
-|---|---|---|
-| `greplm-search` | **Sí** | Code search, symbol lookup, call graph, exploring files by pattern |
-| `explore` | No | Non-code tasks (build, docs drafting, shell operations) |
-| `general` | No | Fallback when neither of the above fits |
+Cita rutas y líneas tal cual las emite greplm (`file`, `line`); no recalcules
+números de línea leyendo el archivo. Separa lo verificado (salida de greplm)
+de lo inferido.
+
+### Sub-agentes (`task` tool)
+
+No hay un sub-agente dedicado a búsqueda: **la exploración de código se hace
+en la sesión principal con las herramientas `greplm_*`**. Delegar a un
+sub-agente solo tiene sentido para trabajo acotado y ejecutable (build, tests,
+scripts) o investigación que no consista en leer código del repo. Si un
+sub-agente necesita explorar código, indícale explícitamente que use el MCP
+`greplm` y no `grep`/`find`.
+
+| `subagent_type` | Cuándo usarlo |
+|---|---|
+| `explore` | Tareas sin lectura de código del repo (build, docs, shell). |
+| `general` | Fallback cuando ninguno de los anteriores encaja. |
 <!-- greplm:end -->
