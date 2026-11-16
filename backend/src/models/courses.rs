@@ -113,6 +113,50 @@ impl Model {
             .await?)
     }
 
+    /// Lista los cursos activos de un año escolar, ordenados por id.
+    ///
+    /// La usan la auto-población del pensum, la propagación de materias y las
+    /// reglas de exclusividad docente del año.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_for_year(
+        db: &impl ConnectionTrait,
+        school_year_id: Uuid,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::SchoolYearId.eq(school_year_id))
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
+    /// Lista los cursos activos donde un empleado figura como Docente de Aula
+    /// en un año escolar, excluyendo opcionalmente un curso.
+    ///
+    /// Es la guarda de la Regla A (un Docente Guía por año).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_active_homeroom_for_employee(
+        db: &impl ConnectionTrait,
+        school_year_id: Uuid,
+        employee_id: Uuid,
+        excluded: Option<Uuid>,
+    ) -> ModelResult<Vec<Self>> {
+        let mut select = Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::SchoolYearId.eq(school_year_id))
+            .filter(Column::HomeroomTeacherId.eq(employee_id));
+        if let Some(excluded) = excluded {
+            select = select.filter(Column::Id.ne(excluded));
+        }
+        Ok(select.order_by_asc(Column::Id).all(db).await?)
+    }
+
     /// Igual que [`Self::list_active_for_year_and_level`], pero bloquea las
     /// filas con `FOR UPDATE` para serializar la numeración de secciones.
     ///
