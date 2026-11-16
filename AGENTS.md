@@ -167,10 +167,25 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `course_max_sections_reached`, `course_capacity_exceeded`,
   `course_capacity_below_current`, `course_subject_already_in_course`,
   `teacher_assignment_multiple_primary`, `teacher_assignment_duplicate`,
-  `student_already_enrolled_in_year`, `student_already_enrolled_in_course` y
-  `enrollment_invalid_status_transition`.
+  `student_already_enrolled_in_year`, `student_already_enrolled_in_course`,
+  `enrollment_invalid_status_transition`, `high_school_stage_disabled` y
+  `academic_level_inactive`.
   La administración de cuentas (`/api/v1/users`) añade
   `employee_already_has_user` y `username_taken`, y reutiliza `email_taken`.
+- **Etapa 6 — Bachillerato apagado (TODO a futuro)**: solo Preescolar y
+  Primaria están operativos. `PATCH /academic-levels/{id}` sobre `high_school`
+  y `POST /courses` sobre un nivel `high_school` responden
+  `409 high_school_stage_disabled`; `list`/`get` de niveles fuerzan
+  `is_active = false` para esa etapa y un nivel inactivo responde
+  `409 academic_level_inactive`. `SubjectScope::parse` solo acepta `PRE`/`PRI`
+  (cualquier `BAC*` → `400 validation_error`); las materias legacy conservan su
+  estructura. El seeder desactiva los cinco niveles, siembra solo materias
+  `PRE`/`PRI` y traslada la segunda sección demo a 4.º Grado. La UI muestra
+  «Próximamente (No habilitado)», excluye la etapa del alta de cursos, reduce el
+  builder de materias y oculta pesos fuera de `quantitative_1_20`. El motor de
+  cálculo cuantitativo y la reparación **no se borran**: sus tests HTTP quedan
+  con `#[ignore = "TODO: high_school_stage_disabled"]`. Reactivar = retirar los
+  candados de los tres servicios + seeder/UI (ver ADR-0008).
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En

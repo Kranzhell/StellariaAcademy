@@ -106,6 +106,9 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
    * El colegio únicamente activa o desactiva (`is_active`) los niveles que imparte (por ejemplo, si solo da 2 niveles de preescolar, si da bachillerato hasta 3.er año, o si es escuela técnica y activa 6.to año).
 3. **Escala atada a la etapa:**
    * El usuario **no elige la escala de calificación** al configurar niveles ni materias; el régimen de evaluación viene determinado obligatoriamente por la etapa (`academic_stage`).
+4. **Etapa 6 — Bachillerato apagado (temporal):**
+   * Hasta nuevo aviso solo se imparten Preescolar y Primaria. La API rechaza activar cualquier nivel `high_school` (`409 high_school_stage_disabled`) y expone esos niveles con `is_active = false` aunque `m0002` los sembró activos.
+   * Los niveles sembrados no se borran: la reactivación futura solo retira el candado de servicio y vuelve a habilitarlos (ver ADR-0008).
 
 ---
 
@@ -137,6 +140,12 @@ El sistema implementa tres modelos de evaluación mutuamente excluyentes según 
      * La letra `E` en el boletín final indica que no alcanzó las competencias mínimas (aplazado).
 
 ### 3.3 Reglas de Bachillerato (`high_school`) y Proceso de Reparación
+
+> **Etapa 6 — TODO a futuro:** la etapa está apagada. No se crean cursos de
+> Bachillerato (`409 high_school_stage_disabled`), sus niveles no se pueden
+> activar y el alcance `BAC*` de materias responde `400 validation_error`. Las
+> reglas de esta sección y el motor `quantitative_1_20` se conservan
+> implementados para cuando la etapa vuelva (ver ADR-0008).
 
 1. **Escala del 1 al 20 (Prohibido el 0):**
    * Toda calificación cuantitativa debe cumplir `CHECK (quantitative_grade >= 1.00 AND quantitative_grade <= 20.00)`.
