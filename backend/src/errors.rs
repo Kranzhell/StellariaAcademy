@@ -134,6 +134,40 @@ pub fn academic_level_inactive() -> Error {
     )
 }
 
+/// `409 teacher_already_assigned_in_year` — el docente ya tiene una dedicación
+/// exclusiva en el año escolar (Docente Guía de otro curso o Especialista de
+/// otra materia).
+#[must_use]
+pub fn teacher_already_assigned_in_year() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "teacher_already_assigned_in_year",
+        "The teacher already has an exclusive assignment in this school year",
+    )
+}
+
+/// `409 specialty_already_assigned_in_year` — la materia de especialidad ya
+/// tiene un especialista titular en el año escolar.
+#[must_use]
+pub fn specialty_already_assigned_in_year() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "specialty_already_assigned_in_year",
+        "This specialty subject already has an assigned specialist in the school year",
+    )
+}
+
+/// `409 subject_not_specialty` — se intentó tratar como especialidad una
+/// materia que no lo es.
+#[must_use]
+pub fn subject_not_specialty() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "subject_not_specialty",
+        "The subject is not a specialty subject",
+    )
+}
+
 /// `500 internal_error` — error no expuesto al cliente.
 #[must_use]
 pub fn internal_error() -> Error {
