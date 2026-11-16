@@ -2145,3 +2145,81 @@ async fn grade_term_and_annual_responses_embed_readable_identity() {
     assert_eq!(status, 200, "detalle anual: {detail}");
     assert_identity(&detail, "EST-ENRICH", subject_name);
 }
+
+#[tokio::test]
+async fn assistant_and_substitute_cannot_read_or_write_grades() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &director, &year_id, "active").await;
+    let terms = terms_of_year(&app, &director, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+
+    let homeroom = create_employee(&app, &director, "DOC-TEAM-H", "teacher").await;
+    let assistant = create_employee(&app, &director, "DOC-TEAM-A", "teacher").await;
+    let substitute = create_employee(&app, &director, "DOC-TEAM-S", "teacher").await;
+    let primary = level_by_number(&app, &director, "primary", 3).await;
+    let math = create_primary_subject(&app, &director, "Matemática Equipo", false).await;
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .post("/api/v1/courses")
+        .add_header(key, value)
+        .json(&json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "homeroom_teacher_id": homeroom,
+            "assistant_teacher_id": assistant,
+            "substitute_teacher_id": substitute,
+            "max_capacity": 30
+        }))
+        .await;
+    assert_eq!(response.status_code(), 201, "{}", response.text());
+    let course_id = id_of(&body_json(&response.text()));
+
+    let (key, value) = header(&director);
+    let subjects = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course_id}/subjects?page=1&page_size=100"
+        ))
+        .add_header(key, value)
+        .await;
+    let body = body_json(&subjects.text());
+    let course_subject_id = body["items"]
+        .as_array()
+        .expect("course subjects")
+        .iter()
+        .find(|item| item["subject_id"] == math)
+        .and_then(|item| item["id"].as_str())
+        .expect("course subject for math")
+        .to_string();
+
+    let assistant_token = teacher_session(&app, &assistant, "auxiliar@test.edu").await;
+    let substitute_token = teacher_session(&app, &substitute, "suplente@test.edu").await;
+
+    for (label, token) in [
+        ("auxiliar", assistant_token.as_str()),
+        ("suplente", substitute_token.as_str()),
+    ] {
+        let (status, body) = gradebook(&app, token, &course_subject_id, &term_id).await;
+        assert_eq!(status, 403, "{label} no lee el gradebook: {body}");
+
+        let (status, body) = post_evaluation(
+            &app,
+            token,
+            &course_subject_id,
+            &json!({
+                "term_id": term_id,
+                "title": "Evaluación no permitida",
+                "weight_percentage": null,
+                "teacher_assignment_id": null
+            }),
+        )
+        .await;
+        assert_eq!(status, 403, "{label} no crea evaluaciones: {body}");
+    }
+}

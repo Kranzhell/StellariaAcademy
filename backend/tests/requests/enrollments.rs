@@ -2609,3 +2609,372 @@ async fn updating_subject_stages_links_new_courses() {
     .await;
     assert_eq!(subjects["total_items"], 1, "la etapa nueva se propaga");
 }
+
+// ── Equipo de aula: auxiliar y suplente ────────────────────────────────────
+
+async fn create_course_with_team(
+    app: &TestApp,
+    token: &str,
+    year_id: &str,
+    level_id: &str,
+    homeroom: Option<&str>,
+    assistant: Option<&str>,
+    substitute: Option<&str>,
+) -> (u16, Value) {
+    post_json(
+        app,
+        token,
+        "/api/v1/courses",
+        &json!({
+            "school_year_id": year_id,
+            "academic_level_id": level_id,
+            "homeroom_teacher_id": homeroom,
+            "assistant_teacher_id": assistant,
+            "substitute_teacher_id": substitute,
+            "max_capacity": 30
+        }),
+    )
+    .await
+}
+
+async fn patch_course(
+    app: &TestApp,
+    token: &str,
+    course_id: &str,
+    payload: &Value,
+) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/courses/{course_id}"))
+        .add_header(key, value)
+        .json(payload)
+        .await;
+    (response.status_code().as_u16(), body_json(&response.text()))
+}
+
+#[tokio::test]
+async fn course_team_is_returned_and_patch_is_tri_state() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let homeroom = create_employee(&app, &token, "DOC-H1", "teacher").await;
+    let assistant = create_employee(&app, &token, "DOC-A1", "teacher").await;
+    let substitute = create_employee(&app, &token, "DOC-S1", "teacher").await;
+
+    let (status, course) = create_course_with_team(
+        &app,
+        &token,
+        &id_of(&year),
+        &primary,
+        Some(&id_of(&homeroom)),
+        Some(&id_of(&assistant)),
+        Some(&id_of(&substitute)),
+    )
+    .await;
+    assert_eq!(status, 201, "{course}");
+    assert_eq!(course["assistant_teacher_id"], id_of(&assistant));
+    assert_eq!(course["substitute_teacher_id"], id_of(&substitute));
+    assert_eq!(course["assistant_teacher"]["employee_code"], "DOC-A1");
+    assert_eq!(course["substitute_teacher"]["employee_code"], "DOC-S1");
+    let course_id = id_of(&course);
+
+    // `null` desvincula al auxiliar.
+    let (status, updated) = patch_course(
+        &app,
+        &token,
+        &course_id,
+        &json!({ "assistant_teacher_id": null }),
+    )
+    .await;
+    assert_eq!(status, 200, "{updated}");
+    assert!(updated["assistant_teacher_id"].is_null());
+    assert!(updated["assistant_teacher"].is_null());
+
+    // Ausente conserva el resto del equipo.
+    let (status, updated) =
+        patch_course(&app, &token, &course_id, &json!({ "max_capacity": 27 })).await;
+    assert_eq!(status, 200, "{updated}");
+    assert_eq!(updated["substitute_teacher_id"], id_of(&substitute));
+    assert_eq!(updated["homeroom_teacher_id"], id_of(&homeroom));
+
+    // Reasignar el auxiliar previamente liberado es válido.
+    let (status, updated) = patch_course(
+        &app,
+        &token,
+        &course_id,
+        &json!({ "assistant_teacher_id": id_of(&assistant) }),
+    )
+    .await;
+    assert_eq!(status, 200, "{updated}");
+    assert_eq!(updated["assistant_teacher_id"], id_of(&assistant));
+
+    // El suplente se desvincula con `null`.
+    let (status, updated) = patch_course(
+        &app,
+        &token,
+        &course_id,
+        &json!({ "substitute_teacher_id": null }),
+    )
+    .await;
+    assert_eq!(status, 200, "{updated}");
+    assert!(updated["substitute_teacher_id"].is_null());
+}
+
+#[tokio::test]
+async fn course_team_roles_are_mutually_exclusive_in_the_year() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let homeroom = create_employee(&app, &token, "DOC-H1", "teacher").await;
+    let assistant = create_employee(&app, &token, "DOC-A1", "teacher").await;
+    let substitute = create_employee(&app, &token, "DOC-S1", "teacher").await;
+    let specialist = create_employee(&app, &token, "DOC-E1", "teacher").await;
+
+    // Dos cargos para el mismo docente en el mismo payload.
+    let (status, body) = create_course_with_team(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&homeroom)),
+        Some(&id_of(&homeroom)),
+        None,
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+
+    let (status, first) = create_course_with_team(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&homeroom)),
+        Some(&id_of(&assistant)),
+        Some(&id_of(&substitute)),
+    )
+    .await;
+    assert_eq!(status, 201, "{first}");
+    let first_id = id_of(&first);
+
+    // El guía de un curso no puede ser auxiliar de otro.
+    let (status, body) = create_course_with_team(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        None,
+        Some(&id_of(&homeroom)),
+        None,
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+
+    // El auxiliar de un curso no puede ser guía de otro.
+    let (status, body) = create_course_with_team(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        Some(&id_of(&assistant)),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+
+    // El suplente de un curso no puede ser auxiliar de otro.
+    let (status, body) = create_course_with_team(
+        &app,
+        &token,
+        &year_id,
+        &primary,
+        None,
+        Some(&id_of(&substitute)),
+        None,
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+
+    // Dentro del mismo curso, guía y auxiliar también se excluyen.
+    let (status, body) = patch_course(
+        &app,
+        &token,
+        &first_id,
+        &json!({ "assistant_teacher_id": id_of(&homeroom) }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+
+    // Un especialista del año no puede ocupar un cargo de aula.
+    let english = create_subject_with_stages(&app, &token, "Inglés", true, false, true).await;
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/specialist-assignments",
+        &json!({
+            "school_year_id": year_id,
+            "subject_id": id_of(&english),
+            "employee_id": id_of(&specialist)
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/courses",
+        &json!({
+            "school_year_id": year_id,
+            "academic_level_id": primary,
+            "homeroom_teacher_id": null,
+            "assistant_teacher_id": id_of(&specialist),
+            "substitute_teacher_id": null,
+            "max_capacity": 30
+        }),
+    )
+    .await;
+    assert_eq!(status, 409);
+    assert_eq!(body["error"], "teacher_already_assigned_in_year");
+}
+
+#[tokio::test]
+async fn assistant_and_substitute_do_not_get_teaching_assignments() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let primary = level_id(&app, &token, "primary").await;
+    let homeroom = create_employee(&app, &token, "DOC-H1", "teacher").await;
+    let assistant = create_employee(&app, &token, "DOC-A1", "teacher").await;
+    let substitute = create_employee(&app, &token, "DOC-S1", "teacher").await;
+    let math = create_subject_with_stages(&app, &token, "Matemática", false, false, true).await;
+
+    let (status, course) = create_course_with_team(
+        &app,
+        &token,
+        &id_of(&year),
+        &primary,
+        Some(&id_of(&homeroom)),
+        Some(&id_of(&assistant)),
+        Some(&id_of(&substitute)),
+    )
+    .await;
+    assert_eq!(status, 201, "{course}");
+
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&course)
+        ),
+    )
+    .await;
+    let course_subject = course_subject_id_for(&subjects, &id_of(&math));
+    let assignments = assignments_for_course_subject(&app, &course_subject).await;
+    let primaries = active_primary(&assignments);
+    assert_eq!(primaries.len(), 1, "solo el Docente de Aula es titular");
+    assert_eq!(primaries[0].employee_id, uuid(&id_of(&homeroom)));
+    assert!(
+        assignments.iter().all(
+            |assignment| assignment.employee_id != uuid(&id_of(&assistant))
+                && assignment.employee_id != uuid(&id_of(&substitute))
+        ),
+        "auxiliar y suplente no generan asignaciones de materia"
+    );
+}
+
+/// Inserta un curso directamente para probar los índices únicos parciales.
+async fn insert_course_direct(
+    app: &TestApp,
+    year_id: &str,
+    level_id: &str,
+    section: &str,
+    homeroom: Option<Uuid>,
+    assistant: Option<Uuid>,
+    substitute: Option<Uuid>,
+) -> Result<Uuid, sea_orm::DbErr> {
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let id = Uuid::new_v4();
+    course_entity::ActiveModel {
+        id: ActiveValue::Set(id),
+        school_year_id: ActiveValue::Set(uuid(year_id)),
+        academic_level_id: ActiveValue::Set(uuid(level_id)),
+        section: ActiveValue::Set(section.to_string()),
+        homeroom_teacher_id: ActiveValue::Set(homeroom),
+        max_capacity: ActiveValue::Set(30),
+        assistant_teacher_id: ActiveValue::Set(assistant),
+        substitute_teacher_id: ActiveValue::Set(substitute),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        deleted_at: ActiveValue::Set(None),
+    }
+    .insert(&app.app_context.db)
+    .await
+    .map(|model| model.id)
+}
+
+#[tokio::test]
+async fn course_role_indexes_are_enforced_by_postgres() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2026).await;
+    let year_id = id_of(&year);
+    let primary = level_id(&app, &token, "primary").await;
+    let homeroom = uuid(&id_of(
+        &create_employee(&app, &token, "DOC-H1", "teacher").await,
+    ));
+    let assistant = uuid(&id_of(
+        &create_employee(&app, &token, "DOC-A1", "teacher").await,
+    ));
+    let substitute = uuid(&id_of(
+        &create_employee(&app, &token, "DOC-S1", "teacher").await,
+    ));
+
+    // Guía: mismo docente en dos cursos del año.
+    insert_course_direct(&app, &year_id, &primary, "U", Some(homeroom), None, None)
+        .await
+        .expect("primer guía");
+    let err = insert_course_direct(&app, &year_id, &primary, "A", Some(homeroom), None, None)
+        .await
+        .expect_err("el índice de guías debe rechazar el duplicado");
+    assert!(
+        err.to_string().contains("ux_courses_one_homeroom_per_year"),
+        "{err}"
+    );
+
+    // Auxiliar: mismo docente en dos cursos del año.
+    insert_course_direct(&app, &year_id, &primary, "B", None, Some(assistant), None)
+        .await
+        .expect("primer auxiliar");
+    let err = insert_course_direct(&app, &year_id, &primary, "C", None, Some(assistant), None)
+        .await
+        .expect_err("el índice de auxiliares debe rechazar el duplicado");
+    assert!(
+        err.to_string()
+            .contains("ux_courses_one_assistant_per_year"),
+        "{err}"
+    );
+
+    // Suplente: mismo docente en dos cursos del año.
+    insert_course_direct(&app, &year_id, &primary, "D", None, None, Some(substitute))
+        .await
+        .expect("primer suplente");
+    let err = insert_course_direct(&app, &year_id, &primary, "E", None, None, Some(substitute))
+        .await
+        .expect_err("el índice de suplentes debe rechazar el duplicado");
+    assert!(
+        err.to_string()
+            .contains("ux_courses_one_substitute_per_year"),
+        "{err}"
+    );
+}

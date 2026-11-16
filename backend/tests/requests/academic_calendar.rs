@@ -1,4 +1,6 @@
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
+use stellaria_core::models::{_entities::sea_orm_active_enums::AcademicStage, academic_levels};
 
 use crate::common::TestApp;
 
@@ -431,6 +433,17 @@ async fn high_school_levels_are_locked_to_inactive() {
     assert_eq!(
         high_school["is_active"], false,
         "Bachillerato se lista siempre deshabilitado"
+    );
+    // El apagado vive en la base desde m0004: no hay normalización en memoria.
+    let persisted = academic_levels::Entity::find()
+        .filter(academic_levels::Column::Stage.eq(AcademicStage::HighSchool))
+        .filter(academic_levels::Column::IsActive.eq(true))
+        .all(&app.app_context.db)
+        .await
+        .expect("high school levels query");
+    assert!(
+        persisted.is_empty(),
+        "m0004 debe sembrar Bachillerato inactivo en la base"
     );
     let level_id = high_school["id"].as_str().expect("level id");
 
