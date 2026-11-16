@@ -30,6 +30,7 @@ import {
   UpdateCourseSubjectInput,
 } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
+import { sectionLabel } from '@features/enrollment/utils/section-planning';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -186,7 +187,6 @@ export class CourseDetailComponent {
   protected readonly teacherOptionsForEdit = signal<SelectOption[]>([]);
 
   protected readonly editForm = new FormGroup({
-    section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
     max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
     homeroom_teacher_id: new FormControl('', { nonNullable: true }),
   });
@@ -283,17 +283,33 @@ export class CourseDetailComponent {
 
   // ── Editar curso ──────────────────────────────────────
 
+  protected sectionLabel(section: string | null | undefined): string {
+    return sectionLabel(section);
+  }
+
   protected openEditCourseDialog(): void {
     const c = this.course();
     if (!c) return;
     this.editError.set(null);
     this.editForm.reset({
-      section: c.section,
       max_capacity: c.max_capacity,
       homeroom_teacher_id: c.homeroom_teacher_id ?? '',
     });
     this.loadTeacherOptionsForEdit();
     this.editOpen.set(true);
+  }
+
+  /** Abre el alta de curso prefijada con este año y nivel (siguiente sección). */
+  protected openNewSection(): void {
+    const c = this.course();
+    if (!c) return;
+    void this.router.navigate(['/enrollment/courses'], {
+      queryParams: {
+        new: 1,
+        school_year_id: c.school_year_id,
+        academic_level_id: c.academic_level_id,
+      },
+    });
   }
 
   protected closeEditCourseDialog(): void {
@@ -310,7 +326,6 @@ export class CourseDetailComponent {
     this.editError.set(null);
     const raw = this.editForm.getRawValue();
     const input: UpdateCourseInput = {
-      section: raw.section.trim(),
       max_capacity: raw.max_capacity ?? c.max_capacity,
       homeroom_teacher_id: raw.homeroom_teacher_id || null,
     };

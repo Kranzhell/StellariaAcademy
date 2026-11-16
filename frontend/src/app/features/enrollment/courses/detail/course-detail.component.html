@@ -7,7 +7,7 @@
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
           <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
-            {{ levelLabel() }} — Sección {{ c.section }}
+            {{ levelLabel() }} — Sección {{ sectionLabel(c.section) }}
           </h1>
           <p class="text-sm text-(--color-text-muted)">{{ schoolYearLabel() }}</p>
         </div>
@@ -73,7 +73,7 @@
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Sección</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ c.section }}</dd>
+        <dd class="text-sm text-(--color-text) font-mono">{{ sectionLabel(c.section) }}</dd>
       </div>
       <div class="flex flex-col gap-1">
         <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad máxima</dt>
@@ -120,6 +120,16 @@
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
             <span class="material-symbols-outlined text-base" aria-hidden="true">person_add</span>
             Asignar docente guía
+          </button>
+        }
+        @if (canManageCourse()) {
+          <button
+            type="button"
+            data-testid="open-new-section"
+            (click)="openNewSection()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">library_add</span>
+            Abrir nueva sección de {{ levelLabel() }}
           </button>
         }
         @if (canManageSubjects() && courseSubjects().length === 0) {
@@ -321,13 +331,6 @@
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditCourseDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEditCourse()" class="flex flex-col gap-4" novalidate>
-    <stl-text-input
-      inputId="course-edit-section"
-      label="Sección"
-      [required]="true"
-      [invalid]="editForm.controls.section.invalid && editForm.controls.section.touched"
-      [touched]="editForm.controls.section.touched"
-      [formControl]="editForm.controls.section" />
     <stl-text-input
       inputId="course-edit-capacity"
       label="Capacidad máxima"

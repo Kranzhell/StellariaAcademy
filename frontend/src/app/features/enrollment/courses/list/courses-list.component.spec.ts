@@ -241,10 +241,20 @@ describe('CoursesListComponent', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       component['createForm'].patchValue({
         academic_level_id: 'level-active',
-        section: 'A',
         max_capacity: 30,
         homeroom_teacher_id: TEACHER_ID,
       });
+
+      // Vista previa: no hay secciones hermanas todavía → «U» (Única).
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1&page_size=100`,
+        )
+        .flush(emptyPage);
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('[data-testid="section-preview"]'))?.nativeElement.textContent).toContain(
+        '«U» (Única)',
+      );
 
       const form = fixture.debugElement.query(By.css('form#create-course-form'))
         .nativeElement as HTMLFormElement;
@@ -256,7 +266,6 @@ describe('CoursesListComponent', () => {
       expect(req.request.body).toEqual({
         school_year_id: 'year-active',
         academic_level_id: 'level-active',
-        section: 'A',
         max_capacity: 30,
         homeroom_teacher_id: TEACHER_ID,
       });
@@ -267,6 +276,47 @@ describe('CoursesListComponent', () => {
         '/enrollment/courses',
         '00000000-0000-0000-0000-000000000001',
       ]);
+    });
+
+    it('previews the promotion of an existing unique section', async () => {
+      await createComponent(Role.Director);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+        .flush({
+          items: [
+            { id: 'year-active', code: '2026-2027', name: 'Año Escolar 2026-2027', start_date: '2026-09-01', end_date: '2027-07-31', status: 'active' },
+          ],
+          page: 1,
+          page_size: 50,
+          total_pages: 1,
+          total_items: 1,
+        });
+      http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
+        { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+      ]);
+      http
+        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
+        .flush({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 });
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ academic_level_id: 'level-active' });
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1&page_size=100`,
+        )
+        .flush(pageOf([{ ...course('00000000-0000-0000-0000-000000000009', null), section: 'U' }]));
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement.query(By.css('[data-testid="section-preview"]'));
+      expect(preview.nativeElement.textContent).toContain('«U» pasará automáticamente a «A»');
+      expect(preview.nativeElement.textContent).toContain('se creará como «B»');
     });
   });
 });

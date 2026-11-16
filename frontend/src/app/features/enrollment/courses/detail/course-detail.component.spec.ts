@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -113,6 +113,36 @@ describe('CourseDetailComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sección A');
     expect(fixture.nativeElement.textContent).toContain('Año 2026');
+  });
+
+  it('renders the unique section as «Única»', async () => {
+    await createComponent();
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`)
+      .flush({ ...course, section: 'U' });
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Sección Única');
+  });
+
+  it('opens the create dialog prefilled to add a new section of the same grade', async () => {
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    fixture.detectChanges();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.debugElement.query(By.css('[data-testid="open-new-section"]')).nativeElement.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/enrollment/courses'], {
+      queryParams: {
+        new: 1,
+        school_year_id: course.school_year_id,
+        academic_level_id: course.academic_level_id,
+      },
+    });
   });
 
   it('renders the homeroom teacher name instead of the raw UUID', async () => {

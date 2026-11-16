@@ -85,8 +85,8 @@
           <a
             [routerLink]="['/enrollment/courses', c.id]"
             class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text) font-mono text-sm" aria-hidden="true">
-              {{ c.section }}
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text) font-mono text-[11px] leading-tight text-center px-1" aria-hidden="true">
+              {{ sectionLabel(c.section) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
               <span class="font-medium text-(--color-text) truncate">{{ levelLabel(c) }}</span>
@@ -149,15 +149,37 @@
         [touched]="createForm.controls.academic_level_id.touched"
         [formControl]="createForm.controls.academic_level_id" />
     </div>
+    @if (sectionPreview(); as preview) {
+      <div
+        data-testid="section-preview"
+        class="flex items-start gap-2 rounded-lg border border-(--color-accent-warm) bg-(--color-accent-warm-soft) p-3 text-sm text-(--color-text)">
+        <span class="material-symbols-outlined text-base text-(--color-accent-warm)" aria-hidden="true">info</span>
+        <p>
+          @switch (preview.kind) {
+            @case ('unique') {
+              Se creará con sección <strong>«U» (Única)</strong>.
+            }
+            @case ('promote') {
+              La sección «{{ preview.current }}» pasará automáticamente a
+              <strong>«{{ preview.promoted }}»</strong> y esta nueva se creará como
+              <strong>«{{ preview.next }}»</strong>.
+            }
+            @case ('next') {
+              @if (preview.next) {
+                Se creará automáticamente como sección
+                <strong>«{{ preview.next }}»</strong>.
+                @if (preview.normalized) {
+                  La sección «U» existente se normalizará a «{{ preview.normalized }}».
+                }
+              } @else {
+                Este grado ya alcanzó el máximo de secciones disponibles.
+              }
+            }
+          }
+        </p>
+      </div>
+    }
     <div class="grid gap-3 sm:grid-cols-2">
-      <stl-text-input
-        inputId="course-section"
-        label="Sección"
-        [required]="true"
-        helperText="Hasta 10 caracteres. Única por (año, nivel)."
-        [invalid]="createForm.controls.section.invalid && createForm.controls.section.touched"
-        [touched]="createForm.controls.section.touched"
-        [formControl]="createForm.controls.section" />
       <stl-text-input
         inputId="course-max-capacity"
         label="Capacidad máxima"

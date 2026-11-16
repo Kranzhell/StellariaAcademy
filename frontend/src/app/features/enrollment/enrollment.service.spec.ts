@@ -70,7 +70,7 @@ describe('EnrollmentService', () => {
     const input: CreateCourseInput = {
       school_year_id: 'sy1',
       academic_level_id: 'al1',
-      section: 'A',
+      max_capacity: 30,
     };
     service.createCourse(input).subscribe();
     const req = http.expectOne(`${environment.apiBaseUrl}/courses`);
@@ -80,7 +80,7 @@ describe('EnrollmentService', () => {
   });
 
   it('PATCHes /courses/{id} on updateCourse', () => {
-    const input: UpdateCourseInput = { section: 'B' };
+    const input: UpdateCourseInput = { max_capacity: 35 };
     service.updateCourse('c1', input).subscribe();
     const req = http.expectOne(`${environment.apiBaseUrl}/courses/c1`);
     expect(req.request.method).toBe('PATCH');

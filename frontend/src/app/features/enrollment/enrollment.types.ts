@@ -99,18 +99,20 @@ export interface CourseResponse {
   academic_level: AcademicLevelSummary;
   /// Docente de Aula / Profesor Guía con nombre legible (nunca el UUID solo).
   homeroom_teacher: EmployeeSummary | null;
+  /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
+  copied_from_course_id?: string | null;
+  /// Cantidad de materias copiadas desde `copied_from_course_id`.
+  copied_course_subjects?: number;
 }
 
 export interface CreateCourseInput {
   school_year_id: string;
   academic_level_id: string;
-  section: string;
   homeroom_teacher_id?: string | null;
   max_capacity?: number;
 }
 
 export interface UpdateCourseInput {
-  section?: string;
   homeroom_teacher_id?: string | null;
   max_capacity?: number;
 }

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -15,6 +15,11 @@ import { AcademicCalendarService } from '@features/academic-calendar/academic-ca
 import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse, CreateCourseInput, Page } from '@features/enrollment/enrollment.types';
+import {
+  SectionPreview,
+  planSectionPreview,
+  sectionLabel,
+} from '@features/enrollment/utils/section-planning';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -41,6 +46,7 @@ export class CoursesListComponent {
   private readonly directory = inject(DirectoryService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -51,6 +57,7 @@ export class CoursesListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
+  protected readonly sectionLabel = sectionLabel;
 
   /** UUID del empleado autenticado cuando el rol es Teacher (filtro homeroom client-side). */
   protected readonly myEmployeeId = computed(() => {
@@ -77,7 +84,7 @@ export class CoursesListComponent {
       return base;
     }
     return base.filter((c) => {
-      const section = c.section ?? '';
+      const section = sectionLabel(c.section);
       const sy = c.school_year?.name ?? '';
       const al = c.academic_level?.name ?? '';
       return `${section} ${sy} ${al}`.toLowerCase().includes(term);
@@ -100,11 +107,14 @@ export class CoursesListComponent {
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
   protected readonly academicLevelOptions = signal<SelectOption[]>([]);
   protected readonly teacherOptions = signal<SelectOption[]>([]);
+  /// Vista previa de la letra que tomará el curso nuevo (calculada por el
+  /// espejo del algoritmo del backend).
+  protected readonly sectionPreview = signal<SectionPreview | null>(null);
+  private previewRequestId = 0;
 
   protected readonly createForm = new FormGroup({
     school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    section: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(10)] }),
     max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
     homeroom_teacher_id: new FormControl('', { nonNullable: true }),
   });
@@ -116,7 +126,15 @@ export class CoursesListComponent {
         this.searchTerm.set(value);
       });
 
+    this.createForm.controls.school_year_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshSectionPreview());
+    this.createForm.controls.academic_level_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshSectionPreview());
+
     this.loadPage(1);
+    this.openCreateFromQueryParams();
   }
 
   protected loadPage(page: number): void {
@@ -158,8 +176,7 @@ export class CoursesListComponent {
 
   protected courseTitle(c: CourseResponse): string {
     const levelName = c.academic_level?.name ?? 'Curso';
-    const section = c.section ?? '';
-    return `${levelName} ${section}`.trim();
+    return `${levelName} ${sectionLabel(c.section)}`.trim();
   }
 
   protected schoolYearLabel(c: CourseResponse): string {
@@ -172,17 +189,32 @@ export class CoursesListComponent {
 
   // ── Wizard de creación ──────────────────────────────────────
 
-  protected openCreateDialog(): void {
+  protected openCreateDialog(prefill?: {
+    school_year_id?: string;
+    academic_level_id?: string;
+  }): void {
     this.createError.set(null);
+    this.sectionPreview.set(null);
     this.createForm.reset({
       school_year_id: '',
       academic_level_id: '',
-      section: '',
       max_capacity: 30,
       homeroom_teacher_id: '',
     });
-    this.loadCreateDependencies();
+    this.loadCreateDependencies(prefill);
     this.createOpen.set(true);
+  }
+
+  /** El detalle del curso abre este modal prefijado con su año y nivel. */
+  private openCreateFromQueryParams(): void {
+    const params = this.route.snapshot.queryParamMap;
+    if (params.get('new') !== '1' || !this.canCreate()) {
+      return;
+    }
+    this.openCreateDialog({
+      school_year_id: params.get('school_year_id') ?? undefined,
+      academic_level_id: params.get('academic_level_id') ?? undefined,
+    });
   }
 
   protected closeCreateDialog(): void {
@@ -200,7 +232,6 @@ export class CoursesListComponent {
     const input: CreateCourseInput = {
       school_year_id: raw.school_year_id,
       academic_level_id: raw.academic_level_id,
-      section: raw.section.trim(),
       max_capacity: raw.max_capacity ?? 30,
       homeroom_teacher_id: raw.homeroom_teacher_id || null,
     };
@@ -212,7 +243,12 @@ export class CoursesListComponent {
           this.createSubmitting.set(false);
           this.createOpen.set(false);
           const title = this.courseTitle(created);
-          this.toast.success(`Curso ${title} creado. Configura sus materias y docente guía.`);
+          const inherited = created.copied_course_subjects ?? 0;
+          this.toast.success(
+            inherited > 0
+              ? `Curso ${title} creado con ${inherited} materia${inherited === 1 ? '' : 's'} heredada${inherited === 1 ? '' : 's'}.`
+              : `Curso ${title} creado. Configura sus materias y docente guía.`,
+          );
           this.router.navigate(['/enrollment/courses', created.id]);
         },
         error: (err) => {
@@ -222,7 +258,43 @@ export class CoursesListComponent {
       });
   }
 
-  private loadCreateDependencies(): void {
+  /** Vista previa de la sección: cuenta las secciones hermanas del año+nivel. */
+  private refreshSectionPreview(): void {
+    const { school_year_id, academic_level_id } = this.createForm.getRawValue();
+    if (!school_year_id || !academic_level_id) {
+      this.sectionPreview.set(null);
+      return;
+    }
+    const requestId = ++this.previewRequestId;
+    this.enrollment
+      .listCourses({
+        school_year_id,
+        academic_level_id,
+        page: 1,
+        page_size: 100,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          if (requestId !== this.previewRequestId) {
+            return;
+          }
+          this.sectionPreview.set(
+            planSectionPreview(page.items.map((course) => course.section)),
+          );
+        },
+        error: () => {
+          if (requestId === this.previewRequestId) {
+            this.sectionPreview.set(null);
+          }
+        },
+      });
+  }
+
+  private loadCreateDependencies(prefill?: {
+    school_year_id?: string;
+    academic_level_id?: string;
+  }): void {
     // Solo años no cerrados; el vigente se preselecciona para acelerar el alta.
     this.academicCalendar
       .listSchoolYears({ page: 1, page_size: 50 })
@@ -234,7 +306,9 @@ export class CoursesListComponent {
             selectable.map((year) => ({ value: year.id, label: year.name })),
           );
           const preferred =
-            selectable.find((year) => year.status === 'active') ?? selectable[0];
+            selectable.find((year) => year.id === prefill?.school_year_id) ??
+            selectable.find((year) => year.status === 'active') ??
+            selectable[0];
           if (preferred) {
             this.createForm.controls.school_year_id.setValue(preferred.id);
           }
@@ -246,12 +320,18 @@ export class CoursesListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (levels) => {
+          const selectable = [...levels]
+            .filter((level) => level.is_active)
+            .sort((a, b) => a.level_number - b.level_number);
           this.academicLevelOptions.set(
-            [...levels]
-              .filter((level) => level.is_active)
-              .sort((a, b) => a.level_number - b.level_number)
-              .map((level) => ({ value: level.id, label: level.name })),
+            selectable.map((level) => ({ value: level.id, label: level.name })),
           );
+          if (prefill?.academic_level_id) {
+            const exists = selectable.some((level) => level.id === prefill.academic_level_id);
+            if (exists) {
+              this.createForm.controls.academic_level_id.setValue(prefill.academic_level_id);
+            }
+          }
         },
       });
     if (this.canPickHomeroom()) {
