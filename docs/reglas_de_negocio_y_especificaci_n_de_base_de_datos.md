@@ -284,3 +284,41 @@ La distinción operativa depende del `academic_stage` del nivel asociado al curs
 * **Sin excepciones por curso:** el pensum se administra por materia y etapa. Se retiró `propagate_to_siblings`; `course-detail` es solo lectura y no permite agregar, editar ni quitar materias individuales. Las materias de una sección se heredan o se pueblan desde el catálogo al crear el curso.
 * **Etapas de materia (`subjects.applies_to_preschool` / `applies_to_primary`):** el catálogo declara sus etapas en columnas; `code` es un mnemónico limpio sin sufijos. Al menos una etapa debe estar activa. El backfill de `m0004` derivó los flags de los antiguos sufijos `.PRE`/`.PRI`, marcó las globales sin token como ambas etapas y dejó las exclusivas `BAC*` inertes (`false/false`).
 * **Validación y filtrado:** crear/editar materia exige al menos una etapa (`400 validation_error`); `GET /subjects?stage=preschool|primary` filtra en SQL por las columnas y `stage=high_school` responde `400 validation_error`. El filtro es una ayuda de UX: no bloquea asociar una materia fuera de alcance a un curso.
+
+## 6. Etapa 9 — Alcance estricto de listados y ciclo de evaluación unificado
+
+* **Alcance de `GET /courses` y `GET /enrollments`:** ambos endpoints extraen el
+  `CurrentUser`. Si el rol es `teacher`, la paginación se restringe en SQL a
+  `TeacherScope::visible_course_ids()`: cursos del equipo de aula (guía,
+  auxiliar o suplente) y cursos donde el docente tiene asignación directa
+  activa. Un `course_id` ajeno devuelve resultados vacíos, nunca datos de otro
+  docente. Los roles `director`, `coordinator` y `administrative` no se
+  recortan. La UI ya no filtra client-side estas listas.
+* **Evaluaciones ya publicadas en un paso:** `POST
+  /course-subjects/{id}/evaluations` admite `auto_publish: true` (`#[serde(default)]`:
+  si se omite, se mantiene `draft` por compatibilidad). Con `true`, la
+  evaluación nace `published` con `published_at = now` y admite notas de
+  inmediato. El flujo docente se resuelve en la Planilla: crear indicador →
+  cargar notas → consolidar lapso.
+* **Edición y borrado:** una evaluación `published` puede editarse (título,
+  descripción, fecha de entrega, asignación y peso, con las validaciones de
+  régimen y lapso abierto). Los estados `closed` y `cancelled` son terminales y
+  no se editan. El borrado (soft-delete) se permite en `draft` y en `published`
+  **si y solo si** no existe ningún registro en `student_evaluation_grades`
+  para esa evaluación; con notas responde `409 evaluation_has_grades` y la
+  alternativa es cerrar o cancelar la evaluación. La integridad append-only de
+  notas no cambia.
+* **Cierre de lapso desde la Planilla:** el mismo endpoint
+  `POST /course-subjects/{id}/terms/{term_id}/results/calculate` atiende el
+  botón «Consolidar / Cerrar Lapso». Preescolar exige un resumen descriptivo por
+  estudiante activo (modal en la Planilla); Primaria calcula la moda EBRA; el
+  resultado se muestra en la columna «Definitiva del Lapso» al final de la
+  grilla.
+* **Separación de vistas:** la navegación y el dashboard son por rol (ADR-0013).
+  Los listados avanzados (`evaluations`, `grades`, `term-results`,
+  `annual-results`) son administrativos: un docente que intenta acceder por URL
+  recibe un toast informativo y es redirigido a `/grading/gradebook`.
+* **Resultados anuales:** aunque el motor de reparación y el régimen
+  cuantitativo `1–20` permanecen implementados (Bachillerato apagado), la UI de
+  cierre anual solo muestra el literal `A`–`E` de Primaria y el informe
+  descriptivo de Preescolar; no expone reparación ni promedios `1–20`.

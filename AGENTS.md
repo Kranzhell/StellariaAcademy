@@ -223,6 +223,20 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   materias ya no se administran por excepción de curso: se retiró
   `propagate_to_siblings`, `course-detail` es solo lectura y el pensum se
   gobierna por materia/etapa. Ver ADR-0012.
+- **Etapa 9 — Vista docente real y flujo de evaluación unificado**: `GET /courses`
+  y `GET /enrollments` recortan en servidor para `teacher` mediante
+  `TeacherScope::visible_course_ids()` (equipo de aula + asignaciones directas);
+  se eliminó el filtrado client-side. Los selectores de `/grading` usan
+  `GradingScopeService` (docente → `my-scope`, roles globales → catálogos) y la
+  Planilla sincroniza `?course_subject_id=&term_id=` con toggle de materias
+  `via_homeroom_view` en solo lectura. La navegación del shell y el dashboard son
+  por rol (Panel del Docente con perfiles guía/especialista/apoyo). Los listados
+  avanzados de `/grading` están tras `roleGuard` (toast + redirect a
+  `/grading/gradebook`). `POST …/evaluations` acepta `auto_publish: true` para
+  nacer `published`; una evaluación publicada se edita, y solo se borra sin notas
+  (`409 evaluation_has_grades`). La Planilla crea indicadores, los edita/cierra
+  por columna y consolida el lapso sin salir. Anuales ocultan reparación y
+  promedios `1–20` (motor intacto). Ver ADR-0013.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En

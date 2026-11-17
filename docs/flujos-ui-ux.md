@@ -208,9 +208,9 @@ Fuente: `core/auth/permissions.ts:29-118`. `director` y `coordinator` reciben
 | Horario | `/scheduling` | `schedule.read` | ✓ | ✓ | ✓ | ✓ |
 | Calificaciones | `/grading` | `grade.read` | ✓ | ✓ | ✓ | ✓ |
 
-> **Efecto lateral:** `administrative` y `teacher` no ven “Panel” porque el ítem exige
-> `user.read` (un permiso de cuentas, no de dashboard). Su landing real es la URL raíz,
-> que redirige a `/dashboard` igualmente → ven el panel pero no tienen el ítem de nav.
+> **Efecto lateral (histórico, corregido en Etapa 9):** `administrative` y
+> `teacher` no veían “Panel” porque el ítem exigía `user.read`. La Etapa 9
+> sustituye esta matriz por navegación declarada por rol; ver §17.
 
 ### 3.4 Qué ve cada rol, pantalla por pantalla
 
@@ -1650,3 +1650,71 @@ frontend/src/app/
 *Documento generado a partir de lectura estática del árbol en `main`. Las referencias de
 línea pueden desplazarse con refactors; los hallazgos marcados **`(inferido)`** requieren
 confirmación en runtime.*
+
+---
+
+## 17. Etapa 9 — Vista docente SAGAC y flujo de evaluación unificado
+
+Esta sección **sustituye** las tablas de navegación de §3.3/§3.4 y el flujo de
+§11 donde entren en conflicto. Decisión arquitectónica: `ADR-0013`.
+
+### 17.1 Navegación por rol (`shell.component.ts`)
+
+| Rol | Ítems del menú principal |
+|---|---|
+| `director` / `coordinator` | Panel, Calendario, Directorio, Matrícula, Horario, Calificaciones, Boletines (navegación administrativa completa) |
+| `administrative` | Panel, Directorio, Matrícula, Horario, Boletines |
+| `teacher` | Panel (`/dashboard`), Planilla de Notas (`/grading/gradebook`), Mi Curso / Estudiantes (`/enrollment/enrollments`), Mi Horario (`/scheduling/schedule-slots`), Boletines (`/grading/report-card`) |
+
+Cada ítem declara `roles` y permisos requeridos. El antiguo filtro
+`hasAnyPermission` se conserva para los permisos, pero los ítems sin permisos
+requeridos (Panel) siempre se muestran.
+
+### 17.2 Dashboard docente (`/dashboard`)
+
+`HomeComponent` renderiza `TeacherPanelComponent` cuando
+`session.role() === 'teacher'`; el resto de roles sigue viendo la rejilla de
+accesos directos. El panel se alimenta de `my-scope` + `GET /courses` (recortado
+en servidor) + conteos de matrículas. Tres perfiles:
+
+* **Docente Guía:** tarjeta «Mi Curso Asignado» (nivel, sección, nº de
+  estudiantes, lapso activo), lista de materias regulares con botón directo
+  «Cargar Notas / Indicadores» → `/grading/gradebook?course_subject_id=…&term_id=…`
+  y acceso a «Boletines de mi sección».
+* **Especialista:** tarjeta «Mi Especialidad» y una tarjeta por grado/sección
+  atendido con salto en 1 clic a la Planilla de ese curso.
+* **Auxiliar / Suplente:** vista de su curso y enlace a Mi Horario en modo
+  lectura, con aviso explícito de que no carga notas ni boletines.
+
+### 17.3 Listados sin cursos ajenos
+
+`GET /courses` y `GET /enrollments` recortan en servidor por
+`TeacherScope::visible_course_ids()` (equipo de aula + asignaciones directas).
+Desaparecen los banners de «filtro client-side»: los que quedan son
+informativos. Los selectores de todas las pantallas de `/grading` usan
+`GradingScopeService`: `my-scope` para docentes, catálogos para roles globales.
+
+### 17.4 La Planilla como centro único
+
+`/grading/gradebook` incorpora en su cabecera selectores de **Curso, Materia y
+Lapso** (sincronizados con los query params), un toggle para incluir las
+materias de especialidad de la sección en **solo lectura**, y tres acciones:
+
+1. **+ Nuevo Indicador / Evaluación**: modal inline; crea con `auto_publish: true`
+   y recarga la columna sin salir de la pantalla.
+2. **Acciones por columna**: editar título, cerrar (`published → closed`) y
+   eliminar. El borrado con notas responde `409 evaluation_has_grades` y la UI
+   sugiere cerrar la columna.
+3. **Consolidar / Cerrar Lapso**: para Preescolar abre el modal de resúmenes
+   descriptivos; para Primaria confirma y calcula la moda EBRA. La columna
+   «Definitiva del Lapso» se actualiza al final de la grilla.
+
+Los listados sueltos (`evaluations`, `grades`, `term-results`,
+`annual-results`) son vistas administrativas: el `roleGuard` muestra un toast y
+redirige al docente a la Planilla si los abre por URL.
+
+### 17.5 Cierre anual
+
+Los resultados anuales muestran solo el literal `A`–`E` (Primaria) o el informe
+descriptivo (Preescolar). Se ocultan la reparación y los promedios `1–20`; el
+motor de Bachillerato sigue implementado pero inactivo (Etapa 6).
