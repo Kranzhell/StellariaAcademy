@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 
-import { Permission, roleLabel } from '@core/auth/permissions';
+import { Permission, Role, roleLabel } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
@@ -24,11 +24,14 @@ interface NavItem {
   readonly label: string;
   readonly icon: string;
   readonly required: readonly Permission[];
+  /** Roles que ven el enlace; ausente = todos los autenticados. */
+  readonly roles?: readonly Role[];
 }
+
+const GLOBAL_ROLES: readonly Role[] = [Role.Director, Role.Coordinator, Role.Administrative];
 
 const NAV_ITEMS: readonly NavItem[] = [
   {
-    // Visible para todos los roles autenticados: es el punto de entrada.
     path: '/dashboard',
     label: 'Panel',
     icon: 'space_dashboard',
@@ -39,30 +42,63 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Calendario',
     icon: 'calendar_month',
     required: [Permission.AcademicCalendarRead],
+    roles: [Role.Director, Role.Coordinator],
   },
   {
     path: '/directory',
     label: 'Directorio',
     icon: 'groups',
     required: [Permission.PersonRead],
+    roles: GLOBAL_ROLES,
   },
   {
     path: '/enrollment',
     label: 'Matrícula',
     icon: 'how_to_reg',
     required: [Permission.SubjectRead],
+    roles: GLOBAL_ROLES,
+  },
+  {
+    path: '/enrollment/enrollments',
+    label: 'Mi Curso / Estudiantes',
+    icon: 'groups',
+    required: [Permission.EnrollmentRead],
+    roles: [Role.Teacher],
   },
   {
     path: '/scheduling',
     label: 'Horario',
     icon: 'schedule',
     required: [Permission.ScheduleRead],
+    roles: GLOBAL_ROLES,
+  },
+  {
+    path: '/scheduling/schedule-slots',
+    label: 'Mi Horario',
+    icon: 'calendar_month',
+    required: [Permission.ScheduleRead],
+    roles: [Role.Teacher],
   },
   {
     path: '/grading',
     label: 'Calificaciones',
     icon: 'grade',
     required: [Permission.GradeRead],
+    roles: GLOBAL_ROLES,
+  },
+  {
+    path: '/grading/gradebook',
+    label: 'Planilla de Notas',
+    icon: 'table_rows',
+    required: [Permission.GradeRead],
+    roles: [Role.Teacher],
+  },
+  {
+    path: '/grading/report-card',
+    label: 'Boletines',
+    icon: 'description',
+    required: [Permission.GradeRead],
+    roles: [...GLOBAL_ROLES, Role.Teacher],
   },
 ];
 
@@ -89,9 +125,14 @@ export class ShellComponent {
 
   protected readonly mobileNavOpen = signal(false);
 
-  protected readonly navItems = computed(() =>
-    NAV_ITEMS.filter((item) => this.session.hasAnyPermission(item.required)),
-  );
+  protected readonly navItems = computed(() => {
+    const role = this.session.role();
+    return NAV_ITEMS.filter(
+      (item) =>
+        (!item.roles || (role !== null && item.roles.includes(role))) &&
+        (item.required.length === 0 || this.session.hasAnyPermission(item.required)),
+    );
+  });
 
   protected readonly currentUser = this.session.user;
   protected readonly expiresAt = this.session.expiresAt;
