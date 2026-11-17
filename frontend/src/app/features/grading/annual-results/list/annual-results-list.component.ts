@@ -7,8 +7,8 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
 import { AnnualResultResponse } from '@features/grading/grading.types';
 import {
   annualStatusLabel,
@@ -30,7 +30,7 @@ const PAGE_SIZE = 20;
 })
 export class AnnualResultsListComponent {
   private readonly grading = inject(GradingService);
-  private readonly enrollment = inject(EnrollmentService);
+  private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
@@ -265,30 +265,35 @@ export class AnnualResultsListComponent {
   // ── Carga de dependencias ────────────────────────────────────────────────
 
   private loadCourseOptions(): void {
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
+    this.scope
+      .courseOptions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courseOptions.set(
-            page.items.map((course) => ({
-              value: course.id,
-              label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
-            })),
-          );
+        next: (courses) => {
+          this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+          if (this.scope.isTeacher() && courses.length === 1) {
+            this.filterForm.controls.course_id.setValue(courses[0].id, { emitEvent: false });
+            this.loadCourseSubjects(courses[0].id);
+          }
         },
       });
   }
 
   private loadCourseSubjects(courseId: string): void {
-    this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+    this.scope
+      .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courseSubjectOptions.set(
-            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
-          );
+        next: (subjects) => {
+          this.courseSubjectOptions.set(subjects.map((cs) => ({ value: cs.id, label: cs.label })));
+          const firstWritable = subjects.find((cs) => cs.can_write);
+          if (this.scope.isTeacher() && firstWritable) {
+            this.filterForm.controls.course_subject_id.setValue(firstWritable.id, {
+              emitEvent: false,
+            });
+            this.selectedCourseSubjectId.set(firstWritable.id);
+            this.reload();
+          }
         },
       });
   }

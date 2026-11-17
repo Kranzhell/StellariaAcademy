@@ -13,8 +13,8 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { GradingService } from '@features/grading/grading.service';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
 import {
   CreateEvaluationRequest,
   EvaluationResponse,
@@ -61,6 +61,7 @@ export class EvaluationsListComponent {
   private readonly grading = inject(GradingService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly enrollment = inject(EnrollmentService);
+  private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
@@ -98,7 +99,6 @@ export class EvaluationsListComponent {
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
   protected readonly termOptions = signal<SelectOption[]>([]);
   protected readonly termWeightTotal = signal<number | null>(null);
-  private coursesById = new Map<string, CourseResponse>();
   private courseSubjectRegimes = new Map<string, string>();
 
   /**
@@ -396,66 +396,73 @@ export class EvaluationsListComponent {
           this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
+    this.scope
+      .courseOptions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.coursesById = new Map(page.items.map((course) => [course.id, course]));
-          const options = page.items.map((course) => ({
+        next: (courses) => {
+          const options = courses.map((course) => ({
             value: course.id,
-            label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
+            label: course.label,
           }));
           this.courseOptions.set(options);
           this.createCourseOptions.set(options);
+          // El Docente Guía con un solo curso lo tiene listo para trabajar.
+          if (this.scope.isTeacher() && options.length === 1) {
+            this.filterForm.controls.course_id.setValue(options[0].value, { emitEvent: false });
+            this.createForm.controls.course_id.setValue(options[0].value, { emitEvent: false });
+            this.loadFilterCourseSubjects(options[0].value);
+            this.loadFilterTerms(options[0].value);
+          }
         },
       });
   }
 
   private loadFilterCourseSubjects(courseId: string): void {
-    this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+    this.scope
+      .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courseSubjectRegimes = new Map(
-            page.items.map((cs) => [cs.id, cs.grading_regime]),
-          );
+        next: (subjects) => {
+          this.courseSubjectRegimes = new Map(subjects.map((cs) => [cs.id, cs.regime]));
           this.courseSubjectOptions.set(
-            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
+            subjects.map((cs) => ({ value: cs.id, label: cs.label })),
           );
+          const firstWritable = subjects.find((cs) => cs.can_write);
+          if (this.scope.isTeacher() && firstWritable) {
+            this.filterForm.controls.course_subject_id.setValue(firstWritable.id, {
+              emitEvent: false,
+            });
+            this.selectedCourseSubjectId.set(firstWritable.id);
+            this.reload();
+          }
         },
       });
   }
 
   private loadFilterTerms(courseId: string): void {
-    const yearId = this.coursesById.get(courseId)?.school_year_id;
-    if (!yearId) return;
-    this.academicCalendar
-      .listTerms(yearId)
+    this.scope
+      .terms(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (terms) => {
-          this.termOptions.set([
-            { value: '', label: 'Todos los lapsos' },
-            ...terms.map((t) => ({ value: t.id, label: t.name ?? `Lapso ${t.term_number}` })),
-          ]);
+          this.termOptions.set([{ value: '', label: 'Todos los lapsos' }, ...terms]);
         },
       });
   }
 
   private loadCreateCourseSubjects(courseId: string): void {
-    this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+    this.scope
+      .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (subjects) => {
           this.courseSubjectRegimes = new Map([
             ...this.courseSubjectRegimes,
-            ...page.items.map((cs) => [cs.id, cs.grading_regime] as const),
+            ...subjects.map((cs) => [cs.id, cs.regime] as const),
           ]);
           this.createCourseSubjectOptions.set(
-            page.items.map((cs) => ({ value: cs.id, label: cs.subject?.name ?? 'Materia' })),
+            subjects.map((cs) => ({ value: cs.id, label: cs.label })),
           );
         },
       });

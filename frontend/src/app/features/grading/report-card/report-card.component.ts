@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
 import {
   AnnualResultSummary,
   ReportCardResponse,
@@ -29,6 +30,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 export class ReportCardComponent {
   private readonly grading = inject(GradingService);
   private readonly enrollment = inject(EnrollmentService);
+  private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly courseOptions = signal<SelectOption[]>([]);
@@ -43,17 +45,16 @@ export class ReportCardComponent {
   });
 
   constructor() {
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
+    this.scope
+      .reportCardCourseOptions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courseOptions.set(
-            page.items.map((course) => ({
-              value: course.id,
-              label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
-            })),
-          );
+        next: (courses) => {
+          this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+          if (this.scope.isTeacher() && courses.length === 1) {
+            this.form.controls.course_id.setValue(courses[0].id, { emitEvent: false });
+            this.loadEnrollments(courses[0].id);
+          }
         },
       });
 
