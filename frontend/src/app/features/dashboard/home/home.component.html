@@ -1,5 +1,8 @@
 <section class="max-w-5xl mx-auto">
 
+  @if (isTeacher()) {
+    <stl-teacher-panel />
+  } @else {
   <header class="mb-10">
     <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-2">
       {{ greeting() }}
@@ -34,4 +37,5 @@
       }
     </ul>
   </div>
+  }
 </section>

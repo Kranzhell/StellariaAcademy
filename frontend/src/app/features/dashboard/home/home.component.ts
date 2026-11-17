@@ -1,8 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { TeacherPanelComponent } from '@features/dashboard/teacher-panel/teacher-panel.component';
 
 // =============================================================================
 // DashboardHomeComponent
@@ -70,7 +71,7 @@ const SHORTCUTS: readonly Shortcut[] = [
 
 @Component({
   selector: 'stl-dashboard-home',
-  imports: [RouterLink],
+  imports: [RouterLink, TeacherPanelComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })
@@ -78,6 +79,7 @@ export class HomeComponent {
   private readonly session = inject(SessionService);
 
   protected readonly user = this.session.user;
+  protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
 
   protected readonly greeting = computed(() => {
     const email = this.user()?.email ?? '';

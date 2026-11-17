@@ -1,0 +1,115 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+
+import { Role } from '@core/auth/permissions';
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SessionService } from '@core/session/session.service';
+import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { MyScopeResponse } from '@features/grading/grading.types';
+import { environment } from '@env/environment';
+
+import { TeacherPanelComponent } from './teacher-panel.component';
+
+const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
+
+const scope: MyScopeResponse = {
+  stages: ['primary'],
+  course_subjects: [
+    {
+      id: 'cs-1',
+      course_id: 'course-1',
+      course_section: 'A',
+      subject_id: 's1',
+      subject_name: 'Matemática',
+      course_stage: 'primary',
+      grading_regime: 'qualitative_primary',
+      can_write: true,
+      available_terms: [{ id: 'term-1', term_number: 1, name: 'Lapso 1' }],
+    },
+  ],
+};
+
+function course(homeroom: string | null, assistant: string | null = null): CourseResponse {
+  return {
+    id: 'course-1',
+    school_year_id: 'year-1',
+    academic_level_id: 'level-1',
+    section: 'A',
+    homeroom_teacher_id: homeroom,
+    assistant_teacher_id: assistant,
+    substitute_teacher_id: null,
+    max_capacity: 30,
+    grading_regime: 'qualitative_primary',
+    school_year: null,
+    academic_level: { name: '3.er Grado' } as CourseResponse['academic_level'],
+    homeroom_teacher: null,
+  } as unknown as CourseResponse;
+}
+
+describe('TeacherPanelComponent', () => {
+  let fixture: ComponentFixture<TeacherPanelComponent>;
+  let http: HttpTestingController;
+
+  async function createComponent(courseFixture: CourseResponse): Promise<void> {
+    sessionStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [TeacherPanelComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    TestBed.inject(SessionService).start({
+      token: 'jwt-fake',
+      username: 'docente',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-0000000000b0',
+      employee_id: TEACHER_ID,
+      email: 'docente@example.com',
+      role: Role.Teacher,
+    });
+    fixture = TestBed.createComponent(TeacherPanelComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(scope);
+    http
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .flush({ items: [courseFixture], page: 1, page_size: 100, total_pages: 1, total_items: 1 });
+    http
+      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=1`)
+      .flush({ items: [], page: 1, page_size: 1, total_pages: 1, total_items: 27 });
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('muestra Mi Curso Asignado, el número de estudiantes y el enlace a la planilla', async () => {
+    await createComponent(course(TEACHER_ID));
+    const panel = fixture.nativeElement as HTMLElement;
+    expect(panel.textContent).toContain('Mi Curso Asignado');
+    expect(fixture.debugElement.query(By.css('[data-testid="student-count"]')).nativeElement.textContent).toContain('27');
+    expect(
+      fixture.debugElement
+        .query(By.css('[data-testid="gradebook-link"]'))
+        .nativeElement.getAttribute('href'),
+    ).toContain('course_subject_id=cs-1');
+  });
+
+  it('muestra Mi Especialidad cuando el docente solo tiene asignaciones', async () => {
+    await createComponent(course(null));
+    const panel = fixture.nativeElement as HTMLElement;
+    expect(panel.textContent).toContain('Mi Especialidad');
+    expect(panel.textContent).toContain('Matemática');
+  });
+
+  it('muestra el rol de apoyo en modo lectura para auxiliares y suplentes', async () => {
+    await createComponent(course(null, TEACHER_ID));
+    const panel = fixture.nativeElement as HTMLElement;
+    expect(panel.textContent).toContain('Rol de apoyo');
+    expect(panel.textContent).toContain('no cargas notas');
+  });
+});
