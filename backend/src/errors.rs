@@ -113,6 +113,17 @@ pub fn business_conflict(code: &str, message: impl Into<String>) -> Error {
     custom(StatusCode::CONFLICT, code, message)
 }
 
+/// `409 evaluation_has_grades` — no se puede borrar una evaluación que ya
+/// tiene notas (append-only): debe cerrarse o cancelarse en su lugar.
+#[must_use]
+pub fn evaluation_has_grades() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "evaluation_has_grades",
+        "The evaluation already has grades and cannot be deleted",
+    )
+}
+
 /// `409 high_school_stage_disabled` — la etapa Bachillerato está apagada
 /// (Etapa 6): no se activan sus niveles ni se crean cursos en ellos.
 #[must_use]

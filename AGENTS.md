@@ -285,7 +285,9 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   (`403 forbidden` fuera de alcance); la guía solo lee con
   `via_homeroom_view = true`. Códigos 409 adicionales:
   `evaluation_status_invalid`, `evaluation_not_published`,
-  `grade_regime_mismatch`, `grade_already_voided`, `enrollment_not_active`.
+  `grade_regime_mismatch`, `grade_already_voided`, `enrollment_not_active` y
+  `evaluation_has_grades` (borrado de una evaluación con notas; solo se puede
+  cerrar/cancelar).
 - **Grading (Fase 6b)**: servicios en
   `services/grading/{annual,remediation,report_card,scope,gradebook}.rs` y DTOs
   en `views/grading/`; sin migraciones nuevas. **Cierre anual**

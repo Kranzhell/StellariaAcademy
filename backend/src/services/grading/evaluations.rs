@@ -21,7 +21,7 @@ use crate::{
         },
         academic_terms, course_subjects,
         evaluations::{ActiveModel, EvaluationFilters, Model},
-        teacher_assignments,
+        student_evaluation_grades, teacher_assignments,
     },
     services::{
         directory::trimmed_opt,
@@ -171,10 +171,16 @@ pub async fn update(
         return transition(ctx, model, target, now).await;
     }
 
-    if model.status != EvaluationStatus::Draft {
+    // Las evaluaciones auto-publicadas deben poder corregirse sin volver a
+    // borradores. Los estados terminales (`closed` / `cancelled`) siguen
+    // intactos.
+    if !matches!(
+        model.status,
+        EvaluationStatus::Draft | EvaluationStatus::Published
+    ) {
         return Err(errors::business_conflict(
             "evaluation_status_invalid",
-            "Only draft evaluations can be edited",
+            "Only draft or published evaluations can be edited",
         ));
     }
     if let Some(assignment_id) = req.teacher_assignment_id.flatten() {
@@ -218,23 +224,35 @@ pub async fn update(
     response(&ctx.db, &updated).await
 }
 
-/// Aplica soft-delete a una evaluación en `draft`.
+/// Aplica soft-delete a una evaluación en `draft` o `published` sin notas.
 ///
 /// # Errors
 ///
 /// `403` fuera de alcance; `404` si no existe; `409 school_year_closed`,
-/// `409 academic_term_closed` o `409 evaluation_status_invalid`.
+/// `409 academic_term_closed`, `409 evaluation_status_invalid` o
+/// `409 evaluation_has_grades` (integridad append-only).
 pub async fn delete(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<()> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
     access.ensure_write(&context.course_subject)?;
     ensure_year_open(&ctx.db, context.course.school_year_id).await?;
     ensure_grading_window(&ctx.db, context.course.school_year_id, model.term_id).await?;
-    if model.status != EvaluationStatus::Draft {
+    if !matches!(
+        model.status,
+        EvaluationStatus::Draft | EvaluationStatus::Published
+    ) {
         return Err(errors::business_conflict(
             "evaluation_status_invalid",
-            "Only draft evaluations can be deleted",
+            "Only draft or published evaluations can be deleted",
         ));
+    }
+    let has_grades = student_evaluation_grades::Entity::find()
+        .filter(student_evaluation_grades::Column::EvaluationId.eq(model.id))
+        .count(&ctx.db)
+        .await?
+        > 0;
+    if has_grades {
+        return Err(errors::evaluation_has_grades());
     }
     let mut active: ActiveModel = model.into();
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();

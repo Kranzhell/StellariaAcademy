@@ -2268,3 +2268,73 @@ async fn auto_publish_creates_a_published_and_gradeable_evaluation() {
     let (status, grade) = put_ebra(&app, &token, &id_of(&body), &enrollment, "E").await;
     assert_eq!(status, 200, "la evaluación publicada acepta notas: {grade}");
 }
+
+async fn delete_evaluation(app: &TestApp, token: &str, id: &str) -> (u16, String) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .delete(&format!("/api/v1/evaluations/{id}"))
+        .add_header(key, value)
+        .await;
+    (response.status_code().as_u16(), response.text())
+}
+
+#[tokio::test]
+async fn published_evaluations_are_editable_and_only_deletable_without_grades() {
+    let app = TestApp::spawn().await;
+    let token = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let term_id = id_of(&terms_of_year(&app, &token, &year_id).await[0]);
+    open_term(&app, &token, &year_id, &term_id).await;
+    let grade_level = level_by_number(&app, &token, "primary", 3).await;
+    let teacher = create_employee(&app, &token, "EDIT-HOM", "teacher").await;
+    let course = create_course(&app, &token, &year_id, &grade_level, Some(&teacher)).await;
+    let math = create_subject(&app, &token, "Matemática Edición", false).await;
+    let course_subject = add_course_subject(&app, &token, &course, &math, None).await;
+    let student = create_student(&app, &token, "EDIT-EST").await;
+    let enrollment = create_enrollment(&app, &token, &student, &course).await;
+
+    let evaluation = post_evaluation(
+        &app,
+        &token,
+        &course_subject.id,
+        &json!({
+            "term_id": term_id,
+            "title": "Indicador original",
+            "auto_publish": true
+        }),
+    )
+    .await
+    .1;
+
+    let (status, updated) = patch_evaluation(
+        &app,
+        &token,
+        &id_of(&evaluation),
+        &json!({ "title": "Indicador corregido" }),
+    )
+    .await;
+    assert_eq!(status, 200, "la publicada se edita: {updated}");
+    assert_eq!(updated["title"], "Indicador corregido");
+    assert_eq!(updated["status"], "published");
+
+    let (status, _) = delete_evaluation(&app, &token, &id_of(&evaluation)).await;
+    assert_eq!(status, 204, "la publicada sin notas se elimina");
+
+    let graded = post_evaluation(
+        &app,
+        &token,
+        &course_subject.id,
+        &json!({
+            "term_id": term_id,
+            "title": "Indicador con nota",
+            "auto_publish": true
+        }),
+    )
+    .await
+    .1;
+    put_ebra(&app, &token, &id_of(&graded), &enrollment, "E").await;
+    let (status, body) = delete_evaluation(&app, &token, &id_of(&graded)).await;
+    assert_eq!(status, 409);
+    assert_eq!(error_code(&body), "evaluation_has_grades");
+}
