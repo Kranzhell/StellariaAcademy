@@ -12,10 +12,13 @@ use sea_orm::{
     entity::prelude::DateTimeWithTimeZone,
 };
 use serde_json::{Value, json};
-use stellaria_core::models::_entities::{
-    courses as course_entity,
-    sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
-    teacher_assignments,
+use stellaria_core::models::{
+    _entities::{
+        courses as course_entity,
+        sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
+        teacher_assignments,
+    },
+    users::{self, RegisterParams},
 };
 use uuid::Uuid;
 
@@ -55,6 +58,34 @@ async fn director_session(app: &TestApp) -> (String, HeaderName, HeaderValue) {
     let login = prepare_data::init_user_login(app).await;
     let (key, value) = header(&login.token);
     (login.token, key, value)
+}
+
+/// Crea un usuario vinculado a un empleado docente y devuelve su token.
+async fn teacher_session(app: &TestApp, employee_id: &str, email: &str) -> String {
+    let local = email.split('@').next().unwrap_or("docente");
+    let alias: String = local
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let user = users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: format!("u_{alias}"),
+            email: email.to_string(),
+            password: prepare_data::USER_PASSWORD.to_string(),
+        },
+    )
+    .await
+    .expect("teacher user should be created");
+    let mut active: users::ActiveModel = user.into();
+    active.employee_id = ActiveValue::Set(Some(uuid(employee_id)));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("user should be linked to the employee");
+    prepare_data::login(app, email, prepare_data::USER_PASSWORD)
+        .await
+        .token
 }
 
 async fn create_year(app: &TestApp, token: &str, year_start: i32) -> Value {
@@ -1134,6 +1165,143 @@ async fn list_courses_filters_by_year_level_and_homeroom() {
         "Empleado DOC-001"
     );
     assert_eq!(body["items"][0]["homeroom_teacher"]["last_names"], "Prueba");
+}
+
+/// Fixture de alcance docente: un curso de equipo de aula, un curso donde el
+/// especialista solo tiene una asignación directa y un curso totalmente ajeno.
+struct ScopeFixture {
+    year_id: String,
+    team_course: String,
+    specialty_course: String,
+    foreign_course: String,
+    guide: String,
+    assistant: String,
+    substitute: String,
+    specialist: String,
+}
+
+async fn setup_teacher_scope_fixture(app: &TestApp, token: &str) -> ScopeFixture {
+    let year_id = id_of(&create_year(app, token, 2026).await);
+    let primary = level_id(app, token, "primary").await;
+    let guide = id_of(&create_employee(app, token, "SCOPE-G", "teacher").await);
+    let assistant = id_of(&create_employee(app, token, "SCOPE-A", "teacher").await);
+    let substitute = id_of(&create_employee(app, token, "SCOPE-S", "teacher").await);
+    let specialist = id_of(&create_employee(app, token, "SCOPE-ESP", "teacher").await);
+    let outsider_a = id_of(&create_employee(app, token, "SCOPE-OA", "teacher").await);
+    let outsider_b = id_of(&create_employee(app, token, "SCOPE-OB", "teacher").await);
+
+    let (status, body) = create_course_with_team(
+        app,
+        token,
+        &year_id,
+        &primary,
+        Some(&guide),
+        Some(&assistant),
+        Some(&substitute),
+    )
+    .await;
+    assert_eq!(status, 201, "team course: {body}");
+    let team_course = id_of(&body);
+
+    let (status, body) = create_course_with_team(
+        app,
+        token,
+        &year_id,
+        &primary,
+        Some(&outsider_a),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, 201, "specialty course: {body}");
+    let specialty_course = id_of(&body);
+
+    let (status, body) = create_course_with_team(
+        app,
+        token,
+        &year_id,
+        &primary,
+        Some(&outsider_b),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, 201, "foreign course: {body}");
+    let foreign_course = id_of(&body);
+
+    let music = create_subject(app, token, "Música de alcance", true).await;
+    add_course_subject(
+        app,
+        token,
+        &specialty_course,
+        &id_of(&music),
+        Some(&specialist),
+    )
+    .await;
+
+    ScopeFixture {
+        year_id,
+        team_course,
+        specialty_course,
+        foreign_course,
+        guide,
+        assistant,
+        substitute,
+        specialist,
+    }
+}
+
+#[tokio::test]
+async fn list_courses_limits_teacher_to_own_team_and_assigned_courses() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let fixture = setup_teacher_scope_fixture(&app, &token).await;
+    let path = format!(
+        "/api/v1/courses?school_year_id={}&page=1&page_size=50",
+        fixture.year_id
+    );
+
+    let (status, body) = get_json(&app, &token, &path).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 3, "el rol global no se recorta");
+
+    for (employee, email, expected) in [
+        (
+            fixture.guide.as_str(),
+            "scope-guide@test.edu",
+            vec![fixture.team_course.as_str()],
+        ),
+        (
+            fixture.assistant.as_str(),
+            "scope-assistant@test.edu",
+            vec![fixture.team_course.as_str()],
+        ),
+        (
+            fixture.substitute.as_str(),
+            "scope-substitute@test.edu",
+            vec![fixture.team_course.as_str()],
+        ),
+        (
+            fixture.specialist.as_str(),
+            "scope-specialist@test.edu",
+            vec![fixture.specialty_course.as_str()],
+        ),
+    ] {
+        let teacher_token = teacher_session(&app, employee, email).await;
+        let (status, body) = get_json(&app, &teacher_token, &path).await;
+        assert_eq!(status, 200, "{email}");
+        let mut ids: Vec<String> = body["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .map(id_of)
+            .collect();
+        ids.sort();
+        let mut expected: Vec<String> = expected.into_iter().map(str::to_string).collect();
+        expected.sort();
+        assert_eq!(ids, expected, "alcance de cursos incorrecto para {email}");
+        assert!(!ids.contains(&fixture.foreign_course));
+    }
 }
 
 // ── Auto-asignación por etapa ──────────────────────────────────────────────

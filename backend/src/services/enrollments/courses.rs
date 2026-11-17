@@ -305,13 +305,22 @@ fn ensure_distinct_course_team(team: [Option<Uuid>; 3]) -> Result<()> {
 }
 
 /// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
-pub async fn list(ctx: &AppContext, query: &ListCoursesQuery) -> Result<Page<CourseResponse>> {
+///
+/// `visible_course_ids`, cuando se aporta, restringe el listado al alcance del
+/// docente autenticado (equipo de aula + asignaciones directas) en la propia
+/// consulta paginada.
+pub async fn list(
+    ctx: &AppContext,
+    query: &ListCoursesQuery,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<Page<CourseResponse>> {
     let page = Model::paginate_active_with_level(
         &ctx.db,
         &query.pagination,
         query.school_year_id,
         query.academic_level_id,
         query.homeroom_teacher_id,
+        visible_course_ids,
     )
     .await?;
     let year_ids: Vec<Uuid> = page

@@ -12,8 +12,8 @@ use crate::{
     auth::CurrentUser,
     core::authz::{
         CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EnrollmentManage,
-        EnrollmentRead, RequirePermission, SubjectManage, SubjectRead, TeacherAssignmentManage,
-        TeacherAssignmentRead,
+        EnrollmentRead, RequirePermission, Role, SubjectManage, SubjectRead,
+        TeacherAssignmentManage, TeacherAssignmentRead,
     },
     errors,
     services::{
@@ -21,6 +21,7 @@ use crate::{
         enrollments::{
             course_subjects, courses, enrollments, specialists, subjects, teacher_assignments,
         },
+        teaching::teacher_scope,
     },
     views::enrollments::{
         AvailableTeachersQuery, CreateCourseRequest, CreateCourseSubjectRequest,
@@ -103,9 +104,31 @@ async fn create_course(
 async fn list_courses(
     State(ctx): State<AppContext>,
     Query(query): Query<ListCoursesQuery>,
+    user: CurrentUser,
     _: RequirePermission<CourseRead>,
 ) -> Result<Response> {
-    format::json(courses::list(&ctx, &query).await?)
+    // El docente nunca ve cursos ajenos: el recorte se hace en SQL con su
+    // alcance (equipo de aula + cursos donde imparte una materia asignada).
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(courses::list(&ctx, &query, visible.as_deref()).await?)
+}
+
+/// Cursos visibles para el llamante; `None` para roles globales (sin recorte).
+pub(crate) async fn teacher_visible_courses(
+    ctx: &AppContext,
+    user: &CurrentUser,
+) -> Result<Option<Vec<Uuid>>> {
+    if Role::from_claim(&user.0.role) != Some(Role::Teacher) {
+        return Ok(None);
+    }
+    let Some(employee_id) = user.0.employee_id else {
+        return Ok(Some(Vec::new()));
+    };
+    Ok(Some(
+        teacher_scope::resolve(ctx, employee_id)
+            .await?
+            .visible_course_ids(),
+    ))
 }
 
 #[debug_handler]

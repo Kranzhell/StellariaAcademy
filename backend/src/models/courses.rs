@@ -72,6 +72,7 @@ impl Model {
         school_year_id: Option<Uuid>,
         academic_level_id: Option<Uuid>,
         homeroom_teacher_id: Option<Uuid>,
+        visible_course_ids: Option<&[Uuid]>,
     ) -> Result<PageResponse<(Self, Option<academic_levels::Model>)>> {
         let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
@@ -84,6 +85,9 @@ impl Model {
         }
         if let Some(homeroom_teacher_id) = homeroom_teacher_id {
             select = select.filter(Column::HomeroomTeacherId.eq(homeroom_teacher_id));
+        }
+        if let Some(visible_course_ids) = visible_course_ids {
+            select = select.filter(Column::Id.is_in(visible_course_ids.to_vec()));
         }
         select = select
             .order_by_desc(Column::CreatedAt)
