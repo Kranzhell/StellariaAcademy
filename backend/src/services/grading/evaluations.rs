@@ -40,7 +40,8 @@ use crate::{
     },
 };
 
-/// Crea una evaluación en estado `draft` con número autoasignado.
+/// Crea una evaluación con número autoasignado, en `draft` o ya `published`
+/// cuando `auto_publish` lo pide (flujo unificado de la Planilla).
 ///
 /// # Errors
 ///
@@ -71,6 +72,11 @@ pub async fn create(
         ensure_weight_cap(&txn, course_subject_id, req.term_id, weight, None).await?;
     }
     let evaluation_number = Model::next_number(&txn, course_subject_id, req.term_id).await?;
+    let (status, published_at) = if req.auto_publish {
+        (EvaluationStatus::Published, Some(now))
+    } else {
+        (EvaluationStatus::Draft, None)
+    };
     let model = ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         course_subject_id: ActiveValue::Set(course_subject_id),
@@ -79,11 +85,11 @@ pub async fn create(
         evaluation_number: ActiveValue::Set(evaluation_number),
         title: ActiveValue::Set(req.title.trim().to_string()),
         description: ActiveValue::Set(trimmed_opt(&req.description)),
-        status: ActiveValue::Set(EvaluationStatus::Draft),
+        status: ActiveValue::Set(status),
         weight_percentage: ActiveValue::Set(weight),
         due_on: ActiveValue::Set(req.due_on),
         created_by_employee_id: ActiveValue::Set(access.actor_employee_id()),
-        published_at: ActiveValue::Set(None),
+        published_at: ActiveValue::Set(published_at),
         closed_at: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),

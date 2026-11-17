@@ -26,6 +26,10 @@ pub struct CreateEvaluationRequest {
     pub description: Option<String>,
     pub weight_percentage: Option<f64>,
     pub due_on: Option<NaiveDate>,
+    /// Crea la evaluación ya `published` (calificable de inmediato). Ausente =
+    /// `draft`, comportamiento heredado para clientes y tests antiguos.
+    #[serde(default)]
+    pub auto_publish: bool,
 }
 
 impl CreateEvaluationRequest {

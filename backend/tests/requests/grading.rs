@@ -2223,3 +2223,48 @@ async fn assistant_and_substitute_cannot_read_or_write_grades() {
         assert_eq!(status, 403, "{label} no crea evaluaciones: {body}");
     }
 }
+
+#[tokio::test]
+async fn auto_publish_creates_a_published_and_gradeable_evaluation() {
+    let app = TestApp::spawn().await;
+    let token = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let term_id = id_of(&terms_of_year(&app, &token, &year_id).await[0]);
+    open_term(&app, &token, &year_id, &term_id).await;
+    let grade_level = level_by_number(&app, &token, "primary", 3).await;
+    let teacher = create_employee(&app, &token, "AUTO-HOM", "teacher").await;
+    let course = create_course(&app, &token, &year_id, &grade_level, Some(&teacher)).await;
+    let math = create_subject(&app, &token, "Matemática Auto", false).await;
+    let course_subject = add_course_subject(&app, &token, &course, &math, None).await;
+    let student = create_student(&app, &token, "AUTO-EST").await;
+    let enrollment = create_enrollment(&app, &token, &student, &course).await;
+
+    // Sin `auto_publish` la evaluación sigue naciendo en borrador.
+    let (status, draft) = post_evaluation(
+        &app,
+        &token,
+        &course_subject.id,
+        &json!({ "term_id": term_id, "title": "Borrador heredado" }),
+    )
+    .await;
+    assert_eq!(status, 201, "{draft}");
+    assert_eq!(draft["status"], "draft");
+
+    let (status, body) = post_evaluation(
+        &app,
+        &token,
+        &course_subject.id,
+        &json!({
+            "term_id": term_id,
+            "title": "Indicador inmediato",
+            "auto_publish": true
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(body["status"], "published");
+    assert!(body["published_at"].is_string());
+
+    let (status, grade) = put_ebra(&app, &token, &id_of(&body), &enrollment, "E").await;
+    assert_eq!(status, 200, "la evaluación publicada acepta notas: {grade}");
+}

@@ -813,6 +813,7 @@ async fn create_evaluation(
             description: None,
             weight_percentage: weight,
             due_on: None,
+            auto_publish: false,
         },
         access,
     )
