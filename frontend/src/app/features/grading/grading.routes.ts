@@ -1,8 +1,13 @@
 import { Routes } from '@angular/router';
 
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { permissionGuard } from '@core/auth/permission.guard';
+import { roleGuard } from '@core/auth/role.guard';
 import { authGuard } from '@core/auth/auth.guard';
+
+// Listados avanzados: solo Dirección, Coordinación y Administración. El
+// docente redirected por URL a su Planilla de Notas con un toast informativo.
+const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as const;
 
 export default [
   {
@@ -22,6 +27,7 @@ export default [
       },
       {
         path: 'evaluations',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./evaluations/list/evaluations-list.component').then(
             (m) => m.EvaluationsListComponent,
@@ -29,6 +35,7 @@ export default [
       },
       {
         path: 'evaluations/:id',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./evaluations/detail/evaluation-detail.component').then(
             (m) => m.EvaluationDetailComponent,
@@ -36,11 +43,13 @@ export default [
       },
       {
         path: 'grades',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./grades/list/grades-list.component').then((m) => m.GradesListComponent),
       },
       {
         path: 'grades/:id',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./grades/detail/grade-detail.component').then(
             (m) => m.GradeDetailComponent,
@@ -48,6 +57,7 @@ export default [
       },
       {
         path: 'term-results',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./term-results/list/term-results-list.component').then(
             (m) => m.TermResultsListComponent,
@@ -55,6 +65,7 @@ export default [
       },
       {
         path: 'term-results/:id',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./term-results/detail/term-result-detail.component').then(
             (m) => m.TermResultDetailComponent,
@@ -62,6 +73,7 @@ export default [
       },
       {
         path: 'annual-results',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./annual-results/list/annual-results-list.component').then(
             (m) => m.AnnualResultsListComponent,
@@ -69,6 +81,7 @@ export default [
       },
       {
         path: 'annual-results/:id',
+        canActivate: [roleGuard(ADMIN_ONLY)],
         loadComponent: () =>
           import('./annual-results/detail/annual-result-detail.component').then(
             (m) => m.AnnualResultDetailComponent,
