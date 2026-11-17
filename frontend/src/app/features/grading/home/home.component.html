@@ -110,6 +110,20 @@
     <p class="text-sm text-(--color-danger)" role="alert" data-testid="load-error">{{ err }}</p>
   }
 
+  @if (showScopeBanner()) {
+    <div class="grid gap-3 sm:grid-cols-2" data-testid="teacher-shortcuts">
+      <a routerLink="/grading/gradebook" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+        <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">table_rows</span>
+        <h2 class="font-medium text-(--color-text)">Planilla de Notas</h2>
+        <p class="text-sm text-(--color-text-muted)">Indicadores, notas y cierre del lapso en una sola vista.</p>
+      </a>
+      <a routerLink="/grading/report-card" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
+        <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">description</span>
+        <h2 class="font-medium text-(--color-text)">Boletines</h2>
+        <p class="text-sm text-(--color-text-muted)">Boletín integral de tu sección como docente guía.</p>
+      </a>
+    </div>
+  } @else {
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
     <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
     <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
@@ -155,4 +169,5 @@
       <p class="text-sm text-(--color-text-muted)">Boletín integral por matrícula con literal del grado.</p>
     </a>
   </div>
+  }
 </section>

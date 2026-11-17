@@ -88,12 +88,24 @@ export class HomeComponent {
         this.courseSubjects.set(response.course_subjects);
         // Pre-selecciona el primer course_subject + su primer term si
         // están disponibles; el picker queda utilizable inmediatamente.
-        const first = response.course_subjects[0];
+        const first = response.course_subjects.find((cs) => cs.can_write) ??
+          response.course_subjects[0];
         if (first) {
           this.selectedCourseSubjectId.set(first.id);
           const firstTerm = first.available_terms[0];
           if (firstTerm) {
             this.selectedTermId.set(firstTerm.id);
+          }
+          // El docente entra directamente a la Planilla; los listados sueltos
+          // son vistas administrativas (bloqueadas por roleGuard).
+          if (this.showScopeBanner() && firstTerm) {
+            void this.router.navigate(['/grading/gradebook'], {
+              queryParams: {
+                course_subject_id: first.id,
+                term_id: firstTerm.id,
+              },
+              replaceUrl: true,
+            });
           }
         }
         this.loadingMyScope.set(false);
