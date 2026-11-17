@@ -4,7 +4,8 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 import { GradingService } from '@features/grading/grading.service';
-import { GradebookResponse, GradeResponse } from '@features/grading/grading.types';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
+import { GradebookResponse, GradeResponse, EvaluationResponse } from '@features/grading/grading.types';
 import { GradebookComponent } from './gradebook.component';
 
 const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse => ({
@@ -78,18 +79,58 @@ describe('GradebookComponent', () => {
   let grading: {
     getGradebook: ReturnType<typeof vi.fn>;
     upsertGrade: ReturnType<typeof vi.fn>;
+    createEvaluation: ReturnType<typeof vi.fn>;
+    updateEvaluation: ReturnType<typeof vi.fn>;
+    deleteEvaluation: ReturnType<typeof vi.fn>;
+    calculateTermResults: ReturnType<typeof vi.fn>;
+    listTermResults: ReturnType<typeof vi.fn>;
+  };
+  let scope: {
+    isTeacher: () => boolean;
+    courseOptions: ReturnType<typeof vi.fn>;
+    courseSubjects: ReturnType<typeof vi.fn>;
+    terms: ReturnType<typeof vi.fn>;
+    firstWritable: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
     grading = {
       getGradebook: vi.fn(),
       upsertGrade: vi.fn(),
+      createEvaluation: vi.fn(),
+      updateEvaluation: vi.fn(),
+      deleteEvaluation: vi.fn(),
+      calculateTermResults: vi.fn(),
+      listTermResults: vi.fn(),
+    };
+    scope = {
+      isTeacher: () => false,
+      courseOptions: vi.fn().mockReturnValue(
+        of([{ id: 'c-1', label: '3.er Grado — Sección A', school_year_id: 'y-1' }]),
+      ),
+      courseSubjects: vi.fn().mockReturnValue(
+        of([
+          {
+            id: 'cs-1',
+            label: 'Matemática',
+            regime: 'quantitative_1_20',
+            can_write: true,
+            via_homeroom_view: false,
+            terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+          },
+        ]),
+      ),
+      terms: vi.fn().mockReturnValue(of([{ value: 't-1', label: 'Lapso 1' }])),
+      firstWritable: vi
+        .fn()
+        .mockReturnValue(of({ course_id: 'c-1', course_subject_id: 'cs-1', term_id: 't-1' })),
     };
     TestBed.configureTestingModule({
       imports: [GradebookComponent],
       providers: [
         provideRouter([]),
         { provide: GradingService, useValue: grading },
+        { provide: GradingScopeService, useValue: scope },
       ],
     });
   });
@@ -173,14 +214,16 @@ describe('GradebookComponent', () => {
     expect(html).toContain('no está en tu alcance');
   });
 
-  it('reports missing params when no course_subject_id / term_id', () => {
+  it('reports an empty scope when there are no params and no writable subjects', () => {
+    scope.isTeacher = () => true;
+    scope.firstWritable.mockReturnValue(of(null));
     const fixture = TestBed.createComponent(GradebookComponent);
     fixture.componentRef.setInput('courseSubjectId', null);
     fixture.componentRef.setInput('termId', null);
     fixture.detectChanges();
 
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
-    expect(html).toContain('Faltan los parámetros');
+    expect(html).toContain('No tienes materias asignadas');
     expect(grading.getGradebook).not.toHaveBeenCalled();
   });
 
@@ -241,5 +284,45 @@ describe('GradebookComponent', () => {
       '[data-testid="cell-enr-1-eval-1"]',
     ) as HTMLInputElement;
     expect(cell.getAttribute('aria-label')).toBe('Nota de Ana Pérez en Examen 1');
+  });
+
+  it('creates an already-published indicator from the gradebook and reloads the matrix', () => {
+    grading.getGradebook.mockReturnValue(of(payload()));
+    grading.createEvaluation.mockReturnValue(of(payload().evaluations[0] as EvaluationResponse));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="new-indicator"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const title = fixture.nativeElement.querySelector('[data-testid="indicator-title"]') as HTMLInputElement;
+    title.value = 'Nuevo indicador';
+    title.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="submit-indicator"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(grading.createEvaluation).toHaveBeenCalledWith(
+      'cs-1',
+      expect.objectContaining({ title: 'Nuevo indicador', auto_publish: true }),
+    );
+    expect(grading.getGradebook).toHaveBeenCalledTimes(2);
+  });
+
+  it('consolidates the term directly from the gradebook', () => {
+    grading.getGradebook.mockReturnValue(of(payload()));
+    grading.calculateTermResults.mockReturnValue(of({ calculated: 1, skipped: 0 }));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="consolidate-term"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="confirm-action"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(grading.calculateTermResults).toHaveBeenCalledWith('cs-1', 't-1');
   });
 });

@@ -87,6 +87,8 @@ export interface CreateEvaluationRequest {
   description?: string;
   weight_percentage?: number;
   due_on?: string;
+  /// Crea la evaluación ya publicada, lista para calificar en un solo paso.
+  auto_publish?: boolean;
 }
 
 export interface UpdateEvaluationRequest {

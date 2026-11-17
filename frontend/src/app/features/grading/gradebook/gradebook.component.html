@@ -22,6 +22,78 @@
     </div>
   </header>
 
+  <!-- Selectores integrados: sincronizados con ?course_subject_id=&term_id= -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--color-text-muted)">Curso</span>
+      <select
+        data-testid="course-select"
+        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+        [value]="selectedCourseId()"
+        (change)="onCourseChange($any($event.target).value)">
+        @for (option of courseOptions(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--color-text-muted)">Materia</span>
+      <select
+        data-testid="subject-select"
+        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+        [value]="selectedCourseSubjectId()"
+        (change)="onSubjectChange($any($event.target).value)">
+        @for (option of subjectOptions(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--color-text-muted)">Lapso</span>
+      <select
+        data-testid="term-select"
+        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+        [value]="selectedTermId()"
+        (change)="onTermChange($any($event.target).value)">
+        @for (option of termOptions(); track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (payload()) {
+    <label class="flex items-center gap-2 text-sm text-(--color-text-muted)">
+      <input
+        type="checkbox"
+        data-testid="readonly-toggle"
+        [checked]="showReadOnlySubjects()"
+        (change)="toggleReadOnlySubjects()" />
+      Ver materias de especialidad de mi sección (solo lectura)
+    </label>
+
+    <div class="flex flex-wrap items-center gap-3">
+      @if (canWrite()) {
+        <button
+          type="button"
+          data-testid="new-indicator"
+          (click)="openCreate()"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium hover:opacity-90">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+          Nuevo Indicador / Evaluación
+        </button>
+        <button
+          type="button"
+          data-testid="consolidate-term"
+          (click)="consolidate()"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-sm font-medium hover:bg-(--color-surface-sunken)">
+          <span class="material-symbols-outlined text-base" aria-hidden="true">fact_check</span>
+          Consolidar / Cerrar Lapso
+        </button>
+      }
+    </div>
+  }
+
   @if (loading()) {
     <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando gradebook…</p>
   }
@@ -48,8 +120,8 @@
     @if (p.evaluations.length === 0) {
       <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
         <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grid_on</span>
-        <p class="font-medium text-(--color-text)">No hay evaluaciones publicadas en este lapso</p>
-        <p class="text-sm mt-1">Publica al menos una evaluación para cargar notas en la matriz.</p>
+        <p class="font-medium text-(--color-text)">No hay indicadores en este lapso todavía</p>
+        <p class="text-sm mt-1">Usa «Nuevo Indicador / Evaluación» para crear el primero: nace publicado y ya puedes cargar notas.</p>
       </div>
     } @else if (p.enrollments.length === 0) {
       <div data-testid="empty-enrollments" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
@@ -75,9 +147,38 @@
                       Cerrada · solo lectura
                     </span>
                   }
+                  @if (canWrite()) {
+                    <span class="flex gap-1 mt-1">
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Editar ' + evaluation.title"
+                        (click)="openEdit(evaluation)"
+                        class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
+                      </button>
+                      @if (evaluation.status === 'published') {
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Cerrar ' + evaluation.title"
+                          (click)="requestClose(evaluation)"
+                          class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                          <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+                        </button>
+                      }
+                      @if (evaluation.status === 'draft' || evaluation.status === 'published') {
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Eliminar ' + evaluation.title"
+                          (click)="requestDelete(evaluation)"
+                          class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                          <span class="material-symbols-outlined text-sm" aria-hidden="true">delete</span>
+                        </button>
+                      }
+                    </span>
+                  }
                 </th>
               }
-              <th scope="col" class="text-left font-medium px-3 py-2 min-w-28">Lapso</th>
+              <th scope="col" class="text-left font-medium px-3 py-2 min-w-28">Definitiva del Lapso</th>
             </tr>
           </thead>
           <tbody>
@@ -146,5 +247,97 @@
         </table>
       </div>
     }
+  }
+
+  <!-- Modal: nuevo indicador -->
+  @if (createOpen()) {
+    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Nuevo indicador">
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="text-xl font-semibold text-(--color-text)">Nuevo Indicador / Evaluación</h2>
+        <p class="text-sm text-(--color-text-muted)">Se crea publicado: podrás cargar notas de inmediato.</p>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Título</span>
+          <input formControlName="title" data-testid="indicator-title" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Descripción (opcional)</span>
+          <textarea formControlName="description" rows="3" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"></textarea>
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Fecha de entrega (opcional)</span>
+          <input type="date" formControlName="due_on" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
+        </label>
+        @if (createError(); as err) {
+          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
+        }
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="closeCreate()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
+          <button type="submit" data-testid="submit-indicator" [disabled]="createSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Crear y publicar</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <!-- Modal: editar indicador -->
+  @if (editOpen()) {
+    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Editar indicador">
+      <form [formGroup]="editForm" (ngSubmit)="submitEdit()" class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="text-xl font-semibold text-(--color-text)">Editar indicador</h2>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Título</span>
+          <input formControlName="title" data-testid="edit-indicator-title" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
+        </label>
+        <label class="flex flex-col gap-1 text-sm">
+          <span class="text-(--color-text-muted)">Descripción</span>
+          <textarea formControlName="description" rows="3" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"></textarea>
+        </label>
+        @if (editError(); as err) {
+          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
+        }
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="closeEdit()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Guardar</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <!-- Confirmación genérica -->
+  @if (confirmDialog(); as dialog) {
+    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" [attr.aria-label]="dialog.title">
+      <div class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="text-xl font-semibold text-(--color-text)">{{ dialog.title }}</h2>
+        <p class="text-sm text-(--color-text-muted)">{{ dialog.message }}</p>
+        @if (confirmError(); as err) {
+          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
+        }
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="cancelConfirm()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
+          <button type="button" data-testid="confirm-action" (click)="confirm()" [disabled]="confirmSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">{{ dialog.confirmLabel }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Cierre descriptivo de Preescolar -->
+  @if (descriptiveOpen()) {
+    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Resúmenes descriptivos">
+      <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
+        <h2 class="text-xl font-semibold text-(--color-text)">Resúmenes descriptivos del lapso</h2>
+        @for (row of descriptiveRows(); track row.enrollmentId) {
+          <label class="flex flex-col gap-1 text-sm">
+            <span class="text-(--color-text-muted)">{{ row.label }}</span>
+            <input [formControl]="row.control" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
+          </label>
+        }
+        @if (descriptiveError(); as err) {
+          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
+        }
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="closeDescriptive()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
+          <button type="button" data-testid="submit-descriptive" (click)="submitDescriptive()" [disabled]="!descriptiveValid() || descriptiveSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Cerrar lapso</button>
+        </div>
+      </div>
+    </div>
   }
 </section>

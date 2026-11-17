@@ -1,10 +1,11 @@
-import { Component, DestroyRef, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { GradingService } from '@features/grading/grading.service';
+import { GradingScopeService, ScopeSubject } from '@features/grading/grading-scope.service';
 import {
   DescriptiveProgress,
   EvaluationResponse,
@@ -12,9 +13,11 @@ import {
   GradeResponse,
   GradebookResponse,
   QualitativeEbra,
+  TermResultEntryInput,
 } from '@features/grading/grading.types';
 import { STAGE_LABEL } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
+import { SelectOption } from '@shared/select/select.component';
 
 const EBRA_OPTIONS: readonly QualitativeEbra[] = ['E', 'B', 'R', 'A'];
 
@@ -24,13 +27,23 @@ const DESCRIPTIVE_OPTIONS: ReadonlyArray<{ value: DescriptiveProgress; label: st
   { value: 'consolidated', label: 'Consolidado' },
 ];
 
+interface DescriptiveRow {
+  enrollmentId: string;
+  label: string;
+  control: FormControl<string>;
+}
+
+interface ConfirmDialog {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  action: () => void;
+}
+
 /**
- * Matriz editable del libro de calificaciones.
- *
- * Consume `GET /api/v1/gradebook` y edita cada celda con
- * `PUT /api/v1/evaluations/{id}/grades/{enrollment_id}`. La edición solo se
- * habilita con `can_write = true` (asignación activa del docente); la guía y
- * los roles administrativos ven la matriz en solo lectura.
+ * Planilla todo-en-uno: selección de curso/materia/lapso desde `my-scope`
+ * (docente) o catálogos (roles globales), edición por celda, gestión de
+ * indicadores en la propia grilla y cierre del lapso sin salir de la pantalla.
  */
 @Component({
   selector: 'stl-gradebook',
@@ -40,11 +53,12 @@ const DESCRIPTIVE_OPTIONS: ReadonlyArray<{ value: DescriptiveProgress; label: st
 })
 export class GradebookComponent implements OnInit {
   private readonly grading = inject(GradingService);
+  private readonly scope = inject(GradingScopeService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  /// Input alternativo cuando la ruta no se carga con `courseSubjectId` en
-  /// la URL. El picker del home usa este input.
+  /** Input alternativo cuando la ruta no se carga con query params. */
   readonly courseSubjectId = input<string | null>(null);
   readonly termId = input<string | null>(null);
 
@@ -54,11 +68,66 @@ export class GradebookComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
   protected readonly savingKey = signal<string | null>(null);
-  /** Control editable por celda; su valor se sincroniza con el servidor. */
   protected readonly cellControls = signal<Map<string, FormControl<string>>>(new Map());
 
   protected readonly ebraOptions = EBRA_OPTIONS;
   protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
+
+  // ── Selectores de la cabecera ────────────────────────────────────────────
+  protected readonly courseOptions = signal<SelectOption[]>([]);
+  protected readonly allSubjectOptions = signal<ScopeSubject[]>([]);
+  protected readonly subjectOptions = signal<SelectOption[]>([]);
+  protected readonly termOptions = signal<SelectOption[]>([]);
+  protected readonly selectedCourseId = signal('');
+  protected readonly selectedCourseSubjectId = signal('');
+  protected readonly selectedTermId = signal('');
+  protected readonly showReadOnlySubjects = signal(false);
+  protected readonly canWrite = computed(() => this.payload()?.can_write === true);
+
+  protected readonly visibleSubjects = computed(() =>
+    this.showReadOnlySubjects()
+      ? this.allSubjectOptions()
+      : this.allSubjectOptions().filter((subject) => subject.can_write),
+  );
+
+  // ── Diálogo: nuevo indicador ─────────────────────────────────────────────
+  protected readonly createOpen = signal(false);
+  protected readonly createSubmitting = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly createForm = new FormGroup({
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(150)],
+    }),
+    description: new FormControl('', { nonNullable: true }),
+    due_on: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Diálogo: editar indicador ────────────────────────────────────────────
+  protected readonly editOpen = signal(false);
+  protected readonly editingEvaluation = signal<EvaluationResponse | null>(null);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editForm = new FormGroup({
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(150)],
+    }),
+    description: new FormControl('', { nonNullable: true }),
+  });
+
+  // ── Confirmación genérica y cierre descriptivo ───────────────────────────
+  protected readonly confirmDialog = signal<ConfirmDialog | null>(null);
+  protected readonly confirmSubmitting = signal(false);
+  protected readonly confirmError = signal<string | null>(null);
+
+  protected readonly descriptiveOpen = signal(false);
+  protected readonly descriptiveSubmitting = signal(false);
+  protected readonly descriptiveError = signal<string | null>(null);
+  protected readonly descriptiveRows = signal<DescriptiveRow[]>([]);
+  protected readonly descriptiveValid = computed(() => {
+    const rows = this.descriptiveRows();
+    return rows.length > 0 && rows.every((row) => row.control.value.trim().length > 0);
+  });
 
   protected readonly stageLabel = computed(() => {
     const stage = this.payload()?.course_subject.course_stage;
@@ -88,25 +157,156 @@ export class GradebookComponent implements OnInit {
     return map;
   });
 
-  constructor() {
-    // La suscripción se ata al ciclo de vida del componente via
-    // `takeUntilDestroyed` con el `DestroyRef` inyectado, lo cual
-    // funciona en cualquier contexto de inyección.
-  }
-
   ngOnInit(): void {
-    const routeParams = this.route.snapshot.queryParamMap;
-    const csId = this.courseSubjectId() ?? routeParams.get('course_subject_id');
-    const tId = this.termId() ?? routeParams.get('term_id');
-    if (!csId || !tId) {
-      this.errorMessage.set(
-        'Faltan los parámetros course_subject_id y term_id en la URL.',
-      );
+    const params = this.route.snapshot.queryParamMap;
+    const csId = this.courseSubjectId() ?? params.get('course_subject_id');
+    const termId = this.termId() ?? params.get('term_id');
+
+    this.scope
+      .courseOptions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courses) => {
+        this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+      });
+
+    if (csId && termId) {
+      this.selectedCourseSubjectId.set(csId);
+      this.selectedTermId.set(termId);
+      this.loadGradebook(() => {
+        const courseId = this.payload()?.course_subject.course_id;
+        if (courseId) {
+          this.selectedCourseId.set(courseId);
+          this.loadScopeForCourse(courseId);
+        }
+      });
       return;
     }
+
+    if (this.scope.isTeacher()) {
+      this.scope
+        .firstWritable()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((selection) => {
+          if (!selection) {
+            this.errorMessage.set('No tienes materias asignadas en el año activo.');
+            return;
+          }
+          this.selectCourse(selection.course_id, selection.course_subject_id, selection.term_id);
+        });
+      return;
+    }
+
+    this.scope
+      .courseOptions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courses) => {
+        const first = courses[0];
+        if (first) {
+          this.selectCourse(first.id);
+        }
+      });
+  }
+
+  private loadScopeForCourse(courseId: string): void {
+    this.scope
+      .courseSubjects(courseId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((subjects) => {
+        this.allSubjectOptions.set(subjects);
+        this.subjectOptions.set(
+          this.visibleSubjects().map((subject) => ({ value: subject.id, label: subject.label })),
+        );
+      });
+    this.scope
+      .terms(courseId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((terms) => this.termOptions.set(terms));
+  }
+
+  private syncSubjectOptions(): void {
+    this.subjectOptions.set(
+      this.visibleSubjects().map((subject) => ({ value: subject.id, label: subject.label })),
+    );
+  }
+
+  protected toggleReadOnlySubjects(): void {
+    this.showReadOnlySubjects.update((current) => !current);
+    this.syncSubjectOptions();
+  }
+
+  protected onCourseChange(courseId: string): void {
+    this.selectedCourseId.set(courseId);
+    this.loadScopeForCourse(courseId);
+    // Las opciones llegan de forma asíncrona: se eligen en la suscripción.
+    this.scope
+      .courseSubjects(courseId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((subjects) => {
+        const candidate = subjects.find((subject) => subject.can_write) ?? subjects[0];
+        if (!candidate) return;
+        this.selectedCourseSubjectId.set(candidate.id);
+        this.selectedTermId.set(candidate.terms[0]?.id ?? this.selectedTermId());
+        this.syncQueryParams();
+        this.loadGradebook();
+      });
+  }
+
+  protected onSubjectChange(courseSubjectId: string): void {
+    this.selectedCourseSubjectId.set(courseSubjectId);
+    const subject = this.allSubjectOptions().find((item) => item.id === courseSubjectId);
+    const current = this.selectedTermId();
+    if (subject && current && !subject.terms.some((term) => term.id === current)) {
+      this.selectedTermId.set(subject.terms[0]?.id ?? '');
+    }
+    this.syncQueryParams();
+    this.loadGradebook();
+  }
+
+  protected onTermChange(termId: string): void {
+    this.selectedTermId.set(termId);
+    this.syncQueryParams();
+    this.loadGradebook();
+  }
+
+  private selectCourse(courseId: string, csId?: string, termId?: string | null): void {
+    this.selectedCourseId.set(courseId);
+    this.loadScopeForCourse(courseId);
+    this.scope
+      .courseSubjects(courseId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((subjects) => {
+        const candidate =
+          subjects.find((subject) => subject.id === csId) ??
+          subjects.find((subject) => subject.can_write) ??
+          subjects[0];
+        if (!candidate) return;
+        this.selectedCourseSubjectId.set(candidate.id);
+        this.selectedTermId.set(termId ?? candidate.terms[0]?.id ?? '');
+        this.syncQueryParams();
+        this.loadGradebook();
+      });
+  }
+
+  private syncQueryParams(): void {
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    if (!csId || !termId) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { course_subject_id: csId, term_id: termId },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private loadGradebook(afterLoad?: () => void): void {
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    if (!csId || !termId) return;
     this.loading.set(true);
+    this.errorMessage.set(null);
     this.grading
-      .getGradebook(csId, tId)
+      .getGradebook(csId, termId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
@@ -114,19 +314,20 @@ export class GradebookComponent implements OnInit {
           this.grades.set(data.grades);
           this.cellControls.set(this.buildCellControls(data));
           this.loading.set(false);
+          afterLoad?.();
         },
         error: (err: { error?: { description?: string }; status?: number }) => {
-          if (err.status === 404) {
-            this.errorMessage.set(
-              'La materia no está en tu alcance. Si esperabas verla, verifica que tengas asignación docente o seas guía del curso.',
-            );
-          } else {
-            this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cargar el gradebook.'));
-          }
+          this.errorMessage.set(
+            err.status === 404
+              ? 'La materia no está en tu alcance. Verifica tu asignación docente o tu rol de guía.'
+              : getApiErrorMessage(err, 'No se pudo cargar el gradebook.'),
+          );
           this.loading.set(false);
         },
       });
   }
+
+  // ── Celdas ───────────────────────────────────────────────────────────────
 
   protected studentName(enrollmentId: string): string {
     const enrollment = this.payload()?.enrollments.find((row) => row.id === enrollmentId);
@@ -155,7 +356,6 @@ export class GradebookComponent implements OnInit {
     );
   }
 
-  /** Control editable de la celda: refleja el último valor confirmado o tecleado. */
   protected cellControl(enrollmentId: string, evaluationId: string): FormControl<string> {
     const key = this.cellKey(enrollmentId, evaluationId);
     const existing = this.cellControls().get(key);
@@ -170,7 +370,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected canEdit(evaluation: EvaluationResponse): boolean {
-    return !!this.payload()?.can_write && evaluation.status === 'published';
+    return this.canWrite() && evaluation.status === 'published';
   }
 
   protected isSaving(enrollmentId: string, evaluationId: string): boolean {
@@ -189,7 +389,6 @@ export class GradebookComponent implements OnInit {
     const key = this.cellKey(enrollmentId, evaluation.id);
     const value = rawValue.trim();
     if (!value) {
-      // El backend no borra notas por vaciado: se restaura el valor vigente.
       this.revertCell(enrollmentId, evaluation.id);
       return;
     }
@@ -226,7 +425,6 @@ export class GradebookComponent implements OnInit {
           this.savingKey.set(null);
         },
         error: (err: { error?: { description?: string } }) => {
-          // Revertir al último valor confirmado por el servidor.
           this.revertCell(enrollmentId, evaluation.id);
           this.saveError.set(getApiErrorMessage(err, 'No se pudo guardar la nota.'));
           this.savingKey.set(null);
@@ -287,5 +485,225 @@ export class GradebookComponent implements OnInit {
       default:
         return null;
     }
+  }
+
+  // ── Indicadores: crear / editar / cerrar / borrar ────────────────────────
+
+  protected openCreate(): void {
+    this.createError.set(null);
+    this.createForm.reset({ title: '', description: '', due_on: '' });
+    this.createOpen.set(true);
+  }
+
+  protected closeCreate(): void {
+    this.createOpen.set(false);
+  }
+
+  protected submitCreate(): void {
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.createForm.getRawValue();
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    if (!csId || !termId) return;
+    this.createSubmitting.set(true);
+    this.createError.set(null);
+    this.grading
+      .createEvaluation(csId, {
+        term_id: termId,
+        title: raw.title.trim(),
+        description: raw.description.trim() || undefined,
+        due_on: raw.due_on || undefined,
+        auto_publish: true,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.createSubmitting.set(false);
+          this.createOpen.set(false);
+          this.loadGradebook();
+        },
+        error: (err) => {
+          this.createSubmitting.set(false);
+          this.createError.set(getApiErrorMessage(err, 'No se pudo crear el indicador.'));
+        },
+      });
+  }
+
+  protected openEdit(evaluation: EvaluationResponse): void {
+    this.editingEvaluation.set(evaluation);
+    this.editError.set(null);
+    this.editForm.reset({
+      title: evaluation.title,
+      description: evaluation.description ?? '',
+    });
+    this.editOpen.set(true);
+  }
+
+  protected closeEdit(): void {
+    this.editOpen.set(false);
+  }
+
+  protected submitEdit(): void {
+    const evaluation = this.editingEvaluation();
+    if (!evaluation || this.editForm.invalid) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.editForm.getRawValue();
+    this.grading
+      .updateEvaluation(evaluation.id, {
+        title: raw.title.trim(),
+        description: raw.description.trim() || null,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.editOpen.set(false);
+          this.loadGradebook();
+        },
+        error: (err) => this.editError.set(getApiErrorMessage(err, 'No se pudo editar el indicador.')),
+      });
+  }
+
+  protected requestClose(evaluation: EvaluationResponse): void {
+    this.confirmError.set(null);
+    this.confirmDialog.set({
+      title: 'Cerrar indicador',
+      message: `Al cerrar «${evaluation.title}» no se podrán cargar ni corregir notas en esa columna.`,
+      confirmLabel: 'Cerrar indicador',
+      action: () =>
+        this.grading.updateEvaluation(evaluation.id, { status: 'closed' }).subscribe({
+          next: () => {
+            this.confirmDialog.set(null);
+            this.loadGradebook();
+          },
+          error: (err) => this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el indicador.')),
+        }),
+    });
+  }
+
+  protected requestDelete(evaluation: EvaluationResponse): void {
+    this.confirmError.set(null);
+    this.confirmDialog.set({
+      title: 'Eliminar indicador',
+      message: `¿Eliminar «${evaluation.title}»? Si ya tiene notas, el sistema lo conservará y podrás cerrarlo.`,
+      confirmLabel: 'Eliminar indicador',
+      action: () =>
+        this.grading.deleteEvaluation(evaluation.id).subscribe({
+          next: () => {
+            this.confirmDialog.set(null);
+            this.loadGradebook();
+          },
+          error: (err: { status?: number; error?: { error?: string } }) => {
+            this.confirmError.set(
+              err.status === 409
+                ? 'Este indicador ya tiene notas: ciérralo en lugar de eliminarlo.'
+                : getApiErrorMessage(err, 'No se pudo eliminar el indicador.'),
+            );
+          },
+        }),
+    });
+  }
+
+  protected confirm(): void {
+    const dialog = this.confirmDialog();
+    if (!dialog) return;
+    this.confirmSubmitting.set(true);
+    dialog.action();
+    this.confirmSubmitting.set(false);
+  }
+
+  protected cancelConfirm(): void {
+    this.confirmDialog.set(null);
+  }
+
+  // ── Consolidación del lapso ──────────────────────────────────────────────
+
+  protected consolidate(): void {
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    if (!csId || !termId) return;
+    this.confirmError.set(null);
+    if (this.regime() === 'descriptive') {
+      this.openDescriptive(csId, termId);
+      return;
+    }
+    this.confirmDialog.set({
+      title: 'Consolidar lapso',
+      message: 'Se calculará la definitiva del lapso para todas las materias del curso y lapso seleccionados. ¿Deseas continuar?',
+      confirmLabel: 'Consolidar lapso',
+      action: () =>
+        this.grading.calculateTermResults(csId, termId).subscribe({
+          next: () => {
+            this.confirmDialog.set(null);
+            this.loadGradebook();
+          },
+          error: (err) => this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.')),
+        }),
+    });
+  }
+
+  private openDescriptive(csId: string, termId: string): void {
+    this.descriptiveError.set(null);
+    this.descriptiveRows.set([]);
+    this.grading
+      .listTermResults(csId, { term_id: termId, page: 1, page_size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (existing) => {
+          const summaries = new Map(
+            existing.items.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
+          );
+          const rows: DescriptiveRow[] = (this.payload()?.enrollments ?? [])
+            .filter((enrollment) => enrollment.status === 'active')
+            .map((enrollment) => ({
+              enrollmentId: enrollment.id,
+              label: `${this.studentName(enrollment.id)}${enrollment.student_code ? ` · ${enrollment.student_code}` : ''}`,
+              control: new FormControl(summaries.get(enrollment.id) ?? '', { nonNullable: true }),
+            }));
+          for (const row of rows) {
+            row.control.valueChanges
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe(() => this.descriptiveRows.update((current) => [...current]));
+          }
+          this.descriptiveRows.set(rows);
+          this.descriptiveOpen.set(true);
+        },
+        error: (err) =>
+          this.descriptiveError.set(getApiErrorMessage(err, 'No se pudieron cargar los resúmenes.')),
+      });
+  }
+
+  protected submitDescriptive(): void {
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    if (!csId || !termId || !this.descriptiveValid()) return;
+    const results: TermResultEntryInput[] = this.descriptiveRows().map((row) => ({
+      enrollment_id: row.enrollmentId,
+      descriptive_summary: row.control.value.trim(),
+    }));
+    this.descriptiveSubmitting.set(true);
+    this.descriptiveError.set(null);
+    this.grading
+      .calculateTermResults(csId, termId, { results })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.descriptiveSubmitting.set(false);
+          this.descriptiveOpen.set(false);
+          this.loadGradebook();
+        },
+        error: (err) => {
+          this.descriptiveSubmitting.set(false);
+          this.descriptiveError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
+        },
+      });
+  }
+
+  protected closeDescriptive(): void {
+    this.descriptiveOpen.set(false);
   }
 }
