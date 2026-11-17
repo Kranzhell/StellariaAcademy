@@ -40,9 +40,9 @@ const annual = (
   enrollment_id: 'enr-1',
   course_subject_id: 'cs-1',
   status: 'passed',
-  regular_grade: '14.25',
-  final_grade: 15,
-  final_letter: null,
+  regular_grade: null,
+  final_grade: null,
+  final_letter: 'B',
   remediation_grade: null,
   remediation_date: null,
   remediation_notes: null,
@@ -56,7 +56,7 @@ const annual = (
     last_names: 'Pérez',
   },
   subject_name: 'Matemática',
-  grading_regime: 'quantitative_1_20',
+  grading_regime: 'qualitative_primary',
   course: {
     id: 'course-1',
     section: 'A',
@@ -174,7 +174,7 @@ describe('AnnualResultsListComponent', () => {
     expect(cards[0].nativeElement.textContent).toContain('Pérez, Ana');
     expect(cards[0].nativeElement.textContent).toContain('EST-1');
     expect(cards[0].nativeElement.textContent).toContain('Matemática');
-    expect(cards[0].nativeElement.textContent).toContain('15');
+    expect(cards[0].nativeElement.textContent).toContain('B');
   });
 
   it('shows the homeroom-view badge for a guide', async () => {
@@ -226,7 +226,7 @@ describe('AnnualResultsListComponent', () => {
     ).toContain('Cierre anual completado');
   });
 
-  it('warns that existing annual results and remediations will be recalculated', async () => {
+  it('warns that existing annual results will be recalculated for preschool and primary', async () => {
     await createComponent();
     await selectContext();
     http
@@ -243,10 +243,11 @@ describe('AnnualResultsListComponent', () => {
 
     const content = fixture.nativeElement.textContent as string;
     expect(content).toContain('se recalcularán');
-    expect(content).toContain('reparaciones');
+    expect(content).toContain('Preescolar y Primaria');
+    expect(content).not.toContain('reparaciones');
   });
 
-  it('shows the annual close date separately from the remediation date', async () => {
+  it('never shows remediation data in the annual result cards', async () => {
     await createComponent();
     await selectContext();
     http
@@ -266,7 +267,6 @@ describe('AnnualResultsListComponent', () => {
     const card = fixture.debugElement.query(By.css('a[href*="/grading/annual-results/"]'));
     const text = card.nativeElement.textContent as string;
     expect(text).toContain('Cerrado');
-    expect(text).not.toContain('Cerrado 01/12/2026');
-    expect(text).toContain('Reparación: 12.50 · 01/12/2026');
+    expect(text).not.toContain('Reparación');
   });
 });

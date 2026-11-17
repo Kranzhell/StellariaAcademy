@@ -134,9 +134,6 @@
                   <span class="text-xs text-(--color-text-muted)">{{ subjectLabel(result) }}</span>
                 }
                 <span class="text-xs text-(--color-text-muted)">{{ statusLabel(result) }} · Cerrado {{ closedAtLabel(result) }}</span>
-                @if (result.remediation_grade) {
-                  <span class="text-xs text-(--color-text-muted)">Reparación: {{ result.remediation_grade }} · {{ remediationDateLabel(result) }}</span>
-                }
               </span>
               <span class="material-symbols-outlined text-(--color-text-muted)" aria-hidden="true">chevron_right</span>
             </a>

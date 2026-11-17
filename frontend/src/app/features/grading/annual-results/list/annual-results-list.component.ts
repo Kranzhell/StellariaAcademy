@@ -13,7 +13,6 @@ import { AnnualResultResponse } from '@features/grading/grading.types';
 import {
   annualStatusLabel,
   annualStatusTone,
-  formatDate,
   formatDateTime,
 } from '@features/grading/utils/grading-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -81,7 +80,7 @@ export class AnnualResultsListComponent {
   protected readonly confirmMessage = computed(() => {
     const existing = this.existingResults();
     if (existing > 0) {
-      return `Ya hay ${existing} resultado(s) anual(es). Al cerrar el año se recalcularán y las reparaciones registradas se descartarán. ¿Deseas continuar?`;
+      return `Ya hay ${existing} resultado(s) anual(es). Al cerrar el año se recalcularán los definitivos de Preescolar y Primaria. ¿Deseas continuar?`;
     }
     return 'Se consolidarán los 3 lapsos de la materia en la definitiva anual de cada estudiante. ¿Deseas continuar?';
   });
@@ -197,20 +196,13 @@ export class AnnualResultsListComponent {
     return annualStatusTone(result.status);
   }
 
+  /** Solo se opera Preescolar y Primaria: la definitiva es el literal A–E. */
   protected finalLabel(result: AnnualResultResponse): string {
-    if (result.final_grade !== null) {
-      return String(result.final_grade);
-    }
     return result.final_letter ?? '—';
   }
 
-  /** Fecha real del cierre anual; nunca la de reparación. */
   protected closedAtLabel(result: AnnualResultResponse): string {
     return formatDateTime(result.closed_at);
-  }
-
-  protected remediationDateLabel(result: AnnualResultResponse): string {
-    return formatDate(result.remediation_date);
   }
 
   // ── Cierre anual ─────────────────────────────────────────────────────────
