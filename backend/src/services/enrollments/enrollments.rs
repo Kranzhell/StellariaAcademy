@@ -124,6 +124,7 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
 pub async fn list(
     ctx: &AppContext,
     query: &ListEnrollmentsQuery,
+    visible_course_ids: Option<&[Uuid]>,
 ) -> Result<Page<EnrollmentResponse>> {
     let status = query
         .status
@@ -138,6 +139,7 @@ pub async fn list(
         query.school_year_id,
         query.course_id,
         status,
+        visible_course_ids,
     )
     .await?;
 

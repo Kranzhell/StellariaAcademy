@@ -1304,6 +1304,86 @@ async fn list_courses_limits_teacher_to_own_team_and_assigned_courses() {
     }
 }
 
+#[tokio::test]
+async fn list_enrollments_limits_teacher_to_visible_courses() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let fixture = setup_teacher_scope_fixture(&app, &token).await;
+
+    let team_student = create_student(&app, &token, "SCOPE-E1").await;
+    let specialty_student = create_student(&app, &token, "SCOPE-E2").await;
+    let foreign_student = create_student(&app, &token, "SCOPE-E3").await;
+    let team_enrollment =
+        id_of(&create_enrollment(&app, &token, &id_of(&team_student), &fixture.team_course).await);
+    let specialty_enrollment = id_of(
+        &create_enrollment(
+            &app,
+            &token,
+            &id_of(&specialty_student),
+            &fixture.specialty_course,
+        )
+        .await,
+    );
+    let foreign_enrollment = id_of(
+        &create_enrollment(
+            &app,
+            &token,
+            &id_of(&foreign_student),
+            &fixture.foreign_course,
+        )
+        .await,
+    );
+
+    let path = format!(
+        "/api/v1/enrollments?school_year_id={}&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &token, &path).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 3, "el rol global no se recorta");
+
+    for (employee, email, expected) in [
+        (
+            fixture.guide.as_str(),
+            "enroll-guide@test.edu",
+            vec![team_enrollment.as_str()],
+        ),
+        (
+            fixture.assistant.as_str(),
+            "enroll-assistant@test.edu",
+            vec![team_enrollment.as_str()],
+        ),
+        (
+            fixture.substitute.as_str(),
+            "enroll-substitute@test.edu",
+            vec![team_enrollment.as_str()],
+        ),
+        (
+            fixture.specialist.as_str(),
+            "enroll-specialist@test.edu",
+            vec![specialty_enrollment.as_str()],
+        ),
+    ] {
+        let teacher_token = teacher_session(&app, employee, email).await;
+        let (status, body) = get_json(&app, &teacher_token, &path).await;
+        assert_eq!(status, 200, "{email}");
+        let mut ids: Vec<String> = body["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .map(id_of)
+            .collect();
+        ids.sort();
+        let mut expected: Vec<String> = expected.into_iter().map(str::to_string).collect();
+        expected.sort();
+        assert_eq!(
+            ids, expected,
+            "alcance de matrículas incorrecto para {email}"
+        );
+        assert!(!ids.contains(&foreign_enrollment));
+    }
+}
+
 // ── Auto-asignación por etapa ──────────────────────────────────────────────
 
 #[tokio::test]

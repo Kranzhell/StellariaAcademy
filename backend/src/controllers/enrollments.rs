@@ -338,9 +338,11 @@ async fn create_enrollment(
 async fn list_enrollments(
     State(ctx): State<AppContext>,
     Query(query): Query<ListEnrollmentsQuery>,
+    user: CurrentUser,
     _: RequirePermission<EnrollmentRead>,
 ) -> Result<Response> {
-    format::json(enrollments::list(&ctx, &query).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(enrollments::list(&ctx, &query, visible.as_deref()).await?)
 }
 
 #[debug_handler]

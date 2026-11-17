@@ -57,6 +57,7 @@ impl Model {
         school_year_id: Option<Uuid>,
         course_id: Option<Uuid>,
         status: Option<EnrollmentStatus>,
+        visible_course_ids: Option<&[Uuid]>,
     ) -> Result<PageResponse<Self>> {
         let mut select = Entity::find().filter(Column::DeletedAt.is_null());
         if let Some(student_id) = student_id {
@@ -70,6 +71,9 @@ impl Model {
         }
         if let Some(status) = status {
             select = select.filter(Column::Status.eq(status));
+        }
+        if let Some(visible_course_ids) = visible_course_ids {
+            select = select.filter(Column::CourseId.is_in(visible_course_ids.to_vec()));
         }
         select = select
             .order_by_desc(Column::CreatedAt)
