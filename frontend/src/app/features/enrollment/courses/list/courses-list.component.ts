@@ -59,38 +59,19 @@ export class CoursesListComponent {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly sectionLabel = sectionLabel;
 
-  /** UUID del empleado autenticado cuando el rol es Teacher (filtro homeroom client-side). */
-  protected readonly myEmployeeId = computed(() => {
-    const role = this.session.role();
-    if (role !== Role.Teacher) {
-      return null;
-    }
-    return this.session.user()?.employee_id ?? null;
-  });
-
-  protected readonly showHomeroomBanner = computed(() => this.myEmployeeId() !== null);
+  /** Aviso informativo: el servidor ya recorta el listado al alcance docente. */
+  protected readonly showHomeroomBanner = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.CourseManage));
   /** Los selectores del equipo de aula solo existen si puede leer empleados. */
   protected readonly canPickTeam = computed(() => this.session.can(Permission.EmployeeRead));
 
-  /** Si hay employeeId del docente, filtra a los cursos donde integra el equipo de aula. */
+  /** Solo búsqueda local: el alcance por rol lo aplica `GET /courses`. */
   protected readonly filtered = computed(() => {
-    const myId = this.myEmployeeId();
-    const items = this.items();
-    const base = myId
-      ? items.filter(
-          (c) =>
-            c.homeroom_teacher_id === myId ||
-            c.assistant_teacher_id === myId ||
-            c.substitute_teacher_id === myId,
-        )
-      : items;
-
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
-      return base;
+      return this.items();
     }
-    return base.filter((c) => {
+    return this.items().filter((c) => {
       const section = sectionLabel(c.section);
       const sy = c.school_year?.name ?? '';
       const al = c.academic_level?.name ?? '';

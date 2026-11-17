@@ -31,9 +31,9 @@
       class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
       <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
       <div class="flex flex-col gap-1 text-sm">
-        <p class="font-medium text-(--color-text)">Filtrado a tus cursos homeroom</p>
+        <p class="font-medium text-(--color-text)">Filtrado a tus cursos</p>
         <p class="text-(--color-text-muted)">
-          El listado solo muestra matrículas de los cursos donde eres docente-guía. Carga más para ampliar.
+          El listado solo muestra matrículas de tus cursos: los de tu equipo de aula y donde tienes una materia asignada.
         </p>
       </div>
     </aside>
@@ -47,14 +47,7 @@
     helperText="Filtra sobre los resultados ya cargados. Entiende «Activa», «Retirada», etc."
     [formControl]="searchControl" />
 
-  @if (homeroomPending()) {
-    <div
-      data-testid="homeroom-pending"
-      class="flex items-center gap-2 border border-(--color-border) rounded-xl p-6 text-sm text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
-      Cargando tus cursos homeroom…
-    </div>
-  } @else if (loadError(); as err) {
+  @if (loadError(); as err) {
     <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>

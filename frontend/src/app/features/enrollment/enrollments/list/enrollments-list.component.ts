@@ -58,16 +58,6 @@ export class EnrollmentsListComponent {
   /// del curso; se preselecciona al abrir el modal de alta.
   private readonly preselectedCourseId = this.route.snapshot.queryParamMap.get('course_id');
 
-  /// Lista cruda de cursos homeroom del docente (para el filtro client-side).
-  /// Se carga al entrar y se cachea mientras el componente vive.
-  protected readonly myHomeroomCourseIds = signal<Set<string> | null>(null);
-
-  /// Mientras el docente resuelve sus cursos homeroom no se muestran matrículas
-  /// ajenas (evita el flash de "todas" antes del filtro).
-  protected readonly homeroomPending = computed(
-    () => this.isTeacher() && this.myHomeroomCourseIds() === null,
-  );
-
   protected readonly items = signal<EnrollmentResponse[]>([]);
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
@@ -79,21 +69,13 @@ export class EnrollmentsListComponent {
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
 
-  /** Filtra client-side: si el rol es Teacher, deja solo las matrículas
-   * cuyo `course_id` está en `myHomeroomCourseIds` (los cursos donde el
-   * docente es guía). Mientras se resuelven, no muestra nada ajeno. */
+  /** Solo búsqueda local: el alcance por rol lo aplica `GET /enrollments`. */
   protected readonly filtered = computed(() => {
-    const ids = this.myHomeroomCourseIds();
-    if (this.homeroomPending()) {
-      return [];
-    }
-    const base = ids !== null ? this.items().filter((e) => ids.has(e.course_id)) : this.items();
-
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
-      return base;
+      return this.items();
     }
-    return base.filter((e) => {
+    return this.items().filter((e) => {
       const haystack = [
         this.studentName(e),
         e.student?.student_code ?? '',
@@ -109,17 +91,10 @@ export class EnrollmentsListComponent {
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(
-    () =>
-      this.items().length === 0 &&
-      !this.loading() &&
-      !this.loadError() &&
-      !this.homeroomPending(),
+    () => this.items().length === 0 && !this.loading() && !this.loadError(),
   );
   protected readonly hasNoMatches = computed(
-    () =>
-      !this.homeroomPending() &&
-      this.searchTerm().trim().length > 0 &&
-      this.filtered().length === 0,
+    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
   );
 
   // ── Estado del modal crear matrícula ──────────────────────────
@@ -144,30 +119,7 @@ export class EnrollmentsListComponent {
         this.searchTerm.set(value);
       });
 
-    this.loadHomeroomCourseIdsIfTeacher();
     this.loadPage(1);
-  }
-
-  private loadHomeroomCourseIdsIfTeacher(): void {
-    if (!this.isTeacher()) {
-      return;
-    }
-    const employeeId = this.session.user()?.employee_id;
-    if (!employeeId) {
-      this.myHomeroomCourseIds.set(new Set());
-      return;
-    }
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100, homeroom_teacher_id: employeeId })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page: Page<{ id: string }>) => {
-          this.myHomeroomCourseIds.set(new Set(page.items.map((c) => c.id)));
-        },
-        error: () => {
-          this.myHomeroomCourseIds.set(new Set());
-        },
-      });
   }
 
   protected loadPage(page: number): void {

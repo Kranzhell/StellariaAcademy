@@ -47,7 +47,6 @@ function pageOf<T>(items: T[], page = 1, totalPages = 1): Page<T> {
 }
 
 const emptyEnrollments = pageOf<EnrollmentResponse>([]);
-const emptyCourses = pageOf<CourseResponse>([]);
 const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
 const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
 const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
@@ -90,30 +89,23 @@ describe('EnrollmentsListComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('fetches enrollments and homeroom-courses on init when role is Teacher', async () => {
+  it('fetches only enrollments on init when role is Teacher (server applies scope)', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
-    const homeroomReq = http.expectOne((r) =>
-      r.url === `${environment.apiBaseUrl}/courses` &&
-      r.params.get('homeroom_teacher_id') === TEACHER_ID,
-    );
-    expect(homeroomReq.request.method).toBe('GET');
-    homeroomReq.flush(emptyCourses);
     const enrollReq = http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`);
     expect(enrollReq.request.method).toBe('GET');
     enrollReq.flush(emptyEnrollments);
   });
 
-  it('does not query homeroom-courses when role is Director', async () => {
+  it('fetches enrollments on init when role is Director', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
     http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
   });
 
-  it('shows the homeroom-filter banner when role is Teacher', async () => {
+  it('shows the scope-filter banner when role is Teacher', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
-    http.expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID).flush(emptyCourses);
     http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
     fixture.detectChanges();
     expect(
@@ -121,12 +113,9 @@ describe('EnrollmentsListComponent', () => {
     ).not.toBeNull();
   });
 
-  it('filters enrollments client-side to homeroom course_ids when role is Teacher', async () => {
+  it('does not filter enrollments client-side (the server already scoped the response)', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
-    http
-      .expectOne((r) => r.params.get('homeroom_teacher_id') === TEACHER_ID)
-      .flush(pageOf([course(MY_COURSE_ID)]));
     http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(
       pageOf([
         enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID),
@@ -135,7 +124,7 @@ describe('EnrollmentsListComponent', () => {
     );
     fixture.detectChanges();
     const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]'));
-    expect(cards.length).toBe(1);
+    expect(cards.length).toBe(2);
   });
 
   it('preselects the course from ?course_id when opening the create dialog', async () => {
@@ -167,31 +156,6 @@ describe('EnrollmentsListComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(MY_COURSE_ID);
-  });
-
-  it('does not flash unrelated enrollments while a teacher homeroom scope resolves', async () => {
-    await createComponent(Role.Teacher);
-    fixture.detectChanges();
-    const homeroomReq = http.expectOne((r) =>
-      r.url === `${environment.apiBaseUrl}/courses` &&
-      r.params.get('homeroom_teacher_id') === TEACHER_ID,
-    );
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f9', OTHER_COURSE_ID)]));
-    fixture.detectChanges();
-
-    expect(fixture.debugElement.query(By.css('[data-testid="homeroom-pending"]'))).not.toBeNull();
-    expect(
-      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
-    ).toBe(0);
-
-    homeroomReq.flush(pageOf([course(MY_COURSE_ID)]));
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('[data-testid="homeroom-pending"]'))).toBeNull();
-    expect(
-      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
-    ).toBe(0);
   });
 
   it('renders student, course and school year names', async () => {
