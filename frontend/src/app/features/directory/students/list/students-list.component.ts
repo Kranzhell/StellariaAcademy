@@ -52,7 +52,7 @@ const STEPS: ReadonlyArray<WizardStep> = [
 const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
   ['first_names', 'last_names', 'gender', 'birth_date'],
   ['document_type', 'document_number', 'phone', 'email'],
-  ['student_code', 'admission_date'],
+  ['admission_date'],
 ];
 
 @Component({
@@ -125,7 +125,6 @@ export class StudentsListComponent {
     birth_date: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
-    student_code: new FormControl('', { nonNullable: true }),
     admission_date: new FormControl('', { nonNullable: true }),
   });
 
@@ -198,7 +197,6 @@ export class StudentsListComponent {
       birth_date: '',
       phone: '',
       email: '',
-      student_code: '',
       admission_date: '',
     });
     this.createOpen.set(true);
@@ -246,7 +244,6 @@ export class StudentsListComponent {
         phone: raw.phone.trim() || undefined,
         email: raw.email.trim() || undefined,
       },
-      student_code: raw.student_code.trim() || undefined,
       admission_date: raw.admission_date || undefined,
     };
     this.directory

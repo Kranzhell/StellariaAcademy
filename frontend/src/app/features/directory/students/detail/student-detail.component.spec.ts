@@ -149,8 +149,9 @@ describe('StudentDetailComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="edit-student"]')).nativeElement.click();
       fixture.detectChanges();
 
-      const codeInput = fixture.debugElement.query(By.css('#edit-stu-code'));
-      expect((codeInput.nativeElement as HTMLInputElement).value).toBe('EST-001');
+      // El código es dato informativo de la ficha; ya no se edita en el modal.
+      expect(fixture.debugElement.query(By.css('#edit-stu-code'))).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('EST-001');
     });
 
     it('PATCHes the form payload and updates the displayed student', () => {
@@ -175,7 +176,6 @@ describe('StudentDetailComponent', () => {
       const req = http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`);
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({
-        student_code: 'EST-001',
         admission_date: '2026-09-01',
         exit_date: null,
       });

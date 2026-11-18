@@ -198,14 +198,10 @@
 
     <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
       <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Estudiante</legend>
+      <p class="text-xs text-(--color-text-muted)">
+        El código de estudiante se genera automáticamente (EST-0001, EST-0002, …).
+      </p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="stu-student-code"
-          label="Código"
-          helperText="Opcional. Código interno del estudiante; si lo omites queda vacío."
-          [invalid]="createForm.controls.student_code.invalid && createForm.controls.student_code.touched"
-          [touched]="createForm.controls.student_code.touched"
-          [formControl]="createForm.controls.student_code" />
         <stl-date-input
           inputId="stu-admission-date"
           label="Fecha de ingreso"

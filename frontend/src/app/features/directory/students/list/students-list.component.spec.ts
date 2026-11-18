@@ -141,7 +141,6 @@ describe('StudentsListComponent', () => {
       component['createForm'].patchValue({
         first_names: 'Ada',
         last_names: 'Lovelace',
-        student_code: 'EST-002',
         admission_date: '2026-09-01',
       });
 
@@ -163,7 +162,6 @@ describe('StudentsListComponent', () => {
           last_names: 'Lovelace',
           gender: 'female',
         },
-        student_code: 'EST-002',
         admission_date: '2026-09-01',
       });
       req.flush(student('00000000-0000-0000-0000-000000000999', 'Lovelace'));
@@ -187,7 +185,6 @@ describe('StudentsListComponent', () => {
       component['createForm'].patchValue({
         first_names: 'Ada',
         last_names: 'Lovelace',
-        student_code: 'EST-002',
       });
 
       fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();

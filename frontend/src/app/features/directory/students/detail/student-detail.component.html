@@ -149,13 +149,6 @@
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
     <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
       <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del estudiante</legend>
-      <stl-text-input
-        inputId="edit-stu-code"
-        label="Código"
-        helperText="Si lo dejas vacío, el backend conservará el actual."
-        [invalid]="editForm.controls.student_code.invalid && editForm.controls.student_code.touched"
-        [touched]="editForm.controls.student_code.touched"
-        [formControl]="editForm.controls.student_code" />
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-date-input
           inputId="edit-stu-admission-date"

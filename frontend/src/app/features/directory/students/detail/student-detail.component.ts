@@ -111,7 +111,6 @@ export class StudentDetailComponent {
   protected readonly editError = signal<string | null>(null);
 
   protected readonly editForm = new FormGroup({
-    student_code: new FormControl('', { nonNullable: true }),
     admission_date: new FormControl('', { nonNullable: true }),
     exit_date: new FormControl('', { nonNullable: true }),
   });
@@ -218,7 +217,6 @@ export class StudentDetailComponent {
     if (!s) return;
     this.editError.set(null);
     this.editForm.reset({
-      student_code: s.student_code ?? '',
       admission_date: s.admission_date ?? '',
       exit_date: s.exit_date ?? '',
     });
@@ -240,7 +238,6 @@ export class StudentDetailComponent {
     this.editError.set(null);
     const raw = this.editForm.getRawValue();
     const body: UpdateStudentRequest = {
-      student_code: raw.student_code.trim() || undefined,
       admission_date: raw.admission_date || null,
       exit_date: raw.exit_date || null,
     };
