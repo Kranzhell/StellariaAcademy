@@ -82,6 +82,22 @@ impl Model {
             .await?)
     }
 
+    /// Director activo del plantel (el primero por antigüedad), para el
+    /// resumen final del boletín.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_active_director(db: &impl ConnectionTrait) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::EmployeeType.eq(EmployeeType::Director))
+            .order_by_asc(Column::CreatedAt)
+            .order_by_asc(Column::Id)
+            .one(db)
+            .await?)
+    }
+
     /// Lista empleados activos con su persona, paginados y filtrables por
     /// `employee_type`.
     ///
