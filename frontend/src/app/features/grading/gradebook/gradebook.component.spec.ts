@@ -310,19 +310,89 @@ describe('GradebookComponent', () => {
     expect(grading.getGradebook).toHaveBeenCalledTimes(2);
   });
 
-  it('consolidates the term directly from the gradebook', () => {
-    grading.getGradebook.mockReturnValue(of(payload()));
-    grading.calculateTermResults.mockReturnValue(of({ calculated: 1, skipped: 0 }));
+  it('no ofrece consolidación manual en Primaria ni en Bachillerato', () => {
+    for (const regime of ['qualitative_primary', 'quantitative_1_20']) {
+      grading.getGradebook.mockReturnValue(
+        of(
+          payload({
+            course_subject: { ...payload().course_subject, grading_regime: regime },
+          }),
+        ),
+      );
+      const fixture = TestBed.createComponent(GradebookComponent);
+      fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+      fixture.componentRef.setInput('termId', 't-1');
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="term-observations"]'),
+      ).toBeNull();
+      expect(grading.calculateTermResults).not.toHaveBeenCalled();
+      fixture.destroy();
+    }
+  });
+
+  it('muestra Observaciones del Lapso solo en Preescolar', () => {
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          course_subject: { ...payload().course_subject, grading_regime: 'descriptive' },
+        }),
+      ),
+    );
+    grading.listTermResults.mockReturnValue(
+      of({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 }),
+    );
     const fixture = TestBed.createComponent(GradebookComponent);
     fixture.componentRef.setInput('courseSubjectId', 'cs-1');
     fixture.componentRef.setInput('termId', 't-1');
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('[data-testid="consolidate-term"]') as HTMLButtonElement).click();
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="term-observations"]',
+    ) as HTMLButtonElement;
+    expect(button.textContent).toContain('Observaciones del Lapso');
+    button.click();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('[data-testid="confirm-action"]') as HTMLButtonElement).click();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="submit-descriptive"]'),
+    ).not.toBeNull();
+  });
+
+  it('bloquea celdas y botones de escritura cuando el lapso está cerrado', () => {
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          term: { ...payload().term, is_open: false, force_open: false },
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
     fixture.detectChanges();
 
-    expect(grading.calculateTermResults).toHaveBeenCalledWith('cs-1', 't-1');
+    const html = fixture.nativeElement.innerHTML;
+    expect(html).toContain('Lapso Consolidado / Cerrado');
+    expect(fixture.nativeElement.querySelector('[data-testid="new-indicator"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Editar Examen 1"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Eliminar Examen 1"]')).toBeNull();
+  });
+
+  it('muestra Lapso Abierto y permite editar cuando el lapso está abierto', () => {
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.innerHTML).toContain('Lapso Abierto');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]'),
+    ).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="new-indicator"]'),
+    ).not.toBeNull();
   });
 });

@@ -73,7 +73,15 @@
     </label>
 
     <div class="flex flex-wrap items-center gap-3">
-      @if (canWrite()) {
+      <span
+        data-testid="term-status-badge"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-sm" aria-hidden="true">
+          {{ termOpen() ? 'lock_open' : 'lock' }}
+        </span>
+        {{ termOpen() ? 'Lapso Abierto' : 'Lapso Consolidado / Cerrado' }}
+      </span>
+      @if (canWrite() && termOpen()) {
         <button
           type="button"
           data-testid="new-indicator"
@@ -82,14 +90,16 @@
           <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
           Nuevo Indicador / Evaluación
         </button>
-        <button
-          type="button"
-          data-testid="consolidate-term"
-          (click)="consolidate()"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-sm font-medium hover:bg-(--color-surface-sunken)">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">fact_check</span>
-          Consolidar / Cerrar Lapso
-        </button>
+        @if (regime() === 'descriptive') {
+          <button
+            type="button"
+            data-testid="term-observations"
+            (click)="consolidate()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-sm font-medium hover:bg-(--color-surface-sunken)">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">fact_check</span>
+            Observaciones del Lapso
+          </button>
+        }
       }
     </div>
   }
@@ -147,7 +157,7 @@
                       Cerrada · solo lectura
                     </span>
                   }
-                  @if (canWrite()) {
+                  @if (canWrite() && termOpen()) {
                     <span class="flex gap-1 mt-1">
                       <button
                         type="button"
@@ -178,7 +188,6 @@
                   }
                 </th>
               }
-              <th scope="col" class="text-left font-medium px-3 py-2 min-w-28">Definitiva del Lapso</th>
             </tr>
           </thead>
           <tbody>
@@ -240,7 +249,6 @@
                     }
                   </td>
                 }
-                <td class="px-3 py-2 font-medium text-(--color-text)">{{ termResultFor(enrollment.id) }}</td>
               </tr>
             }
           </tbody>
@@ -323,7 +331,7 @@
   @if (descriptiveOpen()) {
     <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Resúmenes descriptivos">
       <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
-        <h2 class="text-xl font-semibold text-(--color-text)">Resúmenes descriptivos del lapso</h2>
+        <h2 class="text-xl font-semibold text-(--color-text)">Observaciones del Lapso</h2>
         @for (row of descriptiveRows(); track row.enrollmentId) {
           <label class="flex flex-col gap-1 text-sm">
             <span class="text-(--color-text-muted)">{{ row.label }}</span>
@@ -335,7 +343,7 @@
         }
         <div class="flex justify-end gap-2">
           <button type="button" (click)="closeDescriptive()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
-          <button type="button" data-testid="submit-descriptive" (click)="submitDescriptive()" [disabled]="!descriptiveValid() || descriptiveSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Cerrar lapso</button>
+          <button type="button" data-testid="submit-descriptive" (click)="submitDescriptive()" [disabled]="!descriptiveValid() || descriptiveSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Guardar observaciones</button>
         </div>
       </div>
     </div>

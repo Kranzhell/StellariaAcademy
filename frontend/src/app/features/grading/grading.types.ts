@@ -59,6 +59,9 @@ export interface TermEvalSummary {
   id: string;
   term_number: number;
   name: string | null;
+  /** Opcionales para no romper clientes/fixtures anteriores; ausente = abierto. */
+  is_open?: boolean;
+  force_open?: boolean;
 }
 
 export interface EvaluationResponse {

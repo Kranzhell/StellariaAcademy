@@ -84,6 +84,13 @@ export class GradebookComponent implements OnInit {
   protected readonly showReadOnlySubjects = signal(false);
   protected readonly canWrite = computed(() => this.payload()?.can_write === true);
 
+  /** Un lapso ausente en contratos antiguos se considera abierto. */
+  protected readonly termOpen = computed(() => {
+    const term = this.payload()?.term;
+    if (!term) return true;
+    return (term.is_open ?? true) || (term.force_open ?? false);
+  });
+
   protected readonly visibleSubjects = computed(() =>
     this.showReadOnlySubjects()
       ? this.allSubjectOptions()
@@ -142,20 +149,6 @@ export class GradebookComponent implements OnInit {
   protected readonly regime = computed(
     () => this.payload()?.course_subject.grading_regime ?? '',
   );
-
-  protected readonly termResultsByEnrollment = computed(() => {
-    const map = new Map<string, string>();
-    for (const result of this.payload()?.term_results ?? []) {
-      map.set(
-        result.enrollment_id,
-        result.quantitative_final ??
-          result.qualitative_ebra ??
-          result.descriptive_summary ??
-          '—',
-      );
-    }
-    return map;
-  });
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
@@ -370,15 +363,11 @@ export class GradebookComponent implements OnInit {
   }
 
   protected canEdit(evaluation: EvaluationResponse): boolean {
-    return this.canWrite() && evaluation.status === 'published';
+    return this.canWrite() && this.termOpen() && evaluation.status === 'published';
   }
 
   protected isSaving(enrollmentId: string, evaluationId: string): boolean {
     return this.savingKey() === `${enrollmentId}:${evaluationId}`;
-  }
-
-  protected termResultFor(enrollmentId: string): string {
-    return this.termResultsByEnrollment().get(enrollmentId) ?? '—';
   }
 
   protected saveCell(
@@ -620,30 +609,20 @@ export class GradebookComponent implements OnInit {
     this.confirmDialog.set(null);
   }
 
-  // ── Consolidación del lapso ──────────────────────────────────────────────
+  // ── Observaciones del lapso (solo Preescolar) ────────────────────────────
 
+  /**
+   * Primaria consolida en el backend al escribir notas y al cerrar el lapso;
+   * Bachillerato también se calcula en servidor. Solo Preescolar requiere
+   * que la docente redacte un resumen por estudiante.
+   */
   protected consolidate(): void {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
-    if (!csId || !termId) return;
-    this.confirmError.set(null);
+    if (!csId || !termId || !this.termOpen()) return;
     if (this.regime() === 'descriptive') {
       this.openDescriptive(csId, termId);
-      return;
     }
-    this.confirmDialog.set({
-      title: 'Consolidar lapso',
-      message: 'Se calculará la definitiva del lapso para todas las materias del curso y lapso seleccionados. ¿Deseas continuar?',
-      confirmLabel: 'Consolidar lapso',
-      action: () =>
-        this.grading.calculateTermResults(csId, termId).subscribe({
-          next: () => {
-            this.confirmDialog.set(null);
-            this.loadGradebook();
-          },
-          error: (err) => this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.')),
-        }),
-    });
   }
 
   private openDescriptive(csId: string, termId: string): void {
@@ -661,7 +640,7 @@ export class GradebookComponent implements OnInit {
             .filter((enrollment) => enrollment.status === 'active')
             .map((enrollment) => ({
               enrollmentId: enrollment.id,
-              label: `${this.studentName(enrollment.id)}${enrollment.student_code ? ` · ${enrollment.student_code}` : ''}`,
+              label: this.studentName(enrollment.id),
               control: new FormControl(summaries.get(enrollment.id) ?? '', { nonNullable: true }),
             }));
           for (const row of rows) {
