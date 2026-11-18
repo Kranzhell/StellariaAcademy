@@ -164,7 +164,8 @@
         <table class="w-full text-sm" data-testid="gradebook-matrix">
           <thead class="bg-(--color-surface-sunken)">
             <tr>
-              <th scope="col" class="text-left font-medium px-3 py-2 sticky left-0 bg-(--color-surface-sunken) min-w-48">Estudiante</th>
+              <th scope="col" class="text-left font-medium px-3 py-2 bg-(--color-surface-sunken)">N.º</th>
+              <th scope="col" class="text-left font-medium px-3 py-2 sticky left-12 bg-(--color-surface-sunken) min-w-48">Estudiante</th>
               @for (evaluation of p.evaluations; track evaluation.id) {
                 <th scope="col" class="text-left font-medium px-3 py-2 min-w-36">
                   <span class="block">#{{ evaluation.evaluation_number }} · {{ evaluation.title }}</span>
@@ -213,13 +214,11 @@
             </tr>
           </thead>
           <tbody>
-            @for (enrollment of p.enrollments; track enrollment.id) {
+            @for (enrollment of p.enrollments; track enrollment.id; let i = $index) {
               <tr class="border-t border-(--color-border)">
-                <th scope="row" class="text-left font-normal px-3 py-2 sticky left-0 bg-(--color-surface)">
+                <td class="px-3 py-2 text-(--color-text-muted) tabular-nums">{{ i + 1 }}</td>
+                <th scope="row" class="text-left font-normal px-3 py-2 sticky left-12 bg-(--color-surface)">
                   <span class="block font-medium text-(--color-text)">{{ studentName(enrollment.id) }}</span>
-                  @if (enrollment.student_code) {
-                    <span class="text-xs text-(--color-text-muted)">{{ enrollment.student_code }}</span>
-                  }
                 </th>
                 @for (evaluation of p.evaluations; track evaluation.id) {
                   <td class="px-3 py-2">

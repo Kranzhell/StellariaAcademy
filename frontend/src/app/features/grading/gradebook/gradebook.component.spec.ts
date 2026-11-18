@@ -148,8 +148,58 @@ describe('GradebookComponent', () => {
     expect(html).toContain('data-testid="gradebook-matrix"');
     expect(html).toContain('Matemática');
     expect(html).toContain('Cuantitativa 1–20');
-    expect(html).toContain('Ana Pérez');
+    expect(html).toContain('Pérez, Ana');
     expect(html).toContain('Examen 1');
+    expect(html).toContain('N.º');
+  });
+
+  it('numera las filas con N.º de lista y no muestra el código de estudiante', () => {
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          enrollments: [
+            {
+              id: 'enr-1',
+              student_id: 'student-1',
+              student_code: 'EST-1',
+              first_names: 'Ana',
+              last_names: 'Pérez',
+              status: 'active',
+            },
+            {
+              id: 'enr-2',
+              student_id: 'student-2',
+              student_code: 'EST-2',
+              first_names: 'Beto',
+              last_names: 'Alvarez',
+              status: 'active',
+            },
+            {
+              id: 'enr-3',
+              student_id: 'student-3',
+              student_code: 'EST-3',
+              first_names: 'Zoe',
+              last_names: 'Zamora',
+              status: 'active',
+            },
+          ],
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const rows: NodeListOf<HTMLTableRowElement> = fixture.nativeElement.querySelectorAll(
+      '[data-testid="gradebook-matrix"] tbody tr',
+    );
+    expect(rows.length).toBe(3);
+    expect(rows[0].querySelector('td')?.textContent?.trim()).toBe('1');
+    expect(rows[1].querySelector('td')?.textContent?.trim()).toBe('2');
+    expect(rows[2].querySelector('td')?.textContent?.trim()).toBe('3');
+    expect(rows[0].textContent).toContain('Pérez, Ana');
+    expect(rows[0].textContent).not.toContain('EST-1');
   });
 
   it('edits a cell with the quantitative regime and stores the response', () => {
@@ -284,7 +334,7 @@ describe('GradebookComponent', () => {
     const cell = fixture.nativeElement.querySelector(
       '[data-testid="cell-enr-1-eval-1"]',
     ) as HTMLInputElement;
-    expect(cell.getAttribute('aria-label')).toBe('Nota de Ana Pérez en Examen 1');
+    expect(cell.getAttribute('aria-label')).toBe('Nota de Pérez, Ana en Examen 1');
   });
 
   it('creates an already-published indicator from the gradebook and reloads the matrix', () => {

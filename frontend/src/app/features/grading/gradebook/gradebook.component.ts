@@ -354,10 +354,9 @@ export class GradebookComponent implements OnInit {
   protected studentName(enrollmentId: string): string {
     const enrollment = this.payload()?.enrollments.find((row) => row.id === enrollmentId);
     if (!enrollment) return '—';
-    const name = [enrollment.first_names, enrollment.last_names]
-      .filter((part): part is string => !!part)
-      .join(' ');
-    return name || enrollment.student_code || enrollmentId;
+    const last = enrollment.last_names?.trim() ?? '';
+    const first = enrollment.first_names?.trim() ?? '';
+    return [last, first].filter(Boolean).join(', ') || enrollmentId;
   }
 
   protected gradeFor(enrollmentId: string, evaluationId: string): GradeResponse | undefined {
