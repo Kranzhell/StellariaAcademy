@@ -270,6 +270,19 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   el boletín JSON; se descarta el algoritmo del 70 % del legado. UI: botones
   individual/lote en `/grading/report-card` y en el Panel del Docente Guía;
   errores `Blob` decodificados con `@core/utils/download-file.util.ts`.
+- **Etapa 12 — Identidad del plantel (ver ADR-0016)**: tabla singleton
+  `school_profile` (`m0005`) con membrete y logo en `bytea`, sembrada con el
+  encabezado neutral. Caché por instancia en `AppContext::shared_store`
+  (`RwLock<Option<Arc<CachedSchoolProfile>>>`, logo `Arc<[u8]>`), poblada en
+  `Hooks::after_context`: cero consultas repetidas; las escrituras refrescan la
+  caché desde el `Model` persistido tras el commit. API `/api/v1/school-profile`
+  (lectura autenticada) con `PATCH`, `PUT/DELETE /logo` y ETag
+  `sp-{nanos}-{len}` + `304` en el `GET /logo`. `Permission::SchoolProfileManage`
+  es **exclusivo de `director`** (Coordinación pierde solo ese permiso).
+  `PUT /logo` valida 1 MB, magic bytes y decodificación real con
+  `RasterImage::plain` de Typst. La plantilla pinta `data.institution` con logo
+  opcional; el frontend gestiona `/settings/school-profile` con `roleGuard` de
+  Dirección y vista previa viva.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
