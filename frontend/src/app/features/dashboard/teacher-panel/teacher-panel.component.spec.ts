@@ -122,6 +122,20 @@ describe('TeacherPanelComponent', () => {
     expect(card.textContent).not.toContain('Matemática');
   });
 
+  it('descarga los boletines PDF del curso guía con el lapso activo', async () => {
+    await createComponent(course(TEACHER_ID));
+    fixture.debugElement
+      .query(By.css('[data-testid="download-section-pdf"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('term_id')).toBe('term-1');
+    request.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    fixture.detectChanges();
+  });
+
   it('muestra el rol de apoyo en modo lectura para auxiliares y suplentes', async () => {
     await createComponent(course(null, TEACHER_ID));
     const panel = fixture.nativeElement as HTMLElement;

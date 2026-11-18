@@ -3,6 +3,11 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import {
+  blobErrorDescription,
+  downloadBlob,
+  filenameFromDisposition,
+} from '@core/utils/download-file.util';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -37,6 +42,8 @@ export class TeacherPanelComponent {
 
   readonly loading = computed(() => !this.scopeLoaded() || !this.coursesLoaded());
   readonly error = signal<string | null>(null);
+  readonly downloading = signal(false);
+  readonly downloadError = signal<string | null>(null);
 
   private readonly employeeId = this.session.user()?.employee_id ?? null;
 
@@ -88,6 +95,14 @@ export class TeacherPanelComponent {
     const term = subject?.available_terms[0];
     return term?.name ?? (term ? `Lapso ${term.term_number}` : '—');
   });
+
+  readonly activeTermId = computed(
+    () =>
+      this.writable().find((item) => item.course_id === this.mainCourse()?.id)?.available_terms[0]
+        ?.id ??
+      this.subjectCards()[0]?.termId ??
+      null,
+  );
 
   readonly subjectCards = computed<SubjectCard[]>(() =>
     this.writable().map((subject) => {
@@ -142,6 +157,35 @@ export class TeacherPanelComponent {
         error: (err) => {
           this.error.set(getApiErrorMessage(err, 'No se pudieron cargar tus cursos.'));
           this.coursesLoaded.set(true);
+        },
+      });
+  }
+
+  protected downloadSectionPdf(): void {
+    const course = this.mainCourse();
+    const termId = this.activeTermId();
+    if (!course || !termId || this.downloading()) {
+      return;
+    }
+    this.downloading.set(true);
+    this.downloadError.set(null);
+    this.grading
+      .downloadCourseReportCardsPdf(course.id, termId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.downloading.set(false);
+          downloadBlob(
+            response.body ?? new Blob(),
+            filenameFromDisposition(response.headers.get('Content-Disposition')) ??
+              `boletines-seccion-${course.section}-lapso.pdf`,
+          );
+        },
+        error: async (err: unknown) => {
+          this.downloading.set(false);
+          this.downloadError.set(
+            await blobErrorDescription(err, 'No se pudieron generar los boletines en PDF.'),
+          );
         },
       });
   }
