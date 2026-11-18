@@ -3,5 +3,4 @@
 
 #let data = json("/data.json")
 
-#image("/logo.png", width: 52pt)
 #data.nombre

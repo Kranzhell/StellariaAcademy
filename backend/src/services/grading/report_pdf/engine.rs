@@ -16,13 +16,31 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
-const TEMPLATE: &str = include_str!("templates/boletin.typ");
+// Rutas ancladas en `CARGO_MANIFEST_DIR` (= `backend/`): siguen siendo
+// relativas al crate en tiempo de compilación, pero no se rompen si este
+// módulo se reubica dentro de `src/`. Los bytes quedan embebidos en el binario.
+const TEMPLATE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/templates/boletin.typ"
+));
 
 const FONTS: [&[u8]; 4] = [
-    include_bytes!("../../../../assets/fonts/Carlito-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/Carlito-Bold.ttf"),
-    include_bytes!("../../../../assets/fonts/Carlito-Italic.ttf"),
-    include_bytes!("../../../../assets/fonts/Carlito-BoldItalic.ttf"),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/Carlito-Regular.ttf"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/Carlito-Bold.ttf"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/Carlito-Italic.ttf"
+    )),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/Carlito-BoldItalic.ttf"
+    )),
 ];
 
 fn virtual_file(path: &str) -> FileId {
