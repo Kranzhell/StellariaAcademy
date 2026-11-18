@@ -316,7 +316,63 @@ pub(crate) enum TermValues {
     Descriptive(String),
 }
 
-/// Hace upsert del resultado de un estudiante en el lapso.
+/// Recalcula la definitiva de Primaria de una matrícula tras escribir,
+/// reemplazar o anular una nota, sin sellar el cierre del lapso.
+///
+/// Sin notas válidas se retira la fila consolidada: una definitiva huérfana
+/// seguiría apareciendo en boletines y pantallas administrativas.
+///
+/// # Errors
+///
+/// Cuando falla la consulta de notas o la persistencia del resultado.
+pub(crate) async fn recalculate_primary_enrollment(
+    db: &impl ConnectionTrait,
+    enrollment_id: Uuid,
+    course_subject_id: Uuid,
+    term_id: Uuid,
+    actor: Option<Uuid>,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    let letters: Vec<QualitativeEbra> =
+        student_evaluation_grades::Model::list_valid_for_term(db, course_subject_id, term_id)
+            .await?
+            .into_iter()
+            .filter(|(grade, _)| grade.enrollment_id == enrollment_id)
+            .filter_map(|(grade, _)| grade.qualitative_ebra)
+            .collect();
+    match ebra_mode(&letters) {
+        Some(letter) => {
+            recalculate_result(
+                db,
+                enrollment_id,
+                course_subject_id,
+                term_id,
+                TermValues::Ebra(letter),
+                actor,
+                now,
+            )
+            .await
+        }
+        None => {
+            if let Some(existing) =
+                Model::find_for(db, enrollment_id, course_subject_id, term_id).await?
+            {
+                let active: ActiveModel = existing.into();
+                active.delete(db).await?;
+            }
+            Ok(())
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ResultKey {
+    enrollment_id: Uuid,
+    course_subject_id: Uuid,
+    term_id: Uuid,
+}
+
+/// Hace upsert del resultado de un estudiante en el lapso y sella el cierre.
 pub(crate) async fn upsert_result(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -326,15 +382,50 @@ pub(crate) async fn upsert_result(
     actor: Option<Uuid>,
     now: DateTimeWithTimeZone,
 ) -> Result<()> {
-    let existing = Model::find_for(db, enrollment_id, course_subject_id, term_id).await?;
+    let key = ResultKey {
+        enrollment_id,
+        course_subject_id,
+        term_id,
+    };
+    persist_result(db, &key, values, actor, now, true).await
+}
+
+/// Actualiza el valor calculado sin tocar el sello de cierre del lapso.
+async fn recalculate_result(
+    db: &impl ConnectionTrait,
+    enrollment_id: Uuid,
+    course_subject_id: Uuid,
+    term_id: Uuid,
+    values: TermValues,
+    actor: Option<Uuid>,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    let key = ResultKey {
+        enrollment_id,
+        course_subject_id,
+        term_id,
+    };
+    persist_result(db, &key, values, actor, now, false).await
+}
+
+async fn persist_result(
+    db: &impl ConnectionTrait,
+    key: &ResultKey,
+    values: TermValues,
+    actor: Option<Uuid>,
+    now: DateTimeWithTimeZone,
+    mark_closed: bool,
+) -> Result<()> {
+    let existing =
+        Model::find_for(db, key.enrollment_id, key.course_subject_id, key.term_id).await?;
     let is_new = existing.is_none();
     let mut active: ActiveModel = match existing {
         Some(model) => model.into(),
         None => ActiveModel {
             id: ActiveValue::Set(Uuid::new_v4()),
-            enrollment_id: ActiveValue::Set(enrollment_id),
-            course_subject_id: ActiveValue::Set(course_subject_id),
-            term_id: ActiveValue::Set(term_id),
+            enrollment_id: ActiveValue::Set(key.enrollment_id),
+            course_subject_id: ActiveValue::Set(key.course_subject_id),
+            term_id: ActiveValue::Set(key.term_id),
             quantitative_final: ActiveValue::Set(None),
             qualitative_ebra: ActiveValue::Set(None),
             descriptive_summary: ActiveValue::Set(None),
@@ -359,8 +450,10 @@ pub(crate) async fn upsert_result(
         }
     }
     active.calculated_at = ActiveValue::Set(now);
-    active.closed_at = ActiveValue::Set(Some(now));
-    active.closed_by_employee_id = ActiveValue::Set(actor);
+    if mark_closed {
+        active.closed_at = ActiveValue::Set(Some(now));
+        active.closed_by_employee_id = ActiveValue::Set(actor);
+    }
     if is_new {
         active.insert(db).await?;
     } else {

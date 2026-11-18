@@ -31,6 +31,7 @@ use crate::{
             calc::decimal_from_f64,
             ensure_grading_window, load_course_subject_context,
             summaries::{GradingIdentityLoader, load_terms},
+            term_results,
         },
     },
     views::{
@@ -117,6 +118,17 @@ pub async fn upsert(
     }
     .insert(&txn)
     .await?;
+    if context.level.grading_regime == GradingRegimeType::QualitativePrimary {
+        term_results::recalculate_primary_enrollment(
+            &txn,
+            enrollment_id,
+            context.course_subject.id,
+            evaluation.term_id,
+            access.actor_employee_id(),
+            now,
+        )
+        .await?;
+    }
     let action_code = if supersedes.is_some() {
         action::GRADE_REPLACED
     } else {
@@ -207,6 +219,17 @@ pub async fn void(
         now,
     )
     .await?;
+    if context.level.grading_regime == GradingRegimeType::QualitativePrimary {
+        term_results::recalculate_primary_enrollment(
+            &txn,
+            enrollment_id,
+            context.course_subject.id,
+            evaluation.term_id,
+            access.actor_employee_id(),
+            now,
+        )
+        .await?;
+    }
     audit::record(
         &txn,
         &access.audit_actor(),

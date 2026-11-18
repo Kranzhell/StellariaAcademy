@@ -489,6 +489,25 @@ pub(super) async fn put_ebra(
     .await
 }
 
+async fn void_grade(
+    app: &TestApp,
+    token: &str,
+    evaluation_id: &str,
+    enrollment_id: &str,
+) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post(&format!(
+            "/api/v1/evaluations/{evaluation_id}/grades/{enrollment_id}/void"
+        ))
+        .add_header(key, value)
+        .json(&json!({ "void_reason": "Corrección automatizada" }))
+        .await;
+    let status = response.status_code().as_u16();
+    (status, body_json(&response.text()))
+}
+
 pub(super) async fn calculate(
     app: &TestApp,
     token: &str,
@@ -1106,6 +1125,59 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
     );
     assert!(preschool_results["items"][0]["quantitative_final"].is_null());
     assert!(preschool_results["items"][0]["qualitative_ebra"].is_null());
+}
+
+// ── 5b. Consolidación EBRA automática al escribir notas ───────────────────
+
+#[tokio::test]
+async fn primary_term_result_is_recalculated_on_every_grade_write() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let term = terms_of_year(&app, &director, &year_id).await;
+    let term_id = term[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+    let teacher = create_employee(&app, &director, "DOC-AUTO-TERM", "teacher").await;
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let math = create_subject(&app, &director, "Matemática Auto", false).await;
+    let course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
+    let cs = add_course_subject(&app, &director, &course, &math, None).await;
+    let student = create_student(&app, &director, "EST-AUTO-TERM").await;
+    let enrollment = create_enrollment(&app, &director, &student, &course).await;
+
+    let mut evaluations = Vec::new();
+    for title in ["Indicador 1", "Indicador 2", "Indicador 3"] {
+        let evaluation = create_evaluation(&app, &director, &cs.id, &term_id, title, None).await;
+        publish(&app, &director, &id_of(&evaluation)).await;
+        evaluations.push(id_of(&evaluation));
+    }
+
+    // Sin llamar a /results/calculate: la carga ya consolida la moda EBRA.
+    for (evaluation, letter) in evaluations.iter().zip(["E", "B", "E"]) {
+        put_ebra(&app, &director, evaluation, &enrollment, letter).await;
+    }
+    let results = term_results(&app, &director, &cs.id, &term_id).await;
+    assert_eq!(results["items"].as_array().map_or(0, Vec::len), 1);
+    assert_eq!(results["items"][0]["qualitative_ebra"], "E");
+
+    // Reemplazar una nota recalcula en la misma transacción.
+    put_ebra(&app, &director, &evaluations[2], &enrollment, "B").await;
+    let results = term_results(&app, &director, &cs.id, &term_id).await;
+    assert_eq!(results["items"][0]["qualitative_ebra"], "B");
+
+    // Anular notas recalcula; sin notas válidas no queda definitiva huérfana.
+    let (status, body) = void_grade(&app, &director, &evaluations[1], &enrollment).await;
+    assert_eq!(status, 200, "anulación: {body}");
+    let (status, body) = void_grade(&app, &director, &evaluations[2], &enrollment).await;
+    assert_eq!(status, 200, "anulación: {body}");
+    let results = term_results(&app, &director, &cs.id, &term_id).await;
+    assert_eq!(results["items"][0]["qualitative_ebra"], "E");
+
+    let (status, body) = void_grade(&app, &director, &evaluations[0], &enrollment).await;
+    assert_eq!(status, 200, "anulación: {body}");
+    let results = term_results(&app, &director, &cs.id, &term_id).await;
+    assert!(results["items"].as_array().is_some_and(Vec::is_empty));
 }
 
 // ── 6. Lapso cerrado y año cerrado bloquean escrituras ────────────────────
