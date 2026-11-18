@@ -149,14 +149,54 @@ mod tests {
 
     use super::*;
 
+    fn sample(kind: &str, compact: &str) -> String {
+        format!(
+            r#"{{
+              "date": "17/11/2026",
+              "reports": [
+                {{
+                  "kind": "{kind}",
+                  "student_name": "Ana Pérez",
+                  "student_document": "EST-0001",
+                  "school_year": "Año Escolar 2026-2027",
+                  "grade": "4.to Grado",
+                  "section": "A",
+                  "moment": "Primer Momento",
+                  "month_start": "Septiembre",
+                  "month_end": "Diciembre",
+                  "teacher_name": "Laura Gómez",
+                  "teacher_document": "12345678",
+                  "director_name": "Carmen Ruiz",
+                  "director_document": "87654321",
+                  "final_value": "A",
+                  "compact": "{compact}",
+                  "subjects": [
+                    {{ "name": "Matemática", "indicators": [{{ "label": "Indicador 1", "value": "Excelente" }}], "observation": null }},
+                    {{ "name": "Lengua", "indicators": [], "observation": null }}
+                  ]
+                }}
+              ]
+            }}"#
+        )
+    }
+
     #[test]
-    fn compiles_a_minimal_report_as_pdf_bytes() {
-        let json = r#"{"nombre":"Ana Pérez"}"#.to_owned();
+    fn compiles_partial_report_as_pdf_bytes() {
         let pdf = render_pdf(
-            json,
+            sample("parcial", ""),
             NaiveDate::from_ymd_opt(2026, 11, 17).expect("fecha válida"),
         )
-        .expect("compilación del boletín");
+        .expect("compilación del boletín parcial");
+        assert!(pdf.starts_with(b"%PDF-"), "cabecera PDF inesperada");
+    }
+
+    #[test]
+    fn compiles_final_report_in_strong_compact_mode() {
+        let pdf = render_pdf(
+            sample("final", "strong"),
+            NaiveDate::from_ymd_opt(2026, 11, 17).expect("fecha válida"),
+        )
+        .expect("compilación del boletín final");
         assert!(pdf.starts_with(b"%PDF-"), "cabecera PDF inesperada");
     }
 }
