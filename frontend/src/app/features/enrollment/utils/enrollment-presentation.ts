@@ -25,6 +25,14 @@ export function courseLabel(course: EnrollmentCourseSummary | null | undefined):
   return `${course.academic_level_name ?? 'Curso'} · Sección ${course.section}`;
 }
 
+/// "4.º Grado «A»" para tarjetas y selectores de alcance docente.
+export function courseSectionBadge(
+  levelName: string | null | undefined,
+  section: string,
+): string {
+  return `${levelName || 'Curso'} «${section}»`;
+}
+
 export function enrollmentStatusTone(s: string): string {
   return (ENROLLMENT_STATUS_TONE as Record<string, string>)[s] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
 }

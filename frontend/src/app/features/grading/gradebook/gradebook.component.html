@@ -24,30 +24,52 @@
 
   <!-- Selectores integrados: sincronizados con ?course_subject_id=&term_id= -->
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
-    <label class="flex flex-col gap-1 text-sm">
-      <span class="text-(--color-text-muted)">Curso</span>
-      <select
-        data-testid="course-select"
-        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
-        [value]="selectedCourseId()"
-        (change)="onCourseChange($any($event.target).value)">
-        @for (option of courseOptions(); track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
-        }
-      </select>
-    </label>
-    <label class="flex flex-col gap-1 text-sm">
-      <span class="text-(--color-text-muted)">Materia</span>
-      <select
-        data-testid="subject-select"
-        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
-        [value]="selectedCourseSubjectId()"
-        (change)="onSubjectChange($any($event.target).value)">
-        @for (option of subjectOptions(); track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
-        }
-      </select>
-    </label>
+    @if (hideCourseSelect()) {
+      <div class="flex flex-col gap-1 text-sm">
+        <span class="text-(--color-text-muted)">Curso</span>
+        <span
+          data-testid="fixed-course"
+          class="px-3 py-2 rounded-lg bg-(--color-surface-sunken) font-medium text-(--color-text)">
+          {{ selectedCourseLabel() }}
+        </span>
+      </div>
+    } @else {
+      <label class="flex flex-col gap-1 text-sm">
+        <span class="text-(--color-text-muted)">Curso</span>
+        <select
+          data-testid="course-select"
+          class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+          [value]="selectedCourseId()"
+          (change)="onCourseChange($any($event.target).value)">
+          @for (option of courseOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (hideSubjectSelect()) {
+      <div class="flex flex-col gap-1 text-sm">
+        <span class="text-(--color-text-muted)">Materia</span>
+        <span
+          data-testid="fixed-subject"
+          class="px-3 py-2 rounded-lg bg-(--color-surface-sunken) font-medium text-(--color-text)">
+          {{ fixedSubjectLabel() }}
+        </span>
+      </div>
+    } @else {
+      <label class="flex flex-col gap-1 text-sm">
+        <span class="text-(--color-text-muted)">Materia</span>
+        <select
+          data-testid="subject-select"
+          class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+          [value]="selectedCourseSubjectId()"
+          (change)="onSubjectChange($any($event.target).value)">
+          @for (option of subjectOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    }
     <label class="flex flex-col gap-1 text-sm">
       <span class="text-(--color-text-muted)">Lapso</span>
       <select

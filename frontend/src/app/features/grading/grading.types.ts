@@ -358,6 +358,8 @@ export interface MyScopeCourseSubject {
   id: string;
   course_id: string;
   course_section: string;
+  /** Nombre del nivel (`4.to Grado`) para rotular el curso en la planilla. */
+  level_name?: string | null;
   subject_id: string;
   subject_name: string;
   course_stage: AcademicStage | string;

@@ -112,6 +112,7 @@ describe('GradebookComponent', () => {
         of([
           {
             id: 'cs-1',
+            subject_id: 's-1',
             label: 'Matemática',
             regime: 'quantitative_1_20',
             can_write: true,
@@ -378,6 +379,84 @@ describe('GradebookComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Editar Examen 1"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Eliminar Examen 1"]')).toBeNull();
+  });
+
+  it('fija el curso cuando el docente guía tiene un solo curso en su alcance', () => {
+    scope.isTeacher = () => true;
+    scope.courseOptions.mockReturnValue(
+      of([{ id: 'c-1', label: '4.to Grado «A»', school_year_id: 'y-1' }]),
+    );
+    scope.courseSubjects.mockReturnValue(
+      of([
+        {
+          id: 'cs-1',
+          subject_id: 's-1',
+          label: 'Matemática',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+        },
+        {
+          id: 'cs-2',
+          subject_id: 's-2',
+          label: 'Lengua',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+        },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="fixed-course"]').textContent,
+    ).toContain('4.to Grado «A»');
+    expect(fixture.nativeElement.querySelector('[data-testid="course-select"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="subject-select"]'),
+    ).not.toBeNull();
+  });
+
+  it('fija la materia cuando el especialista imparte una sola', () => {
+    scope.isTeacher = () => true;
+    scope.courseOptions.mockReturnValue(
+      of([
+        { id: 'c-1', label: '1.er Grado «U»', school_year_id: 'y-1' },
+        { id: 'c-2', label: '4.to Grado «A»', school_year_id: 'y-1' },
+      ]),
+    );
+    scope.courseSubjects.mockReturnValue(
+      of([
+        {
+          id: 'cs-1',
+          subject_id: 's-1',
+          label: 'Inglés',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+        },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="fixed-subject"]').textContent,
+    ).toContain('Matemática');
+    expect(fixture.nativeElement.querySelector('[data-testid="subject-select"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="course-select"]'),
+    ).not.toBeNull();
   });
 
   it('muestra Lapso Abierto y permite editar cuando el lapso está abierto', () => {

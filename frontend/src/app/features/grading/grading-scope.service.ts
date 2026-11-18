@@ -5,6 +5,7 @@ import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
 import { SelectOption } from '@shared/select/select.component';
 
 import { GradingService } from './grading.service';
@@ -23,6 +24,7 @@ import { TermEvalSummary } from './grading.types';
 
 export interface ScopeSubject {
   readonly id: string;
+  readonly subject_id: string;
   readonly label: string;
   readonly regime: string;
   readonly can_write: boolean;
@@ -75,7 +77,7 @@ export class GradingScopeService {
             seen.add(cs.course_id);
             courses.push({
               id: cs.course_id,
-              label: `Sección ${cs.course_section}`,
+              label: courseSectionBadge(cs.level_name, cs.course_section),
               school_year_id: null,
             });
           }
@@ -123,6 +125,7 @@ export class GradingScopeService {
             .filter((cs) => cs.course_id === courseId)
             .map((cs) => ({
               id: cs.id,
+              subject_id: cs.subject_id,
               label: cs.can_write
                 ? cs.subject_name
                 : `${cs.subject_name} (solo lectura)`,
@@ -140,6 +143,7 @@ export class GradingScopeService {
         map((page) =>
           page.items.map((cs) => ({
             id: cs.id,
+            subject_id: cs.subject_id,
             label: cs.subject?.name ?? 'Materia',
             regime: cs.grading_regime,
             can_write: true,

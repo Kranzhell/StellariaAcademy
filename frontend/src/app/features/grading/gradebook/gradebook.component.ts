@@ -97,6 +97,35 @@ export class GradebookComponent implements OnInit {
       : this.allSubjectOptions().filter((subject) => subject.can_write),
   );
 
+  /** Docente guía con un único curso: el curso queda como contexto fijo. */
+  protected readonly hideCourseSelect = computed(
+    () =>
+      this.scope.isTeacher() &&
+      !this.showReadOnlySubjects() &&
+      this.courseOptions().length === 1,
+  );
+
+  /** Especialista con una única materia: la materia queda como contexto fijo. */
+  protected readonly hideSubjectSelect = computed(() => {
+    if (!this.scope.isTeacher()) return false;
+    const subjectIds = new Set(
+      this.allSubjectOptions()
+        .filter((subject) => subject.can_write)
+        .map((subject) => subject.subject_id),
+    );
+    return subjectIds.size === 1;
+  });
+
+  protected readonly selectedCourseLabel = computed(
+    () =>
+      this.courseOptions().find((course) => course.value === this.selectedCourseId())?.label ??
+      '',
+  );
+
+  protected readonly fixedSubjectLabel = computed(
+    () => this.payload()?.course_subject.subject_name ?? '',
+  );
+
   // ── Diálogo: nuevo indicador ─────────────────────────────────────────────
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);

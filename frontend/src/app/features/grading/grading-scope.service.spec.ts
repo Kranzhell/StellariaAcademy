@@ -19,6 +19,7 @@ const myScope = {
       id: 'cs-1',
       course_id: 'course-1',
       course_section: 'A',
+      level_name: '3.er Grado',
       subject_id: 's1',
       subject_name: 'Matemática',
       course_stage: 'primary',
@@ -30,6 +31,7 @@ const myScope = {
       id: 'cs-2',
       course_id: 'course-1',
       course_section: 'A',
+      level_name: '3.er Grado',
       subject_id: 's2',
       subject_name: 'Inglés',
       course_stage: 'primary',
@@ -90,7 +92,9 @@ describe('GradingScopeService', () => {
     http.expectNone(`${environment.apiBaseUrl}/courses?page=1&page_size=100`);
     scopeRequest.flush(myScope);
 
-    expect(courses).toEqual([{ id: 'course-1', label: 'Sección A', school_year_id: null }]);
+    expect(courses).toEqual([
+      { id: 'course-1', label: '3.er Grado «A»', school_year_id: null },
+    ]);
 
     let subjects: ScopeSubject[] = [];
     service.courseSubjects('course-1').subscribe((value) => (subjects = value));
