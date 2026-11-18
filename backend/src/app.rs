@@ -14,7 +14,10 @@ use migration::Migrator;
 use std::path::Path;
 
 #[allow(unused_imports)]
-use crate::{controllers, models::_entities::users, tasks, workers::downloader::DownloadWorker};
+use crate::{
+    controllers, models::_entities::users, services::school_profile::SchoolProfileCache, tasks,
+    workers::downloader::DownloadWorker,
+};
 
 pub struct App;
 
@@ -40,6 +43,13 @@ impl Hooks for App {
         config: Config,
     ) -> Result<BootResult> {
         create_app::<Self, Migrator>(mode, environment, config).await
+    }
+
+    /// Cada instancia de la app (incluido cada `TestApp`) recibe su propia
+    /// caché de identidad del plantel: nunca se comparte entre tests paralelos.
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        ctx.shared_store.insert(SchoolProfileCache::default());
+        Ok(ctx)
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
