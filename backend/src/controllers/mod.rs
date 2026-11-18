@@ -7,4 +7,5 @@ pub mod grading;
 pub mod health;
 pub mod probe;
 pub mod scheduling;
+pub mod school_profile;
 pub mod users;

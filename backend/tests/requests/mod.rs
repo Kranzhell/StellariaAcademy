@@ -8,4 +8,5 @@ mod health;
 mod identity;
 mod prepare_data;
 mod scheduling;
+mod school_profile;
 mod users;

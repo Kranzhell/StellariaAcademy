@@ -72,6 +72,12 @@ pub mod action {
     pub const ANNUAL_REMEDIATION_APPLIED: &str = "annual_result.remediation_applied";
     /// Cierre anual de una materia de curso.
     pub const ANNUAL_RESULT_CALCULATED: &str = "annual_result.calculated";
+    /// Edición del membrete de la identidad del plantel.
+    pub const SCHOOL_PROFILE_UPDATED: &str = "school_profile.updated";
+    /// Alta o reemplazo del logo del plantel.
+    pub const SCHOOL_PROFILE_LOGO_UPDATED: &str = "school_profile.logo_updated";
+    /// Retirada del logo del plantel.
+    pub const SCHOOL_PROFILE_LOGO_REMOVED: &str = "school_profile.logo_removed";
 }
 
 /// Evento a persistir en `academic_audit_logs`.

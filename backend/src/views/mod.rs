@@ -5,4 +5,5 @@ pub mod directory;
 pub mod enrollments;
 pub mod grading;
 pub mod scheduling;
+pub mod school_profile;
 pub mod users;

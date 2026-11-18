@@ -54,7 +54,10 @@ impl Role {
     #[must_use]
     pub fn has_permission(&self, perm: Permission) -> bool {
         match self {
-            Self::Director | Self::Coordinator => true,
+            Self::Director => true,
+            // Coordinación conserva todas las competencias salvo la identidad
+            // del plantel: ese permiso es exclusivo de la Dirección (Etapa 12).
+            Self::Coordinator => !matches!(perm, Permission::SchoolProfileManage),
             Self::Administrative => matches!(
                 perm,
                 Permission::AcademicCalendarRead
@@ -130,6 +133,7 @@ pub enum Permission {
     GradeRead,
     UserManage,
     UserRead,
+    SchoolProfileManage,
 }
 
 /// Trait marcador para un permiso concreto, usado por `RequirePermission`.
@@ -181,6 +185,7 @@ permission_markers!(
     GradeRead,
     UserManage,
     UserRead,
+    SchoolProfileManage,
 );
 
 /// Extractor que exige que el usuario autenticado disponga de un permiso.
@@ -221,7 +226,7 @@ where
 mod tests {
     use super::*;
 
-    const ALL_PERMISSIONS: [Permission; 30] = [
+    const ALL_PERMISSIONS: [Permission; 31] = [
         Permission::AcademicCalendarManage,
         Permission::AcademicCalendarRead,
         Permission::PersonManage,
@@ -252,6 +257,7 @@ mod tests {
         Permission::GradeRead,
         Permission::UserManage,
         Permission::UserRead,
+        Permission::SchoolProfileManage,
     ];
 
     fn allowed(role: Role) -> Vec<Permission> {
@@ -262,9 +268,19 @@ mod tests {
     }
 
     #[test]
-    fn director_and_coordinator_have_all_permissions() {
+    fn director_has_all_permissions() {
         assert_eq!(allowed(Role::Director), ALL_PERMISSIONS);
-        assert_eq!(allowed(Role::Coordinator), ALL_PERMISSIONS);
+    }
+
+    #[test]
+    fn coordinator_lacks_only_school_profile_manage() {
+        let expected: Vec<Permission> = ALL_PERMISSIONS
+            .into_iter()
+            .filter(|perm| *perm != Permission::SchoolProfileManage)
+            .collect();
+        assert_eq!(allowed(Role::Coordinator), expected);
+        assert!(!Role::Coordinator.has_permission(Permission::SchoolProfileManage));
+        assert!(Role::Director.has_permission(Permission::SchoolProfileManage));
     }
 
     #[test]
