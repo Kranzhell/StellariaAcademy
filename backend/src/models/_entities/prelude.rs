@@ -13,6 +13,7 @@ pub use super::evaluations::Entity as Evaluations;
 pub use super::guardians::Entity as Guardians;
 pub use super::people::Entity as People;
 pub use super::schedule_slots::Entity as ScheduleSlots;
+pub use super::school_profile::Entity as SchoolProfile;
 pub use super::school_years::Entity as SchoolYears;
 pub use super::student_evaluation_grades::Entity as StudentEvaluationGrades;
 pub use super::student_guardians::Entity as StudentGuardians;

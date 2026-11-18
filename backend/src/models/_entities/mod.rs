@@ -15,6 +15,7 @@ pub mod evaluations;
 pub mod guardians;
 pub mod people;
 pub mod schedule_slots;
+pub mod school_profile;
 pub mod school_years;
 pub mod sea_orm_active_enums;
 pub mod student_evaluation_grades;
