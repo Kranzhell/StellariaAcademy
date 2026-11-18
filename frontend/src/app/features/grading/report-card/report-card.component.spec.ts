@@ -50,7 +50,7 @@ const report: ReportCardResponse = {
   terms: [
     { id: 'term-1', term_number: 1, name: 'Primer Lapso' },
     { id: 'term-2', term_number: 2, name: 'Segundo Lapso' },
-    { id: 'term-3', term_number: 3, name: 'Tercer Lapso' },
+    { id: 'term-3', term_number: 3, name: 'Tercer Lapso', is_open: true },
   ],
   subjects: [
     {
@@ -64,20 +64,6 @@ const report: ReportCardResponse = {
           term_number: 1,
           quantitative_final: null,
           qualitative_ebra: 'E',
-          descriptive_summary: null,
-        },
-        {
-          term_id: 'term-2',
-          term_number: 2,
-          quantitative_final: null,
-          qualitative_ebra: 'E',
-          descriptive_summary: null,
-        },
-        {
-          term_id: 'term-3',
-          term_number: 3,
-          quantitative_final: null,
-          qualitative_ebra: 'B',
           descriptive_summary: null,
         },
       ],
@@ -102,6 +88,39 @@ const report: ReportCardResponse = {
   general_average: null,
   via_homeroom_view: true,
 };
+
+const terms = [
+  {
+    id: 'term-1',
+    school_year_id: 'year-1',
+    term_number: 1,
+    name: 'Primer Lapso',
+    start_date: '2026-09-01',
+    end_date: '2026-12-20',
+    is_open: false,
+    force_open: false,
+  },
+  {
+    id: 'term-2',
+    school_year_id: 'year-1',
+    term_number: 2,
+    name: 'Segundo Lapso',
+    start_date: '2027-01-10',
+    end_date: '2027-04-20',
+    is_open: true,
+    force_open: false,
+  },
+  {
+    id: 'term-3',
+    school_year_id: 'year-1',
+    term_number: 3,
+    name: 'Tercer Lapso',
+    start_date: '2027-05-01',
+    end_date: '2027-08-20',
+    is_open: false,
+    force_open: false,
+  },
+];
 
 describe('ReportCardComponent', () => {
   let fixture: ComponentFixture<ReportCardComponent>;
@@ -130,7 +149,7 @@ describe('ReportCardComponent', () => {
       });
   }
 
-  async function selectEnrollment(): Promise<void> {
+  async function selectCourseAndEnrollment(): Promise<void> {
     const component = fixture.componentInstance as ReportCardComponent;
     component['form'].controls.course_id.setValue('course-1');
     http
@@ -156,24 +175,17 @@ describe('ReportCardComponent', () => {
         total_pages: 1,
         total_items: 1,
       });
+    http.expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`).flush(terms);
     component['form'].controls.enrollment_id.setValue('enr-1');
+    http.expectOne(`${environment.apiBaseUrl}/enrollments/enr-1/report-card`).flush(report);
     fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
 
-  it('loads the report card and renders the integral letter', async () => {
+  it('carga el boletín al elegir la matrícula y ordena las materias', async () => {
     await createComponent();
-    await selectEnrollment();
-    fixture.debugElement
-      .query(By.css('[data-testid="load-report-card"]'))
-      .nativeElement.click();
-    const request = http.expectOne(
-      `${environment.apiBaseUrl}/enrollments/enr-1/report-card`,
-    );
-    expect(request.request.method).toBe('GET');
-    request.flush(report);
-    fixture.detectChanges();
+    await selectCourseAndEnrollment();
 
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
     expect(html).toContain('data-testid="report-card-table"');
@@ -183,12 +195,25 @@ describe('ReportCardComponent', () => {
     expect(html).toContain('data-testid="homeroom-badge"');
   });
 
-  it('shows the incomplete-report copy on 409 report_card_incomplete', async () => {
+  it('preselecciona el lapso abierto', async () => {
     await createComponent();
-    await selectEnrollment();
-    fixture.debugElement
-      .query(By.css('[data-testid="load-report-card"]'))
-      .nativeElement.click();
+    await selectCourseAndEnrollment();
+
+    const component = fixture.componentInstance as ReportCardComponent;
+    expect(component['form'].controls.term_id.value).toBe('term-2');
+  });
+
+  it('muestra el error report_card_incomplete', async () => {
+    await createComponent();
+    const component = fixture.componentInstance as ReportCardComponent;
+    component['form'].controls.course_id.setValue('course-1');
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
+      )
+      .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
+    http.expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`).flush(terms);
+    component['form'].controls.enrollment_id.setValue('enr-1');
     http
       .expectOne(`${environment.apiBaseUrl}/enrollments/enr-1/report-card`)
       .flush(
@@ -201,5 +226,67 @@ describe('ReportCardComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="report-card-error"]')).nativeElement
         .textContent,
     ).toContain('3 lapsos cerrados');
+  });
+
+  it('descarga el boletín individual con el lapso elegido', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment();
+    const blob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+
+    fixture.debugElement
+      .query(By.css('[data-testid="download-student-pdf"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      (req) => req.url === `${environment.apiBaseUrl}/enrollments/enr-1/report-card/pdf`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.params.get('term_id')).toBe('term-2');
+    request.flush(blob, {
+      headers: { 'Content-Disposition': 'attachment; filename="boletin-EST-1-lapso-2.pdf"' },
+    });
+    fixture.detectChanges();
+  });
+
+  it('descarga el lote de la sección', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="download-section-pdf"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+    );
+    expect(request.request.params.get('term_id')).toBe('term-2');
+    request.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    fixture.detectChanges();
+  });
+
+  it('muestra el mensaje real del backend cuando la descarga falla', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="download-section-pdf"]'))
+      .nativeElement.click();
+    http.expectOne(
+      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+    ).flush(
+      new Blob([
+        JSON.stringify({
+          error: 'course_no_active_enrollments',
+          description: 'The course has no active enrollments',
+        }),
+      ]),
+      { status: 409, statusText: 'Conflict' },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="download-error"]')).nativeElement
+        .textContent,
+    ).toContain('The course has no active enrollments');
   });
 });

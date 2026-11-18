@@ -20,12 +20,28 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Extrae el nombre de archivo del header `Content-Disposition` del backend. */
+export function filenameFromDisposition(value: string | null): string | null {
+  if (!value) {
+    return null;
+  }
+  const match = /filename="?([^";]+)"?/i.exec(value);
+  return match?.[1]?.trim() ?? null;
+}
+
 function isBlob(value: unknown): value is Blob {
   return typeof Blob !== 'undefined' && value instanceof Blob;
 }
 
 export async function blobErrorDescription(err: unknown, fallback: string): Promise<string> {
-  const raw = (err as { raw?: unknown } | null)?.raw;
+  const errObject = err as { raw?: unknown; error?: unknown } | null;
+  // Con `errorInterceptor` el Blob queda en `raw`; sin interceptor (tests o
+  // clientes directos) sigue en `error` del HttpErrorResponse.
+  const raw = isBlob(errObject?.raw)
+    ? errObject?.raw
+    : isBlob(errObject?.error)
+      ? errObject.error
+      : null;
   if (isBlob(raw)) {
     try {
       const body: unknown = JSON.parse(await raw.text());

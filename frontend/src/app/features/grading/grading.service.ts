@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -183,17 +183,19 @@ export class GradingService {
     );
   }
 
-  downloadReportCardPdf(enrollmentId: string, termId: string): Observable<Blob> {
+  downloadReportCardPdf(enrollmentId: string, termId: string): Observable<HttpResponse<Blob>> {
     return this.http.get(`/enrollments/${enrollmentId}/report-card/pdf`, {
       params: this.buildParams({ term_id: termId }),
       responseType: 'blob',
+      observe: 'response',
     });
   }
 
-  downloadCourseReportCardsPdf(courseId: string, termId: string): Observable<Blob> {
+  downloadCourseReportCardsPdf(courseId: string, termId: string): Observable<HttpResponse<Blob>> {
     return this.http.get(`/courses/${courseId}/report-cards/pdf`, {
       params: this.buildParams({ term_id: termId }),
       responseType: 'blob',
+      observe: 'response',
     });
   }
 

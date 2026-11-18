@@ -155,7 +155,7 @@ export class GradingScopeService {
   }
 
   /** Lapsos de un curso, desde `my-scope` o desde el calendario académico. */
-  terms(courseId: string): Observable<SelectOption[]> {
+  terms(courseId: string): Observable<Array<SelectOption & { is_open?: boolean }>> {
     if (this.isTeacher()) {
       return this.myScope$.pipe(
         map((scope) => {
@@ -163,6 +163,7 @@ export class GradingScopeService {
           return (first?.available_terms ?? []).map((term) => ({
             value: term.id,
             label: term.name ?? `Lapso ${term.term_number}`,
+            is_open: term.is_open,
           }));
         }),
       );
@@ -174,6 +175,7 @@ export class GradingScopeService {
         terms.map((term) => ({
           value: term.id,
           label: term.name ?? `Lapso ${term.term_number}`,
+          is_open: term.is_open,
         })),
       ),
     );

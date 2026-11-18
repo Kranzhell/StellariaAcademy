@@ -19,7 +19,7 @@
   <form
     [formGroup]="form"
     data-testid="report-card-picker"
-    class="grid gap-3 sm:grid-cols-3 items-end border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    class="grid gap-3 sm:grid-cols-4 items-end border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
     <stl-select
       inputId="report-card-course"
       label="Curso"
@@ -33,16 +33,52 @@
       helperText="Selecciona primero un curso."
       [options]="enrollmentOptions()"
       [formControl]="form.controls.enrollment_id" />
+    <stl-select
+      inputId="report-card-term"
+      label="Momento / Lapso"
+      [required]="true"
+      [options]="termOptions()"
+      [formControl]="form.controls.term_id" />
     <button
       type="button"
       data-testid="load-report-card"
-      [disabled]="form.invalid || loading()"
+      [disabled]="!form.controls.course_id.value || !form.controls.enrollment_id.value || loading()"
       (click)="loadReportCard()"
       class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
       <span class="material-symbols-outlined text-lg" aria-hidden="true">description</span>
       Ver boletín
     </button>
   </form>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <button
+      type="button"
+      data-testid="download-student-pdf"
+      [disabled]="!form.controls.enrollment_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
+      (click)="downloadStudentPdf()"
+      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+      <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+      Descargar Boletín del Estudiante (PDF)
+    </button>
+    <button
+      type="button"
+      data-testid="download-section-pdf"
+      [disabled]="!form.controls.course_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
+      (click)="downloadSectionPdf()"
+      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+      <span class="material-symbols-outlined text-lg" aria-hidden="true">folder_zip</span>
+      Descargar Boletines de toda la Sección (PDF en lote)
+    </button>
+    @if (downloadingStudent() || downloadingSection()) {
+      <span role="status" data-testid="pdf-loading" class="inline-flex items-center gap-2 text-sm text-(--color-text-muted)">
+        <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+        Generando PDF...
+      </span>
+    }
+  </div>
+  @if (downloadError(); as error) {
+    <p role="alert" data-testid="download-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ error }}</p>
+  }
 
   @if (loading()) {
     <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando boletín…</p>
@@ -101,7 +137,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (subject of card.subjects; track subject.course_subject_id) {
+            @for (subject of sortedSubjects(card); track subject.course_subject_id) {
               <tr class="border-t border-(--color-border)">
                 <th scope="row" class="text-left font-normal px-3 py-2 text-(--color-text)">{{ subject.subject_name }}</th>
                 @for (term of card.terms; track term.id) {
