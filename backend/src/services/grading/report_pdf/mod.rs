@@ -14,7 +14,10 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{courses, enrollments},
-    services::grading::access::GradingAccess,
+    services::{
+        grading::access::GradingAccess,
+        school_profile::{LogoAsset, cache},
+    },
 };
 
 /// PDF listo para responder, con el nombre de archivo sugerido.
@@ -39,8 +42,10 @@ pub async fn enrollment_pdf(
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, enrollment.course_id).await?;
     ensure_course_access(&course, access)?;
 
+    let profile = cache::cached(ctx).await?;
+    let institution = context::InstitutionContext::from(profile.as_ref());
     let today = Utc::now().date_naive();
-    let data = context::for_enrollment(ctx, enrollment_id, term_id, today).await?;
+    let data = context::for_enrollment(ctx, enrollment_id, term_id, today, &institution).await?;
     let report = data
         .reports
         .first()
@@ -50,7 +55,7 @@ pub async fn enrollment_pdf(
         safe_name(&report.student_code),
         report.term_number
     );
-    render(data, filename, today).await
+    render(data, filename, today, profile.logo.clone()).await
 }
 
 /// Boletines de todos los estudiantes activos de una sección en un solo PDF.
@@ -68,8 +73,10 @@ pub async fn course_pdf(
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, course_id).await?;
     ensure_course_access(&course, access)?;
 
+    let profile = cache::cached(ctx).await?;
+    let institution = context::InstitutionContext::from(profile.as_ref());
     let today = Utc::now().date_naive();
-    let data = context::for_course(ctx, course_id, term_id, today).await?;
+    let data = context::for_course(ctx, course_id, term_id, today, &institution).await?;
     let term_number = data
         .reports
         .first()
@@ -80,7 +87,7 @@ pub async fn course_pdf(
         safe_name(&course.section),
         term_number
     );
-    render(data, filename, today).await
+    render(data, filename, today, profile.logo.clone()).await
 }
 
 fn ensure_course_access(course: &courses::Model, access: &GradingAccess) -> Result<()> {
@@ -90,12 +97,17 @@ fn ensure_course_access(course: &courses::Model, access: &GradingAccess) -> Resu
     Ok(())
 }
 
-async fn render(data: context::PdfData, filename: String, today: NaiveDate) -> Result<PdfFile> {
+async fn render(
+    data: context::PdfData,
+    filename: String,
+    today: NaiveDate,
+    logo: Option<LogoAsset>,
+) -> Result<PdfFile> {
     let json = serde_json::to_string(&data).map_err(|error| {
         tracing::error!(message = %error, "no se pudo serializar el contexto del boletín");
         errors::internal_error()
     })?;
-    let bytes = tokio::task::spawn_blocking(move || engine::render_pdf(json, today))
+    let bytes = tokio::task::spawn_blocking(move || engine::render_pdf(json, today, logo))
         .await
         .map_err(|error| {
             tracing::error!(message = %error, "falló la tarea de compilación Typst");

@@ -2788,3 +2788,56 @@ async fn report_pdf_third_term_renders_and_high_school_is_rejected() {
     assert_eq!(response.status_code(), 409);
     assert_eq!(error_code(&response.text()), "high_school_stage_disabled");
 }
+
+#[tokio::test]
+async fn report_pdf_uses_the_configured_school_identity() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, _course, enrollment_id, _year_id) =
+        report_pdf_fixture(&app, &director, "IDENT").await;
+
+    let (key, value) = header(&director);
+    let patched = app
+        .server
+        .patch("/api/v1/school-profile")
+        .add_header(key, value)
+        .json(&json!({
+            "school_name": "Unidad Educativa Integrada",
+            "tax_id": "J-999",
+            "location": "Caracas"
+        }))
+        .await;
+    assert_eq!(patched.status_code(), 200, "{}", patched.text());
+
+    // PNG 1×1 real: el mismo encoded que valida el motor Typst.
+    const PNG: [u8; 69] = [
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8,
+        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92, 0xef, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+    let mut body = b"--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"logo.png\"\r\nContent-Type: image/png\r\n\r\n".to_vec();
+    body.extend_from_slice(&PNG);
+    body.extend_from_slice(b"\r\n--B--\r\n");
+    let (key, value) = header(&director);
+    let uploaded = app
+        .server
+        .put("/api/v1/school-profile/logo")
+        .add_header(key, value)
+        .content_type("multipart/form-data; boundary=B")
+        .bytes(axum::body::Bytes::from(body))
+        .await;
+    assert_eq!(uploaded.status_code(), 200, "{}", uploaded.text());
+
+    let (key, value) = header(&director);
+    let pdf = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(pdf.status_code(), 200, "{}", pdf.text());
+    assert!(pdf.as_bytes().starts_with(b"%PDF-"));
+}

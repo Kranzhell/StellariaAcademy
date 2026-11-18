@@ -8,6 +8,8 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
+use crate::services::school_profile::LogoAsset;
+
 use chrono::Datelike;
 use typst::diag::{FileError, FileResult};
 use typst::foundations::{Bytes, Datetime, Duration};
@@ -58,16 +60,19 @@ struct EmbeddedWorld {
     fonts: Vec<Font>,
     main: Source,
     data: Bytes,
+    /// Logo del plantel, servido desde el mismo `Arc` que la caché HTTP.
+    logo: Option<(FileId, Bytes)>,
     today: Datetime,
 }
 
 impl EmbeddedWorld {
-    fn new(data_json: String, today: chrono::NaiveDate) -> Self {
+    fn new(data_json: String, today: chrono::NaiveDate, logo: Option<LogoAsset>) -> Self {
         let fonts: Vec<Font> = FONTS
             .iter()
             .map(|bytes| Font::new(Bytes::new(*bytes), 0).expect("fuente Carlito válida"))
             .collect();
         let book = FontBook::from_fonts(&fonts);
+        let logo = logo.map(|asset| (virtual_file(asset.path), Bytes::new(asset.bytes)));
         let today = Datetime::from_ymd(
             today.year(),
             u8::try_from(today.month()).unwrap_or(1),
@@ -80,6 +85,7 @@ impl EmbeddedWorld {
             fonts,
             main: Source::detached(TEMPLATE),
             data: Bytes::from_string(data_json),
+            logo,
             today,
         }
     }
@@ -111,6 +117,16 @@ impl World for EmbeddedWorld {
     fn file(&self, id: FileId) -> FileResult<Bytes> {
         if id == *DATA_FILE {
             Ok(self.data.clone())
+        } else if let Some((logo_id, bytes)) = &self.logo {
+            if *logo_id == id {
+                Ok(bytes.clone())
+            } else if id == *MAIN_FILE {
+                Ok(Bytes::from_string(self.main.text().to_owned()))
+            } else {
+                Err(FileError::NotFound(PathBuf::from(
+                    id.vpath().get_with_slash(),
+                )))
+            }
         } else if id == *MAIN_FILE {
             Ok(Bytes::from_string(self.main.text().to_owned()))
         } else {
@@ -134,8 +150,12 @@ impl World for EmbeddedWorld {
 /// # Errors
 ///
 /// Mensaje diagnóstico cuando la compilación Typst o la exportación PDF falla.
-pub fn render_pdf(data_json: String, today: chrono::NaiveDate) -> Result<Vec<u8>, String> {
-    let world = EmbeddedWorld::new(data_json, today);
+pub fn render_pdf(
+    data_json: String,
+    today: chrono::NaiveDate,
+    logo: Option<LogoAsset>,
+) -> Result<Vec<u8>, String> {
+    let world = EmbeddedWorld::new(data_json, today, logo);
     let document = typst::compile(&world)
         .output
         .map_err(|errors| format!("fallo al compilar el boletín: {errors:?}"))?;
@@ -145,14 +165,34 @@ pub fn render_pdf(data_json: String, today: chrono::NaiveDate) -> Result<Vec<u8>
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use chrono::NaiveDate;
 
     use super::*;
+
+    const PNG_1X1: [u8; 69] = [
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8,
+        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92, 0xef, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
 
     fn sample(kind: &str, compact: &str) -> String {
         format!(
             r#"{{
               "date": "17/11/2026",
+              "institution": {{
+                "country_header": "República Bolivariana de Venezuela",
+                "school_name": "Escuela Demo",
+                "ministry_header": "Ministerio de Educación",
+                "tax_id": "J-1",
+                "dea_code": null,
+                "location": "Caracas",
+                "has_logo": false,
+                "logo_path": ""
+              }},
               "reports": [
                 {{
                   "kind": "{kind}",
@@ -185,16 +225,24 @@ mod tests {
         let pdf = render_pdf(
             sample("parcial", ""),
             NaiveDate::from_ymd_opt(2026, 11, 17).expect("fecha válida"),
+            None,
         )
         .expect("compilación del boletín parcial");
         assert!(pdf.starts_with(b"%PDF-"), "cabecera PDF inesperada");
     }
 
     #[test]
-    fn compiles_final_report_in_strong_compact_mode() {
+    fn compiles_final_report_in_strong_compact_mode_with_logo() {
+        let mut json = sample("final", "strong");
+        json = json.replace("\"has_logo\": false", "\"has_logo\": true");
+        json = json.replace("\"logo_path\": \"\"", "\"logo_path\": \"/logo.png\"");
         let pdf = render_pdf(
-            sample("final", "strong"),
+            json,
             NaiveDate::from_ymd_opt(2026, 11, 17).expect("fecha válida"),
+            Some(LogoAsset {
+                path: "/logo.png",
+                bytes: Arc::from(&PNG_1X1[..]),
+            }),
         )
         .expect("compilación del boletín final");
         assert!(pdf.starts_with(b"%PDF-"), "cabecera PDF inesperada");

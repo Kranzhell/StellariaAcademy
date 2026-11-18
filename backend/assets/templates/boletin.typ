@@ -110,24 +110,41 @@
   ]
 }
 
+// Membrete configurable: solo se pintan las líneas que el plantel tiene.
+#let institution-lines(i) = {
+  let lines = ([#i.country_header],)
+  if i.school_name != none { lines += ([#i.school_name],) }
+  lines += ([#i.ministry_header],)
+  let extras = ()
+  if i.tax_id != none { extras += ([RIF. #i.tax_id],) }
+  if i.dea_code != none { extras += ([Codigo DEA: #i.dea_code],) }
+  if i.location != none { extras += ([#i.location],) }
+  if extras.len() > 0 { lines += (extras.join([#h(18pt)]),) }
+  lines.join(linebreak())
+}
+
 #let report(r) = {
+  let i = data.institution
   let strong-mode = r.compact == "strong"
   let compact-mode = r.compact == "compact" or strong-mode
   let base-size = if strong-mode { 8.8pt } else if compact-mode { 9.2pt } else { 10pt }
   let pad = if strong-mode { 2pt } else if compact-mode { 2.4pt } else { 3.5pt }
   let title-size = if strong-mode { 15pt } else if compact-mode { 16.5pt } else { 20pt }
   let sig-gap = if strong-mode { 22pt } else if compact-mode { 34pt } else { 68pt }
+  let logo-size = if strong-mode { 46pt } else { 52pt }
 
   set text(size: base-size)
   set par(leading: if strong-mode { 0.26em } else if compact-mode { 0.28em } else { 0.32em })
 
-  grid(
-    align(center)[
-      Republica Bolivariana de Venezuela \
-      Unidad Educativa \
-      Inscrita en el Ministerio del Poder Popular para la Educacion \
-    ],
-  )
+  if i.has_logo {
+    grid(
+      columns: (logo-size + 4pt, 1fr),
+      image(i.logo_path, width: logo-size),
+      align(center, institution-lines(i)),
+    )
+  } else {
+    align(center, institution-lines(i))
+  }
 
   align(center, text(size: title-size, weight: "bold")[#upper[Boletin Informativo]])
 

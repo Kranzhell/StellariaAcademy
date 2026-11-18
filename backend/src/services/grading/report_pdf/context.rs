@@ -21,16 +21,50 @@ use crate::{
         academic_terms, annual_subject_results, course_subjects, courses, employees, enrollments,
         people, school_years, student_evaluation_grades, students, term_subject_results,
     },
-    services::grading::report_card::{
-        collect_primary_ebra_scores, integral_letter_from_ebra_scores,
+    services::{
+        grading::report_card::{collect_primary_ebra_scores, integral_letter_from_ebra_scores},
+        school_profile::CachedSchoolProfile,
     },
 };
+
+/// Membrete configurable que la plantilla pinta en cada boletín.
+#[derive(Debug, Clone, Serialize)]
+pub struct InstitutionContext {
+    pub country_header: String,
+    pub school_name: Option<String>,
+    pub ministry_header: String,
+    pub tax_id: Option<String>,
+    pub dea_code: Option<String>,
+    pub location: Option<String>,
+    pub has_logo: bool,
+    /// Ruta virtual del logo en el `World` Typst, vacía si no hay logo.
+    pub logo_path: String,
+}
+
+impl From<&CachedSchoolProfile> for InstitutionContext {
+    fn from(profile: &CachedSchoolProfile) -> Self {
+        Self {
+            country_header: profile.country_header.clone(),
+            school_name: profile.school_name.clone(),
+            ministry_header: profile.ministry_header.clone(),
+            tax_id: profile.tax_id.clone(),
+            dea_code: profile.dea_code.clone(),
+            location: profile.location.clone(),
+            has_logo: profile.has_logo(),
+            logo_path: profile
+                .logo
+                .as_ref()
+                .map_or_else(String::new, |logo| logo.path.to_owned()),
+        }
+    }
+}
 
 /// Documento completo que consume `boletin.typ`.
 #[derive(Debug, Serialize)]
 pub struct PdfData {
     /// Fecha del reporte en `dd/mm/yyyy`.
     pub date: String,
+    pub institution: InstitutionContext,
     /// Un elemento por estudiante; la plantilla los separa con `pagebreak`.
     pub reports: Vec<ReportContext>,
 }
@@ -104,6 +138,7 @@ pub async fn for_enrollment(
     enrollment_id: Uuid,
     term_id: Uuid,
     today: NaiveDate,
+    institution: &InstitutionContext,
 ) -> Result<PdfData> {
     let enrollment = enrollments::Model::find_live_by_id(&ctx.db, enrollment_id).await?;
     let student = students::Entity::find_by_id(enrollment.student_id)
@@ -121,6 +156,7 @@ pub async fn for_enrollment(
     let report = build_report(&ctx.db, &base, &enrollment, &person).await?;
     Ok(PdfData {
         date: date_string(today),
+        institution: institution.clone(),
         reports: vec![report],
     })
 }
@@ -137,6 +173,7 @@ pub async fn for_course(
     course_id: Uuid,
     term_id: Uuid,
     today: NaiveDate,
+    institution: &InstitutionContext,
 ) -> Result<PdfData> {
     let base = build_base(&ctx.db, course_id, term_id).await?;
     let members =
@@ -150,6 +187,7 @@ pub async fn for_course(
     }
     Ok(PdfData {
         date: date_string(today),
+        institution: institution.clone(),
         reports,
     })
 }
@@ -451,4 +489,36 @@ fn progress_word(progress: DescriptiveProgressType) -> String {
         DescriptiveProgressType::Consolidated => "Consolidado",
     }
     .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use chrono::Utc;
+
+    use super::*;
+    use crate::services::school_profile::LogoAsset;
+
+    #[test]
+    fn institution_context_reflects_the_cached_profile() {
+        let profile = CachedSchoolProfile {
+            country_header: "País".to_owned(),
+            school_name: Some("Escuela Demo".to_owned()),
+            ministry_header: "Ministerio".to_owned(),
+            tax_id: Some("J-1".to_owned()),
+            dea_code: None,
+            location: None,
+            logo: Some(LogoAsset {
+                path: "/logo.png",
+                bytes: Arc::from(&[1_u8, 2, 3][..]),
+            }),
+            updated_at: Utc::now().into(),
+        };
+        let institution = InstitutionContext::from(&profile);
+        assert_eq!(institution.school_name.as_deref(), Some("Escuela Demo"));
+        assert!(institution.has_logo);
+        assert_eq!(institution.logo_path, "/logo.png");
+        assert!(institution.dea_code.is_none());
+    }
 }
