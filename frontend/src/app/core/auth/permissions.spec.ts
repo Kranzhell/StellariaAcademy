@@ -10,9 +10,11 @@ describe('roleHasPermission', () => {
   });
 
   describe('Coordinator', () => {
-    it('should have all permissions', () => {
+    it('should have every permission except school profile management', () => {
       for (const permission of Object.values(Permission)) {
-        expect(roleHasPermission(Role.Coordinator, permission)).toBe(true);
+        expect(roleHasPermission(Role.Coordinator, permission)).toBe(
+          permission !== Permission.SchoolProfileManage,
+        );
       }
     });
   });

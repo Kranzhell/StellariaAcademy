@@ -18,6 +18,7 @@ import { ToastService } from '@shared/toast/toast.service';
 export function roleGuard(
   allowed: readonly Role[],
   redirectTo = '/grading/gradebook',
+  deniedMessage = 'Esa vista es administrativa. Te llevamos a tu Planilla de Notas.',
 ): CanActivateFn {
   return () => {
     const session = inject(SessionService);
@@ -29,7 +30,7 @@ export function roleGuard(
       return true;
     }
 
-    toast.info('Esa vista es administrativa. Te llevamos a tu Planilla de Notas.');
+    toast.info(deniedMessage);
     return router.parseUrl(redirectTo);
   };
 }

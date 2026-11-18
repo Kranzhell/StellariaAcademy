@@ -100,6 +100,13 @@ const NAV_ITEMS: readonly NavItem[] = [
     required: [Permission.GradeRead],
     roles: [...GLOBAL_ROLES, Role.Teacher],
   },
+  {
+    path: '/settings/school-profile',
+    label: 'Identidad',
+    icon: 'school',
+    required: [Permission.SchoolProfileManage],
+    roles: [Role.Director],
+  },
 ];
 
 @Component({

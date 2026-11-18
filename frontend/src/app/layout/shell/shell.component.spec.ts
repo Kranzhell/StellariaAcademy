@@ -14,6 +14,7 @@ describe('ShellComponent', () => {
 
   function navLabels(role: Role): string[] {
     sessionStorage.clear();
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [ShellComponent],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -68,5 +69,12 @@ describe('ShellComponent', () => {
     expect(labels).toContain('Matrícula');
     expect(labels).toContain('Calificaciones');
     expect(labels).not.toContain('Planilla de Notas');
+    expect(labels).toContain('Identidad');
+  });
+
+  it('solo la Dirección ve el enlace de identidad del plantel', () => {
+    expect(navLabels(Role.Coordinator)).not.toContain('Identidad');
+    expect(navLabels(Role.Administrative)).not.toContain('Identidad');
+    expect(navLabels(Role.Teacher)).not.toContain('Identidad');
   });
 });

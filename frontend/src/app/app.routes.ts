@@ -69,6 +69,10 @@ export const routes: Routes = [
         path: 'grading',
         loadChildren: () => import('./features/grading/grading.routes'),
       },
+      {
+        path: 'settings',
+        loadChildren: () => import('./features/settings/settings.routes'),
+      },
     ],
   },
   {

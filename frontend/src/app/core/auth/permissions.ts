@@ -57,13 +57,18 @@ export const Permission = {
   GradeRead: 'grade.read',
   UserManage: 'user.manage',
   UserRead: 'user.read',
+  SchoolProfileManage: 'school_profile.manage',
 } as const;
 export type Permission = (typeof Permission)[keyof typeof Permission];
 
 const ALL_PERMISSIONS: readonly Permission[] = Object.values(Permission);
 
-// Director y Coordinator tienen todos los permisos del sistema.
+// Dirección: todos los permisos. Coordinación: todos salvo la identidad del
+// plantel, que es exclusiva de la Dirección (Etapa 12).
 const SUPERUSER_PERMISSIONS: ReadonlySet<Permission> = new Set(ALL_PERMISSIONS);
+const COORDINATOR_PERMISSIONS: ReadonlySet<Permission> = new Set(
+  ALL_PERMISSIONS.filter((permission) => permission !== Permission.SchoolProfileManage),
+);
 
 // Administrative: read-all, manage sobre Students/Guardians/Enrollments.
 const ADMINISTRATIVE_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
@@ -108,7 +113,7 @@ const TEACHER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
 
 const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   [Role.Director]: SUPERUSER_PERMISSIONS,
-  [Role.Coordinator]: SUPERUSER_PERMISSIONS,
+  [Role.Coordinator]: COORDINATOR_PERMISSIONS,
   [Role.Administrative]: ADMINISTRATIVE_PERMISSIONS,
   [Role.Teacher]: TEACHER_PERMISSIONS,
 };
