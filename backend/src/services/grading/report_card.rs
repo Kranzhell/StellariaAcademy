@@ -37,6 +37,43 @@ use crate::{
     },
 };
 
+/// Consolida las notas EBRA válidas de un alumno en un curso a lo largo de los
+/// 3 lapsos. Es la base del literal integral, compartida por el boletín JSON y
+/// el PDF del 3.er Momento: ninguno exige resultados anuales precalculados.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta de notas.
+pub async fn collect_primary_ebra_scores(
+    db: &impl ConnectionTrait,
+    enrollment_id: Uuid,
+    course_subjects: &[course_subjects::Model],
+) -> Result<Vec<Decimal>> {
+    let mut scores = Vec::new();
+    for course_subject in course_subjects {
+        let grades =
+            student_evaluation_grades::Model::list_valid_for_course_subject(db, course_subject.id)
+                .await?;
+        scores.extend(
+            grades
+                .into_iter()
+                .filter(|(grade, _)| grade.enrollment_id == enrollment_id)
+                .filter_map(|(grade, _)| grade.qualitative_ebra)
+                .map(|letter| Decimal::from(ebra_rank(letter))),
+        );
+    }
+    Ok(scores)
+}
+
+/// Traduce las notas EBRA al literal integral `A`–`E` con la escala de
+/// `calc.rs` (E=4, B=3, R=2, A=1; umbrales 3.50/2.75/2.00/1.25).
+#[must_use]
+pub fn integral_letter_from_ebra_scores(scores: &[Decimal]) -> Option<String> {
+    simple_average(scores)
+        .map(final_letter_from_score)
+        .map(|letter| final_letter_to_str(letter).to_string())
+}
+
 /// Devuelve el boletín final integral de una matrícula.
 ///
 /// # Errors
@@ -93,7 +130,6 @@ pub async fn get(
         .collect();
 
     let mut subjects = Vec::with_capacity(course_subjects_list.len());
-    let mut primary_scores: Vec<Decimal> = Vec::new();
     let mut all_terms_complete = terms.len() == 3;
 
     for (course_subject, subject) in &course_subjects_list {
@@ -106,21 +142,6 @@ pub async fn get(
                 Some(result) => rows.push(term_result_summary(term, result)),
                 None => all_terms_complete = false,
             }
-        }
-
-        if level.grading_regime == GradingRegimeType::QualitativePrimary {
-            let grades = student_evaluation_grades::Model::list_valid_for_course_subject(
-                &ctx.db,
-                course_subject.id,
-            )
-            .await?;
-            primary_scores.extend(
-                grades
-                    .into_iter()
-                    .filter(|(grade, _)| grade.enrollment_id == enrollment_id)
-                    .filter_map(|(grade, _)| grade.qualitative_ebra)
-                    .map(|letter| Decimal::from(ebra_rank(letter))),
-            );
         }
 
         subjects.push(ReportCardSubject {
@@ -139,15 +160,19 @@ pub async fn get(
     let mut general_average = None;
     match level.grading_regime {
         GradingRegimeType::QualitativePrimary => {
+            let course_subject_models: Vec<course_subjects::Model> = course_subjects_list
+                .iter()
+                .map(|(course_subject, _)| course_subject.clone())
+                .collect();
+            let primary_scores =
+                collect_primary_ebra_scores(&ctx.db, enrollment_id, &course_subject_models).await?;
             if !all_terms_complete || subjects.is_empty() || primary_scores.is_empty() {
                 return Err(errors::business_conflict(
                     "report_card_incomplete",
                     "Every subject must have its three terms closed before issuing the integral report card",
                 ));
             }
-            integral_letter = simple_average(&primary_scores)
-                .map(final_letter_from_score)
-                .map(|letter| final_letter_to_str(letter).to_string());
+            integral_letter = integral_letter_from_ebra_scores(&primary_scores);
         }
         GradingRegimeType::Quantitative120 => {
             let finals: Vec<Decimal> = annuals
