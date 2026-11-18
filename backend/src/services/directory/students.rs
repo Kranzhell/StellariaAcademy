@@ -2,7 +2,10 @@
 
 use loco_rs::model::query::PaginationQuery;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseTransaction, DbErr, TransactionTrait,
+    entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -13,6 +16,7 @@ use crate::{
     },
     services::directory::{
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
+        unique_violation_constraint,
     },
     views::{
         common::Page,
@@ -20,8 +24,11 @@ use crate::{
     },
 };
 
+/// Número de intentos ante una colisión concurrente del código autogenerado.
+const AUTO_CODE_ATTEMPTS: usize = 3;
+
 /// Crea un estudiante reutilizando una persona o creando una nueva en la misma
-/// transacción.
+/// transacción. Si no se envía `student_code`, se autogenera `EST-####`.
 ///
 /// # Errors
 ///
@@ -40,34 +47,89 @@ pub async fn create(ctx: &AppContext, req: &CreateStudentRequest) -> Result<Stud
         ));
     }
 
-    let student_code = trimmed_opt(&req.student_code);
-    let model = ActiveModel {
+    let model = match trimmed_opt(&req.student_code) {
+        Some(code) => insert_student(&txn, person_id, Some(code.clone()), req.admission_date, now)
+            .await
+            .map_err(|err| map_code_collision(err, &code))?,
+        None => insert_with_generated_code(&txn, person_id, req.admission_date, now).await?,
+    };
+    txn.commit().await?;
+
+    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
+    Ok(StudentResponse::from_parts(&model, &person))
+}
+
+/// Inserta la fila de estudiante con el código indicado.
+async fn insert_student(
+    db: &impl ConnectionTrait,
+    person_id: Uuid,
+    student_code: Option<String>,
+    admission_date: Option<chrono::NaiveDate>,
+    now: DateTimeWithTimeZone,
+) -> Result<students::Model, DbErr> {
+    ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         person_id: ActiveValue::Set(person_id),
-        student_code: ActiveValue::Set(student_code.clone()),
-        admission_date: ActiveValue::Set(req.admission_date),
+        student_code: ActiveValue::Set(student_code),
+        admission_date: ActiveValue::Set(admission_date),
         exit_date: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),
     }
-    .insert(&txn)
+    .insert(db)
     .await
-    .map_err(|err| {
-        map_unique_violation(
-            err,
-            "ux_students_code_active",
-            "student_code_taken",
-            format!(
-                "Student code '{}' is already in use",
-                student_code.as_deref().unwrap_or("")
-            ),
-        )
-    })?;
-    txn.commit().await?;
+}
 
-    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
-    Ok(StudentResponse::from_parts(&model, &person))
+fn map_code_collision(err: DbErr, code: &str) -> Error {
+    map_unique_violation(
+        err,
+        "ux_students_code_active",
+        "student_code_taken",
+        format!("Student code '{code}' is already in use"),
+    )
+}
+
+/// Inserta con un código secuencial libre. Cada intento usa un SAVEPOINT: en
+/// PostgreSQL una violación de índice único deja la transacción abortada
+/// (`25P02`) y solo `ROLLBACK TO SAVEPOINT` permite seguir dentro de ella.
+async fn insert_with_generated_code(
+    txn: &DatabaseTransaction,
+    person_id: Uuid,
+    admission_date: Option<chrono::NaiveDate>,
+    now: DateTimeWithTimeZone,
+) -> Result<students::Model> {
+    for _ in 0..AUTO_CODE_ATTEMPTS {
+        let code = students::Model::next_available_student_code(txn).await?;
+        let savepoint = txn.begin().await?;
+        match insert_student(
+            &savepoint,
+            person_id,
+            Some(code.clone()),
+            admission_date,
+            now,
+        )
+        .await
+        {
+            Ok(model) => {
+                savepoint.commit().await?;
+                return Ok(model);
+            }
+            Err(err) => {
+                let collision =
+                    unique_violation_constraint(&err) == Some("ux_students_code_active");
+                savepoint.rollback().await?;
+                if collision {
+                    continue;
+                }
+                return Err(map_code_collision(err, &code));
+            }
+        }
+    }
+    Err(errors::business_conflict(
+        "student_code_taken",
+        "Could not assign a unique student code",
+    ))
 }
 
 /// Lista estudiantes activos paginados.

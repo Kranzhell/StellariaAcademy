@@ -94,6 +94,40 @@ impl Model {
             .await?)
     }
 
+    /// Siguiente código libre `EST-####` para un estudiante nuevo.
+    ///
+    /// Solo considera filas activas: coincide con el alcance del índice
+    /// parcial `ux_students_code_active`. Los códigos ajenos al formato
+    /// secuencial se ignoran para no desplazar la numeración.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn next_available_student_code(db: &impl ConnectionTrait) -> ModelResult<String> {
+        let codes: Vec<Option<String>> = Entity::find()
+            .select_only()
+            .column(Column::StudentCode)
+            .filter(Column::DeletedAt.is_null())
+            .filter(Column::StudentCode.is_not_null())
+            .into_tuple()
+            .all(db)
+            .await?;
+        let next = codes
+            .into_iter()
+            .flatten()
+            .filter_map(|code| {
+                let digits = code.strip_prefix("EST-")?;
+                if digits.len() != 4 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return None;
+                }
+                digits.parse::<u64>().ok()
+            })
+            .max()
+            .unwrap_or(0)
+            + 1;
+        Ok(format!("EST-{next:04}"))
+    }
+
     /// Lista estudiantes activos con su persona, paginados.
     ///
     /// # Errors

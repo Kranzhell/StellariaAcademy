@@ -512,6 +512,8 @@ pub struct ListEmployeesQuery {
 pub struct CreateStudentRequest {
     pub person_id: Option<Uuid>,
     pub person: Option<PersonInput>,
+    /// Opcional: si no viene o viene vacío, el servicio lo autogenera.
+    #[serde(default)]
     pub student_code: Option<String>,
     pub admission_date: Option<NaiveDate>,
 }

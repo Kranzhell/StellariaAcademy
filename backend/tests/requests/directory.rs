@@ -761,6 +761,66 @@ async fn create_student_returns_201_and_rejects_a_taken_code() {
 }
 
 #[tokio::test]
+async fn create_student_autogenerates_sequential_code_when_omitted() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let first = create_student(
+        &app,
+        &token,
+        json!({ "person": { "first_names": "Auto", "last_names": "Uno" } }),
+    )
+    .await;
+    let second = create_student(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Auto", "last_names": "Dos" },
+            "student_code": ""
+        }),
+    )
+    .await;
+    let manual = create_student(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Manual", "last_names": "Tres" },
+            "student_code": "EST-0100"
+        }),
+    )
+    .await;
+    let third = create_student(
+        &app,
+        &token,
+        json!({ "person": { "first_names": "Auto", "last_names": "Cuatro" } }),
+    )
+    .await;
+    let foreign = create_student(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Manual", "last_names": "Cinco" },
+            "student_code": "EXT-9999"
+        }),
+    )
+    .await;
+    let fourth = create_student(
+        &app,
+        &token,
+        json!({ "person": { "first_names": "Auto", "last_names": "Seis" } }),
+    )
+    .await;
+
+    assert_eq!(first["student_code"], "EST-0001");
+    assert_eq!(second["student_code"], "EST-0002");
+    assert_eq!(manual["student_code"], "EST-0100");
+    assert_eq!(third["student_code"], "EST-0101");
+    assert_eq!(foreign["student_code"], "EXT-9999");
+    // Un código ajeno a la serie no desplaza la numeración secuencial.
+    assert_eq!(fourth["student_code"], "EST-0102");
+}
+
+#[tokio::test]
 async fn create_student_rejects_a_person_that_is_already_a_student() {
     let app = TestApp::spawn().await;
     let (token, key, value) = director_session(&app).await;
