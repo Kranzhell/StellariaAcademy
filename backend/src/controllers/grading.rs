@@ -5,6 +5,7 @@
 //! lectura/escritura de grading los aporta RBAC; el recorte por materia lo
 //! aplica el servicio con `TeacherScope`.
 
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use loco_rs::prelude::*;
@@ -19,14 +20,14 @@ use crate::{
     services::{
         grading::{
             access::GradingAccess, annual, evaluations, gradebook, grades, remediation,
-            report_card, scope, term_results,
+            report_card, report_pdf, scope, term_results,
         },
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
         CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, GradebookQuery,
         ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery, ListTermResultsQuery,
-        RemediationRequest, UpdateEvaluationRequest, VoidGradeRequest,
+        RemediationRequest, ReportCardPdfQuery, UpdateEvaluationRequest, VoidGradeRequest,
     },
 };
 
@@ -286,6 +287,42 @@ async fn get_report_card(
 }
 
 #[debug_handler]
+async fn get_report_card_pdf(
+    State(ctx): State<AppContext>,
+    Path(enrollment_id): Path<Uuid>,
+    Query(query): Query<ReportCardPdfQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    pdf_response(report_pdf::enrollment_pdf(&ctx, enrollment_id, query.term_id, &access).await?)
+}
+
+#[debug_handler]
+async fn get_course_report_cards_pdf(
+    State(ctx): State<AppContext>,
+    Path(course_id): Path<Uuid>,
+    Query(query): Query<ReportCardPdfQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let access = access_for(&ctx, &user).await?;
+    pdf_response(report_pdf::course_pdf(&ctx, course_id, query.term_id, &access).await?)
+}
+
+fn pdf_response(file: report_pdf::PdfFile) -> Result<Response> {
+    format::render()
+        .header(
+            "Content-Disposition",
+            format!("attachment; filename=\"{}\"", file.filename),
+        )
+        .response()
+        .header("Content-Type", "application/pdf")
+        .body(Body::from(file.bytes))
+        .map_err(Into::into)
+}
+
+#[debug_handler]
 async fn get_gradebook(
     State(ctx): State<AppContext>,
     Query(query): Query<GradebookQuery>,
@@ -357,6 +394,14 @@ pub fn routes() -> Routes {
         .add(
             "/enrollments/{enrollment_id}/report-card",
             get(get_report_card),
+        )
+        .add(
+            "/enrollments/{enrollment_id}/report-card/pdf",
+            get(get_report_card_pdf),
+        )
+        .add(
+            "/courses/{course_id}/report-cards/pdf",
+            get(get_course_report_cards_pdf),
         )
         .add("/gradebook", get(get_gradebook))
         .add("/my-scope", get(get_my_scope))

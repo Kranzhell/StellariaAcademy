@@ -101,6 +101,17 @@ pub fn username_taken() -> Error {
     )
 }
 
+/// `409 course_no_active_enrollments` — la sección no tiene matrículas activas
+/// para generar el boletín por lote.
+#[must_use]
+pub fn course_no_active_enrollments() -> Error {
+    custom(
+        StatusCode::CONFLICT,
+        "course_no_active_enrollments",
+        "The course has no active enrollments",
+    )
+}
+
 /// `400 <code>` — violación de una regla de negocio.
 #[must_use]
 pub fn business_rule(code: &str, message: impl Into<String>) -> Error {

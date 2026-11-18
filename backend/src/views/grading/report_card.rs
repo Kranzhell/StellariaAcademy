@@ -4,7 +4,7 @@
 //! promedio general de Bachillerato y el literal integral del grado de
 //! Primaria. El literal integral se calcula al vuelo: no se persiste.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{academic_levels, courses, people, students};
@@ -12,6 +12,12 @@ use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 use crate::views::grading::{
     AnnualResultSummary, TermEvaluationSummary, decimal_string, qualitative_ebra_to_str,
 };
+
+/// Parámetros compartidos por los endpoints PDF del boletín.
+#[derive(Debug, Deserialize)]
+pub struct ReportCardPdfQuery {
+    pub term_id: Uuid,
+}
 
 #[derive(Debug, Serialize)]
 pub struct ReportCardStudentSummary {

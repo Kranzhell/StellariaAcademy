@@ -8,6 +8,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilt
 use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::term_subject_results,
+    courses::{self},
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -2555,4 +2556,235 @@ async fn published_evaluations_are_editable_and_only_deletable_without_grades() 
     let (status, body) = delete_evaluation(&app, &token, &id_of(&graded)).await;
     assert_eq!(status, 409);
     assert_eq!(error_code(&body), "evaluation_has_grades");
+}
+
+// ── Etapa 11: boletines PDF ─────────────────────────────────────────────────
+
+/// Prepara un curso de Primaria con un indicador publicado y un alumno.
+async fn report_pdf_fixture(
+    app: &TestApp,
+    token: &str,
+    suffix: &str,
+) -> (String, String, String, String, String, String) {
+    let year = create_year(app, token, 2026).await;
+    let year_id = id_of(&year);
+    let terms = terms_of_year(app, token, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        open_term(app, token, &year_id, term_id).await;
+    }
+    let primary = level_by_number(app, token, "primary", 4).await;
+    let teacher = create_employee(app, token, &format!("DOC-PDF-{suffix}"), "teacher").await;
+    let subject = create_subject(app, token, &format!("Materia {suffix}"), false).await;
+    let course = create_course(app, token, &year_id, &primary, Some(&teacher)).await;
+    let course_subject = add_course_subject(app, token, &course, &subject, None).await;
+    let evaluation = create_evaluation(
+        app,
+        token,
+        &course_subject.id,
+        &term_ids[0],
+        &format!("Indicador {suffix}"),
+        None,
+    )
+    .await;
+    publish(app, token, &id_of(&evaluation)).await;
+    let student = create_student(app, token, &format!("EST-PDF-{suffix}")).await;
+    let enrollment = create_enrollment(app, token, &student, &course).await;
+    put_ebra(app, token, &id_of(&evaluation), &enrollment, "E").await;
+    (
+        term_ids[0].clone(),
+        term_ids[2].clone(),
+        teacher,
+        course,
+        enrollment,
+        year_id,
+    )
+}
+
+#[tokio::test]
+async fn report_pdf_individual_returns_pdf_bytes_and_filename() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, _course, enrollment_id, _) =
+        report_pdf_fixture(&app, &director, "IND").await;
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert!(response.content_type().contains("application/pdf"));
+    assert!(response.as_bytes().starts_with(b"%PDF-"));
+    let disposition = response
+        .header("content-disposition")
+        .to_str()
+        .expect("cabecera ASCII")
+        .to_string();
+    assert!(disposition.contains("attachment; filename=\"boletin-"));
+    assert!(disposition.contains("-lapso-1.pdf"));
+}
+
+#[tokio::test]
+async fn report_pdf_batch_returns_all_students_and_rejects_empty_section() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, course, enrollment_id, year_id) =
+        report_pdf_fixture(&app, &director, "LOTE").await;
+
+    // Segundo estudiante de la misma sección, ordenado alfabéticamente.
+    let other = create_student(&app, &director, "EST-PDF-LOTE-2").await;
+    let other_enrollment = create_enrollment(&app, &director, &other, &course).await;
+    assert_ne!(other_enrollment, enrollment_id);
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert!(response.as_bytes().starts_with(b"%PDF-"));
+    let disposition = response
+        .header("content-disposition")
+        .to_str()
+        .expect("cabecera ASCII")
+        .to_string();
+    assert!(disposition.contains("boletines-seccion-"));
+
+    // Curso sin matrículas activas → error tipado, nunca un PDF vacío.
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let empty = create_course(&app, &director, &year_id, &primary, None).await;
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{empty}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 409);
+    assert_eq!(error_code(&response.text()), "course_no_active_enrollments");
+}
+
+#[tokio::test]
+async fn report_pdf_is_restricted_to_the_homeroom_teacher() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, homeroom, course, enrollment_id, year_id) =
+        report_pdf_fixture(&app, &director, "AUTH").await;
+
+    let specialist = create_employee(&app, &director, "DOC-PDF-ESP", "teacher").await;
+    let other_guide = create_employee(&app, &director, "DOC-PDF-OTRO", "teacher").await;
+    let specialty = create_subject(&app, &director, "Especialidad PDF", true).await;
+    add_course_subject(&app, &director, &course, &specialty, Some(&specialist)).await;
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let other_course = create_course(&app, &director, &year_id, &primary, Some(&other_guide)).await;
+
+    let homeroom_token = teacher_session(&app, &homeroom, "guiapdf@test.edu").await;
+    let specialist_token = teacher_session(&app, &specialist, "esppdf@test.edu").await;
+    let other_token = teacher_session(&app, &other_guide, "otropdf@test.edu").await;
+
+    for token in [&specialist_token, &other_token] {
+        let (key, value) = header(token);
+        let response = app
+            .server
+            .get(&format!(
+                "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={term_id}"
+            ))
+            .add_header(key, value)
+            .await;
+        assert_eq!(response.status_code(), 403);
+        assert_eq!(error_code(&response.text()), "forbidden");
+
+        let (key, value) = header(token);
+        let response = app
+            .server
+            .get(&format!(
+                "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}"
+            ))
+            .add_header(key, value)
+            .await;
+        assert_eq!(response.status_code(), 403);
+    }
+
+    let (key, value) = header(&homeroom_token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert!(response.as_bytes().starts_with(b"%PDF-"));
+
+    let (key, value) = header(&homeroom_token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{other_course}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 403);
+}
+
+#[tokio::test]
+async fn report_pdf_third_term_renders_and_high_school_is_rejected() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (_first, third, _teacher, course, enrollment_id, _year_id) =
+        report_pdf_fixture(&app, &director, "FINAL").await;
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={third}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert!(response.as_bytes().starts_with(b"%PDF-"));
+
+    // El formato de Bachillerato no existe: se rechaza igual que el resto de
+    // endpoints de la Etapa 6, aunque el curso se haya insertado directamente.
+    let levels = levels(&app, &director).await;
+    let high_school = levels
+        .iter()
+        .find(|level| level["stage"] == "high_school")
+        .and_then(|level| level["id"].as_str())
+        .expect("nivel de Bachillerato")
+        .to_string();
+    let course_row = courses::Entity::find_by_id(uuid(&course))
+        .one(&app.app_context.db)
+        .await
+        .expect("curso")
+        .expect("curso");
+    let mut active: courses::ActiveModel = course_row.into();
+    active.academic_level_id = ActiveValue::Set(uuid(&high_school));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("cambio de nivel");
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={third}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 409);
+    assert_eq!(error_code(&response.text()), "high_school_stage_disabled");
 }
