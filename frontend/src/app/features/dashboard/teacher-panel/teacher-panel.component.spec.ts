@@ -106,6 +106,22 @@ describe('TeacherPanelComponent', () => {
     expect(panel.textContent).toContain('Matemática');
   });
 
+  it('no repite el curso en las tarjetas de materias del docente guía', async () => {
+    await createComponent(course(TEACHER_ID));
+    const card = fixture.debugElement.query(By.css('[data-testid="gradebook-link"]'))
+      .nativeElement as HTMLElement;
+    expect(card.textContent).toContain('Matemática');
+    expect(card.textContent).not.toContain('3.er Grado');
+  });
+
+  it('muestra solo grado y sección en las tarjetas del especialista', async () => {
+    await createComponent(course(null));
+    const card = fixture.debugElement.query(By.css('[data-testid="gradebook-link"]'))
+      .nativeElement as HTMLElement;
+    expect(card.textContent).toContain('3.er Grado «A»');
+    expect(card.textContent).not.toContain('Matemática');
+  });
+
   it('muestra el rol de apoyo en modo lectura para auxiliares y suplentes', async () => {
     await createComponent(course(null, TEACHER_ID));
     const panel = fixture.nativeElement as HTMLElement;

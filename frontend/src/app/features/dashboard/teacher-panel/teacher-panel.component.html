@@ -47,8 +47,7 @@
                 [routerLink]="['/grading/gradebook']"
                 [queryParams]="{ course_subject_id: card.id, term_id: card.termId }"
                 class="block h-full bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-                <h3 class="font-semibold text-(--color-text) mb-1">{{ card.title }}</h3>
-                <p class="text-sm text-(--color-text-muted) mb-3">{{ card.courseLabel }}</p>
+                <h3 class="font-semibold text-(--color-text) mb-3">{{ card.title }}</h3>
                 <span class="inline-flex items-center gap-2 text-sm font-medium text-(--color-accent)">
                   <span class="material-symbols-outlined text-base" aria-hidden="true">edit_note</span>
                   Cargar Notas / Indicadores

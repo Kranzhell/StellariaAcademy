@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
 import { GradingService } from '@features/grading/grading.service';
 import { MyScopeResponse } from '@features/grading/grading.types';
 
@@ -73,7 +74,7 @@ export class TeacherPanelComponent {
   readonly courseLabel = computed(() => {
     const course = this.mainCourse();
     return course
-      ? `${course.academic_level?.name ?? 'Curso'} · Sección ${course.section}`
+      ? courseSectionBadge(course.academic_level?.name, course.section)
       : '';
   });
   readonly students = computed(() => {
@@ -95,8 +96,8 @@ export class TeacherPanelComponent {
         id: subject.id,
         title: subject.subject_name,
         courseLabel: course
-          ? `${course.academic_level?.name ?? 'Curso'} · Sección ${course.section}`
-          : `Sección ${subject.course_section}`,
+          ? courseSectionBadge(course.academic_level?.name, course.section)
+          : courseSectionBadge(null, subject.course_section),
         termId: subject.available_terms[0]?.id ?? null,
       };
     }),
