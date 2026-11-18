@@ -22,11 +22,9 @@ import {
 import {
   evaluationStatusLabel,
   evaluationStatusTone,
-  formatDate,
 } from '@features/grading/utils/grading-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 
@@ -51,7 +49,6 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,
-    DateInputComponent,
     WizardFormDialogComponent,
   ],
   templateUrl: './evaluations-list.component.html',
@@ -142,7 +139,6 @@ export class EvaluationsListComponent {
     title: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     description: new FormControl('', { nonNullable: true }),
     weight_percentage: new FormControl<number | null>(null, { validators: [Validators.min(0.01), Validators.max(100)] }),
-    due_on: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
@@ -273,10 +269,6 @@ export class EvaluationsListComponent {
     return evaluationStatusTone(s);
   }
 
-  protected dueOnLabel(e: EvaluationResponse): string {
-    return formatDate(e.due_on);
-  }
-
   /** Pesos acumulados del lapso; solo Bachillerato pondera evaluaciones. */
   protected weightLabel(): string {
     const total = this.termWeightTotal();
@@ -319,7 +311,6 @@ export class EvaluationsListComponent {
       title: '',
       description: '',
       weight_percentage: null,
-      due_on: '',
     });
     this.createTermOptions.set([]);
     this.createCourseSubjectOptions.set([]);
@@ -363,7 +354,6 @@ export class EvaluationsListComponent {
       title: raw.title.trim(),
       description: raw.description.trim() || undefined,
       weight_percentage: raw.weight_percentage ?? undefined,
-      due_on: raw.due_on || undefined,
     };
     this.grading
       .createEvaluation(raw.course_subject_id, request)

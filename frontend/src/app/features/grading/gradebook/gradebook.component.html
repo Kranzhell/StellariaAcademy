@@ -292,10 +292,6 @@
           <span class="text-(--color-text-muted)">Descripción (opcional)</span>
           <textarea formControlName="description" rows="3" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"></textarea>
         </label>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Fecha de entrega (opcional)</span>
-          <input type="date" formControlName="due_on" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
-        </label>
         @if (createError(); as err) {
           <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
         }

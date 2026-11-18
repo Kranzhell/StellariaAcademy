@@ -15,11 +15,9 @@ import {
 import {
   evaluationStatusLabel,
   evaluationStatusTone,
-  formatDate,
   formatDateTime,
 } from '@features/grading/utils/grading-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
-import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
@@ -30,7 +28,6 @@ import { ToastService } from '@shared/toast/toast.service';
     RouterLink,
     ReactiveFormsModule,
     ConfirmDialogComponent,
-    DateInputComponent,
     FormDialogComponent,
     TextInputComponent,
   ],
@@ -92,7 +89,6 @@ export class EvaluationDetailComponent {
     weight_percentage: new FormControl<number | null>(null, {
       validators: [Validators.min(0.01), Validators.max(100)],
     }),
-    due_on: new FormControl('', { nonNullable: true }),
   });
 
   protected readonly canManage = computed(() =>
@@ -145,10 +141,6 @@ export class EvaluationDetailComponent {
 
   protected statusTone(s: EvaluationResponse['status']): string {
     return evaluationStatusTone(s);
-  }
-
-  protected dueOnLabel(e: EvaluationResponse): string {
-    return formatDate(e.due_on);
   }
 
   protected publishedAtLabel(e: EvaluationResponse): string {
@@ -217,7 +209,6 @@ export class EvaluationDetailComponent {
       title: e.title,
       description: e.description ?? '',
       weight_percentage: e.weight_percentage !== null ? Number(e.weight_percentage) : null,
-      due_on: e.due_on ?? '',
     });
     this.editOpen.set(true);
   }
@@ -238,7 +229,6 @@ export class EvaluationDetailComponent {
     const input: UpdateEvaluationRequest = {
       title: raw.title.trim(),
       description: description ? description : null,
-      due_on: raw.due_on || null,
     };
     if (this.editShowWeight() && raw.weight_percentage !== null) {
       input.weight_percentage = raw.weight_percentage;

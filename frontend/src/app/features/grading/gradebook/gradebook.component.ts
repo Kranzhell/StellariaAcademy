@@ -136,7 +136,6 @@ export class GradebookComponent implements OnInit {
       validators: [Validators.required, Validators.maxLength(150)],
     }),
     description: new FormControl('', { nonNullable: true }),
-    due_on: new FormControl('', { nonNullable: true }),
   });
 
   // ── Diálogo: editar indicador ────────────────────────────────────────────
@@ -508,7 +507,7 @@ export class GradebookComponent implements OnInit {
 
   protected openCreate(): void {
     this.createError.set(null);
-    this.createForm.reset({ title: '', description: '', due_on: '' });
+    this.createForm.reset({ title: '', description: '' });
     this.createOpen.set(true);
   }
 
@@ -532,7 +531,6 @@ export class GradebookComponent implements OnInit {
         term_id: termId,
         title: raw.title.trim(),
         description: raw.description.trim() || undefined,
-        due_on: raw.due_on || undefined,
         auto_publish: true,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))

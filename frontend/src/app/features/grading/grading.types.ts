@@ -89,7 +89,6 @@ export interface CreateEvaluationRequest {
   title: string;
   description?: string;
   weight_percentage?: number;
-  due_on?: string;
   /// Crea la evaluación ya publicada, lista para calificar en un solo paso.
   auto_publish?: boolean;
 }
@@ -98,7 +97,6 @@ export interface UpdateEvaluationRequest {
   title?: string;
   description?: string | null;
   weight_percentage?: number;
-  due_on?: string | null;
   teacher_assignment_id?: string | null;
   status?: EvaluationStatus;
 }

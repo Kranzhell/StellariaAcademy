@@ -127,12 +127,6 @@
                   @if (filterRegime() === 'quantitative_1_20' && evaluation.weight_percentage) {
                     <span>{{ evaluation.weight_percentage }}%</span>
                   }
-                  @if (evaluation.due_on) {
-                    <span class="flex items-center gap-1">
-                      <span class="material-symbols-outlined text-base" aria-hidden="true">event</span>
-                      {{ dueOnLabel(evaluation) }}
-                    </span>
-                  }
                 </span>
               </div>
             </a>
@@ -243,11 +237,6 @@
           [touched]="createForm.controls.weight_percentage.touched"
           [formControl]="createForm.controls.weight_percentage" />
       }
-      <stl-date-input
-        inputId="eval-due-on"
-        label="Fecha de entrega (opcional)"
-        helperText="Formato DD/MM/AAAA."
-        [formControl]="createForm.controls.due_on" />
       <stl-text-input
         inputId="eval-description"
         label="Descripción (opcional)"

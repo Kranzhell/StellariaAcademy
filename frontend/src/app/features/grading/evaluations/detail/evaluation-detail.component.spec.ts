@@ -128,7 +128,6 @@ describe('EvaluationDetailComponent', () => {
     component['editForm'].controls.title.setValue('Examen corregido');
     component['editForm'].controls.description.setValue('');
     component['editForm'].controls.weight_percentage.setValue(40);
-    component['editForm'].controls.due_on.setValue('2026-09-15');
     component['submitEdit']();
 
     const request = http.expectOne(
@@ -138,7 +137,6 @@ describe('EvaluationDetailComponent', () => {
     expect(request.request.body).toEqual({
       title: 'Examen corregido',
       description: null,
-      due_on: '2026-09-15',
       weight_percentage: 40,
     });
     request.flush({

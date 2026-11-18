@@ -136,12 +136,6 @@
           <dd class="text-sm text-(--color-text)" data-testid="term-weight-total">{{ weightLabel() }}</dd>
         </div>
       }
-      @if (e.due_on) {
-        <div class="flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de entrega</dt>
-          <dd class="text-sm text-(--color-text)">{{ dueOnLabel(e) }}</dd>
-        </div>
-      }
       @if (e.published_at) {
         <div class="flex flex-col gap-1">
           <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Publicada</dt>
@@ -229,11 +223,6 @@
           [touched]="editForm.controls.weight_percentage.touched"
           [formControl]="editForm.controls.weight_percentage" />
       }
-      <stl-date-input
-        inputId="edit-evaluation-due-on"
-        label="Fecha de entrega (opcional)"
-        helperText="Si la dejas vacía, se borra la fecha actual."
-        [formControl]="editForm.controls.due_on" />
     </form>
   </stl-form-dialog>
 }
