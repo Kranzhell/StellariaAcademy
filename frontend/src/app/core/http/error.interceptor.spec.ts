@@ -45,6 +45,24 @@ describe('errorInterceptor', () => {
     });
   });
 
+  it('preserves the raw Blob so PDF downloads can show the backend error', () => {
+    let received: { raw?: Blob } | undefined;
+    const raw = new Blob([JSON.stringify({ error: 'forbidden', description: 'Sin acceso' })], {
+      type: 'application/json',
+    });
+
+    TestBed.inject(HttpClient)
+      .get('/courses/1/report-cards/pdf', { responseType: 'blob' })
+      .subscribe({ error: (err) => (received = err) });
+
+    http.expectOne('/courses/1/report-cards/pdf').flush(raw, {
+      status: 403,
+      statusText: 'Forbidden',
+    });
+
+    expect(received?.raw).toBe(raw);
+  });
+
   it('clears the session and redirects to login on 401 outside auth endpoints', () => {
     session.start({
       token: 'jwt-test',

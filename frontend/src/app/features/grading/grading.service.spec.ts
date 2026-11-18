@@ -73,6 +73,28 @@ describe('GradingService', () => {
     req.flush({});
   });
 
+  it('downloadReportCardPdf pide el PDF individual como Blob', () => {
+    service.downloadReportCardPdf('enr-1', 'term-3').subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/enrollments/enr-1/report-card/pdf`,
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    expect(req.request.params.get('term_id')).toBe('term-3');
+    req.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+  });
+
+  it('downloadCourseReportCardsPdf pide el lote de la sección como Blob', () => {
+    service.downloadCourseReportCardsPdf('course-1', 'term-2').subscribe();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    expect(req.request.params.get('term_id')).toBe('term-2');
+    req.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+  });
+
   it('calculateTermResults hace POST al cierre de lapso', () => {
     service.calculateTermResults('cs-1', 'term-1').subscribe();
     const req = http.expectOne(

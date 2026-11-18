@@ -44,7 +44,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         error: body?.error ?? 'unknown_error',
         message: body?.description ?? body?.message ?? err.message,
       };
-      return throwError(() => ({ status: err.status, ...appError }));
+      // Con `responseType: 'blob'` el cuerpo es un Blob y el interceptor no
+      // puede leerlo aquí: se preserva para que la capa de descarga decodifique
+      // el JSON de error del backend y muestre su mensaje real.
+      const rawBody = err.error instanceof Blob ? { raw: err.error } : {};
+      return throwError(() => ({ status: err.status, ...appError, ...rawBody }));
     }),
   );
 };

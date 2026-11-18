@@ -183,6 +183,20 @@ export class GradingService {
     );
   }
 
+  downloadReportCardPdf(enrollmentId: string, termId: string): Observable<Blob> {
+    return this.http.get(`/enrollments/${enrollmentId}/report-card/pdf`, {
+      params: this.buildParams({ term_id: termId }),
+      responseType: 'blob',
+    });
+  }
+
+  downloadCourseReportCardsPdf(courseId: string, termId: string): Observable<Blob> {
+    return this.http.get(`/courses/${courseId}/report-cards/pdf`, {
+      params: this.buildParams({ term_id: termId }),
+      responseType: 'blob',
+    });
+  }
+
   getGradebook(courseSubjectId: string, termId: string): Observable<GradebookResponse> {
     return this.http.get<GradebookResponse>('/gradebook', {
       params: this.buildParams({
