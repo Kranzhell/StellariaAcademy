@@ -237,6 +237,23 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   (`409 evaluation_has_grades`). La Planilla crea indicadores, los edita/cierra
   por columna y consolida el lapso sin salir. Anuales ocultan reparación y
   promedios `1–20` (motor intacto). Ver ADR-0013.
+- **Etapa 10 — Pulido de UX docente (ver ADR-0014)**: la Planilla ya **no** muestra
+  la columna «Definitiva del Lapso» ni botón de consolidación en Primaria: cada
+  alta/reemplazo/anulación de nota EBRA (`services/grading/grades.rs`) recalcula
+  por moda y hace upsert de `student_term_results` en la misma transacción (sin
+  tocar `closed_at`), y el cierre administrativo del lapso
+  (`services/academic_calendar/terms.rs`, `is_open: false`) calcula todas las
+  materias de Primaria pendientes. Sin notas válidas se borra la fila. Preescolar
+  conserva solo «Observaciones del Lapso»; un badge muestra
+  «Lapso Abierto» / «Lapso Consolidado / Cerrado» y con el lapso cerrado se
+  deshabilitan celdas y botones de escritura. La tabla lleva `N.º`, `Estudiante`
+  (`Apellidos, Nombres`) e indicadores, ordenada en servidor. Docente guía ve el
+  curso fijo (se oculta su selector), especialista ve la materia fija; el Panel
+  no repite curso/materia y el formato es `Nivel «Sección»`. `POST /students`
+  autogenera `student_code` secuencial `EST-0001`… (con SAVEPOINT por reintento
+  ante colisión); el alta no lo pide y la ficha lo muestra solo como dato
+  informativo. Contratos aditivos: `level_name` en `my-scope` e
+  `is_open`/`force_open` en `TermEvaluationSummary`.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
