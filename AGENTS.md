@@ -172,8 +172,8 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `teacher_already_assigned_in_year`, `specialty_already_assigned_in_year`,
   `subject_not_specialty`,
   `student_already_enrolled_in_year`, `student_already_enrolled_in_course`,
-  `enrollment_invalid_status_transition`, `high_school_stage_disabled` y
-  `academic_level_inactive`.
+  `enrollment_invalid_status_transition`, `high_school_stage_disabled`,
+  `academic_level_inactive` y `course_no_active_enrollments` (boletines PDF).
   La administración de cuentas (`/api/v1/users`) añade
   `employee_already_has_user` y `username_taken`, y reutiliza `email_taken`.
 - **Etapa 6 — Bachillerato apagado (TODO a futuro)**: solo Preescolar y
@@ -254,6 +254,22 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   ante colisión); el alta no lo pide y la ficha lo muestra solo como dato
   informativo. Contratos aditivos: `level_name` en `my-scope` e
   `is_open`/`force_open` en `TermEvaluationSummary`.
+- **Etapa 11 — Boletines PDF con Typst (ver ADR-0015)**: motor `typst` +
+  `typst-pdf` en memoria, sin subprocesos ni `lopdf`; `World` determinista con
+  plantilla (`backend/assets/templates/boletin.typ`), fuentes Carlito
+  embebidos, y datos inyectados como `/data.json`. Endpoints
+  `GET /api/v1/enrollments/{id}/report-card/pdf?term_id=` y
+  `GET /api/v1/courses/{id}/report-cards/pdf?term_id=` (`application/pdf` +
+  `Content-Disposition`). Misma autorización del boletín integral: roles
+  globales y solo el Docente Guía entre docentes (`403` para especialistas,
+  auxiliares y suplentes). Lote en una sola pasada con `#pagebreak(weak: true)`,
+  ordenado por apellidos; sin matrículas activas responde `409
+  course_no_active_enrollments` y un fallo individual aborta el lote.
+  Bachillerato responde `409 high_school_stage_disabled` (sin formato numérico).
+  El literal del 3.er Momento se calcula al vuelo con el helper compartido con
+  el boletín JSON; se descarta el algoritmo del 70 % del legado. UI: botones
+  individual/lote en `/grading/report-card` y en el Panel del Docente Guía;
+  errores `Blob` decodificados con `@core/utils/download-file.util.ts`.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
