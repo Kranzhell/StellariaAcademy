@@ -36,6 +36,8 @@ validator = { version = "0.20" }
 uuid = { version = "1.6", features = ["v4"] }
 dotenvy = { version = "0.15" }
 include_dir = { version = "0.7" }
+typst = "0.15"
+typst-pdf = "0.15"
 
 [[bin]]
 name = "stellaria_core-cli"
