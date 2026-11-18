@@ -24,7 +24,8 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{EnrollmentStatus, GradingRegimeType, QualitativeEbra},
-        course_subjects, enrollments, evaluations, student_evaluation_grades,
+        academic_levels, academic_terms, course_subjects, enrollments, evaluations,
+        student_evaluation_grades,
         term_subject_results::{ActiveModel, Model},
     },
     services::{
@@ -305,6 +306,48 @@ async fn calculate_primary(
         calculated,
         skipped,
     })
+}
+
+/// Completa las definitivas de Primaria pendientes al cerrar un lapso.
+///
+/// El cierre administrativo (`is_open = false`) recorre todas las materias de
+/// régimen `qualitative_primary` del año y consolida cada matrícula activa,
+/// aunque la docente nunca haya pulsado la planilla.
+///
+/// # Errors
+///
+/// Cuando el lapso no existe o falla la consulta o el cálculo.
+pub(crate) async fn ensure_primary_results_for_term(
+    db: &impl ConnectionTrait,
+    term_id: Uuid,
+    actor: Option<Uuid>,
+    now: DateTimeWithTimeZone,
+) -> Result<u64> {
+    let term = academic_terms::Entity::find_by_id(term_id)
+        .one(db)
+        .await?
+        .ok_or_else(|| errors::not_found_error("Academic term was not found"))?;
+    let pairs =
+        course_subjects::Model::list_active_for_school_year(db, term.school_year_id).await?;
+    let mut calculated = 0_u64;
+    for (course_subject, course) in pairs {
+        let Some(course) = course else {
+            continue;
+        };
+        let Some(level) = academic_levels::Entity::find_by_id(course.academic_level_id)
+            .one(db)
+            .await?
+        else {
+            continue;
+        };
+        if level.grading_regime != GradingRegimeType::QualitativePrimary {
+            continue;
+        }
+        let summary =
+            calculate_primary(db, course.id, course_subject.id, term_id, actor, now).await?;
+        calculated += summary.calculated;
+    }
+    Ok(calculated)
 }
 
 // ── Persistencia ───────────────────────────────────────────────────────────

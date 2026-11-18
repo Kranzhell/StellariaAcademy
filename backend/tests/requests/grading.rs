@@ -4,9 +4,12 @@
 //! Cubre los 7 escenarios de integración acordados para la fase.
 
 use axum::http::{HeaderName, HeaderValue};
-use sea_orm::{ActiveModelTrait, ActiveValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
-use stellaria_core::models::users::{self, RegisterParams};
+use stellaria_core::models::{
+    _entities::term_subject_results,
+    users::{self, RegisterParams},
+};
 use uuid::Uuid;
 
 use crate::common::TestApp;
@@ -1178,6 +1181,62 @@ async fn primary_term_result_is_recalculated_on_every_grade_write() {
     assert_eq!(status, 200, "anulación: {body}");
     let results = term_results(&app, &director, &cs.id, &term_id).await;
     assert!(results["items"].as_array().is_some_and(Vec::is_empty));
+}
+
+#[tokio::test]
+async fn closing_a_term_rebuilds_missing_primary_term_results() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let term = terms_of_year(&app, &director, &year_id).await;
+    let term_id = term[0]["id"].as_str().expect("term id").to_string();
+    open_term(&app, &director, &year_id, &term_id).await;
+    let teacher = create_employee(&app, &director, "DOC-CLOSE-TERM", "teacher").await;
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let math = create_subject(&app, &director, "Matemática Cierre", false).await;
+    let art = create_subject(&app, &director, "Arte Cierre", false).await;
+    let course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
+    let math_cs = add_course_subject(&app, &director, &course, &math, None).await;
+    let art_cs = add_course_subject(&app, &director, &course, &art, None).await;
+    let student = create_student(&app, &director, "EST-CLOSE-TERM").await;
+    let enrollment = create_enrollment(&app, &director, &student, &course).await;
+
+    for (cs, title, letter) in [
+        (&math_cs, "Indicador Mate", "E"),
+        (&art_cs, "Indicador Arte", "B"),
+    ] {
+        let evaluation = create_evaluation(&app, &director, &cs.id, &term_id, title, None).await;
+        publish(&app, &director, &id_of(&evaluation)).await;
+        put_ebra(&app, &director, &id_of(&evaluation), &enrollment, letter).await;
+    }
+
+    // Se retira una definitiva ya calculada: el cierre debe reconstruirla.
+    let stale = term_subject_results::Entity::find()
+        .filter(term_subject_results::Column::CourseSubjectId.eq(uuid(&math_cs.id)))
+        .all(&app.app_context.db)
+        .await
+        .expect("term results query");
+    assert_eq!(stale.len(), 1);
+    let active: term_subject_results::ActiveModel = stale[0].clone().into();
+    active
+        .delete(&app.app_context.db)
+        .await
+        .expect("term result deletion");
+
+    patch_term(
+        &app,
+        &director,
+        &year_id,
+        &term_id,
+        json!({ "is_open": false }),
+    )
+    .await;
+
+    let math_results = term_results(&app, &director, &math_cs.id, &term_id).await;
+    assert_eq!(math_results["items"][0]["qualitative_ebra"], "E");
+    let art_results = term_results(&app, &director, &art_cs.id, &term_id).await;
+    assert_eq!(art_results["items"][0]["qualitative_ebra"], "B");
 }
 
 // ── 6. Lapso cerrado y año cerrado bloquean escrituras ────────────────────

@@ -1,14 +1,14 @@
 //! Casos de uso del calendario académico: lapsos.
 
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, TransactionTrait};
+use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::SchoolYearStatus,
-        academic_terms::{ActiveModel as TermActive, Model as AcademicTerm},
+        academic_terms::{self, ActiveModel as TermActive, Model as AcademicTerm},
         school_years::Model as SchoolYear,
     },
     services::audit::{self, AuditActor, action},
@@ -101,6 +101,8 @@ pub async fn update(
     let force_open_changed = req
         .force_open
         .is_some_and(|value| value != previous_force_open);
+    // Solo la transición abierto → cerrado dispara la consolidación de Primaria.
+    let closing = req.is_open == Some(false) && term.is_open;
 
     let mut active: TermActive = term.into();
     active.start_date = ActiveValue::Set(new_start);
@@ -113,7 +115,21 @@ pub async fn update(
     }
 
     let txn = ctx.db.begin().await?;
+    // Serializa cierres concurrentes del mismo lapso.
+    academic_terms::Entity::find_by_id(term_id)
+        .lock_exclusive()
+        .one(&txn)
+        .await?;
     let updated = active.update(&txn).await?;
+    if closing {
+        crate::services::grading::term_results::ensure_primary_results_for_term(
+            &txn,
+            term_id,
+            actor.employee_id,
+            chrono::Utc::now().into(),
+        )
+        .await?;
+    }
     if force_open_changed {
         audit::record(
             &txn,
