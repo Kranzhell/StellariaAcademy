@@ -287,6 +287,35 @@ pub(super) async fn create_student(app: &TestApp, token: &str, code: &str) -> St
     id_of(&body_json(&body))
 }
 
+async fn create_named_student(
+    app: &TestApp,
+    token: &str,
+    code: &str,
+    first_names: &str,
+    last_names: &str,
+) -> String {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/students")
+        .add_header(key, value)
+        .json(&json!({
+            "person": {
+                "first_names": first_names,
+                "last_names": last_names
+            },
+            "student_code": code
+        }))
+        .await;
+    let status = response.status_code();
+    let body = response.text();
+    assert_eq!(
+        status, 201,
+        "create named student failed ({status}): {body}"
+    );
+    id_of(&body_json(&body))
+}
+
 pub(super) async fn create_enrollment(
     app: &TestApp,
     token: &str,
@@ -1959,6 +1988,56 @@ async fn annual_result_and_report_card_primary_aggregates_all_subjects_and_all_t
     assert_eq!(card["integral_letter"], "A");
 }
 
+// ── 10b. Orden alfabético de la planilla ───────────────────────────────────
+
+#[tokio::test]
+async fn gradebook_orders_enrollments_by_last_then_first_name() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let term = terms_of_year(&app, &director, &year_id).await;
+    let term_id = term[0]["id"].as_str().expect("term id").to_string();
+    let teacher = create_employee(&app, &director, "DOC-ORDEN", "teacher").await;
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let math = create_subject(&app, &director, "Matemática Orden", false).await;
+    let course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
+    let cs = add_course_subject(&app, &director, &course, &math, None).await;
+
+    for (code, first, last) in [
+        ("EST-ORD-1", "Beto", "Alvarez"),
+        ("EST-ORD-2", "Zoe", "Zamora"),
+        ("EST-ORD-3", "Ana", "Pérez"),
+        ("EST-ORD-4", "Ana", "Alvarez"),
+    ] {
+        let student = create_named_student(&app, &director, code, first, last).await;
+        create_enrollment(&app, &director, &student, &course).await;
+    }
+
+    let (status, book) = gradebook(&app, &director, &cs.id, &term_id).await;
+    assert_eq!(status, 200, "gradebook ordenado: {book}");
+    let ordered: Vec<(String, String)> = book["enrollments"]
+        .as_array()
+        .expect("enrollments")
+        .iter()
+        .map(|row| {
+            (
+                row["last_names"].as_str().unwrap_or_default().to_string(),
+                row["first_names"].as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        ordered,
+        vec![
+            ("Alvarez".to_string(), "Ana".to_string()),
+            ("Alvarez".to_string(), "Beto".to_string()),
+            ("Pérez".to_string(), "Ana".to_string()),
+            ("Zamora".to_string(), "Zoe".to_string()),
+        ]
+    );
+}
+
 // ── 11. my-scope, gradebook y boletín: alcance docente y guía ─────────────
 
 #[tokio::test]
@@ -2033,6 +2112,12 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     );
     assert_eq!(scope_item(&scope, &math_cs.id)["can_write"], true);
     assert_eq!(scope_item(&scope, &history_cs.id)["can_write"], false);
+    assert!(
+        scope_item(&scope, &math_cs.id)["level_name"]
+            .as_str()
+            .is_some_and(|name| !name.is_empty()),
+        "my-scope debe traer el nivel legible del curso"
+    );
 
     // Gradebook: asignación directa escribe; la guía de la sección solo lee.
     let (status, math_book) = gradebook(&app, &guide_token, &math_cs.id, &term_id).await;
@@ -2057,6 +2142,8 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
         math_book["course_subject"]["grading_regime"],
         "qualitative_primary"
     );
+    assert_eq!(math_book["term"]["is_open"], true);
+    assert_eq!(math_book["term"]["force_open"], false);
 
     let (status, history_book) = gradebook(&app, &guide_token, &history_cs.id, &term_id).await;
     assert_eq!(

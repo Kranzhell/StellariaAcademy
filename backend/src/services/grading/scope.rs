@@ -132,6 +132,9 @@ pub async fn my_scope(
             id: course_subject.id,
             course_id: course.id,
             course_section: course.section.clone(),
+            level_name: levels_by_id
+                .get(&course.academic_level_id)
+                .map(|level| level.name.clone()),
             subject_id: course_subject.subject_id,
             subject_name: subject.name.clone(),
             course_stage: stage.to_string(),

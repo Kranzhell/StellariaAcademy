@@ -10,6 +10,9 @@ pub struct MyScopeCourseSubject {
     pub id: Uuid,
     pub course_id: Uuid,
     pub course_section: String,
+    /// Nombre del nivel (`4.to Grado`) para rotular curso sin recurrir a otro
+    /// endpoint; `None` si el nivel ya no existe.
+    pub level_name: Option<String>,
     pub subject_id: Uuid,
     pub subject_name: String,
     pub course_stage: String,

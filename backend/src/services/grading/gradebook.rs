@@ -107,7 +107,7 @@ pub async fn get(
         .map(|student| (student.id, student))
         .collect();
 
-    let enrollments_response: Vec<GradebookEnrollment> = enrollments
+    let mut enrollments_response: Vec<GradebookEnrollment> = enrollments
         .iter()
         .map(|enrollment| {
             let student = students_by_id.get(&enrollment.student_id);
@@ -122,6 +122,34 @@ pub async fn get(
             }
         })
         .collect();
+    // Orden alfabético (apellidos, nombres) para el N.º de lista de la planilla.
+    enrollments_response.sort_by(|left, right| {
+        left.last_names
+            .as_deref()
+            .unwrap_or_default()
+            .to_lowercase()
+            .cmp(
+                &right
+                    .last_names
+                    .as_deref()
+                    .unwrap_or_default()
+                    .to_lowercase(),
+            )
+            .then_with(|| {
+                left.first_names
+                    .as_deref()
+                    .unwrap_or_default()
+                    .to_lowercase()
+                    .cmp(
+                        &right
+                            .first_names
+                            .as_deref()
+                            .unwrap_or_default()
+                            .to_lowercase(),
+                    )
+            })
+            .then_with(|| left.id.cmp(&right.id))
+    });
 
     let grade_models = student_evaluation_grades::Model::list_valid_for_term(
         &ctx.db,

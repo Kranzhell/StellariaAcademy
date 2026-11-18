@@ -163,6 +163,9 @@ pub struct TermEvaluationSummary {
     pub id: uuid::Uuid,
     pub term_number: i16,
     pub name: Option<String>,
+    /// Estado del lapso para que la planilla distinga edición de solo lectura.
+    pub is_open: bool,
+    pub force_open: bool,
 }
 
 impl From<&academic_terms::Model> for TermEvaluationSummary {
@@ -171,6 +174,8 @@ impl From<&academic_terms::Model> for TermEvaluationSummary {
             id: model.id,
             term_number: model.term_number,
             name: model.name.clone(),
+            is_open: model.is_open,
+            force_open: model.force_open,
         }
     }
 }
