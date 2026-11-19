@@ -20,9 +20,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 RUN rustup target add x86_64-unknown-linux-musl
 
-ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc \
-    CC_x86_64_unknown_linux_musl=musl-gcc \
-    RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-static"
+ENV CC_x86_64_unknown_linux_musl=musl-gcc \
+    RUSTFLAGS="-C target-feature=+crt-static"
 ARG BUILD_SHA=dev
 ENV BUILD_SHA=$BUILD_SHA
 

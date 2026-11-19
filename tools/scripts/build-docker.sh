@@ -87,11 +87,12 @@ else
       || die "falta el target musl: rustup target add $TARGET"
     command -v musl-gcc >/dev/null 2>&1 \
       || die "falta musl-gcc: sudo pacman -S musl (o usa --multistage / --gnu)"
+    # musl-gcc se usa solo como compilador C (ring y demás crates con C).
+    # No se fija como linker: su modo -static genera un ELF no-PIE que falla en
+    # Alpine 3.24. El linker por defecto de Rust produce static-PIE, que sí
+    # funciona; crt-static garantiza que no quede loader dinámico.
     export CC_x86_64_unknown_linux_musl=musl-gcc
-    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
-    # Rust 1.100 enlaza musl de forma dinámica por defecto en este target;
-    # forzamos crt-static para que el runtime Alpine no necesite loader externo.
-    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static -C link-arg=-static"
+    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static"
     BIN="$BACKEND_DIR/target/$TARGET/release/stellaria_core-cli"
     LINKAGE="musl"
   else
