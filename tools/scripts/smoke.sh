@@ -1,35 +1,76 @@
 #!/usr/bin/env bash
-# Smoke test integral: binario Loco en modo producción sirviendo la SPA de
-# Angular y la API en el mismo origen.
+# Smoke test integral del servidor único: binario Loco en modo producción
+# sirviendo la SPA de Angular y la API en el mismo origen.
 #
 # Verifica:
-#   - `/_health` y `/healthz` responden por la API.
-#   - `/` y una ruta profunda de Angular (`/grading/report-card`) devuelven
+#   - `/_health`, `/healthz` y `/readyz` responden por la API.
+#   - `/` y una ruta profunda de Angular (`/grading/gradebook`) devuelven
 #     `index.html` con 200 (fallback de StaticAssets).
 #   - Cualquier verbo sobre `/api/v1/<inexistente>` responde 404 JSON, nunca
 #     el index.html de la SPA.
 #   - `POST /api/v1/auth/login` autentica al director sembrado por
 #     `cargo loco task seed`.
+#   - Boletín individual y lote se generan de verdad con Typst (`%PDF-`), con
+#     `Content-Type: application/pdf` y `Content-Disposition`.
+#   - El logo del plantel acepta `PUT`, sirve `ETag` y responde `304` ante
+#     `If-None-Match` coincidente. El logo original se restaura al final.
 #
-# Requisitos: base migrada y sembrada, y `pnpm build` en `frontend/`.
+# Dos modos:
+#   1. Local (por defecto): compila el binario, lo arranca con LOCO_ENV=production
+#      en un puerto alterno y lo apaga al terminar.
+#   2. Externo: si se define BASE_URL, no compila ni arranca nada; ataca un
+#      servidor ya levantado (por ejemplo, el contenedor de la Etapa 13).
 #
 # Uso:
 #   tools/scripts/smoke.sh
 #   SMOKE_PORT=3101 tools/scripts/smoke.sh
+#   SMOKE_RELEASE=1 tools/scripts/smoke.sh
+#   BASE_URL=http://127.0.0.1:3000 tools/scripts/smoke.sh
+#   SMOKE_SKIP_DATA=1 tools/scripts/smoke.sh   # solo SPA/API, sin PDF/logo
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BACKEND_DIR="$ROOT/backend"
 DIST_DIR="$ROOT/frontend/dist/stellaria-web/browser"
-BIN="$BACKEND_DIR/target/debug/stellaria_core-cli"
-PORT="${SMOKE_PORT:-3100}"
-BASE="http://127.0.0.1:$PORT"
 LOG="${SMOKE_LOG:-/tmp/opencode/stellaria-smoke.log}"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/stellaria-smoke.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp/opencode}/stellaria-smoke.XXXXXX")"
 
 SERVER_PID=""
+TOKEN=""
+LOGO_STATE=""
+ORIGINAL_CT="image/png"
+EXTERNAL=0
+PORT="${SMOKE_PORT:-3100}"
+
+if [[ -n "${BASE_URL:-}" ]]; then
+  BASE="${BASE_URL%/}"
+  EXTERNAL=1
+else
+  BASE="http://127.0.0.1:$PORT"
+fi
+
 cleanup() {
+  # Restaurar el logo antes de apagar el servidor local.
+  if [[ -n "$TOKEN" && -n "$LOGO_STATE" ]]; then
+    local code
+    if [[ "$LOGO_STATE" == "restore" ]]; then
+      code=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
+        -H "Authorization: Bearer $TOKEN" \
+        -F "file=@$WORK/logo-original.bin;type=$ORIGINAL_CT" \
+        "$BASE/api/v1/school-profile/logo" 2>/dev/null || true)
+      if [[ "$code" != "200" ]]; then
+        echo "AVISO: no se pudo restaurar el logo original ($code)" >&2
+      fi
+    else
+      code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+        -H "Authorization: Bearer $TOKEN" \
+        "$BASE/api/v1/school-profile/logo" 2>/dev/null || true)
+      if [[ "$code" != "200" && "$code" != "204" ]]; then
+        echo "AVISO: no se pudo borrar el logo de prueba ($code)" >&2
+      fi
+    fi
+  fi
   if [[ -n "$SERVER_PID" ]]; then
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
@@ -38,47 +79,69 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ ! -f "$DIST_DIR/index.html" ]]; then
-  echo "ERROR: falta el build de Angular en frontend/dist/stellaria-web/browser" >&2
-  echo "Ejecuta: (cd \"$ROOT/frontend\" && pnpm build)" >&2
-  exit 1
-fi
-
-echo "→ Compilando binario (debug)…"
-(cd "$BACKEND_DIR" && cargo build --quiet --bin stellaria_core-cli)
-
-mkdir -p "$(dirname "$LOG")"
-export LOCO_ENV=production
-export PORT HOST="$BASE" BINDING=127.0.0.1
-export DATABASE_URL="${DATABASE_URL:-postgres://stellaria:stellaria@localhost:5432/stellaria_academy}"
-export JWT_SECRET="${JWT_SECRET:-$(openssl rand -base64 32)}"
-export CORS_ALLOWED_ORIGIN="$BASE"
-export MAILER_HOST=localhost
-export MAILER_PORT=1025
-export MAILER_USER=smoke
-export MAILER_PASSWORD=smoke
-export MAILER_SECURE=false
-export LOG_LEVEL="${LOG_LEVEL:-warn}"
-
-echo "→ Arrancando servidor en $BASE (log: $LOG)…"
-(cd "$BACKEND_DIR" && exec "$BIN" start) >"$LOG" 2>&1 &
-SERVER_PID=$!
-
-ready=0
-for _ in $(seq 1 120); do
-  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-    break
+for dep in curl jq; do
+  if ! command -v "$dep" >/dev/null 2>&1; then
+    echo "ERROR: falta '$dep' para ejecutar el smoke" >&2
+    exit 1
   fi
-  if curl -fsS "$BASE/_health" >/dev/null 2>&1; then
-    ready=1
-    break
-  fi
-  sleep 0.5
 done
-if [[ "$ready" -ne 1 ]]; then
-  echo "ERROR: el servidor no arrancó. Últimas líneas del log:" >&2
-  tail -40 "$LOG" >&2 || true
-  exit 1
+
+if [[ "$EXTERNAL" -eq 1 ]]; then
+  echo "→ Modo externo: verificando $BASE"
+else
+  if [[ ! -f "$DIST_DIR/index.html" ]]; then
+    echo "ERROR: falta el build de Angular en $DIST_DIR" >&2
+    echo "Ejecuta: (cd \"$ROOT/frontend\" && pnpm build)" >&2
+    exit 1
+  fi
+
+  BIN="$BACKEND_DIR/target/debug/stellaria_core-cli"
+  if [[ "${SMOKE_RELEASE:-0}" == "1" ]]; then
+    BIN="$BACKEND_DIR/target/release/stellaria_core-cli"
+  fi
+  if [[ "${SMOKE_SKIP_BUILD:-0}" != "1" ]]; then
+    echo "→ Compilando binario ($([[ "${SMOKE_RELEASE:-0}" == "1" ]] && echo release || echo debug))…"
+    if [[ "${SMOKE_RELEASE:-0}" == "1" ]]; then
+      (cd "$BACKEND_DIR" && cargo build --quiet --release --bin stellaria_core-cli)
+    else
+      (cd "$BACKEND_DIR" && cargo build --quiet --bin stellaria_core-cli)
+    fi
+  fi
+  [[ -x "$BIN" ]] || { echo "ERROR: no existe el binario $BIN" >&2; exit 1; }
+
+  mkdir -p "$(dirname "$LOG")"
+  export LOCO_ENV=production
+  export PORT HOST="$BASE" BINDING=127.0.0.1
+  export STATIC_DIR="$DIST_DIR" STATIC_INDEX="$DIST_DIR/index.html"
+  export DATABASE_URL="${DATABASE_URL:-postgres://stellaria:stellaria@localhost:5432/stellaria_academy}"
+  export JWT_SECRET="${JWT_SECRET:-$(openssl rand -base64 32)}"
+  export MAILER_HOST=localhost
+  export MAILER_PORT=1025
+  export MAILER_USER=smoke
+  export MAILER_PASSWORD=smoke
+  export MAILER_SECURE=false
+  export LOG_LEVEL="${LOG_LEVEL:-warn}"
+
+  echo "→ Arrancando servidor en $BASE (log: $LOG)…"
+  (cd "$BACKEND_DIR" && exec "$BIN" start) >"$LOG" 2>&1 &
+  SERVER_PID=$!
+
+  ready=0
+  for _ in $(seq 1 120); do
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      break
+    fi
+    if curl -fsS "$BASE/_health" >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ "$ready" -ne 1 ]]; then
+    echo "ERROR: el servidor no arrancó. Últimas líneas del log:" >&2
+    tail -40 "$LOG" >&2 || true
+    exit 1
+  fi
 fi
 
 pass=0
@@ -95,14 +158,26 @@ ko() {
 request() {
   local method="$1" path="$2" body="${3:-}"
   local out="$WORK/body"
-  local code
   if [[ "$method" == GET ]]; then
-    code=$(curl -sS -o "$out" -w '%{http_code}' "$BASE$path")
+    curl -sS -o "$out" -w '%{http_code}' "$BASE$path"
   else
-    code=$(curl -sS -o "$out" -w '%{http_code}' -X "$method" \
-      -H 'Content-Type: application/json' -d "$body" "$BASE$path")
+    curl -sS -o "$out" -w '%{http_code}' -X "$method" \
+      -H 'Content-Type: application/json' -d "$body" "$BASE$path"
   fi
-  printf '%s' "$code"
+}
+
+get_with_headers() {
+  local path="$1" out="${2:-$WORK/body}"
+  curl -sS -D "$WORK/headers" -o "$out" -w '%{http_code}' "$BASE$path"
+}
+
+curl_auth() {
+  curl -sS -H "Authorization: Bearer $TOKEN" "$@"
+}
+
+header_value() {
+  local name="$1" file="$2"
+  grep -i "^$name:" "$file" 2>/dev/null | tail -1 | tr -d '\r' | cut -d' ' -f2-
 }
 
 expect_status() {
@@ -116,52 +191,212 @@ expect_status() {
 
 expect_contains() {
   local label="$1" needle="$2" file="$3"
-  if grep -q "$needle" "$file"; then
+  if grep -qa "$needle" "$file"; then
     ok "$label"
   else
     ko "$label: no se encontró «$needle»"
   fi
 }
 
-echo "→ Verificando API…"
+expect_header() {
+  local label="$1" needle="$2" file="$3"
+  if grep -qi "$needle" "$file"; then
+    ok "$label"
+  else
+    ko "$label: falta la cabecera «$needle»"
+  fi
+}
+
+expect_pdf() {
+  local label="$1" file="$2"
+  if [[ "$(head -c 5 "$file" 2>/dev/null)" == '%PDF-' ]]; then
+    local size
+    size=$(wc -c <"$file")
+    if [[ "$size" -gt 1000 ]]; then
+      ok "$label (%PDF-, $size bytes)"
+    else
+      ko "$label: PDF demasiado pequeño ($size bytes)"
+    fi
+  else
+    ko "$label: el cuerpo no empieza por %PDF-"
+  fi
+}
+
+echo "→ Verificando salud…"
 code=$(request GET /_health)
 expect_status "GET /_health" 200 "$code"
-
 code=$(request GET /healthz)
 expect_status "GET /healthz" 200 "$code"
 expect_contains "healthz devuelve JSON de la API" '"ok"' "$WORK/body"
+code=$(request GET /readyz)
+expect_status "GET /readyz (DB)" 200 "$code"
+expect_contains "readyz devuelve JSON de la API" '"ok"' "$WORK/body"
 
 echo "→ Verificando SPA…"
-code=$(request GET /)
+code=$(get_with_headers /)
 expect_status "GET /" 200 "$code"
 expect_contains "GET / sirve index.html" '<stl-root' "$WORK/body"
+expect_header "GET / devuelve HTML" 'text/html' "$WORK/headers"
 
-code=$(request GET /grading/report-card)
-expect_status "GET /grading/report-card (fallback SPA)" 200 "$code"
+code=$(get_with_headers /grading/gradebook)
+expect_status "GET /grading/gradebook (fallback SPA)" 200 "$code"
 expect_contains "ruta profunda sirve index.html" '<stl-root' "$WORK/body"
 
 echo "→ Verificando catch-all de API (todos los verbos)…"
 for method in GET POST PUT PATCH DELETE; do
-  code=$(request "$method" /api/v1/ruta-inexistente '{}')
-  expect_status "$method /api/v1/ruta-inexistente" 404 "$code"
-  expect_contains "$method /api/v1/ruta-inexistente devuelve JSON" 'not_found' "$WORK/body"
+  code=$(request "$method" /api/v1/does-not-exist '{}')
+  expect_status "$method /api/v1/does-not-exist" 404 "$code"
+  expect_contains "$method /api/v1/does-not-exist devuelve JSON" 'not_found' "$WORK/body"
 done
 
 echo "→ Verificando login del director sembrado…"
-code=$(request POST /api/v1/auth/login '{"identifier":"director","password":"Stellaria2026!"}')
+code=$(curl -sS -o "$WORK/login.json" -w '%{http_code}' -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"identifier":"director","password":"Stellaria2026!"}' \
+  "$BASE/api/v1/auth/login")
 if [[ "$code" == "200" ]]; then
   ok "POST /api/v1/auth/login (200)"
-  expect_contains "login devuelve token" '"token"' "$WORK/body"
+  TOKEN=$(jq -r '.token // empty' "$WORK/login.json")
+  if [[ -n "$TOKEN" ]]; then
+    ok "login devuelve token"
+  else
+    ko "login no devolvió token"
+  fi
 elif [[ "$code" == "401" ]]; then
-  ko "login devolvió 401: ejecuta \`cargo loco db reset && cargo loco task seed\`"
+  ko "login devolvió 401: ejecuta el seed (RUN_SEED=true o cargo loco task seed)"
 else
   ko "login devolvió $code"
+fi
+
+if [[ -n "$TOKEN" ]]; then
+  code=$(curl_auth -o "$WORK/body" -w '%{http_code}' "$BASE/api/v1/auth/current")
+  expect_status "GET /api/v1/auth/current" 200 "$code"
+fi
+
+if [[ "${SMOKE_SKIP_DATA:-0}" == "1" ]]; then
+  echo "→ SMOKE_SKIP_DATA=1: se omiten boletín y logo"
+else
+  echo "→ Resolviendo datos sembrados para Typst…"
+  YEAR_ID=""
+  TERM_ID=""
+  ENROLLMENT_ID=""
+  COURSE_ID=""
+
+  if [[ -n "$TOKEN" ]]; then
+    code=$(curl_auth -o "$WORK/years.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years?page=1&page_size=50")
+    if [[ "$code" == "200" ]]; then
+      YEAR_ID=$(jq -r '(.items // [])[] | select(.status == "active") | .id' "$WORK/years.json" | head -n1)
+      if [[ -z "$YEAR_ID" ]]; then
+        YEAR_ID=$(jq -r '.items[0].id // empty' "$WORK/years.json")
+      fi
+    else
+      ko "GET /api/v1/school-years devolvió $code"
+    fi
+
+    if [[ -n "$YEAR_ID" ]]; then
+      code=$(curl_auth -o "$WORK/terms.json" -w '%{http_code}' \
+        "$BASE/api/v1/school-years/$YEAR_ID/terms")
+      if [[ "$code" == "200" ]]; then
+        TERM_ID=$(jq -r 'map(select(.is_open == true)) | .[0].id // empty' "$WORK/terms.json")
+        if [[ -z "$TERM_ID" ]]; then
+          TERM_ID=$(jq -r '.[0].id // empty' "$WORK/terms.json")
+        fi
+      else
+        ko "GET /api/v1/school-years/$YEAR_ID/terms devolvió $code"
+      fi
+
+      code=$(curl_auth -o "$WORK/enrollments.json" -w '%{http_code}' \
+        "$BASE/api/v1/enrollments?school_year_id=$YEAR_ID&status=active&page=1&page_size=50")
+      if [[ "$code" == "200" ]]; then
+        ENROLLMENT_ID=$(jq -r '.items[0].id // empty' "$WORK/enrollments.json")
+        COURSE_ID=$(jq -r '.items[0].course_id // empty' "$WORK/enrollments.json")
+      else
+        ko "GET /api/v1/enrollments devolvió $code"
+      fi
+    fi
+  fi
+
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" && -n "$TERM_ID" && -n "$ENROLLMENT_ID" && -n "$COURSE_ID" ]]; then
+    ok "datos sembrados resueltos (año, lapso, matrícula y curso)"
+  else
+    ko "no se pudieron resolver año/lapso/matrícula; ejecuta el seed antes del smoke"
+  fi
+
+  echo "→ Verificando identidad del plantel (PUT + ETag + 304)…"
+  if [[ -n "$TOKEN" ]]; then
+    orig_code=$(curl_auth -o "$WORK/logo-original.bin" -D "$WORK/logo-original.headers" \
+      -w '%{http_code}' "$BASE/api/v1/school-profile/logo")
+    if [[ "$orig_code" == "200" ]]; then
+      LOGO_STATE="restore"
+      ORIGINAL_CT=$(header_value 'content-type' "$WORK/logo-original.headers")
+      [[ -n "$ORIGINAL_CT" ]] || ORIGINAL_CT="image/png"
+    else
+      LOGO_STATE="delete"
+    fi
+
+    # PNG 1x1 válido, aceptado por la decodificación real de Typst.
+    base64 -d >"$WORK/logo.png" <<'PNG'
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==
+PNG
+
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' -X PUT \
+      -F "file=@$WORK/logo.png;type=image/png" \
+      "$BASE/api/v1/school-profile/logo")
+    expect_status "PUT /api/v1/school-profile/logo" 200 "$code"
+
+    code=$(curl_auth -D "$WORK/logo.headers" -o "$WORK/logo.bin" -w '%{http_code}' \
+      "$BASE/api/v1/school-profile/logo")
+    expect_status "GET /api/v1/school-profile/logo" 200 "$code"
+    expect_header "logo sirve Content-Type de imagen" 'image/png' "$WORK/logo.headers"
+    ETAG=$(header_value 'etag' "$WORK/logo.headers")
+    if [[ -n "$ETAG" ]]; then
+      ok "logo devuelve ETag ($ETAG)"
+      code=$(curl_auth -D "$WORK/logo304.headers" -o /dev/null -w '%{http_code}' \
+        -H "If-None-Match: $ETAG" "$BASE/api/v1/school-profile/logo")
+      expect_status "GET logo con If-None-Match" 304 "$code"
+      expect_header "304 conserva ETag" 'etag:' "$WORK/logo304.headers"
+    else
+      ko "logo no devolvió ETag"
+    fi
+  fi
+
+  echo "→ Generando boletines con Typst dentro del servidor…"
+  if [[ -n "$TOKEN" && -n "$ENROLLMENT_ID" && -n "$TERM_ID" ]]; then
+    code=$(curl_auth -D "$WORK/pdf.headers" -o "$WORK/report.pdf" -w '%{http_code}' \
+      "$BASE/api/v1/enrollments/$ENROLLMENT_ID/report-card/pdf?term_id=$TERM_ID")
+    expect_status "GET /enrollments/{id}/report-card/pdf" 200 "$code"
+    expect_header "PDF individual: Content-Type" 'application/pdf' "$WORK/pdf.headers"
+    expect_header "PDF individual: Content-Disposition" 'attachment' "$WORK/pdf.headers"
+    expect_pdf "PDF individual generado por Typst" "$WORK/report.pdf"
+  else
+    ko "sin matrícula/lapso no se puede generar el PDF individual"
+  fi
+
+  if [[ -n "$TOKEN" && -n "$COURSE_ID" && -n "$TERM_ID" ]]; then
+    code=$(curl_auth -D "$WORK/pdf-batch.headers" -o "$WORK/report-batch.pdf" -w '%{http_code}' \
+      "$BASE/api/v1/courses/$COURSE_ID/report-cards/pdf?term_id=$TERM_ID")
+    expect_status "GET /courses/{id}/report-cards/pdf (lote)" 200 "$code"
+    expect_header "PDF lote: Content-Type" 'application/pdf' "$WORK/pdf-batch.headers"
+    expect_header "PDF lote: Content-Disposition" 'attachment' "$WORK/pdf-batch.headers"
+    expect_pdf "PDF lote multi-página generado por Typst" "$WORK/report-batch.pdf"
+    pages=$(grep -ao '/Type[[:space:]]*/Page[^s]' "$WORK/report-batch.pdf" 2>/dev/null | wc -l)
+    echo "    (páginas detectadas en el lote: $pages)"
+  else
+    ko "sin curso/lapso no se puede generar el PDF de lote"
+  fi
 fi
 
 echo
 echo "Resultado: $pass pasaron, $fail fallaron"
 if [[ "$fail" -ne 0 ]]; then
-  echo "Log del servidor: $LOG" >&2
+  if [[ "$EXTERNAL" -eq 0 ]]; then
+    echo "Log del servidor: $LOG" >&2
+  fi
   exit 1
 fi
-echo "Smoke test OK — SPA y API conviven en $BASE"
+if [[ "$EXTERNAL" -eq 1 ]]; then
+  echo "Smoke test OK — SPA y API conviven en $BASE (contenedor)"
+else
+  echo "Smoke test OK — SPA y API conviven en $BASE"
+fi

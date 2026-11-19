@@ -5,29 +5,57 @@ viven fuera de `backend/` y `frontend/` para ejecutarse sin compilar nada.
 
 ## `scripts/smoke.sh`
 
-Prueba de humo integral del servidor único: compila el binario (debug), lo
-levanta con `LOCO_ENV=production` en un puerto alterno y verifica con `curl`:
+Prueba de humo integral del servidor único: compila el binario (debug o
+release), lo levanta con `LOCO_ENV=production` en un puerto alterno y verifica
+con `curl`:
 
-- `/_health` y `/healthz` responden por la API.
-- `/` y una ruta profunda de Angular (`/grading/report-card`) devuelven
+- `/_health`, `/healthz` y `/readyz` responden por la API.
+- `/` y una ruta profunda de Angular (`/grading/gradebook`) devuelven
   `index.html` con 200 (fallback de `StaticAssets`).
-- `GET`/`POST`/`PUT`/`PATCH`/`DELETE` sobre `/api/v1/<inexistente>` responden
+- `GET`/`POST`/`PUT`/`PATCH`/`DELETE` sobre `/api/v1/does-not-exist` responden
   **404 JSON** (nunca el HTML de la SPA).
-- `POST /api/v1/auth/login` autentica al director sembrado.
+- `POST /api/v1/auth/login` autentica al director sembrado y
+  `GET /api/v1/auth/current` valida el JWT.
+- `PUT` + `GET` del logo del plantel, con `ETag` y `304` ante `If-None-Match`.
+  El logo original se restaura (o se borra si no existía) al terminar.
+- Boletín individual y **lote** generados de verdad por Typst: `%PDF-`,
+  `Content-Type: application/pdf` y `Content-Disposition: attachment`.
 
-Pre-requisitos:
-
-- PostgreSQL arriba (`docker compose up -d`).
-- Base migrada y sembrada (`cargo loco db reset && cargo loco task seed`).
-- Build de Angular (`cd frontend && pnpm build`).
+Requisitos: `curl` y `jq`, PostgreSQL arriba, base migrada y sembrada
+(`cargo loco task seed` o `RUN_SEED=true` en Docker) y build de Angular.
 
 ```bash
 tools/scripts/smoke.sh
 SMOKE_PORT=3101 tools/scripts/smoke.sh   # puerto alterno
+SMOKE_RELEASE=1 tools/scripts/smoke.sh   # compila y prueba el binario release
 ```
 
-Variables opcionales: `SMOKE_PORT` (default `3100`), `SMOKE_LOG` (default
-`/tmp/opencode/stellaria-smoke.log`), `DATABASE_URL` y `JWT_SECRET`.
+### Modo externo (contenedor / reverse proxy)
+
+Si se define `BASE_URL`, el script **no compila ni arranca nada**: ataca un
+servidor ya levantado. Es el modo que usa el smoke del contenedor:
+
+```bash
+BASE_URL=http://127.0.0.1:3000 tools/scripts/smoke.sh
+```
+
+Variables opcionales: `BASE_URL`, `SMOKE_PORT` (default `3100`),
+`SMOKE_LOG` (default `/tmp/opencode/stellaria-smoke.log`), `SMOKE_RELEASE`,
+`SMOKE_SKIP_BUILD`, `SMOKE_SKIP_DATA`, `DATABASE_URL` y `JWT_SECRET`.
+
+## `scripts/smoke-docker.sh`
+
+Orquesta el smoke contra el stack de la Etapa 13: levanta
+`docker-compose.prod.yml` con `.env.prod`, espera a los healthchecks, ejecuta
+`smoke.sh` en modo externo y reporta el tamaño de la imagen. Conserva el
+volumen de PostgreSQL salvo que se pase `--reset`.
+
+```bash
+tools/scripts/smoke-docker.sh            # up → smoke → down (volumen intacto)
+tools/scripts/smoke-docker.sh --keep     # deja el stack levantado
+tools/scripts/smoke-docker.sh --prune    # + docker image/builder prune
+tools/scripts/smoke-docker.sh --reset    # Borra el volumen de BD (demo limpia)
+```
 
 ## Datos de demostración
 
