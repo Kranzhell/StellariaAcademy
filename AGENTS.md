@@ -47,8 +47,11 @@ entidad SeaORM directamente, el código se reestructura antes del merge.
 |------------------|----------------------------------------------------------------------|
 | `backend/`       | Backend: Loco 1.3.1 + SeaORM 2 + PostgreSQL. Crate `stellaria-core` + `migration`. |
 | `frontend/`      | App Angular 22 standalone (pnpm, package `stellaria-web`).           |
-| `tools/`         | Smoke test E2E del servidor único (`scripts/smoke.sh`).              |
-| `docs/`          | Reglas de negocio, ADRs (`docs/decisions/`) y material histórico (`docs/legacy/`). |
+| `tools/`         | Smoke test E2E del servidor único y del contenedor (`scripts/{smoke,smoke-docker,build-docker}.sh`). |
+| `docker/`        | Runtime Docker ultraligero (Dockerfiles + `entrypoint.sh`).           |
+| `Dockerfile` / `.dockerignore` | Build multi-stage alternativo (Node 26 + Rust + Alpine). |
+| `docker-compose.prod.yml` / `.env.prod.example` | Orquestación de prueba con PostgreSQL 18.     |
+| `docs/`          | Reglas de negocio, ADRs (`docs/decisions/`), guía de despliegue Docker y material histórico (`docs/legacy/`). |
 | `SECURITY.md`    | Política pública de reporte de vulnerabilidades.                     |
 | `.agents/`       | Skills locales de OpenCode (incluye `loco`).                         |
 | `.github/`       | CI (workflows) y configuración de GitHub Copilot.                    |
@@ -76,17 +79,31 @@ gestiona el backend, pnpm el frontend.
 - Lint: `unwrap_used = "deny"` — usar `.expect("…")` con mensaje en vez de
   `.unwrap()`.
 - **Servidor único**: en producción el mismo binario sirve la SPA de Angular
-  (`config/production.yaml` → `middlewares.static`, carpeta
-  `../frontend/dist/stellaria-web/browser`). Requiere `pnpm build` antes de
-  arrancar; un catch-all `/api/v1/{*path}` con `any` responde JSON 404 y evita
-  que el fallback de la SPA intercepte rutas de API.
+  (`config/production.yaml` → `middlewares.static`, carpeta parametrizable con
+  `STATIC_DIR` / `STATIC_INDEX`, defaults relativos a `backend/`). Requiere
+  `pnpm build` antes de arrancar; un catch-all `/api/v1/{*path}` con `any`
+  responde JSON 404 y evita que el fallback de la SPA intercepte rutas de API.
+  CORS está **desactivado** en producción (mismo origen).
 
 ### Frontend (desde `frontend/`)
 
-- `pnpm start` (dev server), `pnpm build` (producción), `pnpm test` (Vitest).
+- Node 26 LTS y **pnpm 12.18.0** (fijado en `packageManager`, Docker y CI).
+- `pnpm start` (dev server), `pnpm build` (producción, sin source maps),
+  `pnpm test` (Vitest).
 - Estilos: Tailwind CSS v4 + tokens semánticos en `src/styles.css`; sin
   Angular Material. Features con lazy loading; componentes compartidos en
   `src/app/shared/`.
+
+### Docker (desde la raíz)
+
+- `tools/scripts/build-docker.sh` → imagen `stellaria-academy:local` con binario
+  musl estático, SPA y runtime `alpine:3.24`; opción `--multistage` para
+  máquinas limpias.
+- `docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --wait`
+  → PostgreSQL 18 + app en `127.0.0.1:3000`.
+- `tools/scripts/smoke-docker.sh` → up, smoke contra el contenedor PDF/logo,
+  tamaño de imagen y down sin borrar el volumen.
+- Guía completa: `docs/despliegue-docker-local.md`.
 
 ### Datos demo y smoke test
 
@@ -102,6 +119,8 @@ integral (SPA + API en el mismo origen) se ejecuta con:
 
 ```bash
 tools/scripts/smoke.sh
+BASE_URL=http://127.0.0.1:3000 tools/scripts/smoke.sh  # contra el contenedor
+tools/scripts/smoke-docker.sh                          # stack completo
 ```
 
 ## Entorno (`backend/.env`)
@@ -114,8 +133,11 @@ Contrato completo en `backend/.env.example` y `config/*.yaml`:
 - `JWT_SECRET` — **obligatoria en producción**, ≥ 32 chars y **base64 válido**
   (Loco lo decodifica con base64 ESTÁNDAR; generar con `openssl rand -base64 32`).
   `JWT_EXPIRATION_SECONDS` — default `28800` (8 h).
-- `HOST`, `PORT` (default `3000`), `BINDING` (default `0.0.0.0`),
-  `CORS_ALLOWED_ORIGIN` (default `http://localhost:4200`).
+- `HOST`, `PORT` (default `3000`), `BINDING` (default `0.0.0.0`).
+  `CORS_ALLOWED_ORIGIN` solo se usa en desarrollo (Angular en `:4200`);
+  producción tiene `cors.enable: false` porque SPA y API comparten origen.
+- En producción, `STATIC_DIR` / `STATIC_INDEX` permiten servir el bundle desde
+  rutas absolutas (el contenedor usa `/app/public/browser`).
 - `MAILER_HOST` / `MAILER_PORT` / `MAILER_SECURE` / `MAILER_USER` /
   `MAILER_PASSWORD` — en dev/test el mailer corre en **modo stub** (sin SMTP).
 - `LOG_LEVEL`, `DB_MIN_CONNECTIONS`, `DB_MAX_CONNECTIONS`,
@@ -283,6 +305,19 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `RasterImage::plain` de Typst. La plantilla pinta `data.institution` con logo
   opcional; el frontend gestiona `/settings/school-profile` con `roleGuard` de
   Dirección y vista previa viva.
+- **Etapa 13 — Empaquetado Docker ultraligero (ver ADR-0017)**: imagen de un
+  solo proceso con binario Loco musl estático + SPA Angular sobre
+  `alpine:3.24`, usuario `10001:10001`, `tzdata` con `TZ=America/Caracas` y
+  healthcheck `/readyz`. `[profile.release]` con `strip + lto thin + 1 CGU`.
+  Build local (`tools/scripts/build-docker.sh`) o multi-stage con Node 26 /
+  pnpm 12.18.0 / Rust 1.100; `.dockerignore` excluye `docs/` (incluidos los
+  archivos de referencia sin trackear), `.env*`, `target/`, `node_modules/` y
+  `.git/`. Producción con CORS desactivado, `STATIC_DIR`/`STATIC_INDEX` por
+  entorno y entrypoint que migra y siembra con `RUN_SEED`. Compose con
+  `postgres:18-alpine`, volumen `/var/lib/postgresql`, `read_only` + `tmpfs`,
+  puerto en loopback para VS Code Port Forwarding. `smoke.sh` acepta `BASE_URL`
+  y verifica SPA, 404 JSON, login, boletín individual y de lote, y logo con
+  `ETag`/`304`; `smoke-docker.sh` orquesta up/smoke/down sin borrar el volumen.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
