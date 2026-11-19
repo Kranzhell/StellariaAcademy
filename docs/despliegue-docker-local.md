@@ -50,8 +50,9 @@ El script:
 1. compila Angular (`pnpm install --frozen-lockfile && pnpm build`, sin source
    maps y con `apiBaseUrl: '/api/v1'`);
 2. compila Rust con `--release --target x86_64-unknown-linux-musl`, el perfil
-   `strip + lto thin + codegen-units = 1` y `RUSTFLAGS=-C target-feature=+crt-static`
-   (Rust 1.100 enlaza musl de forma dinámica si no se fuerza estático);
+   `strip + lto thin + codegen-units = 1` y
+   `RUSTFLAGS='-C target-feature=+crt-static -C link-arg=-static'` (con
+   `musl-gcc` como linker hace falta el `-static` explícito);
 3. verifica que el binario es estático (`ldd` → *not a dynamic executable*);
 4. empaqueta solo los artefactos en `.docker-build/`;
 5. construye con `docker/Dockerfile.runtime` y reporta el tamaño exacto.

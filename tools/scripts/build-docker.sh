@@ -91,7 +91,7 @@ else
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
     # Rust 1.100 enlaza musl de forma dinámica por defecto en este target;
     # forzamos crt-static para que el runtime Alpine no necesite loader externo.
-    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static"
+    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static -C link-arg=-static"
     BIN="$BACKEND_DIR/target/$TARGET/release/stellaria_core-cli"
     LINKAGE="musl"
   else
