@@ -337,7 +337,7 @@ else
 
     # PNG 1x1 válido, aceptado por la decodificación real de Typst.
     base64 -d >"$WORK/logo.png" <<'PNG'
-iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC
 PNG
 
     code=$(curl_auth -o "$WORK/body" -w '%{http_code}' -X PUT \
