@@ -4,8 +4,13 @@
 # variable, el arranque falla (mejor que arrancar con un default inseguro).
 #
 # Variables requeridas:
-#   DATABASE_URL, JWT_SECRET, HOST, CORS_ALLOWED_ORIGIN, MAILER_HOST,
-#   MAILER_PORT, MAILER_USER, MAILER_PASSWORD
+#   DATABASE_URL, JWT_SECRET, HOST, MAILER_HOST, MAILER_PORT, MAILER_USER,
+#   MAILER_PASSWORD
+#
+# Variables opcionales:
+#   STATIC_DIR / STATIC_INDEX — ubicación del bundle de Angular. Los defaults
+#   sirven para ejecutar desde `backend/`; el contenedor usa rutas absolutas.
+#   PORT (3000), BINDING (0.0.0.0), LOG_LEVEL, JWT_EXPIRATION_SECONDS, DB_*.
 
 logger:
   enable: true
@@ -18,15 +23,13 @@ server:
   binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
   host: <%= get_env(name="HOST") %>
   middlewares:
+    # SPA y API comparten origen: el frontend usa `apiBaseUrl: '/api/v1'`.
+    # CORS desactivado a propósito para que el servidor único funcione tras
+    # cualquier dominio o túnel (VS Code Port Forwarding) sin recompilar ni
+    # depender de un Origin fijo. Si algún día se necesitan clientes cross-origin,
+    # reactivar con una lista explícita de orígenes (no comodín).
     cors:
-      enable: true
-      allow_origins:
-        - <%= get_env(name="CORS_ALLOWED_ORIGIN") %>
-      allow_headers: ["Content-Type", "Authorization", "If-None-Match"]
-      expose_headers: ["ETag", "Content-Disposition"]
-      allow_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-      allow_credentials: true
-      max_age: 3600
+      enable: false
     # Servidor único: el binario sirve la SPA compilada de Angular y hace
     # fallback a `index.html` para las rutas de navegación. La API se registra
     # antes que este fallback y un catch-all `/api/v1/{*path}` responde JSON.
@@ -36,10 +39,10 @@ server:
       must_exist: true
       folder:
         uri: "/"
-        path: "../frontend/dist/stellaria-web/browser"
-      # `fallback` se resuelve relativo al directorio de trabajo del binario
-      # (`backend/`), no a `folder.path`; debe apuntar al index.html real.
-      fallback: "../frontend/dist/stellaria-web/browser/index.html"
+        path: <%= get_env(name="STATIC_DIR", default="../frontend/dist/stellaria-web/browser") %>
+      # `fallback` se resuelve relativo al directorio de trabajo del binario,
+      # no a `folder.path`; en el contenedor se pasa una ruta absoluta.
+      fallback: <%= get_env(name="STATIC_INDEX", default="../frontend/dist/stellaria-web/browser/index.html") %>
       precompressed: false
 
 workers:
