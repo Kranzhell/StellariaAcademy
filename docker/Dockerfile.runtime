@@ -1,0 +1,31 @@
+# Runtime ultraligero para el binario musl compilado en el host (Etapa 13).
+# Contexto de build: .docker-build/ (solo artefactos, generado por build-docker.sh).
+FROM alpine:3.24
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+COPY stellaria_core-cli /app/stellaria_core-cli
+COPY config/production.yaml /app/config/production.yaml
+COPY browser /app/public/browser
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod 0755 /app/stellaria_core-cli /app/entrypoint.sh
+
+ENV LOCO_ENV=production \
+    LOCO_CONFIG_FOLDER=/app/config \
+    STATIC_DIR=/app/public/browser \
+    STATIC_INDEX=/app/public/browser/index.html \
+    PORT=3000 \
+    BINDING=0.0.0.0 \
+    TZ=America/Caracas \
+    HOME=/tmp \
+    TMPDIR=/tmp
+
+USER 10001:10001
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/readyz" || exit 1
+
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/app/entrypoint.sh"]
