@@ -1,0 +1,45 @@
+# Contexto del Dockerfile multi-stage: solo fuentes de backend/frontend y el
+# entrypoint. El build local usa .docker-build/ con su propio .dockerignore.
+.git/
+.github/
+.agents/
+.opencode/
+.greplm/
+.hallmark/
+
+# Referencias y documentación (incluye archivos sin trackear en docs/pdf).
+docs/
+
+# Entornos y secretos: ningún .env entra al contexto.
+.env
+.env.*
+.env.prod
+.env.prod.*
+**/.env
+**/.env.*
+!.env.prod.example
+
+# Artefactos de build: se reconstruyen dentro de Docker.
+backend/target/
+backend/**/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+.docker-build/
+
+# Temporales y archivos de escritorio.
+*.log
+.DS_Store
+*.swp
+.idea/
+.vscode/
+*.iml
+
+# No necesarios en la imagen.
+tools/
+README.md
+AGENTS.md
+SECURITY.md
+locors.md
+skills-lock.json
+docker-compose*.yml
