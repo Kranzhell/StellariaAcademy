@@ -56,6 +56,14 @@ url = "2"
 [profile.dev.package."*"]
 debug = false
 
+# Imagen Docker: binario stripping y LTO thin para minimizar el tamaño final
+# sin penalizar el render de Typst. `codegen-units = 1` aumenta el tiempo de
+# compilación, no el de arranque.
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
 [lints.clippy]
 unwrap_used = "deny"
 
