@@ -1,4 +1,4 @@
-# pnpm workspace config (pnpm 11+)
+# pnpm workspace config (pnpm 12+)
 # https://pnpm.io/settings
 
 # Whitelist de paquetes que pueden ejecutar install/build scripts.
