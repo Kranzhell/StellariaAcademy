@@ -89,6 +89,9 @@ else
       || die "falta musl-gcc: sudo pacman -S musl (o usa --multistage / --gnu)"
     export CC_x86_64_unknown_linux_musl=musl-gcc
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
+    # Rust 1.100 enlaza musl de forma dinámica por defecto en este target;
+    # forzamos crt-static para que el runtime Alpine no necesite loader externo.
+    export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static"
     BIN="$BACKEND_DIR/target/$TARGET/release/stellaria_core-cli"
     LINKAGE="musl"
   else
@@ -122,8 +125,9 @@ else
 
   if [[ "$LINKAGE" == "musl" ]]; then
     file "$BIN"
-    if ! ldd "$BIN" 2>&1 | grep -q 'not a dynamic executable'; then
-      die "el binario musl no es estático"
+    if ! { file "$BIN" | grep -q 'statically linked'; } \
+       && ! { ldd "$BIN" 2>&1 | grep -q 'not a dynamic executable'; }; then
+      die "el binario musl no es estático (revisa RUSTFLAGS +crt-static)"
     fi
   else
     max_glibc="$(objdump -T "$BIN" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1 | sed 's/GLIBC_//')"
