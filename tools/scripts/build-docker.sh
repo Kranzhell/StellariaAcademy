@@ -126,8 +126,9 @@ else
 
   if [[ "$LINKAGE" == "musl" ]]; then
     file "$BIN"
-    if ! { file "$BIN" | grep -q 'statically linked'; } \
-       && ! { ldd "$BIN" 2>&1 | grep -q 'not a dynamic executable'; }; then
+    # file distingue "statically linked" de "static-pie linked"; ldd informa
+    # "statically linked" en ambos casos. Aceptar las dos formas.
+    if ! ldd "$BIN" 2>&1 | grep -Eq 'statically linked|not a dynamic executable'; then
       die "el binario musl no es estático (revisa RUSTFLAGS +crt-static)"
     fi
   else
