@@ -23,3 +23,9 @@ frontend/.env.*
 
 # Local
 *.log
+
+# Staging del build Docker y entorno productivo (Etapa 13)
+.docker-build/
+.env.prod
+.env.prod.*
+!.env.prod.example

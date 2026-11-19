@@ -1,0 +1,70 @@
+name: stellaria-academy-prod
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stellaria}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-stellaria_academy}
+    # PostgreSQL 18 usa /var/lib/postgresql/18/docker como PGDATA por defecto;
+    # el volumen se monta en el padre para conservar todo el layout.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    stop_grace_period: 30s
+
+  app:
+    image: ${APP_IMAGE:-stellaria-academy:local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOCO_ENV: production
+      LOCO_CONFIG_FOLDER: /app/config
+      PORT: "3000"
+      BINDING: 0.0.0.0
+      STATIC_DIR: /app/public/browser
+      STATIC_INDEX: /app/public/browser/index.html
+      HOST: ${APP_HOST:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:?define DATABASE_URL en .env.prod}
+      JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET en .env.prod}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-28800}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      RUN_SEED: ${RUN_SEED:-false}
+      TZ: ${TZ:-America/Caracas}
+      MAILER_HOST: ${MAILER_HOST:-localhost}
+      MAILER_PORT: ${MAILER_PORT:-1025}
+      MAILER_SECURE: ${MAILER_SECURE:-false}
+      MAILER_USER: ${MAILER_USER:-smoke}
+      MAILER_PASSWORD: ${MAILER_PASSWORD:-smoke}
+    ports:
+      # Loopback: VS Code Port Forwarding conecta aquí. Cambiar APP_BIND a
+      # 0.0.0.0 solo si se quiere exponer en la LAN.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/readyz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:
+    name: stellaria-academy-prod-pgdata
