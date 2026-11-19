@@ -16,8 +16,8 @@ jobs:
       - name: Setup pnpm + Node
         uses: pnpm/setup@v1
         with:
-          version: 11.20
-          runtime: node@24
+          version: 12.18
+          runtime: node@26
           cache: true
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: Install dependencies
@@ -36,8 +36,8 @@ jobs:
       - name: Setup pnpm + Node
         uses: pnpm/setup@v1
         with:
-          version: 11.20
-          runtime: node@24
+          version: 12.18
+          runtime: node@26
           cache: true
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: Install dependencies
