@@ -8,18 +8,21 @@ import { vi } from 'vitest';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { Role } from '@core/auth/permissions';
+import { environment } from '@env/environment';
 import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
 import { LoginResponse, PublicContext } from '../identity.types';
 
 import { LoginComponent } from './login.component';
 
+const API_ORIGIN = new URL(environment.apiBaseUrl).origin;
+
 const context: PublicContext = {
   initialized: true,
   smtp_configured: false,
-  school_name: 'U.E. Colegio San José',
-  logo_etag: null,
-  logo_url: null,
+  school_name: 'Escuela Demo',
+  logo_etag: '"sp-1795289687525477000-391972"',
+  logo_url: '/api/v1/auth/public-logo',
   setup_available: false,
 };
 
@@ -75,6 +78,22 @@ describe('LoginComponent — Identidad 100 % offline', () => {
       expect(brand.query(By.css('stl-identity-brand'))).toBeTruthy();
       expect(brand.query(By.css('stl-constellation-backdrop'))).toBeFalsy();
       expect(fixture.nativeElement.textContent).not.toContain('Gestión escolar sin fricción');
+    });
+
+    it('regresión: muestra el payload real en snake_case (nombre y logo) en móvil y escritorio', () => {
+      const brands = fixture.debugElement.queryAll(By.css('stl-identity-brand'));
+      // Uno borde a borde en móvil y otro en el panel de marca de escritorio.
+      expect(brands.length).toBe(2);
+      for (const brand of brands) {
+        expect(brand.nativeElement.textContent).toContain('Escuela Demo');
+        const img = brand.query(By.css('img'))?.nativeElement as HTMLImageElement | undefined;
+        expect(img).toBeTruthy();
+        expect(img!.getAttribute('src')).toBe(
+          `${API_ORIGIN}/api/v1/auth/public-logo?v=sp-1795289687525477000-391972`,
+        );
+        expect(img!.getAttribute('width')).toBe('40');
+        expect(img!.getAttribute('height')).toBe('40');
+      }
     });
 
     it('coloca el selector de tema en el panel del formulario', () => {

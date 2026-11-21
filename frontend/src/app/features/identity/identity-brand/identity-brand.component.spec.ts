@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { environment } from '@env/environment';
+
 import { IdentityBrandComponent } from './identity-brand.component';
+
+const API_ORIGIN = new URL(environment.apiBaseUrl).origin;
 
 describe('IdentityBrandComponent', () => {
   let fixture: ComponentFixture<IdentityBrandComponent>;
@@ -31,7 +35,21 @@ describe('IdentityBrandComponent', () => {
     fixture.componentRef.setInput('logoEtag', '"sp-123-456"');
     fixture.detectChanges();
     const img = fixture.debugElement.query(By.css('img')).nativeElement as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('/api/v1/auth/public-logo?v=sp-123-456');
+    expect(img.getAttribute('src')).toBe(`${API_ORIGIN}/api/v1/auth/public-logo?v=sp-123-456`);
+  });
+
+  it('reinicia el fallback cuando cambia la URL del logo', () => {
+    fixture.componentRef.setInput('logoUrl', '/api/v1/auth/public-logo?old');
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('img')).nativeElement.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('img'))).toBeFalsy();
+
+    fixture.componentRef.setInput('logoUrl', '/api/v1/auth/public-logo');
+    fixture.componentRef.setInput('logoEtag', '"sp-nuevo-123"');
+    fixture.detectChanges();
+    const img = fixture.debugElement.query(By.css('img')).nativeElement as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(`${API_ORIGIN}/api/v1/auth/public-logo?v=sp-nuevo-123`);
   });
 
   it('cae al escudo SVG cuando la imagen falla', () => {

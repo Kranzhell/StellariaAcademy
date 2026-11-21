@@ -26,6 +26,23 @@ describe('IdentityService', () => {
   afterEach(() => http.verify());
 
   describe('publicContext', () => {
+    it('normaliza un payload camelCase al contrato snake_case', () => {
+      service.publicContext().subscribe((context) => {
+        expect(context.school_name).toBe('Escuela Demo');
+        expect(context.logo_url).toBe('/api/v1/auth/public-logo');
+        expect(context.setup_available).toBe(false);
+      });
+      const req = http.expectOne(`${environment.apiBaseUrl}/auth/public-context`);
+      req.flush({
+        initialized: true,
+        smtpConfigured: false,
+        schoolName: 'Escuela Demo',
+        logoEtag: '"sp-1-2"',
+        logoUrl: '/api/v1/auth/public-logo',
+        setupAvailable: false,
+      });
+    });
+
     it('hace GET /auth/public-context sin JWT', () => {
       service.publicContext().subscribe();
       const req = http.expectOne(`${environment.apiBaseUrl}/auth/public-context`);

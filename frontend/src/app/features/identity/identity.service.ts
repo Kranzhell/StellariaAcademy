@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import {
   BootstrapRequest,
@@ -30,9 +30,27 @@ import {
 export class IdentityService {
   private readonly http = inject(HttpClient);
 
-  /** Contexto público (sin JWT): estado del alta inicial, SMTP e identidad. */
+  /** Contexto público (sin JWT): estado del alta inicial, SMTP e identidad.
+   * Acepta tanto `snake_case` (contrato Rust) como `camelCase` por si un
+   * proxy intermedia transforma las claves. */
   publicContext(): Observable<PublicContext> {
-    return this.http.get<PublicContext>('/auth/public-context');
+    type Raw = Partial<PublicContext> & {
+      smtpConfigured?: boolean;
+      schoolName?: string | null;
+      logoEtag?: string | null;
+      logoUrl?: string | null;
+      setupAvailable?: boolean;
+    };
+    return this.http.get<Raw>('/auth/public-context').pipe(
+      map((raw): PublicContext => ({
+        initialized: raw.initialized ?? false,
+        smtp_configured: raw.smtp_configured ?? raw.smtpConfigured ?? false,
+        school_name: raw.school_name ?? raw.schoolName ?? null,
+        logo_etag: raw.logo_etag ?? raw.logoEtag ?? null,
+        logo_url: raw.logo_url ?? raw.logoUrl ?? null,
+        setup_available: raw.setup_available ?? raw.setupAvailable ?? false,
+      })),
+    );
   }
 
   bootstrap(request: BootstrapRequest): Observable<BootstrapResponse> {

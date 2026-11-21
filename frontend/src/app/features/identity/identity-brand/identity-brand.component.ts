@@ -1,4 +1,6 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
+
+import { environment } from '@env/environment';
 
 // =============================================================================
 // IdentityBrandComponent
@@ -8,6 +10,20 @@ import { Component, computed, input, signal } from '@angular/core';
 // colegio con fallback limpio a «Stellaria Academy».
 // =============================================================================
 
+/**
+ * `logo_url` llega del backend como ruta absoluta `/api/v1/auth/public-logo`.
+ * Con el servidor único (apiBaseUrl relativo) se usa tal cual; en desarrollo,
+ * donde la SPA y la API están en puertos distintos, se añade SOLO el origin
+ * de la API. Nunca se duplica el prefijo `/api/v1`.
+ */
+export function resolvePublicAssetUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+  const origin = /^(https?:\/\/[^/]+)/i.exec(environment.apiBaseUrl)?.[1];
+  return origin && url.startsWith('/') ? `${origin}${url}` : url;
+}
+
 @Component({
   selector: 'stl-identity-brand',
   template: `
@@ -16,6 +32,8 @@ import { Component, computed, input, signal } from '@angular/core';
         <img
           [src]="src"
           [alt]="displayName() + ' — escudo'"
+          width="40"
+          height="40"
           class="size-10 shrink-0 object-contain"
           (error)="logoFailed.set(true)" />
       } @else {
@@ -57,21 +75,23 @@ export class IdentityBrandComponent {
   readonly logoEtag = input<string | null>(null);
   readonly compact = input(false);
 
-  protected readonly logoFailed = signal(false);
+  /** Se reinicia a `false` cada vez que cambia la URL del logo. */
+  protected readonly logoFailed = linkedSignal<string | null, boolean>({
+    source: () => this.logoUrl(),
+    computation: () => false,
+  });
 
   protected readonly displayName = computed(() => {
     const name = this.schoolName()?.trim();
     return name ? name : 'Stellaria Academy';
   });
 
-  /** El ETag se usa como versión de caché; la ruta base ya incluye /api/v1. */
+  /** ETag como versión de caché; la ruta base ya incluye `/api/v1`. */
   protected readonly imageSrc = computed(() => {
-    if (!this.logoUrl() || this.logoFailed()) return null;
+    const url = this.logoUrl();
+    if (!url || this.logoFailed()) return null;
     const version = (this.logoEtag() ?? '').replaceAll('"', '');
-    return version ? `${this.logoUrl()}?v=${encodeURIComponent(version)}` : this.logoUrl();
+    const resolved = resolvePublicAssetUrl(url);
+    return version ? `${resolved}?v=${encodeURIComponent(version)}` : resolved;
   });
-
-  protected onError(): void {
-    this.logoFailed.set(true);
-  }
 }
