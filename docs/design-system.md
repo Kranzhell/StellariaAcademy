@@ -164,3 +164,38 @@ con ETag y `Cache-Control` público; el endpoint autenticado de
   (`enrolled`/`unenrolled`) se resuelve contra el año activo.
 - La pill «Personas» no existe en la UI: `/directory/people` queda como API
   legacy sin uso en el frontend.
+
+## 11. Shell, Planilla y controles base (Bloque 2)
+
+- Sidebar de **240 px** expandido ↔ **64 px** rail de iconos (preferencia en
+  `localStorage`, clave `stl-sidebar-collapsed`). En modo rail, tooltips
+  accesibles por `aria-label`/`title` + CSS en `:hover`/`:focus-visible`.
+  Topbar de **56 px** con breadcrumb, `stl-theme-toggle` y avatar; `Mi cuenta`
+  vive solo en el menú de perfil. Drawer móvil con `cdkTrapFocus`, cierre por
+  `Escape`/scrim y `NavigationEnd`.
+- Navegación por grupos con filtro de permisos reales + `is_homeroom`
+  (`GET /grading/my-scope`, derivado en servidor de
+  `courses.homeroom_teacher_id` del año activo, con fallback a cualquier año
+  si no hay año activo). Docente Guía ve *Mi Curso* y *Boletines*;
+  Especialista no. `Mi cuenta` nunca aparece en los grupos.
+- `<main>` usa ancho fluido con `max-width: 1440px`; la ruta
+  `/grading/gradebook` declara `data: { fullBleed: true }` para tablas densas.
+- Planilla: H1 Inter semibold 20–22 px, curso/materia fijos como etiqueta
+  cuando el alcance tiene una sola opción, badge `status.published`/`closed`
+  en el lapso y único botón `+ Nuevo indicador` si `can_write && is_open`.
+  **No** hay columna «Resultado lapso» ni notas 1–20 en Primaria/Preescolar.
+- Celdas EBRA y de progreso usan `<stl-grade-cell-menu>`: pills
+  `.stl-badge--grade-*` (orden E → B → R → A) y `.stl-badge--progress-*` en un
+  `role="listbox"` renderizado con **CDK Overlay** (fuera del
+  `overflow-x-auto` de la tabla), navegable con flechas/Enter/Escape con
+  retorno de foco. Spinner y error/reintento son por celda.
+- La observación Preescolar por celda envía **una sola entrada** a
+  `POST /course-subjects/{id}/terms/{term_id}/results/calculate` (contrato
+  existente; el servicio hace upsert solo de las entradas recibidas).
+- Los diálogos de la Planilla usan `stl-form-dialog`/`stl-confirm-dialog`.
+  El submit se deshabilita **solo** por `submitting()`; la validación se
+  muestra inline y lleva el foco al primer campo inválido.
+- Los 22 archivos de `shared/` migraron de alias `--color-*` a tokens
+  `--stl-*`, con `.stl-field-input` (borde fuerte, foco con `focus.ring`) en
+  los controles. Los alias se mantienen en `styles.css` para módulos aún no
+  migrados. Cero usos de `--color-*` en `layout/shell`, `gradebook` y `shared/`.
