@@ -1,4 +1,5 @@
 import { Component, EventEmitter, HostListener, Input, OnDestroy, Output } from '@angular/core';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // BottomSheetComponent
@@ -28,7 +29,7 @@ import { Component, EventEmitter, HostListener, Input, OnDestroy, Output } from 
 
 @Component({
   selector: 'stl-bottom-sheet',
-  imports: [],
+  imports: [IconComponent],
   templateUrl: './bottom-sheet.component.html',
   styleUrl: './bottom-sheet.component.scss',
 })

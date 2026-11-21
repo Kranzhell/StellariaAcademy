@@ -17,7 +17,7 @@
             routerLink="/scheduling/schedule-slots"
             [queryParams]="{ classroom_id: c.id }"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">calendar_view_week</span>
+            <stl-icon name="calendar_view_week" class="text-base" />
             Ver horario de esta aula
           </a>
           @if (canManage()) {
@@ -26,7 +26,7 @@
             data-testid="open-edit"
             (click)="openEditDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            <stl-icon name="edit" class="text-base" />
             Editar
           </button>
           }
@@ -36,7 +36,7 @@
             data-testid="open-delete"
             (click)="openDeleteDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
           }
@@ -49,11 +49,11 @@
     <p class="text-sm text-(--color-text-muted)">Cargando…</p>
   } @else if (notFound()) {
     <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">meeting_room</span>
+      <stl-icon name="meeting_room" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--color-text)">No se encontró el aula solicitada.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminada.</p>
       <a routerLink="/scheduling/classrooms" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
@@ -65,7 +65,7 @@
         type="button"
         (click)="retryLoad()"
         class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
+        <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>

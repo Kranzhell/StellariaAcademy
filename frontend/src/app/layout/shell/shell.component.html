@@ -14,7 +14,7 @@
         [routerLink]="item.path"
         routerLinkActive="bg-(--color-surface-sunken) text-(--color-accent)"
         class="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors min-h-11 shrink-0">
-        <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>
+        <stl-icon [name]="item.icon" class="text-lg" />
         <span>{{ item.label }}</span>
       </a>
     }
@@ -31,7 +31,7 @@
         class="md:hidden grid place-items-center size-10 rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors"
         aria-label="Abrir navegación">
 
-        <span class="material-symbols-outlined text-xl">menu</span>
+        <stl-icon name="menu" class="text-xl" />
       </button>
 
       <stl-avatar-pill [email]="user.email" [expiresAt]="expiresAt()" />
@@ -42,7 +42,7 @@
         class="grid place-items-center size-10 rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors"
         aria-label="Menú de usuario">
 
-        <span class="material-symbols-outlined text-xl">expand_more</span>
+        <stl-icon name="expand_more" class="text-xl" />
       </button>
 
       <ng-template #userMenu>
@@ -58,7 +58,7 @@
             cdkMenuItem
             routerLink="/identity/account"
             class="w-full text-left px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-lg">manage_accounts</span>
+            <stl-icon name="manage_accounts" class="text-lg" />
             Mi cuenta
           </a>
 
@@ -66,7 +66,7 @@
             cdkMenuItem
             (cdkMenuItemTriggered)="logout()"
             class="w-full text-left px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors inline-flex items-center gap-2">
-            <span class="material-symbols-outlined text-lg">logout</span>
+            <stl-icon name="logout" class="text-lg" />
             Cerrar sesión
           </button>
         </div>
@@ -93,7 +93,7 @@
           routerLinkActive="bg-(--color-surface-sunken) text-(--color-accent)"
           class="flex items-center gap-3 px-4 py-3 rounded-md text-base font-medium text-(--color-text) hover:bg-(--color-surface-sunken) min-h-11">
 
-          <span class="material-symbols-outlined text-xl">{{ item.icon }}</span>
+          <stl-icon [name]="item.icon" class="text-xl" />
           {{ item.label }}
         </a>
       </li>

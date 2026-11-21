@@ -6,10 +6,10 @@
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
+    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
   </nav>
 
   <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -26,7 +26,7 @@
         (click)="openCreateDialog()"
         [disabled]="!selectedYear()"
         class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-        <span class="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+        <stl-icon name="add" class="text-lg" />
         Asignar especialista
       </button>
     }
@@ -48,7 +48,7 @@
         type="button"
         (click)="retryLoad()"
         class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
+        <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
@@ -56,20 +56,20 @@
     <p class="text-sm text-(--color-text-muted)">Cargando especialistas…</p>
   } @else if (isEmpty()) {
     <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">assignment_ind</span>
+      <stl-icon name="assignment_ind" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--color-text)">No hay especialistas asignados en este año</p>
       <p class="text-sm mt-1">Asigna un docente a cada materia de especialidad y cubrirá todas las secciones del año.</p>
     </div>
   } @else if (hasNoMatches()) {
     <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">search_off</span>
+      <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
       <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
       <button
         type="button"
         (click)="clearSearch()"
         class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+        <stl-icon name="close" class="text-base" />
         Limpiar búsqueda
       </button>
     </div>
@@ -78,7 +78,7 @@
       @for (item of filtered(); track item.subject.id + item.employee.id) {
         <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
           <div class="flex items-start gap-3">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-mono text-xs" aria-hidden="true">
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-info-bg) text-(--stl-info) font-mono text-xs" aria-hidden="true">
               {{ item.subject.code ?? '—' }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
@@ -98,7 +98,7 @@
                 (click)="openDeleteDialog(item)"
                 class="size-8 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
                 aria-label="Quitar asignación">
-                <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+                <stl-icon name="delete" class="text-base" />
               </button>
             }
           </div>

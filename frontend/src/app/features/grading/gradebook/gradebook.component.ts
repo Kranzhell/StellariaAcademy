@@ -18,6 +18,7 @@ import {
 import { STAGE_LABEL } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
 import { SelectOption } from '@shared/select/select.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const EBRA_OPTIONS: readonly QualitativeEbra[] = ['E', 'B', 'R', 'A'];
 
@@ -47,7 +48,7 @@ interface ConfirmDialog {
  */
 @Component({
   selector: 'stl-gradebook',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, IconComponent],
   templateUrl: './gradebook.component.html',
   styleUrl: './gradebook.component.scss',
 })

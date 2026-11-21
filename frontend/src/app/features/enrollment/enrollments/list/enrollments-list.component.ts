@@ -30,6 +30,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
 
@@ -43,6 +44,7 @@ const PAGE_SIZE = 25;
     SelectComponent,
     DateInputComponent,
     FormDialogComponent,
+    IconComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',

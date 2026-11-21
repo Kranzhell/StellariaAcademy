@@ -29,8 +29,8 @@ export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
 };
 
 export const STAGE_TONE: Readonly<Record<AcademicStage, string>> = {
-  preschool: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
-  primary: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  preschool: 'bg-(--stl-info-bg) text-(--stl-info)',
+  primary: 'bg-(--stl-info-bg) text-(--stl-info)',
   high_school: 'bg-(--color-accent) text-(--color-accent-contrast)',
 };
 
@@ -288,12 +288,12 @@ export const ENROLLMENT_STATUS_LABEL: Readonly<Record<EnrollmentStatus, string>>
 };
 
 export const ENROLLMENT_STATUS_TONE: Readonly<Record<EnrollmentStatus, string>> = {
-  active: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  active: 'bg-(--stl-info-bg) text-(--stl-info)',
   withdrawn: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
   transferred: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
-  promoted: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  promoted: 'bg-(--stl-info-bg) text-(--stl-info)',
   repeating: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
-  graduated: 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)',
+  graduated: 'bg-(--stl-info-bg) text-(--stl-info)',
   cancelled: 'bg-(--color-danger-soft) text-(--color-danger)',
 };
 

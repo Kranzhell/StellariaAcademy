@@ -1,11 +1,13 @@
 /* Hallmark · macrostructure: Bento Grid · tone: warm-neutral · anchor hue: 270 (brand-purple) */
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IconComponent } from '@shared/icon/icon.component';
+import type { IconName } from '@shared/icon/icon.registry';
 
 interface Surface {
   title: string;
   description: string;
-  icon: string;
+  icon: IconName;
   route: string;
 }
 
@@ -20,7 +22,7 @@ interface Surface {
 
 @Component({
   selector: 'stl-academic-calendar-home',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })

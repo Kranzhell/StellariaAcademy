@@ -16,6 +16,7 @@ import {
 
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // WizardFormDialogComponent
@@ -44,7 +45,7 @@ import { WizardStepsComponent, WizardStep } from '@shared/wizard-steps/wizard-st
 
 @Component({
   selector: 'stl-wizard-form-dialog',
-  imports: [FormDialogComponent, WizardStepsComponent],
+  imports: [FormDialogComponent, WizardStepsComponent, IconComponent],
   templateUrl: './wizard-form-dialog.component.html',
   styleUrl: './wizard-form-dialog.component.scss',
 })

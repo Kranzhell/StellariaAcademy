@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // ConfirmDialogComponent
@@ -37,7 +38,7 @@ import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
 @Component({
   selector: 'stl-confirm-dialog',
-  imports: [],
+  imports: [IconComponent],
   templateUrl: './confirm-dialog.component.html',
   styleUrl: './confirm-dialog.component.scss',
 })

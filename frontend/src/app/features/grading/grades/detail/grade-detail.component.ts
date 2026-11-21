@@ -33,6 +33,7 @@ import {
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 type GradeMode = 'quantitative' | 'ebra' | 'descriptive';
 
@@ -57,6 +58,7 @@ const DESCRIPTIVE_OPTIONS: readonly SelectOption[] = [
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './grade-detail.component.html',
   styleUrl: './grade-detail.component.scss',

@@ -13,7 +13,7 @@
     <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
     <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
     <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados anuales</a>
-    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium">Boletín</a>
+    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Boletín</a>
   </nav>
 
   <form
@@ -45,7 +45,7 @@
       [disabled]="!form.controls.course_id.value || !form.controls.enrollment_id.value || loading()"
       (click)="loadReportCard()"
       class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <span class="material-symbols-outlined text-lg" aria-hidden="true">description</span>
+      <stl-icon name="description" class="text-lg" />
       Ver boletín
     </button>
   </form>
@@ -57,7 +57,7 @@
       [disabled]="!form.controls.enrollment_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
       (click)="downloadStudentPdf()"
       class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>
+      <stl-icon name="download" class="text-lg" />
       Descargar Boletín del Estudiante (PDF)
     </button>
     <button
@@ -66,12 +66,12 @@
       [disabled]="!form.controls.course_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
       (click)="downloadSectionPdf()"
       class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <span class="material-symbols-outlined text-lg" aria-hidden="true">folder_zip</span>
+      <stl-icon name="folder_zip" class="text-lg" />
       Descargar Boletines de toda la Sección (PDF en lote)
     </button>
     @if (downloadingStudent() || downloadingSection()) {
       <span role="status" data-testid="pdf-loading" class="inline-flex items-center gap-2 text-sm text-(--color-text-muted)">
-        <span class="material-symbols-outlined text-base animate-spin" aria-hidden="true">progress_activity</span>
+        <stl-icon name="progress_activity" class="text-base animate-spin" />
         Generando PDF...
       </span>
     }
@@ -96,8 +96,8 @@
             {{ card.course.academic_level_name }} · Sección {{ card.course.section }}
           </p>
           @if (card.via_homeroom_view) {
-            <span data-testid="homeroom-badge" class="inline-flex items-center gap-0.5 self-start px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
-              <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+            <span data-testid="homeroom-badge" class="inline-flex items-center gap-0.5 self-start px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--stl-info-bg) text-(--stl-info)">
+              <stl-icon name="visibility" class="text-xs" />
               Vista como docente-guía
             </span>
           }

@@ -11,6 +11,7 @@ import {
   GRADING_REGIME_LABEL,
   STAGE_LABEL,
 } from '@features/academic-calendar/academic-calendar.types';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // AcademicLevelDetailComponent
@@ -21,7 +22,7 @@ import {
 
 @Component({
   selector: 'stl-academic-level-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './academic-level-detail.component.html',
   styleUrl: './academic-level-detail.component.scss',
 })

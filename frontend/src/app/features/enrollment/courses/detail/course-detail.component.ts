@@ -30,6 +30,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const ROLE_LABEL: Readonly<Record<string, string>> = {
   primary: 'Principal',
@@ -59,6 +60,7 @@ interface CourseSubjectSummary {
     SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './course-detail.component.html',
   styleUrl: './course-detail.component.scss',
@@ -187,7 +189,7 @@ export class CourseDetailComponent {
 
   protected specialtyTone(cs: CourseSubjectSummary): string {
     return cs.is_specialty
-      ? 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)'
+      ? 'bg-(--stl-info-bg) text-(--stl-info)'
       : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
   }
 

@@ -18,12 +18,13 @@ import {
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'stl-annual-results-list',
-  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent, ConfirmDialogComponent],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent, ConfirmDialogComponent, IconComponent],
   templateUrl: './annual-results-list.component.html',
   styleUrl: './annual-results-list.component.scss',
 })

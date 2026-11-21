@@ -36,7 +36,7 @@
           (mousedown)="$event.preventDefault()"
           aria-label="Borrar fecha"
           class="size-7 grid place-items-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors">
-          <span class="material-symbols-outlined text-base">close</span>
+          <stl-icon name="close" class="text-base" />
         </button>
       }
       <button
@@ -47,7 +47,7 @@
         [attr.aria-expanded]="open() ? 'true' : 'false'"
         [disabled]="disabled()"
         class="size-7 grid place-items-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
-        <span class="material-symbols-outlined text-base">calendar_today</span>
+        <stl-icon name="calendar_today" class="text-base" />
       </button>
     </div>
   </div>
@@ -64,14 +64,14 @@
             (click)="goToPrevYear()"
             aria-label="Año anterior"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">keyboard_double_arrow_left</span>
+            <stl-icon name="keyboard_double_arrow_left" class="text-base" />
           </button>
           <button
             type="button"
             (click)="goToPrev()"
             aria-label="Mes anterior"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">chevron_left</span>
+            <stl-icon name="chevron_left" class="text-base" />
           </button>
         } @else {
           <button
@@ -79,7 +79,7 @@
             (click)="goToPrev()"
             [attr.aria-label]="view() === 'months' ? 'Año anterior' : 'Década anterior'"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">chevron_left</span>
+            <stl-icon name="chevron_left" class="text-base" />
           </button>
         }
 
@@ -103,14 +103,14 @@
             (click)="goToNext()"
             aria-label="Mes siguiente"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">chevron_right</span>
+            <stl-icon name="chevron_right" class="text-base" />
           </button>
           <button
             type="button"
             (click)="goToNextYear()"
             aria-label="Año siguiente"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">keyboard_double_arrow_right</span>
+            <stl-icon name="keyboard_double_arrow_right" class="text-base" />
           </button>
         } @else {
           <button
@@ -118,7 +118,7 @@
             (click)="goToNext()"
             [attr.aria-label]="view() === 'months' ? 'Año siguiente' : 'Década siguiente'"
             class="size-8 grid place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base">chevron_right</span>
+            <stl-icon name="chevron_right" class="text-base" />
           </button>
         }
       </div>

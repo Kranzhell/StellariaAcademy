@@ -29,10 +29,11 @@ import {
   quantitativeGradeTone,
 } from '@features/grading/utils/grading-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-report-card',
-  imports: [RouterLink, ReactiveFormsModule, SelectComponent],
+  imports: [RouterLink, ReactiveFormsModule, SelectComponent, IconComponent],
   templateUrl: './report-card.component.html',
   styleUrl: './report-card.component.scss',
 })

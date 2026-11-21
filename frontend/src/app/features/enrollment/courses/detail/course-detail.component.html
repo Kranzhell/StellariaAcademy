@@ -18,7 +18,7 @@
             data-testid="open-edit-course"
             (click)="openEditCourseDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">edit</span>
+            <stl-icon name="edit" class="text-base" />
             Editar
           </button>
           }
@@ -28,7 +28,7 @@
             data-testid="open-delete-course"
             (click)="openDeleteCourseDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">delete</span>
+            <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
           }
@@ -41,11 +41,11 @@
     <p class="text-sm text-(--color-text-muted)">Cargando…</p>
   } @else if (notFound()) {
     <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">school</span>
+      <stl-icon name="school" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--color-text)">No se encontró el curso solicitado.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminado.</p>
       <a routerLink="/enrollment/courses" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+        <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
@@ -57,7 +57,7 @@
         type="button"
         (click)="retryLoad()"
         class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
-        <span class="material-symbols-outlined text-base" aria-hidden="true">refresh</span>
+        <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
@@ -123,10 +123,8 @@
       </h2>
       <ul class="flex flex-wrap gap-2 text-sm">
         @for (item of configStatus(); track item.key) {
-          <li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ item.done ? 'bg-(--color-accent-warm-soft) text-(--color-accent-warm)' : 'bg-(--color-surface-sunken) text-(--color-text-muted)' }}">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">
-              {{ item.done ? 'check_circle' : 'radio_button_unchecked' }}
-            </span>
+          <li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ item.done ? 'bg-(--stl-info-bg) text-(--stl-info)' : 'bg-(--color-surface-sunken) text-(--color-text-muted)' }}">
+            <stl-icon [name]="item.done ? 'check_circle' : 'radio_button_unchecked'" class="text-base" />
             {{ item.label }}
           </li>
         }
@@ -138,7 +136,7 @@
             data-testid="config-assign-homeroom"
             (click)="openEditCourseDialog()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">person_add</span>
+            <stl-icon name="person_add" class="text-base" />
             Asignar docente guía
           </button>
         }
@@ -148,7 +146,7 @@
             data-testid="open-new-section"
             (click)="openNewSection()"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">library_add</span>
+            <stl-icon name="library_add" class="text-base" />
             Abrir nueva sección de {{ levelLabel() }}
           </button>
         }
@@ -158,7 +156,7 @@
             routerLink="/enrollment/enrollments"
             [queryParams]="{ course_id: c.id }"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">how_to_reg</span>
+            <stl-icon name="how_to_reg" class="text-base" />
             Matricular estudiante
           </a>
         }
@@ -176,7 +174,7 @@
         <a
           routerLink="/enrollment/teacher-assignments"
           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">assignment_ind</span>
+          <stl-icon name="assignment_ind" class="text-base" />
           Gestionar asignaciones
         </a>
       </div>

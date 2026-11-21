@@ -43,6 +43,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: '1', label: DAY_OF_WEEK_LABEL[1] },
@@ -74,6 +75,7 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     TextInputComponent,
     SelectComponent,
     WizardFormDialogComponent,
+    IconComponent,
   ],
   templateUrl: './schedule-slots-list.component.html',
   styleUrl: './schedule-slots-list.component.scss',

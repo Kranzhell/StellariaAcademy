@@ -12,6 +12,7 @@ import {
   STAGE_TONE,
 } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
+import { IconComponent } from '@shared/icon/icon.component';
 
 /**
  * Landing del feature `grading`. Sobre la base existente (Iter 17),
@@ -23,7 +24,7 @@ import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation
  */
 @Component({
   selector: 'stl-grading-home',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })

@@ -20,10 +20,11 @@ import {
 } from '@features/scheduling/scheduling.types';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-classrooms-list',
-  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, FormDialogComponent],
+  imports: [RouterLink, ReactiveFormsModule, TextInputComponent, FormDialogComponent, IconComponent],
   templateUrl: './classrooms-list.component.html',
   styleUrl: './classrooms-list.component.scss',
 })

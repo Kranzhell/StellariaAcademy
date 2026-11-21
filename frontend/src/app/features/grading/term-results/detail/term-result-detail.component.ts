@@ -15,10 +15,11 @@ import {
   qualitativeGradeTone,
   quantitativeGradeTone,
 } from '@features/grading/utils/grading-presentation';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-term-result-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './term-result-detail.component.html',
   styleUrl: './term-result-detail.component.scss',
 })

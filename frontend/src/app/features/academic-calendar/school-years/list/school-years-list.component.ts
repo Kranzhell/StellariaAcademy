@@ -12,6 +12,7 @@ import {
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
 } from '@features/academic-calendar/academic-calendar.types';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // SchoolYearsListComponent
@@ -32,7 +33,7 @@ const PAGE_SIZE = 12;
 
 @Component({
   selector: 'stl-school-years-list',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './school-years-list.component.html',
   styleUrl: './school-years-list.component.scss',
 })

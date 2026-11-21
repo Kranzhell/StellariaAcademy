@@ -98,9 +98,7 @@
       <span
         data-testid="term-status-badge"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
-        <span class="material-symbols-outlined text-sm" aria-hidden="true">
-          {{ termOpen() ? 'lock_open' : 'lock' }}
-        </span>
+        <stl-icon [name]="termOpen() ? 'lock_open' : 'lock'" class="text-sm" />
         {{ termOpen() ? 'Lapso Abierto' : 'Lapso Consolidado / Cerrado' }}
       </span>
       @if (canWrite() && termOpen()) {
@@ -109,7 +107,7 @@
           data-testid="new-indicator"
           (click)="openCreate()"
           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium hover:opacity-90">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">add</span>
+          <stl-icon name="add" class="text-base" />
           Nuevo Indicador / Evaluación
         </button>
         @if (regime() === 'descriptive') {
@@ -118,7 +116,7 @@
             data-testid="term-observations"
             (click)="consolidate()"
             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-sm font-medium hover:bg-(--color-surface-sunken)">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">fact_check</span>
+            <stl-icon name="fact_check" class="text-base" />
             Observaciones del Lapso
           </button>
         }
@@ -140,7 +138,7 @@
 
   @if (payload(); as p) {
     @if (p.via_homeroom_view) {
-      <p data-testid="homeroom-banner" class="text-xs px-3 py-2 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
+      <p data-testid="homeroom-banner" class="text-xs px-3 py-2 rounded-lg bg-(--stl-info-bg) text-(--stl-info)">
         Vista de solo lectura como Docente Guía de la sección.
       </p>
     } @else if (!p.can_write) {
@@ -151,7 +149,7 @@
 
     @if (p.evaluations.length === 0) {
       <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-        <span class="material-symbols-outlined text-3xl block mb-2 opacity-60" aria-hidden="true">grid_on</span>
+        <stl-icon name="grid_on" class="text-3xl block mb-2 opacity-60" />
         <p class="font-medium text-(--color-text)">No hay indicadores en este lapso todavía</p>
         <p class="text-sm mt-1">Usa «Nuevo Indicador / Evaluación» para crear el primero: nace publicado y ya puedes cargar notas.</p>
       </div>
@@ -176,7 +174,7 @@
                     <span
                       data-testid="closed-badge"
                       class="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
-                      <span class="material-symbols-outlined text-xs" aria-hidden="true">lock</span>
+                      <stl-icon name="lock" class="text-xs" />
                       Cerrada · solo lectura
                     </span>
                   }
@@ -187,7 +185,7 @@
                         [attr.aria-label]="'Editar ' + evaluation.title"
                         (click)="openEdit(evaluation)"
                         class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
+                        <stl-icon name="edit" class="text-sm" />
                       </button>
                       @if (evaluation.status === 'published') {
                         <button
@@ -195,7 +193,7 @@
                           [attr.aria-label]="'Cerrar ' + evaluation.title"
                           (click)="requestClose(evaluation)"
                           class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
-                          <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+                          <stl-icon name="lock" class="text-sm" />
                         </button>
                       }
                       @if (evaluation.status === 'draft' || evaluation.status === 'published') {
@@ -204,7 +202,7 @@
                           [attr.aria-label]="'Eliminar ' + evaluation.title"
                           (click)="requestDelete(evaluation)"
                           class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
-                          <span class="material-symbols-outlined text-sm" aria-hidden="true">delete</span>
+                          <stl-icon name="delete" class="text-sm" />
                         </button>
                       }
                     </span>
@@ -263,7 +261,7 @@
                         </select>
                       }
                       @if (isSaving(enrollment.id, evaluation.id)) {
-                        <span class="ml-1 material-symbols-outlined text-sm animate-spin align-middle" aria-hidden="true">progress_activity</span>
+                        <stl-icon name="progress_activity" class="ml-1 text-sm animate-spin align-middle" />
                       }
                     } @else {
                       <span class="text-(--color-text)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>

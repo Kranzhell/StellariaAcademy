@@ -4,7 +4,7 @@
     <stl-teacher-panel />
   } @else {
   <header class="mb-10">
-    <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent-warm) mb-2">
+    <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-info) mb-2">
       {{ greeting() }}
     </p>
     <h1 class="font-display text-4xl md:text-5xl text-(--color-text) leading-tight">
@@ -22,8 +22,8 @@
             [routerLink]="shortcut.path"
             class="group block h-full bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
 
-            <div class="grid place-items-center size-10 rounded-lg bg-(--color-accent-warm-soft) text-(--color-accent) mb-4">
-              <span class="material-symbols-outlined text-xl">{{ shortcut.icon }}</span>
+            <div class="grid place-items-center size-10 rounded-lg bg-(--stl-info-bg) text-(--color-accent) mb-4">
+              <stl-icon [name]="shortcut.icon" class="text-xl" />
             </div>
 
             <h3 class="text-base font-semibold text-(--color-text) mb-1">

@@ -13,10 +13,11 @@ import {
   finalLetterTone,
   formatDateTime,
 } from '@features/grading/utils/grading-presentation';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-annual-result-detail',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './annual-result-detail.component.html',
   styleUrl: './annual-result-detail.component.scss',
 })

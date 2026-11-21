@@ -26,8 +26,8 @@
               <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ statusTone(r) }}">{{ statusLabel(r) }}</span>
               <span>Calculado {{ calculatedLabel(r) }}</span>
               @if (r.via_homeroom_view) {
-                <span data-testid="homeroom-badge" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
-                  <span class="material-symbols-outlined text-xs" aria-hidden="true">visibility</span>
+                <span data-testid="homeroom-badge" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--stl-info-bg) text-(--stl-info)">
+                  <stl-icon name="visibility" class="text-xs" />
                   Guía
                 </span>
               }

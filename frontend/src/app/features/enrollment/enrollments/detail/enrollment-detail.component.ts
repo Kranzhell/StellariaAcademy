@@ -29,6 +29,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 /** Transiciones legales espejo de `services/enrollments/enrollments.rs`. */
 const ALLOWED_TRANSITIONS: Readonly<Record<string, readonly EnrollmentStatus[]>> = {
@@ -54,6 +55,7 @@ const TERMINAL_STATUSES: readonly EnrollmentStatus[] = [
     DateInputComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './enrollment-detail.component.html',
   styleUrl: './enrollment-detail.component.scss',

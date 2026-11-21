@@ -22,6 +22,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-classroom-detail',
@@ -31,6 +32,7 @@ import { ToastService } from '@shared/toast/toast.service';
     TextInputComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './classroom-detail.component.html',
   styleUrl: './classroom-detail.component.scss',

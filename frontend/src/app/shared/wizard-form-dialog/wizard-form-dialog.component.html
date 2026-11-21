@@ -21,7 +21,7 @@
       (click)="onPrevious()"
       [disabled]="isFirstStep()"
       class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-      <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+      <stl-icon name="arrow_back" class="text-base" />
       Atrás
     </button>
     <div class="flex flex-col-reverse sm:flex-row gap-3">
@@ -38,7 +38,7 @@
           (click)="onNext()"
           class="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
           Siguiente
-          <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+          <stl-icon name="arrow_forward" class="text-base" />
         </button>
       } @else {
         <button
@@ -48,7 +48,7 @@
           (click)="onSubmit()"
           class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
           @if (submitting()) {
-            <span class="material-symbols-outlined text-lg animate-spin" aria-hidden="true">progress_activity</span>
+            <stl-icon name="progress_activity" class="text-lg animate-spin" />
             {{ submitLabel() }}…
           } @else {
             {{ submitLabel() }}

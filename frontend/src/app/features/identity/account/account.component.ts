@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { roleLabel } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // AccountComponent
@@ -17,7 +18,7 @@ import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 
 @Component({
   selector: 'stl-identity-account',
-  imports: [RouterLink, AvatarPillComponent],
+  imports: [RouterLink, AvatarPillComponent, IconComponent],
   templateUrl: './account.component.html',
   styleUrl: './account.component.scss',
 })

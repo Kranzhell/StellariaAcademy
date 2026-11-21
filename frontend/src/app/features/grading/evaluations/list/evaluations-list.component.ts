@@ -27,6 +27,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
 import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
 
@@ -50,6 +51,7 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     TextInputComponent,
     SelectComponent,
     WizardFormDialogComponent,
+    IconComponent,
   ],
   templateUrl: './evaluations-list.component.html',
   styleUrl: './evaluations-list.component.scss',

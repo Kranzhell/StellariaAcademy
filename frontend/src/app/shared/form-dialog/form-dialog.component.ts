@@ -14,6 +14,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // FormDialogComponent
@@ -48,7 +49,7 @@ import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
 @Component({
   selector: 'stl-form-dialog',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, IconComponent],
   templateUrl: './form-dialog.component.html',
   styleUrl: './form-dialog.component.scss',
 })

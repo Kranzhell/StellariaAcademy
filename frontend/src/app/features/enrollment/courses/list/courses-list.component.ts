@@ -25,6 +25,7 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
 
@@ -37,6 +38,7 @@ const PAGE_SIZE = 25;
     TextInputComponent,
     SelectComponent,
     FormDialogComponent,
+    IconComponent,
   ],
   templateUrl: './courses-list.component.html',
   styleUrl: './courses-list.component.scss',

@@ -14,6 +14,7 @@ import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
 import { GradingService } from '@features/grading/grading.service';
 import { MyScopeResponse } from '@features/grading/grading.types';
+import { IconComponent } from '@shared/icon/icon.component';
 
 interface SubjectCard {
   readonly id: string;
@@ -24,7 +25,7 @@ interface SubjectCard {
 
 @Component({
   selector: 'stl-teacher-panel',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './teacher-panel.component.html',
   styleUrl: './teacher-panel.component.scss',
 })

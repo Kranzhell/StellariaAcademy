@@ -21,6 +21,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
 
@@ -39,6 +40,7 @@ interface DescriptiveRow {
     SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './term-results-list.component.html',
   styleUrl: './term-results-list.component.scss',

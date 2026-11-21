@@ -36,6 +36,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: '1', label: DAY_OF_WEEK_LABEL[1] },
@@ -56,6 +57,7 @@ const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
     SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './schedule-slot-detail.component.html',
   styleUrl: './schedule-slot-detail.component.scss',

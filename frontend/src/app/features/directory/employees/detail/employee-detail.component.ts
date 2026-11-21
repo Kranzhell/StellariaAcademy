@@ -42,6 +42,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // EmployeeDetailComponent
@@ -95,6 +96,7 @@ function passwordsMatchValidator(control: AbstractControl): ValidationErrors | n
     PasswordInputComponent,
     SelectComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './employee-detail.component.html',
   styleUrl: './employee-detail.component.scss',

@@ -22,6 +22,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 50;
 const CATALOG_SIZE = 100;
@@ -36,6 +37,7 @@ const CATALOG_SIZE = 100;
     SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    IconComponent,
   ],
   templateUrl: './teacher-assignments-list.component.html',
   styleUrl: './teacher-assignments-list.component.scss',

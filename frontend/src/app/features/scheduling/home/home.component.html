@@ -11,8 +11,8 @@
   @if (showScopeBanner()) {
     <aside
       data-testid="scope-banner"
-      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
-      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
+      <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
         <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
         <p class="text-(--color-text-muted)">
@@ -32,14 +32,14 @@
     <a
       routerLink="/scheduling/classrooms"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">meeting_room</span>
+      <stl-icon name="meeting_room" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Aulas</h2>
       <p class="text-sm text-(--color-text-muted)">Catálogo de espacios físicos con código, nombre opcional y capacidad.</p>
     </a>
     <a
       routerLink="/scheduling/schedule-slots"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">schedule</span>
+      <stl-icon name="schedule" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Bloques horarios</h2>
       <p class="text-sm text-(--color-text-muted)">Franjas semanales que combinan curso, materia, docente y aula.</p>
     </a>

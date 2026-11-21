@@ -10,8 +10,8 @@
   @if (showScopeBanner()) {
     <aside
       data-testid="scope-banner"
-      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
-      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
+      <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
         <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
         <p class="text-(--color-text-muted)">
@@ -23,38 +23,38 @@
   }
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--color-accent-warm-soft) text-(--color-accent-warm) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
+    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
   </nav>
 
   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
     <a
       routerLink="/enrollment/subjects"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">menu_book</span>
+      <stl-icon name="menu_book" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Materias</h2>
       <p class="text-sm text-(--color-text-muted)">Catálogo global de asignaturas impartidas en el colegio.</p>
     </a>
     <a
       routerLink="/enrollment/courses"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">school</span>
+      <stl-icon name="school" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Cursos</h2>
       <p class="text-sm text-(--color-text-muted)">Secciones por año escolar y nivel académico, con su docente-guía.</p>
     </a>
     <a
       routerLink="/enrollment/teacher-assignments"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">assignment_ind</span>
+      <stl-icon name="assignment_ind" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Asignaciones</h2>
       <p class="text-sm text-(--color-text-muted)">Vínculo entre docente y materia del curso, con carga porcentual.</p>
     </a>
     <a
       routerLink="/enrollment/enrollments"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">how_to_reg</span>
+      <stl-icon name="how_to_reg" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Matrículas</h2>
       <p class="text-sm text-(--color-text-muted)">Estudiantes matriculados en un curso y año escolar.</p>
     </a>

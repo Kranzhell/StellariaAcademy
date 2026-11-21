@@ -10,8 +10,8 @@
   @if (showScopeBanner()) {
     <aside
       data-testid="scope-banner"
-      class="flex items-start gap-3 bg-(--color-accent-warm-soft) border border-(--color-accent-warm) rounded-xl p-4">
-      <span class="material-symbols-outlined text-(--color-accent-warm) mt-0.5" aria-hidden="true">visibility</span>
+      class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
+      <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
         <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
         <p class="text-(--color-text-muted)">
@@ -28,7 +28,7 @@
     <aside
       data-testid="stage-banner"
       class="flex items-start gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
-      <span class="material-symbols-outlined text-(--color-accent) mt-0.5" aria-hidden="true">school</span>
+      <stl-icon name="school" class="text-(--color-accent) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
         <p class="font-medium text-(--color-text)">Etapas en tu alcance</p>
         <div class="flex flex-wrap gap-2">
@@ -94,7 +94,7 @@
           class="inline-flex items-center gap-2 bg-(--color-accent) text-(--color-accent-contrast) rounded-lg px-4 py-2 text-sm font-medium hover:bg-(--color-accent-hover) disabled:opacity-50"
           [disabled]="!selectedCourseSubjectId() || !selectedTermId()"
           (click)="openGradebook()">
-          <span class="material-symbols-outlined text-base" aria-hidden="true">grid_on</span>
+          <stl-icon name="grid_on" class="text-base" />
           Abrir libro de calificaciones
         </button>
       </div>
@@ -113,12 +113,12 @@
   @if (showScopeBanner()) {
     <div class="grid gap-3 sm:grid-cols-2" data-testid="teacher-shortcuts">
       <a routerLink="/grading/gradebook" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-        <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">table_rows</span>
+        <stl-icon name="table_rows" class="text-(--color-accent) text-2xl" />
         <h2 class="font-medium text-(--color-text)">Planilla de Notas</h2>
         <p class="text-sm text-(--color-text-muted)">Indicadores, notas y cierre del lapso en una sola vista.</p>
       </a>
       <a routerLink="/grading/report-card" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-        <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">description</span>
+        <stl-icon name="description" class="text-(--color-accent) text-2xl" />
         <h2 class="font-medium text-(--color-text)">Boletines</h2>
         <p class="text-sm text-(--color-text-muted)">Boletín integral de tu sección como docente guía.</p>
       </a>
@@ -136,35 +136,35 @@
     <a
       routerLink="/grading/evaluations"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">edit_note</span>
+      <stl-icon name="edit_note" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Evaluaciones</h2>
       <p class="text-sm text-(--color-text-muted)">Listado paginado de evaluaciones por materia y lapso.</p>
     </a>
     <a
       routerLink="/grading/grades"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">grade</span>
+      <stl-icon name="grade" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Notas</h2>
       <p class="text-sm text-(--color-text-muted)">Registro de calificaciones por evaluación y estudiante.</p>
     </a>
     <a
       routerLink="/grading/term-results"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">summarize</span>
+      <stl-icon name="summarize" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Resultados por lapso</h2>
       <p class="text-sm text-(--color-text-muted)">Cálculo final de cada materia al cierre del lapso.</p>
     </a>
     <a
       routerLink="/grading/annual-results"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">workspace_premium</span>
+      <stl-icon name="workspace_premium" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Resultados anuales</h2>
       <p class="text-sm text-(--color-text-muted)">Definitiva anual por materia, CEIL y reparación.</p>
     </a>
     <a
       routerLink="/grading/report-card"
       class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <span class="material-symbols-outlined text-(--color-accent) text-2xl" aria-hidden="true">description</span>
+      <stl-icon name="description" class="text-(--color-accent) text-2xl" />
       <h2 class="font-medium text-(--color-text)">Boletín final</h2>
       <p class="text-sm text-(--color-text-muted)">Boletín integral por matrícula con literal del grado.</p>
     </a>

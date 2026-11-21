@@ -37,6 +37,7 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // StudentDetailComponent
@@ -77,6 +78,7 @@ const RELATIONSHIP_LABELS = new Map(
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './student-detail.component.html',
   styleUrl: './student-detail.component.scss',

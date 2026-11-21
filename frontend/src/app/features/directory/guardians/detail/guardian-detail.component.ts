@@ -25,6 +25,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const DOCUMENT_TYPE_LABELS = new Map([
   ['V', 'Venezolano'],
@@ -49,6 +50,7 @@ const DOCUMENT_TYPE_LABELS = new Map([
     ConfirmDialogComponent,
     FormDialogComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './guardian-detail.component.html',
   styleUrl: './guardian-detail.component.scss',

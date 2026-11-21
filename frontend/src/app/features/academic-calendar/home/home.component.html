@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-8">
-  <header class="flex flex-col gap-3 bg-(--color-accent-warm-soft) -mx-4 -mt-4 px-4 py-8 sm:rounded-b-2xl">
-    <p class="text-xs uppercase tracking-wide text-(--color-accent-warm)">Calendario académico</p>
+  <header class="flex flex-col gap-3 bg-(--stl-info-bg) -mx-4 -mt-4 px-4 py-8 sm:rounded-b-2xl">
+    <p class="text-xs uppercase tracking-wide text-(--stl-info)">Calendario académico</p>
     <h1 class="text-3xl md:text-5xl font-(--font-display) text-(--color-text)">Gestión escolar</h1>
     <p class="text-(--color-text-muted) max-w-prose">
       Años escolares, lapsos y niveles académicos. Explora el calendario desde la
@@ -14,8 +14,8 @@
         [routerLink]="s.route"
         data-testid="surface"
         class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-6 hover:border-(--color-accent) transition-colors">
-        <div class="grid place-items-center size-12 rounded-full bg-(--color-accent-warm-soft) text-(--color-accent-warm)">
-          <span class="material-symbols-outlined text-2xl">{{ s.icon }}</span>
+        <div class="grid place-items-center size-12 rounded-full bg-(--stl-info-bg) text-(--stl-info)">
+          <stl-icon [name]="s.icon" class="text-2xl" />
         </div>
         <div>
           <h2 class="text-xl font-medium text-(--color-text)">{{ s.title }}</h2>

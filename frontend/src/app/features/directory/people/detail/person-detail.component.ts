@@ -29,6 +29,7 @@ import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // PersonDetailComponent
@@ -75,6 +76,7 @@ interface ProfileLink {
     FormDialogComponent,
     SelectComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './person-detail.component.html',
   styleUrl: './person-detail.component.scss',

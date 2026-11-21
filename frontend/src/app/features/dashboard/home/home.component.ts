@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { TeacherPanelComponent } from '@features/dashboard/teacher-panel/teacher-panel.component';
+import { IconComponent } from '@shared/icon/icon.component';
+import type { IconName } from '@shared/icon/icon.registry';
 
 // =============================================================================
 // DashboardHomeComponent
@@ -20,7 +22,7 @@ interface Shortcut {
   readonly path: string;
   readonly title: string;
   readonly description: string;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly required: readonly Permission[];
 }
 
@@ -71,7 +73,7 @@ const SHORTCUTS: readonly Shortcut[] = [
 
 @Component({
   selector: 'stl-dashboard-home',
-  imports: [RouterLink, TeacherPanelComponent],
+  imports: [RouterLink, TeacherPanelComponent, IconComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })

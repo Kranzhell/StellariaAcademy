@@ -18,6 +18,7 @@ import {
 } from '@features/enrollment/utils/subject-stages';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
 
@@ -29,6 +30,7 @@ const PAGE_SIZE = 25;
     ReactiveFormsModule,
     TextInputComponent,
     FormDialogComponent,
+    IconComponent,
   ],
   templateUrl: './subjects-list.component.html',
   styleUrl: './subjects-list.component.scss',

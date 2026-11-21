@@ -34,7 +34,7 @@ describe('ShellComponent', () => {
       .queryAll(By.css('nav[aria-label="Navegación principal"] a'))
       .map(
         (link) =>
-          (link.nativeElement as HTMLElement).querySelectorAll('span')[1]?.textContent?.trim() ??
+          (link.nativeElement as HTMLElement).querySelector('span')?.textContent?.trim() ??
           '',
       );
   }

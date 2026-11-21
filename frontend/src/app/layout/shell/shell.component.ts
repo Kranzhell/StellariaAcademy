@@ -6,6 +6,8 @@ import { Permission, Role, roleLabel } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
+import { IconComponent } from '@shared/icon/icon.component';
+import { IconName } from '@shared/icon/icon.registry';
 import { ToastContainerComponent } from '@shared/toast/toast-container.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 
@@ -22,7 +24,7 @@ import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 interface NavItem {
   readonly path: string;
   readonly label: string;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly required: readonly Permission[];
   /** Roles que ven el enlace; ausente = todos los autenticados. */
   readonly roles?: readonly Role[];
@@ -121,6 +123,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     WordmarkComponent,
     AvatarPillComponent,
     BottomSheetComponent,
+    IconComponent,
     ToastContainerComponent,
   ],
   templateUrl: './shell.component.html',

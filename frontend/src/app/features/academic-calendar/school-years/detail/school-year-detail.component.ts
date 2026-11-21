@@ -15,6 +15,7 @@ import {
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
 } from '@features/academic-calendar/academic-calendar.types';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // SchoolYearDetailComponent
@@ -33,7 +34,7 @@ interface LapsoDraft {
 
 @Component({
   selector: 'stl-school-year-detail',
-  imports: [RouterLink, ConfirmDialogComponent],
+  imports: [RouterLink, ConfirmDialogComponent, IconComponent],
   templateUrl: './school-year-detail.component.html',
   styleUrl: './school-year-detail.component.scss',
 })

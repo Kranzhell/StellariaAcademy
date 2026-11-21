@@ -33,6 +33,7 @@ import { TemplatePortal } from '@angular/cdk/portal';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { parseLocalDate } from '@core/utils/local-date';
+import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
 // DateInputComponent
@@ -93,7 +94,7 @@ const POPOVER_POSITIONS: ConnectedPosition[] = [
 
 @Component({
   selector: 'stl-date-input',
-  imports: [FormsModule],
+  imports: [FormsModule, IconComponent],
   templateUrl: './date-input.component.html',
   styleUrl: './date-input.component.scss',
   providers: [

@@ -21,6 +21,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
+import { IconComponent } from '@shared/icon/icon.component';
 
 @Component({
   selector: 'stl-evaluation-detail',
@@ -30,6 +31,7 @@ import { ToastService } from '@shared/toast/toast.service';
     ConfirmDialogComponent,
     FormDialogComponent,
     TextInputComponent,
+    IconComponent,
   ],
   templateUrl: './evaluation-detail.component.html',
   styleUrl: './evaluation-detail.component.scss',
