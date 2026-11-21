@@ -55,6 +55,32 @@ export interface LoginResponse {
   role: Role;
 }
 
+/** `POST /auth/change-password` — el JWT sigue vigente tras el cambio. */
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+/**
+ * `GET /auth/current` — identidad completa del usuario autenticado.
+ * Los campos de persona/empleado son aditivos y nullable: no aplican a todos
+ * los usuarios (p. ej. un director sin especialidad o sin empleado vinculado).
+ */
+export interface CurrentUserProfile {
+  user_id: string;
+  username: string;
+  email: string;
+  role: Role;
+  employee_id: string | null;
+  first_names?: string | null;
+  last_names?: string | null;
+  document_type?: string | null;
+  document_number?: string | null;
+  position?: string | null;
+  specialty?: string | null;
+  employee_type?: string | null;
+}
+
 export interface ForgotRequest {
   email: string;
 }

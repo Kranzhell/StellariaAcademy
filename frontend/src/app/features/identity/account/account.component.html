@@ -1,61 +1,243 @@
-<section class="max-w-2xl mx-auto">
-
-  <header class="mb-8">
-    <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-info) mb-2">
+<section class="stl-account mx-auto w-full max-w-[760px]">
+  <header class="stl-account__header mb-6">
+    <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-(--stl-info)">
       Identidad
     </p>
-    <h1 class="font-sans text-3xl font-semibold md:text-4xl text-(--color-text)">
+    <h1 class="font-sans text-3xl font-semibold text-(--stl-ink) md:text-4xl">
       Mi cuenta
     </h1>
-    <p class="text-(--color-text-muted) text-sm md:text-base mt-2">
-      Información de tu sesión actual.
+    <p class="mt-2 text-sm text-(--stl-ink-muted)">
+      Consulta tus datos y actualiza tu contraseña.
     </p>
   </header>
 
-  @if (user(); as u) {
-    <div class="bg-(--color-surface) border border-(--color-border) rounded-2xl shadow-sm p-6 md:p-8">
-
-      <div class="flex items-center gap-4 pb-5 mb-5 border-b border-(--color-border)">
-        <stl-avatar-pill [email]="u.email" [expiresAt]="expiresAt()" />
+  <!-- Tarjeta de perfil: solo lectura. Los datos vienen de /auth/current. -->
+  <article class="stl-account__card mb-5 rounded-xl border border-(--stl-border-subtle) bg-(--stl-card) p-5 md:p-6">
+    <div class="flex items-center gap-4 border-b border-(--stl-border-subtle) pb-5">
+      <div
+        class="grid size-14 shrink-0 place-items-center rounded-full bg-(--stl-info-bg) text-lg font-semibold text-(--stl-info)"
+        aria-hidden="true">
+        {{ initials() }}
       </div>
-
-      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-        <div class="flex flex-col gap-1">
-          <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Usuario</dt>
-          <dd class="text-sm text-(--color-text) break-all">{{ u.username }}</dd>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="truncate font-sans text-xl font-semibold text-(--stl-ink)" data-testid="account-display-name">
+            {{ displayName() }}
+          </h2>
+          <span class="stl-badge border-(--stl-info-border) bg-(--stl-info-bg) text-(--stl-info)">
+            {{ roleLabel(role()) }}
+          </span>
         </div>
-
-        <div class="flex flex-col gap-1">
-          <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Correo</dt>
-          <dd class="text-sm text-(--color-text) break-all">{{ u.email }}</dd>
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Rol</dt>
-          <dd>
-            <span class="inline-block px-2.5 py-1 rounded-md text-xs font-medium bg-(--stl-info-bg) text-(--color-text)">
-              {{ roleLabel(u.role) }}
-            </span>
-          </dd>
-        </div>
-
-        @if (expiryLabel(); as label) {
-          <div class="flex flex-col gap-1 sm:col-span-2">
-            <dt class="text-xs font-medium text-(--color-text-muted) uppercase tracking-wider">Sesión expira</dt>
-            <dd class="text-sm text-(--color-text)">{{ label }}</dd>
-          </div>
-        }
-      </dl>
-
-      <div class="mt-6 pt-5 border-t border-(--color-border) flex flex-wrap gap-3">
-        <a
-          routerLink="/dashboard"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) transition-colors text-sm font-medium min-h-11">
-          <stl-icon name="space_dashboard" class="text-lg" />
-          Ir al panel
-        </a>
+        <p class="mt-0.5 text-xs text-(--stl-ink-muted)">Perfil del usuario autenticado</p>
       </div>
-
     </div>
-  }
+
+    <dl class="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+      <div class="flex min-w-0 flex-col gap-1">
+        <dt class="text-[11px] font-medium uppercase tracking-wider text-(--stl-ink-muted)">Usuario</dt>
+        <dd class="break-all text-sm text-(--stl-ink)" data-testid="account-username">
+          {{ profile()?.username ?? session.user()?.username ?? '—' }}
+        </dd>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-1">
+        <dt class="text-[11px] font-medium uppercase tracking-wider text-(--stl-ink-muted)">
+          Correo institucional
+        </dt>
+        <dd class="break-all text-sm text-(--stl-ink)" data-testid="account-email">
+          {{ profile()?.email ?? session.user()?.email ?? '—' }}
+        </dd>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-1">
+        <dt class="text-[11px] font-medium uppercase tracking-wider text-(--stl-ink-muted)">Documento</dt>
+        <dd class="tabular-nums text-sm text-(--stl-ink)" data-testid="account-document">
+          {{ documentLabel() }}
+        </dd>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-1">
+        <dt class="text-[11px] font-medium uppercase tracking-wider text-(--stl-ink-muted)">
+          Cargo o Especialidad
+        </dt>
+        <dd class="text-sm text-(--stl-ink)" data-testid="account-position">
+          {{ positionLabel() }}
+        </dd>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-1 sm:col-span-2">
+        <dt class="text-[11px] font-medium uppercase tracking-wider text-(--stl-ink-muted)">
+          Sesión activa
+        </dt>
+        <dd class="tabular-nums text-sm text-(--stl-ink)">
+          {{ expiryLabel() }}
+        </dd>
+      </div>
+    </dl>
+
+    <p class="mt-5 border-t border-(--stl-border-subtle) pt-4 text-xs leading-relaxed text-(--stl-ink-muted)">
+      Para corregir tus datos personales, solicítalo en Dirección o Secretaría.
+    </p>
+  </article>
+
+  <!-- Tarjeta de cambio de contraseña: un único botón primario. -->
+  <article class="stl-account__card rounded-xl border border-(--stl-border-subtle) bg-(--stl-card) p-5 md:p-6">
+    <h2 class="font-sans text-lg font-semibold text-(--stl-ink)">Cambiar contraseña</h2>
+    <p class="mt-1 text-xs text-(--stl-ink-muted)">
+      Necesitas tu contraseña actual para confirmar el cambio.
+    </p>
+
+    <form class="mt-5 flex flex-col gap-4" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <!-- Contraseña actual -->
+      <div class="flex flex-col gap-1.5">
+        <label for="account-current-password" class="text-[13px] font-medium text-(--stl-ink)">
+          Contraseña actual
+        </label>
+        <div class="relative">
+          <input
+            id="account-current-password"
+            name="current_password"
+            formControlName="currentPassword"
+            data-testid="current-password"
+            [type]="isRevealed('current') ? 'text' : 'password'"
+            autocomplete="current-password"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Tu contraseña actual"
+            class="stl-field-input pr-11"
+            [attr.aria-invalid]="
+              (form.controls.currentPassword.invalid && form.controls.currentPassword.touched) ||
+              inlineCurrentError()
+                ? 'true'
+                : null
+            "
+            [attr.aria-describedby]="inlineCurrentError() ? 'account-current-error' : null" />
+          <button
+            type="button"
+            data-testid="toggle-current"
+            [attr.aria-label]="isRevealed('current') ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="toggleRevealed('current')"
+            class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-md text-(--stl-ink-muted) transition-colors hover:bg-(--stl-sunken) hover:text-(--stl-ink)">
+            <stl-icon class="text-lg" [name]="isRevealed('current') ? 'visibility_off' : 'visibility'" />
+          </button>
+        </div>
+        @if (inlineCurrentError(); as error) {
+          <p id="account-current-error" class="text-xs text-(--stl-danger)" data-testid="current-password-error">
+            {{ error }}
+          </p>
+        } @else if (form.controls.currentPassword.invalid && form.controls.currentPassword.touched) {
+          <p id="account-current-error" class="text-xs text-(--stl-danger)">Ingresa tu contraseña actual</p>
+        }
+      </div>
+
+      <!-- Nueva contraseña -->
+      <div class="flex flex-col gap-1.5">
+        <label for="account-next-password" class="text-[13px] font-medium text-(--stl-ink)">
+          Nueva contraseña
+        </label>
+        <div class="relative">
+          <input
+            id="account-next-password"
+            name="new_password"
+            formControlName="nextPassword"
+            data-testid="new-password"
+            [type]="isRevealed('next') ? 'text' : 'password'"
+            autocomplete="new-password"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Mínimo 8 caracteres"
+            class="stl-field-input pr-11"
+            [attr.aria-invalid]="
+              form.controls.nextPassword.invalid && form.controls.nextPassword.touched ? 'true' : null
+            "
+            [attr.aria-describedby]="
+              form.controls.nextPassword.invalid && form.controls.nextPassword.touched
+                ? 'account-next-error'
+                : 'account-password-help'
+            " />
+          <button
+            type="button"
+            data-testid="toggle-next"
+            [attr.aria-label]="isRevealed('next') ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="toggleRevealed('next')"
+            class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-md text-(--stl-ink-muted) transition-colors hover:bg-(--stl-sunken) hover:text-(--stl-ink)">
+            <stl-icon class="text-lg" [name]="isRevealed('next') ? 'visibility_off' : 'visibility'" />
+          </button>
+        </div>
+        @if (form.controls.nextPassword.invalid && form.controls.nextPassword.touched) {
+          <p id="account-next-error" class="text-xs text-(--stl-danger)">
+            La contraseña debe tener al menos 8 caracteres
+          </p>
+        }
+        <p id="account-password-help" class="text-xs text-(--stl-ink-muted)">
+          Mínimo 8 caracteres, distinta a la actual.
+        </p>
+      </div>
+
+      <!-- Confirmar contraseña -->
+      <div class="flex flex-col gap-1.5">
+        <label for="account-confirm-password" class="text-[13px] font-medium text-(--stl-ink)">
+          Confirmar contraseña
+        </label>
+        <div class="relative">
+          <input
+            id="account-confirm-password"
+            name="confirm_password"
+            formControlName="confirmPassword"
+            data-testid="confirm-password"
+            [type]="isRevealed('confirm') ? 'text' : 'password'"
+            autocomplete="new-password"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Repite la nueva contraseña"
+            class="stl-field-input pr-11"
+            [attr.aria-invalid]="
+              form.controls.confirmPassword.invalid && form.controls.confirmPassword.touched
+                ? 'true'
+                : null
+            "
+            [attr.aria-describedby]="
+              form.controls.confirmPassword.invalid && form.controls.confirmPassword.touched
+                ? 'account-confirm-error'
+                : null
+            " />
+          <button
+            type="button"
+            data-testid="toggle-confirm"
+            [attr.aria-label]="isRevealed('confirm') ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            (click)="toggleRevealed('confirm')"
+            class="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-md text-(--stl-ink-muted) transition-colors hover:bg-(--stl-sunken) hover:text-(--stl-ink)">
+            <stl-icon class="text-lg" [name]="isRevealed('confirm') ? 'visibility_off' : 'visibility'" />
+          </button>
+        </div>
+        @if (form.controls.confirmPassword.invalid && form.controls.confirmPassword.touched) {
+          <p id="account-confirm-error" class="text-xs text-(--stl-danger)" data-testid="confirm-password-error">
+            Las contraseñas no coinciden
+          </p>
+        }
+      </div>
+
+      @if (successMessage(); as message) {
+        <stl-alert kind="success" title="Contraseña actualizada" [message]="message" />
+      }
+
+      @if (serverError(); as error) {
+        <stl-alert kind="danger" title="No se pudo actualizar la contraseña" [message]="error" />
+      }
+
+      <button
+        type="submit"
+        data-testid="submit-password"
+        class="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-(--stl-accent-solid) px-4 text-sm font-semibold text-(--stl-accent-on) transition-colors hover:bg-(--stl-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="submitting()"
+        [attr.aria-busy]="submitting()">
+        @if (submitting()) {
+          <stl-icon name="progress_activity" class="animate-spin text-base" />
+          <span>Actualizando…</span>
+        } @else {
+          <span>Actualizar contraseña</span>
+        }
+      </button>
+    </form>
+  </article>
 </section>

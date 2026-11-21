@@ -5,7 +5,9 @@ import { Observable, map } from 'rxjs';
 import {
   BootstrapRequest,
   BootstrapResponse,
+  ChangePasswordRequest,
   CreateUserRequest,
+  CurrentUserProfile,
   ForgotRequest,
   LoginRequest,
   LoginResponse,
@@ -67,6 +69,20 @@ export class IdentityService {
 
   reset(request: ResetRequest): Observable<void> {
     return this.http.post<void>('/auth/reset', request);
+  }
+
+  /** `GET /auth/current` — perfil completo del usuario autenticado. */
+  current(): Observable<CurrentUserProfile> {
+    return this.http.get<CurrentUserProfile>('/auth/current');
+  }
+
+  /**
+   * `POST /auth/change-password` — el JWT permanece vigente (sin logout).
+   * Errores esperados: `invalid_current_password`, `password_not_changed` y
+   * `validation_error` (todos 400; ver componente para los textos de usuario).
+   */
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>('/auth/change-password', request);
   }
 
   // ── Administración de cuentas (Director / Coordinador) ────────────────
