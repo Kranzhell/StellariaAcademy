@@ -7,6 +7,16 @@
 
 import { Role } from '@core/auth/permissions';
 
+/** `GET /auth/public-context` — datos públicos para la pantalla de acceso. */
+export interface PublicContext {
+  initialized: boolean;
+  smtp_configured: boolean;
+  school_name: string | null;
+  logo_etag: string | null;
+  logo_url: string | null;
+  setup_available: boolean;
+}
+
 /** Cuerpo de `POST /auth/bootstrap` (solo el primer usuario del sistema). */
 export interface BootstrapRequest {
   username: string;

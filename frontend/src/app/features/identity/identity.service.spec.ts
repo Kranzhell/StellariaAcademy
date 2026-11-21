@@ -25,6 +25,23 @@ describe('IdentityService', () => {
 
   afterEach(() => http.verify());
 
+  describe('publicContext', () => {
+    it('hace GET /auth/public-context sin JWT', () => {
+      service.publicContext().subscribe();
+      const req = http.expectOne(`${environment.apiBaseUrl}/auth/public-context`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.headers.has('Authorization')).toBe(false);
+      req.flush({
+        initialized: false,
+        smtp_configured: false,
+        school_name: 'Colegio Demo',
+        logo_etag: null,
+        logo_url: null,
+        setup_available: true,
+      });
+    });
+  });
+
   describe('bootstrap', () => {
     it('should POST the director payload to /auth/bootstrap without extra headers', () => {
       const request = {

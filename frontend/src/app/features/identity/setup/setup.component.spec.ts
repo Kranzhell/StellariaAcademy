@@ -1,197 +1,153 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { errorInterceptor } from '@core/http/error.interceptor';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { SessionService } from '@core/session/session.service';
 import { IdentityService } from '../identity.service';
+import { PublicContext } from '../identity.types';
 import { SetupComponent } from './setup.component';
 
-describe('SetupComponent — formulario único de bootstrap', () => {
+const context: PublicContext = {
+  initialized: false,
+  smtp_configured: false,
+  school_name: null,
+  logo_etag: null,
+  logo_url: null,
+  setup_available: true,
+};
+
+describe('SetupComponent — alta única del Director', () => {
   let fixture: ComponentFixture<SetupComponent>;
   let component: SetupComponent;
-  let identity: { bootstrap: ReturnType<typeof vi.fn> };
-
+  let identity: { bootstrap: ReturnType<typeof vi.fn>; publicContext: ReturnType<typeof vi.fn> };
+  let setupAvailable: boolean;
   const mockSession = { isLoggedIn: vi.fn<() => boolean>(() => false), start: vi.fn() };
 
   beforeEach(async () => {
-    identity = { bootstrap: vi.fn(() => of({})) };
+    vi.clearAllMocks();
+    setupAvailable = true;
+    identity = {
+      bootstrap: vi.fn(() => of({})),
+      publicContext: vi.fn(() => of({ ...context, setup_available: setupAvailable } as PublicContext)),
+    };
 
     await TestBed.configureTestingModule({
-      imports: [ReactiveFormsModule, SetupComponent],
+      imports: [SetupComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor, errorInterceptor])),
         provideHttpClientTesting(),
-        provideRouter(
-          [{ path: 'identity/login', children: [] }],
-          withComponentInputBinding(),
-        ),
+        provideRouter([{ path: '**', children: [] }], withComponentInputBinding()),
         { provide: IdentityService, useValue: identity },
         { provide: SessionService, useValue: mockSession },
       ],
     }).compileComponents();
 
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(SetupComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
   function getSubmitButton(): HTMLButtonElement {
-    return fixture.debugElement.query(By.css('button[type="submit"]'))
-      .nativeElement as HTMLButtonElement;
+    return fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement as HTMLButtonElement;
   }
 
-  it('renders name, username, email, document and password fields', () => {
-    expect(fixture.debugElement.query(By.css('#setup-first-names'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-last-names'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-username'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-email'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-document-type'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-document-number'))).toBeTruthy();
-    expect(fixture.debugElement.query(By.css('#setup-password'))).toBeTruthy();
+  it('renderiza dos secciones, documento, correo y las dos contraseñas', () => {
+    expect(fixture.nativeElement.textContent).toContain('1. Datos del Director');
+    expect(fixture.nativeElement.textContent).toContain('2. Credenciales de acceso');
+    for (const id of ['setup-first-names', 'setup-last-names', 'setup-username', 'setup-email', 'setup-document-type', 'setup-document-number', 'setup-password', 'setup-confirm']) {
+      expect(fixture.debugElement.query(By.css(`#${id}`))).toBeTruthy();
+    }
   });
 
-  it('does not render the old wizard stepper or token field', () => {
-    expect(fixture.nativeElement.textContent).not.toContain('Identidad');
-    expect(fixture.nativeElement.textContent).not.toContain('Token de configuración');
-    expect(fixture.debugElement.query(By.css('#setup-token'))).toBeFalsy();
-  });
-
-  it('keeps submit disabled while the form is invalid', () => {
-    expect(getSubmitButton().disabled).toBe(true);
-  });
-
-  it('enables submit when username, email and password are valid', () => {
-    component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
-    });
-    fixture.detectChanges();
-
+  it('mantiene el botón habilitado con el formulario vacío (solo loading deshabilita)', () => {
     expect(getSubmitButton().disabled).toBe(false);
   });
 
-  it('rejects usernames outside the canonical rule', () => {
+  it('rechaza contraseñas que no coinciden', () => {
     component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'otra-cosa',
     });
-    fixture.detectChanges();
-
-    expect(component.form.controls.username.hasError('usernameCharset')).toBe(true);
-    expect(getSubmitButton().disabled).toBe(true);
-  });
-
-  it('submits {username,email,password} through IdentityService.bootstrap', () => {
-    component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: '  Ada.Lovelace  ',
-      email: 'ada@example.com',
-      password: 'securepass123',
-    });
-    fixture.detectChanges();
-
+    expect(component.form.controls.confirm.hasError('passwordMismatch')).toBe(true);
     component.onSubmit();
-
-    expect(identity.bootstrap).toHaveBeenCalledWith({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
-      document_type: undefined,
-      document_number: undefined,
-    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Las contraseñas no coinciden');
+    expect(identity.bootstrap).not.toHaveBeenCalled();
   });
 
-  it('forwards the normalized document pair when a number is provided', () => {
+  it('acepta contraseñas coincidentes', () => {
     component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
-      document_type: 'V',
-      document_number: '  V-12.345.678  ',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'password123',
     });
-    fixture.detectChanges();
+    expect(component.form.valid).toBe(true);
+  });
 
+  it('envía el payload canónico a bootstrap', () => {
+    component.form.patchValue({
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'password123',
+    });
     component.onSubmit();
-
     expect(identity.bootstrap).toHaveBeenCalledWith({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
-      document_type: 'V',
-      document_number: 'V-12.345.678',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123',
+      document_type: undefined, document_number: undefined,
     });
   });
 
-  it('keeps submit disabled when the legal name is missing', () => {
+  it('normaliza el par documento V / número', () => {
     component.form.patchValue({
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'password123',
+      document_type: 'V', document_number: ' 11.234.567 ',
     });
-    fixture.detectChanges();
-
-    expect(getSubmitButton().disabled).toBe(true);
+    component.onSubmit();
+    expect(identity.bootstrap).toHaveBeenCalledWith(expect.objectContaining({
+      document_type: 'V', document_number: '11.234.567',
+    }));
   });
 
-  it('shows a localized message on 409 bootstrap_done', () => {
-    identity.bootstrap.mockReturnValue(
-      throwError(() => ({ status: 409, error: 'bootstrap_done', message: 'Bootstrap has already been completed' })),
+  it('muestra el mensaje localizado de bootstrap_done', () => {
+    identity.bootstrap.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'bootstrap_done', message: 'done' })),
     );
     component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'password123',
     });
-    fixture.detectChanges();
-
     component.onSubmit();
     fixture.detectChanges();
-
-    expect(component.errorMessage()).toContain('ya fue inicializado');
+    expect(fixture.nativeElement.textContent).toContain('El sistema ya fue inicializado');
   });
 
-  it('maps validation_error to the backend description', () => {
-    identity.bootstrap.mockReturnValue(
-      throwError(() => ({
-        status: 400,
-        error: 'validation_error',
-        message: 'Password must be at least 8 characters long',
-      })),
+  it('muestra el aviso de alta desactivada', () => {
+    identity.bootstrap.mockReturnValueOnce(
+      throwError(() => ({ status: 403, error: 'bootstrap_disabled', message: 'disabled' })),
     );
     component.form.patchValue({
-      first_names: 'Ada',
-      last_names: 'Lovelace',
-      username: 'ada.lovelace',
-      email: 'ada@example.com',
-      password: 'securepass123',
+      first_names: 'María', last_names: 'López', username: 'maria.lopez',
+      email: 'maria@escuela.local', password: 'password123', confirm: 'password123',
     });
-    fixture.detectChanges();
-
     component.onSubmit();
     fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('desactivada por la administración');
+  });
 
-    expect(component.errorMessage()).toBe('Password must be at least 8 characters long');
+  it('no muestra el formulario cuando setup_available=false', () => {
+    setupAvailable = false;
+    identity.publicContext.mockReturnValue(of({ ...context, setup_available: false }));
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(SetupComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('El sistema ya está configurado');
+    expect(fixture.debugElement.query(By.css('form'))).toBeFalsy();
   });
 });

@@ -1,6 +1,8 @@
 import { Component, Input, computed, forwardRef, signal } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 
+import { IconComponent } from '@shared/icon/icon.component';
+
 // =============================================================================
 // PasswordInputComponent
 // =============================================================================
@@ -17,7 +19,7 @@ import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/f
 
 @Component({
   selector: 'stl-password-input',
-  imports: [FormsModule],
+  imports: [FormsModule, IconComponent],
   templateUrl: './password-input.component.html',
   styleUrl: './password-input.component.scss',
   providers: [

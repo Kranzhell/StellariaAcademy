@@ -1,126 +1,143 @@
-<!-- Hallmark · macrostructure: Split Panel (N3 side-rail) · tone: warm-neutral · anchor hue: 270 (brand-purple)
-     Iteración 20 — login rediseño 1366×768 friendly.
-     Brand panel izquierda (lg+): wordmark lg + tagline + atmospheric line + constellation.
-     Form panel derecha: card compacto sobre fondo plano.
-     < lg: colapsa a columna única con brand panel compacto arriba. -->
-<div class="grid lg:grid-cols-2 min-h-[100dvh]">
-  <aside class="login__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
-
-    <stl-constellation-backdrop variant="login" [opacity]="0.10" />
-
-    <div class="relative z-10 lg:hidden">
-      <stl-wordmark size="lg" />
+<div class="stl-login">
+  <!-- Panel de marca: identidad real del plantel (44 % en escritorio) -->
+  <aside class="stl-login__brand">
+    <div class="lg:hidden">
+      <stl-identity-brand
+        [schoolName]="schoolName()"
+        [logoUrl]="logoUrl()"
+        [logoEtag]="logoEtag()"
+        [compact]="true" />
     </div>
 
-    <div class="relative z-10 mt-10 lg:mt-0 lg:max-w-md">
-      <stl-wordmark size="lg" class="hidden lg:inline-flex" />
+    <div class="hidden h-full flex-col justify-between lg:flex">
+      <stl-identity-brand
+        [schoolName]="schoolName()"
+        [logoUrl]="logoUrl()"
+        [logoEtag]="logoEtag()" />
 
-      <p class="font-display text-2xl lg:text-3xl text-(--color-text) mt-8 leading-tight">
-        Gestión escolar sin fricción.
-      </p>
-      <p class="text-sm lg:text-base text-(--color-text-muted) mt-3 max-w-sm leading-relaxed">
-        Pensado para escuelas venezolanas: lapsos oficiales, documentos en
-        cédula/escolar, y un modelo de alcance por docente.
+      <div class="mt-10 max-w-md">
+        <p class="font-display text-[30px] leading-tight text-(--stl-ink)">
+          Portal académico de Preescolar y Primaria
+        </p>
+        <p class="mt-3 max-w-sm text-sm leading-relaxed text-(--stl-ink-muted)">
+          Atención integral a familias, docentes y estudiantes en un solo lugar.
+        </p>
+      </div>
+
+      <p class="mt-10 text-xs tracking-[0.18em] text-(--stl-ink-muted) uppercase">
+        Stellaria Academy · Red local
       </p>
     </div>
-
-    <div class="relative z-10 mt-10 lg:mt-0">
-      <p class="text-xs uppercase tracking-[0.18em] text-(--color-accent-warm)">
-        Stellaria Academy
-      </p>
-    </div>
-
   </aside>
 
-  <main class="login__form flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-12">
-    <section class="w-full max-w-sm rounded-2xl p-px bg-gradient-to-b from-(--color-border) to-(--color-border)/40 shadow-sm">
-      <div class="bg-(--color-surface) rounded-[calc(theme(borderRadius.2xl)-1px)] p-5 sm:p-6">
+  <!-- Panel del formulario (56 %) con el selector de tema arriba a la derecha -->
+  <main class="stl-login__form">
+    <div class="stl-login__theme">
+      <stl-theme-toggle />
+    </div>
 
-        <header class="mb-5">
-          <h1 class="text-lg font-semibold text-(--color-text)">Iniciar sesión</h1>
-          <p class="text-xs text-(--color-text-muted) mt-1">
-            Entra con tu correo o tu usuario.
-          </p>
-        </header>
+    <section class="w-full max-w-[420px]">
+      <header class="mb-6">
+        <h1 class="text-2xl font-semibold text-(--stl-ink)">Iniciar sesión</h1>
+        <p class="mt-1 text-xs text-(--stl-ink-muted)">Entra con tu correo o tu usuario.</p>
+      </header>
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
-
-          <div class="flex flex-col gap-1.5">
-            <label for="login-identifier" class="text-sm font-medium text-(--color-text)">
-              Correo o usuario
-            </label>
-            <input
-              id="login-identifier"
-              type="text"
-              formControlName="identifier"
-              autocomplete="username"
-              required
-              class="w-full px-3 py-2.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-
-            @if (form.controls.identifier.hasError('required') && form.controls.identifier.touched) {
-              <p class="text-xs text-danger-500">El correo o usuario es obligatorio</p>
-            }
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="login-password" class="text-sm font-medium text-(--color-text)">
-              Contraseña
-            </label>
-            <stl-password-input
-              inputId="login-password"
-              autocomplete="current-password"
-              [invalid]="form.controls.password.invalid"
-              [touched]="form.controls.password.touched"
-              describedBy="login-password-error"
-              formControlName="password" />
-
-            @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-              <p id="login-password-error" class="text-xs text-danger-500">La contraseña es obligatoria</p>
-            }
-          </div>
-
-          @if (successMessage(); as msg) {
-            <p class="text-xs text-(--color-success-500)" role="status">{{ msg }}</p>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="login-identifier" class="text-[13px] font-medium text-(--stl-ink)">
+            Usuario o correo
+          </label>
+          <input
+            id="login-identifier"
+            name="identifier"
+            type="text"
+            formControlName="identifier"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="tu.usuario o correo@escuela.local"
+            class="stl-field-input"
+            [attr.aria-invalid]="
+              form.controls.identifier.invalid && form.controls.identifier.touched ? 'true' : null
+            "
+            [attr.aria-describedby]="
+              form.controls.identifier.invalid && form.controls.identifier.touched
+                ? 'login-identifier-error'
+                : null
+            " />
+          @if (form.controls.identifier.invalid && form.controls.identifier.touched) {
+            <p id="login-identifier-error" class="text-xs text-(--stl-danger)">
+              Ingresa tu usuario o correo
+            </p>
           }
-
-          @if (errorMessage(); as msg) {
-            <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
-          }
-
-          <button
-            type="submit"
-            [disabled]="loading() || form.invalid"
-            class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] flex items-center justify-center gap-2 min-h-11 mt-1">
-
-            @if (loading()) {
-              <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <span>Ingresando…</span>
-            } @else {
-              <span>Iniciar sesión</span>
-            }
-          </button>
-        </form>
-
-        <div class="mt-5 pt-4 border-t border-(--color-border) flex flex-col items-center gap-2 text-sm">
-
-          <a
-            routerLink="/identity/forgot"
-            class="text-(--color-text-muted) hover:text-(--color-accent) hover:underline transition-colors">
-            ¿Olvidaste tu contraseña?
-          </a>
-
-          <a
-            routerLink="/identity/setup"
-            class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">
-
-            Configurar el sistema por primera vez
-            <span class="material-symbols-outlined text-base">arrow_forward</span>
-          </a>
         </div>
 
+        <div class="flex flex-col gap-1.5">
+          <label for="login-password" class="text-[13px] font-medium text-(--stl-ink)">
+            Contraseña
+          </label>
+          <stl-password-input
+            inputId="login-password"
+            name="password"
+            autocomplete="current-password"
+            placeholder="••••••••••••"
+            [invalid]="form.controls.password.invalid"
+            [touched]="form.controls.password.touched"
+            describedBy="login-password-error"
+            formControlName="password" />
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <p id="login-password-error" class="text-xs text-(--stl-danger)">
+              Ingresa tu contraseña
+            </p>
+          }
+        </div>
+
+        @if (successMessage(); as success) {
+          <stl-alert kind="success" title="Acceso listo" [message]="success" />
+        }
+
+        @if (errorMessage(); as message) {
+          <stl-alert
+            kind="danger"
+            [title]="errorTitle() ?? 'No se pudo iniciar sesión'"
+            [message]="message"
+            [actionLabel]="canRetry() ? 'Reintentar' : null"
+            (action)="retry()" />
+        }
+
+        <button
+          type="submit"
+          class="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-(--stl-accent-solid) px-4 text-sm font-semibold text-(--stl-accent-on) transition-colors hover:bg-(--stl-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="loading()"
+          [attr.aria-busy]="loading()">
+          @if (loading()) {
+            <stl-spinner [size]="16" />
+            <span>Ingresando…</span>
+          } @else {
+            <span>Iniciar sesión</span>
+          }
+        </button>
+      </form>
+
+      <div class="mt-5 flex flex-col items-center gap-2 border-t border-(--stl-border-subtle) pt-4 text-[13px]">
+        <a
+          routerLink="/identity/forgot"
+          class="text-(--stl-ink-muted) underline-offset-2 hover:text-(--stl-accent-text) hover:underline">
+          ¿Olvidaste tu contraseña?
+        </a>
+
+        @if (setupAvailable()) {
+          <a
+            routerLink="/identity/setup"
+            class="inline-flex items-center gap-1.5 font-medium text-(--stl-accent-text) hover:underline">
+            Configurar el sistema por primera vez
+            <stl-icon name="arrow_forward" class="text-sm" />
+          </a>
+        }
+
+        <p class="mt-2 text-center text-xs text-(--stl-ink-muted)">
+          ¿No tienes acceso? Solicítalo en Dirección o Secretaría.
+        </p>
       </div>
     </section>
   </main>

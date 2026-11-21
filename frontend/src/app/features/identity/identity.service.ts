@@ -9,6 +9,7 @@ import {
   ForgotRequest,
   LoginRequest,
   LoginResponse,
+  PublicContext,
   ResetRequest,
   ResetUserPasswordRequest,
   UserPage,
@@ -28,6 +29,11 @@ import {
 @Service()
 export class IdentityService {
   private readonly http = inject(HttpClient);
+
+  /** Contexto público (sin JWT): estado del alta inicial, SMTP e identidad. */
+  publicContext(): Observable<PublicContext> {
+    return this.http.get<PublicContext>('/auth/public-context');
+  }
 
   bootstrap(request: BootstrapRequest): Observable<BootstrapResponse> {
     return this.http.post<BootstrapResponse>('/auth/bootstrap', request);

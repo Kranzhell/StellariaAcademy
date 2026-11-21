@@ -1,205 +1,252 @@
-<!-- Hallmark · macrostructure: Split Panel (N3 side-rail) · tone: warm-neutral · anchor hue: 270 (brand-purple)
-     Setup: formulario único con el contrato de bootstrap de Loco
-     (nombre legal + alias + email + documento opcional + password). El backend
-     crea persona, empleado director y usuario vinculado en un solo paso. -->
-<div class="grid lg:grid-cols-2 min-h-[100dvh]">
-  <aside class="setup__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
-
-    <stl-constellation-backdrop variant="setup" [opacity]="0.10" />
-    <stl-starfield [count]="40" [seed]="73" class="text-(--color-brand-700) dark:text-(--color-brand-300)" />
-
-    <div class="relative z-10 lg:hidden">
-      <stl-wordmark size="lg" />
+<div class="stl-setup">
+  <aside class="stl-setup__brand">
+    <div class="lg:hidden">
+      <stl-identity-brand
+        [schoolName]="schoolName()"
+        [logoUrl]="logoUrl()"
+        [logoEtag]="logoEtag()"
+        [compact]="true" />
     </div>
 
-    <div class="relative z-10 mt-10 lg:mt-0 lg:max-w-md">
-      <stl-wordmark size="lg" class="hidden lg:inline-flex" />
-
-      <p class="font-display text-2xl lg:text-3xl text-(--color-text) mt-8 leading-tight">
-        Configuración inicial del sistema.
-      </p>
-      <p class="text-sm lg:text-base text-(--color-text-muted) mt-3 max-w-sm leading-relaxed">
-        Crea la primera cuenta del Director. Tus datos quedan en tu servidor y
-        solo tú decides quién accede después.
+    <div class="hidden h-full flex-col justify-between lg:flex">
+      <stl-identity-brand
+        [schoolName]="schoolName()"
+        [logoUrl]="logoUrl()"
+        [logoEtag]="logoEtag()" />
+      <div class="mt-10 max-w-md">
+        <p class="font-display text-[30px] leading-tight text-(--stl-ink)">
+          Configuración inicial del sistema.
+        </p>
+        <p class="mt-3 max-w-sm text-sm leading-relaxed text-(--stl-ink-muted)">
+          Configuración única del plantel. Los datos quedan en el servidor de la red local.
+        </p>
+      </div>
+      <p class="mt-10 text-xs tracking-[0.18em] text-(--stl-ink-muted) uppercase">
+        Stellaria Academy · Red local
       </p>
     </div>
-
-    <div class="relative z-10 mt-10 lg:mt-0">
-      <p class="text-xs uppercase tracking-[0.18em] text-(--color-accent-warm)">
-        Stellaria Academy
-      </p>
-    </div>
-
   </aside>
 
-  <main class="setup__form flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-10">
-    <section class="w-full max-w-md rounded-2xl p-px bg-gradient-to-b from-(--color-border) to-(--color-border)/40 shadow-sm">
-      <div class="bg-(--color-surface) rounded-[calc(theme(borderRadius.2xl)-1px)] p-5 sm:p-6">
+  <main class="stl-setup__form">
+    <div class="stl-setup__theme">
+      <stl-theme-toggle />
+    </div>
 
-        <header class="mb-5 pb-4 border-b border-(--color-border)">
-          <h1 class="text-lg font-semibold text-(--color-text) mb-1">Crear la primera cuenta del Director</h1>
-          <p class="text-xs text-(--color-text-muted)">
-            Esta cuenta será la primera del sistema. El sistema crea tu persona,
-            tu empleado director y tu usuario en un solo paso; podrás ajustar
-            teléfono, dirección y código de empleado desde Directorio.
-          </p>
-        </header>
+    <section class="w-full max-w-[520px]">
+      <div class="mb-5 flex items-center gap-2">
+        <span class="stl-badge border-(--stl-info-border) bg-(--stl-info-bg) text-(--stl-info)">
+          Configuración inicial · Uso único
+        </span>
+      </div>
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-3">
+      @if (setupAvailable() === false) {
+        <stl-alert
+          kind="info"
+          title="El sistema ya está configurado"
+          message="El alta inicial no está disponible. Inicia sesión con una cuenta existente o solicítala en Dirección." />
+        <a
+          routerLink="/identity/login"
+          class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
+          <stl-icon name="arrow_back" class="text-sm" />
+          Volver a iniciar sesión
+        </a>
+      } @else {
+        <h1 class="text-[22px] font-semibold text-(--stl-ink)">Crear cuenta de Dirección</h1>
+        <p class="mt-1 text-xs leading-relaxed text-(--stl-ink-muted)">
+          Esta cuenta será la primera del sistema. El backend crea tu persona, tu empleado director y tu usuario en una sola operación.
+        </p>
 
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
-              <label for="setup-first-names" class="text-sm font-medium text-(--color-text)">Nombres</label>
-              <input
-                id="setup-first-names"
-                type="text"
-                formControlName="first_names"
-                autocomplete="given-name"
-                maxlength="100"
-                required
-                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-              @if (form.controls.first_names.hasError('required') && form.controls.first_names.touched) {
-                <p class="text-xs text-danger-500">Los nombres son obligatorios</p>
-              }
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="mt-6 flex flex-col gap-5">
+          <!-- 1. Datos del Director -->
+          <fieldset class="flex flex-col gap-3">
+            <legend class="mb-2 text-[13px] font-semibold text-(--stl-accent-text)">
+              1. Datos del Director
+            </legend>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <label for="setup-first-names" class="text-[13px] font-medium text-(--stl-ink)">Nombres</label>
+                <input
+                  id="setup-first-names"
+                  type="text"
+                  formControlName="first_names"
+                  autocomplete="given-name"
+                  maxlength="100"
+                  spellcheck="false"
+                  class="stl-field-input"
+                  [attr.aria-invalid]="form.controls.first_names.invalid && form.controls.first_names.touched ? 'true' : null"
+                  [attr.aria-describedby]="form.controls.first_names.touched && form.controls.first_names.invalid ? 'setup-first-names-error' : null" />
+                @if (form.controls.first_names.invalid && form.controls.first_names.touched) {
+                  <p id="setup-first-names-error" class="text-xs text-(--stl-danger)">Ingresa tus nombres</p>
+                }
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="setup-last-names" class="text-[13px] font-medium text-(--stl-ink)">Apellidos</label>
+                <input
+                  id="setup-last-names"
+                  type="text"
+                  formControlName="last_names"
+                  autocomplete="family-name"
+                  maxlength="100"
+                  spellcheck="false"
+                  class="stl-field-input"
+                  [attr.aria-invalid]="form.controls.last_names.invalid && form.controls.last_names.touched ? 'true' : null"
+                  [attr.aria-describedby]="form.controls.last_names.touched && form.controls.last_names.invalid ? 'setup-last-names-error' : null" />
+                @if (form.controls.last_names.invalid && form.controls.last_names.touched) {
+                  <p id="setup-last-names-error" class="text-xs text-(--stl-danger)">Ingresa tus apellidos</p>
+                }
+              </div>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label for="setup-last-names" class="text-sm font-medium text-(--color-text)">Apellidos</label>
+              <label for="setup-document-number" class="text-[13px] font-medium text-(--stl-ink)">
+                Documento de identidad (opcional)
+              </label>
+              <div class="grid grid-cols-[6.5rem_1fr] gap-2">
+                <select id="setup-document-type" formControlName="document_type" class="stl-field-input">
+                  <option value="V">V</option>
+                  <option value="E">E</option>
+                  <option value="P">P</option>
+                </select>
+                <input
+                  id="setup-document-number"
+                  type="text"
+                  formControlName="document_number"
+                  maxlength="30"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  placeholder="12.345.678"
+                  class="stl-field-input" />
+              </div>
+              <p class="text-xs text-(--stl-ink-muted)">
+                Cédula V/E se guarda solo con dígitos; pasaporte P en mayúsculas.
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-email" class="text-[13px] font-medium text-(--stl-ink)">Correo institucional</label>
               <input
-                id="setup-last-names"
-                type="text"
-                formControlName="last_names"
-                autocomplete="family-name"
-                maxlength="100"
-                required
-                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-              @if (form.controls.last_names.hasError('required') && form.controls.last_names.touched) {
-                <p class="text-xs text-danger-500">Los apellidos son obligatorios</p>
+                id="setup-email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                spellcheck="false"
+                class="stl-field-input"
+                [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched ? 'true' : null"
+                [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'setup-email-error' : null" />
+              @if (form.controls.email.invalid && form.controls.email.touched) {
+                <p id="setup-email-error" class="text-xs text-(--stl-danger)">
+                  {{ form.controls.email.hasError('required') ? 'El correo es obligatorio' : 'Formato de correo inválido' }}
+                </p>
               }
             </div>
-          </div>
+          </fieldset>
 
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-username" class="text-sm font-medium text-(--color-text)">Alias de acceso</label>
-            <input
-              id="setup-username"
-              type="text"
-              formControlName="username"
-              autocomplete="username"
-              minlength="3"
-              maxlength="32"
-              required
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            <p class="text-xs text-(--color-text-muted)">
-              Entre 3 y 32 caracteres: letras, números, punto y guion bajo. Empieza por letra.
-            </p>
-            @if (form.controls.username.hasError('required') && form.controls.username.touched) {
-              <p class="text-xs text-danger-500">El alias de acceso es obligatorio</p>
-            }
-            @if (form.controls.username.hasError('usernameLength') && form.controls.username.touched) {
-              <p class="text-xs text-danger-500">El alias debe tener entre 3 y 32 caracteres</p>
-            }
-            @if (form.controls.username.hasError('usernameCharset') && form.controls.username.touched) {
-              <p class="text-xs text-danger-500">Solo letras, números, punto y guion bajo; debe empezar por letra</p>
-            }
-            @if (form.controls.username.hasError('usernameDots') && form.controls.username.touched) {
-              <p class="text-xs text-danger-500">No se permiten puntos consecutivos ni punto final</p>
-            }
-          </div>
+          <!-- 2. Credenciales de acceso -->
+          <fieldset class="flex flex-col gap-3">
+            <legend class="mb-2 text-[13px] font-semibold text-(--stl-accent-text)">
+              2. Credenciales de acceso
+            </legend>
 
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-email" class="text-sm font-medium text-(--color-text)">Correo electrónico</label>
-            <input
-              id="setup-email"
-              type="email"
-              formControlName="email"
-              autocomplete="email"
-              required
-              class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            @if (form.controls.email.hasError('required') && form.controls.email.touched) {
-              <p class="text-xs text-danger-500">El correo es obligatorio</p>
-            }
-            @if (form.controls.email.hasError('email') && form.controls.email.touched) {
-              <p class="text-xs text-danger-500">Formato de correo inválido</p>
-            }
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-document-number" class="text-sm font-medium text-(--color-text)">Documento de identidad (opcional)</label>
-            <div class="grid grid-cols-[6.5rem_1fr] gap-2">
-              <select
-                id="setup-document-type"
-                formControlName="document_type"
-                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow">
-                <option value="V">V</option>
-                <option value="E">E</option>
-                <option value="P">P</option>
-              </select>
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-username" class="text-[13px] font-medium text-(--stl-ink)">Usuario</label>
               <input
-                id="setup-document-number"
+                id="setup-username"
                 type="text"
-                formControlName="document_number"
-                maxlength="30"
-                placeholder="12.345.678"
-                class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) text-sm focus:outline-none focus:ring-2 focus:ring-(--color-focus-ring) focus:border-transparent transition-shadow" />
-            </div>
-            <p class="text-xs text-(--color-text-muted)">
-              Cédula V/E se guarda solo con dígitos; pasaporte P en mayúsculas.
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="setup-password" class="text-sm font-medium text-(--color-text)">
-              Contraseña (mínimo 8 caracteres)
-            </label>
-            <stl-password-input
-              inputId="setup-password"
-              autocomplete="new-password"
-              [minlength]="8"
-              [maxlength]="128"
-              [invalid]="form.controls.password.invalid"
-              [touched]="form.controls.password.touched"
-              describedBy="setup-password-error"
-              formControlName="password" />
-            <div id="setup-password-error">
-              @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-                <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
-              }
-              @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-                <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
+                formControlName="username"
+                autocomplete="username"
+                spellcheck="false"
+                autocapitalize="none"
+                minlength="3"
+                maxlength="32"
+                class="stl-field-input"
+                [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched ? 'true' : null"
+                [attr.aria-describedby]="form.controls.username.touched && form.controls.username.invalid ? 'setup-username-error' : null" />
+              <p class="text-xs text-(--stl-ink-muted)">
+                Entre 3 y 32 caracteres: letras, números, punto y guion bajo. Empieza por letra.
+              </p>
+              @if (form.controls.username.invalid && form.controls.username.touched) {
+                <p id="setup-username-error" class="text-xs text-(--stl-danger)">
+                  @if (form.controls.username.hasError('required')) { El alias de acceso es obligatorio }
+                  @else if (form.controls.username.hasError('usernameLength')) { Debe tener entre 3 y 32 caracteres }
+                  @else if (form.controls.username.hasError('usernameCharset')) { Solo letras, números, punto y guion bajo }
+                  @else { No se permiten puntos consecutivos ni punto final }
+                </p>
               }
             </div>
-          </div>
 
-          @if (errorMessage(); as msg) {
-            <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-password" class="text-[13px] font-medium text-(--stl-ink)">
+                Contraseña (mín. 8 caracteres)
+              </label>
+              <stl-password-input
+                inputId="setup-password"
+                autocomplete="new-password"
+                placeholder="••••••••••••"
+                [minlength]="8"
+                [maxlength]="128"
+                [invalid]="form.controls.password.invalid"
+                [touched]="form.controls.password.touched"
+                describedBy="setup-password-error"
+                formControlName="password" />
+              @if (form.controls.password.invalid && form.controls.password.touched) {
+                <p id="setup-password-error" class="text-xs text-(--stl-danger)">
+                  @if (form.controls.password.hasError('required')) { La contraseña es obligatoria }
+                  @else { La contraseña debe tener al menos 8 caracteres }
+                </p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="setup-confirm" class="text-[13px] font-medium text-(--stl-ink)">
+                Confirmar contraseña
+              </label>
+              <stl-password-input
+                inputId="setup-confirm"
+                autocomplete="new-password"
+                placeholder="••••••••••••"
+                [invalid]="form.controls.confirm.invalid"
+                [touched]="form.controls.confirm.touched"
+                describedBy="setup-confirm-error"
+                formControlName="confirm" />
+              @if (form.controls.confirm.invalid && form.controls.confirm.touched) {
+                <p id="setup-confirm-error" class="text-xs text-(--stl-danger)">
+                  @if (form.controls.confirm.hasError('required')) { Confirma tu contraseña }
+                  @else { Las contraseñas no coinciden }
+                </p>
+              }
+            </div>
+          </fieldset>
+
+          @if (errorMessage(); as message) {
+            <stl-alert
+              kind="danger"
+              [title]="errorTitle() ?? 'No se pudo crear la cuenta'"
+              [message]="message" />
           }
 
           <button
             type="submit"
-            [disabled]="loading() || form.invalid"
-            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] text-sm font-medium min-h-11 mt-2">
-
+            class="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-(--stl-accent-solid) px-4 text-sm font-semibold text-(--stl-accent-on) transition-colors hover:bg-(--stl-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="loading()"
+            [attr.aria-busy]="loading()">
             @if (loading()) {
-              <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+              <stl-spinner [size]="16" />
               <span>Creando cuenta…</span>
             } @else {
-              <span>Crear cuenta de Director</span>
+              <span>Crear cuenta de Dirección</span>
             }
           </button>
         </form>
 
-        <div class="mt-5 pt-4 border-t border-(--color-border) text-center text-sm">
-          <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">
-            <span class="material-symbols-outlined text-base">arrow_back</span>
+        <div class="mt-5 border-t border-(--stl-border-subtle) pt-4 text-center text-[13px]">
+          <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 font-medium text-(--stl-accent-text) hover:underline">
+            <stl-icon name="arrow_back" class="text-sm" />
             Ya tengo cuenta
           </a>
         </div>
-
-      </div>
+      }
     </section>
   </main>
 </div>

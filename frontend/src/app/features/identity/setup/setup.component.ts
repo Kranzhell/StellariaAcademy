@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -11,22 +12,21 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
-import { ConstellationBackdropComponent } from '@shared/constellation-backdrop/constellation-backdrop.component';
+import { AlertComponent } from '@shared/alert/alert.component';
+import { IconComponent } from '@shared/icon/icon.component';
+import { IdentityBrandComponent } from '../identity-brand/identity-brand.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
-import { StarfieldComponent } from '@shared/starfield/starfield.component';
-import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
+import { SpinnerComponent } from '@shared/spinner/spinner.component';
+import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { IdentityService } from '../identity.service';
 
 // =============================================================================
 // SetupComponent
 // =============================================================================
-// Configuración inicial del sistema. Solo se permite crear una cuenta cuando
-// no existen usuarios; esa cuenta será el primer Director.
-//
-// Contrato (Loco): `POST /api/v1/auth/bootstrap` recibe `username`, `email`,
-// `password`, el nombre legal (`first_names`/`last_names`) y opcionalmente el
-// par de documento. El backend crea en una sola transacción la persona, el
-// empleado director y el usuario ya vinculado: no hay wizard posterior.
+// Alta única del primer Director (02 · Identity & Auth, frame 04). Dos
+// secciones — Datos del Director y Credenciales de acceso — con confirmación
+// de contraseña. El endpoint queda cerrado por `setup_available` cuando el
+// sistema ya está inicializado o cuando BOOTSTRAP_ENABLED=false.
 // =============================================================================
 
 /** Regla canónica de `users.username`, espejo de `validate_username` en Rust. */
@@ -45,15 +45,25 @@ function usernameValidator(control: AbstractControl): ValidationErrors | null {
   return null;
 }
 
+function matchPassword(control: AbstractControl): ValidationErrors | null {
+  const password = control.parent?.get('password')?.value;
+  if (!control.value || !password) {
+    return null;
+  }
+  return password === control.value ? null : { passwordMismatch: true };
+}
+
 @Component({
   selector: 'stl-identity-setup',
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    WordmarkComponent,
+    AlertComponent,
+    IconComponent,
+    IdentityBrandComponent,
     PasswordInputComponent,
-    StarfieldComponent,
-    ConstellationBackdropComponent,
+    SpinnerComponent,
+    ThemeToggleComponent,
   ],
   templateUrl: './setup.component.html',
   styleUrl: './setup.component.scss',
@@ -63,9 +73,15 @@ export class SetupComponent {
   private readonly identity = inject(IdentityService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly errorTitle = signal<string | null>(null);
+  readonly setupAvailable = signal<boolean | null>(null);
+  readonly schoolName = signal<string | null>(null);
+  readonly logoUrl = signal<string | null>(null);
+  readonly logoEtag = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     first_names: ['', [Validators.required, Validators.maxLength(100)]],
@@ -75,22 +91,46 @@ export class SetupComponent {
     document_type: ['V'],
     document_number: [''],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    confirm: ['', [Validators.required, matchPassword]],
   });
 
   constructor() {
     if (this.session.isLoggedIn()) {
       void this.router.navigate(['/dashboard']);
     }
+    this.form.controls.password.valueChanges.subscribe(() => {
+      this.form.controls.confirm.updateValueAndValidity({ emitEvent: false });
+    });
+    this.identity.publicContext().subscribe({
+      next: (context) => {
+        this.setupAvailable.set(context.setup_available);
+        this.schoolName.set(context.school_name);
+        this.logoUrl.set(context.logo_url);
+        this.logoEtag.set(context.logo_etag);
+      },
+      error: () => {
+        // Sin contexto no sabemos si el alta sigue abierta: mostramos el form
+        // y el backend aplicará la regla autoritativa al enviar.
+        this.setupAvailable.set(true);
+      },
+    });
   }
 
   onSubmit(): void {
-    if (this.form.invalid || this.loading()) {
+    if (this.loading()) {
+      return;
+    }
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      setTimeout(() => {
+        this.document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      }, 0);
       return;
     }
 
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.errorTitle.set(null);
 
     const raw = this.form.getRawValue();
     const documentNumber = raw.document_number.trim();
@@ -101,9 +141,7 @@ export class SetupComponent {
         username: raw.username.trim().toLowerCase(),
         email: raw.email.trim(),
         password: raw.password,
-        document_type: documentNumber
-          ? (raw.document_type as 'V' | 'E' | 'P')
-          : undefined,
+        document_type: documentNumber ? (raw.document_type as 'V' | 'E' | 'P') : undefined,
         document_number: documentNumber || undefined,
       })
       .subscribe({
@@ -115,6 +153,15 @@ export class SetupComponent {
         },
         error: (err: HttpErrorResponse & AppError) => {
           this.loading.set(false);
+          const status = (err as AppError & { status?: number }).status ?? 0;
+          if (status === 0 || status >= 500) {
+            this.errorTitle.set('Servidor LAN no disponible');
+            this.errorMessage.set(
+              'No se pudo conectar con el servidor del colegio. Revisa la red local e inténtalo de nuevo.',
+            );
+            return;
+          }
+          this.errorTitle.set(null);
           this.errorMessage.set(this.translateError(err));
         },
       });
@@ -124,6 +171,8 @@ export class SetupComponent {
     switch (err.error) {
       case 'bootstrap_done':
         return 'El sistema ya fue inicializado. Inicia sesión con una cuenta existente.';
+      case 'bootstrap_disabled':
+        return 'El alta inicial fue desactivada por la administración del plantel.';
       case 'validation_error':
         return err.message ?? 'Datos inválidos.';
       case 'email_taken':

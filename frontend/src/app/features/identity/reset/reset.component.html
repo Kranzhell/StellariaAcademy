@@ -1,114 +1,104 @@
-<div class="grid lg:grid-cols-2 min-h-[100dvh]">
-  <aside class="reset__brand relative px-8 py-10 lg:px-14 lg:py-14 lg:flex lg:flex-col lg:justify-between">
-    <stl-constellation-backdrop variant="login" [opacity]="0.10" />
+<div class="stl-identity-simple">
+  <div class="stl-identity-simple__top">
+    <stl-identity-brand
+      [schoolName]="schoolName()"
+      [logoUrl]="logoUrl()"
+      [logoEtag]="logoEtag()"
+      [compact]="true" />
+    <stl-theme-toggle />
+  </div>
 
-    <div class="relative z-10 lg:hidden">
-      <stl-wordmark size="lg" />
-    </div>
+  <main class="mx-auto w-full max-w-[440px]">
+    <h1 class="text-2xl font-semibold text-(--stl-ink)">Restablecer contraseña</h1>
 
-    <div class="relative z-10 mt-10 lg:mt-0 lg:max-w-md">
-      <stl-wordmark size="lg" class="hidden lg:inline-flex" />
-      <p class="font-display text-2xl lg:text-3xl text-(--color-text) mt-8 leading-tight">
-        Nueva contraseña.
+    @if (smtpConfigured() === null) {
+      <p class="mt-6 flex items-center gap-2 text-sm text-(--stl-ink-muted)" role="status" aria-busy="true">
+        <stl-spinner [size]="16" />
+        Consultando la disponibilidad de recuperación…
       </p>
-      <p class="text-sm lg:text-base text-(--color-text-muted) mt-3 max-w-sm leading-relaxed">
-        Elige una contraseña de al menos 8 caracteres. Al guardarla, podrás
-        iniciar sesión con ella de inmediato.
+    } @else if (smtpConfigured() === false) {
+      <div class="mt-6">
+        <stl-alert
+          kind="info"
+          title="Recuperación presencial"
+          message="Por seguridad, en la red interna del plantel el restablecimiento se realiza presencialmente. Acércate a Dirección o Secretaría con tu documento de identidad." />
+      </div>
+    } @else if (token.length === 0) {
+      <div class="mt-6" data-testid="missing-token">
+        <stl-alert
+          kind="danger"
+          title="Enlace incompleto"
+          message="El enlace de recuperación no es válido o está incompleto." />
+        <a routerLink="/identity/forgot" class="mt-3 inline-block text-sm font-medium text-(--stl-accent-text) hover:underline">
+          Solicitar un enlace nuevo
+        </a>
+      </div>
+    } @else {
+      <p class="mt-2 text-xs text-(--stl-ink-muted)">
+        Ingresa y confirma tu nueva contraseña (mínimo 8 caracteres).
       </p>
-    </div>
 
-    <div class="relative z-10 mt-10 lg:mt-0">
-      <p class="text-xs uppercase tracking-[0.18em] text-(--color-accent-warm)">Stellaria Academy</p>
-    </div>
-  </aside>
-
-  <main class="reset__form flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-12">
-    <section class="w-full max-w-sm rounded-2xl p-px bg-gradient-to-b from-(--color-border) to-(--color-border)/40 shadow-sm">
-      <div class="bg-(--color-surface) rounded-[calc(theme(borderRadius.2xl)-1px)] p-5 sm:p-6">
-        <header class="mb-5">
-          <h1 class="text-lg font-semibold text-(--color-text)">Restablecer contraseña</h1>
-          <p class="text-xs text-(--color-text-muted) mt-1">
-            Ingresa y confirma tu nueva contraseña.
-          </p>
-        </header>
-
-        @if (token.length === 0) {
-          <div
-            role="alert"
-            data-testid="missing-token"
-            class="flex items-start gap-3 rounded-lg border border-(--color-danger-border) bg-(--color-danger-soft) px-3 py-2.5 text-sm text-(--color-danger)">
-            <span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">error</span>
-            <div class="flex flex-col gap-1">
-              <p class="leading-snug">El enlace de recuperación no es válido o está incompleto.</p>
-              <a routerLink="/identity/forgot" class="font-medium underline">Solicitar un enlace nuevo</a>
-            </div>
-          </div>
-        } @else {
-
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="flex flex-col gap-4">
-          <div class="flex flex-col gap-1.5">
-            <label for="reset-password" class="text-sm font-medium text-(--color-text)">
-              Nueva contraseña
-            </label>
-            <stl-password-input
-              inputId="reset-password"
-              autocomplete="new-password"
-              [minlength]="8"
-              [maxlength]="128"
-              [invalid]="form.controls.password.invalid"
-              [touched]="form.controls.password.touched"
-              describedBy="reset-password-error"
-              formControlName="password" />
-            <div id="reset-password-error">
-              @if (form.controls.password.hasError('required') && form.controls.password.touched) {
-                <p class="text-xs text-danger-500">La contraseña es obligatoria</p>
-              }
-              @if (form.controls.password.hasError('minlength') && form.controls.password.touched) {
-                <p class="text-xs text-danger-500">La contraseña debe tener al menos 8 caracteres</p>
-              }
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="reset-confirm" class="text-sm font-medium text-(--color-text)">
-              Confirmar contraseña
-            </label>
-            <stl-password-input
-              inputId="reset-confirm"
-              autocomplete="new-password"
-              [invalid]="form.controls.confirm.invalid"
-              [touched]="form.controls.confirm.touched"
-              describedBy="reset-confirm-error"
-              formControlName="confirm" />
-            @if (form.controls.confirm.hasError('required') && form.controls.confirm.touched) {
-              <p id="reset-confirm-error" class="text-xs text-danger-500">Confirma tu contraseña</p>
-            }
-          </div>
-
-          @if (errorMessage(); as msg) {
-            <p class="text-xs text-danger-500" role="alert">{{ msg }}</p>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="mt-6 flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="reset-password" class="text-[13px] font-medium text-(--stl-ink)">Nueva contraseña</label>
+          <stl-password-input
+            inputId="reset-password"
+            autocomplete="new-password"
+            placeholder="••••••••••••"
+            [minlength]="8"
+            [maxlength]="128"
+            [invalid]="form.controls.password.invalid"
+            [touched]="form.controls.password.touched"
+            describedBy="reset-password-error"
+            formControlName="password" />
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <p id="reset-password-error" class="text-xs text-(--stl-danger)">
+              @if (form.controls.password.hasError('required')) { La contraseña es obligatoria }
+              @else { Debe tener al menos 8 caracteres }
+            </p>
           }
+        </div>
 
-          <button
-            type="submit"
-            [disabled]="loading() || form.invalid"
-            class="w-full py-2.5 px-4 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) font-medium hover:bg-(--color-accent-hover) active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-[colors,transform] flex items-center justify-center gap-2 min-h-11">
-            @if (loading()) {
-              <span>Guardando…</span>
-            } @else {
-              <span>Guardar contraseña</span>
-            }
-          </button>
-        </form>
+        <div class="flex flex-col gap-1.5">
+          <label for="reset-confirm" class="text-[13px] font-medium text-(--stl-ink)">Confirmar contraseña</label>
+          <stl-password-input
+            inputId="reset-confirm"
+            autocomplete="new-password"
+            placeholder="••••••••••••"
+            [invalid]="form.controls.confirm.invalid"
+            [touched]="form.controls.confirm.touched"
+            describedBy="reset-confirm-error"
+            formControlName="confirm" />
+          @if (form.controls.confirm.invalid && form.controls.confirm.touched) {
+            <p id="reset-confirm-error" class="text-xs text-(--stl-danger)">
+              @if (form.controls.confirm.hasError('required')) { Confirma tu contraseña }
+              @else { Las contraseñas no coinciden }
+            </p>
+          }
+        </div>
+
+        @if (errorMessage(); as message) {
+          <stl-alert kind="danger" [title]="errorTitle() ?? 'No se pudo actualizar la contraseña'" [message]="message" />
         }
 
-        <div class="mt-5 pt-4 border-t border-(--color-border) text-center text-sm">
-          <a routerLink="/identity/login" class="inline-flex items-center gap-1.5 text-(--color-accent) hover:underline font-medium">
-            <span class="material-symbols-outlined text-base">arrow_back</span>
-            Volver a iniciar sesión
-          </a>
-        </div>
-      </div>
-    </section>
+        <button
+          type="submit"
+          class="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-(--stl-accent-solid) px-4 text-sm font-semibold text-(--stl-accent-on) hover:bg-(--stl-accent-hover) disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="loading()"
+          [attr.aria-busy]="loading()">
+          @if (loading()) {
+            <stl-spinner [size]="16" />
+            <span>Guardando…</span>
+          } @else {
+            <span>Guardar contraseña</span>
+          }
+        </button>
+      </form>
+    }
+
+    <a routerLink="/identity/login" class="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
+      <stl-icon name="arrow_back" class="text-sm" />
+      Volver a iniciar sesión
+    </a>
   </main>
 </div>

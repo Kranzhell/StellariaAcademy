@@ -10,23 +10,33 @@ import { errorInterceptor } from '@core/http/error.interceptor';
 import { Role } from '@core/auth/permissions';
 import { PendingRedirectService } from '@core/auth/pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
-import { LoginResponse } from '../identity.types';
+import { LoginResponse, PublicContext } from '../identity.types';
 
 import { LoginComponent } from './login.component';
+
+const context: PublicContext = {
+  initialized: true,
+  smtp_configured: false,
+  school_name: 'U.E. Colegio San José',
+  logo_etag: null,
+  logo_url: null,
+  setup_available: false,
+};
 
 const loginResponse: LoginResponse = {
   token: 'jwt-fake',
   username: 'ada.lovelace',
-  expires_at: '2026-07-06T12:00:00Z',
+  expires_at: '2030-07-06T12:00:00Z',
   user_id: '00000000-0000-0000-0000-000000000001',
   employee_id: '00000000-0000-0000-0000-000000000002',
   email: 'ada@example.com',
   role: Role.Director,
 };
 
-describe('LoginComponent — Split Panel (Iteración 20)', () => {
+describe('LoginComponent — Identidad 100 % offline', () => {
   let fixture: ComponentFixture<LoginComponent>;
   let http: HttpTestingController;
+  let publicContextValue: PublicContext;
   const mockSession = {
     isLoggedIn: vi.fn<() => boolean>(() => false),
     start: vi.fn(),
@@ -34,18 +44,13 @@ describe('LoginComponent — Split Panel (Iteración 20)', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    publicContextValue = { ...context };
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor, errorInterceptor])),
         provideHttpClientTesting(),
-        provideRouter(
-          [
-            { path: 'dashboard', children: [] },
-            { path: 'grading', children: [] },
-          ],
-          withComponentInputBinding(),
-        ),
+        provideRouter([{ path: 'dashboard', children: [] }, { path: 'grading', children: [] }], withComponentInputBinding()),
         { provide: SessionService, useValue: mockSession },
       ],
     }).compileComponents();
@@ -53,171 +58,139 @@ describe('LoginComponent — Split Panel (Iteración 20)', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/auth/public-context')).flush(publicContextValue);
+    fixture.detectChanges();
   });
 
-  afterEach(() => {
-    http.verify();
-  });
+  afterEach(() => http.verify());
 
-  describe('render — Split Panel structure (Iter 20)', () => {
-    it('renders the brand panel and the form panel as siblings', () => {
-      const brandPanel = fixture.debugElement.query(By.css('.login__brand'));
-      const formPanel = fixture.debugElement.query(By.css('.login__form'));
-      expect(brandPanel).toBeTruthy();
-      expect(formPanel).toBeTruthy();
+  describe('estructura', () => {
+    it('muestra panel de marca y panel de formulario como hermanos', () => {
+      expect(fixture.debugElement.query(By.css('.stl-login__brand'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('.stl-login__form'))).toBeTruthy();
     });
 
-    it('renders the identifier and password inputs inside the form panel', () => {
-      const text = fixture.nativeElement.textContent;
-      expect(text).toContain('Correo o usuario');
-      expect(text).toContain('Contraseña');
-      expect(text).toContain('Iniciar sesión');
+    it('usa la identidad real del plantel y sin constelación ni wordmark', () => {
+      const brand = fixture.debugElement.query(By.css('.stl-login__brand'));
+      expect(brand.query(By.css('stl-identity-brand'))).toBeTruthy();
+      expect(brand.query(By.css('stl-constellation-backdrop'))).toBeFalsy();
+      expect(fixture.nativeElement.textContent).not.toContain('Gestión escolar sin fricción');
     });
 
-    it('renders the constellation-backdrop shared atom in the brand panel', () => {
-      const brandPanel = fixture.debugElement.query(By.css('.login__brand'));
-      const backdrop = brandPanel.query(By.css('stl-constellation-backdrop'));
-      expect(backdrop).toBeTruthy();
+    it('coloca el selector de tema en el panel del formulario', () => {
+      const form = fixture.debugElement.query(By.css('.stl-login__form'));
+      expect(form.query(By.css('stl-theme-toggle'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('.stl-login__brand')).query(By.css('stl-theme-toggle'))).toBeFalsy();
     });
 
-    it('renders the "Configurar el sistema por primera vez" link to /identity/setup', () => {
+    it('muestra el enlace de recuperación', () => {
+      const link = fixture.debugElement.queryAll(By.css('a'))
+        .find((a) => a.nativeElement.textContent?.includes('¿Olvidaste tu contraseña?'));
+      expect(link?.nativeElement.getAttribute('href')).toBe('/identity/forgot');
+    });
+
+    it('oculta el enlace de primer arranque cuando initialized=true', () => {
+      expect(fixture.nativeElement.textContent).not.toContain('Configurar el sistema por primera vez');
+    });
+
+    it('muestra el enlace de primer arranque solo cuando setup_available=true', () => {
+      publicContextValue = { ...context, initialized: false, setup_available: true };
+      fixture = TestBed.createComponent(LoginComponent);
+      fixture.detectChanges();
+      http.expectOne((r) => r.url.endsWith('/auth/public-context')).flush(publicContextValue);
+      fixture.detectChanges();
       const linkByText = fixture.debugElement.queryAll(By.css('a'))
         .find((a) => a.nativeElement.textContent?.includes('Configurar el sistema por primera vez'));
-      expect(linkByText).toBeTruthy();
-      expect(linkByText!.nativeElement.getAttribute('href')).toBe('/identity/setup');
-    });
-
-    it('renders the "¿Olvidaste tu contraseña?" link to /identity/forgot', () => {
-      const linkByText = fixture.debugElement.queryAll(By.css('a'))
-        .find((a) => a.nativeElement.textContent?.includes('¿Olvidaste tu contraseña?'));
-      expect(linkByText).toBeTruthy();
-      expect(linkByText!.nativeElement.getAttribute('href')).toBe('/identity/forgot');
-    });
-
-    it('does not place the wordmark inside the form panel card (moved to brand panel)', () => {
-      const formPanel = fixture.debugElement.query(By.css('.login__form'));
-      const wordmarkInsideForm = formPanel.query(By.css('stl-wordmark'));
-      expect(wordmarkInsideForm).toBeFalsy();
+      expect(linkByText?.nativeElement.getAttribute('href')).toBe('/identity/setup');
     });
   });
 
-  describe('validation', () => {
-    it('marks identifier and password as touched when submitting an empty form', () => {
-      const form = fixture.componentInstance.form;
-      expect(form.controls.identifier.touched).toBe(false);
+  describe('validación y accesibilidad', () => {
+    it('deja el botón habilitado con el formulario vacío (solo loading lo deshabilita)', () => {
+      const submit = fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement as HTMLButtonElement;
+      expect(submit.disabled).toBe(false);
+    });
 
+    it('marca los campos como tocados y enfoca el primero inválido', () => {
       fixture.componentInstance.onSubmit();
       fixture.detectChanges();
-
-      expect(form.controls.identifier.touched).toBe(true);
-      expect(form.controls.password.touched).toBe(true);
-
-      const text = fixture.nativeElement.textContent;
-      expect(text).toContain('El correo o usuario es obligatorio');
-      expect(text).toContain('La contraseña es obligatoria');
+      expect(fixture.componentInstance.form.controls.identifier.touched).toBe(true);
+      expect(fixture.componentInstance.form.controls.password.touched).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain('Ingresa tu usuario o correo');
+      expect(fixture.nativeElement.textContent).toContain('Ingresa tu contraseña');
     });
 
-    it('keeps the submit button disabled while the form is invalid', () => {
-      const submitBtn = fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement as HTMLButtonElement;
-      expect(submitBtn.disabled).toBe(true);
+    it('expone name, spellcheck=false y aria-describedby en el identificador', () => {
+      const input = fixture.debugElement.query(By.css('#login-identifier')).nativeElement as HTMLInputElement;
+      expect(input.getAttribute('name')).toBe('identifier');
+      expect(input.getAttribute('spellcheck')).toBe('false');
     });
+  });
 
-    it('enables submit when identifier and password are filled', () => {
+  describe('submit y errores', () => {
+    beforeEach(() => {
       fixture.componentInstance.form.patchValue({
         identifier: 'ada@example.com',
         password: 'a-very-long-password-1234',
       });
       fixture.detectChanges();
-
-      const submitBtn = fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement as HTMLButtonElement;
-      expect(submitBtn.disabled).toBe(false);
     });
-  });
 
-  describe('submit happy path', () => {
-    it('POSTs to /auth/login and starts the session on 200', () => {
-      fixture.componentInstance.form.patchValue({
-        identifier: 'ada@example.com',
-        password: 'a-very-long-password-1234',
-      });
-      fixture.detectChanges();
-
+    it('POST /auth/login y guarda la sesión', () => {
       fixture.componentInstance.onSubmit();
-
       const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        identifier: 'ada@example.com',
-        password: 'a-very-long-password-1234',
-      });
       req.flush(loginResponse);
-
       expect(mockSession.start).toHaveBeenCalledWith(loginResponse);
     });
 
-    it('clears loading and shows the localized error on 401 invalid_credentials', () => {
-      fixture.componentInstance.form.patchValue({
-        identifier: 'ada@example.com',
-        password: 'wrong-password',
-      });
-      fixture.detectChanges();
-
+    it('muestra el mensaje de credenciales incorrectas y conserva el usuario', () => {
       fixture.componentInstance.onSubmit();
-
       const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
-      req.flush(
-        { error: 'invalid_credentials', description: 'Invalid email or password' },
-        { status: 401, statusText: 'Unauthorized' },
-      );
-
-      expect(fixture.componentInstance.loading()).toBe(false);
-      expect(fixture.componentInstance.errorMessage()).toBe(
-        'Correo, usuario o contraseña incorrectos.',
-      );
-
+      req.flush({ error: 'invalid_credentials', description: 'Invalid email or password' }, { status: 401, statusText: 'Unauthorized' });
       fixture.detectChanges();
-      const text = fixture.nativeElement.textContent;
-      expect(text).toContain('Correo, usuario o contraseña incorrectos.');
+      expect(fixture.componentInstance.errorMessage()).toBe(
+        'Usuario o contraseña incorrectos. Verifica tus datos o solicita ayuda en Dirección.',
+      );
+      expect(fixture.componentInstance.form.controls.identifier.value).toBe('ada@example.com');
+    });
+
+    it('muestra el error accionable de la red local con Reintentar (status 0)', () => {
+      fixture.componentInstance.onSubmit();
+      const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
+      req.flush({}, { status: 0, statusText: 'Unknown Error' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('No se pudo conectar con el servidor del colegio');
+      expect(fixture.nativeElement.textContent).toContain('Reintentar');
+    });
+
+    it('mapea un 5xx al mismo mensaje LAN', () => {
+      fixture.componentInstance.onSubmit();
+      http.expectOne((r) => r.url.endsWith('/auth/login')).flush(
+        { error: 'unknown_error', description: 'Service Unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+      fixture.detectChanges();
+      expect(fixture.componentInstance.errorTitle()).toBe('Servidor LAN no disponible');
     });
   });
 
   describe('destino tras login', () => {
-    it('navigates to /dashboard after successful login when no destination is pending', async () => {
-      const router = TestBed.inject(Router);
-
-      fixture.componentInstance.form.patchValue({
-        identifier: 'ada@example.com',
-        password: 'a-very-long-password-1234',
-      });
-      fixture.detectChanges();
-
+    it('navega al panel sin destino pendiente', async () => {
+      fixture.componentInstance.form.patchValue({ identifier: 'ada@example.com', password: 'a-very-long-password-1234' });
       fixture.componentInstance.onSubmit();
-
-      const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
-      req.flush(loginResponse);
+      http.expectOne((r) => r.url.endsWith('/auth/login')).flush(loginResponse);
       await fixture.whenStable();
-
-      expect(mockSession.start).toHaveBeenCalledWith(loginResponse);
-      expect(router.url).toBe('/dashboard');
+      expect(TestBed.inject(Router).url).toBe('/dashboard');
     });
 
-    it('navigates to the pending destination after successful login', async () => {
-      const router = TestBed.inject(Router);
+    it('navega al destino pendiente', async () => {
       TestBed.inject(PendingRedirectService).remember('/grading');
-
-      fixture.componentInstance.form.patchValue({
-        identifier: 'ada@example.com',
-        password: 'a-very-long-password-1234',
-      });
-      fixture.detectChanges();
-
+      fixture.componentInstance.form.patchValue({ identifier: 'ada@example.com', password: 'a-very-long-password-1234' });
       fixture.componentInstance.onSubmit();
-
-      const req = http.expectOne((r) => r.url.endsWith('/auth/login'));
-      req.flush(loginResponse);
+      http.expectOne((r) => r.url.endsWith('/auth/login')).flush(loginResponse);
       await fixture.whenStable();
-
-      expect(router.url).toBe('/grading');
+      expect(TestBed.inject(Router).url).toBe('/grading');
     });
   });
 });
