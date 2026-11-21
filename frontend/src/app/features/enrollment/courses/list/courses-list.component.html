@@ -2,15 +2,15 @@
   <header class="flex flex-col gap-2">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Cursos</h1>
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Cursos</h1>
       </div>
       @if (canCreate()) {
         <button
           type="button"
           data-testid="open-create"
           (click)="openCreateDialog()"
-          class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
           <stl-icon name="add" class="text-lg" />
           Crear curso
         </button>
@@ -19,10 +19,10 @@
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
+    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Matrículas</a>
   </nav>
 
   @if (showHomeroomBanner()) {
@@ -31,8 +31,8 @@
       class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
       <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
-        <p class="font-medium text-(--color-text)">Filtrado a tus cursos</p>
-        <p class="text-(--color-text-muted)">
+        <p class="font-medium text-(--stl-ink)">Filtrado a tus cursos</p>
+        <p class="text-(--stl-ink-muted)">
           El listado solo muestra tus cursos: los de tu equipo de aula y donde tienes una materia asignada.
         </p>
       </div>
@@ -44,57 +44,57 @@
     label="Buscar"
     type="search"
     placeholder="Sección, año escolar o nivel"
-    helperText="Filtra sobre los resultados ya cargados."
+    helperText="Busca en el servidor por sección, nivel o año escolar."
     [formControl]="searchControl" />
 
     @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="school" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay cursos registrados todavía</p>
+      <p class="font-medium text-(--stl-ink)">No hay cursos registrados todavía</p>
       <p class="text-sm mt-1">Los cursos se crean al combinar un año escolar, un nivel y una sección.</p>
     </div>
   } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+      <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
       <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
       <button
         type="button"
         (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="close" class="text-base" />
         Limpiar búsqueda
       </button>
     </div>
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
-      @for (c of filtered(); track c.id) {
+      @for (c of items(); track c.id) {
         <li>
           <a
             [routerLink]="['/enrollment/courses', c.id]"
-            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text) font-mono text-[11px] leading-tight text-center px-1" aria-hidden="true">
+            class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink) font-sans tabular-nums text-[11px] leading-tight text-center px-1" aria-hidden="true">
               {{ sectionLabel(c.section) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--color-text) truncate">{{ levelLabel(c) }}</span>
-              <span class="text-xs text-(--color-text-muted)">
+              <span class="font-medium text-(--stl-ink) truncate">{{ levelLabel(c) }}</span>
+              <span class="text-xs text-(--stl-ink-muted)">
                 {{ schoolYearLabel(c) }} · Capacidad {{ c.max_capacity }}
               </span>
             </span>
-            <stl-icon name="chevron_right" class="text-(--color-text-muted)" />
+            <stl-icon name="chevron_right" class="text-(--stl-ink-muted)" />
           </a>
         </li>
       }
@@ -105,7 +105,7 @@
         type="button"
         data-testid="load-more"
         (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
         [disabled]="loading()">
         @if (loading()) {
           <stl-icon name="progress_activity" class="text-base animate-spin" />
@@ -128,7 +128,7 @@
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <p class="text-sm text-(--color-text-muted)">
+    <p class="text-sm text-(--stl-ink-muted)">
       El régimen de calificación se deriva del nivel académico; no se elige aquí.
     </p>
     <div class="grid gap-3 sm:grid-cols-2">
@@ -152,7 +152,7 @@
     @if (sectionPreview(); as preview) {
       <div
         data-testid="section-preview"
-        class="flex items-start gap-2 rounded-lg border border-(--stl-info) bg-(--stl-info-bg) p-3 text-sm text-(--color-text)">
+        class="flex items-start gap-2 rounded-lg border border-(--stl-info) bg-(--stl-info-bg) p-3 text-sm text-(--stl-ink)">
         <stl-icon name="info" class="text-base text-(--stl-info)" />
         <p>
           @switch (preview.kind) {

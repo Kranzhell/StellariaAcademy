@@ -31,7 +31,7 @@ export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
 export const STAGE_TONE: Readonly<Record<AcademicStage, string>> = {
   preschool: 'bg-(--stl-info-bg) text-(--stl-info)',
   primary: 'bg-(--stl-info-bg) text-(--stl-info)',
-  high_school: 'bg-(--color-accent) text-(--color-accent-contrast)',
+  high_school: 'bg-(--stl-accent-solid) text-(--stl-accent-on)',
 };
 
 export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
@@ -74,6 +74,8 @@ export interface UpdateSubjectInput {
 export interface ListSubjectsParams {
   page?: number;
   page_size?: number;
+  /// Búsqueda server-side (mnemónico o nombre); `buildParams` la serializa como `?q=`.
+  q?: string;
   is_specialty?: boolean;
   stage?: AcademicStage | string;
 }
@@ -142,6 +144,8 @@ export interface UpdateCourseInput {
 export interface ListCoursesParams {
   page?: number;
   page_size?: number;
+  /// Búsqueda server-side (sección, nivel o año); `buildParams` la serializa como `?q=`.
+  q?: string;
   school_year_id?: string;
   academic_level_id?: string;
   homeroom_teacher_id?: string;
@@ -229,6 +233,8 @@ export interface UpdateTeacherAssignmentInput {
 export interface ListTeacherAssignmentsParams {
   page?: number;
   page_size?: number;
+  /// Búsqueda server-side; `buildParams` la serializa como `?q=`.
+  q?: string;
   course_subject_id?: string;
   employee_id?: string;
 }
@@ -251,6 +257,8 @@ export interface CreateSpecialistAssignmentInput {
 export interface ListSpecialistAssignmentsParams {
   page?: number;
   page_size?: number;
+  /// Búsqueda server-side (materia, docente o código); `buildParams` la serializa como `?q=`.
+  q?: string;
   school_year_id?: string;
 }
 
@@ -291,12 +299,12 @@ export const ENROLLMENT_STATUS_LABEL: Readonly<Record<EnrollmentStatus, string>>
 
 export const ENROLLMENT_STATUS_TONE: Readonly<Record<EnrollmentStatus, string>> = {
   active: 'bg-(--stl-info-bg) text-(--stl-info)',
-  withdrawn: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
-  transferred: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
+  withdrawn: 'bg-(--stl-sunken) text-(--stl-ink-muted)',
+  transferred: 'bg-(--stl-sunken) text-(--stl-ink-muted)',
   promoted: 'bg-(--stl-info-bg) text-(--stl-info)',
-  repeating: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
+  repeating: 'bg-(--stl-sunken) text-(--stl-ink-muted)',
   graduated: 'bg-(--stl-info-bg) text-(--stl-info)',
-  cancelled: 'bg-(--color-danger-soft) text-(--color-danger)',
+  cancelled: 'bg-(--stl-danger-bg) text-(--stl-danger)',
 };
 
 export interface EnrollmentStudentSummary {
@@ -346,6 +354,8 @@ export interface UpdateEnrollmentStatusInput {
 export interface ListEnrollmentsParams {
   page?: number;
   page_size?: number;
+  /// Búsqueda server-side (estudiante, código, curso, año o estado); `buildParams` la serializa como `?q=`.
+  q?: string;
   student_id?: string;
   school_year_id?: string;
   course_id?: string;

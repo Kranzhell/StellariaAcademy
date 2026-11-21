@@ -1,15 +1,15 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Matrícula</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Especialistas del año</h1>
-    <p class="text-sm text-(--color-text-muted)">{{ readOnlyHint() }}</p>
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
+    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Especialistas del año</h1>
+    <p class="text-sm text-(--stl-ink-muted)">{{ readOnlyHint() }}</p>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Matrículas</a>
+    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Materias</a>
+    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Cursos</a>
+    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Asignaciones</a>
+    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Matrículas</a>
   </nav>
 
   <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -25,7 +25,7 @@
         data-testid="open-create-specialist"
         (click)="openCreateDialog()"
         [disabled]="!selectedYear()"
-        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
         <stl-icon name="add" class="text-lg" />
         Asignar especialista
       </button>
@@ -37,57 +37,57 @@
     label="Buscar"
     type="search"
     placeholder="Materia o docente"
-    helperText="Filtra sobre los especialistas ya cargados del año."
+    helperText="Busca en el servidor por materia, docente o código del año seleccionado."
     [formControl]="searchControl" />
 
   @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando especialistas…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando especialistas…</p>
   } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="assignment_ind" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay especialistas asignados en este año</p>
+      <p class="font-medium text-(--stl-ink)">No hay especialistas asignados en este año</p>
       <p class="text-sm mt-1">Asigna un docente a cada materia de especialidad y cubrirá todas las secciones del año.</p>
     </div>
   } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+      <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
       <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
       <button
         type="button"
         (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="close" class="text-base" />
         Limpiar búsqueda
       </button>
     </div>
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
-      @for (item of filtered(); track item.subject.id + item.employee.id) {
-        <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+      @for (item of items(); track item.subject.id + item.employee.id) {
+        <li class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
           <div class="flex items-start gap-3">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-info-bg) text-(--stl-info) font-mono text-xs" aria-hidden="true">
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-info-bg) text-(--stl-info) font-sans tabular-nums text-xs" aria-hidden="true">
               {{ item.subject.code ?? '—' }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--color-text) truncate">{{ item.subject.name }}</span>
-              <span class="text-sm text-(--color-text)">
+              <span class="font-medium text-(--stl-ink) truncate">{{ item.subject.name }}</span>
+              <span class="text-sm text-(--stl-ink)">
                 {{ employeeName(item.employee) }}
-                <span class="text-(--color-text-muted)">({{ employeeCode(item.employee) }})</span>
+                <span class="text-(--stl-ink-muted)">({{ employeeCode(item.employee) }})</span>
               </span>
-              <span class="text-xs text-(--color-text-muted)">
+              <span class="text-xs text-(--stl-ink-muted)">
                 {{ courseCountLabel(item) }} del año
               </span>
             </span>
@@ -96,7 +96,7 @@
                 type="button"
                 data-testid="remove-specialist"
                 (click)="openDeleteDialog(item)"
-                class="size-8 grid place-items-center rounded-full text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors"
+                class="size-8 grid place-items-center rounded-full text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors"
                 aria-label="Quitar asignación">
                 <stl-icon name="delete" class="text-base" />
               </button>
@@ -143,7 +143,7 @@
       helperText="Solo docentes sin curso guía ni otra especialidad en el año."
       [formControl]="createForm.controls.employee_id" />
     @if (optionsLoading()) {
-      <p class="text-xs text-(--color-text-muted)">Cargando materias y docentes disponibles…</p>
+      <p class="text-xs text-(--stl-ink-muted)">Cargando materias y docentes disponibles…</p>
     }
   </form>
 </stl-form-dialog>

@@ -110,6 +110,28 @@ describe('SubjectsListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).toBeNull();
   });
 
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/subjects?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('Matemáticas');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === `${environment.apiBaseUrl}/subjects` &&
+        candidate.params.get('q') === 'Matemáticas',
+    );
+    expect(request.request.params.get('page')).toBe('1');
+    request.flush(pageOf([subject('00000000-0000-0000-0000-000000000001')]));
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.css('a[href*="/enrollment/subjects/"]')).length).toBe(
+      1,
+    );
+  });
+
   describe('create subject dialog', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {

@@ -7,10 +7,11 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of } from 'rxjs';
+import { Subject, debounceTime, forkJoin, of, takeUntil } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -59,6 +60,8 @@ export class CoursesListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
+  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
+  private readonly filterChanged = new Subject<void>();
   protected readonly sectionLabel = sectionLabel;
 
   /** Aviso informativo: el servidor ya recorta el listado al alcance docente. */
@@ -67,24 +70,17 @@ export class CoursesListComponent {
   /** Los selectores del equipo de aula solo existen si puede leer empleados. */
   protected readonly canPickTeam = computed(() => this.session.can(Permission.EmployeeRead));
 
-  /** Solo búsqueda local: el alcance por rol lo aplica `GET /courses`. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((c) => {
-      const section = sectionLabel(c.section);
-      const sy = c.school_year?.name ?? '';
-      const al = c.academic_level?.name ?? '';
-      return `${section} ${sy} ${al}`.toLowerCase().includes(term);
-    });
-  });
-
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
+  protected readonly isEmpty = computed(
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
+  );
   protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+    () =>
+      this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
   // ── Estado del modal de creación ────────────────────────────
@@ -115,9 +111,10 @@ export class CoursesListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        this.searchTerm.set(value);
+        this.searchTerm.set(value.trim());
+        this.reload();
       });
 
     this.createForm.controls.school_year_id.valueChanges
@@ -137,12 +134,22 @@ export class CoursesListComponent {
     this.openCreateFromQueryParams();
   }
 
+  /** Reinicia la paginación y descarta la primera página en vuelo. */
+  private reload(): void {
+    this.filterChanged.next();
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(1);
+    this.loadPage(1);
+  }
+
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.enrollment
-      .listCourses({ page, page_size: PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .listCourses({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
+      .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<CourseResponse>) => {
           this.items.update((current) =>
@@ -171,7 +178,9 @@ export class CoursesListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected courseTitle(c: CourseResponse): string {
@@ -273,22 +282,16 @@ export class CoursesListComponent {
       return;
     }
     const requestId = ++this.previewRequestId;
-    this.enrollment
-      .listCourses({
-        school_year_id,
-        academic_level_id,
-        page: 1,
-        page_size: 100,
-      })
+    fetchAllPages((page: number) =>
+      this.enrollment.listCourses({ school_year_id, academic_level_id, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (courses) => {
           if (requestId !== this.previewRequestId) {
             return;
           }
-          this.sectionPreview.set(
-            planSectionPreview(page.items.map((course) => course.section)),
-          );
+          this.sectionPreview.set(planSectionPreview(courses.map((course) => course.section)));
         },
         error: () => {
           if (requestId === this.previewRequestId) {

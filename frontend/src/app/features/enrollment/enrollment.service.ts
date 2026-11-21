@@ -38,12 +38,10 @@ import {
 // listados paginados, gets por id, POST, PATCH y DELETE. Los especialistas se
 // asignan por año (`/specialist-assignments`) y no por materia de curso.
 //
-// El docente (Teacher) ve los cursos donde es homeroom-teacher y los
-// listados asociados (course_subjects, teacher_assignments, enrollments de
-// esos cursos). El filtrado homeroom se aplica en cliente sobre los datos
-// ya cargados (banner + filtro client-side); el backend no aplica
-// TeacherScope sobre enrollments (ADR-0009 D4 limita la superficie a
-// Grade* + schedule_slots).
+// El alcance del docente lo recorta el servidor en `GET /courses` y
+// `GET /enrollments` (TeacherScope); el banner de la UI solo lo anuncia.
+// Los listados resuelven la búsqueda en servidor mediante `?q=`, que
+// `buildParams` serializa de forma genérica para todos los endpoints.
 // =============================================================================
 
 @Service()

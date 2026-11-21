@@ -107,6 +107,22 @@ describe('EnrollmentService', () => {
     req.flush({ items: [], page: 2, page_size: 10, total_pages: 1, total_items: 0 });
   });
 
+  it('buildParams serializes q as ?q= on every listing endpoint', () => {
+    const calls = [
+      () => service.listSubjects({ q: 'mate' }).subscribe(),
+      () => service.listCourses({ q: 'mate' }).subscribe(),
+      () => service.listTeacherAssignments({ q: 'mate' }).subscribe(),
+      () => service.listSpecialistAssignments({ q: 'mate' }).subscribe(),
+      () => service.listEnrollments({ q: 'mate' }).subscribe(),
+    ];
+    for (const call of calls) {
+      call();
+      const req = http.expectOne((r) => r.params.get('q') === 'mate');
+      expect(req.request.params.get('q')).toBe('mate');
+      req.flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
+    }
+  });
+
   // ── Teacher assignments ─────────────────────────────────────────────────
 
   it('POSTs /teacher-assignments on createTeacherAssignment', () => {

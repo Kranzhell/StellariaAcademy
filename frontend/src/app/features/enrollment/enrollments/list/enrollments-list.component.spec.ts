@@ -234,7 +234,7 @@ describe('EnrollmentsListComponent', () => {
     expect(text).toContain('Año 2026');
   });
 
-  it('filters by the translated enrollment status', async () => {
+  it('sends the search term to the server after debounce (no client-side filtering)', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
     http
@@ -242,17 +242,36 @@ describe('EnrollmentsListComponent', () => {
       .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]));
     fixture.detectChanges();
 
-    fixture.componentInstance['searchControl'].setValue('activa');
+    const component = fixture.componentInstance;
+    component['searchControl'].setValue('activa');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const searchRequest = http.expectOne(
+      (request) =>
+        request.url === `${environment.apiBaseUrl}/enrollments` &&
+        request.params.get('q') === 'activa',
+    );
+    expect(searchRequest.request.params.get('page')).toBe('1');
+    searchRequest.flush(
+      pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]),
+    );
     fixture.detectChanges();
     expect(
       fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
     ).toBe(1);
 
-    fixture.componentInstance['searchControl'].setValue('retirada');
+    component['searchControl'].setValue('retirada');
+    await new Promise((resolve) => setTimeout(resolve, 350));
     fixture.detectChanges();
-    expect(
-      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
-    ).toBe(0);
+
+    const noMatchesRequest = http.expectOne(
+      (request) =>
+        request.url === `${environment.apiBaseUrl}/enrollments` &&
+        request.params.get('q') === 'retirada',
+    );
+    noMatchesRequest.flush(emptyEnrollments);
+    fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
   });
 });

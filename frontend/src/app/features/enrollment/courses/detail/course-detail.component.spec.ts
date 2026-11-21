@@ -39,12 +39,12 @@ const course: CourseResponse = {
 const emptyCourseSubjects: Page<unknown> = {
   items: [],
   page: 1,
-  page_size: 100,
+  page_size: 25,
   total_pages: 1,
   total_items: 0,
 };
 
-const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1&page_size=100`;
+const courseSubjectsUrl = `${environment.apiBaseUrl}/courses/${COURSE_ID}/subjects?page=1`;
 const enrollmentCountUrl = `${environment.apiBaseUrl}/enrollments?course_id=${COURSE_ID}&status=active&page=1&page_size=1`;
 
 const activeEnrollments = {
@@ -199,7 +199,7 @@ describe('CourseDetailComponent', () => {
         },
       ],
       page: 1,
-      page_size: 100,
+      page_size: 25,
       total_pages: 1,
       total_items: 1,
     });

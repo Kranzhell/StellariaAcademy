@@ -135,6 +135,25 @@ describe('TeacherAssignmentsListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    flushInitialLoad([specialist()]);
+
+    fixture.componentInstance['searchControl'].setValue('Inglés');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === `${environment.apiBaseUrl}/specialist-assignments` &&
+        candidate.params.get('q') === 'Inglés',
+    );
+    expect(request.request.params.get('school_year_id')).toBe(YEAR_ID);
+    request.flush(pageOf([specialist()]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Inglés');
+  });
+
   it('creates a specialist assignment for the selected year', async () => {
     await createComponent();
     flushInitialLoad([]);
@@ -145,13 +164,11 @@ describe('TeacherAssignmentsListComponent', () => {
     fixture.detectChanges();
 
     http
-      .expectOne(
-        `${environment.apiBaseUrl}/subjects?is_specialty=true&page=1&page_size=100`,
-      )
+      .expectOne(`${environment.apiBaseUrl}/subjects?is_specialty=true&page=1`)
       .flush({
         items: [specialist().subject],
         page: 1,
-        page_size: 100,
+        page_size: 25,
         total_pages: 1,
         total_items: 1,
       });

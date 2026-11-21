@@ -169,6 +169,29 @@ describe('CoursesListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).toBeNull();
   });
 
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('4.to');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === `${environment.apiBaseUrl}/courses` &&
+        candidate.params.get('q') === '4.to',
+    );
+    expect(request.request.params.get('page')).toBe('1');
+    request.flush(pageOf([course('00000000-0000-0000-0000-000000000002', null)]));
+    fixture.detectChanges();
+    expect(
+      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/courses/"]')).length,
+    ).toBe(1);
+  });
+
   describe('create course dialog', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {
@@ -248,7 +271,7 @@ describe('CoursesListComponent', () => {
       // Vista previa: no hay secciones hermanas todavía → «U» (Única).
       http
         .expectOne(
-          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1&page_size=100`,
+          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1`,
         )
         .flush(emptyPage);
       fixture.detectChanges();
@@ -315,7 +338,7 @@ describe('CoursesListComponent', () => {
       component['createForm'].patchValue({ academic_level_id: 'level-active' });
       http
         .expectOne(
-          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1&page_size=100`,
+          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1`,
         )
         .flush(pageOf([{ ...course('00000000-0000-0000-0000-000000000009', null), section: 'U' }]));
       fixture.detectChanges();

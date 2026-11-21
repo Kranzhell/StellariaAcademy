@@ -7,7 +7,16 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, expand, reduce, switchMap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  debounceTime,
+  expand,
+  reduce,
+  switchMap,
+  takeUntil,
+} from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
@@ -77,36 +86,23 @@ export class EnrollmentsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
+  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
+  private readonly filterChanged = new Subject<void>();
 
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
 
-  /** Solo búsqueda local: el alcance por rol lo aplica `GET /enrollments`. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((e) => {
-      const haystack = [
-        this.studentName(e),
-        e.student?.student_code ?? '',
-        this.courseLabel(e),
-        e.course?.school_year_name ?? '',
-        enrollmentStatusLabel(e.status),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(term);
-    });
-  });
-
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(
-    () => this.items().length === 0 && !this.loading() && !this.loadError(),
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
   );
   protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+    () =>
+      this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
   // ── Estado del modal crear matrícula ──────────────────────────
@@ -127,20 +123,31 @@ export class EnrollmentsListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        this.searchTerm.set(value);
+        this.searchTerm.set(value.trim());
+        this.reload();
       });
 
+    this.loadPage(1);
+  }
+
+  /** Reinicia la paginación y descarta la primera página en vuelo. */
+  private reload(): void {
+    this.filterChanged.next();
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(1);
     this.loadPage(1);
   }
 
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.enrollment
-      .listEnrollments({ page, page_size: PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .listEnrollments({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
+      .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<EnrollmentResponse>) => {
           this.items.update((current) =>
@@ -169,7 +176,9 @@ export class EnrollmentsListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected studentCode(e: EnrollmentResponse): string {

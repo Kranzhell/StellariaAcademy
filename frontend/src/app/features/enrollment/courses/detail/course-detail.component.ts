@@ -11,6 +11,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
@@ -19,7 +20,6 @@ import {
   CourseResponse,
   CourseSubjectResponse,
   EmployeeSummary,
-  Page,
   TeacherAssignmentResponse,
   UpdateCourseInput,
 } from '@features/enrollment/enrollment.types';
@@ -190,7 +190,7 @@ export class CourseDetailComponent {
   protected specialtyTone(cs: CourseSubjectSummary): string {
     return cs.is_specialty
       ? 'bg-(--stl-info-bg) text-(--stl-info)'
-      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected assignmentRoleLabel(role: string): string {
@@ -390,13 +390,12 @@ export class CourseDetailComponent {
 
   private loadCourseSubjects(courseId: string): void {
     this.csLoading.set(true);
-    this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+    fetchAllPages((page: number) => this.enrollment.listCourseSubjects(courseId, { page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseSubjectResponse>) => {
+        next: (items: CourseSubjectResponse[]) => {
           this.courseSubjects.set(
-            page.items.map((cs) => ({
+            items.map((cs) => ({
               id: cs.id,
               subject_id: cs.subject_id,
               name: cs.subject?.name ?? null,

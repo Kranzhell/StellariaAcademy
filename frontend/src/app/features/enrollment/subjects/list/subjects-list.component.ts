@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, takeUntil } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -49,25 +50,21 @@ export class SubjectsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
+  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
+  private readonly filterChanged = new Subject<void>();
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
-  protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+  protected readonly isEmpty = computed(
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
   );
-
-  /** Filtra client-side por código y nombre de la materia. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((s) => {
-      const code = s.code ?? '';
-      const name = s.name ?? '';
-      return `${code} ${name} ${subjectStageLabel(s)}`.toLowerCase().includes(term);
-    });
-  });
+  protected readonly hasNoMatches = computed(
+    () =>
+      this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
+  );
 
   // ── Estado del modal de creación ────────────────────────────
 
@@ -92,20 +89,31 @@ export class SubjectsListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        this.searchTerm.set(value);
+        this.searchTerm.set(value.trim());
+        this.reload();
       });
 
+    this.loadPage(1);
+  }
+
+  /** Reinicia la paginación y descarta la primera página en vuelo. */
+  private reload(): void {
+    this.filterChanged.next();
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(1);
     this.loadPage(1);
   }
 
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.enrollment
-      .listSubjects({ page, page_size: PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .listSubjects({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
+      .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<SubjectResponse>) => {
           this.items.update((current) =>
@@ -134,7 +142,9 @@ export class SubjectsListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected specialtyLabel(s: SubjectResponse): string {

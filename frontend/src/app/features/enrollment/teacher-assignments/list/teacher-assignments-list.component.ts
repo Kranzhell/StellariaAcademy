@@ -2,10 +2,11 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of } from 'rxjs';
+import { Subject, debounceTime, forkJoin, of, takeUntil } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
@@ -13,7 +14,6 @@ import { AcademicCalendarService } from '@features/academic-calendar/academic-ca
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
   EmployeeSummary,
-  Page,
   SpecialistAssignmentResponse,
   SubjectResponse,
 } from '@features/enrollment/enrollment.types';
@@ -25,7 +25,6 @@ import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 50;
-const CATALOG_SIZE = 100;
 
 @Component({
   selector: 'stl-teacher-assignments-list',
@@ -59,6 +58,8 @@ export class TeacherAssignmentsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
+  /** Cancela la petición en vuelo cuando cambia la búsqueda o el año. */
+  private readonly filterChanged = new Subject<void>();
 
   /// Año escolar visible: especialistas del año seleccionado.
   protected readonly yearControl = new FormControl('', { nonNullable: true });
@@ -66,29 +67,16 @@ export class TeacherAssignmentsListComponent {
   protected readonly selectedYear = signal('');
 
   protected readonly isEmpty = computed(
-    () => this.items().length === 0 && !this.loading() && !this.loadError(),
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
   );
   protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+    () =>
+      this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
-
-  /** Filtra client-side por materia, docente y código. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((item) => {
-      const haystack = [
-        item.subject.name,
-        this.employeeName(item.employee),
-        item.employee.employee_code ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(term);
-    });
-  });
 
   // ── Modal de asignación ─────────────────────────────────────
 
@@ -115,8 +103,11 @@ export class TeacherAssignmentsListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => this.searchTerm.set(value));
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value.trim());
+        this.reload();
+      });
 
     this.yearControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -157,11 +148,20 @@ export class TeacherAssignmentsListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected retryLoad(): void {
     this.loadError.set(null);
+    this.loadSpecialists(this.selectedYear());
+  }
+
+  /** Reinicia el listado del año con el término vigente, descartando la petición en vuelo. */
+  private reload(): void {
+    this.filterChanged.next();
+    this.items.set([]);
     this.loadSpecialists(this.selectedYear());
   }
 
@@ -197,9 +197,15 @@ export class TeacherAssignmentsListComponent {
     }
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.enrollment
-      .listSpecialistAssignments({ school_year_id: yearId, page: 1, page_size: PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .listSpecialistAssignments({
+        school_year_id: yearId,
+        page: 1,
+        page_size: PAGE_SIZE,
+        ...(q ? { q } : {}),
+      })
+      .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
           this.items.set(page.items);
@@ -241,19 +247,9 @@ export class TeacherAssignmentsListComponent {
     }
     this.optionsLoading.set(true);
     forkJoin({
-      subjects: this.enrollment
-        .listSubjects({ is_specialty: true, page: 1, page_size: CATALOG_SIZE })
-        .pipe(
-          catchError(() =>
-            of<Page<SubjectResponse>>({
-              items: [],
-              page: 1,
-              page_size: CATALOG_SIZE,
-              total_pages: 0,
-              total_items: 0,
-            }),
-          ),
-        ),
+      subjects: fetchAllPages((page: number) =>
+        this.enrollment.listSubjects({ is_specialty: true, page }),
+      ).pipe(catchError(() => of<SubjectResponse[]>([]))),
       teachers: this.enrollment
         .availableTeachers({ school_year_id: yearId, for: 'specialist' })
         .pipe(catchError(() => of<EmployeeSummary[]>([]))),
@@ -262,7 +258,7 @@ export class TeacherAssignmentsListComponent {
       .subscribe(({ subjects, teachers }) => {
         const assigned = new Set(this.items().map((item) => item.subject.id));
         this.subjectOptions.set(
-          subjects.items
+          subjects
             .filter((subject) => subject.is_specialty && !assigned.has(subject.id))
             .map((subject) => ({ value: subject.id, label: subject.name })),
         );
