@@ -1,5 +1,5 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/employees" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+  <a routerLink="/directory/employees" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
     <stl-icon name="arrow_back" class="text-base" />
     Volver a empleados
   </a>
@@ -11,8 +11,8 @@
           {{ initials() }}
         </span>
         <div class="flex flex-col gap-2">
-          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Empleado</p>
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">{{ fullName() }}</h1>
+          <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Empleado</p>
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">{{ fullName() }}</h1>
           <span class="self-start text-xs uppercase tracking-wide text-(--stl-info) bg-(--stl-info-bg) px-2 py-1 rounded-full">
             {{ employeeTypeLabel() }}
           </span>
@@ -24,7 +24,7 @@
           type="button"
           data-testid="edit-employee"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
           <stl-icon name="edit" class="text-lg" />
           Editar
         </button>
@@ -34,7 +34,7 @@
           type="button"
           data-testid="delete-employee"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
           <stl-icon name="delete" class="text-lg" />
           Eliminar
         </button>
@@ -42,57 +42,58 @@
       </div>
     </header>
 
-    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       @if (e.employee_code) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
-          <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ e.employee_code }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Código</dt>
+          <dd class="mt-1 text-(--stl-ink) font-mono text-sm">{{ e.employee_code }}</dd>
         </div>
       }
       @if (e.position) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cargo</dt>
-          <dd class="mt-1 text-(--color-text)">{{ e.position }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Cargo</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ e.position }}</dd>
         </div>
       }
       @if (e.specialty) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Especialidad</dt>
-          <dd class="mt-1 text-(--color-text)">{{ e.specialty }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Especialidad</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ e.specialty }}</dd>
         </div>
       }
       @if (hiredOnLabel(); as hired) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de ingreso</dt>
-          <dd class="mt-1 text-(--color-text)">{{ hired }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de ingreso</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ hired }}</dd>
         </div>
       }
       @if (endedOnLabel(); as ended) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de egreso</dt>
-          <dd class="mt-1 text-(--color-text)">{{ ended }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de egreso</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ ended }}</dd>
         </div>
       }
     </dl>
 
-    <section class="bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
-      <h2 class="text-sm font-medium text-(--color-text)">Persona vinculada</h2>
-      <p class="mt-1 text-(--color-text)">{{ e.person.first_names }} {{ e.person.last_names }}</p>
-      @if (documentLabel(); as doc) {
-        <p class="text-sm text-(--color-text-muted)">{{ doc }}</p>
-      }
-      <a [routerLink]="['/directory/people', e.person.id]" class="mt-3 inline-flex items-center gap-1.5 text-sm text-(--color-accent) hover:underline">
-        <stl-icon name="arrow_forward" class="text-base" />
-        Ver perfil de persona
-      </a>
+    <section class="bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
+      <h2 class="text-sm font-medium text-(--stl-ink)">Persona vinculada</h2>
+      <p class="mt-1 text-(--stl-ink)">{{ e.person.first_names }} {{ e.person.last_names }}</p>
+      <p class="mt-1 text-sm text-(--stl-ink-muted)">
+        Documento de identidad:
+        @if (documentLabel(); as doc) {
+          <span class="tabular-nums text-(--stl-ink)">{{ doc }}</span>
+        } @else {
+          <span class="text-(--stl-ink)">No registrado</span>
+        }
+      </p>
     </section>
 
     @if (canReadUsers()) {
-      <section class="bg-(--color-surface) border border-(--color-border) rounded-xl p-5 flex flex-col gap-3" data-testid="system-access">
+      <section class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 flex flex-col gap-3" data-testid="system-access">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h2 class="text-sm font-medium text-(--color-text)">Acceso al sistema</h2>
-            <p class="text-xs text-(--color-text-muted)">
+            <h2 class="text-sm font-medium text-(--stl-ink)">Acceso al sistema</h2>
+            <p class="text-xs text-(--stl-ink-muted)">
               La cuenta se vincula a este empleado; su rol se deriva del tipo de empleado.
             </p>
           </div>
@@ -109,26 +110,26 @@
         </div>
 
         @if (accountLoading()) {
-          <p class="text-sm text-(--color-text-muted)">Consultando acceso…</p>
+          <p class="text-sm text-(--stl-ink-muted)">Consultando acceso…</p>
         } @else if (accountError(); as err) {
-          <div role="alert" class="text-sm text-(--color-danger)">
+          <div role="alert" class="text-sm text-(--stl-danger)">
             <p>{{ err }}</p>
             <button
               type="button"
               (click)="retryAccount()"
-              class="mt-2 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm text-(--color-text)">
+              class="mt-2 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink)">
               Reintentar
             </button>
           </div>
         } @else if (account(); as user) {
           <dl class="grid gap-3 sm:grid-cols-2">
             <div>
-              <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Usuario</dt>
-              <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ user.username }}</dd>
+              <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Usuario</dt>
+              <dd class="mt-1 text-(--stl-ink) font-mono text-sm">{{ user.username }}</dd>
             </div>
             <div>
-              <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email de acceso</dt>
-              <dd class="mt-1 text-(--color-text)">{{ user.email }}</dd>
+              <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Email de acceso</dt>
+              <dd class="mt-1 text-(--stl-ink)">{{ user.email }}</dd>
             </div>
           </dl>
           <div>
@@ -136,18 +137,18 @@
               type="button"
               data-testid="reset-user-password"
               (click)="openResetPassword()"
-              class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
               Restablecer contraseña
             </button>
           </div>
         } @else {
-          <p class="text-sm text-(--color-text-muted)">Este empleado todavía no tiene cuenta de acceso.</p>
+          <p class="text-sm text-(--stl-ink-muted)">Este empleado todavía no tiene cuenta de acceso.</p>
           <div>
             <button
               type="button"
               data-testid="enable-system-access"
               (click)="openCreateAccount()"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
               <stl-icon name="key" class="text-lg" />
               Habilitar acceso al sistema
             </button>
@@ -156,21 +157,21 @@
       </section>
     }
   } @else if (loading()) {
-    <p class="text-(--color-text-muted)">Cargando…</p>
+    <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else {
-    <p class="text-(--color-text-muted)">No se encontró el empleado solicitado.</p>
+    <p class="text-(--stl-ink-muted)">No se encontró el empleado solicitado.</p>
   }
 </section>
 
@@ -185,8 +186,8 @@
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del empleado</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Datos del empleado</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-text-input
           inputId="edit-emp-code"
@@ -288,7 +289,7 @@
       [touched]="createAccountForm.controls.email.touched"
       [formControl]="createAccountForm.controls.email" />
     <div class="flex flex-col gap-1">
-      <label for="account-password" class="text-sm font-medium text-(--color-text)">Contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <label for="account-password" class="text-sm font-medium text-(--stl-ink)">Contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
       <stl-password-input
         inputId="account-password"
         autocomplete="new-password"
@@ -297,10 +298,10 @@
         [invalid]="createAccountForm.controls.password.invalid && createAccountForm.controls.password.touched"
         [touched]="createAccountForm.controls.password.touched"
         [formControl]="createAccountForm.controls.password" />
-      <p class="text-xs text-(--color-text-muted)">Mínimo 8 caracteres.</p>
+      <p class="text-xs text-(--stl-ink-muted)">Mínimo 8 caracteres.</p>
     </div>
     <div class="flex flex-col gap-1">
-      <label for="account-confirm-password" class="text-sm font-medium text-(--color-text)">Confirmar contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <label for="account-confirm-password" class="text-sm font-medium text-(--stl-ink)">Confirmar contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
       <stl-password-input
         inputId="account-confirm-password"
         autocomplete="new-password"
@@ -310,7 +311,7 @@
         [touched]="createAccountForm.controls.confirmPassword.touched"
         [formControl]="createAccountForm.controls.confirmPassword" />
       @if (createAccountForm.hasError('passwordMismatch') && createAccountForm.controls.confirmPassword.touched) {
-        <p class="text-xs text-(--color-danger)">Las contraseñas no coinciden.</p>
+        <p class="text-xs text-(--stl-danger)">Las contraseñas no coinciden.</p>
       }
     </div>
   </form>
@@ -328,7 +329,7 @@
   (cancel)="closeResetPassword()">
   <form [id]="resetPasswordFormId" [formGroup]="resetPasswordForm" (ngSubmit)="submitResetPassword()" class="flex flex-col gap-4" novalidate>
     <div class="flex flex-col gap-1">
-      <label for="reset-account-password" class="text-sm font-medium text-(--color-text)">Nueva contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <label for="reset-account-password" class="text-sm font-medium text-(--stl-ink)">Nueva contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
       <stl-password-input
         inputId="reset-account-password"
         autocomplete="new-password"
@@ -337,10 +338,10 @@
         [invalid]="resetPasswordForm.controls.password.invalid && resetPasswordForm.controls.password.touched"
         [touched]="resetPasswordForm.controls.password.touched"
         [formControl]="resetPasswordForm.controls.password" />
-      <p class="text-xs text-(--color-text-muted)">Mínimo 8 caracteres.</p>
+      <p class="text-xs text-(--stl-ink-muted)">Mínimo 8 caracteres.</p>
     </div>
     <div class="flex flex-col gap-1">
-      <label for="reset-account-confirm-password" class="text-sm font-medium text-(--color-text)">Confirmar contraseña <span aria-hidden="true" class="text-(--color-danger)">*</span></label>
+      <label for="reset-account-confirm-password" class="text-sm font-medium text-(--stl-ink)">Confirmar contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
       <stl-password-input
         inputId="reset-account-confirm-password"
         autocomplete="new-password"
@@ -350,7 +351,7 @@
         [touched]="resetPasswordForm.controls.confirmPassword.touched"
         [formControl]="resetPasswordForm.controls.confirmPassword" />
       @if (resetPasswordForm.hasError('passwordMismatch') && resetPasswordForm.controls.confirmPassword.touched) {
-        <p class="text-xs text-(--color-danger)">Las contraseñas no coinciden.</p>
+        <p class="text-xs text-(--stl-danger)">Las contraseñas no coinciden.</p>
       }
     </div>
   </form>

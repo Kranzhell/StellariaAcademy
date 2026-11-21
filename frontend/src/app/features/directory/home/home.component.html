@@ -1,8 +1,8 @@
 <section class="flex flex-col gap-8">
   <header class="flex flex-col gap-3 bg-(--stl-info-bg) -mx-4 -mt-4 px-4 py-8 sm:rounded-b-2xl">
     <p class="text-xs uppercase tracking-wide text-(--stl-info)">Directorio</p>
-    <h1 class="text-3xl md:text-5xl font-sans font-semibold text-(--color-text)">Comunidad académica</h1>
-    <p class="text-(--color-text-muted) max-w-prose">
+    <h1 class="text-3xl md:text-5xl font-sans font-semibold text-(--stl-ink)">Comunidad académica</h1>
+    <p class="text-(--stl-ink-muted) max-w-prose">
       Estudiantes, representantes y personal del plantel en un único directorio. Cada perfil
       enlaza al padrón civil de la persona que lo respalda.
     </p>
@@ -13,13 +13,13 @@
       <a
         [routerLink]="s.route"
         data-testid="surface"
-        class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-6 hover:border-(--color-accent) transition-colors">
+        class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-6 hover:border-(--stl-accent-solid) transition-colors">
         <div class="grid place-items-center size-12 rounded-full bg-(--stl-info-bg) text-(--stl-info)">
           <stl-icon [name]="s.icon" class="text-2xl" />
         </div>
         <div>
-          <h2 class="text-xl font-medium text-(--color-text)">{{ s.title }}</h2>
-          <p class="mt-1 text-sm text-(--color-text-muted)">{{ s.description }}</p>
+          <h2 class="text-xl font-medium text-(--stl-ink)">{{ s.title }}</h2>
+          <p class="mt-1 text-sm text-(--stl-ink-muted)">{{ s.description }}</p>
         </div>
       </a>
     }

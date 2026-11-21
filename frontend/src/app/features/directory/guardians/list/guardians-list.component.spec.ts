@@ -233,4 +233,30 @@ describe('GuardiansListComponent', () => {
       expect(prev.disabled).toBe(true);
     });
   });
+
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['searchControl'].setValue('Ana');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/guardians`);
+    expect(req.request.params.get('q')).toBe('Ana');
+    expect(req.request.params.get('page')).toBe('1');
+    req.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
+  });
+
+  it('does not render the retired Personas tab', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const nav = fixture.debugElement.query(By.css('nav[aria-label="Secciones del directorio"]'));
+    expect(nav.nativeElement.textContent).not.toContain('Personas');
+  });
 });

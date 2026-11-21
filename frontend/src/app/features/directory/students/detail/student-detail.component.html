@@ -1,5 +1,5 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/students" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+  <a routerLink="/directory/students" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
     <stl-icon name="arrow_back" class="text-base" />
     Volver a estudiantes
   </a>
@@ -11,8 +11,8 @@
           {{ initials() }}
         </span>
         <div class="flex flex-col gap-1">
-          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</p>
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">{{ fullName() }}</h1>
+          <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Estudiante</p>
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">{{ fullName() }}</h1>
         </div>
       </div>
       <div class="flex items-center gap-2 self-start sm:self-auto">
@@ -21,7 +21,7 @@
           type="button"
           data-testid="edit-student"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
           <stl-icon name="edit" class="text-lg" />
           Editar
         </button>
@@ -31,7 +31,7 @@
           type="button"
           data-testid="delete-student"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
           <stl-icon name="delete" class="text-lg" />
           Eliminar
         </button>
@@ -39,50 +39,50 @@
       </div>
     </header>
 
-    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       @if (s.student_code) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
-          <dd class="mt-1 text-(--color-text) font-mono text-sm">{{ s.student_code }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Código</dt>
+          <dd class="mt-1 text-(--stl-ink) font-mono text-sm">{{ s.student_code }}</dd>
         </div>
       }
       @if (admissionLabel(); as adm) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de ingreso</dt>
-          <dd class="mt-1 text-(--color-text)">{{ adm }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de ingreso</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ adm }}</dd>
         </div>
       }
       @if (exitLabel(); as exit) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de egreso</dt>
-          <dd class="mt-1 text-(--color-text)">{{ exit }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de egreso</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ exit }}</dd>
         </div>
       }
     </dl>
 
-    <section class="flex flex-col gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <section class="flex flex-col gap-3 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <header class="flex items-center justify-between gap-3">
-        <h2 class="text-sm font-medium text-(--color-text)">Representantes vinculados</h2>
+        <h2 class="text-sm font-medium text-(--stl-ink)">Representantes vinculados</h2>
         @if (canManage()) {
         <button
           type="button"
           data-testid="link-guardian"
           (click)="openLinkDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
           <stl-icon name="person_add" class="text-lg" />
           Vincular
         </button>
         }
       </header>
       @if (links().length === 0) {
-        <p class="text-sm text-(--color-text-muted)">Este estudiante no tiene representantes vinculados todavía.</p>
+        <p class="text-sm text-(--stl-ink-muted)">Este estudiante no tiene representantes vinculados todavía.</p>
       } @else {
         <ul class="flex flex-col gap-2">
           @for (link of links(); track link.id) {
-            <li class="bg-(--color-surface) border border-(--color-border) rounded-lg p-3 flex items-baseline justify-between gap-3">
+            <li class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3 flex items-baseline justify-between gap-3">
               <div>
-                <p class="font-medium text-(--color-text)">{{ relationshipLabel(link.relationship) }}</p>
-                <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--color-accent) hover:underline">
+                <p class="font-medium text-(--stl-ink)">{{ relationshipLabel(link.relationship) }}</p>
+                <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--stl-accent-solid) hover:underline">
                   Ver representante →
                 </a>
               </div>
@@ -91,17 +91,17 @@
                   <span class="text-xs uppercase tracking-wide text-(--stl-info) bg-(--stl-info-bg) px-2 py-0.5 rounded-full">Principal</span>
                 }
                 @if (link.can_pick_up) {
-                  <span class="text-xs uppercase tracking-wide text-(--color-text-muted) bg-(--color-surface-sunken) px-2 py-0.5 rounded-full">Recoge</span>
+                  <span class="text-xs uppercase tracking-wide text-(--stl-ink-muted) bg-(--stl-sunken) px-2 py-0.5 rounded-full">Recoge</span>
                 }
                 @if (!link.receives_notifications) {
-                  <span class="text-xs uppercase tracking-wide text-(--color-text-muted) bg-(--color-surface-sunken) px-2 py-0.5 rounded-full">Sin notificaciones</span>
+                  <span class="text-xs uppercase tracking-wide text-(--stl-ink-muted) bg-(--stl-sunken) px-2 py-0.5 rounded-full">Sin notificaciones</span>
                 }
                 @if (canManage()) {
                 <button
                   type="button"
                   [attr.data-testid]="'unlink-' + link.guardian_id"
                   (click)="openUnlinkDialog(link)"
-                  class="ml-1 size-7 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-danger-soft) hover:text-(--color-danger) transition-colors"
+                  class="ml-1 size-7 grid place-items-center rounded-full text-(--stl-ink-muted) hover:bg-(--stl-danger-bg) hover:text-(--stl-danger) transition-colors"
                   aria-label="Desvincular representante">
                   <stl-icon name="link_off" class="text-lg" />
                 </button>
@@ -113,26 +113,30 @@
       }
     </section>
 
-    <a [routerLink]="['/directory/people', s.person.id]" class="inline-flex items-center gap-1.5 self-start text-sm text-(--color-accent) hover:underline">
-      <stl-icon name="arrow_forward" class="text-base" />
-      Ver perfil de persona
-    </a>
+    <p class="self-start text-sm text-(--stl-ink-muted)">
+      Documento de identidad:
+      @if (personDocumentLabel(); as document) {
+        <span class="tabular-nums text-(--stl-ink)">{{ document }}</span>
+      } @else {
+        <span class="text-(--stl-ink)">No registrado</span>
+      }
+    </p>
   } @else if (loading()) {
-    <p class="text-(--color-text-muted)">Cargando…</p>
+    <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else {
-    <p class="text-(--color-text-muted)">No se encontró el estudiante solicitado.</p>
+    <p class="text-(--stl-ink-muted)">No se encontró el estudiante solicitado.</p>
   }
 </section>
 
@@ -147,8 +151,8 @@
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del estudiante</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Datos del estudiante</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-date-input
           inputId="edit-stu-admission-date"
@@ -196,10 +200,10 @@
       role="tab"
       data-testid="link-mode-existing"
       [attr.aria-selected]="linkMode() === 'existing'"
-      [class.bg-(--color-accent)]="linkMode() === 'existing'"
-      [class.text-(--color-accent-contrast)]="linkMode() === 'existing'"
+      [class.bg-(--stl-accent-solid)]="linkMode() === 'existing'"
+      [class.text-(--stl-accent-on)]="linkMode() === 'existing'"
       (click)="setLinkMode('existing')"
-      class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm transition-colors">
+      class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm transition-colors">
       Elegir existente
     </button>
     <button
@@ -207,41 +211,34 @@
       role="tab"
       data-testid="link-mode-new"
       [attr.aria-selected]="linkMode() === 'new'"
-      [class.bg-(--color-accent)]="linkMode() === 'new'"
-      [class.text-(--color-accent-contrast)]="linkMode() === 'new'"
+      [class.bg-(--stl-accent-solid)]="linkMode() === 'new'"
+      [class.text-(--stl-accent-on)]="linkMode() === 'new'"
       (click)="setLinkMode('new')"
-      class="px-3 py-1.5 rounded-lg border border-(--color-border) text-sm transition-colors">
+      class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm transition-colors">
       Registrar nuevo
     </button>
   </div>
 
   @if (linkMode() === 'existing') {
     <form [id]="linkFormId" [formGroup]="linkForm" (ngSubmit)="submitLink()" class="flex flex-col gap-4" novalidate>
-      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Representante</legend>
-        <stl-text-input
-          inputId="link-guardian-search"
-          label="Buscar representante"
-          type="search"
-          placeholder="Nombre, apellido o documento"
-          helperText="Filtra sobre hasta 100 representantes cargados."
-          (input)="onLinkSearch(($any($event.target)).value)" />
-        @if (linkLoadingGuardians()) {
-          <p class="text-sm text-(--color-text-muted)">Cargando representantes…</p>
-        } @else if (filteredAvailableGuardians().length === 0) {
-          <p class="text-sm text-(--color-text-muted)">
-            No hay representantes disponibles para vincular. Usa «Registrar nuevo».
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Representante</legend>
+        <stl-person-lookup
+          context="guardian"
+          (reuse)="onGuardianFound($event)" />
+
+        @if (selectedPerson(); as person) {
+          <p class="text-sm text-(--stl-ink-muted)">
+            Seleccionado:
+            <span class="font-medium text-(--stl-ink)">{{ person.first_names }} {{ person.last_names }}</span>
+            <span class="tabular-nums">· {{ person.document_type }} {{ person.document_number }}</span>
           </p>
-        } @else {
-          <stl-select
-            inputId="link-guardian-id"
-            label="Representante"
-            [options]="filteredAvailableGuardians()"
-            placeholder="Selecciona un representante"
-            [required]="true"
-            [invalid]="linkForm.controls.guardian_id.invalid && linkForm.controls.guardian_id.touched"
-            [touched]="linkForm.controls.guardian_id.touched"
-            [formControl]="linkForm.controls.guardian_id" />
+        }
+
+        @if (guardianNotRegistered()) {
+          <p role="status" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-sm text-(--stl-info)">
+            Esta persona aún no es representante: regístrala desde Representantes antes de vincularla.
+          </p>
         }
         <stl-select
           inputId="link-relationship"
@@ -254,26 +251,26 @@
           [formControl]="linkForm.controls.relationship" />
       </fieldset>
 
-      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-5">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Opciones</legend>
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-5">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Opciones</legend>
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="linkForm.controls.is_primary" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Es representante principal
         </label>
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="linkForm.controls.can_pick_up" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Puede retirar al estudiante
         </label>
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="linkForm.controls.receives_notifications" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Recibe notificaciones
         </label>
       </fieldset>
     </form>
   } @else {
     <form [id]="createGuardianFormId" [formGroup]="createGuardianForm" (ngSubmit)="submitCreateAndLink()" class="flex flex-col gap-4" novalidate>
-      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Datos del representante</legend>
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Datos del representante</legend>
         <div class="grid gap-3 sm:grid-cols-2">
           <stl-text-input
             inputId="new-guardian-first-names"
@@ -326,8 +323,8 @@
           [formControl]="createGuardianForm.controls.occupation" />
       </fieldset>
 
-      <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Relación</legend>
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Relación</legend>
         <stl-select
           inputId="new-guardian-relationship"
           label="Parentesco"
@@ -338,15 +335,15 @@
           [touched]="createGuardianForm.controls.relationship.touched"
           [formControl]="createGuardianForm.controls.relationship" />
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="createGuardianForm.controls.is_primary" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="createGuardianForm.controls.is_primary" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Es representante principal
         </label>
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="createGuardianForm.controls.can_pick_up" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="createGuardianForm.controls.can_pick_up" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Puede retirar al estudiante
         </label>
         <label class="flex items-center gap-2 text-sm cursor-pointer">
-          <input type="checkbox" [formControl]="createGuardianForm.controls.receives_notifications" class="size-4 accent-(--color-accent) cursor-pointer" />
+          <input type="checkbox" [formControl]="createGuardianForm.controls.receives_notifications" class="size-4 accent-(--stl-accent-solid) cursor-pointer" />
           Recibe notificaciones
         </label>
       </fieldset>

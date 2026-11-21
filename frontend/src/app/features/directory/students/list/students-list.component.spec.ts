@@ -21,13 +21,21 @@ const student = (id: string, last: string): StudentResponse => ({
     id: '00000000-0000-0000-0000-000000000010',
     first_names: 'Ada',
     last_names: last,
-    document_type: null,
-    document_number: null,
+    document_type: 'V',
+    document_number: '14820310',
     birth_date: null,
     gender: 'female',
     address: null,
     phone: null,
     email: null,
+  },
+  current_course: { id: 'course-1', level_name: '4.º Grado', section: 'A' },
+  primary_guardian: {
+    id: 'guardian-1',
+    first_names: 'Rosa',
+    last_names: 'Madre',
+    relationship: 'mother',
+    document_number: '12345678',
   },
 });
 
@@ -86,13 +94,19 @@ describe('StudentsListComponent', () => {
     initialRequest.flush(emptyPage);
   });
 
-  it('renders one card per student', async () => {
+  it('renders one detail link per student with code, guardian and course', async () => {
     await createComponent();
     initialRequest.flush(pageOf([student('00000000-0000-0000-0000-000000000001', 'Lovelace')]));
     fixture.detectChanges();
-    const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/students/"]'));
-    expect(cards.length).toBe(1);
-    expect(cards[0].nativeElement.textContent).toContain('Lovelace');
+    const links = fixture.debugElement.queryAll(
+      By.css('[data-testid="student-row"], [data-testid="student-card"]'),
+    );
+    expect(links.length).toBe(2);
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Lovelace');
+    expect(text).toContain('EST-0000');
+    expect(text).toContain('Rosa Madre');
+    expect(text).toContain('4.º Grado «A»');
   });
 
   it('shows the empty state when no students are returned', async () => {
@@ -103,139 +117,73 @@ describe('StudentsListComponent', () => {
     expect(empty).not.toBeNull();
   });
 
-  describe('create student modal', () => {
-    beforeEach(() => {
-      if (!HTMLDialogElement.prototype.showModal) {
-        HTMLDialogElement.prototype.showModal = function (): void {
-          this.setAttribute('open', '');
-        };
-      }
-      if (!HTMLDialogElement.prototype.close) {
-        HTMLDialogElement.prototype.close = function (): void {
-          this.removeAttribute('open');
-        };
-      }
-    });
+  it('links the create button to the standalone creation route', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const link = fixture.debugElement.query(By.css('[data-testid="open-create"]'));
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.getAttribute('href')).toBe('/directory/students/new');
+  });
 
-    it('opens the dialog when the create button is clicked', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+  it('does not render the retired Personas tab', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const nav = fixture.debugElement.query(By.css('nav[aria-label="Secciones del directorio"]'));
+    expect(nav.nativeElement.textContent).not.toContain('Personas');
+  });
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
 
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
+    const component = fixture.componentInstance;
+    component['searchControl'].setValue('Ada');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
 
-    it('POSTs the combined person + student payload and prepends the result', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/students`);
+    expect(req.request.params.get('q')).toBe('Ada');
+    expect(req.request.params.get('page')).toBe('1');
+    req.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
+  });
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
+  it('reloads with enrollment_status when the filter changes', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
 
-      const component = fixture.componentInstance;
-      component['createForm'].patchValue({
-        first_names: 'Ada',
-        last_names: 'Lovelace',
-        admission_date: '2026-09-01',
-      });
+    const select = fixture.debugElement.query(By.css('[data-testid="enrollment-filter"]'));
+    select.nativeElement.value = 'enrolled';
+    select.nativeElement.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
 
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/students`);
+    expect(req.request.params.get('enrollment_status')).toBe('enrolled');
+    req.flush(emptyPage);
+  });
 
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
+  it('clears the server search and reloads the first page', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
 
-      const req = http.expectOne(`${environment.apiBaseUrl}/students`);
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        person: {
-          first_names: 'Ada',
-          last_names: 'Lovelace',
-          gender: 'female',
-        },
-        admission_date: '2026-09-01',
-      });
-      req.flush(student('00000000-0000-0000-0000-000000000999', 'Lovelace'));
-      fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component['searchControl'].setValue('Ada');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.expectOne((r) => r.url === `${environment.apiBaseUrl}/students`).flush(emptyPage);
+    fixture.detectChanges();
 
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).toBeNull();
-      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/students/"]'));
-      expect(cards[0].nativeElement.textContent).toContain('Lovelace');
-    });
-
-    it('surfaces the server error message inside the dialog when the POST fails', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      component['createForm'].patchValue({
-        first_names: 'Ada',
-        last_names: 'Lovelace',
-      });
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
-
-      const req = http.expectOne(`${environment.apiBaseUrl}/students`);
-      req.flush(
-        { error: 'student_code_taken', message: 'EST-002 is already taken' },
-        { status: 409, statusText: 'Conflict' },
-      );
-      fixture.detectChanges();
-
-      const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
-      expect(alert?.nativeElement.textContent).toContain('EST-002 is already taken');
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
-
-    it('blocks advancement at step 0 when required fields are empty', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      expect(component['currentStep']()).toBe(0);
-      expect(component['createForm'].controls.first_names.touched).toBe(true);
-    });
-
-    it('Atrás is disabled on step 0', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement as HTMLButtonElement;
-      expect(prev.disabled).toBe(true);
-    });
+    component['clearSearch']();
+    fixture.detectChanges();
+    const cleared = http.expectOne(
+      `${environment.apiBaseUrl}/students?page=1&page_size=25`,
+    );
+    expect(cleared.request.params.has('q')).toBe(false);
+    cleared.flush(emptyPage);
   });
 });

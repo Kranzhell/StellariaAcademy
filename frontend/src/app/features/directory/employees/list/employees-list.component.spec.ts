@@ -11,7 +11,13 @@ import { environment } from '@env/environment';
 
 import { EmployeesListComponent } from './employees-list.component';
 
-const employee = (id: string, last: string, type: EmployeeResponse['employee_type']): EmployeeResponse => ({
+const employee = (
+  id: string,
+  last: string,
+  type: EmployeeResponse['employee_type'],
+  has_user = false,
+  user_active = false,
+): EmployeeResponse => ({
   id,
   person_id: '00000000-0000-0000-0000-000000000010',
   employee_code: `EMP-${id.slice(0, 4)}`,
@@ -20,12 +26,14 @@ const employee = (id: string, last: string, type: EmployeeResponse['employee_typ
   specialty: null,
   hired_on: null,
   ended_on: null,
+  has_user,
+  user_active,
   person: {
     id: '00000000-0000-0000-0000-000000000010',
     first_names: 'Ada',
     last_names: last,
-    document_type: null,
-    document_number: null,
+    document_type: 'V',
+    document_number: '14820310',
     birth_date: null,
     gender: 'unspecified',
     address: null,
@@ -87,16 +95,19 @@ describe('EmployeesListComponent', () => {
     await createComponent();
     expect(initialRequest.request.method).toBe('GET');
     expect(initialRequest.request.params.has('employee_type')).toBe(false);
+    expect(initialRequest.request.params.has('q')).toBe(false);
     initialRequest.flush(emptyPage);
   });
 
-  it('renders one card per employee with link to the detail', async () => {
+  it('renders one detail link per employee with link to the detail', async () => {
     await createComponent();
     initialRequest.flush(pageOf([employee('00000000-0000-0000-0000-000000000001', 'Lovelace', 'teacher')]));
     fixture.detectChanges();
-    const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/employees/"]'));
-    expect(cards.length).toBe(1);
-    expect(cards[0].nativeElement.textContent).toContain('Lovelace');
+    const links = fixture.debugElement.queryAll(
+      By.css('[data-testid="employee-row"], [data-testid="employee-card"]'),
+    );
+    expect(links.length).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('Lovelace');
   });
 
   it('shows the empty state when no employees are returned', async () => {
@@ -119,146 +130,52 @@ describe('EmployeesListComponent', () => {
     req.flush(emptyPage);
   });
 
-  describe('create employee modal', () => {
-    beforeEach(() => {
-      if (!HTMLDialogElement.prototype.showModal) {
-        HTMLDialogElement.prototype.showModal = function (): void {
-          this.setAttribute('open', '');
-        };
-      }
-      if (!HTMLDialogElement.prototype.close) {
-        HTMLDialogElement.prototype.close = function (): void {
-          this.removeAttribute('open');
-        };
-      }
-    });
+  it('shows Con acceso solo when the user exists and is active', async () => {
+    await createComponent();
+    initialRequest.flush(
+      pageOf([
+        employee('00000000-0000-0000-0000-000000000001', 'Activo', 'teacher', true, true),
+        employee('00000000-0000-0000-0000-000000000002', 'Inactivo', 'teacher', true, false),
+      ]),
+    );
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Con acceso');
+    expect(text).toContain('Sin acceso');
+  });
 
-    it('opens the dialog when the create button is clicked', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+  it('links the create button to the standalone creation route', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const link = fixture.debugElement.query(By.css('[data-testid="open-create"]'));
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.getAttribute('href')).toBe('/directory/employees/new');
+  });
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
+  it('does not render the retired Personas tab', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const nav = fixture.debugElement.query(By.css('nav[aria-label="Secciones del directorio"]'));
+    expect(nav.nativeElement.textContent).not.toContain('Personas');
+  });
 
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
+  it('sends the search term to the server after debounce', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
 
-    it('POSTs the combined person + employee payload and prepends the result', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component['searchControl'].setValue('Lovelace');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      component['createForm'].patchValue({
-        first_names: 'Ada',
-        last_names: 'Lovelace',
-        employee_type: 'teacher',
-        position: 'Docente titular',
-      });
-
-      // Avanzar 2 steps (Identidad -> Documento), el step 3 muestra submit.
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
-
-      const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        employee_type: 'teacher',
-        person: {
-          first_names: 'Ada',
-          last_names: 'Lovelace',
-          gender: 'female',
-        },
-        position: 'Docente titular',
-      });
-      req.flush(
-        employee('00000000-0000-0000-0000-000000000888', 'Lovelace', 'teacher'),
-      );
-      fixture.detectChanges();
-
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).toBeNull();
-      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/employees/"]'));
-      expect(cards[0].nativeElement.textContent).toContain('Lovelace');
-    });
-
-    it('surfaces the server error message inside the dialog when the POST fails', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      component['createForm'].patchValue({
-        first_names: 'Ada',
-        last_names: 'Lovelace',
-        employee_type: 'teacher',
-      });
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
-
-      const req = http.expectOne(`${environment.apiBaseUrl}/employees`);
-      req.flush(
-        { error: 'employee_code_taken', message: 'EMP-001 is already taken' },
-        { status: 409, statusText: 'Conflict' },
-      );
-      fixture.detectChanges();
-
-      const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
-      expect(alert?.nativeElement.textContent).toContain('EMP-001 is already taken');
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
-
-    it('blocks advancement at step 0 when required fields are empty', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      expect(component['currentStep']()).toBe(0);
-      expect(component['createForm'].controls.first_names.touched).toBe(true);
-      expect(component['createForm'].controls.last_names.touched).toBe(true);
-    });
-
-    it('Atrás is disabled on step 0', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement as HTMLButtonElement;
-      expect(prev.disabled).toBe(true);
-    });
+    const req = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/employees`);
+    expect(req.request.params.get('q')).toBe('Lovelace');
+    expect(req.request.params.get('page')).toBe('1');
+    req.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
   });
 });

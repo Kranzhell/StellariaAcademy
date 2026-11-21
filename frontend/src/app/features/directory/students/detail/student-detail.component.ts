@@ -20,8 +20,8 @@ import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
   GuardianRelationship,
-  GuardianResponse,
   LinkGuardianRequest,
+  PersonSearchHit,
   StudentGuardianResponse,
   StudentResponse,
   UpdateStudentRequest,
@@ -35,6 +35,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -43,10 +44,9 @@ import { IconComponent } from '@shared/icon/icon.component';
 // StudentDetailComponent
 // =============================================================================
 // Vista de lectura de un estudiante con edición (PATCH), borrado lógico,
-// gestión de representantes vinculados (link/unlink) y lista de los
-// representantes activos. El modal permite elegir un representante existente
-// (hasta 100 candidatos, filtrados client-side) o registrar uno nuevo y
-// vincularlo en el mismo paso.
+// gestión de representantes vinculados (link/unlink). El modal busca personas
+// en el servidor y permite reutilizar un representante existente o registrar
+// uno nuevo y vincularlo en el mismo paso.
 // =============================================================================
 
 const RELATIONSHIP_OPTIONS: readonly SelectOption[] = [
@@ -76,6 +76,7 @@ const RELATIONSHIP_LABELS = new Map(
     ConfirmDialogComponent,
     DateInputComponent,
     FormDialogComponent,
+    PersonLookupComponent,
     SelectComponent,
     TextInputComponent,
     IconComponent,
@@ -128,10 +129,11 @@ export class StudentDetailComponent {
   protected readonly linkOpen = signal(false);
   protected readonly linkSubmitting = signal(false);
   protected readonly linkError = signal<string | null>(null);
-  protected readonly linkLoadingGuardians = signal(false);
-  protected readonly availableGuardians = signal<GuardianResponse[]>([]);
-  protected readonly linkSearch = signal('');
   protected readonly linkMode = signal<'existing' | 'new'>('existing');
+  /** Persona elegida en el buscador (solo lectura en el modal). */
+  protected readonly selectedPerson = signal<PersonSearchHit | null>(null);
+  /** La persona existe, pero aún no tiene perfil de representante. */
+  protected readonly guardianNotRegistered = signal(false);
 
   protected readonly linkForm = new FormGroup({
     guardian_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -157,22 +159,6 @@ export class StudentDetailComponent {
     is_primary: new FormControl(false, { nonNullable: true }),
     can_pick_up: new FormControl(false, { nonNullable: true }),
     receives_notifications: new FormControl(true, { nonNullable: true }),
-  });
-
-  protected readonly filteredAvailableGuardians = computed<SelectOption[]>(() => {
-    const term = this.linkSearch().trim().toLowerCase();
-    const linkedIds = new Set(this.links().map((l) => l.guardian_id));
-    return this.availableGuardians()
-      .filter((g) => !linkedIds.has(g.id))
-      .filter((g) => {
-        if (!term) return true;
-        const haystack = `${g.person.first_names} ${g.person.last_names} ${g.person.document_number ?? ''}`.toLowerCase();
-        return haystack.includes(term);
-      })
-      .map((g) => ({
-        value: g.id,
-        label: `${g.person.first_names} ${g.person.last_names}`,
-      }));
   });
 
   // ── Estado del modal de confirmación de unlink ────────
@@ -202,6 +188,13 @@ export class StudentDetailComponent {
 
   protected readonly admissionLabel = computed(() => this.formatDate(this.student()?.admission_date ?? null));
   protected readonly exitLabel = computed(() => this.formatDate(this.student()?.exit_date ?? null));
+
+  /** Documento informativo de la ficha (sin enlace a la vista de personas). */
+  protected readonly personDocumentLabel = computed(() => {
+    const person = this.student()?.person;
+    if (!person?.document_type || !person.document_number) return null;
+    return `${person.document_type} · ${person.document_number}`;
+  });
 
   constructor() {
     effect(() => {
@@ -317,9 +310,9 @@ export class StudentDetailComponent {
       can_pick_up: false,
       receives_notifications: true,
     });
-    this.linkSearch.set('');
+    this.selectedPerson.set(null);
+    this.guardianNotRegistered.set(false);
     this.linkOpen.set(true);
-    this.loadAvailableGuardians();
   }
 
   protected setLinkMode(mode: 'existing' | 'new'): void {
@@ -331,13 +324,35 @@ export class StudentDetailComponent {
     this.linkOpen.set(false);
   }
 
-  protected onLinkSearch(value: string): void {
-    this.linkSearch.set(value);
+  /**
+   * Se dispara al reutilizar una persona desde <stl-person-lookup>. Solo se
+   * puede vincular si ya tiene perfil de representante; el alta del perfil se
+   * hace desde el listado de Representantes.
+   */
+  protected onGuardianFound(person: PersonSearchHit): void {
+    this.selectedPerson.set(person);
+    const guardianId = person.profiles.guardian?.id ?? '';
+    this.linkForm.controls.guardian_id.setValue(guardianId);
+    this.linkForm.controls.guardian_id.markAsTouched();
+    this.guardianNotRegistered.set(!guardianId);
+    if (!guardianId) {
+      this.linkError.set(
+        'Esta persona aún no es representante: regístrala desde Representantes antes de vincularla.',
+      );
+    } else {
+      this.linkError.set(null);
+    }
   }
 
   protected submitLink(): void {
     const s = this.student();
     if (!s) return;
+    if (this.guardianNotRegistered()) {
+      this.linkError.set(
+        'Esta persona aún no es representante: regístrala desde Representantes antes de vincularla.',
+      );
+      return;
+    }
     if (this.linkForm.invalid) {
       this.linkForm.markAllAsTouched();
       const invalidControls = Object.entries(this.linkForm.controls)
@@ -426,7 +441,6 @@ export class StudentDetailComponent {
             this.linkError.set(
               'El representante se creó pero no se pudo vincular. Inténtalo de nuevo desde «Elegir existente».',
             );
-            this.loadAvailableGuardians();
           } else {
             this.linkError.set(
               getApiErrorMessage(err, 'No se pudo crear el representante.'),
@@ -507,22 +521,6 @@ export class StudentDetailComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => this.links.set(page.items),
-      });
-  }
-
-  private loadAvailableGuardians(): void {
-    this.linkLoadingGuardians.set(true);
-    this.directory
-      .listGuardians({ page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.availableGuardians.set(page.items);
-          this.linkLoadingGuardians.set(false);
-        },
-        error: () => {
-          this.linkLoadingGuardians.set(false);
-        },
       });
   }
 

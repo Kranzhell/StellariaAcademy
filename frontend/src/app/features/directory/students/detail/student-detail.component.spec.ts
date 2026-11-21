@@ -8,6 +8,7 @@ import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import {
   Page,
+  PersonSearchHit,
   StudentGuardianResponse,
   StudentResponse,
 } from '@features/directory/directory.types';
@@ -234,12 +235,24 @@ describe('StudentDetailComponent', () => {
         document_type: null,
         document_number: null,
         birth_date: null,
-        gender: 'female',
+        gender: 'female' as const,
         address: null,
         phone: null,
         email: null,
       },
     };
+
+    const personHit = (withGuardianProfile = true): PersonSearchHit => ({
+      ...guardianFixture.person,
+      profiles: {
+        employee: null,
+        student: null,
+        guardian: withGuardianProfile
+          ? { id: guardianFixture.id, occupation: guardianFixture.occupation }
+          : null,
+      },
+      linked_students_count: 0,
+    });
 
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {
@@ -254,7 +267,7 @@ describe('StudentDetailComponent', () => {
       }
     });
 
-    it('loads the first page of guardians when the link dialog opens', () => {
+    it('opens the person lookup without preloading 100 guardians', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
       http
@@ -265,10 +278,9 @@ describe('StudentDetailComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
       fixture.detectChanges();
 
-      const req = http.expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`);
-      expect(req.request.method).toBe('GET');
-      req.flush(pageOf([guardianFixture]));
-      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('stl-person-lookup'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('#link-guardian-id'))).toBeNull();
+      http.expectNone(`${environment.apiBaseUrl}/guardians?page_size=100`);
     });
 
     it('POSTs the link payload and appends the new relationship', () => {
@@ -282,12 +294,9 @@ describe('StudentDetailComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
       fixture.detectChanges();
 
-      http.expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`).flush(pageOf([guardianFixture]));
-      fixture.detectChanges();
-
       const component = fixture.componentInstance;
+      component['onGuardianFound'](personHit());
       component['linkForm'].patchValue({
-        guardian_id: guardianFixture.id,
         relationship: 'mother',
         is_primary: true,
       });
@@ -329,6 +338,35 @@ describe('StudentDetailComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('Madre');
     });
 
+    it('warns and blocks the link when the found person is not a guardian yet', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
+        .flush(pageOf([]));
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['onGuardianFound'](personHit(false));
+      component['linkForm'].patchValue({ relationship: 'mother' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('aún no es representante');
+      expect(component['linkForm'].controls.guardian_id.value).toBe('');
+
+      const linkFormEl = fixture.debugElement.query(By.css(`#${component['linkFormId']}`))
+        .nativeElement as HTMLFormElement;
+      linkFormEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      http.expectNone(
+        (r) =>
+          r.method === 'POST' && r.url === `${environment.apiBaseUrl}/students/${student.id}/guardians`,
+      );
+    });
+
     it('creates a new guardian and links it in one step', () => {
       render(student.id);
       http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
@@ -339,9 +377,6 @@ describe('StudentDetailComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
       fixture.detectChanges();
-      http
-        .expectOne(`${environment.apiBaseUrl}/guardians?page_size=100`)
-        .flush(pageOf([]));
 
       fixture.debugElement.query(By.css('[data-testid="link-mode-new"]')).nativeElement.click();
       fixture.detectChanges();

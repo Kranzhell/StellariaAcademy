@@ -1,5 +1,5 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/guardians" class="inline-flex items-center gap-1.5 text-sm text-(--color-text-muted) hover:text-(--color-text) transition-colors">
+  <a routerLink="/directory/guardians" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
     <stl-icon name="arrow_back" class="text-base" />
     Volver a representantes
   </a>
@@ -11,8 +11,8 @@
           {{ initials() }}
         </span>
         <div class="flex flex-col gap-1">
-          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Representante</p>
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">{{ fullName() }}</h1>
+          <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Representante</p>
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">{{ fullName() }}</h1>
         </div>
       </div>
       <div class="flex items-center gap-2 self-start sm:self-auto">
@@ -21,7 +21,7 @@
           type="button"
           data-testid="edit-guardian"
           (click)="openEditDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) hover:text-(--color-accent) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
           <stl-icon name="edit" class="text-lg" />
           Editar
         </button>
@@ -31,7 +31,7 @@
           type="button"
           data-testid="delete-guardian"
           (click)="openDeleteDialog()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
           <stl-icon name="delete" class="text-lg" />
           Eliminar
         </button>
@@ -39,63 +39,67 @@
       </div>
     </header>
 
-    <dl class="grid gap-5 sm:grid-cols-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-5 sm:grid-cols-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       @if (g.occupation) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Ocupación</dt>
-          <dd class="mt-1 text-(--color-text)">{{ g.occupation }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Ocupación</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ g.occupation }}</dd>
         </div>
       }
       @if (documentLabel(); as document) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Documento de identidad</dt>
-          <dd class="mt-1 text-(--color-text)">{{ document }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Documento de identidad</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ document }}</dd>
         </div>
       }
       @if (birthDateLabel(); as birthDate) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de nacimiento</dt>
-          <dd class="mt-1 text-(--color-text)">{{ birthDate }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de nacimiento</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ birthDate }}</dd>
         </div>
       }
       <div>
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Email</dt>
-        <dd class="mt-1 text-(--color-text-muted)">{{ g.person.email ?? 'No disponible' }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Email</dt>
+        <dd class="mt-1 text-(--stl-ink-muted)">{{ g.person.email ?? 'No disponible' }}</dd>
       </div>
       @if (g.person.phone) {
         <div>
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Teléfono</dt>
-          <dd class="mt-1 text-(--color-text)">{{ g.person.phone }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Teléfono</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ g.person.phone }}</dd>
         </div>
       }
       @if (addressLabel(); as address) {
         <div class="sm:col-span-2">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Dirección</dt>
-          <dd class="mt-1 text-(--color-text)">{{ address }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Dirección</dt>
+          <dd class="mt-1 text-(--stl-ink)">{{ address }}</dd>
         </div>
       }
     </dl>
 
-    <a [routerLink]="['/directory/people', g.person.id]" class="inline-flex items-center gap-1.5 self-start text-sm text-(--color-accent) hover:underline">
-      <stl-icon name="arrow_forward" class="text-base" />
-      Ver perfil de persona
-    </a>
+    <p class="self-start text-sm text-(--stl-ink-muted)">
+      Documento de identidad:
+      @if (documentLabel(); as document) {
+        <span class="tabular-nums text-(--stl-ink)">{{ document }}</span>
+      } @else {
+        <span class="text-(--stl-ink)">No registrado</span>
+      }
+    </p>
   } @else if (loading()) {
-    <p class="text-(--color-text-muted)">Cargando…</p>
+    <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else {
-    <p class="text-(--color-text-muted)">No se encontró el representante solicitado.</p>
+    <p class="text-(--stl-ink-muted)">No se encontró el representante solicitado.</p>
   }
 </section>
 

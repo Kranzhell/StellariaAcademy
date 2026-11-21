@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -28,7 +29,7 @@ const PAGE_SIZE = 25;
 // GuardiansListComponent
 // =============================================================================
 // Listado paginado de representantes (familiares / acudientes de
-// estudiantes) con busqueda client-side, carga incremental y wizard de
+// estudiantes) con busqueda en servidor, carga incremental y wizard de
 // creacion en 2 pasos:
 // Persona Identidad / Persona Documento y contacto (incluye Ocupación).
 // =============================================================================
@@ -91,21 +92,17 @@ export class GuardiansListComponent {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
-  protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+  protected readonly isEmpty = computed(
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
   );
-
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((g) => {
-      const haystack = `${g.person.first_names} ${g.person.last_names} ${g.occupation ?? ''}`.toLowerCase();
-      return haystack.includes(term);
-    });
-  });
+  protected readonly hasNoMatches = computed(
+    () =>
+      this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
+  );
 
   // ── Estado del wizard de creación ─────────────────
 
@@ -132,19 +129,29 @@ export class GuardiansListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        this.searchTerm.set(value);
+        this.searchTerm.set(value.trim());
+        this.reload();
       });
 
+    this.loadPage(1);
+  }
+
+  /** Reinicia la paginación al cambiar la búsqueda en servidor. */
+  private reload(): void {
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(1);
     this.loadPage(1);
   }
 
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.directory
-      .listGuardians({ page, page_size: PAGE_SIZE })
+      .listGuardians({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<GuardianResponse>) => {
@@ -174,7 +181,9 @@ export class GuardiansListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected initialsOf(g: GuardianResponse): string {

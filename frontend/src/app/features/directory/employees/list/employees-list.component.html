@@ -2,27 +2,25 @@
   <header class="flex flex-col gap-2">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Directorio</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Empleados</h1>
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Directorio</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Empleados</h1>
       </div>
       @if (canManage()) {
-      <button
-        type="button"
+      <a
+        routerLink="/directory/employees/new"
         data-testid="open-create"
-        (click)="openCreateDialog()"
-        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
         <stl-icon name="add" class="text-lg" />
         Crear empleado
-      </button>
+      </a>
       }
     </div>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del directorio">
-    <a routerLink="/directory/people" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Personas</a>
     <a routerLink="/directory/employees" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Empleados</a>
-    <a routerLink="/directory/students" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Estudiantes</a>
-    <a routerLink="/directory/guardians" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Representantes</a>
+    <a routerLink="/directory/students" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Estudiantes</a>
+    <a routerLink="/directory/guardians" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Representantes</a>
   </nav>
 
   <div class="flex flex-wrap gap-2">
@@ -32,20 +30,20 @@
       [class.bg-(--stl-info-bg)]="employeeType() === null"
       [class.text-(--stl-info)]="employeeType() === null"
       [class.font-medium]="employeeType() === null"
-      class="px-3 py-1.5 rounded-full text-sm border border-(--color-border) hover:border-(--color-accent) transition-colors">
+      class="px-3 py-1.5 rounded-full text-sm border border-(--stl-border-subtle) text-(--stl-ink-muted) hover:border-(--stl-accent-solid) transition-colors">
       Todos
     </button>
     @for (type of employeeTypes; track type.value) {
-      <button
-        type="button"
-        [attr.data-testid]="'filter-' + type.value"
-        (click)="selectType(type.value)"
-        [class.bg-(--stl-info-bg)]="employeeType() === type.value"
-        [class.text-(--stl-info)]="employeeType() === type.value"
-        [class.font-medium]="employeeType() === type.value"
-        class="px-3 py-1.5 rounded-full text-sm border border-(--color-border) hover:border-(--color-accent) transition-colors">
-        {{ type.label }}
-      </button>
+    <button
+      type="button"
+      [attr.data-testid]="'filter-' + type.value"
+      (click)="selectType(type.value)"
+      [class.bg-(--stl-info-bg)]="employeeType() === type.value"
+      [class.text-(--stl-info)]="employeeType() === type.value"
+      [class.font-medium]="employeeType() === type.value"
+      class="px-3 py-1.5 rounded-full text-sm border border-(--stl-border-subtle) text-(--stl-ink-muted) hover:border-(--stl-accent-solid) transition-colors">
+      {{ type.label }}
+    </button>
     }
   </div>
 
@@ -53,211 +51,150 @@
     inputId="employees-search"
     label="Buscar"
     type="search"
-    placeholder="Nombre, apellido o código"
-    helperText="Filtra sobre los resultados ya cargados."
+    placeholder="Nombre, apellido, documento o código"
+    helperText="Busca en el servidor del colegio por nombre, apellido, documento o código."
     [formControl]="searchControl" />
 
-    @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
-      <p class="font-medium">No se pudo cargar la información</p>
-      <p class="text-sm mt-1">{{ err }}</p>
-      <button
-        type="button"
-        (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
-        <stl-icon name="refresh" class="text-base" />
-        Reintentar
-      </button>
-    </div>
+  @if (loadError(); as err) {
+  <div data-testid="load-error" role="alert" class="border border-(--stl-danger) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
+    <p class="font-medium">No se pudo cargar la información</p>
+    <p class="text-sm mt-1">{{ err }}</p>
+    <button
+      type="button"
+      (click)="retryLoad()"
+      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+      <stl-icon name="refresh" class="text-base" />
+      Reintentar
+    </button>
+  </div>
   } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <stl-icon name="badge" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay empleados que coincidan con el filtro</p>
-      <p class="text-sm mt-1">Crea uno nuevo con el botón superior o ajusta el tipo seleccionado.</p>
-    </div>
+  <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+    <stl-icon name="badge" class="text-3xl block mb-2 opacity-60" />
+    <p class="font-medium text-(--stl-ink)">No hay empleados que coincidan con el filtro</p>
+    <p class="text-sm mt-1">Crea uno nuevo con el botón superior o ajusta el tipo seleccionado.</p>
+  </div>
   } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
-      <button
-        type="button"
-        (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <stl-icon name="close" class="text-base" />
-        Limpiar búsqueda
-      </button>
-    </div>
+  <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+    <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
+    <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
+    <button
+      type="button"
+      (click)="clearSearch()"
+      class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
+      <stl-icon name="close" class="text-base" />
+      Limpiar búsqueda
+    </button>
+  </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (emp of filtered(); track emp.id) {
-        <li>
-          <a
-            [routerLink]="['/directory/employees', emp.id]"
-            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-10 shrink-0 rounded-full text-sm font-semibold {{ toneFor(emp) }}" aria-hidden="true">
-              {{ initialsOf(emp) }}
-            </span>
-            <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--color-text) truncate">{{ emp.person.first_names }} {{ emp.person.last_names }}</span>
-              <span class="text-xs text-(--color-text-muted)">
-                {{ employeeTypeLabel(emp.employee_type) }}{{ emp.position ? ' · ' + emp.position : '' }}
+    <div class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-(--stl-sunken) text-xs uppercase tracking-wide text-(--stl-ink-muted)">
+          <tr>
+            <th scope="col" class="px-4 py-3 font-medium">Código</th>
+            <th scope="col" class="px-4 py-3 font-medium">Empleado</th>
+            <th scope="col" class="px-4 py-3 font-medium">Documento</th>
+            <th scope="col" class="px-4 py-3 font-medium">Tipo y cargo</th>
+            <th scope="col" class="px-4 py-3 font-medium">Acceso</th>
+            <th scope="col" class="px-4 py-3 text-right font-medium">Acción</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-(--stl-border-subtle)">
+          @for (emp of items(); track emp.id) {
+          <tr class="hover:bg-(--stl-sunken)">
+            <td class="px-4 py-3 tabular-nums text-(--stl-ink-muted)">{{ emp.employee_code ?? '—' }}</td>
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold {{ toneFor(emp) }}" aria-hidden="true">
+                  {{ initialsOf(emp) }}
+                </span>
+                <span class="font-medium text-(--stl-ink)">{{ emp.person.first_names }} {{ emp.person.last_names }}</span>
+              </div>
+            </td>
+            <td class="px-4 py-3 tabular-nums text-(--stl-ink-muted)">{{ documentOf(emp) }}</td>
+            <td class="px-4 py-3 text-(--stl-ink)">
+              {{ employeeTypeLabel(emp.employee_type) }}{{ emp.position ? ' · ' + emp.position : '' }}
+            </td>
+            <td class="px-4 py-3">
+              @if (hasAccess(emp)) {
+                <span class="stl-badge stl-badge--status-published">Con acceso</span>
+              } @else {
+                <span class="stl-badge stl-badge--status-draft">Sin acceso</span>
+              }
+            </td>
+            <td class="px-4 py-3 text-right">
+              <a
+                data-testid="employee-row"
+                [routerLink]="['/directory/employees', emp.id]"
+                class="inline-flex items-center gap-1 whitespace-nowrap text-(--stl-accent-text) hover:underline">
+                Ver ficha
+                <stl-icon name="arrow_forward" class="text-base" />
+              </a>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="flex flex-col gap-3 md:hidden">
+      @for (emp of items(); track emp.id) {
+      <li>
+        <a
+          data-testid="employee-card"
+          [routerLink]="['/directory/employees', emp.id]"
+          class="block border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold {{ toneFor(emp) }}" aria-hidden="true">
+                {{ initialsOf(emp) }}
               </span>
-            </span>
-            <stl-icon name="chevron_right" class="text-(--color-text-muted)" />
-          </a>
-        </li>
+              <span class="font-medium text-(--stl-ink)">{{ emp.person.first_names }} {{ emp.person.last_names }}</span>
+            </div>
+            <stl-icon name="arrow_forward" class="text-(--stl-ink-muted)" />
+          </div>
+          <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            <div>
+              <dt class="text-(--stl-ink-muted)">Código</dt>
+              <dd class="tabular-nums text-(--stl-ink)">{{ emp.employee_code ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-(--stl-ink-muted)">Documento</dt>
+              <dd class="tabular-nums text-(--stl-ink)">{{ documentOf(emp) }}</dd>
+            </div>
+            <div>
+              <dt class="text-(--stl-ink-muted)">Tipo y cargo</dt>
+              <dd class="text-(--stl-ink)">{{ employeeTypeLabel(emp.employee_type) }}{{ emp.position ? ' · ' + emp.position : '' }}</dd>
+            </div>
+            <div>
+              <dt class="text-(--stl-ink-muted)">Acceso</dt>
+              <dd>
+                @if (hasAccess(emp)) {
+                  <span class="stl-badge stl-badge--status-published">Con acceso</span>
+                } @else {
+                  <span class="stl-badge stl-badge--status-draft">Sin acceso</span>
+                }
+              </dd>
+            </div>
+          </dl>
+        </a>
+      </li>
       }
     </ul>
 
     @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        @if (loading()) {
-          <stl-icon name="progress_activity" class="text-base animate-spin" />
-          Cargando…
-        } @else {
-          Cargar más
-        }
-      </button>
+    <button
+      type="button"
+      data-testid="load-more"
+      (click)="loadMore()"
+      class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
+      [disabled]="loading()">
+      @if (loading()) {
+        <stl-icon name="progress_activity" class="text-base animate-spin" />
+        Cargando…
+      } @else {
+        Cargar más
+      }
+    </button>
     }
   }
 </section>
-
-<stl-wizard-form-dialog
-  [open]="createOpen()"
-  title="Crear empleado"
-  [steps]="steps"
-  [currentStep]="currentStep()"
-  [submitting]="createSubmitting()"
-  [errorMessage]="createError()"
-  [formId]="createFormId"
-  submitLabel="Crear empleado"
-  (openChange)="createOpen.set($event)"
-  (cancel)="closeCreateDialog()"
-  (next)="onNext()"
-  (previous)="onPrevious()"
-  (submit)="submitCreate()">
-  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Persona · Identidad</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="emp-first-names"
-          label="Nombres"
-          [required]="true"
-          autocomplete="given-name"
-          [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
-          [touched]="createForm.controls.first_names.touched"
-          [formControl]="createForm.controls.first_names" />
-        <stl-text-input
-          inputId="emp-last-names"
-          label="Apellidos"
-          [required]="true"
-          autocomplete="family-name"
-          [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
-          [touched]="createForm.controls.last_names.touched"
-          [formControl]="createForm.controls.last_names" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="emp-gender"
-          label="Género"
-          [options]="genderOptions"
-          [invalid]="createForm.controls.gender.invalid && createForm.controls.gender.touched"
-          [touched]="createForm.controls.gender.touched"
-          [formControl]="createForm.controls.gender" />
-        <stl-date-input
-          inputId="emp-birth-date"
-          label="Fecha de nacimiento"
-          [invalid]="createForm.controls.birth_date.invalid && createForm.controls.birth_date.touched"
-          [touched]="createForm.controls.birth_date.touched"
-          [formControl]="createForm.controls.birth_date" />
-      </div>
-    </fieldset>
-
-    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Persona · Documento y contacto</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="emp-document-type"
-          label="Tipo de documento"
-          [options]="documentTypeOptions"
-          [invalid]="createForm.controls.document_type.invalid && createForm.controls.document_type.touched"
-          [touched]="createForm.controls.document_type.touched"
-          [formControl]="createForm.controls.document_type" />
-        <stl-text-input
-          inputId="emp-document-number"
-          label="Número de documento"
-          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
-          [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
-          [touched]="createForm.controls.document_number.touched"
-          [formControl]="createForm.controls.document_number" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="emp-phone"
-          label="Teléfono"
-          type="tel"
-          autocomplete="tel"
-          helperText="Con código de área, p. ej. 0414 1234567."
-          [invalid]="createForm.controls.phone.invalid && createForm.controls.phone.touched"
-          [touched]="createForm.controls.phone.touched"
-          [formControl]="createForm.controls.phone" />
-        <stl-text-input
-          inputId="emp-email"
-          label="Correo electrónico"
-          type="email"
-          autocomplete="email"
-          [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
-          [touched]="createForm.controls.email.touched"
-          [formControl]="createForm.controls.email" />
-      </div>
-    </fieldset>
-
-    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Empleado</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="emp-employee-type"
-          label="Tipo"
-          [options]="employeeTypes"
-          [required]="true"
-          [invalid]="createForm.controls.employee_type.invalid && createForm.controls.employee_type.touched"
-          [touched]="createForm.controls.employee_type.touched"
-          [formControl]="createForm.controls.employee_type" />
-        <stl-text-input
-          inputId="emp-employee-code"
-          label="Código"
-          helperText="Opcional. Código interno del empleado; si lo omites queda vacío."
-          [invalid]="createForm.controls.employee_code.invalid && createForm.controls.employee_code.touched"
-          [touched]="createForm.controls.employee_code.touched"
-          [formControl]="createForm.controls.employee_code" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="emp-position"
-          label="Cargo"
-          [invalid]="createForm.controls.position.invalid && createForm.controls.position.touched"
-          [touched]="createForm.controls.position.touched"
-          [formControl]="createForm.controls.position" />
-        <stl-text-input
-          inputId="emp-specialty"
-          label="Especialidad"
-          [invalid]="createForm.controls.specialty.invalid && createForm.controls.specialty.touched"
-          [touched]="createForm.controls.specialty.touched"
-          [formControl]="createForm.controls.specialty" />
-      </div>
-      <stl-date-input
-        inputId="emp-hired-on"
-        label="Fecha de ingreso"
-        helperText="Opcional. Si la omites, el empleado queda sin fecha de ingreso."
-        [invalid]="createForm.controls.hired_on.invalid && createForm.controls.hired_on.touched"
-        [touched]="createForm.controls.hired_on.touched"
-        [formControl]="createForm.controls.hired_on" />
-    </fieldset>
-  </form>
-</stl-wizard-form-dialog>
