@@ -33,7 +33,7 @@ describe('ResetComponent — nueva contraseña', () => {
     await TestBed.configureTestingModule({
       imports: [ResetComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'identity/login', children: [] }]),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (key: string) => (key === 'token' ? token : null) } } } },
         { provide: IdentityService, useValue: api },
       ],
