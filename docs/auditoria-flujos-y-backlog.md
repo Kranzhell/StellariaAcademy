@@ -166,14 +166,14 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [x] Matrículas: buscador de estudiantes `GET /students?q=` (nombre, apellido, `EST-####`, cédula; sin `page_size: 100`) y cursos por año activo con cupos
 - [x] Verificación B2: cargo fmt/clippy/test, pnpm build/test, smoke y gates offline/tokens
 
-### B4 · Identidad interna
+### B4 · Identidad interna — CERRADO
 
-- [ ] Backend: nuevo `POST /api/v1/auth/change-password` (contraseña actual + nueva; Argon2, mín. 8) sin depender de SMTP
-- [ ] Backend: tests HTTP del endpoint (ok, contraseña actual incorrecta, contraseña corta, rate/timing-safe según aplique)
-- [ ] Frontend: formulario de cambio de contraseña en `/identity/account` (`account.component.{ts,html}`)
-- [ ] Frontend: `/identity/account` con nombre real de la persona y migración de tokens (`account.component.html` hoy mezcla `--color-*` con `--stl-info`)
-- [ ] Frontend: saludo real en `dashboard/home/home.component.ts:86-94` y `teacher-panel/teacher-panel.component.ts:51-55`
-- [ ] Verificación B4: `cargo fmt/clippy/test`, `pnpm build/test`
+- [x] Backend: nuevo `POST /api/v1/auth/change-password` (contraseña actual + nueva; Argon2, mín. 8) sin depender de SMTP
+- [x] Backend: tests HTTP del endpoint (ok, contraseña actual incorrecta, contraseña corta, rate/timing-safe según aplique)
+- [x] Frontend: formulario de cambio de contraseña en `/identity/account` (`account.component.{ts,html}`)
+- [x] Frontend: `/identity/account` con nombre real de la persona y migración de tokens (`account.component.html` hoy mezcla `--color-*` con `--stl-info`)
+- [x] Frontend: saludo real en `dashboard/home/home.component.ts:86-94` y `teacher-panel/teacher-panel.component.ts:51-55`
+- [x] Verificación B4: `cargo fmt/clippy/test`, `pnpm build/test`
 
 ### B5 · Búsqueda server-side + fin de dropdowns truncados
 
@@ -189,7 +189,7 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [ ] `?q=` en `GET /annual-results` y cable en `annual-results-list.component.ts:54`
 - [ ] Sustituir los 15 `page_size:100/50` listados en §3.1 por pickers con búsqueda (reutilizar `stl-person-lookup` para personas)
 - [ ] Persistir filtros en query params en los listados legacy (patrón `gradebook.component.ts:312-316`)
-- [ ] Quitar N+1 del Panel Docente (`teacher-panel.component.ts:146-156`)
+- [x] Quitar N+1 del Panel Docente (`teacher-panel.component.ts:146-156`) — Bloque 4A (usa `enrolled_count`)
 - [ ] Verificación B5: tests backend/frontend + smoke
 
 ### B6 · Scheduling docente
@@ -210,16 +210,16 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 ### B8 · Deuda de tokens y consistencia
 
 - [x] Migrar `--color-*` → `--stl-*` en `shared/` (22 archivos: select, text-input, date-input, form-dialog, confirm-dialog, wizard-*, toast, avatar-pill, bottom-sheet…) — Bloque 2
-- [ ] Migrar en `grading/` (11), `enrollment/` (9), `scheduling/` (5), `academic-calendar/` (5), `dashboard/` (2), `settings/` (1), `identity/` (1)
+- [ ] Migrar en `grading/` (11), `enrollment/` (9), `scheduling/` (5), `academic-calendar/` (5), `dashboard/` (2), `settings/` (1), `identity/` (1) — **Bloque 4A: `dashboard/` e `identity/` migrados**; restan los demas
 - [ ] Quitar `[disabled]="form.invalid || saving()"` en `school-profile.component.html:63`
 - [ ] Gate final offline: 0 dominios externos, 0 `material-symbols`, única fuente Inter, 0 `--color-*` en `src/app`
 
-### B9 · Flecos del Bloque 3
+### B9 · Flecos del Bloque 3 (parcial: 4 de 5 cerrados en 4A)
 
-- [ ] UI para editar datos personales de estudiante/empleado/representante (`student-detail.component.ts:116-119`, `employee-detail.component.ts:138-146`)
-- [ ] Retirar o fusionar `/directory/people/:id` (`directory.routes.ts:18-21`) y `people/detail/person-detail.component.*`
-- [ ] Wizard de `guardians-list` → `stl-person-lookup` (`guardians-list.component.ts:22,49`)
-- [ ] Decir explícitamente el alcance del docente en `GET /students` (`services/directory/students.rs:162`): recortar por `TeacherScope` o documentar la lectura total
+- [x] UI para editar datos personales de estudiante/empleado/representante (`student-detail.component.ts:116-119`, `employee-detail.component.ts:138-146`)
+- [x] Retirar o fusionar `/directory/people/:id` (`directory.routes.ts:18-21`) y `people/detail/person-detail.component.*`
+- [x] Wizard de `guardians-list` → `stl-person-lookup` (`guardians-list.component.ts:22,49`)
+- [x] Decir explícitamente el alcance del docente en `GET /students` (`services/directory/students.rs:162`): recortar por `TeacherScope` o documentar la lectura total
 - [ ] Aviso en la UI a Administración cuando no exista curso del nivel activo que pueda crear (punto muerto `authz.rs:63-82`)
 
 ### Registro de avance
@@ -228,5 +228,6 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 |---|---|---|---|---|
 | 2026-11-21 | — | Auditoría inicial | — | Estado: todos los ítems pendientes; head `456273a` |
 | 2026-11-21 | B2 + shared | Bloque 2 completo + migración base de `shared/` | `5949bca`, `e4ef910`, `705012c`, `8a240f9`, `d41efe5` | `cargo test` 229 passed; `pnpm test` 624/624; `smoke.sh` 38/38; build sin warnings; 0 `--color-*` en shell/gradebook/shared |
+| 2026-11-21 | 4A | Auth/account, edición de personas, limpieza B3, saludo real y recorte TeacherScope | `4f5cf3f`, `679894f`, `4293dbe`, `7479b4d`, `4fbdf98`, `eeb0a83`, `74b6ca4` | `cargo test` 237 passed; `pnpm test` 636/636; `smoke.sh` 38/38; build sin warnings; 0 `--color-*` en todos los archivos tocados |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
