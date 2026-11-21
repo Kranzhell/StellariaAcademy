@@ -1,0 +1,120 @@
+<stl-form-dialog
+  [open]="open()"
+  title="Editar datos personales"
+  submitLabel="Guardar cambios"
+  cancelLabel="Cancelar"
+  [submitting]="submitting()"
+  [errorMessage]="errorMessage()"
+  [formId]="formId"
+  (openChange)="onOpenChange($event)">
+  <form
+    [id]="formId"
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+    class="flex flex-col gap-4"
+    novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+        Identidad
+      </legend>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="person-edit-first-names"
+          label="Nombres"
+          [required]="true"
+          autocomplete="given-name"
+          [invalid]="form.controls.first_names.invalid && form.controls.first_names.touched"
+          [touched]="form.controls.first_names.touched"
+          [formControl]="form.controls.first_names" />
+        <stl-text-input
+          inputId="person-edit-last-names"
+          label="Apellidos"
+          [required]="true"
+          autocomplete="family-name"
+          [invalid]="form.controls.last_names.invalid && form.controls.last_names.touched"
+          [touched]="form.controls.last_names.touched"
+          [formControl]="form.controls.last_names" />
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="person-edit-document-type"
+          label="Tipo"
+          [options]="documentTypeOptions"
+          [formControl]="form.controls.document_type" />
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label
+            for="person-edit-document-number"
+            class="text-[13px] font-medium text-(--stl-ink)">
+            Documento de identidad
+            <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+          </label>
+          <input
+            id="person-edit-document-number"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="Ej. 14.820.310"
+            class="stl-field-input tabular-nums"
+            [formControl]="form.controls.document_number" />
+          @if (documentError(); as error) {
+            <div data-testid="person-document-error" class="flex items-start gap-2">
+              <stl-icon name="error" class="mt-0.5 shrink-0 text-(--stl-danger)" />
+              <p role="alert" class="text-xs leading-relaxed text-(--stl-danger)">{{ error }}</p>
+            </div>
+          } @else if (
+            form.controls.document_number.invalid &&
+            form.controls.document_number.touched
+          ) {
+            <p class="text-xs text-(--stl-danger)">Formato inválido para el tipo elegido.</p>
+          }
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-date-input
+          inputId="person-edit-birth-date"
+          label="Fecha de nacimiento"
+          [invalid]="form.controls.birth_date.invalid && form.controls.birth_date.touched"
+          [touched]="form.controls.birth_date.touched"
+          [formControl]="form.controls.birth_date" />
+        <stl-select
+          inputId="person-edit-gender"
+          label="Género"
+          [options]="genderOptions"
+          [formControl]="form.controls.gender" />
+      </div>
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+        Contacto
+      </legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-text-input
+          inputId="person-edit-email"
+          label="Correo electrónico"
+          type="email"
+          autocomplete="email"
+          helperText="Déjalo vacío para borrar el correo actual."
+          [invalid]="form.controls.email.invalid && form.controls.email.touched"
+          [touched]="form.controls.email.touched"
+          [formControl]="form.controls.email" />
+        <stl-text-input
+          inputId="person-edit-phone"
+          label="Teléfono"
+          type="tel"
+          autocomplete="tel"
+          [formControl]="form.controls.phone" />
+      </div>
+      <stl-text-input
+        inputId="person-edit-address"
+        label="Dirección"
+        autocomplete="street-address"
+        [formControl]="form.controls.address" />
+    </fieldset>
+  </form>
+</stl-form-dialog>
