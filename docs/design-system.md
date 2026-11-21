@@ -136,3 +136,31 @@ y `scroll-behavior`. No se usan anillos giratorios ni fondos de estrellas.
 `logo_etag` y `logo_url`. El escudo se sirve por `GET /api/v1/auth/public-logo`
 con ETag y `Cache-Control` público; el endpoint autenticado de
 `school-profile` permanece intacto.
+
+## 10. Directorio y Altas (Bloque 3)
+
+- `<stl-person-lookup>` (`shared/person-lookup/`) es el buscador de personas
+  por cédula V/E/P. Documento **opcional** (los niños sin cédula se dan de
+  alta igual); con menos de 4 caracteres no consulta. Cuatro estados:
+  **Buscando en LAN** (`info` + spinner), **Persona encontrada** (chips de
+  perfiles + *Reutilizar datos*), **No registrada aún** (`info`) y **Error de
+  conexión LAN** (`danger` + *Reintentar*). Si la persona ya tiene el perfil
+  que se está dando de alta, muestra el badge correspondiente y *Ver ficha*
+  en lugar de reutilizar. En contexto `guardian`, un perfil existente se
+  reutiliza por `guardian_id` y una persona sin perfil se vincula por
+  `person_id`.
+- Las altas viven en vistas dedicadas (`/directory/students/new`,
+  `/directory/employees/new`), contenedor centrado de ~760 px, sin drawers.
+  El stepper es `stl-wizard-steps` (presentacional). En móvil: `padding: 16px`,
+  barra superior «Volver · Paso X de 3» y botón inferior full-width de 50 px.
+- Switches: `<button type="button" role="switch" [attr.aria-checked]>` con la
+  clase `.stl-switch` (44×26 px, fondo `sunken` / `accent.solid`, knob
+  `ink-muted` / `accent.on`, foco con `focus.ring`). **No** se usan iconos
+  `toggle_on`/`toggle_off`.
+- Cédulas y códigos `EST-####` usan `font-sans tabular-nums`. No se introdujo
+  IBM Plex Mono: Inter sigue siendo la única fuente del bundle.
+- Los listados del directorio consultan `?q=` en servidor (debounce 300 ms),
+  nunca filtran sobre los 100 primeros registros; el filtro `enrollment_status`
+  (`enrolled`/`unenrolled`) se resuelve contra el año activo.
+- La pill «Personas» no existe en la UI: `/directory/people` queda como API
+  legacy sin uso en el frontend.
