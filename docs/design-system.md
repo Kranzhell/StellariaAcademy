@@ -76,16 +76,15 @@ lugar que produce las clases `stl-badge stl-badge--<clave>`. No se usan tonos
 
 - **Inter** (variable, un único `.woff2` latin, 300–700) es `font.family.sans`.
   Verificado: contiene `áéíóúüñÑ¿¡ºª«»·—…`.
-- **Instrument Serif** (regular + italic) es `font.family.display`; tras el
-  rediseño de identidad queda **exclusivamente** en los encabezados de las
-  vistas de calificación (fuera de este bloque). **No** se usa en
-  `/identity/*` ni en el wordmark: el lema «Portal académico de Preescolar y
-  Primaria» y el resto de textos de marca usan Inter (`font-sans`).
+- **No hay fuente display**: Instrument Serif se retiró de todo el frontend,
+  incluidos encabezados, wordmark y el lema «Portal académico de Preescolar y
+  Primaria». Toda la jerarquía tipográfica se resuelve con Inter
+  (`font-sans font-semibold` en los `h1`/`h2`).
 - `font.family.numeric` se resuelve con **Inter** +
   `font-variant-numeric: tabular-nums lining-nums` (utility `tabular-nums`).
-  **No se incluye IBM Plex Mono**: el bundle no añade una tercera fuente.
-- Los tres `.woff2` viven en `frontend/public/fonts/` y se precargan desde
-  `index.html`. Peso total: ~91 KB.
+  **No se incluye IBM Plex Mono**: el bundle no añade una segunda fuente.
+- El único `.woff2` vive en `frontend/public/fonts/` y se precarga desde
+  `index.html`. Peso total: 48 KB.
 
 ## 5. Iconos
 
