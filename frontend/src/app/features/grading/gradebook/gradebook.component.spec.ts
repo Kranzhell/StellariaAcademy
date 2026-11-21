@@ -97,8 +97,12 @@ describe('GradebookComponent', () => {
   beforeAll(() => {
     // JSDOM/happy-dom no implementa el modal nativo usado por stl-form-dialog.
     if (!HTMLDialogElement.prototype.showModal) {
-      HTMLDialogElement.prototype.showModal = function (): void {};
-      HTMLDialogElement.prototype.close = function (): void {};
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
     }
   });
 
