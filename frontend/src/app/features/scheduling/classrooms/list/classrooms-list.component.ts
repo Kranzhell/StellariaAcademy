@@ -7,6 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -44,23 +45,16 @@ export class ClassroomsListComponent {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
-  protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
+  protected readonly isEmpty = computed(
+    () =>
+      this.items().length === 0 &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.searchTerm().trim().length === 0,
   );
-
-  /** Filtra client-side por código y nombre. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((c) => {
-      const code = c.code ?? '';
-      const name = c.name ?? '';
-      return `${code} ${name}`.toLowerCase().includes(term);
-    });
-  });
+  protected readonly hasNoMatches = computed(
+    () => this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
+  );
 
   // ── Estado del modal crear ──────────────────────────────
 
@@ -77,19 +71,29 @@ export class ClassroomsListComponent {
 
   constructor() {
     this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        this.searchTerm.set(value);
+        this.searchTerm.set(value.trim());
+        this.reload();
       });
 
+    this.loadPage(1);
+  }
+
+  /** Reinicia la paginación ante un cambio de búsqueda. */
+  private reload(): void {
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(0);
     this.loadPage(1);
   }
 
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const q = this.searchTerm().trim();
     this.scheduling
-      .listClassrooms({ page, page_size: 25 })
+      .listClassrooms({ page, page_size: 25, ...(q ? { q } : {}) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<ClassroomResponse>) => {
@@ -119,7 +123,9 @@ export class ClassroomsListComponent {
   }
 
   protected clearSearch(): void {
-    this.searchControl.setValue('');
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.reload();
   }
 
   protected capacityLabel(c: ClassroomResponse): string {

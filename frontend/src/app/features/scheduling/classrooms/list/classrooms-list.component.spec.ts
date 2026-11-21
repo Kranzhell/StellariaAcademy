@@ -99,4 +99,23 @@ describe('ClassroomsListComponent', () => {
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).not.toBeNull();
   });
+
+  it('searches server-side with q after the debounce', async () => {
+    await createComponent();
+    http.expectOne(firstPageUrl).flush(emptyPage);
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('AULA');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const searched = http.expectOne(
+      (r) =>
+        r.url === `${environment.apiBaseUrl}/classrooms` && r.params.get('q') === 'AULA',
+    );
+    expect(searched.request.params.get('page')).toBe('1');
+    searched.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
+  });
 });

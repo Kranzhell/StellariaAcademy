@@ -1,15 +1,15 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/scheduling/schedule-slots" class="hover:underline">Horarios / Bloques horarios</a>
     </p>
     @if (slot(); as s) {
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink) truncate">
             {{ dayLabel() }} · {{ startsAtLabel() }}–{{ endsAtLabel() }}
           </h1>
-          <p class="text-sm text-(--color-text-muted)">{{ subjectLabel() }} · {{ courseLabel() }}</p>
+          <p class="text-sm text-(--stl-ink-muted)">{{ subjectLabel() }} · {{ courseLabel() }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
           @if (canManage()) {
@@ -17,7 +17,7 @@
             type="button"
             data-testid="open-edit"
             (click)="openEditDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:bg-(--stl-sunken) transition-colors">
             <stl-icon name="edit" class="text-base" />
             Editar
           </button>
@@ -27,7 +27,7 @@
             type="button"
             data-testid="open-delete"
             (click)="openDeleteDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-(--stl-danger) text-sm hover:bg-(--stl-danger-bg) transition-colors">
             <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
@@ -38,70 +38,70 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="schedule" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró el bloque horario solicitado.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró el bloque horario solicitado.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminado o que no tengas acceso a su materia.</p>
-      <a routerLink="/scheduling/schedule-slots" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/scheduling/schedule-slots" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (slot(); as s) {
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Día</dt>
-        <dd class="text-sm text-(--color-text)">{{ dayLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Día</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ dayLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Franja horaria</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ startsAtLabel() }} – {{ endsAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Franja horaria</dt>
+        <dd class="text-sm text-(--stl-ink) font-mono">{{ startsAtLabel() }} – {{ endsAtLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
-        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Año escolar</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ schoolYearLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
-        <dd class="text-sm text-(--color-text)">{{ termLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Lapso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ termLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
-        <dd class="text-sm text-(--color-text)">{{ subjectLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Materia</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ subjectLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente</dt>
-        <dd class="text-sm text-(--color-text)">{{ teacherLabel() }} · {{ teacherRoleLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Docente</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ teacherLabel() }} · {{ teacherRoleLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">{{ courseLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Curso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ courseLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Aula</dt>
-        <dd class="text-sm text-(--color-text)">{{ classroomLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Aula</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ classroomLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creado</dt>
-        <dd class="text-sm text-(--color-text)">{{ createdAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Creado</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ createdAtLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizado</dt>
-        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Actualizado</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ updatedAtLabel() }}</dd>
       </div>
     </dl>
   }
@@ -117,8 +117,8 @@
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
-    <fieldset class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Aula y horario</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Aula y horario</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-select
           inputId="edit-term"
@@ -161,12 +161,12 @@
           [formControl]="editForm.controls.ends_at" />
       </div>
       @if (editTimeError(); as timeError) {
-        <p data-testid="edit-time-range-error" role="alert" class="text-sm text-(--color-danger)">
+        <p data-testid="edit-time-range-error" role="alert" class="text-sm text-(--stl-danger)">
           {{ timeError }}
         </p>
       }
     </fieldset>
-    <p class="text-xs text-(--color-text-muted)">
+    <p class="text-xs text-(--stl-ink-muted)">
       El año escolar, curso, materia y asignación de docente son inmutables en esta vista;
       elimina y crea otro bloque para cambiarlos.
     </p>

@@ -11,12 +11,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
   DAY_OF_WEEK_LABEL,
-  Page,
   ScheduleSlotResponse,
   UpdateScheduleSlotInput,
   scheduleOverlapCopy,
@@ -294,13 +294,14 @@ export class ScheduleSlotDetailComponent {
           },
         });
     }
-    this.scheduling
-      .listClassrooms({ page: 1, page_size: 100 })
+    fetchAllPages<ClassroomResponse>(
+      (page) => this.scheduling.listClassrooms({ page, page_size: 25 }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ClassroomResponse>) => {
+        next: (classrooms) => {
           this.classroomOptions.set(
-            page.items.map((cl) => ({ value: cl.id, label: cl.code })),
+            classrooms.map((cl) => ({ value: cl.id, label: cl.code })),
           );
         },
       });

@@ -1,22 +1,22 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/scheduling/classrooms" class="hover:underline">Horarios / Aulas</a>
     </p>
     @if (classroom(); as c) {
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink) truncate">
             {{ c.name ?? c.code }}
           </h1>
-          <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
+          <p class="text-sm text-(--stl-ink-muted) font-mono">{{ c.code }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
           <a
             data-testid="classroom-schedule"
             routerLink="/scheduling/schedule-slots"
             [queryParams]="{ classroom_id: c.id }"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) transition-colors">
             <stl-icon name="calendar_view_week" class="text-base" />
             Ver horario de esta aula
           </a>
@@ -25,7 +25,7 @@
             type="button"
             data-testid="open-edit"
             (click)="openEditDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:bg-(--stl-sunken) transition-colors">
             <stl-icon name="edit" class="text-base" />
             Editar
           </button>
@@ -35,7 +35,7 @@
             type="button"
             data-testid="open-delete"
             (click)="openDeleteDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-(--stl-danger) text-sm hover:bg-(--stl-danger-bg) transition-colors">
             <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
@@ -46,50 +46,50 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="meeting_room" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró el aula solicitada.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró el aula solicitada.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminada.</p>
-      <a routerLink="/scheduling/classrooms" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/scheduling/classrooms" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (classroom(); as c) {
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Código</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ c.code }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Código</dt>
+        <dd class="text-sm text-(--stl-ink) font-mono">{{ c.code }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Nombre</dt>
-        <dd class="text-sm text-(--color-text)">{{ c.name ?? '—' }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Nombre</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ c.name ?? '—' }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad</dt>
-        <dd class="text-sm text-(--color-text)">{{ capacityLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Capacidad</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ capacityLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
-        <dd class="text-sm text-(--color-text)">{{ createdAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Creada</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ createdAtLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Actualizada</dt>
-        <dd class="text-sm text-(--color-text)">{{ updatedAtLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Actualizada</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ updatedAtLabel() }}</dd>
       </div>
     </dl>
   }
