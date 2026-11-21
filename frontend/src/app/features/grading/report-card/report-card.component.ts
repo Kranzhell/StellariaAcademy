@@ -13,6 +13,7 @@ import {
   downloadBlob,
   filenameFromDisposition,
 } from '@core/utils/download-file.util';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
@@ -212,8 +213,12 @@ export class ReportCardComponent {
   }
 
   protected studentName(report: ReportCardResponse): string {
-    const name = [report.student.first_names, report.student.last_names].join(' ');
-    return report.student.student_code ? `${name} · ${report.student.student_code}` : name;
+    return [report.student.first_names, report.student.last_names].join(' ');
+  }
+
+  /// Código `EST-####` en fuente numérica tabular (Inter), separado del nombre.
+  protected studentCode(report: ReportCardResponse): string {
+    return report.student.student_code ?? '';
   }
 
   protected termValue(subject: ReportCardSubject, termId: string): string {
@@ -234,10 +239,10 @@ export class ReportCardComponent {
   }
 
   protected annualTone(annual: AnnualResultSummary | null): string {
-    if (!annual) return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+    if (!annual) return 'bg-(--stl-sunken) text-(--stl-ink-muted)';
     if (annual.final_grade !== null) return quantitativeGradeTone(String(annual.final_grade));
     if (annual.final_letter) return finalLetterTone(annual.final_letter);
-    return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+    return 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected annualStatus(annual: AnnualResultSummary | null): string {
@@ -247,7 +252,7 @@ export class ReportCardComponent {
   protected annualStatusTone(annual: AnnualResultSummary | null): string {
     return annual
       ? annualStatusTone(annual.status)
-      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected integralLabel(report: ReportCardResponse): string {
@@ -257,7 +262,7 @@ export class ReportCardComponent {
   protected integralTone(report: ReportCardResponse): string {
     return report.integral_letter
       ? finalLetterTone(report.integral_letter)
-      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   private loadTerms(courseId: string): void {
@@ -274,13 +279,14 @@ export class ReportCardComponent {
   }
 
   private loadEnrollments(courseId: string): void {
-    this.enrollment
-      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
+    fetchAllPages((page: number) =>
+      this.enrollment.listEnrollments({ course_id: courseId, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (rows) => {
           this.enrollmentOptions.set(
-            page.items.map((row) => ({
+            rows.map((row) => ({
               value: row.id,
               label: row.student?.student_code ?? row.id,
             })),

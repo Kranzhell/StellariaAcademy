@@ -1,25 +1,25 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Boletín final</h1>
-    <p class="text-sm text-(--color-text-muted) max-w-prose">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Boletín final</h1>
+    <p class="text-sm text-(--stl-ink-muted) max-w-prose">
       Consulta el boletín integral por matrícula: los 3 lapsos, la definitiva anual de cada
       materia, el promedio general de Bachillerato y el literal integral del grado de Primaria.
     </p>
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
-    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
-    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
-    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
-    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados anuales</a>
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Evaluaciones</a>
+    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Notas</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Resultados por lapso</a>
+    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Resultados anuales</a>
     <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Boletín</a>
   </nav>
 
   <form
     [formGroup]="form"
     data-testid="report-card-picker"
-    class="grid gap-3 sm:grid-cols-4 items-end border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    class="grid gap-3 sm:grid-cols-4 items-end border border-(--stl-border-subtle) rounded-xl p-4 bg-(--stl-card)">
     <stl-select
       inputId="report-card-course"
       label="Curso"
@@ -44,7 +44,7 @@
       data-testid="load-report-card"
       [disabled]="!form.controls.course_id.value || !form.controls.enrollment_id.value || loading()"
       (click)="loadReportCard()"
-      class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+      class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
       <stl-icon name="description" class="text-lg" />
       Ver boletín
     </button>
@@ -56,7 +56,7 @@
       data-testid="download-student-pdf"
       [disabled]="!form.controls.enrollment_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
       (click)="downloadStudentPdf()"
-      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm font-medium text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
       <stl-icon name="download" class="text-lg" />
       Descargar Boletín del Estudiante (PDF)
     </button>
@@ -65,34 +65,36 @@
       data-testid="download-section-pdf"
       [disabled]="!form.controls.course_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
       (click)="downloadSectionPdf()"
-      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm font-medium text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm font-medium text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
       <stl-icon name="folder_zip" class="text-lg" />
       Descargar Boletines de toda la Sección (PDF en lote)
     </button>
     @if (downloadingStudent() || downloadingSection()) {
-      <span role="status" data-testid="pdf-loading" class="inline-flex items-center gap-2 text-sm text-(--color-text-muted)">
+      <span role="status" data-testid="pdf-loading" class="inline-flex items-center gap-2 text-sm text-(--stl-ink-muted)">
         <stl-icon name="progress_activity" class="text-base animate-spin" />
         Generando PDF...
       </span>
     }
   </div>
   @if (downloadError(); as error) {
-    <p role="alert" data-testid="download-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ error }}</p>
+    <p role="alert" data-testid="download-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ error }}</p>
   }
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando boletín…</p>
+    <p class="text-sm text-(--stl-ink-muted)" data-testid="loading">Cargando boletín…</p>
   }
   @if (errorMessage(); as error) {
-    <p role="alert" data-testid="report-card-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ error }}</p>
+    <p role="alert" data-testid="report-card-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ error }}</p>
   }
 
   @if (report(); as card) {
-    <article class="flex flex-col gap-4 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+    <article class="flex flex-col gap-4 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div class="flex flex-col gap-1">
-          <h2 class="text-xl font-sans font-semibold text-(--color-text)">{{ studentName(card) }}</h2>
-          <p class="text-sm text-(--color-text-muted)">
+          <h2 class="text-xl font-sans font-semibold text-(--stl-ink)">
+            {{ studentName(card) }}@if (studentCode(card)) { <span class="tabular-nums">· {{ studentCode(card) }}</span> }
+          </h2>
+          <p class="text-sm text-(--stl-ink-muted)">
             {{ card.course.academic_level_name }} · Sección {{ card.course.section }}
           </p>
           @if (card.via_homeroom_view) {
@@ -104,9 +106,9 @@
         </div>
         <div class="flex flex-wrap gap-2">
           @if (card.general_average) {
-            <span data-testid="general-average" class="inline-flex flex-col items-center px-4 py-2 rounded-xl bg-(--color-surface-sunken)">
-              <span class="text-xs text-(--color-text-muted)">Promedio general</span>
-              <span class="text-xl font-semibold text-(--color-text)">{{ card.general_average }}</span>
+            <span data-testid="general-average" class="inline-flex flex-col items-center px-4 py-2 rounded-xl bg-(--stl-sunken)">
+              <span class="text-xs text-(--stl-ink-muted)">Promedio general</span>
+              <span class="text-xl font-semibold tabular-nums text-(--stl-ink)">{{ card.general_average }}</span>
             </span>
           }
           @if (card.integral_letter) {
@@ -119,14 +121,14 @@
       </header>
 
       @if (card.integral_letter) {
-        <p data-testid="integral-letter-description" class="text-xs text-(--color-text-muted)">
+        <p data-testid="integral-letter-description" class="text-xs text-(--stl-ink-muted)">
           {{ integralLabel(card) }}
         </p>
       }
 
       <div class="overflow-x-auto">
         <table class="w-full text-sm" data-testid="report-card-table">
-          <thead class="bg-(--color-surface-sunken)">
+          <thead class="bg-(--stl-sunken)">
             <tr>
               <th scope="col" class="text-left font-medium px-3 py-2 min-w-40">Materia</th>
               @for (term of card.terms; track term.id) {
@@ -138,13 +140,13 @@
           </thead>
           <tbody>
             @for (subject of sortedSubjects(card); track subject.course_subject_id) {
-              <tr class="border-t border-(--color-border)">
-                <th scope="row" class="text-left font-normal px-3 py-2 text-(--color-text)">{{ subject.subject_name }}</th>
+              <tr class="border-t border-(--stl-border-subtle)">
+                <th scope="row" class="text-left font-normal px-3 py-2 text-(--stl-ink)">{{ subject.subject_name }}</th>
                 @for (term of card.terms; track term.id) {
-                  <td class="px-3 py-2 text-(--color-text)">{{ termValue(subject, term.id) }}</td>
+                  <td class="px-3 py-2 tabular-nums text-(--stl-ink)">{{ termValue(subject, term.id) }}</td>
                 }
                 <td class="px-3 py-2">
-                  <span class="inline-grid place-items-center min-w-8 h-8 px-2 rounded-lg text-sm font-semibold {{ annualTone(subject.annual_result) }}">
+                  <span class="inline-grid place-items-center min-w-8 h-8 px-2 rounded-lg text-sm font-semibold tabular-nums {{ annualTone(subject.annual_result) }}">
                     {{ annualValue(subject.annual_result) }}
                   </span>
                 </td>

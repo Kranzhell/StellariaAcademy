@@ -3,4 +3,6 @@
   padding: 1.5rem 1rem;
   max-width: 72rem;
   margin-inline: auto;
+  /* Color canónico del DS: el mismo que hereda del shell, sin alias heredados. */
+  color: var(--stl-ink);
 }

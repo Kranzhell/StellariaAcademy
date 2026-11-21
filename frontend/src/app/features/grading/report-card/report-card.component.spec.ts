@@ -139,11 +139,11 @@ describe('ReportCardComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .expectOne((request) => request.url === `${environment.apiBaseUrl}/courses`)
       .flush({
         items: [course],
         page: 1,
-        page_size: 100,
+        page_size: 25,
         total_pages: 1,
         total_items: 1,
       });
@@ -153,9 +153,7 @@ describe('ReportCardComponent', () => {
     const component = fixture.componentInstance as ReportCardComponent;
     component['form'].controls.course_id.setValue('course-1');
     http
-      .expectOne(
-        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
-      )
+      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1`)
       .flush({
         items: [
           {
@@ -171,7 +169,7 @@ describe('ReportCardComponent', () => {
           },
         ],
         page: 1,
-        page_size: 100,
+        page_size: 25,
         total_pages: 1,
         total_items: 1,
       });
@@ -187,12 +185,13 @@ describe('ReportCardComponent', () => {
     await createComponent();
     await selectCourseAndEnrollment();
 
-    const html = (fixture.nativeElement as HTMLElement).innerHTML;
-    expect(html).toContain('data-testid="report-card-table"');
-    expect(html).toContain('Ana Pérez');
-    expect(html).toContain('Matemática');
-    expect(html).toContain('data-testid="integral-letter"');
-    expect(html).toContain('data-testid="homeroom-badge"');
+    const root = fixture.nativeElement as HTMLElement;
+    const text = root.textContent ?? '';
+    expect(root.querySelector('[data-testid="report-card-table"]')).not.toBeNull();
+    expect(text).toContain('Ana Pérez');
+    expect(text).toContain('Matemática');
+    expect(root.querySelector('[data-testid="integral-letter"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="homeroom-badge"]')).not.toBeNull();
   });
 
   it('preselecciona el lapso abierto', async () => {
@@ -208,10 +207,8 @@ describe('ReportCardComponent', () => {
     const component = fixture.componentInstance as ReportCardComponent;
     component['form'].controls.course_id.setValue('course-1');
     http
-      .expectOne(
-        `${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=100`,
-      )
-      .flush({ items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 });
+      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1`)
+      .flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
     http.expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`).flush(terms);
     component['form'].controls.enrollment_id.setValue('enr-1');
     http
