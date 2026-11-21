@@ -1,8 +1,9 @@
 /* =============================================================================
  * Tailwind CSS v4 — global stylesheet entry point
  * =============================================================================
- * Importa Tailwind CSS v4 y define el tema personalizado con la paleta oklch
- * original del proyecto. La configuracion es CSS-first (sin tailwind.config.js).
+ * Design System de Stellaria Academy. Tokens espejo de los 6 Token Sets
+ * cerrados en Penpot: Primitives, Semantic, Semantic Dark, Academic,
+ * Academic Dark y Type. 100 % offline: sin fuentes ni iconos remotos.
  * ========================================================================== */
 
 @import "tailwindcss";
@@ -11,102 +12,236 @@
  * Source paths
  * ---------------------------------------------------------------------------
  * Tailwind v4 con Angular CLI 22 no autodescubre los templates HTML ni
- * los archivos .ts de los componentes. Si no se listan aqui, las
- * utilities que escribimos en features/**\/*.html no se incluyen en
- * el CSS compilado (los componentes se ven "sin estilos"). Mantener
- * sincronizado si se anade un subdirectorio nuevo bajo src/.
+ * los archivos .ts de los componentes. Si no se listan aquí, las
+ * utilities que escribimos en los templates de features no se incluyen en
+ * el CSS compilado. Mantener sincronizado si se añade un subdirectorio nuevo.
  * ------------------------------------------------------------------------ */
-
 @source "./src/**/*.html";
 @source "./src/**/*.ts";
 
 /* ---------------------------------------------------------------------------
- * Tema personalizado — Tailwind v4 @theme
+ * Tema utilitario — mapeo directo de los primitivos de Penpot
  * ---------------------------------------------------------------------------
- * Los colores oklch, tipografia, spacing, radii y sombras se definen aqui
- * y estan disponibles como utilidades (e.g. bg-brand-600, text-neutral-900).
+ * Los nombres de utilidades (bg-brand-600, text-neutral-900, …) se conservan
+ * para no romper las features que aun no se rediseñan (Shell, Planilla,
+ * Directorio), pero apuntan a los valores cerrados del DS. Se elimina el
+ * hue 270 (morado) del tema anterior.
  * ------------------------------------------------------------------------ */
-
 @theme {
-  /* --- Brand palette ---------------------------------------------------- */
-  --color-brand-50: oklch(97% 0.02 270);
-  --color-brand-100: oklch(93% 0.05 270);
-  --color-brand-300: oklch(75% 0.14 270);
-  --color-brand-500: oklch(60% 0.20 270);
-  --color-brand-600: oklch(52% 0.21 270);
-  --color-brand-700: oklch(44% 0.18 270);
+  /* --- Brand (primitive.brand.*) ---------------------------------------- */
+  --color-brand-50: #EFF6FF;
+  --color-brand-100: #DBE9FF;
+  --color-brand-200: #BED6FC;
+  --color-brand-300: #92B9F8;
+  --color-brand-350: #7BA8F3;
+  --color-brand-400: #6397EE;
+  --color-brand-500: #3D77D7;
+  --color-brand-600: #2A5FB7;
+  --color-brand-700: #1D4A93;
+  --color-brand-800: #113570;
+  --color-brand-900: #082451;
+  --color-brand-950: #02183F;
+  --color-brand-solid-dark: #3B72CE;
 
-  /* --- Neutral palette -------------------------------------------------- */
-  --color-neutral-0: oklch(100% 0 0);
-  --color-neutral-50: oklch(98% 0 0);
-  --color-neutral-100: oklch(96% 0 0);
-  --color-neutral-200: oklch(90% 0 0);
-  --color-neutral-300: oklch(80% 0 0);
-  --color-neutral-500: oklch(55% 0 0);
-  --color-neutral-700: oklch(35% 0 0);
-  --color-neutral-900: oklch(18% 0 0);
-  --color-neutral-950: oklch(10% 0 0);
+  /* --- Neutral (primitive.slate.*) ------------------------------------- */
+  --color-neutral-0: #FFFFFF;
+  --color-neutral-50: #F9FAFC;
+  --color-neutral-100: #F0F2F5;
+  --color-neutral-200: #DFE1E6;
+  --color-neutral-300: #C3C7CE;
+  --color-neutral-400: #9A9FA6;
+  --color-neutral-500: #6D727A;
+  --color-neutral-600: #50565E;
+  --color-neutral-700: #363B43;
+  --color-neutral-800: #22272D;
+  --color-neutral-900: #15181E;
+  --color-neutral-950: #0A0D12;
 
-  /* --- Status colors ---------------------------------------------------- */
-  --color-success-500: oklch(62% 0.16 145);
-  --color-success-700: oklch(45% 0.15 145);
-  --color-warning-300: oklch(85% 0.12 75);
-  --color-warning-500: oklch(75% 0.15 75);
-  --color-warning-700: oklch(55% 0.15 75);
-  --color-danger-500: oklch(58% 0.20 25);
-  --color-danger-700: oklch(45% 0.18 25);
-  --color-info-500: oklch(65% 0.14 240);
-  --color-info-700: oklch(48% 0.14 240);
+  /* --- Status (primitive.status.*) ------------------------------------- */
+  --color-success-300: #93E4A4;
+  --color-success-500: #45B164;
+  --color-success-700: #197037;
+  --color-success-800: #115629;
+  --color-warning-300: #FAD18A;
+  --color-warning-500: #EBA941;
+  --color-warning-700: #AA6A00;
+  --color-warning-800: #874E00;
+  --color-danger-300: #FFB4AD;
+  --color-danger-500: #E64343;
+  --color-danger-700: #A92227;
+  --color-danger-800: #831A1D;
+  --color-info-300: #A8DBFF;
+  --color-info-500: #3496DE;
+  --color-info-700: #02629C;
+  --color-info-800: #014B79;
 
-  /* --- Typography ------------------------------------------------------- */
+  /* --- Typografia (Type) ------------------------------------------------ */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
   --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-numeric: "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
-  /* --- Shadows (multi-layer soft depth) --------------------------------- */
-  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.06), 0 1px 1px oklch(0% 0 0 / 0.04);
-  --shadow-md: 0 4px 6px oklch(0% 0 0 / 0.07), 0 2px 4px oklch(0% 0 0 / 0.06);
-  --shadow-lg: 0 10px 15px oklch(0% 0 0 / 0.08), 0 4px 6px oklch(0% 0 0 / 0.05);
+  /* --- Radios y sombras ------------------------------------------------- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-sm: 0 1px 2px rgb(10 13 18 / 0.06), 0 1px 1px rgb(10 13 18 / 0.04);
+  --shadow-md: 0 4px 6px rgb(10 13 18 / 0.07), 0 2px 4px rgb(10 13 18 / 0.06);
+  --shadow-lg: 0 10px 15px rgb(10 13 18 / 0.08), 0 4px 6px rgb(10 13 18 / 0.05);
 }
 
 /* ---------------------------------------------------------------------------
- * Semantic tokens via CSS custom properties
+ * Fuentes autohospedadas (sin CDN, sin terceras fuentes de iconos)
  * ---------------------------------------------------------------------------
- * Los tokens semanticos (--color-surface, --color-accent, etc.) se exponen
- * como custom properties y se usan con arbitrary values en Tailwind cuando
- * no existe una utilidad directa: bg-(--color-surface), text-(--color-accent).
- * Soporte light/dark con @media (prefers-color-scheme).
+ * Inter variable cubre 300–700 en un unico woff2. Instrument Serif se
+ * conserva porque sigue en uso en el wordmark y en titulares de grading.
+ * Los tres archivos incluyen los glifos del espanol (áéíóúüñÑ¿¡ºª«»·—…).
  * ------------------------------------------------------------------------ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-variable.woff2") format("woff2");
+}
 
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-latin-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-latin-italic.woff2") format("woff2");
+}
+
+/* ---------------------------------------------------------------------------
+ * Tokens semanticos — espejo 1:1 de Penpot
+ * ---------------------------------------------------------------------------
+ * Nombres canonicos `--stl-*` (sin colision con las utilidades generadas por
+ * @theme). Debajo se mantienen los alias `--color-*` usados por las features
+ * todavia no rediseñadas, para que hereden la paleta sin tocar su codigo.
+ * El tema se aplica con `data-theme` en <html> (ThemeService + inline anti-FOUC).
+ * ------------------------------------------------------------------------ */
 @layer base {
   :root {
     color-scheme: light dark;
-    accent-color: var(--color-brand-600);
-    scrollbar-color: oklch(70% 0 0) oklch(92% 0 0);
+    accent-color: var(--stl-accent-solid);
+    scrollbar-color: var(--stl-border-strong) var(--stl-border-subtle);
 
-    /* Semantic tokens — light defaults */
-    --color-text: var(--color-neutral-900);
-    --color-text-muted: var(--color-neutral-500);
-    --color-text-inverse: var(--color-neutral-0);
-    --color-surface: var(--color-neutral-0);
-    --color-surface-raised: var(--color-neutral-50);
-    --color-surface-sunken: var(--color-neutral-100);
-    --color-border: var(--color-neutral-200);
-    --color-border-strong: var(--color-neutral-300);
-    --color-accent: var(--color-brand-600);
-    --color-accent-hover: var(--color-brand-700);
-    --color-accent-contrast: var(--color-neutral-0);
-    --color-accent-warm: var(--color-warning-500);
-    --color-accent-warm-soft: var(--color-warning-300);
-    --color-focus-ring: var(--color-brand-500);
-    --color-danger: var(--color-danger-500);
-    --color-danger-soft: oklch(from var(--color-danger-500) l c h / 0.08);
-    --color-danger-border: oklch(from var(--color-danger-500) l c h / 0.30);
-    --color-overlay: oklch(0% 0 0 / 0.45);
+    /* Semantic — claro */
+    --stl-canvas: #F5F7F9;
+    --stl-card: #FFFFFF;
+    --stl-raised: #FFFFFF;
+    --stl-overlay: #FFFFFF;
+    --stl-sunken: #EEF0F4;
+    --stl-border-subtle: #DFE1E5;
+    --stl-border-strong: #868E9C;
+    --stl-ink: #181B1F;
+    --stl-ink-muted: #51555C;
+    --stl-accent-solid: #2A5FB7;
+    --stl-accent-hover: #1D4A93;
+    --stl-accent-on: #FFFFFF;
+    --stl-accent-text: #2A5FB7;
+    --stl-focus-ring: #3D77D7;
+    --stl-success: #197037;
+    --stl-warning: #874E00;
+    --stl-danger: #A92227;
+    --stl-info: #02629C;
+    --stl-danger-solid: #A92227;
+    --stl-scrim: #11161F6B;
+    --stl-info-bg: #E8F3FE;
+    --stl-info-border: #B8DAFA;
+    --stl-danger-bg: #FDECEC;
+    --stl-danger-border-token: #F7BDBD;
 
-    /* Motion — microinteractions, dialog entry/exit */
+    /* Alias legacy (features fuera de alcance del Bloque 1) */
+    --color-text: var(--stl-ink);
+    --color-text-muted: var(--stl-ink-muted);
+    --color-text-inverse: var(--stl-accent-on);
+    --color-surface: var(--stl-card);
+    --color-surface-raised: var(--stl-raised);
+    --color-surface-sunken: var(--stl-sunken);
+    --color-border: var(--stl-border-subtle);
+    --color-border-strong: var(--stl-border-strong);
+    --color-accent: var(--stl-accent-solid);
+    --color-accent-hover: var(--stl-accent-hover);
+    --color-accent-contrast: var(--stl-accent-on);
+    --color-focus-ring: var(--stl-focus-ring);
+    --color-danger: var(--stl-danger);
+    --color-danger-soft: var(--stl-danger-bg);
+    --color-danger-border: var(--stl-danger-border-token);
+    --color-overlay: var(--stl-scrim);
+
+    /* Academic — claro (19 badges × bg/fg/border) */
+    --badge-grade-excelente-bg: #E8F7EE;
+    --badge-grade-excelente-fg: #135D30;
+    --badge-grade-excelente-border: #B7E4C7;
+    --badge-grade-bien-bg: #E8F3FE;
+    --badge-grade-bien-fg: #0E4F82;
+    --badge-grade-bien-border: #B8DAFA;
+    --badge-grade-regular-bg: #EDF1FD;
+    --badge-grade-regular-fg: #23458A;
+    --badge-grade-regular-border: #C7D6FA;
+    --badge-grade-aceptable-bg: #FEF5E1;
+    --badge-grade-aceptable-fg: #7C4803;
+    --badge-grade-aceptable-border: #F5D692;
+    --badge-final-a-bg: #E8F7EE;
+    --badge-final-a-fg: #135D30;
+    --badge-final-a-border: #B7E4C7;
+    --badge-final-b-bg: #E8F3FE;
+    --badge-final-b-fg: #0E4F82;
+    --badge-final-b-border: #B8DAFA;
+    --badge-final-c-bg: #EDF1FD;
+    --badge-final-c-fg: #23458A;
+    --badge-final-c-border: #C7D6FA;
+    --badge-final-d-bg: #FEF5E1;
+    --badge-final-d-fg: #7C4803;
+    --badge-final-d-border: #F5D692;
+    --badge-final-e-bg: #FDECEC;
+    --badge-final-e-fg: #8F1D22;
+    --badge-final-e-border: #F7BDBD;
+    --badge-progress-initiated-bg: #FEF5E1;
+    --badge-progress-initiated-fg: #7C4803;
+    --badge-progress-initiated-border: #F5D692;
+    --badge-progress-in_progress-bg: #E8F3FE;
+    --badge-progress-in_progress-fg: #0E4F82;
+    --badge-progress-in_progress-border: #B8DAFA;
+    --badge-progress-consolidated-bg: #E8F7EE;
+    --badge-progress-consolidated-fg: #135D30;
+    --badge-progress-consolidated-border: #B7E4C7;
+    --badge-status-draft-bg: #F1F3F6;
+    --badge-status-draft-fg: #474D57;
+    --badge-status-draft-border: #D4D8DF;
+    --badge-status-published-bg: #E8F3FE;
+    --badge-status-published-fg: #0E4F82;
+    --badge-status-published-border: #B8DAFA;
+    --badge-status-closed-bg: #E4E7EE;
+    --badge-status-closed-fg: #252E3F;
+    --badge-status-closed-border: #B5BFD0;
+    --badge-status-cancelled-bg: #FDECEC;
+    --badge-status-cancelled-fg: #8F1D22;
+    --badge-status-cancelled-border: #F7BDBD;
+    --badge-quant-pass-bg: #E8F7EE;
+    --badge-quant-pass-fg: #135D30;
+    --badge-quant-pass-border: #B7E4C7;
+    --badge-quant-attention-bg: #FEF5E1;
+    --badge-quant-attention-fg: #7C4803;
+    --badge-quant-attention-border: #F5D692;
+    --badge-quant-fail-bg: #FDECEC;
+    --badge-quant-fail-fg: #8F1D22;
+    --badge-quant-fail-border: #F7BDBD;
+
+    /* Motion */
     --duration-fast: 120ms;
     --duration-base: 180ms;
     --duration-slow: 260ms;
@@ -114,44 +249,199 @@
     --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   }
 
+  /* Semantic Dark + Academic Dark — Grafito */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    scrollbar-color: var(--stl-border-strong) var(--stl-sunken);
+
+    --stl-canvas: #171C26;
+    --stl-card: #1F2633;
+    --stl-raised: #283142;
+    --stl-overlay: #323D52;
+    --stl-sunken: #12161F;
+    --stl-border-subtle: #313A4B;
+    --stl-border-strong: #6A768B;
+    --stl-ink: #E1E5EA;
+    --stl-ink-muted: #A8B1C0;
+    --stl-accent-solid: #3B72CE;
+    --stl-accent-hover: #4D82DA;
+    --stl-accent-on: #FFFFFF;
+    --stl-accent-text: #7AA9FA;
+    --stl-focus-ring: #7AA9FA;
+    --stl-success: #7CE0A3;
+    --stl-warning: #F7C972;
+    --stl-danger: #FFA8A8;
+    --stl-info: #7CC4FA;
+    --stl-danger-solid: #D4383D;
+    --stl-scrim: #080B12A6;
+    --stl-info-bg: #15283D;
+    --stl-info-border: #22466B;
+    --stl-danger-bg: #381A1D;
+    --stl-danger-border-token: #662B30;
+
+    --badge-grade-excelente-bg: #142E22;
+    --badge-grade-excelente-fg: #7CE0A3;
+    --badge-grade-excelente-border: #22543B;
+    --badge-grade-bien-bg: #15283D;
+    --badge-grade-bien-fg: #7CC4FA;
+    --badge-grade-bien-border: #22466B;
+    --badge-grade-regular-bg: #1C2540;
+    --badge-grade-regular-fg: #9DBBFF;
+    --badge-grade-regular-border: #2E3E6B;
+    --badge-grade-aceptable-bg: #332613;
+    --badge-grade-aceptable-fg: #F7C972;
+    --badge-grade-aceptable-border: #5C431D;
+    --badge-final-a-bg: #142E22;
+    --badge-final-a-fg: #7CE0A3;
+    --badge-final-a-border: #22543B;
+    --badge-final-b-bg: #15283D;
+    --badge-final-b-fg: #7CC4FA;
+    --badge-final-b-border: #22466B;
+    --badge-final-c-bg: #1C2540;
+    --badge-final-c-fg: #9DBBFF;
+    --badge-final-c-border: #2E3E6B;
+    --badge-final-d-bg: #332613;
+    --badge-final-d-fg: #F7C972;
+    --badge-final-d-border: #5C431D;
+    --badge-final-e-bg: #381A1D;
+    --badge-final-e-fg: #FFA8A8;
+    --badge-final-e-border: #662B30;
+    --badge-progress-initiated-bg: #332613;
+    --badge-progress-initiated-fg: #F7C972;
+    --badge-progress-initiated-border: #5C431D;
+    --badge-progress-in_progress-bg: #15283D;
+    --badge-progress-in_progress-fg: #7CC4FA;
+    --badge-progress-in_progress-border: #22466B;
+    --badge-progress-consolidated-bg: #142E22;
+    --badge-progress-consolidated-fg: #7CE0A3;
+    --badge-progress-consolidated-border: #22543B;
+    --badge-status-draft-bg: #242933;
+    --badge-status-draft-fg: #B4BBC6;
+    --badge-status-draft-border: #3B4250;
+    --badge-status-published-bg: #15283D;
+    --badge-status-published-fg: #7CC4FA;
+    --badge-status-published-border: #22466B;
+    --badge-status-closed-bg: #2C3242;
+    --badge-status-closed-fg: #D0D8E8;
+    --badge-status-closed-border: #4A546E;
+    --badge-status-cancelled-bg: #381A1D;
+    --badge-status-cancelled-fg: #FFA8A8;
+    --badge-status-cancelled-border: #662B30;
+    --badge-quant-pass-bg: #142E22;
+    --badge-quant-pass-fg: #7CE0A3;
+    --badge-quant-pass-border: #22543B;
+    --badge-quant-attention-bg: #332613;
+    --badge-quant-attention-fg: #F7C972;
+    --badge-quant-attention-border: #5C431D;
+    --badge-quant-fail-bg: #381A1D;
+    --badge-quant-fail-fg: #FFA8A8;
+    --badge-quant-fail-border: #662B30;
+  }
+
   ::selection {
-    background-color: var(--color-brand-600);
-    color: white;
+    background-color: var(--stl-accent-solid);
+    color: var(--stl-accent-on);
   }
 
-  /* Dark scheme overrides */
-  @media (prefers-color-scheme: dark) {
-    :root {
-      scrollbar-color: oklch(45% 0 0) oklch(25% 0 0);
-
-      --color-text: var(--color-neutral-50);
-      --color-text-muted: var(--color-neutral-300);
-      --color-text-inverse: var(--color-neutral-950);
-      --color-surface: var(--color-neutral-950);
-      --color-surface-raised: var(--color-neutral-900);
-      --color-surface-sunken: var(--color-neutral-700);
-      --color-border: var(--color-neutral-700);
-      --color-border-strong: var(--color-neutral-500);
-      --color-accent: var(--color-brand-300);
-      --color-accent-hover: var(--color-brand-100);
-      --color-accent-contrast: var(--color-neutral-950);
-      --color-accent-warm: var(--color-warning-300);
-      --color-accent-warm-soft: var(--color-warning-700);
-      --color-focus-ring: var(--color-brand-300);
-      --color-danger: var(--color-danger-500);
-      --color-danger-soft: oklch(from var(--color-danger-500) l c h / 0.14);
-      --color-danger-border: oklch(from var(--color-danger-500) l c h / 0.40);
-    }
+  /* Foco visible: siempre el token focus.ring del tema activo. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--stl-focus-ring);
+    outline-offset: 2px;
   }
+
+  .stl-identity-simple {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    min-height: 100dvh;
+    padding: 24px;
+    background: var(--stl-canvas);
+  }
+  @media (min-width: 1024px) {
+    .stl-identity-simple { padding: 56px; }
+  }
+  .stl-identity-simple__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Campos de formulario: borde fuerte (>= 3:1), foco con focus.ring y
+   * altura/fuente de 48/16 px para evitar el auto-zoom en iOS. */
+  .stl-field-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    border-radius: 8px;
+    border: 1px solid var(--stl-border-strong);
+    background-color: var(--stl-card);
+    color: var(--stl-ink);
+    padding: 0 12px;
+    font-size: 16px;
+    line-height: 1.4;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+  .stl-field-input::placeholder { color: var(--stl-ink-muted); }
+  .stl-field-input:focus-visible {
+    outline: 2px solid var(--stl-focus-ring);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+  .stl-field-input[aria-invalid="true"] { border-color: var(--stl-danger-solid); }
+  .stl-field-input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Selector de tema: estado activo/inactivo sin bindings de clases dinámicas. */
+  .stl-theme-option[aria-pressed="true"] {
+    background-color: var(--stl-card);
+    color: var(--stl-ink);
+  }
+  .stl-theme-option[aria-pressed="false"] {
+    color: var(--stl-ink-muted);
+  }
+
+  /* Badge base del contrato: tinted + borde 1 px. */
+  .stl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 9999px;
+    padding: 0.125rem 0.5rem;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  /* Registro de los 19 badges del contrato (Academic / Academic Dark).
+   * Orden académico canónico: E → B → R → A. */
+  .stl-badge--grade-excelente { background: var(--badge-grade-excelente-bg); color: var(--badge-grade-excelente-fg); border-color: var(--badge-grade-excelente-border); }
+  .stl-badge--grade-bien { background: var(--badge-grade-bien-bg); color: var(--badge-grade-bien-fg); border-color: var(--badge-grade-bien-border); }
+  .stl-badge--grade-regular { background: var(--badge-grade-regular-bg); color: var(--badge-grade-regular-fg); border-color: var(--badge-grade-regular-border); }
+  .stl-badge--grade-aceptable { background: var(--badge-grade-aceptable-bg); color: var(--badge-grade-aceptable-fg); border-color: var(--badge-grade-aceptable-border); }
+  .stl-badge--final-a { background: var(--badge-final-a-bg); color: var(--badge-final-a-fg); border-color: var(--badge-final-a-border); }
+  .stl-badge--final-b { background: var(--badge-final-b-bg); color: var(--badge-final-b-fg); border-color: var(--badge-final-b-border); }
+  .stl-badge--final-c { background: var(--badge-final-c-bg); color: var(--badge-final-c-fg); border-color: var(--badge-final-c-border); }
+  .stl-badge--final-d { background: var(--badge-final-d-bg); color: var(--badge-final-d-fg); border-color: var(--badge-final-d-border); }
+  .stl-badge--final-e { background: var(--badge-final-e-bg); color: var(--badge-final-e-fg); border-color: var(--badge-final-e-border); }
+  .stl-badge--progress-initiated { background: var(--badge-progress-initiated-bg); color: var(--badge-progress-initiated-fg); border-color: var(--badge-progress-initiated-border); }
+  .stl-badge--progress-in_progress { background: var(--badge-progress-in_progress-bg); color: var(--badge-progress-in_progress-fg); border-color: var(--badge-progress-in_progress-border); }
+  .stl-badge--progress-consolidated { background: var(--badge-progress-consolidated-bg); color: var(--badge-progress-consolidated-fg); border-color: var(--badge-progress-consolidated-border); }
+  .stl-badge--status-draft { background: var(--badge-status-draft-bg); color: var(--badge-status-draft-fg); border-color: var(--badge-status-draft-border); }
+  .stl-badge--status-published { background: var(--badge-status-published-bg); color: var(--badge-status-published-fg); border-color: var(--badge-status-published-border); }
+  .stl-badge--status-closed { background: var(--badge-status-closed-bg); color: var(--badge-status-closed-fg); border-color: var(--badge-status-closed-border); }
+  .stl-badge--status-cancelled { background: var(--badge-status-cancelled-bg); color: var(--badge-status-cancelled-fg); border-color: var(--badge-status-cancelled-border); }
+  .stl-badge--quant-pass { background: var(--badge-quant-pass-bg); color: var(--badge-quant-pass-fg); border-color: var(--badge-quant-pass-border); }
+  .stl-badge--quant-attention { background: var(--badge-quant-attention-bg); color: var(--badge-quant-attention-fg); border-color: var(--badge-quant-attention-border); }
+  .stl-badge--quant-fail { background: var(--badge-quant-fail-bg); color: var(--badge-quant-fail-fg); border-color: var(--badge-quant-fail-border); }
 }
 
 /* ---------------------------------------------------------------------------
  * Angular CDK overlay base styles
- * ---------------------------------------------------------------------------
- * Estilos minimos para que CdkOverlay (menus, dialogs) funcione
- * correctamente con posicionamiento absoluto.
  * ------------------------------------------------------------------------ */
-
 .cdk-overlay-container {
   position: fixed;
   z-index: 1000;
@@ -172,83 +462,45 @@
 
 /* ---------------------------------------------------------------------------
  * Dialog entry/exit animation (native <dialog>)
- * ---------------------------------------------------------------------------
- * Animacion compartida por <stl-form-dialog> y <stl-confirm-dialog>.
- * El fade del backdrop se monta con @starting-style para que la salida
- * tambien se vea (sin esto, dialog[open] solo entra con animacion).
- * Respeta prefers-reduced-motion.
  * ------------------------------------------------------------------------ */
-
 @keyframes stl-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
-
 @keyframes stl-dialog-out {
-  to {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
 }
-
 @keyframes stl-backdrop-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-
 @keyframes stl-sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
-
 @keyframes stl-view-fade-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
 }
 
-dialog.stl-dialog {
-  animation: stl-dialog-in var(--duration-base) var(--ease-out);
-}
-
+dialog.stl-dialog { animation: stl-dialog-in var(--duration-base) var(--ease-out); }
 dialog.stl-dialog::backdrop {
-  background-color: var(--color-overlay);
+  background-color: var(--stl-scrim);
   animation: stl-backdrop-in var(--duration-fast) var(--ease-out);
 }
-
 @media (max-width: 639px) {
-  dialog.stl-dialog {
-    animation: stl-sheet-in var(--duration-base) var(--ease-out);
-  }
+  dialog.stl-dialog { animation: stl-sheet-in var(--duration-base) var(--ease-out); }
 }
+.stl-view-fade { animation: stl-view-fade-in var(--duration-fast) var(--ease-out); }
 
-.stl-view-fade {
-  animation: stl-view-fade-in var(--duration-fast) var(--ease-out);
-}
-
+/* ---------------------------------------------------------------------------
+ * Movimiento reducido — aplica a cualquier transicion/animacion restante
+ * ------------------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
-  dialog.stl-dialog,
-  dialog.stl-dialog::backdrop,
-  .stl-view-fade {
-    animation: none;
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
