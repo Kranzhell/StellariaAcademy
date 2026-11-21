@@ -178,14 +178,18 @@ pub(crate) async fn profiles_on(
     })
 }
 
-/// Edita los datos de contacto de una persona activa.
+/// Edita los datos de una persona activa.
 ///
-/// El documento no se edita por API (índice único parcial + UX de conflicto).
+/// El documento es opcional: las personas sin cédula pueden editar nombre o
+/// teléfono sin enviarlo. Cuando se envía el par se normaliza y el índice
+/// único parcial traduce la colisión a `409 person_document_taken`.
 /// `email: Some("")` borra el email de contacto.
 ///
 /// # Errors
 ///
-/// `404` si no existe; `400` si el género u otro campo no son válidos.
+/// `404` si no existe; `400` si el documento, el género u otro campo no son
+/// válidos; `409 person_document_taken` si la cédula ya pertenece a otra
+/// persona activa.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -199,6 +203,19 @@ pub async fn update(
     }
     if let Some(last_names) = req.last_names.as_deref() {
         active.last_names = ActiveValue::Set(last_names.trim().to_string());
+    }
+    if req.document_type.is_some() || req.document_number.is_some() {
+        let (Some(raw_type), Some(raw_number)) =
+            (req.document_type.as_deref(), req.document_number.as_deref())
+        else {
+            return Err(errors::validation_error(
+                "document_type and document_number must be provided together",
+            ));
+        };
+        let document_type = parse_document_type(raw_type).map_err(errors::validation_error)?;
+        let document_number = people::normalize_document(document_type, raw_number);
+        active.document_type = ActiveValue::Set(Some(document_type));
+        active.document_number = ActiveValue::Set(Some(document_number));
     }
     if let Some(birth_date) = req.birth_date {
         active.birth_date = ActiveValue::Set(birth_date);
@@ -216,7 +233,14 @@ pub async fn update(
         active.email = ActiveValue::Set(trimmed_text(email).map(|e| e.to_lowercase()));
     }
 
-    let updated = active.update(&ctx.db).await?;
+    let updated = active.update(&ctx.db).await.map_err(|err| {
+        map_unique_violation(
+            err,
+            "ux_people_document_active",
+            "person_document_taken",
+            "A person with this document already exists",
+        )
+    })?;
     Ok(PersonResponse::from(&updated))
 }
 

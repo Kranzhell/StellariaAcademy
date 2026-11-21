@@ -134,6 +134,18 @@ async fn post_json(app: &TestApp, token: &str, path: &str, body: Value) -> (u16,
     (status.into(), body_json(&response.text()))
 }
 
+async fn patch_json(app: &TestApp, token: &str, path: &str, body: Value) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(path)
+        .add_header(key, value)
+        .json(&body)
+        .await;
+    let status = response.status_code();
+    (status.into(), body_json(&response.text()))
+}
+
 async fn count_rows<E: EntityTrait>(app: &TestApp) -> u64 {
     E::find()
         .all(&app.app_context.db)
@@ -2510,4 +2522,285 @@ async fn full_endpoints_enforce_their_base_permissions() {
     )
     .await;
     assert_eq!(status, 201, "{body}");
+}
+
+// ── Bloque 4A: documento en PATCH, RBAC por perfil y alcance docente ───────
+
+#[tokio::test]
+async fn update_person_without_document_allows_contact_change_and_sets_document() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let person = create_person(&app, &token, person_payload("Sin", "Cedula")).await;
+    let person_id = id_of(&person);
+
+    // Una persona sin cédula puede editarnombre/teléfono sin enviar documento.
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/people/{person_id}"),
+        json!({ "phone": "0424-1234567" }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["phone"], "0424-1234567");
+    assert!(body["document_type"].is_null());
+    assert!(body["document_number"].is_null());
+
+    // El documento se agrega después, normalizado.
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/people/{person_id}"),
+        json!({ "document_type": "V", "document_number": "V-8.88.001" }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["document_type"], "V");
+    assert_eq!(body["document_number"], "888001");
+
+    // XOR: no se admite enviar solo una mitad del par.
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/people/{person_id}"),
+        json!({ "document_type": "V" }),
+    )
+    .await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+}
+
+#[tokio::test]
+async fn update_person_rejects_a_document_owned_by_another_person() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let owner = create_person(
+        &app,
+        &token,
+        document_person("Dueno", "Cedula", "V-9.91.111"),
+    )
+    .await;
+    let document = owner["document_number"]
+        .as_str()
+        .expect("normalized document");
+    let other = create_person(&app, &token, person_payload("Otro", "Cedula")).await;
+
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/people/{}", id_of(&other)),
+        json!({ "document_type": "V", "document_number": document }),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "person_document_taken");
+}
+
+#[tokio::test]
+async fn patch_person_is_authorized_by_the_profiles_it_manages() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let administrative = role_session(
+        &app,
+        &token,
+        "administrative",
+        "admin.patch",
+        "admin.patch@test.edu",
+    )
+    .await;
+    let teacher = role_session(&app, &token, "teacher", "doc.patch", "doc.patch@test.edu").await;
+
+    let student = create_student(
+        &app,
+        &token,
+        json!({ "person": document_person("Perfil", "Estudiante", "V-3.33.001") }),
+    )
+    .await;
+    let student_person = student["person_id"]
+        .as_str()
+        .expect("student person")
+        .to_string();
+    let guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Perfil", "Representante", "V-3.33.002") }),
+    )
+    .await;
+    let guardian_person = guardian["person_id"]
+        .as_str()
+        .expect("guardian person")
+        .to_string();
+    let employee = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Perfil", "Empleado", "V-3.33.003"),
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+    let employee_person = employee["person_id"]
+        .as_str()
+        .expect("employee person")
+        .to_string();
+
+    for (actor, person_id, expected) in [
+        (&token, &employee_person, 200), // Dirección: PersonManage
+        (&administrative, &student_person, 200),
+        (&administrative, &guardian_person, 200),
+        (&administrative, &employee_person, 403), // Administración no gestiona empleados
+        (&teacher, &student_person, 403),
+    ] {
+        let (status, body) = patch_json(
+            &app,
+            actor,
+            &format!("/api/v1/people/{person_id}"),
+            json!({ "phone": "0424-0000000" }),
+        )
+        .await;
+        assert_eq!(status, expected, "actor={actor} person={person_id}: {body}");
+        if expected == 403 {
+            assert_eq!(error_code(&body.to_string()), "forbidden");
+        }
+    }
+}
+
+#[tokio::test]
+async fn teacher_scope_crops_students_guardians_and_search_in_the_directory() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_school_year(&app, &token, 2040).await;
+    let level = primary_level_id(&app, &token).await;
+    let own_course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+    let other_course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+
+    let teacher = role_session(&app, &token, "teacher", "doc.scope", "doc.scope@test.edu").await;
+    let teacher_user = users::Model::find_by_email(&app.app_context.db, "doc.scope@test.edu")
+        .await
+        .expect("teacher user");
+    let teacher_employee = teacher_user
+        .employee_id
+        .expect("teacher employee")
+        .to_string();
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses/{own_course}"),
+        json!({ "homeroom_teacher_id": teacher_employee }),
+    )
+    .await;
+    assert_eq!(status, 200, "no se pudo asignar el docente guía: {body}");
+
+    let own_student = create_student(
+        &app,
+        &token,
+        json!({ "person": document_person("Visto", "Estudiante", "V-4.44.001") }),
+    )
+    .await;
+    let other_student = create_student(
+        &app,
+        &token,
+        json!({ "person": document_person("Ajeno", "Estudiante", "V-4.44.002") }),
+    )
+    .await;
+    create_enrollment(&app, &token, &id_of(&own_student), &own_course).await;
+    create_enrollment(&app, &token, &id_of(&other_student), &other_course).await;
+
+    let own_guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Vista", "Representante", "V-4.44.003") }),
+    )
+    .await;
+    let other_guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Ajena", "Representante", "V-4.44.004") }),
+    )
+    .await;
+    for (student, guardian) in [
+        (&own_student, &own_guardian),
+        (&other_student, &other_guardian),
+    ] {
+        let (status, body) = post_json(
+            &app,
+            &token,
+            &format!("/api/v1/students/{}/guardians", id_of(student)),
+            json!({
+                "guardian_id": id_of(guardian),
+                "relationship": "mother",
+                "is_primary": true,
+                "can_pick_up": true,
+                "receives_notifications": true
+            }),
+        )
+        .await;
+        assert_eq!(status, 201, "{body}");
+    }
+
+    // Listado: solo el estudiante y el representante de Mi Curso.
+    let (status, body) = get_json(&app, &teacher, "/api/v1/students").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], id_of(&own_student));
+
+    let (status, _) = get_json(
+        &app,
+        &teacher,
+        &format!("/api/v1/students/{}", id_of(&own_student)),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, body) = get_json(
+        &app,
+        &teacher,
+        &format!("/api/v1/students/{}", id_of(&other_student)),
+    )
+    .await;
+    assert_eq!(status, 404, "{body}");
+    assert_eq!(error_code(&body.to_string()), "not_found");
+
+    let (status, body) = get_json(&app, &teacher, "/api/v1/guardians").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], id_of(&own_guardian));
+
+    let (status, _) = get_json(
+        &app,
+        &teacher,
+        &format!("/api/v1/guardians/{}", id_of(&own_guardian)),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, body) = get_json(
+        &app,
+        &teacher,
+        &format!("/api/v1/guardians/{}", id_of(&other_guardian)),
+    )
+    .await;
+    assert_eq!(status, 404, "{body}");
+    assert_eq!(error_code(&body.to_string()), "not_found");
+
+    // El buscador global de personas está prohibido para docentes.
+    let (status, body) = get_json(&app, &teacher, "/api/v1/people/search?q=Visto").await;
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(error_code(&body.to_string()), "forbidden");
+
+    // Dirección y Administración conservan el directorio completo.
+    let administrative = role_session(
+        &app,
+        &token,
+        "administrative",
+        "admin.scope",
+        "admin.scope@test.edu",
+    )
+    .await;
+    for actor in [&token, &administrative] {
+        let (status, body) = get_json(&app, actor, "/api/v1/students").await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body["total_items"].as_u64().unwrap_or(0) >= 2, "{body}");
+        let (status, body) = get_json(&app, actor, "/api/v1/guardians").await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body["total_items"].as_u64().unwrap_or(0) >= 2, "{body}");
+    }
 }

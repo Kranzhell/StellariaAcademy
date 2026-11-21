@@ -310,14 +310,18 @@ impl From<people::Model> for PersonResponse {
 
 /// Payload de `PATCH /api/v1/people/{id}`.
 ///
-/// Todos los campos son opcionales; el servicio exige al menos uno. La edición
-/// del documento se difiere (complejidad de UX ante el índice único parcial).
+/// Todos los campos son opcionales; el servicio exige al menos uno. El
+/// documento es opcional: las personas sin cédula pueden editar nombre o
+/// teléfono sin enviarlo. Si se envía, `document_type` y `document_number`
+/// deben venir juntos (XOR) y se normalizan en el servicio.
 /// `email: Some("")` borra el email de contacto. `birth_date: null` limpia la
 /// fecha; omitirla la deja intacta.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdatePersonRequest {
     pub first_names: Option<String>,
     pub last_names: Option<String>,
+    pub document_type: Option<String>,
+    pub document_number: Option<String>,
     #[serde(default, deserialize_with = "serde_optional_date::deserialize")]
     pub birth_date: Option<Option<NaiveDate>>,
     pub gender: Option<String>,
@@ -335,6 +339,8 @@ impl UpdatePersonRequest {
     pub fn validate(&self) -> Result<(), String> {
         if self.first_names.is_none()
             && self.last_names.is_none()
+            && self.document_type.is_none()
+            && self.document_number.is_none()
             && self.birth_date.is_none()
             && self.gender.is_none()
             && self.address.is_none()
@@ -343,6 +349,10 @@ impl UpdatePersonRequest {
         {
             return Err("at least one field must be provided".to_string());
         }
+        validate_document_pair(
+            self.document_type.as_deref(),
+            self.document_number.as_deref(),
+        )?;
         if let Some(first_names) = self.first_names.as_deref()
             && (first_names.trim().is_empty() || first_names.trim().chars().count() > 100)
         {

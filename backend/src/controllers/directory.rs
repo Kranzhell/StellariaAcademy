@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::CurrentUser,
+    controllers::enrollments::teacher_visible_courses,
     core::authz::{
         EmployeeManage, EmployeeRead, GuardianManage, GuardianRead, Permission, PersonManage,
         PersonRead, RequirePermission, Role, StudentManage, StudentRead,
@@ -71,26 +72,61 @@ async fn get_person_profiles(
 }
 
 /// Búsqueda en servidor: documento exacto o texto libre, con perfiles y chips.
+///
+/// El docente no puede usar este buscador global: aunque tiene `PersonRead`,
+/// su acceso al directorio está recortado a los cursos de su alcance.
 #[debug_handler]
 async fn search_people(
     State(ctx): State<AppContext>,
     Query(query): Query<PeopleSearchQuery>,
+    user: CurrentUser,
     _: RequirePermission<PersonRead>,
 ) -> Result<Response> {
+    if Role::from_claim(&user.0.role) == Some(Role::Teacher) {
+        return Err(errors::forbidden());
+    }
     query.validate().map_err(errors::validation_error)?;
     format::json(PeopleSearchResponse {
         items: people::search(&ctx, &query).await?,
     })
 }
 
+/// Autoriza la edición de una persona por perfil, no solo por permiso global.
+///
+/// `PersonManage` (Dirección/Coordinación) basta. Otros roles solo editan
+/// personas con el perfil que gestionan: estudiante, representante o
+/// empleado. Así Administración puede editar a un estudiante o a un
+/// representante, pero no a un empleado puro; el docente no edita el
+/// directorio.
+async fn ensure_can_edit_person(
+    ctx: &AppContext,
+    user: &CurrentUser,
+    person_id: Uuid,
+) -> Result<()> {
+    let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
+    if role.has_permission(Permission::PersonManage) {
+        return Ok(());
+    }
+    let profiles = people::profiles_on(&ctx.db, person_id).await?;
+    let allowed = (role.has_permission(Permission::StudentManage) && profiles.student.is_some())
+        || (role.has_permission(Permission::GuardianManage) && profiles.guardian.is_some())
+        || (role.has_permission(Permission::EmployeeManage) && profiles.employee.is_some());
+    if allowed {
+        Ok(())
+    } else {
+        Err(errors::forbidden())
+    }
+}
+
 #[debug_handler]
 async fn update_person(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
-    _: RequirePermission<PersonManage>,
+    user: CurrentUser,
     Json(req): Json<UpdatePersonRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;
+    ensure_can_edit_person(&ctx, &user, id).await?;
     format::json(people::update(&ctx, id, &req).await?)
 }
 
@@ -212,18 +248,23 @@ async fn create_student_full(
 async fn list_students(
     State(ctx): State<AppContext>,
     Query(query): Query<ListStudentsQuery>,
+    user: CurrentUser,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    format::json(students::list(&ctx, &query).await?)
+    // Mismo alcance que `/enrollments`: lo listado en Mi Curso se puede abrir.
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(students::list(&ctx, &query, visible.as_deref()).await?)
 }
 
 #[debug_handler]
 async fn get_student(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    format::json(students::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(students::get(&ctx, id, visible.as_deref()).await?)
 }
 
 #[debug_handler]
@@ -265,18 +306,22 @@ async fn create_guardian(
 async fn list_guardians(
     State(ctx): State<AppContext>,
     Query(query): Query<ListGuardiansQuery>,
+    user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    format::json(guardians::list(&ctx, &query).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(guardians::list(&ctx, &query, visible.as_deref()).await?)
 }
 
 #[debug_handler]
 async fn get_guardian(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    format::json(guardians::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(guardians::get(&ctx, id, visible.as_deref()).await?)
 }
 
 #[debug_handler]

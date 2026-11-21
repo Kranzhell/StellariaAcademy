@@ -103,11 +103,14 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
     ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
-        Self::paginate_directory(db, query, None).await
+        Self::paginate_directory(db, query, None, None).await
     }
 
     /// Lista representantes activos con búsqueda libre por nombre, apellido o
     /// documento (normalizado cuando el término parece una cédula).
+    ///
+    /// `allowed_ids` restringe el listado al alcance del docente (representantes
+    /// vinculados a estudiantes de sus cursos).
     ///
     /// # Errors
     ///
@@ -116,10 +119,14 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
         q: Option<&str>,
+        allowed_ids: Option<&[Uuid]>,
     ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
         let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
             .find_also_related(people::Entity);
+        if let Some(allowed_ids) = allowed_ids {
+            select = select.filter(Column::Id.is_in(allowed_ids.to_vec()));
+        }
         if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
             let normalized = people::normalize_document(
                 super::_entities::sea_orm_active_enums::DocumentType::V,

@@ -156,10 +156,18 @@ pub(crate) async fn insert_with_generated_code(
 /// Lista estudiantes activos con búsqueda en servidor, filtros de matrícula y
 /// lookups batch del curso vigente y del representante primario (sin N+1).
 ///
+/// `visible_course_ids`, cuando se aporta, recorta el listado a los estudiantes
+/// con matrícula activa en esos cursos (alcance del docente). `Some(&[])`
+/// produce una página vacía.
+///
 /// # Errors
 ///
 /// `400` si `enrollment_status` no es `enrolled` ni `unenrolled`.
-pub async fn list(ctx: &AppContext, query: &ListStudentsQuery) -> Result<Page<StudentResponse>> {
+pub async fn list(
+    ctx: &AppContext,
+    query: &ListStudentsQuery,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<Page<StudentResponse>> {
     let enrolled = match query.enrollment_status.as_deref() {
         None => None,
         Some("enrolled") => Some(true),
@@ -228,6 +236,29 @@ pub async fn list(ctx: &AppContext, query: &ListStudentsQuery) -> Result<Page<St
         allowed = Some(match allowed {
             Some(previous) => previous.intersection(&matching).copied().collect(),
             None => matching,
+        });
+    }
+
+    // Recorte del docente: mismos cursos que usa `/enrollments` para "Mi Curso".
+    if let Some(visible_course_ids) = visible_course_ids {
+        let scoped: HashSet<Uuid> = if visible_course_ids.is_empty() {
+            HashSet::new()
+        } else {
+            enrollments::Entity::find()
+                .select_only()
+                .column(enrollments::Column::StudentId)
+                .filter(enrollments::Column::DeletedAt.is_null())
+                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+                .filter(enrollments::Column::CourseId.is_in(visible_course_ids.to_vec()))
+                .into_tuple()
+                .all(&ctx.db)
+                .await?
+                .into_iter()
+                .collect()
+        };
+        allowed = Some(match allowed {
+            Some(previous) => previous.intersection(&scoped).copied().collect(),
+            None => scoped,
         });
     }
 
@@ -372,11 +403,35 @@ async fn primary_guardians(
 
 /// Devuelve un estudiante activo por id.
 ///
+/// Con `visible_course_ids` (docente) el estudiante fuera del alcance se
+/// devuelve como `404 not_found` para no revelar su existencia.
+///
 /// # Errors
 ///
-/// `404` si no existe o está borrado.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<StudentResponse> {
+/// `404` si no existe, está borrado o queda fuera del alcance del docente.
+pub async fn get(
+    ctx: &AppContext,
+    id: Uuid,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<StudentResponse> {
     let (student, person) = students::Model::find_active_with_person(&ctx.db, id).await?;
+    if let Some(course_ids) = visible_course_ids {
+        let in_scope = if course_ids.is_empty() {
+            false
+        } else {
+            enrollments::Entity::find()
+                .filter(enrollments::Column::StudentId.eq(id))
+                .filter(enrollments::Column::DeletedAt.is_null())
+                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+                .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
+                .one(&ctx.db)
+                .await?
+                .is_some()
+        };
+        if !in_scope {
+            return Err(errors::not_found_error("Student not found"));
+        }
+    }
     Ok(StudentResponse::from_parts(&student, &person))
 }
 
