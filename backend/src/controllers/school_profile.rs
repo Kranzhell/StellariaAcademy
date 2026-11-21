@@ -4,13 +4,12 @@
 //! `SchoolProfileManage` (exclusivo de la Dirección). El logo nunca viaja en
 //! JSON: se sirve por separado con ETag.
 
-use axum::body::{Body, Bytes};
 use axum::extract::{Multipart, State};
-use axum::http::{StatusCode, header};
 use loco_rs::prelude::*;
 
 use crate::{
     auth::CurrentUser,
+    controllers::logo::render_logo,
     core::authz::{RequirePermission, SchoolProfileManage},
     services::{
         audit::AuditActor,
@@ -83,44 +82,7 @@ async fn get_logo(
     _user: CurrentUser,
 ) -> Result<Response> {
     let profile = cache::cached(&ctx).await?;
-    let logo = profile
-        .logo
-        .as_ref()
-        .ok_or_else(|| crate::errors::not_found_error("School logo was not set"))?;
-    let etag = profile.etag();
-
-    if let Some(candidate) = headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-    {
-        let weak = format!("W/{etag}");
-        let matches = candidate.split(',').any(|value| {
-            let value = value.trim();
-            value == "*" || value == etag || value == weak
-        });
-        if matches {
-            return format::render()
-                .status(StatusCode::NOT_MODIFIED)
-                .header(header::ETAG, etag)
-                .header(header::CACHE_CONTROL, "private, must-revalidate")
-                .empty();
-        }
-    }
-
-    let mime = if logo.path == "/logo.jpg" {
-        "image/jpeg"
-    } else {
-        "image/png"
-    };
-    format::render()
-        .header(header::CONTENT_TYPE, mime)
-        .header(header::ETAG, etag)
-        .header(header::CACHE_CONTROL, "private, must-revalidate")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .response()
-        // Comparte el mismo `Arc` con la caché: no se copia el buffer de la imagen.
-        .body(Body::from(Bytes::from_owner(logo.bytes.clone())))
-        .map_err(Into::into)
+    render_logo(profile.as_ref(), &headers, "private, must-revalidate")
 }
 
 fn actor(user: &CurrentUser) -> AuditActor {

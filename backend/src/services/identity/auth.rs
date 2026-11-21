@@ -4,7 +4,7 @@
 //! modelos o DTOs. No conocen extractores HTTP ni `StatusCode`: el controlador
 //! extrae los claims, valida la forma y renderiza.
 
-use loco_rs::{auth::jwt, model::ModelError, prelude::*};
+use loco_rs::{auth::jwt, config::Mailer, model::ModelError, prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
 use serde_json::Map;
 use uuid::Uuid;
@@ -20,9 +20,11 @@ use crate::{
         people,
         users::{self, Model},
     },
+    services::school_profile::cache,
     views::{
         auth::{
-            BootstrapParams, CurrentResponse, ForgotParams, LoginParams, LoginResponse, ResetParams,
+            BootstrapParams, CurrentResponse, ForgotParams, LoginParams, LoginResponse,
+            PublicContextResponse, ResetParams,
         },
         directory::parse_document_type,
     },
@@ -47,6 +49,11 @@ pub async fn bootstrap(
     ctx: &AppContext,
     params: &BootstrapParams,
 ) -> Result<(Model, &'static str)> {
+    // Cerrado tras el setup inicial: se comprueba antes de abrir la transacción.
+    if !crate::app_settings::bootstrap_enabled(ctx) {
+        return Err(errors::bootstrap_disabled());
+    }
+
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
     users::acquire_bootstrap_lock(&txn).await?;
@@ -112,6 +119,49 @@ pub async fn bootstrap(
 
     let role = resolve_role(&ctx.db, user.employee_id).await?;
     Ok((user, role))
+}
+
+/// Indica si hay SMTP realmente utilizable, sin exponer host ni credenciales.
+///
+/// Función pura y unit-testeable: un mailer en modo stub, sin bloque `smtp`,
+/// con `enable: false` o con un host vacío nunca cuenta como configurado.
+#[must_use]
+pub fn smtp_configured(mailer: Option<&Mailer>) -> bool {
+    mailer.is_some_and(|mailer| {
+        !mailer.stub
+            && mailer
+                .smtp
+                .as_ref()
+                .is_some_and(|smtp| smtp.enable && !smtp.host.trim().is_empty())
+    })
+}
+
+/// Contexto público del asistente de configuración: estado de la instalación,
+/// disponibilidad de SMTP y encabezado del plantel (sin secretos ni bytes).
+///
+/// # Errors
+///
+/// Cuando falla la consulta de usuarios o la carga de la caché del perfil.
+pub async fn public_context(ctx: &AppContext) -> Result<PublicContextResponse> {
+    let initialized = Model::any_exists(&ctx.db).await?;
+    let smtp_configured = smtp_configured(ctx.config.mailer.as_ref());
+
+    let profile = cache::cached(ctx).await?;
+    let logo = if profile.has_logo() {
+        Some((profile.etag(), "/api/v1/auth/public-logo".to_owned()))
+    } else {
+        None
+    };
+
+    let setup_available = !initialized && crate::app_settings::bootstrap_enabled(ctx);
+
+    Ok(PublicContextResponse::new(
+        initialized,
+        smtp_configured,
+        profile.school_name.clone(),
+        logo,
+        setup_available,
+    ))
 }
 
 /// Inicia sesión y firma el JWT con claims tipados.
@@ -257,4 +307,61 @@ fn generate_jwt(user: &Model, secret: &str, expiration: u64, role: &str) -> Resu
     jwt::JWT::new(secret)
         .generate_token(expiration, user.id.to_string(), claims)
         .map_err(|_| errors::internal_error())
+}
+
+#[cfg(test)]
+mod tests {
+    use loco_rs::config::{Mailer, SmtpMailer};
+
+    use super::*;
+
+    fn smtp(enable: bool, host: &str) -> SmtpMailer {
+        SmtpMailer {
+            enable,
+            host: host.to_owned(),
+            port: 587,
+            secure: false,
+            tls: None,
+            auth: None,
+            hello_name: None,
+        }
+    }
+
+    #[test]
+    fn smtp_configured_is_false_without_a_usable_smtp() {
+        assert!(!smtp_configured(None));
+
+        let stub = Mailer {
+            smtp: Some(smtp(true, "smtp.example.com")),
+            stub: true,
+        };
+        assert!(!smtp_configured(Some(&stub)), "stub siempre gana");
+
+        let disabled = Mailer {
+            smtp: Some(smtp(false, "smtp.example.com")),
+            stub: false,
+        };
+        assert!(!smtp_configured(Some(&disabled)));
+
+        let blank_host = Mailer {
+            smtp: Some(smtp(true, "   ")),
+            stub: false,
+        };
+        assert!(!smtp_configured(Some(&blank_host)));
+
+        let no_smtp = Mailer {
+            smtp: None,
+            stub: false,
+        };
+        assert!(!smtp_configured(Some(&no_smtp)));
+    }
+
+    #[test]
+    fn smtp_configured_is_true_with_enabled_smtp_and_host() {
+        let mailer = Mailer {
+            smtp: Some(smtp(true, "smtp.example.com")),
+            stub: false,
+        };
+        assert!(smtp_configured(Some(&mailer)));
+    }
 }

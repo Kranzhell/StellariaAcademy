@@ -11,6 +11,13 @@
 #   STATIC_DIR / STATIC_INDEX — ubicación del bundle de Angular. Los defaults
 #   sirven para ejecutar desde `backend/`; el contenedor usa rutas absolutas.
 #   PORT (3000), BINDING (0.0.0.0), LOG_LEVEL, JWT_EXPIRATION_SECONDS, DB_*.
+#   BOOTSTRAP_ENABLED — `true` por defecto; fijar `false` tras el alta inicial.
+
+# Ajustes propios de la aplicación (leídos en src/app_settings.rs).
+# Cerrar el alta cuando ya existe el Director: no se pueden crear más usuarios
+# fundadores por el endpoint público.
+settings:
+  bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="true") %>
 
 logger:
   enable: true

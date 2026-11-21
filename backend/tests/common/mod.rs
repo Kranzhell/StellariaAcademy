@@ -31,6 +31,7 @@ use loco_rs::{
 };
 use migration::Migrator;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
+use serde_json::Value;
 use tokio::sync::OnceCell;
 use url::Url;
 use uuid::Uuid;
@@ -205,8 +206,19 @@ pub struct TestApp {
 }
 
 impl TestApp {
-    /// Crea una base efímera desde la plantilla y arranca la app contra ella.
+    /// Crea una base efímera desde la plantilla y arranca la app contra ella,
+    /// con los ajustes por defecto de `config/test.yaml`.
     pub async fn spawn() -> Self {
+        Self::spawn_inner(None).await
+    }
+
+    /// Igual que `spawn`, pero sobreescribe el bloque `settings:` de Loco en
+    /// memoria (sin variables de entorno globales ni carreras entre tests).
+    pub async fn spawn_with_settings(settings: Value) -> Self {
+        Self::spawn_inner(Some(settings)).await
+    }
+
+    async fn spawn_inner(settings: Option<Value>) -> Self {
         ensure_template().await;
 
         let db_name = format!("{TEST_DB_PREFIX}{}", Uuid::new_v4().simple());
@@ -231,6 +243,9 @@ impl TestApp {
         config.database.auto_migrate = false;
         config.database.dangerously_truncate = false;
         config.database.dangerously_recreate = false;
+        if let Some(settings) = settings {
+            config.settings = Some(settings);
+        }
 
         let boot = <App as Hooks>::boot(StartMode::ServerOnly, &Environment::Test, config)
             .await

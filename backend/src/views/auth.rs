@@ -112,6 +112,41 @@ impl LoginResponse {
     }
 }
 
+/// Contexto público para el asistente de configuración del frontend.
+///
+/// Solo expone booleanos y metadatos del encabezado del plantel: nunca
+/// secreto de SMTP ni bytes del logo (ese se sirve por `/public-logo`).
+#[derive(Debug, Deserialize, Serialize)]
+pub struct PublicContextResponse {
+    pub initialized: bool,
+    pub smtp_configured: bool,
+    pub school_name: Option<String>,
+    pub logo_etag: Option<String>,
+    pub logo_url: Option<String>,
+    pub setup_available: bool,
+}
+
+impl PublicContextResponse {
+    #[must_use]
+    pub fn new(
+        initialized: bool,
+        smtp_configured: bool,
+        school_name: Option<String>,
+        logo: Option<(String, String)>,
+        setup_available: bool,
+    ) -> Self {
+        let (logo_etag, logo_url) = logo.unzip();
+        Self {
+            initialized,
+            smtp_configured,
+            school_name,
+            logo_etag,
+            logo_url,
+            setup_available,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub user_id: Uuid,

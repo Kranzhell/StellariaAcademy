@@ -5,6 +5,7 @@ pub mod directory;
 pub mod enrollments;
 pub mod grading;
 pub mod health;
+pub mod logo;
 pub mod probe;
 pub mod scheduling;
 pub mod school_profile;

@@ -4,6 +4,11 @@
 # los tests de integración sean deterministas. NUNCA apuntar esta URL a la
 # base de desarrollo.
 
+# Ajustes propios de la aplicación (leídos en src/app_settings.rs).
+# Los tests que cierran el alta sobreescriben `config.settings` en memoria.
+settings:
+  bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="true") %>
+
 logger:
   enable: false
   pretty_backtrace: true

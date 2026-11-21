@@ -4,13 +4,14 @@
 //! dominio y mapea la respuesta. La lógica de negocio vive en
 //! `services/identity/`.
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use loco_rs::prelude::*;
 
 use crate::{
     auth::CurrentUser,
+    controllers::logo::render_logo,
     errors,
-    services::identity::auth as auth_service,
+    services::{identity::auth as auth_service, school_profile::cache},
     views::auth::{BootstrapParams, BootstrapResponse, ForgotParams, LoginParams, ResetParams},
 };
 
@@ -66,6 +67,25 @@ async fn current(user: CurrentUser, State(ctx): State<AppContext>) -> Result<Res
     format::json(auth_service::current(&ctx, user.0.sub, &user.0.role).await?)
 }
 
+/// Estado público para el asistente de configuración del frontend.
+///
+/// No exige JWT: solo expone booleanos y metadatos del encabezado del plantel.
+#[debug_handler]
+async fn public_context(State(ctx): State<AppContext>) -> Result<Response> {
+    format::json(auth_service::public_context(&ctx).await?)
+}
+
+/// Logo del plantel servido públicamente para el encabezado del asistente.
+#[debug_handler]
+async fn public_logo(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Response> {
+    let profile = cache::cached(&ctx).await?;
+    render_logo(
+        profile.as_ref(),
+        &headers,
+        "public, max-age=86400, must-revalidate",
+    )
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
@@ -74,4 +94,6 @@ pub fn routes() -> Routes {
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/current", get(current))
+        .add("/public-context", get(public_context))
+        .add("/public-logo", get(public_logo))
 }

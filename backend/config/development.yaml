@@ -3,6 +3,11 @@
 # Las variables se interpolan desde el entorno (o desde `backend/.env`,
 # que el binario carga con dotenvy). Ver `.env.example`.
 
+# Ajustes propios de la aplicación (leídos en src/app_settings.rs).
+# `true` permite el alta inicial; fijar `false` tras crear al Director.
+settings:
+  bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="true") %>
+
 logger:
   enable: true
   pretty_backtrace: true

@@ -34,6 +34,13 @@ Edita `.env.prod`:
   caracteres reservados de URL, usa percent-encoding).
 - `JWT_SECRET` debe ser base64 válido de al menos 32 caracteres.
 - `RUN_SEED=true` solo en el primer arranque con volumen vacío (demo).
+- `BOOTSTRAP_ENABLED=true` permite el alta inicial (`POST /api/v1/auth/bootstrap`).
+  Fíjalo a `false` en cuanto exista el Director (o tras el seed demo) para
+  cerrar el registro fundador: el endpoint responde `403 bootstrap_disabled` y
+  `GET /api/v1/auth/public-context` devuelve `setup_available: false`.
+  En Docker la variable debe pasarse también al servicio `app` de
+  `docker-compose.prod.yml` (sección `environment`) para que Loco la lea desde
+  `config/production.yaml`.
 - `APP_PORT=3000`; `APP_BIND=127.0.0.1` es suficiente para Port Forwarding.
 - `TZ=America/Caracas` viene con `tzdata` en la imagen.
 

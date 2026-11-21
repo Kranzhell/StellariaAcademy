@@ -81,6 +81,16 @@ pub fn bootstrap_done() -> Error {
     )
 }
 
+/// `403 bootstrap_disabled` — el alta inicial está cerrada en este despliegue.
+#[must_use]
+pub fn bootstrap_disabled() -> Error {
+    custom(
+        StatusCode::FORBIDDEN,
+        "bootstrap_disabled",
+        "Bootstrap is disabled for this deployment",
+    )
+}
+
 /// `409 email_taken` — el email ya está registrado.
 #[must_use]
 pub fn email_taken() -> Error {
