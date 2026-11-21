@@ -117,8 +117,13 @@ impl Model {
     pub async fn paginate(
         db: &DatabaseConnection,
         query: &PaginationQuery,
+        status: Option<super::_entities::sea_orm_active_enums::SchoolYearStatus>,
     ) -> Result<PageResponse<Self>> {
-        let select = Entity::find().order_by_desc(Column::StartDate);
+        let mut select = Entity::find();
+        if let Some(status) = status {
+            select = select.filter(Column::Status.eq(status));
+        }
+        let select = select.order_by_desc(Column::StartDate);
         paginate_query(db, select, None, query).await
     }
 }

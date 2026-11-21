@@ -6,7 +6,7 @@
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use loco_rs::{model::query::PaginationQuery, prelude::*};
+use loco_rs::prelude::*;
 use uuid::Uuid;
 
 use crate::{
@@ -18,7 +18,8 @@ use crate::{
         audit::AuditActor,
     },
     views::academic_calendar::{
-        CreateSchoolYearRequest, UpdateLevelRequest, UpdateSchoolYearRequest, UpdateTermRequest,
+        CreateSchoolYearRequest, ListSchoolYearsQuery, UpdateLevelRequest, UpdateSchoolYearRequest,
+        UpdateTermRequest,
     },
 };
 
@@ -27,10 +28,10 @@ use crate::{
 #[debug_handler]
 async fn list_school_years(
     State(ctx): State<AppContext>,
-    Query(pagination): Query<PaginationQuery>,
+    Query(query): Query<ListSchoolYearsQuery>,
     _: RequirePermission<AcademicCalendarRead>,
 ) -> Result<Response> {
-    format::json(years::list(&ctx, &pagination).await?)
+    format::json(years::list(&ctx, &query).await?)
 }
 
 #[debug_handler]

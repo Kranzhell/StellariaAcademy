@@ -8,18 +8,18 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::GenderType,
+        _entities::sea_orm_active_enums::{DocumentType, GenderType},
         employees, guardians,
         people::{self, ActiveModel, Model},
-        students,
+        student_guardians, students,
     },
     services::directory::{map_unique_violation, trimmed_opt, trimmed_text},
     views::{
         common::Page,
         directory::{
-            EmployeeProfileRef, GuardianProfileRef, PersonInput, PersonProfilesResponse,
-            PersonResponse, StudentProfileRef, UpdatePersonRequest, employee_type_to_str,
-            parse_document_type, parse_gender,
+            EmployeeProfileRef, GuardianProfileRef, PeopleSearchQuery, PersonInput,
+            PersonProfilesResponse, PersonResponse, PersonSearchHit, StudentProfileRef,
+            UpdatePersonRequest, employee_type_to_str, parse_document_type, parse_gender,
         },
     },
 };
@@ -51,6 +51,23 @@ pub(crate) async fn create_in_txn(
     txn: &sea_orm::DatabaseTransaction,
     req: &PersonInput,
     now: DateTimeWithTimeZone,
+) -> Result<Model> {
+    create_in_txn_with_code(txn, req, now, "person_document_taken").await
+}
+
+/// Igual que [`create_in_txn`] pero con el código de conflicto parametrizable.
+/// Las altas compuestas lo usan para devolver `guardian_document_taken` cuando
+/// la cédula duplicada pertenece a un representante nuevo.
+///
+/// # Errors
+///
+/// `400` si el documento no es válido; `409 <conflict_code>` si el documento
+/// activo ya existe.
+pub(crate) async fn create_in_txn_with_code(
+    txn: &sea_orm::DatabaseTransaction,
+    req: &PersonInput,
+    now: DateTimeWithTimeZone,
+    conflict_code: &'static str,
 ) -> Result<Model> {
     let document_type = req
         .document_type
@@ -91,7 +108,7 @@ pub(crate) async fn create_in_txn(
         map_unique_violation(
             err,
             "ux_people_document_active",
-            "person_document_taken",
+            conflict_code,
             "A person with this document already exists",
         )
     })
@@ -121,8 +138,19 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<PersonResponse> {
 /// `404` si la persona no existe o está borrada; error de base en otro caso.
 pub async fn profiles(ctx: &AppContext, id: Uuid) -> Result<PersonProfilesResponse> {
     Model::find_active_by_id(&ctx.db, id).await?;
+    profiles_on(&ctx.db, id).await
+}
 
-    let employee = employees::Model::find_active_by_person_id(&ctx.db, id)
+/// Perfiles activos de una persona sobre cualquier conexión (pool o txn).
+///
+/// # Errors
+///
+/// Cuando falla alguna de las tres consultas de perfiles.
+pub(crate) async fn profiles_on(
+    db: &sea_orm::DatabaseConnection,
+    id: Uuid,
+) -> Result<PersonProfilesResponse> {
+    let employee = employees::Model::find_active_by_person_id(db, id)
         .await?
         .map(|employee| EmployeeProfileRef {
             id: employee.id,
@@ -130,13 +158,13 @@ pub async fn profiles(ctx: &AppContext, id: Uuid) -> Result<PersonProfilesRespon
             employee_type: employee_type_to_str(employee.employee_type).to_string(),
             position: employee.position.clone(),
         });
-    let student = students::Model::find_active_by_person_id(&ctx.db, id)
+    let student = students::Model::find_active_by_person_id(db, id)
         .await?
         .map(|student| StudentProfileRef {
             id: student.id,
             student_code: student.student_code.clone(),
         });
-    let guardian = guardians::Model::find_active_by_person_id(&ctx.db, id)
+    let guardian = guardians::Model::find_active_by_person_id(db, id)
         .await?
         .map(|guardian| GuardianProfileRef {
             id: guardian.id,
@@ -203,4 +231,68 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     active.deleted_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
     active.update(&ctx.db).await?;
     Ok(())
+}
+
+/// Busca personas con perfiles y cantidad de vínculos, máximo 10 resultados.
+///
+/// El ordenprioriza coincidencia exacta de documento, después prefijo de
+/// apellido y finalmente apellido/nombre ascendente.
+///
+/// # Errors
+///
+/// `400` si el tipo de documento no es oficial; error de base en otro caso.
+pub async fn search(ctx: &AppContext, query: &PeopleSearchQuery) -> Result<Vec<PersonSearchHit>> {
+    let (document_type, normalized_document) = match (
+        query.document_type.as_deref(),
+        query.document_number.as_deref(),
+    ) {
+        (Some(raw_type), Some(raw_number)) => {
+            let parsed = parse_document_type(raw_type).map_err(errors::validation_error)?;
+            (
+                Some(parsed),
+                Some(people::normalize_document(parsed, raw_number)),
+            )
+        }
+        _ => (None, None),
+    };
+    let term = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+
+    let mut rows =
+        Model::search(&ctx.db, document_type, normalized_document.as_deref(), term).await?;
+
+    if let Some(term) = term {
+        let lower = term.to_lowercase();
+        let normalized_term = people::normalize_document(DocumentType::V, term);
+        rows.sort_by(|left, right| {
+            let exact = |person: &Model| {
+                normalized_term.len() >= 5
+                    && person.document_number.as_deref() == Some(normalized_term.as_str())
+            };
+            let prefix = |person: &Model| person.last_names.to_lowercase().starts_with(&lower);
+            exact(left)
+                .cmp(&exact(right))
+                .reverse()
+                .then_with(|| prefix(left).cmp(&prefix(right)).reverse())
+                .then_with(|| left.last_names.cmp(&right.last_names))
+                .then_with(|| left.first_names.cmp(&right.first_names))
+        });
+    }
+    rows.truncate(10);
+
+    let mut hits = Vec::with_capacity(rows.len());
+    for person in rows {
+        let profiles = profiles_on(&ctx.db, person.id).await?;
+        let linked_students_count = match profiles.guardian.as_ref() {
+            Some(guardian) => {
+                student_guardians::Model::count_links_for_guardian(&ctx.db, guardian.id).await?
+            }
+            None => 0,
+        };
+        hits.push(PersonSearchHit {
+            person: PersonResponse::from(&person),
+            profiles,
+            linked_students_count,
+        });
+    }
+    Ok(hits)
 }

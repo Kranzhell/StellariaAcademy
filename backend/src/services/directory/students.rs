@@ -1,17 +1,19 @@
 //! Casos de uso del directorio: estudiantes.
 
-use loco_rs::model::query::PaginationQuery;
+use std::collections::{HashMap, HashSet};
+
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseTransaction, DbErr, TransactionTrait,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseTransaction, DbErr, QuerySelect,
+    TransactionTrait, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
-        people,
+        _entities::sea_orm_active_enums::{DocumentType, EnrollmentStatus},
+        academic_levels, courses, enrollments, guardians, people, school_years, student_guardians,
         students::{self, ActiveModel},
     },
     services::directory::{
@@ -20,7 +22,10 @@ use crate::{
     },
     views::{
         common::Page,
-        directory::{CreateStudentRequest, StudentResponse, UpdateStudentRequest},
+        directory::{
+            CourseRef, CreateStudentRequest, GuardianRef, ListStudentsQuery, StudentResponse,
+            UpdateStudentRequest, relationship_to_str,
+        },
     },
 };
 
@@ -38,9 +43,28 @@ pub async fn create(ctx: &AppContext, req: &CreateStudentRequest) -> Result<Stud
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
 
     let txn = ctx.db.begin().await?;
-    let person_id = resolve_or_create_person(&txn, req.person_id, req.person.as_ref(), now).await?;
+    let (model, person_id) = create_in_txn(&txn, req, now).await?;
+    txn.commit().await?;
 
-    if students::Model::exists_for_person(&txn, person_id).await? {
+    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
+    Ok(StudentResponse::from_parts(&model, &person))
+}
+
+/// Resuelve la persona, valida la unicidad e inserta el estudiante dentro de
+/// una transacción abierta. Compartido por el alta suelta y `POST /students/full`.
+///
+/// # Errors
+///
+/// `400` si los datos no son válidos; `404` si `person_id` no existe;
+/// `409 person_already_student` / `409 student_code_taken`.
+pub(crate) async fn create_in_txn(
+    txn: &DatabaseTransaction,
+    req: &CreateStudentRequest,
+    now: DateTimeWithTimeZone,
+) -> Result<(students::Model, Uuid)> {
+    let person_id = resolve_or_create_person(txn, req.person_id, req.person.as_ref(), now).await?;
+
+    if students::Model::exists_for_person(txn, person_id).await? {
         return Err(errors::business_conflict(
             "person_already_student",
             "This person is already registered as a student",
@@ -48,15 +72,12 @@ pub async fn create(ctx: &AppContext, req: &CreateStudentRequest) -> Result<Stud
     }
 
     let model = match trimmed_opt(&req.student_code) {
-        Some(code) => insert_student(&txn, person_id, Some(code.clone()), req.admission_date, now)
+        Some(code) => insert_student(txn, person_id, Some(code.clone()), req.admission_date, now)
             .await
             .map_err(|err| map_code_collision(err, &code))?,
-        None => insert_with_generated_code(&txn, person_id, req.admission_date, now).await?,
+        None => insert_with_generated_code(txn, person_id, req.admission_date, now).await?,
     };
-    txn.commit().await?;
-
-    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
-    Ok(StudentResponse::from_parts(&model, &person))
+    Ok((model, person_id))
 }
 
 /// Inserta la fila de estudiante con el código indicado.
@@ -93,7 +114,7 @@ fn map_code_collision(err: DbErr, code: &str) -> Error {
 /// Inserta con un código secuencial libre. Cada intento usa un SAVEPOINT: en
 /// PostgreSQL una violación de índice único deja la transacción abortada
 /// (`25P02`) y solo `ROLLBACK TO SAVEPOINT` permite seguir dentro de ella.
-async fn insert_with_generated_code(
+pub(crate) async fn insert_with_generated_code(
     txn: &DatabaseTransaction,
     person_id: Uuid,
     admission_date: Option<chrono::NaiveDate>,
@@ -132,13 +153,221 @@ async fn insert_with_generated_code(
     ))
 }
 
-/// Lista estudiantes activos paginados.
-pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<StudentResponse>> {
-    let page = students::Model::paginate_active_with_person(&ctx.db, query).await?;
+/// Lista estudiantes activos con búsqueda en servidor, filtros de matrícula y
+/// lookups batch del curso vigente y del representante primario (sin N+1).
+///
+/// # Errors
+///
+/// `400` si `enrollment_status` no es `enrolled` ni `unenrolled`.
+pub async fn list(ctx: &AppContext, query: &ListStudentsQuery) -> Result<Page<StudentResponse>> {
+    let enrolled = match query.enrollment_status.as_deref() {
+        None => None,
+        Some("enrolled") => Some(true),
+        Some("unenrolled") => Some(false),
+        Some(other) => {
+            return Err(errors::validation_error(format!(
+                "invalid enrollment_status '{other}' (expected enrolled or unenrolled)"
+            )));
+        }
+    };
+
+    let resolved_year_id = if query.school_year_id.is_some() {
+        query.school_year_id
+    } else {
+        school_years::Model::find_active_excluding(&ctx.db, None)
+            .await?
+            .map(|year| year.id)
+    };
+
+    let mut allowed: Option<HashSet<Uuid>> = None;
+    if query.school_year_id.is_some() || query.course_id.is_some() {
+        let mut select = enrollments::Entity::find()
+            .select_only()
+            .column(enrollments::Column::StudentId)
+            .filter(enrollments::Column::DeletedAt.is_null())
+            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active));
+        if let Some(year_id) = query.school_year_id {
+            select = select.filter(enrollments::Column::SchoolYearId.eq(year_id));
+        }
+        if let Some(course_id) = query.course_id {
+            select = select.filter(enrollments::Column::CourseId.eq(course_id));
+        }
+        let ids: Vec<Uuid> = select.into_tuple().all(&ctx.db).await?;
+        allowed = Some(ids.into_iter().collect());
+    }
+
+    if let Some(want_enrolled) = enrolled {
+        let enrolled_ids: HashSet<Uuid> = match resolved_year_id {
+            Some(year_id) => enrollments::Entity::find()
+                .select_only()
+                .column(enrollments::Column::StudentId)
+                .filter(enrollments::Column::DeletedAt.is_null())
+                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+                .filter(enrollments::Column::SchoolYearId.eq(year_id))
+                .into_tuple()
+                .all(&ctx.db)
+                .await?
+                .into_iter()
+                .collect(),
+            None => HashSet::new(),
+        };
+        let matching = if want_enrolled {
+            enrolled_ids
+        } else {
+            let all: Vec<Uuid> = students::Entity::find()
+                .select_only()
+                .column(students::Column::Id)
+                .filter(students::Column::DeletedAt.is_null())
+                .into_tuple()
+                .all(&ctx.db)
+                .await?;
+            all.into_iter()
+                .filter(|id| !enrolled_ids.contains(id))
+                .collect()
+        };
+        allowed = Some(match allowed {
+            Some(previous) => previous.intersection(&matching).copied().collect(),
+            None => matching,
+        });
+    }
+
+    let allowed_ids: Option<Vec<Uuid>> = allowed.map(|set| set.into_iter().collect());
+    let normalized_document = query.q.as_deref().and_then(|term| {
+        let normalized = people::normalize_document(DocumentType::V, term.trim());
+        (normalized.len() >= 5).then_some(normalized)
+    });
+    let page = students::Model::paginate_directory(
+        &ctx.db,
+        &query.pagination,
+        query.q.as_deref(),
+        normalized_document.as_deref(),
+        allowed_ids.as_deref(),
+    )
+    .await?;
+
+    let student_ids: Vec<Uuid> = page.page.iter().map(|(student, _)| student.id).collect();
+    let course_refs = current_courses(&ctx.db, &student_ids, resolved_year_id).await?;
+    let guardian_refs = primary_guardians(&ctx.db, &student_ids).await?;
+
     Ok(Page::map(page, |(student, person)| {
         let person = person.expect("student.person_id is NOT NULL and FK-enforced");
-        StudentResponse::from_parts(&student, &person)
+        let mut response = StudentResponse::from_parts(&student, &person);
+        response.current_course = course_refs.get(&student.id).cloned();
+        response.primary_guardian = guardian_refs.get(&student.id).cloned();
+        response
     }))
+}
+
+/// Cursos vigentes de los estudiantes en el año resuelto, en lote.
+async fn current_courses(
+    db: &sea_orm::DatabaseConnection,
+    student_ids: &[Uuid],
+    school_year_id: Option<Uuid>,
+) -> Result<HashMap<Uuid, CourseRef>> {
+    let Some(school_year_id) = school_year_id else {
+        return Ok(HashMap::new());
+    };
+    if student_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows: Vec<(Uuid, Uuid)> = enrollments::Entity::find()
+        .select_only()
+        .column(enrollments::Column::StudentId)
+        .column(enrollments::Column::CourseId)
+        .filter(enrollments::Column::StudentId.is_in(student_ids.to_vec()))
+        .filter(enrollments::Column::SchoolYearId.eq(school_year_id))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .into_tuple()
+        .all(db)
+        .await?;
+    let course_ids: Vec<Uuid> = rows.iter().map(|(_, course_id)| *course_id).collect();
+    if course_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let courses = courses::Entity::find()
+        .filter(courses::Column::Id.is_in(course_ids))
+        .all(db)
+        .await?;
+    let level_ids: Vec<Uuid> = courses
+        .iter()
+        .map(|course| course.academic_level_id)
+        .collect();
+    let levels = academic_levels::Entity::find()
+        .filter(academic_levels::Column::Id.is_in(level_ids))
+        .all(db)
+        .await?;
+    let level_names: HashMap<Uuid, String> = levels
+        .into_iter()
+        .map(|level| (level.id, level.name))
+        .collect();
+    let course_map: HashMap<Uuid, courses::Model> = courses
+        .into_iter()
+        .map(|course| (course.id, course))
+        .collect();
+    Ok(rows
+        .into_iter()
+        .filter_map(|(student_id, course_id)| {
+            let course = course_map.get(&course_id)?;
+            Some((
+                student_id,
+                CourseRef {
+                    id: course_id,
+                    level_name: level_names.get(&course.academic_level_id)?.clone(),
+                    section: course.section.clone(),
+                },
+            ))
+        })
+        .collect())
+}
+
+/// Representantes primarios de los estudiantes, en lote.
+async fn primary_guardians(
+    db: &sea_orm::DatabaseConnection,
+    student_ids: &[Uuid],
+) -> Result<HashMap<Uuid, GuardianRef>> {
+    let links = student_guardians::Model::list_primary_for_students(db, student_ids).await?;
+    if links.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let guardian_ids: Vec<Uuid> = links.iter().map(|link| link.guardian_id).collect();
+    let guardians = guardians::Entity::find()
+        .filter(guardians::Column::Id.is_in(guardian_ids))
+        .all(db)
+        .await?;
+    let guardian_map: HashMap<Uuid, guardians::Model> = guardians
+        .into_iter()
+        .map(|guardian| (guardian.id, guardian))
+        .collect();
+    let person_ids: Vec<Uuid> = guardian_map
+        .values()
+        .map(|guardian| guardian.person_id)
+        .collect();
+    let people = people::Entity::find()
+        .filter(people::Column::Id.is_in(person_ids))
+        .all(db)
+        .await?;
+    let person_map: HashMap<Uuid, people::Model> = people
+        .into_iter()
+        .map(|person| (person.id, person))
+        .collect();
+    Ok(links
+        .into_iter()
+        .filter_map(|link| {
+            let guardian = guardian_map.get(&link.guardian_id)?;
+            let person = person_map.get(&guardian.person_id)?;
+            Some((
+                link.student_id,
+                GuardianRef {
+                    id: guardian.id,
+                    first_names: person.first_names.clone(),
+                    last_names: person.last_names.clone(),
+                    relationship: relationship_to_str(link.relationship).to_string(),
+                    document_number: person.document_number.clone(),
+                },
+            ))
+        })
+        .collect())
 }
 
 /// Devuelve un estudiante activo por id.

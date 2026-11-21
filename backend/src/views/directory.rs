@@ -16,6 +16,9 @@ use crate::models::_entities::{
     student_guardians, students,
 };
 use crate::models::people;
+use crate::models::users::{self as user_rules, RegisterParams};
+use crate::views::enrollments::EnrollmentResponse;
+use crate::views::users::UserResponse;
 
 // =============================================================================
 // Helpers enum <-> string
@@ -475,6 +478,11 @@ pub struct EmployeeResponse {
     pub hired_on: Option<NaiveDate>,
     pub ended_on: Option<NaiveDate>,
     pub person: PersonResponse,
+    /// Indica si el empleado tiene cuenta de acceso (solo se calcula en el
+    /// listado; `false` en el alta y en el detalle).
+    pub has_user: bool,
+    /// `true` cuando la cuenta vinculada está activa.
+    pub user_active: bool,
 }
 
 impl EmployeeResponse {
@@ -490,15 +498,18 @@ impl EmployeeResponse {
             hired_on: employee.hired_on,
             ended_on: employee.ended_on,
             person: PersonResponse::from(person),
+            has_user: false,
+            user_active: false,
         }
     }
 }
 
-/// Query string de `GET /api/v1/employees`: filtro opcional por tipo +
-/// paginación Loco (`page`/`page_size`).
+/// Query string de `GET /api/v1/employees`: filtro opcional por tipo,
+/// búsqueda libre y paginación Loco (`page`/`page_size`).
 #[derive(Debug, Deserialize)]
 pub struct ListEmployeesQuery {
     pub employee_type: Option<String>,
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -575,6 +586,14 @@ pub struct StudentResponse {
     pub admission_date: Option<NaiveDate>,
     pub exit_date: Option<NaiveDate>,
     pub person: PersonResponse,
+    /// Curso de la matrícula vigente en el año resuelto. Solo se rellena en
+    /// `GET /students`; se omite en el detalle y en las altas para no romper el
+    /// contrato existente.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_course: Option<CourseRef>,
+    /// Representante primario del estudiante. Mismo criterio aditivo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary_guardian: Option<GuardianRef>,
 }
 
 impl StudentResponse {
@@ -587,8 +606,47 @@ impl StudentResponse {
             admission_date: student.admission_date,
             exit_date: student.exit_date,
             person: PersonResponse::from(person),
+            current_course: None,
+            primary_guardian: None,
         }
     }
+}
+
+/// Curso resumido que acompaña a cada item del listado de estudiantes.
+#[derive(Debug, Clone, Serialize)]
+pub struct CourseRef {
+    pub id: Uuid,
+    pub level_name: String,
+    pub section: String,
+}
+
+/// Representante primario resumido del listado de estudiantes.
+#[derive(Debug, Clone, Serialize)]
+pub struct GuardianRef {
+    pub id: Uuid,
+    pub first_names: String,
+    pub last_names: String,
+    pub relationship: String,
+    pub document_number: Option<String>,
+}
+
+/// Query string de `GET /api/v1/students`.
+#[derive(Debug, Deserialize)]
+pub struct ListStudentsQuery {
+    pub q: Option<String>,
+    pub school_year_id: Option<Uuid>,
+    pub course_id: Option<Uuid>,
+    pub enrollment_status: Option<String>,
+    #[serde(flatten)]
+    pub pagination: PaginationQuery,
+}
+
+/// Query string de `GET /api/v1/guardians`.
+#[derive(Debug, Deserialize)]
+pub struct ListGuardiansQuery {
+    pub q: Option<String>,
+    #[serde(flatten)]
+    pub pagination: PaginationQuery,
 }
 
 // =============================================================================
@@ -702,6 +760,63 @@ pub struct PersonProfilesResponse {
 }
 
 // =============================================================================
+// Búsqueda de personas
+// =============================================================================
+
+/// Query string de `GET /api/v1/people/search`: documento exacto (tipo +
+/// número) o búsqueda libre `q` (mínimo 3 caracteres), de forma excluyente.
+#[derive(Debug, Deserialize)]
+pub struct PeopleSearchQuery {
+    pub document_type: Option<String>,
+    pub document_number: Option<String>,
+    pub q: Option<String>,
+}
+
+impl PeopleSearchQuery {
+    /// Valida la forma excluyente de los parámetros.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        let has_document = self.document_type.is_some() || self.document_number.is_some();
+        let has_q = self.q.as_ref().is_some_and(|q| !q.trim().is_empty());
+        match (has_document, has_q) {
+            (true, true) | (false, false) => {
+                Err("provide either document_type+document_number or q, not both".to_string())
+            }
+            (true, false) => validate_document_pair(
+                self.document_type.as_deref(),
+                self.document_number.as_deref(),
+            ),
+            (false, true) => {
+                let q = self.q.as_deref().unwrap_or_default().trim();
+                if q.chars().count() < 3 {
+                    return Err("q must be at least 3 characters".to_string());
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Resultado de `GET /api/v1/people/search`: datos de la persona aplanados,
+/// perfiles vinculados y cantidad de vínculos como representante.
+#[derive(Debug, Serialize)]
+pub struct PersonSearchHit {
+    #[serde(flatten)]
+    pub person: PersonResponse,
+    pub profiles: PersonProfilesResponse,
+    pub linked_students_count: u64,
+}
+
+/// Respuesta de `GET /api/v1/people/search`.
+#[derive(Debug, Serialize)]
+pub struct PeopleSearchResponse {
+    pub items: Vec<PersonSearchHit>,
+}
+
+// =============================================================================
 // Relación estudiante-representante
 // =============================================================================
 
@@ -775,4 +890,142 @@ fn validate_person_source(
         (Some(_), None) => Ok(()),
         (None, Some(person)) => person.validate(),
     }
+}
+
+// =============================================================================
+// Altas atómicas (Bloque 3)
+// =============================================================================
+
+/// Representante dentro del alta completa de estudiante. Debe enviarse
+/// exactamente una de `guardian_id`, `person_id` o `person`.
+#[derive(Debug, Deserialize)]
+pub struct FullGuardianInput {
+    pub guardian_id: Option<Uuid>,
+    pub person_id: Option<Uuid>,
+    pub person: Option<PersonInput>,
+    pub occupation: Option<String>,
+    pub relationship: String,
+    #[serde(default)]
+    pub is_primary: bool,
+    #[serde(default)]
+    pub can_pick_up: bool,
+    #[serde(default = "default_true")]
+    pub receives_notifications: bool,
+}
+
+impl FullGuardianInput {
+    /// Valida la forma excluyente de la persona y el parentesco.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        match (self.guardian_id, self.person_id, self.person.as_ref()) {
+            (Some(_), None, None) | (None, Some(_), None) => {}
+            (None, None, Some(person)) => person.validate()?,
+            _ => {
+                return Err("provide exactly one of guardian_id, person_id or person".to_string());
+            }
+        }
+        parse_relationship(&self.relationship)?;
+        if let Some(occupation) = self.occupation.as_deref()
+            && occupation.trim().chars().count() > 150
+        {
+            return Err("occupation must be at most 150 characters".to_string());
+        }
+        Ok(())
+    }
+}
+
+/// Matrícula opcional dentro del alta completa de estudiante.
+#[derive(Debug, Deserialize)]
+pub struct FullEnrollmentInput {
+    pub course_id: Uuid,
+    pub enrollment_date: Option<NaiveDate>,
+}
+
+/// Payload de `POST /api/v1/students/full`.
+#[derive(Debug, Deserialize)]
+pub struct CreateStudentFullRequest {
+    pub student: CreateStudentRequest,
+    #[serde(default)]
+    pub guardians: Vec<FullGuardianInput>,
+    pub enrollment: Option<FullEnrollmentInput>,
+}
+
+impl CreateStudentFullRequest {
+    /// Valida el estudiante y cada representante. La unicidad de primario se
+    /// comprueba dentro de la transacción del servicio: dos `is_primary: true`
+    /// responden `409 duplicate_primary_guardian` y revierten todo el payload.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        self.student.validate()?;
+        for guardian in &self.guardians {
+            guardian.validate()?;
+        }
+        Ok(())
+    }
+}
+
+/// Respuesta de `POST /api/v1/students/full`.
+#[derive(Debug, Serialize)]
+pub struct CreateStudentFullResponse {
+    pub student: StudentResponse,
+    pub guardians: Vec<StudentGuardianResponse>,
+    pub enrollment: Option<EnrollmentResponse>,
+}
+
+/// Cuenta de acceso opcional dentro del alta completa de empleado.
+#[derive(Debug, Deserialize)]
+pub struct FullAccountInput {
+    pub username: String,
+    pub email: String,
+    pub password: String,
+}
+
+impl FullAccountInput {
+    /// Aplica las mismas reglas de alias, email y contraseña que `/users`.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        user_rules::validate_register_params(&RegisterParams {
+            username: self.username.clone(),
+            email: self.email.clone(),
+            password: self.password.clone(),
+        })
+    }
+}
+
+/// Payload de `POST /api/v1/employees/full`.
+#[derive(Debug, Deserialize)]
+pub struct CreateEmployeeFullRequest {
+    pub employee: CreateEmployeeRequest,
+    pub account: Option<FullAccountInput>,
+}
+
+impl CreateEmployeeFullRequest {
+    /// Valida el empleado y, si viene, la cuenta.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        self.employee.validate()?;
+        if let Some(account) = self.account.as_ref() {
+            account.validate()?;
+        }
+        Ok(())
+    }
+}
+
+/// Respuesta de `POST /api/v1/employees/full`.
+#[derive(Debug, Serialize)]
+pub struct CreateEmployeeFullResponse {
+    pub employee: EmployeeResponse,
+    pub user: Option<UserResponse>,
 }

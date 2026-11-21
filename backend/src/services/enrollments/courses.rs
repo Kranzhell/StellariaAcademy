@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter,
+    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, ExprTrait, QueryFilter, QuerySelect,
     entity::prelude::DateTimeWithTimeZone, sea_query::Expr,
 };
 use uuid::Uuid;
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::AcademicStage,
+        _entities::sea_orm_active_enums::{AcademicStage, EnrollmentStatus},
         academic_levels, course_subjects,
         courses::{ActiveModel, Model},
         employees, enrollments, schedule_slots, school_years, subjects, teacher_assignments,
@@ -336,16 +336,49 @@ pub async fn list(
         years.into_iter().map(|year| (year.id, year)).collect();
     let courses: Vec<&Model> = page.page.iter().map(|(course, _level)| course).collect();
     let mut teams = course_teams(&ctx.db, &courses).await?;
+    let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
+    let enrollment_counts = count_active_enrollments(&ctx.db, &course_ids).await?;
 
     Ok(Page::map(page, |(course, level)| {
         let level = level.expect("course.academic_level_id is NOT NULL and FK-enforced");
-        CourseResponse::from_parts(
+        let mut response = CourseResponse::from_parts(
             &course,
             &level,
             year_map.get(&course.school_year_id),
             teams.remove(&course.id).unwrap_or_default(),
-        )
+        );
+        response.enrolled_count = Some(enrollment_counts.get(&course.id).copied().unwrap_or(0));
+        response
     }))
+}
+
+/// Cuenta matrículas vivas por curso en una sola consulta (`GROUP BY`).
+///
+/// # Errors
+///
+/// Cuando falla la consulta.
+pub(crate) async fn count_active_enrollments(
+    db: &impl sea_orm::ConnectionTrait,
+    course_ids: &[Uuid],
+) -> Result<HashMap<Uuid, u64>> {
+    if course_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows: Vec<(Uuid, i64)> = enrollments::Entity::find()
+        .select_only()
+        .column(enrollments::Column::CourseId)
+        .column_as(Expr::col(enrollments::Column::Id).count(), "total")
+        .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .group_by(enrollments::Column::CourseId)
+        .into_tuple()
+        .all(db)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(course_id, count)| (course_id, Ord::max(count, 0) as u64))
+        .collect())
 }
 
 /// Devuelve un curso activo por id.

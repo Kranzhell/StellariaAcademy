@@ -6,10 +6,12 @@
 //! de violaciones de índices únicos y resolución de persona existente/nueva.
 
 pub mod employees;
+pub mod employees_full;
 pub mod guardians;
 pub mod links;
 pub mod people;
 pub mod students;
+pub mod students_full;
 
 use loco_rs::prelude::*;
 use sea_orm::{DbErr, RuntimeErr, entity::prelude::DateTimeWithTimeZone};

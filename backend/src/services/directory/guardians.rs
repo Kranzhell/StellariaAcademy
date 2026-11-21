@@ -1,6 +1,5 @@
 //! Casos de uso del directorio: representantes.
 
-use loco_rs::model::query::PaginationQuery;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
 use uuid::Uuid;
@@ -14,7 +13,9 @@ use crate::{
     services::directory::{resolve_or_create_person, trimmed_opt, trimmed_text},
     views::{
         common::Page,
-        directory::{CreateGuardianRequest, GuardianResponse, UpdateGuardianRequest},
+        directory::{
+            CreateGuardianRequest, GuardianResponse, ListGuardiansQuery, UpdateGuardianRequest,
+        },
     },
 };
 
@@ -55,8 +56,9 @@ pub async fn create(ctx: &AppContext, req: &CreateGuardianRequest) -> Result<Gua
 }
 
 /// Lista representantes activos paginados.
-pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<GuardianResponse>> {
-    let page = guardians::Model::paginate_active_with_person(&ctx.db, query).await?;
+pub async fn list(ctx: &AppContext, query: &ListGuardiansQuery) -> Result<Page<GuardianResponse>> {
+    let page = guardians::Model::paginate_directory(&ctx.db, &query.pagination, query.q.as_deref())
+        .await?;
     Ok(Page::map(page, |(guardian, person)| {
         let person = person.expect("guardian.person_id is NOT NULL and FK-enforced");
         GuardianResponse::from_parts(&guardian, &person)

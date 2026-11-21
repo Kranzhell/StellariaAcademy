@@ -55,6 +55,52 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Busca personas activas por documento exacto o por texto libre.
+    ///
+    /// Con documento se compara el valor normalizado (el mismo que se
+    /// persiste). Con `q` se busca por nombre, apellido o documento con
+    /// `ILIKE`. El orden final y el límite de 10 los aplica el servicio.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn search(
+        db: &impl ConnectionTrait,
+        document_type: Option<DocumentType>,
+        document_number: Option<&str>,
+        q: Option<&str>,
+    ) -> ModelResult<Vec<Self>> {
+        if let (Some(document_type), Some(document_number)) = (document_type, document_number) {
+            return Ok(Entity::find()
+                .filter(Column::DeletedAt.is_null())
+                .filter(Column::DocumentType.eq(document_type))
+                .filter(Column::DocumentNumber.eq(document_number))
+                .order_by_asc(Column::LastNames)
+                .order_by_asc(Column::FirstNames)
+                .all(db)
+                .await?);
+        }
+
+        let term = q.unwrap_or_default();
+        let pattern = format!("%{term}%");
+        let normalized = normalize_document(DocumentType::V, term);
+        let mut condition = sea_orm::Condition::any()
+            .add(Column::FirstNames.ilike(pattern.clone()))
+            .add(Column::LastNames.ilike(pattern.clone()))
+            .add(Column::DocumentNumber.ilike(pattern));
+        if normalized.len() >= 5 {
+            condition = condition.add(Column::DocumentNumber.eq(normalized));
+        }
+        Ok(Entity::find()
+            .filter(Column::DeletedAt.is_null())
+            .filter(condition)
+            .order_by_asc(Column::LastNames)
+            .order_by_asc(Column::FirstNames)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
     /// Lista personas activas paginadas por apellido y nombre.
     ///
     /// # Errors

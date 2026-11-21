@@ -437,6 +437,10 @@ pub struct CourseResponse {
     pub assistant_teacher: Option<EmployeeSummary>,
     /// Docente suplente / secundario del aula (sin acceso a notas).
     pub substitute_teacher: Option<EmployeeSummary>,
+    /// Matrículas vivas del curso. Solo se rellena en `GET /courses`; se omite
+    /// en el detalle y en el alta para conservar esos contratos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enrolled_count: Option<u64>,
     /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
     pub copied_from_course_id: Option<Uuid>,
     /// Cantidad de materias copiadas desde `copied_from_course_id`.
@@ -477,6 +481,7 @@ impl CourseResponse {
             homeroom_teacher: team.homeroom,
             assistant_teacher: team.assistant,
             substitute_teacher: team.substitute,
+            enrolled_count: None,
             copied_from_course_id: None,
             copied_course_subjects: 0,
             populated_course_subjects: 0,

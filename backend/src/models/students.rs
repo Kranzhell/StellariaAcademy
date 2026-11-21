@@ -137,9 +137,44 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
     ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
-        let select = Entity::find()
+        Self::paginate_directory(db, query, None, None, None).await
+    }
+
+    /// Lista estudiantes activos del directorio con filtros en servidor.
+    ///
+    /// `q` busca por nombre, apellido, código de estudiante y documento
+    /// normalizado. `allowed_ids` restringe al conjunto de estudiantes que
+    /// cumplen los filtros de matrícula resueltos por el servicio.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_directory(
+        db: &DatabaseConnection,
+        query: &PaginationQuery,
+        q: Option<&str>,
+        normalized_document: Option<&str>,
+        allowed_ids: Option<&[Uuid]>,
+    ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
+        let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
-            .find_also_related(people::Entity)
+            .find_also_related(people::Entity);
+        if let Some(allowed_ids) = allowed_ids {
+            select = select.filter(Column::Id.is_in(allowed_ids.to_vec()));
+        }
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{term}%");
+            let mut condition = sea_orm::Condition::any()
+                .add(people::Column::FirstNames.ilike(pattern.clone()))
+                .add(people::Column::LastNames.ilike(pattern.clone()))
+                .add(people::Column::DocumentNumber.ilike(pattern.clone()))
+                .add(Column::StudentCode.ilike(pattern));
+            if let Some(normalized) = normalized_document {
+                condition = condition.add(people::Column::DocumentNumber.eq(normalized));
+            }
+            select = select.filter(condition);
+        }
+        let select = select
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
         fetch_page(db, select, query).await

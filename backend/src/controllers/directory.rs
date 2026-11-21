@@ -9,16 +9,21 @@ use loco_rs::{model::query::PaginationQuery, prelude::*};
 use uuid::Uuid;
 
 use crate::{
+    auth::CurrentUser,
     core::authz::{
-        EmployeeManage, EmployeeRead, GuardianManage, GuardianRead, PersonManage, PersonRead,
-        RequirePermission, StudentManage, StudentRead,
+        EmployeeManage, EmployeeRead, GuardianManage, GuardianRead, Permission, PersonManage,
+        PersonRead, RequirePermission, Role, StudentManage, StudentRead,
     },
     errors,
-    services::directory::{employees, guardians, links, people, students},
+    services::directory::{
+        employees, employees_full, guardians, links, people, students, students_full,
+    },
     views::directory::{
-        CreateEmployeeRequest, CreateGuardianRequest, CreateStudentRequest, LinkGuardianRequest,
-        ListEmployeesQuery, PersonInput, UpdateEmployeeRequest, UpdateGuardianRequest,
-        UpdatePersonRequest, UpdateStudentRequest,
+        CreateEmployeeFullRequest, CreateEmployeeRequest, CreateGuardianRequest,
+        CreateStudentFullRequest, CreateStudentRequest, LinkGuardianRequest, ListEmployeesQuery,
+        ListGuardiansQuery, ListStudentsQuery, PeopleSearchQuery, PeopleSearchResponse,
+        PersonInput, UpdateEmployeeRequest, UpdateGuardianRequest, UpdatePersonRequest,
+        UpdateStudentRequest,
     },
 };
 
@@ -65,6 +70,19 @@ async fn get_person_profiles(
     format::json(people::profiles(&ctx, id).await?)
 }
 
+/// Búsqueda en servidor: documento exacto o texto libre, con perfiles y chips.
+#[debug_handler]
+async fn search_people(
+    State(ctx): State<AppContext>,
+    Query(query): Query<PeopleSearchQuery>,
+    _: RequirePermission<PersonRead>,
+) -> Result<Response> {
+    query.validate().map_err(errors::validation_error)?;
+    format::json(PeopleSearchResponse {
+        items: people::search(&ctx, &query).await?,
+    })
+}
+
 #[debug_handler]
 async fn update_person(
     State(ctx): State<AppContext>,
@@ -98,6 +116,22 @@ async fn create_employee(
     format::render()
         .status(StatusCode::CREATED)
         .json(employees::create(&ctx, &req).await?)
+}
+
+/// Alta atómica de empleado + cuenta opcional. `EmployeeManage` siempre;
+/// `UserManage` solo cuando se pide una cuenta.
+#[debug_handler]
+async fn create_employee_full(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    _: RequirePermission<EmployeeManage>,
+    Json(req): Json<CreateEmployeeFullRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    ensure_extra_permission(&user, Permission::UserManage, req.account.is_some())?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(employees_full::create(&ctx, &req).await?)
 }
 
 #[debug_handler]
@@ -153,13 +187,34 @@ async fn create_student(
         .json(students::create(&ctx, &req).await?)
 }
 
+/// Alta atómica de estudiante + representantes + matrícula. `StudentManage`
+/// siempre; `GuardianManage` y `EnrollmentManage` según el payload.
+#[debug_handler]
+async fn create_student_full(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    _: RequirePermission<StudentManage>,
+    Json(req): Json<CreateStudentFullRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    ensure_extra_permission(&user, Permission::GuardianManage, !req.guardians.is_empty())?;
+    ensure_extra_permission(
+        &user,
+        Permission::EnrollmentManage,
+        req.enrollment.is_some(),
+    )?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(students_full::create(&ctx, &req).await?)
+}
+
 #[debug_handler]
 async fn list_students(
     State(ctx): State<AppContext>,
-    Query(pagination): Query<PaginationQuery>,
+    Query(query): Query<ListStudentsQuery>,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    format::json(students::list(&ctx, &pagination).await?)
+    format::json(students::list(&ctx, &query).await?)
 }
 
 #[debug_handler]
@@ -209,10 +264,10 @@ async fn create_guardian(
 #[debug_handler]
 async fn list_guardians(
     State(ctx): State<AppContext>,
-    Query(pagination): Query<PaginationQuery>,
+    Query(query): Query<ListGuardiansQuery>,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    format::json(guardians::list(&ctx, &pagination).await?)
+    format::json(guardians::list(&ctx, &query).await?)
 }
 
 #[debug_handler]
@@ -280,16 +335,31 @@ async fn unlink_guardian(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
+/// Comprueba un permiso adicional solo cuando el payload lo requiere.
+fn ensure_extra_permission(user: &CurrentUser, permission: Permission, needed: bool) -> Result<()> {
+    if !needed {
+        return Ok(());
+    }
+    let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
+    if role.has_permission(permission) {
+        Ok(())
+    } else {
+        Err(errors::forbidden())
+    }
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
         .add("/people", get(list_people).post(create_person))
+        .add("/people/search", get(search_people))
         .add(
             "/people/{id}",
             get(get_person).patch(update_person).delete(delete_person),
         )
         .add("/people/{id}/profiles", get(get_person_profiles))
         .add("/employees", get(list_employees).post(create_employee))
+        .add("/employees/full", post(create_employee_full))
         .add(
             "/employees/{id}",
             get(get_employee)
@@ -297,6 +367,7 @@ pub fn routes() -> Routes {
                 .delete(delete_employee),
         )
         .add("/students", get(list_students).post(create_student))
+        .add("/students/full", post(create_student_full))
         .add(
             "/students/{id}",
             get(get_student)
@@ -318,4 +389,35 @@ pub fn routes() -> Routes {
             "/students/{student_id}/guardians/{guardian_id}",
             axum::routing::delete(unlink_guardian),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::AuthClaims;
+
+    fn user(role: &str) -> CurrentUser {
+        CurrentUser(AuthClaims {
+            sub: Uuid::from_u128(1),
+            username: Some("usuario".to_string()),
+            email: "usuario@test.edu".to_string(),
+            role: role.to_string(),
+            employee_id: None,
+        })
+    }
+
+    #[test]
+    fn conditional_permissions_only_run_when_needed() {
+        let teacher = user("teacher");
+        assert!(ensure_extra_permission(&teacher, Permission::GuardianManage, false).is_ok());
+        assert!(ensure_extra_permission(&teacher, Permission::GuardianManage, true).is_err());
+
+        let administrative = user("administrative");
+        assert!(ensure_extra_permission(&administrative, Permission::UserManage, false).is_ok());
+        assert!(ensure_extra_permission(&administrative, Permission::UserManage, true).is_err());
+        assert!(ensure_extra_permission(&administrative, Permission::GuardianManage, true).is_ok());
+
+        let director = user("director");
+        assert!(ensure_extra_permission(&director, Permission::UserManage, true).is_ok());
+    }
 }

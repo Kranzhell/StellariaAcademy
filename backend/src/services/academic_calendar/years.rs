@@ -1,7 +1,6 @@
 //! Casos de uso del calendario académico: años escolares.
 
 use chrono::NaiveDate;
-use loco_rs::model::query::PaginationQuery;
 use loco_rs::prelude::*;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, TransactionTrait, entity::prelude::DateTimeWithTimeZone,
@@ -18,8 +17,8 @@ use crate::{
     services::audit::{self, AuditActor, action},
     views::{
         academic_calendar::{
-            CreateSchoolYearRequest, SchoolYearResponse, UpdateSchoolYearRequest, parse_status,
-            status_to_str,
+            CreateSchoolYearRequest, ListSchoolYearsQuery, SchoolYearResponse,
+            UpdateSchoolYearRequest, parse_status, status_to_str,
         },
         common::Page,
     },
@@ -98,8 +97,17 @@ pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<S
 }
 
 /// Lista años escolares paginados (`page`/`page_size`), recientes primero.
-pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<SchoolYearResponse>> {
-    let page = SchoolYear::paginate(&ctx.db, query).await?;
+pub async fn list(
+    ctx: &AppContext,
+    query: &ListSchoolYearsQuery,
+) -> Result<Page<SchoolYearResponse>> {
+    let status = query
+        .status
+        .as_deref()
+        .map(parse_status)
+        .transpose()
+        .map_err(errors::validation_error)?;
+    let page = SchoolYear::paginate(&ctx.db, &query.pagination, status).await?;
     Ok(Page::from_query(page))
 }
 

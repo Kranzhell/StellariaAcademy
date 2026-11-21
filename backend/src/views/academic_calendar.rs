@@ -65,6 +65,15 @@ pub fn regime_to_str(regime: GradingRegimeType) -> &'static str {
 // DTOs de entrada
 // =============================================================================
 
+/// Query string de `GET /api/v1/school-years`: filtro opcional por estado +
+/// paginación Loco (`page`/`page_size`).
+#[derive(Debug, Deserialize)]
+pub struct ListSchoolYearsQuery {
+    pub status: Option<String>,
+    #[serde(flatten)]
+    pub pagination: loco_rs::model::query::PaginationQuery,
+}
+
 /// Payload de `POST /api/v1/school-years`.
 ///
 /// `code` (`2026-2027`) y `name` (`Año Escolar 2026-2027`) se derivan de

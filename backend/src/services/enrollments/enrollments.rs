@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter, QuerySelect,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, DatabaseTransaction, DbErr, EntityTrait, QueryFilter,
+    QuerySelect, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -60,21 +60,56 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
-    ensure_year_open(&txn, course.school_year_id).await?;
+    let created =
+        create_in_txn(&txn, student.id, course.id, req.enrollment_date, now, today).await?;
+    txn.commit().await?;
+
+    Ok(EnrollmentResponse::from_parts(
+        &created.model,
+        Some(load_student_summary(&ctx.db, &student).await?),
+        Some(load_course_summary(&ctx.db, &created.course).await?),
+    ))
+}
+
+/// Matrícula creada dentro de la transacción, con el curso resuelto.
+pub(crate) struct CreatedEnrollment {
+    pub model: Model,
+    pub course: courses::Model,
+}
+
+/// Inserta una matrícula en una transacción ya abierta. La usan el alta suelta
+/// y `POST /students/full` sin abrir una transacción anidada.
+///
+/// # Errors
+///
+/// `404` si el estudiante o el curso no existen; `409 school_year_closed`;
+/// `409 student_already_enrolled_in_year` /
+/// `409 student_already_enrolled_in_course` / `409 course_capacity_exceeded`.
+pub(crate) async fn create_in_txn(
+    txn: &DatabaseTransaction,
+    student_id: Uuid,
+    course_id: Uuid,
+    enrollment_date: Option<chrono::NaiveDate>,
+    now: DateTimeWithTimeZone,
+    today: chrono::NaiveDate,
+) -> Result<CreatedEnrollment> {
+    let student = students::Model::find_active_by_id(txn, student_id).await?;
+    let (course, _level) = load_course_with_level(txn, course_id).await?;
+    ensure_year_open(txn, course.school_year_id).await?;
 
     // Serializa los controles de cupo del curso entre peticiones concurrentes.
     courses::Entity::find_by_id(course.id)
         .lock_exclusive()
-        .one(&txn)
+        .one(txn)
         .await?;
 
-    if Model::find_current_for_student_in_year(&txn, student.id, course.school_year_id, None)
+    if Model::find_current_for_student_in_year(txn, student.id, course.school_year_id, None)
         .await?
         .is_some()
     {
         return Err(student_already_enrolled_in_year());
     }
-    if Model::find_active_for_student_in_course(&txn, student.id, course.id, None)
+    if Model::find_active_for_student_in_course(txn, student.id, course.id, None)
         .await?
         .is_some()
     {
@@ -83,7 +118,7 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
             "The student already has an active enrollment in this course",
         ));
     }
-    let active = Model::count_active_in_course(&txn, course.id).await?;
+    let active = Model::count_active_in_course(txn, course.id).await?;
     if active >= u64::try_from(course.max_capacity).unwrap_or(0) {
         return Err(errors::business_conflict(
             "course_capacity_exceeded",
@@ -97,22 +132,17 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
         school_year_id: ActiveValue::Set(course.school_year_id),
         course_id: ActiveValue::Set(course.id),
         status: ActiveValue::Set(EnrollmentStatus::Active),
-        enrollment_date: ActiveValue::Set(req.enrollment_date.unwrap_or(today)),
+        enrollment_date: ActiveValue::Set(enrollment_date.unwrap_or(today)),
         withdrawal_date: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),
     }
-    .insert(&txn)
+    .insert(txn)
     .await
     .map_err(map_enrollment_unique)?;
-    txn.commit().await?;
 
-    Ok(EnrollmentResponse::from_parts(
-        &model,
-        Some(load_student_summary(&ctx.db, &student).await?),
-        Some(load_course_summary(&ctx.db, &course).await?),
-    ))
+    Ok(CreatedEnrollment { model, course })
 }
 
 /// Lista matrículas vivas paginadas con filtros por estudiante, año, curso y

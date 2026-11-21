@@ -103,9 +103,39 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
     ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
-        let select = Entity::find()
+        Self::paginate_directory(db, query, None).await
+    }
+
+    /// Lista representantes activos con búsqueda libre por nombre, apellido o
+    /// documento (normalizado cuando el término parece una cédula).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta paginada.
+    pub async fn paginate_directory(
+        db: &DatabaseConnection,
+        query: &PaginationQuery,
+        q: Option<&str>,
+    ) -> Result<PageResponse<(Self, Option<people::Model>)>> {
+        let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
-            .find_also_related(people::Entity)
+            .find_also_related(people::Entity);
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let normalized = people::normalize_document(
+                super::_entities::sea_orm_active_enums::DocumentType::V,
+                term,
+            );
+            let pattern = format!("%{term}%");
+            let mut condition = sea_orm::Condition::any()
+                .add(people::Column::FirstNames.ilike(pattern.clone()))
+                .add(people::Column::LastNames.ilike(pattern.clone()))
+                .add(people::Column::DocumentNumber.ilike(pattern));
+            if normalized.len() >= 5 {
+                condition = condition.add(people::Column::DocumentNumber.eq(normalized));
+            }
+            select = select.filter(condition);
+        }
+        let select = select
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
         fetch_page(db, select, query).await

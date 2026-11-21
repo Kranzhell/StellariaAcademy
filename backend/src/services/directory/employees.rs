@@ -1,14 +1,19 @@
 //! Casos de uso del directorio: empleados.
 
+use std::collections::HashMap;
+
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DatabaseTransaction, entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
+        _entities::{sea_orm_active_enums::UserStatus, users as users_entity},
         employees::{self, ActiveModel},
-        people,
+        people, users,
     },
     services::directory::{
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
@@ -31,13 +36,32 @@ use crate::{
 /// `409 person_already_employee` / `409 employee_code_taken`.
 pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<EmployeeResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let txn = ctx.db.begin().await?;
+    let person_id = resolve_or_create_person(&txn, req.person_id, req.person.as_ref(), now).await?;
+    let model = create_in_txn(&txn, person_id, req, now).await?;
+    txn.commit().await?;
+
+    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
+    Ok(EmployeeResponse::from_parts(&model, &person))
+}
+
+/// Inserta un empleado dentro de una transacción abierta, reutilizada por el
+/// alta suelta y por `POST /employees/full`.
+///
+/// # Errors
+///
+/// `400` si el tipo no es oficial; `409 person_already_employee` /
+/// `409 employee_code_taken`.
+pub(crate) async fn create_in_txn(
+    txn: &DatabaseTransaction,
+    person_id: Uuid,
+    req: &CreateEmployeeRequest,
+    now: DateTimeWithTimeZone,
+) -> Result<employees::Model> {
     let employee_type =
         parse_employee_type(&req.employee_type).map_err(errors::validation_error)?;
 
-    let txn = ctx.db.begin().await?;
-    let person_id = resolve_or_create_person(&txn, req.person_id, req.person.as_ref(), now).await?;
-
-    if employees::Model::exists_for_person(&txn, person_id).await? {
+    if employees::Model::exists_for_person(txn, person_id).await? {
         return Err(errors::business_conflict(
             "person_already_employee",
             "This person is already registered as an employee",
@@ -45,7 +69,7 @@ pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<Emp
     }
 
     let employee_code = trimmed_opt(&req.employee_code);
-    let model = ActiveModel {
+    ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         person_id: ActiveValue::Set(person_id),
         employee_code: ActiveValue::Set(employee_code.clone()),
@@ -58,7 +82,7 @@ pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<Emp
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),
     }
-    .insert(&txn)
+    .insert(txn)
     .await
     .map_err(|err| {
         map_unique_violation(
@@ -70,11 +94,7 @@ pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<Emp
                 employee_code.as_deref().unwrap_or("")
             ),
         )
-    })?;
-    txn.commit().await?;
-
-    let person = people::Model::find_active_by_id(&ctx.db, person_id).await?;
-    Ok(EmployeeResponse::from_parts(&model, &person))
+    })
 }
 
 /// Lista empleados activos paginados, con filtro opcional por tipo.
@@ -89,12 +109,30 @@ pub async fn list(ctx: &AppContext, query: &ListEmployeesQuery) -> Result<Page<E
         .map(parse_employee_type)
         .transpose()
         .map_err(errors::validation_error)?;
-    let page =
-        employees::Model::paginate_active_with_person(&ctx.db, &query.pagination, employee_type)
-            .await?;
+    let page = employees::Model::paginate_directory(
+        &ctx.db,
+        &query.pagination,
+        employee_type,
+        query.q.as_deref(),
+    )
+    .await?;
+    let employee_ids: Vec<Uuid> = page.page.iter().map(|(employee, _)| employee.id).collect();
+    let accounts = users::Entity::find()
+        .filter(users_entity::Column::EmployeeId.is_in(employee_ids))
+        .all(&ctx.db)
+        .await?;
+    let account_map: HashMap<Uuid, users::Model> = accounts
+        .into_iter()
+        .filter_map(|user| user.employee_id.map(|employee_id| (employee_id, user)))
+        .collect();
     Ok(Page::map(page, |(employee, person)| {
         let person = person.expect("employee.person_id is NOT NULL and FK-enforced");
-        EmployeeResponse::from_parts(&employee, &person)
+        let mut response = EmployeeResponse::from_parts(&employee, &person);
+        if let Some(account) = account_map.get(&employee.id) {
+            response.has_user = true;
+            response.user_active = account.status == UserStatus::Active;
+        }
+        response
     }))
 }
 

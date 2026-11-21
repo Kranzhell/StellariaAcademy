@@ -170,7 +170,7 @@ pub async fn reset_password(
 }
 
 /// Traduce las violaciones de unicidad de `users` a `409` estables.
-fn map_user_insert_violation(err: ModelError) -> Error {
+pub(crate) fn map_user_insert_violation(err: ModelError) -> Error {
     match err {
         ModelError::DbErr(db_err) => {
             let constraint = unique_violation_constraint(&db_err).map(str::to_string);

@@ -4,13 +4,13 @@
 //! estudiante-representante y las reglas de normalización de documentos.
 
 use axum::http::{HeaderName, HeaderValue};
-use sea_orm::EntityTrait;
+use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
-        employees, guardians, people,
+        employees, enrollments, guardians, people,
         sea_orm_active_enums::{DocumentType, EmployeeType},
-        students,
+        student_guardians, students, users as users_entity,
     },
     users,
 };
@@ -108,6 +108,164 @@ fn person_payload(first_names: &str, last_names: &str) -> Value {
     json!({
         "first_names": first_names,
         "last_names": last_names,
+    })
+}
+
+// ── Helpers del Bloque 3 ───────────────────────────────────────────────────
+
+static ROLE_DOC_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1_000_000);
+
+async fn get_json(app: &TestApp, token: &str, path: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app.server.get(path).add_header(key, value).await;
+    let status = response.status_code();
+    (status.into(), body_json(&response.text()))
+}
+
+async fn post_json(app: &TestApp, token: &str, path: &str, body: Value) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post(path)
+        .add_header(key, value)
+        .json(&body)
+        .await;
+    let status = response.status_code();
+    (status.into(), body_json(&response.text()))
+}
+
+async fn count_rows<E: EntityTrait>(app: &TestApp) -> u64 {
+    E::find()
+        .all(&app.app_context.db)
+        .await
+        .expect("count should run")
+        .len() as u64
+}
+
+/// Crea un empleado con cuenta para obtener un token del rol pedido.
+async fn role_session(
+    app: &TestApp,
+    director_token: &str,
+    employee_type: &str,
+    username: &str,
+    email: &str,
+) -> String {
+    let employee = create_employee(
+        app,
+        director_token,
+        json!({
+            "person": {
+                "first_names": "Perfil",
+                "last_names": employee_type,
+                "document_type": "V",
+                "document_number": ROLE_DOC_SEQ
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                    .to_string()
+            },
+            "employee_type": employee_type,
+            "employee_code": format!("EMP-{username}")
+        }),
+    )
+    .await;
+    let account = users::Model::create_with_password(
+        &app.app_context.db,
+        &users::RegisterParams {
+            username: username.to_string(),
+            email: email.to_string(),
+            password: prepare_data::USER_PASSWORD.to_string(),
+        },
+    )
+    .await
+    .expect("role user should be created");
+    let mut active: users::ActiveModel = account.into();
+    active.employee_id = ActiveValue::Set(Some(
+        uuid::Uuid::parse_str(&id_of(&employee)).expect("employee uuid"),
+    ));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("role user should be linked");
+    prepare_data::login(app, email, prepare_data::USER_PASSWORD)
+        .await
+        .token
+}
+
+async fn create_school_year(app: &TestApp, token: &str, year_start: i32) -> String {
+    let (status, body) = post_json(
+        app,
+        token,
+        "/api/v1/school-years",
+        json!({ "year_start": year_start }),
+    )
+    .await;
+    assert_eq!(status, 201, "create school year failed: {body}");
+    id_of(&body)
+}
+
+async fn primary_level_id(app: &TestApp, token: &str) -> String {
+    let (status, body) = get_json(app, token, "/api/v1/academic-levels").await;
+    assert_eq!(status, 200);
+    body.as_array()
+        .expect("levels array")
+        .iter()
+        .find(|item| item["stage"] == "primary")
+        .map(id_of)
+        .expect("primary level exists")
+}
+
+async fn create_course_with_capacity(
+    app: &TestApp,
+    token: &str,
+    year_id: &str,
+    level_id: &str,
+    max_capacity: i32,
+) -> String {
+    let (status, body) = post_json(
+        app,
+        token,
+        "/api/v1/courses",
+        json!({
+            "school_year_id": year_id,
+            "academic_level_id": level_id,
+            "max_capacity": max_capacity
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "create course failed: {body}");
+    id_of(&body)
+}
+
+async fn create_enrollment(app: &TestApp, token: &str, student_id: &str, course_id: &str) -> Value {
+    let (status, body) = post_json(
+        app,
+        token,
+        "/api/v1/enrollments",
+        json!({ "student_id": student_id, "course_id": course_id }),
+    )
+    .await;
+    assert_eq!(status, 201, "create enrollment failed: {body}");
+    body
+}
+
+fn document_person(first: &str, last: &str, number: &str) -> Value {
+    json!({
+        "first_names": first,
+        "last_names": last,
+        "document_type": "V",
+        "document_number": number
+    })
+}
+
+fn full_student_payload(person: Value, guardians: Value, enrollment: Value) -> Value {
+    json!({
+        "student": {
+            "person_id": null,
+            "person": person,
+            "student_code": null,
+            "admission_date": null
+        },
+        "guardians": guardians,
+        "enrollment": enrollment
     })
 }
 
@@ -1526,4 +1684,830 @@ async fn person_profiles_returns_nulls_for_a_plain_person_and_404_when_missing()
         .await;
     assert_eq!(missing.status_code(), 404);
     assert_eq!(error_code(&missing.text()), "not_found");
+}
+
+// =============================================================================
+// Bloque 3 — búsqueda server-side
+// =============================================================================
+
+#[tokio::test]
+async fn people_search_normalizes_documents_and_shows_profile_chips() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let person = create_person(
+        &app,
+        &token,
+        document_person("Ana", "Pérez", "V-14.820.310"),
+    )
+    .await;
+    let person_id = id_of(&person);
+    create_student(
+        &app,
+        &token,
+        json!({ "person_id": person_id, "student_code": "EST-S1" }),
+    )
+    .await;
+    create_guardian(
+        &app,
+        &token,
+        json!({ "person_id": person_id, "occupation": "Madre" }),
+    )
+    .await;
+
+    for document in ["14820310", "V-14.820.310"] {
+        let (status, body) = get_json(
+            &app,
+            &token,
+            &format!("/api/v1/people/search?document_type=V&document_number={document}"),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        let items = body["items"].as_array().expect("items");
+        assert_eq!(items.len(), 1);
+        let hit = &items[0];
+        assert_eq!(hit["id"], person_id);
+        assert_eq!(hit["document_number"], "14820310");
+        assert!(hit["profiles"]["student"].is_object());
+        assert!(hit["profiles"]["guardian"].is_object());
+        assert_eq!(hit["linked_students_count"], 0);
+    }
+}
+
+#[tokio::test]
+async fn people_search_validates_parameters_and_limits_results() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    for path in [
+        "/api/v1/people/search",
+        "/api/v1/people/search?q=ab",
+        "/api/v1/people/search?q=abc&document_type=V&document_number=123",
+    ] {
+        let (status, body) = get_json(&app, &token, path).await;
+        assert_eq!(status, 400, "{path}: {body}");
+        assert_eq!(error_code(&body.to_string()), "validation_error");
+    }
+
+    for index in 0..12 {
+        create_person(
+            &app,
+            &token,
+            person_payload("Buscado", &format!("Apellido{index:02}")),
+        )
+        .await;
+    }
+    let (status, body) = get_json(&app, &token, "/api/v1/people/search?q=buscado").await;
+    assert_eq!(status, 200);
+    let items = body["items"].as_array().expect("items");
+    assert_eq!(items.len(), 10, "el servidor limita a 10 resultados");
+    assert!(items.iter().all(|item| item["first_names"] == "Buscado"));
+
+    let (status, body) = get_json(&app, &token, "/api/v1/people/search?q=zzzznone").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().expect("items").len(), 0);
+}
+
+#[tokio::test]
+async fn students_list_filters_server_side_and_exposes_additive_fields() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let year = create_school_year(&app, &token, 2030).await;
+    let (key, value) = header(&token);
+    let activated = app
+        .server
+        .patch(&format!("/api/v1/school-years/{year}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "active" }))
+        .await;
+    assert_eq!(activated.status_code(), 200);
+    let level = primary_level_id(&app, &token).await;
+    let course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+
+    let guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Abuela", "Filtro", "V-7.77.777"), "occupation": "Abuela" }),
+    )
+    .await;
+    let student = create_student(
+        &app,
+        &token,
+        json!({
+            "person": document_person("EstudianteFiltro", "Filtro", "V-6.66.666"),
+            "student_code": "EST-FILTRO-1"
+        }),
+    )
+    .await;
+    let student_id = id_of(&student);
+    let (key, value) = header(&token);
+    let link = app
+        .server
+        .post(&format!("/api/v1/students/{student_id}/guardians"))
+        .add_header(key, value)
+        .json(&json!({
+            "guardian_id": id_of(&guardian),
+            "relationship": "mother",
+            "is_primary": true,
+            "can_pick_up": true,
+            "receives_notifications": true
+        }))
+        .await;
+    assert_eq!(link.status_code(), 201);
+    create_enrollment(&app, &token, &student_id, &course).await;
+
+    create_student(
+        &app,
+        &token,
+        json!({
+            "person": document_person("SinMatricula", "Filtro", "V-5.55.555"),
+            "student_code": "EST-FILTRO-2"
+        }),
+    )
+    .await;
+
+    let (status, body) = get_json(&app, &token, "/api/v1/students?q=EstudianteFiltro").await;
+    assert_eq!(status, 200);
+    let items = body["items"].as_array().expect("items");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["current_course"]["id"], course);
+    assert!(items[0]["current_course"]["level_name"].is_string());
+    assert!(items[0]["current_course"]["section"].is_string());
+    assert_eq!(items[0]["primary_guardian"]["id"], id_of(&guardian));
+    assert_eq!(items[0]["primary_guardian"]["relationship"], "mother");
+    assert_eq!(items[0]["primary_guardian"]["first_names"], "Abuela");
+
+    let (_, enrolled) = get_json(&app, &token, "/api/v1/students?enrollment_status=enrolled").await;
+    assert_eq!(enrolled["total_items"], 1);
+    let (_, unenrolled) = get_json(
+        &app,
+        &token,
+        "/api/v1/students?enrollment_status=unenrolled",
+    )
+    .await;
+    assert_eq!(unenrolled["total_items"], 1);
+    let (_, by_course) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/students?school_year_id={year}&course_id={course}"),
+    )
+    .await;
+    assert_eq!(by_course["total_items"], 1);
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        "/api/v1/students?enrollment_status=matriculado",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+
+    // El detalle no incluye los campos aditivos del listado.
+    let (_, detail) = get_json(&app, &token, &format!("/api/v1/students/{student_id}")).await;
+    assert!(detail.get("current_course").is_none());
+    assert!(detail.get("primary_guardian").is_none());
+}
+
+#[tokio::test]
+async fn employees_list_search_reports_account_badges() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let with_user = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Con", "BuscadoAcceso", "V-4.44.444"),
+            "employee_type": "teacher",
+            "employee_code": "DOC-BADGE"
+        }),
+    )
+    .await;
+    post_json(
+        &app,
+        &token,
+        "/api/v1/users",
+        json!({
+            "employee_id": id_of(&with_user),
+            "username": "con.buscado",
+            "email": "con.buscado@test.edu",
+            "password": "password123"
+        }),
+    )
+    .await;
+    create_employee(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Sin", "BuscadoAcceso", "V-3.33.333"),
+            "employee_type": "teacher",
+            "employee_code": "DOC-NO-BADGE"
+        }),
+    )
+    .await;
+
+    let (status, body) = get_json(&app, &token, "/api/v1/employees?q=buscadoacceso").await;
+    assert_eq!(status, 200);
+    let items = body["items"].as_array().expect("items");
+    assert_eq!(items.len(), 2);
+    let con = items
+        .iter()
+        .find(|item| item["employee_code"] == "DOC-BADGE")
+        .expect("employee with account");
+    assert_eq!(con["has_user"], true);
+    assert_eq!(con["user_active"], true);
+    let sin = items
+        .iter()
+        .find(|item| item["employee_code"] == "DOC-NO-BADGE")
+        .expect("employee without account");
+    assert_eq!(sin["has_user"], false);
+    assert_eq!(sin["user_active"], false);
+}
+
+#[tokio::test]
+async fn guardians_list_searches_by_name_and_document() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let guardian = create_guardian(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Representante", "Buscado", "V-2.22.222"),
+            "occupation": "Padre"
+        }),
+    )
+    .await;
+
+    for query in ["buscado", "222222", "V-2.22.222"] {
+        let (status, body) = get_json(&app, &token, &format!("/api/v1/guardians?q={query}")).await;
+        assert_eq!(status, 200);
+        assert_eq!(body["total_items"], 1, "query {query}");
+        assert_eq!(body["items"][0]["id"], id_of(&guardian));
+    }
+}
+
+#[tokio::test]
+async fn courses_list_exposes_enrolled_count_without_changing_the_detail() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_school_year(&app, &token, 2032).await;
+    let level = primary_level_id(&app, &token).await;
+    let full = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+    let empty = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+
+    for index in 1..=2 {
+        let student = create_student(
+            &app,
+            &token,
+            json!({
+                "person": document_person(&format!("Curso{index}"), "Conteo", &format!("V-1.11.11{index}")),
+                "student_code": format!("EST-CURSO-{index}")
+            }),
+        )
+        .await;
+        create_enrollment(&app, &token, &id_of(&student), &full).await;
+    }
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year}"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let items = body["items"].as_array().expect("items");
+    assert_eq!(items.len(), 2);
+    let full_item = items
+        .iter()
+        .find(|item| item["id"] == full)
+        .expect("full course");
+    assert_eq!(full_item["max_capacity"], 30);
+    assert_eq!(full_item["enrolled_count"], 2);
+    let empty_item = items
+        .iter()
+        .find(|item| item["id"] == empty)
+        .expect("empty course");
+    assert_eq!(empty_item["enrolled_count"], 0);
+
+    let (_, detail) = get_json(&app, &token, &format!("/api/v1/courses/{full}")).await;
+    assert!(detail.get("enrolled_count").is_none());
+}
+
+#[tokio::test]
+async fn school_years_list_filters_by_status_and_validates_it() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let active = create_school_year(&app, &token, 2033).await;
+    let _planned = create_school_year(&app, &token, 2034).await;
+
+    let (key, value) = header(&token);
+    let patch = app
+        .server
+        .patch(&format!("/api/v1/school-years/{active}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "active" }))
+        .await;
+    assert_eq!(patch.status_code(), 200);
+
+    let (status, body) = get_json(&app, &token, "/api/v1/school-years?status=active").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["id"], active);
+
+    let (status, body) = get_json(&app, &token, "/api/v1/school-years?status=futuro").await;
+    assert_eq!(status, 400);
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+}
+
+// =============================================================================
+// Bloque 3 — altas atómicas
+// =============================================================================
+
+#[tokio::test]
+async fn students_full_creates_person_guardians_and_enrollment() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let reusable_guardian = create_guardian(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Abuela", "Reutilizable", "V-8.88.881"),
+            "occupation": "Abuela"
+        }),
+    )
+    .await;
+    let father_employee = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Docente", "Padre", "V-8.88.882"),
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+    let father_person_id = father_employee["person_id"]
+        .as_str()
+        .expect("father person id");
+
+    let year = create_school_year(&app, &token, 2035).await;
+    let level = primary_level_id(&app, &token).await;
+    let course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+
+    let guardians = json!([
+        {
+            "guardian_id": id_of(&reusable_guardian),
+            "person_id": null,
+            "person": null,
+            "occupation": null,
+            "relationship": "mother",
+            "is_primary": true,
+            "can_pick_up": true,
+            "receives_notifications": true
+        },
+        {
+            "guardian_id": null,
+            "person_id": father_person_id,
+            "person": null,
+            "occupation": "Docente",
+            "relationship": "father",
+            "is_primary": false,
+            "can_pick_up": false,
+            "receives_notifications": true
+        }
+    ]);
+    let enrollment = json!({ "course_id": course, "enrollment_date": null });
+    let person = document_person("Niña", "Completa", "V-8.88.883");
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(person, guardians, enrollment),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(body["student"]["person"]["first_names"], "Niña");
+    assert!(
+        body["student"]["student_code"]
+            .as_str()
+            .expect("generated code")
+            .starts_with("EST-")
+    );
+    assert_eq!(body["guardians"].as_array().expect("guardians").len(), 2);
+    assert_eq!(body["guardians"][0]["relationship"], "mother");
+    assert_eq!(body["guardians"][1]["relationship"], "father");
+    assert_eq!(body["enrollment"]["course_id"], course);
+    assert_eq!(body["enrollment"]["student"]["first_names"], "Niña");
+
+    let student_id = body["student"]["id"].as_str().expect("student id");
+    let (_, links) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/students/{student_id}/guardians"),
+    )
+    .await;
+    assert_eq!(links["total_items"], 2);
+}
+
+#[tokio::test]
+async fn students_full_rolls_back_everything_when_capacity_is_exceeded() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year = create_school_year(&app, &token, 2036).await;
+    let level = primary_level_id(&app, &token).await;
+    let course = create_course_with_capacity(&app, &token, &year, &level, 1).await;
+    let occupant = create_student(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Ocupante", "Cupo", "V-8.88.891"),
+            "student_code": "EST-CUPO-1"
+        }),
+    )
+    .await;
+    create_enrollment(&app, &token, &id_of(&occupant), &course).await;
+
+    let before_people = count_rows::<people::Entity>(&app).await;
+    let before_students = count_rows::<students::Entity>(&app).await;
+    let before_guardians = count_rows::<guardians::Entity>(&app).await;
+    let before_links = count_rows::<student_guardians::Entity>(&app).await;
+    let before_enrollments = count_rows::<enrollments::Entity>(&app).await;
+
+    let guardians = json!([{
+        "guardian_id": null,
+        "person_id": null,
+        "person": document_person("Nuevo", "Representante", "V-8.88.892"),
+        "occupation": null,
+        "relationship": "mother",
+        "is_primary": true,
+        "can_pick_up": false,
+        "receives_notifications": true
+    }]);
+    let enrollment = json!({ "course_id": course, "enrollment_date": null });
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(
+            document_person("Sin", "Cupo", "V-8.88.893"),
+            guardians,
+            enrollment,
+        ),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "course_capacity_exceeded");
+
+    assert_eq!(count_rows::<people::Entity>(&app).await, before_people);
+    assert_eq!(count_rows::<students::Entity>(&app).await, before_students);
+    assert_eq!(
+        count_rows::<guardians::Entity>(&app).await,
+        before_guardians
+    );
+    assert_eq!(
+        count_rows::<student_guardians::Entity>(&app).await,
+        before_links
+    );
+    assert_eq!(
+        count_rows::<enrollments::Entity>(&app).await,
+        before_enrollments
+    );
+}
+
+#[tokio::test]
+async fn students_full_rolls_back_two_primary_guardians() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let before_people = count_rows::<people::Entity>(&app).await;
+    let before_students = count_rows::<students::Entity>(&app).await;
+    let before_guardians = count_rows::<guardians::Entity>(&app).await;
+    let before_links = count_rows::<student_guardians::Entity>(&app).await;
+
+    let guardians = json!([
+        {
+            "guardian_id": null,
+            "person_id": null,
+            "person": document_person("Madre", "DosPrimarios", "V-8.88.901"),
+            "occupation": null,
+            "relationship": "mother",
+            "is_primary": true,
+            "can_pick_up": false,
+            "receives_notifications": true
+        },
+        {
+            "guardian_id": null,
+            "person_id": null,
+            "person": document_person("Padre", "DosPrimarios", "V-8.88.902"),
+            "occupation": null,
+            "relationship": "father",
+            "is_primary": true,
+            "can_pick_up": false,
+            "receives_notifications": true
+        }
+    ]);
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(
+            document_person("Niño", "DosPrimarios", "V-8.88.903"),
+            guardians,
+            json!(null),
+        ),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "duplicate_primary_guardian");
+
+    assert_eq!(count_rows::<people::Entity>(&app).await, before_people);
+    assert_eq!(count_rows::<students::Entity>(&app).await, before_students);
+    assert_eq!(
+        count_rows::<guardians::Entity>(&app).await,
+        before_guardians
+    );
+    assert_eq!(
+        count_rows::<student_guardians::Entity>(&app).await,
+        before_links
+    );
+}
+
+#[tokio::test]
+async fn students_full_maps_document_collisions_by_block_and_rolls_back() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let existing = create_person(
+        &app,
+        &token,
+        document_person("Existente", "Cedula", "V-9.99.999"),
+    )
+    .await;
+    let existing_doc = existing["document_number"]
+        .as_str()
+        .expect("normalized document");
+
+    let before_people = count_rows::<people::Entity>(&app).await;
+    let before_students = count_rows::<students::Entity>(&app).await;
+    let before_guardians = count_rows::<guardians::Entity>(&app).await;
+    let before_links = count_rows::<student_guardians::Entity>(&app).await;
+
+    // Colisión en un representante NUEVO del array.
+    let guardians = json!([{
+        "guardian_id": null,
+        "person_id": null,
+        "person": document_person("Duplicado", "Representante", existing_doc),
+        "occupation": null,
+        "relationship": "mother",
+        "is_primary": true,
+        "can_pick_up": false,
+        "receives_notifications": true
+    }]);
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(
+            document_person("Nuevo", "Estudiante", "V-7.77.791"),
+            guardians,
+            json!(null),
+        ),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "guardian_document_taken");
+
+    // Colisión en la persona del ESTUDIANTE.
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(
+            document_person("Duplicado", "Estudiante", existing_doc),
+            json!([]),
+            json!(null),
+        ),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "person_document_taken");
+
+    assert_eq!(count_rows::<people::Entity>(&app).await, before_people);
+    assert_eq!(count_rows::<students::Entity>(&app).await, before_students);
+    assert_eq!(
+        count_rows::<guardians::Entity>(&app).await,
+        before_guardians
+    );
+    assert_eq!(
+        count_rows::<student_guardians::Entity>(&app).await,
+        before_links
+    );
+}
+
+#[tokio::test]
+async fn employees_full_creates_with_and_without_account() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let with_account = json!({
+        "employee": {
+            "person_id": null,
+            "person": document_person("Empleada", "Cuenta", "V-6.66.681"),
+            "employee_code": "EMP-FULL-1",
+            "employee_type": "teacher",
+            "position": "Docente",
+            "specialty": null,
+            "hired_on": null
+        },
+        "account": {
+            "username": "empleada.full",
+            "email": "empleada.full@test.edu",
+            "password": "password123"
+        }
+    });
+    let (status, body) = post_json(&app, &token, "/api/v1/employees/full", with_account).await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(body["employee"]["employee_code"], "EMP-FULL-1");
+    assert_eq!(body["user"]["username"], "empleada.full");
+    assert_eq!(body["user"]["status"], "active");
+    assert_eq!(body["user"]["employee_id"], body["employee"]["id"]);
+
+    let without_account = json!({
+        "employee": {
+            "person_id": null,
+            "person": document_person("Empleado", "SinCuenta", "V-6.66.682"),
+            "employee_code": "EMP-FULL-2",
+            "employee_type": "administrative",
+            "position": null,
+            "specialty": null,
+            "hired_on": null
+        },
+        "account": null
+    });
+    let (status, body) = post_json(&app, &token, "/api/v1/employees/full", without_account).await;
+    assert_eq!(status, 201, "{body}");
+    assert!(body["user"].is_null());
+}
+
+#[tokio::test]
+async fn employees_full_rolls_back_on_username_and_email_collisions() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let existing_employee = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Cuenta", "Previa", "V-6.66.691"),
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+    post_json(
+        &app,
+        &token,
+        "/api/v1/users",
+        json!({
+            "employee_id": id_of(&existing_employee),
+            "username": "cuenta.previa",
+            "email": "cuenta.previa@test.edu",
+            "password": "password123"
+        }),
+    )
+    .await;
+
+    let before_people = count_rows::<people::Entity>(&app).await;
+    let before_employees = count_rows::<employees::Entity>(&app).await;
+    let before_users = count_rows::<users_entity::Entity>(&app).await;
+
+    for (username, email, expected) in [
+        ("cuenta.previa", "otra.cuenta@test.edu", "username_taken"),
+        ("otra.cuenta", "cuenta.previa@test.edu", "email_taken"),
+    ] {
+        let payload = json!({
+            "employee": {
+                "person_id": null,
+                "person": document_person("Nueva", "Cuenta", "V-6.66.692"),
+                "employee_code": "EMP-ROLLBACK",
+                "employee_type": "teacher",
+                "position": null,
+                "specialty": null,
+                "hired_on": null
+            },
+            "account": {
+                "username": username,
+                "email": email,
+                "password": "password123"
+            }
+        });
+        let (status, body) = post_json(&app, &token, "/api/v1/employees/full", payload).await;
+        assert_eq!(status, 409, "{body}");
+        assert_eq!(error_code(&body.to_string()), expected);
+        assert_eq!(count_rows::<people::Entity>(&app).await, before_people);
+        assert_eq!(
+            count_rows::<employees::Entity>(&app).await,
+            before_employees
+        );
+        assert_eq!(count_rows::<users_entity::Entity>(&app).await, before_users);
+    }
+}
+
+#[tokio::test]
+async fn full_endpoints_enforce_their_base_permissions() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let teacher = role_session(
+        &app,
+        &token,
+        "teacher",
+        "docente.full",
+        "docente.full@test.edu",
+    )
+    .await;
+    let administrative = role_session(
+        &app,
+        &token,
+        "administrative",
+        "admin.full",
+        "admin.full@test.edu",
+    )
+    .await;
+
+    let (key, value) = header(&teacher);
+    let denied = app
+        .server
+        .post("/api/v1/students/full")
+        .add_header(key, value)
+        .json(&full_student_payload(
+            person_payload("Sin", "Permiso"),
+            json!([]),
+            json!(null),
+        ))
+        .await;
+    assert_eq!(denied.status_code(), 403);
+    assert_eq!(error_code(&denied.text()), "forbidden");
+
+    // Un docente no tiene GuardianManage: ni siquiera llega a la transacción.
+    let (key, value) = header(&teacher);
+    let denied = app
+        .server
+        .post("/api/v1/students/full")
+        .add_header(key, value)
+        .json(&full_student_payload(
+            person_payload("Sin", "Permiso"),
+            json!([{
+                "guardian_id": null,
+                "person_id": null,
+                "person": { "first_names": "Madre", "last_names": "Permiso" },
+                "occupation": null,
+                "relationship": "mother",
+                "is_primary": true,
+                "can_pick_up": false,
+                "receives_notifications": true
+            }]),
+            json!(null),
+        ))
+        .await;
+    assert_eq!(denied.status_code(), 403);
+
+    // Administración no tiene UserManage ni EmployeeManage.
+    let (key, value) = header(&administrative);
+    let denied = app
+        .server
+        .post("/api/v1/employees/full")
+        .add_header(key, value)
+        .json(&json!({
+            "employee": {
+                "person_id": null,
+                "person": { "first_names": "Sin", "last_names": "Permiso" },
+                "employee_code": "EMP-DENIED",
+                "employee_type": "teacher",
+                "position": null,
+                "specialty": null,
+                "hired_on": null
+            },
+            "account": {
+                "username": "sin.permiso",
+                "email": "sin.permiso@test.edu",
+                "password": "password123"
+            }
+        }))
+        .await;
+    assert_eq!(denied.status_code(), 403);
+    assert_eq!(error_code(&denied.text()), "forbidden");
+
+    // Administración sí puede alta completa de estudiante (tiene los tres
+    // permisos condicionales).
+    let (status, body) = post_json(
+        &app,
+        &administrative,
+        "/api/v1/students/full",
+        full_student_payload(
+            document_person("Permitida", "Admin", "V-6.66.699"),
+            json!([]),
+            json!(null),
+        ),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
 }

@@ -67,6 +67,45 @@ impl Model {
             .rows_affected)
     }
 
+    /// Cuenta los vínculos vivos de un representante (para el chip de
+    /// `people/search`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn count_links_for_guardian(
+        db: &impl ConnectionTrait,
+        guardian_id: Uuid,
+    ) -> ModelResult<u64> {
+        Entity::find()
+            .filter(Column::GuardianId.eq(guardian_id))
+            .count(db)
+            .await
+            .map_err(ModelError::from)
+    }
+
+    /// Vínculos primarios de varios estudiantes en una sola consulta (lookups
+    /// batch del listado de estudiantes, sin N+1).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_primary_for_students(
+        db: &impl ConnectionTrait,
+        student_ids: &[Uuid],
+    ) -> ModelResult<Vec<Self>> {
+        if student_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(Entity::find()
+            .filter(Column::StudentId.is_in(student_ids.to_vec()))
+            .filter(Column::IsPrimary.eq(true))
+            .order_by_asc(Column::CreatedAt)
+            .order_by_asc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
     /// Lista los representantes de un estudiante, paginados.
     ///
     /// # Errors

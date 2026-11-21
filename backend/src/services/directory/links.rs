@@ -102,7 +102,7 @@ pub async fn unlink(ctx: &AppContext, student_id: Uuid, guardian_id: Uuid) -> Re
 
 /// Traduce las violaciones de los índices únicos del vínculo a errores de
 /// negocio estables.
-fn map_link_error(err: DbErr) -> Error {
+pub(crate) fn map_link_error(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_student_guardian") => errors::business_conflict(
             "student_guardian_exists",
