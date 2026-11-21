@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -7,10 +7,12 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -20,6 +22,7 @@ import {
   CourseSubjectResponse,
   TeacherAssignmentResponse,
 } from '@features/enrollment/enrollment.types';
+import { MiHorarioComponent } from '../teacher/mi-horario.component';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   ClassroomResponse,
@@ -39,11 +42,14 @@ import {
   timeLabel as formatTime,
   toApiTime,
 } from '@features/scheduling/utils/scheduling-presentation';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
-import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
 import { IconComponent } from '@shared/icon/icon.component';
+
+const PAGE_SIZE = 25;
+/** 40 páginas × 25 bloques = 1000 bloques; tope defensivo de la grilla. */
+const GRID_MAX_PAGES = 40;
 
 const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: '1', label: DAY_OF_WEEK_LABEL[1] },
@@ -55,18 +61,6 @@ const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: '7', label: DAY_OF_WEEK_LABEL[7] },
 ];
 
-const STEPS: ReadonlyArray<WizardStep> = [
-  { id: 'when', label: 'Año y curso' },
-  { id: 'who', label: 'Materia y docente' },
-  { id: 'where', label: 'Aula y horario' },
-];
-
-const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
-  ['school_year_id', 'course_id'],
-  ['course_subject_id', 'teacher_assignment_id'],
-  ['day_of_week', 'starts_at', 'ends_at'],
-];
-
 @Component({
   selector: 'stl-schedule-slots-list',
   imports: [
@@ -74,7 +68,8 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,
-    WizardFormDialogComponent,
+    FormDialogComponent,
+    MiHorarioComponent,
     IconComponent,
   ],
   templateUrl: './schedule-slots-list.component.html',
@@ -86,9 +81,12 @@ export class ScheduleSlotsListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly directory = inject(DirectoryService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
+  /** El docente no usa la UI admin: renderiza su propio alcance. */
+  protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canManage = computed(() => this.session.can(Permission.ScheduleManage));
   /** El filtro por docente exige leer empleados (docente no lo tiene). */
   protected readonly canFilterTeachers = computed(() =>
@@ -126,34 +124,10 @@ export class ScheduleSlotsListComponent {
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
-  protected readonly hasNoMatches = computed(
-    () => this.searchTerm().trim().length > 0 && this.filtered().length === 0,
-  );
-
-  /** Filtra client-side por día, aula, sección, materia y docente. */
-  protected readonly filtered = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    if (!term) {
-      return this.items();
-    }
-    return this.items().filter((s) => {
-      const haystack = [
-        dayOfWeekLabel(s.day_of_week),
-        s.classroom?.code ?? '',
-        slotCourseLabel(s),
-        slotSubjectLabel(s),
-        slotTeacherLabel(s),
-        s.school_year?.name ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(term);
-    });
-  });
 
   /** Filas de la grilla semanal: franja horaria × Lunes–Viernes. */
   protected readonly gridRows = computed(() => {
-    const slots = this.filtered().filter((slot) => slot.day_of_week <= 5);
+    const slots = this.items().filter((slot) => slot.day_of_week <= 5);
     const times = [...new Set(slots.map((slot) => formatTime(slot.starts_at)))].sort();
     return times.map((time) => ({
       time,
@@ -165,20 +139,13 @@ export class ScheduleSlotsListComponent {
     }));
   });
 
-  /** Aviso cuando la grilla solo puede pintar la primera página de 100. */
-  protected readonly gridTruncated = computed(
-    () => this.viewMode() === 'grid' && this.totalPages() > 1,
-  );
-
-  // ── Estado del modal crear (wizard 3 pasos) ────────────
+  // ── Modal crear (único diálogo, 9 campos del payload) ────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly timeRangeError = signal<string | null>(null);
   protected readonly createFormId = 'create-schedule-slot-form';
-  protected readonly currentStep = signal(0);
-  protected readonly steps = STEPS;
   protected readonly dayOfWeekOptions = DAY_OF_WEEK_OPTIONS;
 
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
@@ -201,18 +168,42 @@ export class ScheduleSlotsListComponent {
   });
 
   constructor() {
-    this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        this.searchTerm.set(value);
-      });
-
-    // Enlace desde el detalle de aula: preselecciona esa aula en modo grilla.
-    const classroomFromQuery = this.route.snapshot.queryParamMap.get('classroom_id');
+    // Los filtros viajan en la URL. Se leen antes de cualquier carga inicial
+    // para no perder el enlace ?classroom_id= del detalle de aula.
+    const params = this.route.snapshot.queryParamMap;
+    const classroomFromQuery = params.get('classroom_id') ?? '';
     if (classroomFromQuery) {
       this.filterForm.controls.classroom_id.setValue(classroomFromQuery, { emitEvent: false });
       this.viewMode.set('grid');
     }
+    for (const name of ['school_year_id', 'course_id', 'teacher_employee_id', 'term_id'] as const) {
+      const value = params.get(name);
+      if (value) {
+        this.filterForm.controls[name].setValue(value, { emitEvent: false });
+      }
+    }
+    const view = params.get('view');
+    if (view === 'grid' || view === 'list') {
+      this.viewMode.set(view);
+    }
+    const q = params.get('q') ?? '';
+    if (q) {
+      this.searchControl.setValue(q, { emitEvent: false });
+      this.searchTerm.set(q);
+    }
+
+    // El docente delega en <stl-mi-horario />: ni subscriptions ni cargas admin.
+    if (this.isTeacher()) {
+      return;
+    }
+
+    this.searchControl.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.searchTerm.set(value.trim());
+        this.syncQueryParams();
+        this.reload();
+      });
 
     // Cambiar el año reinicia curso/lapso y recarga con los nuevos filtros.
     this.filterForm.controls.school_year_id.valueChanges
@@ -221,11 +212,12 @@ export class ScheduleSlotsListComponent {
         this.filterForm.controls.term_id.setValue('', { emitEvent: false });
         this.filterForm.controls.course_id.setValue('', { emitEvent: false });
         this.filterTermOptions.set([]);
-        this.loadCoursesForFilter(syId);
+        this.filterCourseOptions.set([]);
         if (syId) {
+          this.loadCoursesForFilter(syId);
           this.loadTermsForFilter(syId);
         }
-        this.loadPage(1);
+        this.reload();
       });
 
     // Cualquier otro filtro recarga la primera página contra el backend.
@@ -241,7 +233,8 @@ export class ScheduleSlotsListComponent {
           if (value) {
             this.viewMode.set('grid');
           }
-          this.loadPage(1);
+          this.syncQueryParams();
+          this.reload();
         });
     }
 
@@ -263,7 +256,7 @@ export class ScheduleSlotsListComponent {
         this.courseOptions.set([]);
         if (syId) {
           this.loadTermsForYear(syId);
-          this.loadCoursesForWizard(syId);
+          this.loadCoursesForCreate(syId);
         }
       });
 
@@ -286,15 +279,44 @@ export class ScheduleSlotsListComponent {
       });
   }
 
+  /** Reinicia la paginación y descarta la petición en vuelo implícita. */
+  private reload(): void {
+    this.items.set([]);
+    this.page.set(1);
+    this.totalPages.set(0);
+    this.loadPage(1);
+  }
+
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
+    const filters = this.buildFilterParams();
+
+    if (this.viewMode() === 'grid') {
+      // La grilla necesita todos los bloques del alcance; nunca se trunca a
+      // la primera página. Tope defensivo de 1000 bloques (40 × 25).
+      fetchAllPages<ScheduleSlotResponse>(
+        (p) => this.scheduling.listScheduleSlots({ ...filters, page: p, page_size: PAGE_SIZE }),
+        GRID_MAX_PAGES,
+      )
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (all) => {
+            this.items.set(all);
+            this.page.set(1);
+            this.totalPages.set(1);
+            this.loading.set(false);
+          },
+          error: (err) => {
+            this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los bloques horarios.'));
+            this.loading.set(false);
+          },
+        });
+      return;
+    }
+
     this.scheduling
-      .listScheduleSlots({
-        ...this.buildFilterParams(),
-        page,
-        page_size: this.viewMode() === 'grid' ? 100 : 25,
-      })
+      .listScheduleSlots({ ...filters, page, page_size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<ScheduleSlotResponse>) => {
@@ -315,13 +337,34 @@ export class ScheduleSlotsListComponent {
   /** Filtros activos en el formato que consume `GET /schedule-slots`. */
   private buildFilterParams(): ListScheduleSlotsParams {
     const raw = this.filterForm.getRawValue();
+    const q = this.searchTerm().trim();
     return {
       school_year_id: raw.school_year_id || undefined,
       course_id: raw.course_id || undefined,
       teacher_employee_id: raw.teacher_employee_id || undefined,
       classroom_id: raw.classroom_id || undefined,
       term_id: raw.term_id || undefined,
+      ...(q ? { q } : {}),
     };
+  }
+
+  /** Espejo de los filtros en la URL (patrón `gradebook.component.ts`). */
+  private syncQueryParams(): void {
+    const raw = this.filterForm.getRawValue();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        school_year_id: raw.school_year_id || null,
+        course_id: raw.course_id || null,
+        teacher_employee_id: raw.teacher_employee_id || null,
+        classroom_id: raw.classroom_id || null,
+        term_id: raw.term_id || null,
+        view: this.viewMode(),
+        q: this.searchTerm().trim() || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected toggleView(mode: 'list' | 'grid'): void {
@@ -329,7 +372,8 @@ export class ScheduleSlotsListComponent {
       return;
     }
     this.viewMode.set(mode);
-    this.loadPage(1);
+    this.syncQueryParams();
+    this.reload();
   }
 
   protected clearFilters(): void {
@@ -346,47 +390,43 @@ export class ScheduleSlotsListComponent {
     this.filterCourseOptions.set([]);
     this.filterTermOptions.set([]);
     this.viewMode.set('list');
-    this.loadPage(1);
+    this.syncQueryParams();
+    this.reload();
   }
 
   private loadFilterDependencies(): void {
-    this.academicCalendar
-      .listSchoolYears({ page: 1, page_size: 50 })
+    // Catálogo completo del selector de años (sin page_size fijo silencioso).
+    fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page, page_size: PAGE_SIZE }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (years) => {
           this.filterSchoolYearOptions.set(
-            page.items.map((year) => ({ value: year.id, label: year.name })),
+            years.map((year) => ({ value: year.id, label: year.name })),
           );
-          const active = page.items.find((year) => year.status === 'active');
-          if (active) {
-            // Dispara el valueChanges del año y, con él, la primera carga.
-            this.filterForm.controls.school_year_id.setValue(active.id);
-          } else {
-            this.loadPage(1);
-          }
         },
-        error: () => this.loadPage(1),
       });
-    this.scheduling
-      .listClassrooms({ page: 1, page_size: 100 })
+    fetchAllPages<ClassroomResponse>(
+      (page) => this.scheduling.listClassrooms({ page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ClassroomResponse>) => {
+        next: (classrooms) => {
           this.filterClassroomOptions.set(
-            page.items.map((classroom) => ({ value: classroom.id, label: classroom.code })),
+            classrooms.map((classroom) => ({ value: classroom.id, label: classroom.code })),
           );
         },
       });
     if (this.canFilterTeachers()) {
-      this.directory
-        .listEmployees({ employee_type: 'teacher', page: 1, page_size: 100 })
+      fetchAllPages(
+        (page) =>
+          this.directory.listEmployees({ employee_type: 'teacher', page, page_size: PAGE_SIZE }),
+      )
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: (page) => {
+          next: (employees) => {
             this.filterTeacherOptions.set([
               { value: '', label: 'Todos los docentes' },
-              ...page.items.map((employee) => ({
+              ...employees.map((employee) => ({
                 value: employee.id,
                 label: `${employee.person.first_names} ${employee.person.last_names}${employee.employee_code ? ` (${employee.employee_code})` : ''}`,
               })),
@@ -394,21 +434,43 @@ export class ScheduleSlotsListComponent {
           },
         });
     }
+
+    // Un año escolar elegido en la URL manda; si no hay, se preselecciona el
+    // año activo con una petición filtrada (y sin recorrer todo el catálogo).
+    if (this.filterForm.controls.school_year_id.value) {
+      this.loadPage(1);
+      return;
+    }
+    this.academicCalendar
+      .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          const active = page.items.find((year) => year.status === 'active') ?? page.items[0];
+          if (active) {
+            // Dispara el valueChanges del año y, con él, la primera carga.
+            this.filterForm.controls.school_year_id.setValue(active.id);
+            this.syncQueryParams();
+          } else {
+            // Fallback documentado: sin año activo se carga sin ese filtro.
+            this.loadPage(1);
+          }
+        },
+        error: () => this.loadPage(1),
+      });
   }
 
   private loadCoursesForFilter(schoolYearId: string): void {
-    if (!schoolYearId) {
-      this.filterCourseOptions.set([]);
-      return;
-    }
-    this.enrollment
-      .listCourses({ school_year_id: schoolYearId, page: 1, page_size: 100 })
+    fetchAllPages<CourseResponse>(
+      (page) =>
+        this.enrollment.listCourses({ school_year_id: schoolYearId, page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
+        next: (courses) => {
           this.filterCourseOptions.set([
             { value: '', label: 'Todos los cursos' },
-            ...page.items.map((course) => ({
+            ...courses.map((course) => ({
               value: course.id,
               label: `${course.academic_level?.name ?? 'Curso'} · Sección ${course.section}`,
             })),
@@ -433,14 +495,14 @@ export class ScheduleSlotsListComponent {
         },
       });
   }
+
   protected retryLoad(): void {
     this.loadError.set(null);
-    this.loadPage(1);
+    this.loadPage(this.page());
   }
 
-
   protected loadMore(): void {
-    if (this.hasMore()) {
+    if (this.hasMore() && !this.loading()) {
       this.loadPage(this.page() + 1);
     }
   }
@@ -473,12 +535,11 @@ export class ScheduleSlotsListComponent {
     return slotTeacherLabel(s);
   }
 
-  // ── Wizard de creación ──────────────────────────────────
+  // ── Crear bloque ─────────────────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
     this.timeRangeError.set(null);
-    this.currentStep.set(0);
     this.createForm.reset({
       school_year_id: '',
       term_id: '',
@@ -502,30 +563,6 @@ export class ScheduleSlotsListComponent {
     this.createOpen.set(false);
   }
 
-  protected onNext(): void {
-    if (!this.validateCurrentStep()) return;
-    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
-  }
-
-  protected onPrevious(): void {
-    this.currentStep.update((n) => Math.max(n - 1, 0));
-  }
-
-  private validateCurrentStep(): boolean {
-    const step = this.currentStep();
-    const fields = FIELDS_BY_STEP[step] ?? [];
-    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
-    if (!allValid) {
-      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
-      return false;
-    }
-    // El paso 3 exige una franja coherente además del formato.
-    if (step === 2 && !this.validateTimeRange()) {
-      return false;
-    }
-    return true;
-  }
-
   /// Valida `ends_at > starts_at`; el backend usa `NaiveTime` y lo rechaza igual.
   private validateTimeRange(): boolean {
     const raw = this.createForm.getRawValue();
@@ -545,7 +582,6 @@ export class ScheduleSlotsListComponent {
       return;
     }
     if (!this.validateTimeRange()) {
-      this.currentStep.set(2);
       return;
     }
     this.createSubmitting.set(true);
@@ -580,35 +616,39 @@ export class ScheduleSlotsListComponent {
   }
 
   private loadCreateDependencies(): void {
-    this.academicCalendar
-      .listSchoolYears({ page: 1, page_size: 50 })
+    fetchAllPages(
+      (page) => this.academicCalendar.listSchoolYears({ page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
+        next: (years) => {
+          this.schoolYearOptions.set(years.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
-    this.scheduling
-      .listClassrooms({ page: 1, page_size: 100 })
+    fetchAllPages<ClassroomResponse>(
+      (page) => this.scheduling.listClassrooms({ page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<ClassroomResponse>) => {
+        next: (classrooms) => {
           this.classroomOptions.set(
-            page.items.map((cl) => ({ value: cl.id, label: cl.code })),
+            classrooms.map((cl) => ({ value: cl.id, label: cl.code })),
           );
         },
       });
   }
 
-  /// Cursos del año escolar elegido en el paso 1 (nunca de otro año).
-  private loadCoursesForWizard(schoolYearId: string): void {
-    this.enrollment
-      .listCourses({ school_year_id: schoolYearId, page: 1, page_size: 100 })
+  /// Cursos del año escolar elegido en el diálogo (nunca de otro año).
+  private loadCoursesForCreate(schoolYearId: string): void {
+    fetchAllPages<CourseResponse>(
+      (page) =>
+        this.enrollment.listCourses({ school_year_id: schoolYearId, page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page: Page<CourseResponse>) => {
+        next: (courses) => {
           this.courseOptions.set(
-            page.items.map((c) => ({
+            courses.map((c) => ({
               value: c.id,
               label: `${c.academic_level?.name ?? 'Curso'} · Sección ${c.section}`,
             })),
@@ -634,13 +674,14 @@ export class ScheduleSlotsListComponent {
   }
 
   private loadCourseSubjects(courseId: string): void {
-    this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
+    fetchAllPages<CourseSubjectResponse>(
+      (page) => this.enrollment.listCourseSubjects(courseId, { page, page_size: PAGE_SIZE }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (courseSubjects) => {
           this.courseSubjectOptions.set(
-            page.items.map((cs) => ({
+            courseSubjects.map((cs) => ({
               value: cs.id,
               label: cs.subject?.name ?? 'Materia',
             })),
@@ -650,14 +691,20 @@ export class ScheduleSlotsListComponent {
   }
 
   private loadTeacherAssignments(courseSubjectId: string): void {
-    this.enrollment
-      .listTeacherAssignments({ course_subject_id: courseSubjectId, page: 1, page_size: 50 })
+    fetchAllPages<TeacherAssignmentResponse>(
+      (page) =>
+        this.enrollment.listTeacherAssignments({
+          course_subject_id: courseSubjectId,
+          page,
+          page_size: PAGE_SIZE,
+        }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
+        next: (assignments) => {
           // Solo asignaciones activas: las inactivas siempre dan 409 al crear.
           this.teacherAssignmentOptions.set(
-            page.items
+            assignments
               .filter((assignment) => assignment.status === 'active')
               .map((assignment) => ({
                 value: assignment.id,

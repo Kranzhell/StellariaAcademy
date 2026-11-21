@@ -41,6 +41,8 @@ export interface UpdateClassroomInput {
 export interface ListClassroomsParams {
   page?: number;
   page_size?: number;
+  /** Búsqueda server-side por código o nombre. */
+  q?: string;
 }
 
 // ── Schedule slots ──────────────────────────────────────────────────────
@@ -150,6 +152,8 @@ export interface UpdateScheduleSlotInput {
 export interface ListScheduleSlotsParams {
   page?: number;
   page_size?: number;
+  /** Búsqueda server-side por día, aula, curso, materia o docente. */
+  q?: string;
   school_year_id?: string;
   term_id?: string;
   course_id?: string;

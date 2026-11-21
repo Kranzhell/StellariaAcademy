@@ -1,16 +1,19 @@
+@if (isTeacher()) {
+  <stl-mi-horario />
+} @else {
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Horarios</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Bloques horarios</h1>
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Horarios</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Bloques horarios</h1>
       </div>
       @if (canManage()) {
       <button
         type="button"
         data-testid="open-create"
         (click)="openCreateDialog()"
-        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
         <stl-icon name="add" class="text-lg" />
         Crear bloque
       </button>
@@ -19,23 +22,23 @@
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de horarios">
-    <a routerLink="/scheduling/classrooms" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Aulas</a>
+    <a routerLink="/scheduling/classrooms" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Aulas</a>
     <a routerLink="/scheduling/schedule-slots" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Bloques horarios</a>
   </nav>
 
   <form
     [formGroup]="filterForm"
-    class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4"
+    class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-strong) rounded-xl p-4"
     aria-label="Filtros de horarios">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Filtros</h2>
-      <div class="inline-flex rounded-lg border border-(--color-border) overflow-hidden text-sm" role="group" aria-label="Vista de horarios">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Filtros</h2>
+      <div class="inline-flex rounded-lg border border-(--stl-border-subtle) overflow-hidden text-sm" role="group" aria-label="Vista de horarios">
         <button
           type="button"
           data-testid="view-list"
           (click)="toggleView('list')"
           class="px-3 py-1.5 transition-colors"
-          [class]="viewMode() === 'list' ? 'bg-(--color-accent) text-(--color-accent-contrast)' : 'bg-(--color-surface) text-(--color-text-muted) hover:bg-(--color-surface-sunken)'">
+          [class]="viewMode() === 'list' ? 'bg-(--stl-accent-solid) text-(--stl-accent-on)' : 'bg-(--stl-card) text-(--stl-ink-muted) hover:bg-(--stl-sunken)'">
           Lista
         </button>
         <button
@@ -43,7 +46,7 @@
           data-testid="view-grid"
           (click)="toggleView('grid')"
           class="px-3 py-1.5 transition-colors"
-          [class]="viewMode() === 'grid' ? 'bg-(--color-accent) text-(--color-accent-contrast)' : 'bg-(--color-surface) text-(--color-text-muted) hover:bg-(--color-surface-sunken)'">
+          [class]="viewMode() === 'grid' ? 'bg-(--stl-accent-solid) text-(--stl-accent-on)' : 'bg-(--stl-card) text-(--stl-ink-muted) hover:bg-(--stl-sunken)'">
           Grilla semanal
         </button>
       </div>
@@ -83,7 +86,7 @@
         type="button"
         data-testid="clear-filters"
         (click)="clearFilters()"
-        class="inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
         <stl-icon name="filter_alt_off" class="text-base" />
         Limpiar filtros
       </button>
@@ -95,49 +98,31 @@
     label="Buscar"
     type="search"
     placeholder="Día, aula, curso, materia o docente"
-    helperText="Filtra sobre los resultados ya cargados."
+    helperText="Busca en el servidor del colegio; los resultados se actualizan al escribir."
     [formControl]="searchControl" />
 
     @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="schedule" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay bloques horarios registrados todavía</p>
+      <p class="font-medium text-(--stl-ink)">No hay bloques horarios registrados todavía</p>
       <p class="text-sm mt-1">Los bloques se crean al vincular un curso, una materia, un docente y un aula en una franja semanal.</p>
     </div>
-  } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
-      <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
-      <button
-        type="button"
-        (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
-        <stl-icon name="close" class="text-base" />
-        Limpiar búsqueda
-      </button>
-    </div>
   } @else if (viewMode() === 'grid') {
-    @if (gridTruncated()) {
-      <p class="text-xs text-(--color-text-muted)">
-        La grilla muestra los primeros 100 bloques; afina los filtros para ver el resto.
-      </p>
-    }
     @if (gridRows().length === 0) {
-      <div data-testid="grid-empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-        <p class="font-medium text-(--color-text)">No hay bloques de lunes a viernes con estos filtros</p>
+      <div data-testid="grid-empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+        <p class="font-medium text-(--stl-ink)">No hay bloques de lunes a viernes con estos filtros</p>
         <p class="text-sm mt-1">Ajusta el año, el curso, el docente o el aula.</p>
       </div>
     } @else {
@@ -146,26 +131,26 @@
           <caption class="sr-only">Grilla semanal de bloques horarios</caption>
           <thead>
             <tr>
-              <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--color-text-muted) p-2 border-b border-(--color-border)">Franja</th>
+              <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--stl-ink-muted) p-2 border-b border-(--stl-border-subtle)">Franja</th>
               @for (day of gridDays; track day.value) {
-                <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--color-text-muted) p-2 border-b border-(--color-border)">{{ day.label }}</th>
+                <th scope="col" class="text-left text-xs uppercase tracking-wide text-(--stl-ink-muted) p-2 border-b border-(--stl-border-subtle)">{{ day.label }}</th>
               }
             </tr>
           </thead>
           <tbody>
             @for (row of gridRows(); track row.time) {
               <tr>
-                <th scope="row" class="align-top text-left font-mono text-xs text-(--color-text-muted) p-2 border-b border-(--color-border)">{{ row.time }}</th>
+                <th scope="row" class="align-top text-left font-mono tabular-nums text-xs text-(--stl-ink-muted) p-2 border-b border-(--stl-border-subtle)">{{ row.time }}</th>
                 @for (cell of row.cells; track $index) {
-                  <td class="align-top p-2 border-b border-(--color-border)">
+                  <td class="align-top p-2 border-b border-(--stl-border-subtle)">
                     @for (s of cell; track s.id) {
                       <a
                         [routerLink]="['/scheduling/schedule-slots', s.id]"
-                        class="flex flex-col gap-0.5 rounded-lg border border-(--color-border) bg-(--color-surface) p-2 mb-1 last:mb-0 hover:border-(--color-accent) transition-colors">
-                        <span class="font-medium text-(--color-text)">{{ subjectLabel(s) }}</span>
-                        <span class="text-xs text-(--color-text)">{{ courseLabel(s) }}</span>
-                        <span class="text-xs text-(--color-text-muted)">{{ teacherLabel(s) }}</span>
-                        <span class="text-xs text-(--color-text-muted)">{{ classroomLabel(s) }} · {{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
+                        class="flex flex-col gap-0.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-2 mb-1 last:mb-0 hover:border-(--stl-accent-solid) transition-colors">
+                        <span class="font-medium text-(--stl-ink)">{{ subjectLabel(s) }}</span>
+                        <span class="text-xs text-(--stl-ink)">{{ courseLabel(s) }}</span>
+                        <span class="text-xs text-(--stl-ink-muted)">{{ teacherLabel(s) }}</span>
+                        <span class="text-xs text-(--stl-ink-muted) tabular-nums">{{ classroomLabel(s) }} · {{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
                       </a>
                     }
                   </td>
@@ -178,21 +163,21 @@
     }
   } @else {
     <ul class="grid gap-3 sm:grid-cols-2">
-      @for (s of filtered(); track s.id) {
+      @for (s of items(); track s.id) {
         <li>
           <a
             [routerLink]="['/scheduling/schedule-slots', s.id]"
-            class="flex items-center gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--color-surface-sunken) text-(--color-text-muted) font-mono text-xs" aria-hidden="true">
+            class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
+            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink-muted) font-mono text-xs" aria-hidden="true">
               {{ classroomLabel(s) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--color-text) truncate">{{ subjectLabel(s) }}</span>
-              <span class="text-xs text-(--color-text)">{{ courseLabel(s) }}</span>
-              <span class="text-xs text-(--color-text-muted)">{{ teacherLabel(s) }}</span>
-              <span class="text-xs text-(--color-text-muted)">{{ slotLabel(s) }}</span>
+              <span class="font-medium text-(--stl-ink) truncate">{{ subjectLabel(s) }}</span>
+              <span class="text-xs text-(--stl-ink)">{{ courseLabel(s) }}</span>
+              <span class="text-xs text-(--stl-ink-muted)">{{ teacherLabel(s) }}</span>
+              <span class="text-xs text-(--stl-ink-muted) tabular-nums">{{ slotLabel(s) }}</span>
             </span>
-            <stl-icon name="chevron_right" class="text-(--color-text-muted)" />
+            <stl-icon name="chevron_right" class="text-(--stl-ink-muted)" />
           </a>
         </li>
       }
@@ -203,7 +188,7 @@
         type="button"
         data-testid="load-more"
         (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
         [disabled]="loading()">
         @if (loading()) {
           <stl-icon name="progress_activity" class="text-base animate-spin" />
@@ -216,23 +201,18 @@
   }
 </section>
 
-<stl-wizard-form-dialog
+<stl-form-dialog
   [open]="createOpen()"
   title="Crear bloque horario"
-  [steps]="steps"
-  [currentStep]="currentStep()"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
   [formId]="createFormId"
   submitLabel="Crear bloque"
   (openChange)="createOpen.set($event)"
-  (cancel)="closeCreateDialog()"
-  (next)="onNext()"
-  (previous)="onPrevious()"
-  (submit)="submitCreate()">
+  (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Año y curso</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Año y curso</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-select
           inputId="slot-school-year"
@@ -245,6 +225,7 @@
         <stl-select
           inputId="slot-term"
           label="Lapso (opcional)"
+          helperText="Vacío para usar el año escolar completo."
           [options]="termOptions()"
           [invalid]="createForm.controls.term_id.invalid && createForm.controls.term_id.touched"
           [touched]="createForm.controls.term_id.touched"
@@ -261,8 +242,8 @@
         [formControl]="createForm.controls.course_id" />
     </fieldset>
 
-    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Materia y docente</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Materia y docente</legend>
       <stl-select
         inputId="slot-course-subject"
         label="Materia del curso"
@@ -283,23 +264,25 @@
         [formControl]="createForm.controls.teacher_assignment_id" />
     </fieldset>
 
-    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Aula y horario</legend>
-      <stl-select
-        inputId="slot-classroom"
-        label="Aula (opcional)"
-        [options]="classroomOptions()"
-        [invalid]="createForm.controls.classroom_id.invalid && createForm.controls.classroom_id.touched"
-        [touched]="createForm.controls.classroom_id.touched"
-        [formControl]="createForm.controls.classroom_id" />
-      <stl-select
-        inputId="slot-day-of-week"
-        label="Día de la semana"
-        [required]="true"
-        [options]="dayOfWeekOptions"
-        [invalid]="createForm.controls.day_of_week.invalid && createForm.controls.day_of_week.touched"
-        [touched]="createForm.controls.day_of_week.touched"
-        [formControl]="createForm.controls.day_of_week" />
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Aula y horario</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <stl-select
+          inputId="slot-classroom"
+          label="Aula (opcional)"
+          [options]="classroomOptions()"
+          [invalid]="createForm.controls.classroom_id.invalid && createForm.controls.classroom_id.touched"
+          [touched]="createForm.controls.classroom_id.touched"
+          [formControl]="createForm.controls.classroom_id" />
+        <stl-select
+          inputId="slot-day-of-week"
+          label="Día de la semana"
+          [required]="true"
+          [options]="dayOfWeekOptions"
+          [invalid]="createForm.controls.day_of_week.invalid && createForm.controls.day_of_week.touched"
+          [touched]="createForm.controls.day_of_week.touched"
+          [formControl]="createForm.controls.day_of_week" />
+      </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-text-input
           inputId="slot-starts-at"
@@ -321,10 +304,11 @@
           [formControl]="createForm.controls.ends_at" />
       </div>
       @if (timeRangeError(); as timeError) {
-        <p data-testid="time-range-error" role="alert" class="text-sm text-(--color-danger)">
+        <p data-testid="time-range-error" role="alert" class="text-sm text-(--stl-danger)">
           {{ timeError }}
         </p>
       }
     </fieldset>
   </form>
-</stl-wizard-form-dialog>
+</stl-form-dialog>
+}

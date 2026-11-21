@@ -1,16 +1,22 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { Page, ScheduleSlotResponse } from '@features/scheduling/scheduling.types';
 import { environment } from '@env/environment';
 
+import { MiHorarioComponent } from '../teacher/mi-horario.component';
 import { ScheduleSlotsListComponent } from './schedule-slots-list.component';
+
+@Component({ selector: 'stl-mi-horario', template: '<p data-testid="mi-horario">Mi horario</p>' })
+class MiHorarioStubComponent {}
 
 const slot = (id: string): ScheduleSlotResponse => ({
   id,
@@ -69,12 +75,24 @@ function pageOf(
 }
 
 const emptyPage = pageOf([]);
-const emptyList = { items: [], page: 1, page_size: 100, total_pages: 0, total_items: 0 };
+const emptyList = { items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 };
+const ACTIVE_YEAR_ID = '00000000-0000-0000-0000-0000000000b1';
+const activeYear: SchoolYearResponse = {
+  id: ACTIVE_YEAR_ID,
+  code: '2026-2027',
+  name: 'Año Escolar 2026-2027',
+  start_date: '2026-09-01',
+  end_date: '2027-07-31',
+  status: 'active',
+};
+
+const api = (path: string) => `${environment.apiBaseUrl}${path}`;
 
 describe('ScheduleSlotsListComponent', () => {
   let fixture: ComponentFixture<ScheduleSlotsListComponent>;
   let http: HttpTestingController;
-  let initialRequest: import('@angular/common/http/testing').TestRequest;
+  let initialRequest!: import('@angular/common/http/testing').TestRequest;
+  let router: Router;
 
   beforeAll(() => {
     if (!HTMLDialogElement.prototype.showModal) {
@@ -90,10 +108,21 @@ describe('ScheduleSlotsListComponent', () => {
   });
 
   async function createComponent(
-    options: { role?: Role; queryParams?: Record<string, string> } = {},
+    options: {
+      role?: Role;
+      queryParams?: Record<string, string>;
+      /** Si se da, la petición filtrada devuelve este año y se preselecciona. */
+      activeSchoolYear?: SchoolYearResponse;
+      stubTeacherView?: boolean;
+    } = {},
   ): Promise<void> {
-    const { role = Role.Director, queryParams = {} } = options;
-    await TestBed.configureTestingModule({
+    const {
+      role = Role.Director,
+      queryParams = {},
+      activeSchoolYear,
+      stubTeacherView = true,
+    } = options;
+    const builder = TestBed.configureTestingModule({
       imports: [ScheduleSlotsListComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
@@ -104,8 +133,17 @@ describe('ScheduleSlotsListComponent', () => {
           useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
         },
       ],
-    }).compileComponents();
+    });
+    if (stubTeacherView) {
+      builder.overrideComponent(ScheduleSlotsListComponent, {
+        remove: { imports: [MiHorarioComponent] },
+        add: { imports: [MiHorarioStubComponent] },
+      });
+    }
+    await builder.compileComponents();
     sessionStorage.clear();
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
       username: 'director',
@@ -119,29 +157,39 @@ describe('ScheduleSlotsListComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
-    // Dependencias de la barra de filtros.
+    // El docente no dispara ninguna carga admin: solo renderiza el hijo.
+    if (role === Role.Teacher) {
+      return;
+    }
+
+    // Catálogos de la barra de filtros (todos con fetchAllPages).
+    http.expectOne(api('/school-years?page=1&page_size=25')).flush(emptyList);
+    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
     http
-      .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+      .expectOne(api('/employees?employee_type=teacher&page=1&page_size=25'))
       .flush(emptyList);
-    http
-      .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
-      .flush(emptyList);
-    if (role !== Role.Teacher) {
-      http
-        .expectOne(`${environment.apiBaseUrl}/employees?employee_type=teacher&page=1&page_size=100`)
-        .flush(emptyList);
+    const activeRequest = http.expectOne(
+      api('/school-years?status=active&page=1&page_size=10'),
+    );
+    activeRequest.flush(
+      activeSchoolYear
+        ? { ...emptyList, items: [activeSchoolYear], total_pages: 1, total_items: 1 }
+        : emptyList,
+    );
+    if (activeSchoolYear) {
+      http.expectOne(api(`/school-years/${ACTIVE_YEAR_ID}/terms`)).flush([]);
+      http.expectOne(
+        (r) =>
+          r.url === api('/courses') && r.params.get('school_year_id') === ACTIVE_YEAR_ID,
+      ).flush(emptyList);
     }
     fixture.detectChanges();
-    initialRequest = http.expectOne((r) => r.url === `${environment.apiBaseUrl}/schedule-slots`);
+    initialRequest = http.expectOne((r) => r.url === api('/schedule-slots'));
   }
 
   function expectCreateDependencies(): void {
-    http
-      .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
-      .flush(emptyList);
-    http
-      .expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=100`)
-      .flush(emptyList);
+    http.expectOne(api('/school-years?page=1&page_size=25')).flush(emptyList);
+    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
   }
 
   afterEach(() => http.verify());
@@ -151,6 +199,16 @@ describe('ScheduleSlotsListComponent', () => {
     expect(initialRequest.request.method).toBe('GET');
     expect(initialRequest.request.params.get('page')).toBe('1');
     expect(initialRequest.request.params.get('page_size')).toBe('25');
+    initialRequest.flush(emptyPage);
+  });
+
+  it('preselects the active school year through the filtered request', async () => {
+    await createComponent({ activeSchoolYear: activeYear });
+    expect(initialRequest.request.params.get('school_year_id')).toBe(ACTIVE_YEAR_ID);
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParamsHandling: 'merge', replaceUrl: true }),
+    );
     initialRequest.flush(emptyPage);
   });
 
@@ -197,10 +255,10 @@ describe('ScheduleSlotsListComponent', () => {
 
     const filtered = http.expectOne(
       (r) =>
-        r.url === `${environment.apiBaseUrl}/schedule-slots` &&
+        r.url === api('/schedule-slots') &&
         r.params.get('course_id') === '00000000-0000-0000-0000-0000000000c1',
     );
-    expect(filtered.request.params.get('page_size')).toBe('100');
+    expect(filtered.request.params.get('page_size')).toBe('25');
     filtered.flush(pageOf([slot('00000000-0000-0000-0000-000000000001')]));
     fixture.detectChanges();
 
@@ -212,6 +270,22 @@ describe('ScheduleSlotsListComponent', () => {
     expect(gridText).toContain('Matemática');
   });
 
+  it('searches server-side with q after the debounce', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('matemática');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const searched = http.expectOne(
+      (r) => r.url === api('/schedule-slots') && r.params.get('q') === 'matemática',
+    );
+    expect(searched.request.params.get('page')).toBe('1');
+    searched.flush(emptyPage);
+  });
+
   it('preselects the classroom from ?classroom_id and opens the grid', async () => {
     await createComponent({
       queryParams: { classroom_id: '00000000-0000-0000-0000-0000000000c4' },
@@ -219,19 +293,21 @@ describe('ScheduleSlotsListComponent', () => {
     expect(initialRequest.request.params.get('classroom_id')).toBe(
       '00000000-0000-0000-0000-0000000000c4',
     );
-    expect(initialRequest.request.params.get('page_size')).toBe('100');
+    expect(initialRequest.request.params.get('page_size')).toBe('25');
     initialRequest.flush(emptyPage);
   });
 
-  it('hides the teacher filter for roles without EmployeeRead', async () => {
+  it('hides the admin UI and renders the teacher view without admin loads', async () => {
     await createComponent({ role: Role.Teacher });
-    initialRequest.flush(emptyPage);
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('#filter-teacher'))).toBeNull();
+    expect(fixture.componentInstance['isTeacher']()).toBe(true);
+    expect(fixture.debugElement.query(By.css('[data-testid="mi-horario"]'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).toBeNull();
+    http.expectNone(api('/school-years?status=active&page=1&page_size=10'));
+    http.expectNone((r) => r.url === api('/schedule-slots'));
   });
 
   describe('create schedule slot modal', () => {
-    it('opens the dialog when the create button is clicked', async () => {
+    it('opens a single form dialog when the create button is clicked', async () => {
       await createComponent();
       initialRequest.flush(emptyPage);
       fixture.detectChanges();
@@ -239,8 +315,8 @@ describe('ScheduleSlotsListComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
       fixture.detectChanges();
 
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('stl-form-dialog dialog[open]'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('stl-wizard-form-dialog'))).toBeNull();
       expectCreateDependencies();
     });
 
@@ -251,11 +327,10 @@ describe('ScheduleSlotsListComponent', () => {
 
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
       fixture.detectChanges();
-
       expectCreateDependencies();
     });
 
-    it('blocks advancement at step 0 when required fields are empty', async () => {
+    it('renders the nine payload fields without a wizard', async () => {
       await createComponent();
       initialRequest.flush(emptyPage);
       fixture.detectChanges();
@@ -264,26 +339,19 @@ describe('ScheduleSlotsListComponent', () => {
       fixture.detectChanges();
       expectCreateDependencies();
 
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance as ScheduleSlotsListComponent;
-      expect(component['currentStep']()).toBe(0);
-      expect(component['createForm'].controls.school_year_id.touched).toBe(true);
-    });
-
-    it('Atrás is disabled on step 0', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-      expectCreateDependencies();
-
-      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]'))
-        .nativeElement as HTMLButtonElement;
-      expect(prev.disabled).toBe(true);
+      for (const id of [
+        'slot-school-year',
+        'slot-term',
+        'slot-course',
+        'slot-course-subject',
+        'slot-teacher-assignment',
+        'slot-classroom',
+        'slot-day-of-week',
+        'slot-starts-at',
+        'slot-ends-at',
+      ]) {
+        expect(fixture.debugElement.query(By.css(`#${id}`))).not.toBeNull();
+      }
     });
 
     it('loads only the courses of the selected school year', async () => {
@@ -295,19 +363,16 @@ describe('ScheduleSlotsListComponent', () => {
       fixture.detectChanges();
       expectCreateDependencies();
 
-      const component = fixture.componentInstance;
-      component['createForm'].controls.school_year_id.setValue('year-1');
+      fixture.componentInstance['createForm'].controls.school_year_id.setValue('year-1');
       fixture.detectChanges();
 
-      http
-        .expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`)
-        .flush([]);
-      const courses = http.expectOne(
+      http.expectOne(api('/school-years/year-1/terms')).flush([]);
+      http.expectOne(
         (r) =>
-          r.url === `${environment.apiBaseUrl}/courses` &&
-          r.params.get('school_year_id') === 'year-1',
-      );
-      courses.flush(emptyList);
+          r.url === api('/courses') &&
+          r.params.get('school_year_id') === 'year-1' &&
+          r.params.get('page_size') === '25',
+      ).flush(emptyList);
     });
 
     it('rejects a time range whose end is not after the start', async () => {
@@ -320,7 +385,6 @@ describe('ScheduleSlotsListComponent', () => {
       expectCreateDependencies();
 
       const component = fixture.componentInstance;
-      component['currentStep'].set(2);
       component['createForm'].patchValue(
         {
           school_year_id: 'year-1',
@@ -338,7 +402,7 @@ describe('ScheduleSlotsListComponent', () => {
       fixture.detectChanges();
 
       expect(component['timeRangeError']()).toContain('posterior');
-      http.expectNone(`${environment.apiBaseUrl}/schedule-slots`);
+      http.expectNone(api('/schedule-slots'));
     });
 
     it('normalizes the times to HH:MM:SS when creating', async () => {
@@ -369,7 +433,7 @@ describe('ScheduleSlotsListComponent', () => {
       component['submitCreate']();
       fixture.detectChanges();
 
-      const req = http.expectOne(`${environment.apiBaseUrl}/schedule-slots`);
+      const req = http.expectOne(api('/schedule-slots'));
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
         term_id: undefined,
