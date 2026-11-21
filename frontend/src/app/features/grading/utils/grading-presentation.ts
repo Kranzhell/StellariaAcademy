@@ -27,11 +27,14 @@ const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
   cancelled: 'Cancelada',
 };
 
+/** Badge del DS cerrado: tinted + borde 1 px, tokens Academic/Academic Dark. */
+const badge = (key: string): string => `stl-badge stl-badge--${key}`;
+
 const EVALUATION_STATUS_TONES: Record<EvaluationStatus, string> = {
-  draft: 'bg-warning-300 text-warning-700',
-  published: 'bg-brand-300 text-brand-700',
-  closed: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
-  cancelled: 'bg-(--color-danger-soft) text-(--color-danger)',
+  draft: badge('status-draft'),
+  published: badge('status-published'),
+  closed: badge('status-closed'),
+  cancelled: badge('status-cancelled'),
 };
 
 const QUALITATIVE_GRADE_LABELS: Record<QualitativeEbra, string> = {
@@ -48,16 +51,17 @@ const DESCRIPTIVE_PROGRESS_LABELS: Record<DescriptiveProgress, string> = {
 };
 
 const DESCRIPTIVE_PROGRESS_TONES: Record<DescriptiveProgress, string> = {
-  initiated: 'bg-warning-300 text-warning-700',
-  in_progress: 'bg-brand-300 text-brand-700',
-  consolidated: 'bg-brand-600 text-neutral-0',
+  initiated: badge('progress-initiated'),
+  in_progress: badge('progress-in_progress'),
+  consolidated: badge('progress-consolidated'),
 };
 
+/** Orden académico estricto E → B → R → A (tokens grade.excelente…aceptable). */
 const QUALITATIVE_GRADE_TONES: Record<QualitativeEbra, string> = {
-  E: 'bg-brand-600 text-neutral-0',
-  B: 'bg-brand-500 text-neutral-0',
-  R: 'bg-warning-300 text-warning-700',
-  A: 'bg-brand-300 text-brand-700',
+  E: badge('grade-excelente'),
+  B: badge('grade-bien'),
+  R: badge('grade-regular'),
+  A: badge('grade-aceptable'),
 };
 
 const ANNUAL_STATUS_LABELS: Record<AnnualResultStatus, string> = {
@@ -70,12 +74,12 @@ const ANNUAL_STATUS_LABELS: Record<AnnualResultStatus, string> = {
 };
 
 const ANNUAL_STATUS_TONES: Record<AnnualResultStatus, string> = {
-  in_progress: 'bg-(--color-surface-sunken) text-(--color-text-muted)',
-  promoted: 'bg-brand-600 text-neutral-0',
-  passed: 'bg-brand-600 text-neutral-0',
-  in_remediation: 'bg-warning-300 text-warning-700',
-  passed_remediation: 'bg-brand-500 text-neutral-0',
-  failed: 'bg-(--color-danger-soft) text-(--color-danger)',
+  in_progress: badge('status-draft'),
+  promoted: badge('quant-pass'),
+  passed: badge('quant-pass'),
+  in_remediation: badge('quant-attention'),
+  passed_remediation: badge('status-published'),
+  failed: badge('quant-fail'),
 };
 
 const FINAL_LETTER_LABELS: Record<FinalLetter, string> = {
@@ -87,11 +91,11 @@ const FINAL_LETTER_LABELS: Record<FinalLetter, string> = {
 };
 
 const FINAL_LETTER_TONES: Record<FinalLetter, string> = {
-  A: 'bg-brand-600 text-neutral-0',
-  B: 'bg-brand-500 text-neutral-0',
-  C: 'bg-brand-300 text-brand-700',
-  D: 'bg-warning-300 text-warning-700',
-  E: 'bg-(--color-danger-soft) text-(--color-danger)',
+  A: badge('final-a'),
+  B: badge('final-b'),
+  C: badge('final-c'),
+  D: badge('final-d'),
+  E: badge('final-e'),
 };
 
 /** Etiqueta humana del estado de una evaluación. */
@@ -101,7 +105,7 @@ export function evaluationStatusLabel(status: EvaluationStatus): string {
 
 /** Clase de Tailwind para el badge de status de evaluación. */
 export function evaluationStatusTone(status: EvaluationStatus): string {
-  return EVALUATION_STATUS_TONES[status] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  return EVALUATION_STATUS_TONES[status] ?? badge('status-draft');
 }
 
 /** Etiqueta humana de la letra EBRA. */
@@ -118,13 +122,13 @@ export function descriptiveProgressLabel(progress: DescriptiveProgress): string 
 export function descriptiveProgressTone(progress: DescriptiveProgress): string {
   return (
     DESCRIPTIVE_PROGRESS_TONES[progress] ??
-    'bg-(--color-surface-sunken) text-(--color-text-muted)'
+    badge('status-draft')
   );
 }
 
 /** Clase de Tailwind para el badge de letra EBRA. */
 export function qualitativeGradeTone(letter: QualitativeEbra): string {
-  return QUALITATIVE_GRADE_TONES[letter] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  return QUALITATIVE_GRADE_TONES[letter] ?? badge('status-draft');
 }
 
 /** Etiqueta humana del estado del resultado anual. */
@@ -134,7 +138,7 @@ export function annualStatusLabel(status: AnnualResultStatus): string {
 
 /** Clase de Tailwind para el badge del estado anual. */
 export function annualStatusTone(status: AnnualResultStatus): string {
-  return ANNUAL_STATUS_TONES[status] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  return ANNUAL_STATUS_TONES[status] ?? badge('status-draft');
 }
 
 /** Etiqueta humana del literal final anual de Primaria. */
@@ -144,17 +148,17 @@ export function finalLetterLabel(letter: FinalLetter): string {
 
 /** Clase de Tailwind para el badge del literal final. */
 export function finalLetterTone(letter: FinalLetter): string {
-  return FINAL_LETTER_TONES[letter] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  return FINAL_LETTER_TONES[letter] ?? badge('status-draft');
 }
 
 /** Clase de Tailwind para el badge de nota cuantitativa (1–20, escala VE). */
 export function quantitativeGradeTone(value: string | null): string {
-  if (!value) return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  if (!value) return badge('status-draft');
   const n = Number(value);
-  if (Number.isNaN(n)) return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
-  if (n < 10) return 'bg-(--color-danger-soft) text-(--color-danger)';
-  if (n < 15) return 'bg-warning-300 text-warning-700';
-  return 'bg-brand-600 text-neutral-0';
+  if (Number.isNaN(n)) return badge('status-draft');
+  if (n < 10) return badge('quant-fail');
+  if (n < 15) return badge('quant-attention');
+  return badge('quant-pass');
 }
 
 /** Render compuesto de una nota: `15.50 (R)` si tiene ambas; solo la
