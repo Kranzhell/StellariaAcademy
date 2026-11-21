@@ -310,3 +310,166 @@ async fn bootstrap_is_forbidden_when_disabled() {
     assert_eq!(body["initialized"], false);
     assert_eq!(body["setup_available"], false);
 }
+
+// --- Cambio de contraseña propio (Bloque 4A) -------------------------------
+
+async fn change_password(app: &TestApp, token: &str, current: &str, new: &str) -> (u16, Value) {
+    let (key, value) = prepare_data::auth_header(token);
+    let response = app
+        .server
+        .post("/api/v1/auth/change-password")
+        .add_header(key, value)
+        .json(&json!({ "current_password": current, "new_password": new }))
+        .await;
+    let status = response.status_code().into();
+    (
+        status,
+        serde_json::from_str(&response.text()).expect("valid JSON body"),
+    )
+}
+
+#[tokio::test]
+async fn change_password_rehashes_and_does_not_invalidate_the_jwt() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+
+    let (status, body) = change_password(
+        &app,
+        &login.token,
+        prepare_data::USER_PASSWORD,
+        "nueva-clave-456",
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+
+    // La contraseña nueva autentica; la antigua deja de hacerlo.
+    let relogin = prepare_data::login(&app, prepare_data::USER_EMAIL, "nueva-clave-456").await;
+    assert!(!relogin.token.is_empty());
+    let old = app
+        .server
+        .post("/api/v1/auth/login")
+        .json(&json!({
+            "identifier": prepare_data::USER_EMAIL,
+            "password": prepare_data::USER_PASSWORD
+        }))
+        .await;
+    assert_eq!(old.status_code(), 401);
+
+    // El JWT emitido antes del cambio sigue siendo válido.
+    let (key, value) = prepare_data::auth_header(&login.token);
+    let current = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key, value)
+        .await;
+    assert_eq!(current.status_code(), 200);
+}
+
+#[tokio::test]
+async fn change_password_with_wrong_current_is_400_not_401() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+
+    let (status, body) =
+        change_password(&app, &login.token, "clave-incorrecta", "nueva-clave-456").await;
+    assert_eq!(
+        status, 400,
+        "un 401 cerraría la sesión en el frontend: {body}"
+    );
+    assert_eq!(body["error"], "invalid_current_password");
+
+    // La contraseña original sigue vigente.
+    let still =
+        prepare_data::login(&app, prepare_data::USER_EMAIL, prepare_data::USER_PASSWORD).await;
+    assert!(!still.token.is_empty());
+}
+
+#[tokio::test]
+async fn change_password_rejects_same_and_short_new_password() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+
+    let (status, body) = change_password(
+        &app,
+        &login.token,
+        prepare_data::USER_PASSWORD,
+        prepare_data::USER_PASSWORD,
+    )
+    .await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["error"], "password_not_changed");
+
+    let (status, body) =
+        change_password(&app, &login.token, prepare_data::USER_PASSWORD, "corta").await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["error"], "validation_error");
+}
+
+#[tokio::test]
+async fn current_exposes_the_real_legal_and_job_profile() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+
+    let (key, value) = prepare_data::auth_header(&login.token);
+    let response = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
+    assert_eq!(body["first_names"], "Director");
+    assert_eq!(body["last_names"], "Prueba");
+    assert_eq!(body["employee_type"], "director");
+    assert!(body["document_type"].is_null());
+    assert!(body["document_number"].is_null());
+    assert!(body["specialty"].is_null());
+
+    // Un docente con persona documentada, cargo y especialidad reales.
+    let (director_key, director_value) = prepare_data::auth_header(&login.token);
+    let created = app
+        .server
+        .post("/api/v1/employees/full")
+        .add_header(director_key, director_value)
+        .json(&json!({
+            "employee": {
+                "person_id": null,
+                "person": {
+                    "first_names": "Ana",
+                    "last_names": "Especialista",
+                    "document_type": "V",
+                    "document_number": "V-14.820.310"
+                },
+                "employee_code": "EMP-ESP-CURRENT",
+                "employee_type": "teacher",
+                "position": "Docente de aula",
+                "specialty": "Matemática",
+                "hired_on": null
+            },
+            "account": {
+                "username": "esp.current",
+                "email": "esp.current@test.edu",
+                "password": prepare_data::USER_PASSWORD
+            }
+        }))
+        .await;
+    assert_eq!(created.status_code(), 201, "{}", created.text());
+
+    let teacher =
+        prepare_data::login(&app, "esp.current@test.edu", prepare_data::USER_PASSWORD).await;
+    let (key, value) = prepare_data::auth_header(&teacher.token);
+    let response = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
+    assert_eq!(body["first_names"], "Ana");
+    assert_eq!(body["last_names"], "Especialista");
+    assert_eq!(body["document_type"], "V");
+    assert_eq!(body["document_number"], "14820310");
+    assert_eq!(body["employee_type"], "teacher");
+    assert_eq!(body["position"], "Docente de aula");
+    assert_eq!(body["specialty"], "Matemática");
+}

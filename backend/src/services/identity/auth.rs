@@ -23,8 +23,8 @@ use crate::{
     services::school_profile::cache,
     views::{
         auth::{
-            BootstrapParams, CurrentResponse, ForgotParams, LoginParams, LoginResponse,
-            PublicContextResponse, ResetParams,
+            BootstrapParams, ChangePasswordRequest, CurrentResponse, ForgotParams, LoginParams,
+            LoginResponse, PublicContextResponse, ResetParams,
         },
         directory::parse_document_type,
     },
@@ -249,14 +249,75 @@ pub async fn reset(ctx: &AppContext, params: &ResetParams) -> Result<()> {
     Ok(())
 }
 
-/// Devuelve el usuario autenticado a partir de los claims del JWT.
+/// Cambia la contraseña del usuario autenticado.
+///
+/// Verifica la contraseña actual antes de re-hashear la nueva. Un fallo de
+/// credencial responde `400 invalid_current_password`: el interceptor de
+/// sesión del frontend solo cierra la sesión con `401` (salvo login/bootstrap),
+/// así que un `401` aquí desloguearía al usuario por un simple error de tecleo.
+/// Reutilizar la contraseña vigente se rechaza con `400 password_not_changed`.
+/// El JWT en curso no se invalida: el cambio surte efecto en el próximo login.
+///
+/// # Errors
+///
+/// Cuando la contraseña actual no coincide, la nueva es igual, el usuario no
+/// existe o falla la persistencia.
+pub async fn change_password(
+    ctx: &AppContext,
+    user_id: Uuid,
+    req: &ChangePasswordRequest,
+) -> Result<()> {
+    let model = Model::find_by_id(&ctx.db, &user_id.to_string()).await?;
+
+    // La contraseña actual incorrecta es un error de validación (400), no de
+    // autenticación (401): el token presentado es perfectamente válido.
+    if !model.verify_password(&req.current_password) {
+        return Err(errors::business_rule(
+            "invalid_current_password",
+            "Current password is incorrect",
+        ));
+    }
+    if model.verify_password(&req.new_password) {
+        return Err(errors::business_rule(
+            "password_not_changed",
+            "New password must be different from the current one",
+        ));
+    }
+
+    model
+        .into_active_model()
+        .change_password(&ctx.db, &req.new_password)
+        .await?;
+    Ok(())
+}
+
+/// Devuelve el usuario autenticado a partir de los claims del JWT, con el
+/// perfil legal (persona) y laboral (empleado) resueltos desde la base.
 ///
 /// # Errors
 ///
 /// Cuando el usuario ya no existe o falla la consulta.
 pub async fn current(ctx: &AppContext, user_id: Uuid, role: &str) -> Result<CurrentResponse> {
     let model = Model::find_by_id(&ctx.db, &user_id.to_string()).await?;
-    Ok(CurrentResponse::new(&model, role))
+
+    let employee = match model.employee_id {
+        Some(employee_id) => {
+            employees::Entity::find_by_id(employee_id)
+                .one(&ctx.db)
+                .await?
+        }
+        None => None,
+    };
+    let person = match employee.as_ref() {
+        Some(employee) => {
+            people::Entity::find_by_id(employee.person_id)
+                .one(&ctx.db)
+                .await?
+        }
+        None => None,
+    };
+
+    Ok(CurrentResponse::new(&model, role).with_profile(person.as_ref(), employee.as_ref()))
 }
 
 /// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.

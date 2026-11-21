@@ -4,10 +4,12 @@ use uuid::Uuid;
 
 use crate::{
     models::{
-        _entities::users,
+        _entities::{employees, people, users},
         users::{self as user_rules, RegisterParams},
     },
-    views::directory::{validate_document_pair, validate_names},
+    views::directory::{
+        document_type_to_str, employee_type_to_str, validate_document_pair, validate_names,
+    },
 };
 
 // =============================================================================
@@ -85,6 +87,28 @@ impl ResetParams {
     }
 }
 
+/// Payload de `POST /api/v1/auth/change-password`.
+///
+/// La contraseña actual se verifica en el servicio: una credencial incorrecta
+/// responde `400 invalid_current_password` (nunca `401`, para que el
+/// interceptor de sesión del frontend no cierre la sesión del usuario).
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ChangePasswordRequest {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+impl ChangePasswordRequest {
+    /// Valida la nueva contraseña con la misma regla de Bootstrap/registro.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        user_rules::validate_password(&self.new_password)
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginResponse {
     pub token: String,
@@ -147,6 +171,8 @@ impl PublicContextResponse {
     }
 }
 
+/// Datos del usuario autenticado. Los campos de perfil son aditivos y
+/// permanecen `null` cuando el usuario no tiene empleado/persona vinculada.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub user_id: Uuid,
@@ -154,6 +180,13 @@ pub struct CurrentResponse {
     pub email: String,
     pub role: String,
     pub employee_id: Option<Uuid>,
+    pub first_names: Option<String>,
+    pub last_names: Option<String>,
+    pub document_type: Option<String>,
+    pub document_number: Option<String>,
+    pub position: Option<String>,
+    pub specialty: Option<String>,
+    pub employee_type: Option<String>,
 }
 
 impl CurrentResponse {
@@ -165,7 +198,39 @@ impl CurrentResponse {
             email: user.email.clone(),
             role: role.to_owned(),
             employee_id: user.employee_id,
+            first_names: None,
+            last_names: None,
+            document_type: None,
+            document_number: None,
+            position: None,
+            specialty: None,
+            employee_type: None,
         }
+    }
+
+    /// Completa el perfil resolviendo `users.employee_id → employees → people`.
+    /// Sin empleado (o sin persona) los campos quedan `None`.
+    #[must_use]
+    pub fn with_profile(
+        mut self,
+        person: Option<&people::Model>,
+        employee: Option<&employees::Model>,
+    ) -> Self {
+        if let Some(employee) = employee {
+            self.position = employee.position.clone();
+            self.specialty = employee.specialty.clone();
+            self.employee_type = Some(employee_type_to_str(employee.employee_type).to_string());
+        }
+        if let Some(person) = person {
+            self.first_names = Some(person.first_names.clone());
+            self.last_names = Some(person.last_names.clone());
+            self.document_type = person
+                .document_type
+                .map(document_type_to_str)
+                .map(str::to_string);
+            self.document_number = person.document_number.clone();
+        }
+        self
     }
 }
 

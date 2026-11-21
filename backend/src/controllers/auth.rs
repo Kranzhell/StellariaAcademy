@@ -12,7 +12,10 @@ use crate::{
     controllers::logo::render_logo,
     errors,
     services::{identity::auth as auth_service, school_profile::cache},
-    views::auth::{BootstrapParams, BootstrapResponse, ForgotParams, LoginParams, ResetParams},
+    views::auth::{
+        BootstrapParams, BootstrapResponse, ChangePasswordRequest, ForgotParams, LoginParams,
+        ResetParams,
+    },
 };
 
 /// Crea el primer usuario del sistema (Director de facto).
@@ -67,6 +70,19 @@ async fn current(user: CurrentUser, State(ctx): State<AppContext>) -> Result<Res
     format::json(auth_service::current(&ctx, user.0.sub, &user.0.role).await?)
 }
 
+/// Cambia la contraseña del usuario autenticado. No invalidar el JWT en curso:
+/// el interceptor de sesión solo cierra sesión con `401`.
+#[debug_handler]
+async fn change_password(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    Json(req): Json<ChangePasswordRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    auth_service::change_password(&ctx, user.0.sub, &req).await?;
+    format::json(())
+}
+
 /// Estado público para el asistente de configuración del frontend.
 ///
 /// No exige JWT: solo expone booleanos y metadatos del encabezado del plantel.
@@ -93,6 +109,7 @@ pub fn routes() -> Routes {
         .add("/login", post(login))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
+        .add("/change-password", post(change_password))
         .add("/current", get(current))
         .add("/public-context", get(public_context))
         .add("/public-logo", get(public_logo))

@@ -528,4 +528,20 @@ impl ActiveModel {
         self.reset_sent_at = ActiveValue::Set(None);
         self.update(db).await.map_err(ModelError::from)
     }
+
+    /// Cambia la contraseña propia: solo re-hashea y persiste, sin tocar el
+    /// token de recuperación ni invalidar JWTs ya emitidos.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla el hash o la actualización en base de datos.
+    pub async fn change_password(
+        mut self,
+        db: &DatabaseConnection,
+        password: &str,
+    ) -> ModelResult<Model> {
+        self.password_hash =
+            ActiveValue::set(hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?);
+        self.update(db).await.map_err(ModelError::from)
+    }
 }
