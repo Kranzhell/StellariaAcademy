@@ -175,29 +175,29 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [x] Frontend: saludo real en `dashboard/home/home.component.ts:86-94` y `teacher-panel/teacher-panel.component.ts:51-55`
 - [x] Verificación B4: `cargo fmt/clippy/test`, `pnpm build/test`
 
-### B5 · Búsqueda server-side + fin de dropdowns truncados
+### B5 · Búsqueda server-side + fin de dropdowns truncados (parcial: 4B cerró catálogos y horarios)
 
-- [ ] `?q=` en `GET /enrollments` y cable en `enrollments-list.component.ts:75-93`
-- [ ] `?q=` en `GET /courses` y cable en `courses-list.component.ts:71`
-- [ ] `?q=` en `GET /subjects` y cable en `subjects-list.component.ts:60`
-- [ ] `?q=` en `GET /teacher-assignments` y cable en `teacher-assignments-list.component.ts:76`
-- [ ] `?q=` en `GET /classrooms` y cable en `classrooms-list.component.ts:53`
-- [ ] `?q=` en `GET /schedule-slots` y cable en `schedule-slots-list.component.ts:134`
-- [ ] `?q=` en `GET /evaluations` y cable en `evaluations-list.component.ts:87`
-- [ ] `?q=` en `GET /grades` y cable en `grades-list.component.ts:109`
-- [ ] `?q=` en `GET /term-results` y cable en `term-results-list.component.ts:75`
-- [ ] `?q=` en `GET /annual-results` y cable en `annual-results-list.component.ts:54`
-- [ ] Sustituir los 15 `page_size:100/50` listados en §3.1 por pickers con búsqueda (reutilizar `stl-person-lookup` para personas)
-- [ ] Persistir filtros en query params en los listados legacy (patrón `gradebook.component.ts:312-316`)
+- [x] `?q=` en `GET /enrollments` y cable en `enrollments-list.component.ts:75-93`
+- [x] `?q=` en `GET /courses` y cable en `courses-list.component.ts:71`
+- [x] `?q=` en `GET /subjects` y cable en `subjects-list.component.ts:60`
+- [x] `?q=` en `GET /teacher-assignments` y cable en `teacher-assignments-list.component.ts:76` — Bloque 4B (también por nombre de materia; `specialist-assignments?q=` incluido)
+- [x] `?q=` en `GET /classrooms` y cable en `classrooms-list.component.ts:53`
+- [x] `?q=` en `GET /schedule-slots` y cable en `schedule-slots-list.component.ts:134`
+- [ ] `?q=` en `GET /evaluations` y cable en `evaluations-list.component.ts:87` — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
+- [ ] `?q=` en `GET /grades` y cable en `grades-list.component.ts:109` — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
+- [ ] `?q=` en `GET /term-results` y cable en `term-results-list.component.ts:75` — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
+- [ ] `?q=` en `GET /annual-results` y cable en `annual-results-list.component.ts:54` — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
+- [ ] Sustituir los 15 `page_size:100/50` listados en §3.1 por pickers con búsqueda (reutilizar `stl-person-lookup` para personas) — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
+- [ ] Persistir filtros en query params en los listados legacy (patrón `gradebook.component.ts:312-316`) — **Diferido al Bloque 5** (4B aplicó `fetchAllPages`; estos listados se reharán en B7)
 - [x] Quitar N+1 del Panel Docente (`teacher-panel.component.ts:146-156`) — Bloque 4A (usa `enrolled_count`)
-- [ ] Verificación B5: tests backend/frontend + smoke
+- [x] Verificación B5: tests backend/frontend + smoke
 
-### B6 · Scheduling docente
+### B6 · Scheduling docente — CERRADO
 
-- [ ] Vista «Mi Horario» dedicada para docente (grilla semanal por defecto, sin filtros admin)
-- [ ] Quitar el wizard de creación de bloques (`schedule-slots-list.component.ts:58`) → formulario directo
-- [ ] Deep-link bloque horario → Planilla de la materia
-- [ ] Verificación B6
+- [x] Vista «Mi Horario» dedicada para docente (grilla semanal por defecto, sin filtros admin)
+- [x] Quitar el wizard de creación de bloques (`schedule-slots-list.component.ts:58`) → formulario directo
+- [x] Deep-link bloque horario → Planilla de la materia
+- [x] Verificación B6
 
 ### B7 · Grading administrativo
 
@@ -210,7 +210,7 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 ### B8 · Deuda de tokens y consistencia
 
 - [x] Migrar `--color-*` → `--stl-*` en `shared/` (22 archivos: select, text-input, date-input, form-dialog, confirm-dialog, wizard-*, toast, avatar-pill, bottom-sheet…) — Bloque 2
-- [ ] Migrar en `grading/` (11), `enrollment/` (9), `scheduling/` (5), `academic-calendar/` (5), `dashboard/` (2), `settings/` (1), `identity/` (1) — **Bloque 4A: `dashboard/` e `identity/` migrados**; restan los demas
+- [ ] Migrar en `grading/` (11), `enrollment/` (9), `scheduling/` (5), `academic-calendar/` (5), `dashboard/` (2), `settings/` (1), `identity/` (1) — **Bloque 4A: `dashboard/` e `identity/` migrados**; restan los demas — **Bloque 4B: `scheduling/`, `enrollment/` y `report-card/` migrados**; restan `grading/` (salvo report-card), `academic-calendar/`, `settings/`
 - [ ] Quitar `[disabled]="form.invalid || saving()"` en `school-profile.component.html:63`
 - [ ] Gate final offline: 0 dominios externos, 0 `material-symbols`, única fuente Inter, 0 `--color-*` en `src/app`
 
@@ -229,5 +229,6 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 | 2026-11-21 | — | Auditoría inicial | — | Estado: todos los ítems pendientes; head `456273a` |
 | 2026-11-21 | B2 + shared | Bloque 2 completo + migración base de `shared/` | `5949bca`, `e4ef910`, `705012c`, `8a240f9`, `d41efe5` | `cargo test` 229 passed; `pnpm test` 624/624; `smoke.sh` 38/38; build sin warnings; 0 `--color-*` en shell/gradebook/shared |
 | 2026-11-21 | 4A | Auth/account, edición de personas, limpieza B3, saludo real y recorte TeacherScope | `4f5cf3f`, `679894f`, `4293dbe`, `7479b4d`, `4fbdf98`, `eeb0a83`, `74b6ca4` | `cargo test` 237 passed; `pnpm test` 636/636; `smoke.sh` 38/38; build sin warnings; 0 `--color-*` en todos los archivos tocados |
+| 2026-11-21 | 4B | Mi Horario, gestión sin wizard, `?q=` server-side y fin de `page_size:100` | `faa83a6`, `423b506`, `ac79148`, `42e7bf0`, `aaec56e`, `54a6c75`, `5cfa20a` | `cargo test` 248 passed; `pnpm test` 659/659; `pnpm build` sin warnings; `smoke.sh` 38/38; 0 `--color-*`, 0 `page_size:100`, 0 IBM Plex, gate offline limpio |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
