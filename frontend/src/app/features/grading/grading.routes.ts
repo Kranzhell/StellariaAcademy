@@ -21,7 +21,9 @@ export default [
       },
       {
         // Matriz editable del libro de calificaciones por curso/materia/lapso.
+        // Tabla densa: el Shell usa el ancho fluido para esta ruta.
         path: 'gradebook',
+        data: { fullBleed: true },
         loadComponent: () =>
           import('./gradebook/gradebook.component').then((m) => m.GradebookComponent),
       },

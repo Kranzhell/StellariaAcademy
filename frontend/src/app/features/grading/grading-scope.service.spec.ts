@@ -132,6 +132,8 @@ describe('GradingScopeService', () => {
     configure(Role.Teacher);
     let courses: ScopeCourse[] = [];
     service.reportCardCourseOptions().subscribe((value) => (courses = value));
+    // El servicio root precarga el alcance del docente para el Shell.
+    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(myScope);
     http
       .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
       .flush({

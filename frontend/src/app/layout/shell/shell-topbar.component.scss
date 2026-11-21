@@ -1,0 +1,134 @@
+/* ── Cuerpo + topbar de 56 px ─────────────────────────────────────────── */
+
+.stl-shell-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.stl-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+  padding: 0 16px;
+  background: var(--stl-raised);
+  border-block-end: 1px solid var(--stl-border-subtle);
+}
+
+.stl-menu-button,
+.stl-profile-button,
+.stl-drawer-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--stl-sunken);
+    color: var(--stl-ink);
+  }
+}
+
+@media (min-width: 1024px) {
+  .stl-menu-button {
+    display: none;
+  }
+}
+
+.stl-breadcrumb {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--stl-ink-muted);
+  font-size: 13px;
+}
+
+.stl-breadcrumb-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stl-breadcrumb-current {
+  color: var(--stl-ink);
+  font-weight: 650;
+}
+
+.stl-breadcrumb-sep {
+  flex: none;
+  font-size: 12px;
+}
+
+.stl-topbar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.stl-user-menu {
+  min-width: 208px;
+  padding: 4px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-card);
+  box-shadow: 0 12px 32px var(--stl-scrim);
+}
+
+.stl-user-menu-info {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--stl-border-subtle);
+  margin-block-end: 4px;
+}
+
+.stl-user-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--stl-ink);
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--stl-sunken);
+  }
+}
+
+.stl-shell-content {
+  flex: 1;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 16px;
+
+  &--full {
+    max-width: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .stl-shell-content {
+    padding: 24px;
+  }
+}

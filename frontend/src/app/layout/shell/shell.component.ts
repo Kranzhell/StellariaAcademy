@@ -1,119 +1,51 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { filter } from 'rxjs';
 
-import { Permission, Role, roleLabel } from '@core/auth/permissions';
+import { roleLabel } from '@core/auth/permissions';
+import { SchoolBrandService } from '@core/nav/school-brand.service';
 import { SessionService } from '@core/session/session.service';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
 import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
-import { BottomSheetComponent } from '@shared/bottom-sheet/bottom-sheet.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { IconName } from '@shared/icon/icon.registry';
 import { ToastContainerComponent } from '@shared/toast/toast-container.component';
+import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 
+import {
+  NavGroup,
+  NavLeaf,
+  breadcrumbFor,
+  isFullBleedRoute,
+  navGroupsFor,
+} from './shell-nav.config';
+
 // =============================================================================
-// ShellComponent
+// ShellComponent — 01 · Layout & Components (Bloque 2)
 // =============================================================================
-// Layout principal autenticado. Header sticky con wordmark SVG (marca
-// Stellaria), nav horizontal en desktop y bottom sheet en mobile,
-// avatar pill del usuario con tooltip de expiracion y menu
-// desplegable (CdkMenu) con logout. La pagina se monta en <router-outlet />
-// dentro de <main>.
+// Sidebar izquierdo colapsable (240 px ↔ 64 px rail), topbar de 56 px con
+// breadcrumb/theme-toggle/perfil y drawer accesible en móvil. La navegación
+// se deriva del rol, los permisos reales y `isHomeroom` (Docente Guía).
 // =============================================================================
 
-interface NavItem {
-  readonly path: string;
-  readonly label: string;
-  readonly icon: IconName;
-  readonly required: readonly Permission[];
-  /** Roles que ven el enlace; ausente = todos los autenticados. */
-  readonly roles?: readonly Role[];
-}
-
-const GLOBAL_ROLES: readonly Role[] = [Role.Director, Role.Coordinator, Role.Administrative];
-
-const NAV_ITEMS: readonly NavItem[] = [
-  {
-    path: '/dashboard',
-    label: 'Panel',
-    icon: 'space_dashboard',
-    required: [],
-  },
-  {
-    path: '/academic-calendar',
-    label: 'Calendario',
-    icon: 'calendar_month',
-    required: [Permission.AcademicCalendarRead],
-    roles: [Role.Director, Role.Coordinator],
-  },
-  {
-    path: '/directory',
-    label: 'Directorio',
-    icon: 'groups',
-    required: [Permission.PersonRead],
-    roles: GLOBAL_ROLES,
-  },
-  {
-    path: '/enrollment',
-    label: 'Matrícula',
-    icon: 'how_to_reg',
-    required: [Permission.SubjectRead],
-    roles: GLOBAL_ROLES,
-  },
-  {
-    path: '/enrollment/enrollments',
-    label: 'Mi Curso / Estudiantes',
-    icon: 'groups',
-    required: [Permission.EnrollmentRead],
-    roles: [Role.Teacher],
-  },
-  {
-    path: '/scheduling',
-    label: 'Horario',
-    icon: 'schedule',
-    required: [Permission.ScheduleRead],
-    roles: GLOBAL_ROLES,
-  },
-  {
-    path: '/scheduling/schedule-slots',
-    label: 'Mi Horario',
-    icon: 'calendar_month',
-    required: [Permission.ScheduleRead],
-    roles: [Role.Teacher],
-  },
-  {
-    path: '/grading',
-    label: 'Calificaciones',
-    icon: 'grade',
-    required: [Permission.GradeRead],
-    roles: GLOBAL_ROLES,
-  },
-  {
-    path: '/grading/gradebook',
-    label: 'Planilla de Notas',
-    icon: 'table_rows',
-    required: [Permission.GradeRead],
-    roles: [Role.Teacher],
-  },
-  {
-    path: '/grading/report-card',
-    label: 'Boletines',
-    icon: 'description',
-    required: [Permission.GradeRead],
-    roles: [...GLOBAL_ROLES, Role.Teacher],
-  },
-  {
-    path: '/settings/school-profile',
-    label: 'Identidad',
-    icon: 'school',
-    required: [Permission.SchoolProfileManage],
-    roles: [Role.Director],
-  },
-];
+const COLLAPSED_KEY = 'stl-sidebar-collapsed';
 
 @Component({
   selector: 'stl-shell',
   imports: [
+    A11yModule,
+    NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -122,38 +54,118 @@ const NAV_ITEMS: readonly NavItem[] = [
     CdkMenuItem,
     WordmarkComponent,
     AvatarPillComponent,
-    BottomSheetComponent,
     IconComponent,
     ToastContainerComponent,
+    ThemeToggleComponent,
   ],
   templateUrl: './shell.component.html',
-  styleUrl: './shell.component.scss',
+  styleUrls: [
+    './shell.component.scss',
+    './shell-topbar.component.scss',
+    './shell-drawer.component.scss',
+  ],
 })
 export class ShellComponent {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly scope = inject(GradingScopeService);
+  private readonly brandService = inject(SchoolBrandService);
+  private readonly document = inject(DOCUMENT);
 
-  protected readonly mobileNavOpen = signal(false);
+  /** Preferencia persistida; la Sesión no se toca. */
+  protected readonly collapsed = signal(this.readCollapsed());
+  protected readonly drawerOpen = signal(false);
+  protected readonly expandedGroups = signal<ReadonlySet<string>>(new Set(['calificaciones']));
+  protected readonly logoFailed = signal(false);
+  protected readonly currentUrl = signal(this.router.url);
 
-  protected readonly navItems = computed(() => {
-    const role = this.session.role();
-    return NAV_ITEMS.filter(
-      (item) =>
-        (!item.roles || (role !== null && item.roles.includes(role))) &&
-        (item.required.length === 0 || this.session.hasAnyPermission(item.required)),
-    );
+  protected readonly brand = toSignal(this.brandService.brand$, {
+    initialValue: { name: 'Stellaria Academy', logoUrl: null },
   });
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        this.currentUrl.set(event.urlAfterRedirects);
+        // Cierre automático del drawer al navegar (higiene móvil).
+        this.drawerOpen.set(false);
+      });
+  }
 
   protected readonly currentUser = this.session.user;
   protected readonly expiresAt = this.session.expiresAt;
   protected readonly roleLabel = roleLabel;
+
+  protected readonly breadcrumb = computed(() => breadcrumbFor(this.currentUrl()));
+  protected readonly fullBleed = computed(() => isFullBleedRoute(this.currentUrl()));
+
+  /** El profesor sin `is_homeroom` ve el menú de especialista. */
+  protected readonly navGroups = computed((): readonly NavGroup[] => {
+    const role = this.session.role();
+    const groups = navGroupsFor(role, this.scope.isHomeroom());
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => this.canShow(item)),
+      }))
+      .filter((group) => group.items.length > 0);
+  });
+
+  protected canShow(item: NavLeaf): boolean {
+    return !item.required || this.session.hasAnyPermission([...item.required]);
+  }
+
+  protected groupExpanded(group: NavGroup): boolean {
+    return this.collapsed() || !group.expandable || this.expandedGroups().has(group.id);
+  }
+
+  protected toggleGroup(id: string): void {
+    this.expandedGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  protected toggleCollapsed(): void {
+    const next = !this.collapsed();
+    this.collapsed.set(next);
+    try {
+      this.document.defaultView?.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // Almacenamiento bloqueado: la preferencia vive solo en esta sesión.
+    }
+  }
+
+  protected openMobileNav(): void {
+    this.drawerOpen.set(true);
+  }
+
+  protected closeMobileNav(): void {
+    this.drawerOpen.set(false);
+  }
+
+  protected trackGroup = (_: number, group: NavGroup): string => group.id;
+  protected trackItem = (_: number, item: NavLeaf): string => item.path;
 
   logout(): void {
     this.session.clear();
     void this.router.navigate(['/identity/login']);
   }
 
-  closeMobileNav(): void {
-    this.mobileNavOpen.set(false);
+  private readCollapsed(): boolean {
+    try {
+      return this.document.defaultView?.localStorage.getItem(COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
   }
 }

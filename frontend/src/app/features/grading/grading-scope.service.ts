@@ -1,7 +1,18 @@
-import { Service, computed, inject } from '@angular/core';
-import { Observable, map, of, shareReplay, switchMap } from 'rxjs';
+import { DestroyRef, Service, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Observable,
+  Subject,
+  catchError,
+  map,
+  of,
+  shareReplay,
+  startWith,
+  switchMap,
+} from 'rxjs';
 
 import { Role } from '@core/auth/permissions';
+
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
@@ -9,7 +20,7 @@ import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presen
 import { SelectOption } from '@shared/select/select.component';
 
 import { GradingService } from './grading.service';
-import { TermEvalSummary } from './grading.types';
+import { MyScopeResponse, TermEvalSummary } from './grading.types';
 
 // =============================================================================
 // GradingScopeService
@@ -48,16 +59,61 @@ const REPLAY = { bufferSize: 1, refCount: false } as const;
 
 @Service()
 export class GradingScopeService {
+  constructor() {
+    // Un servicio root sobrevive a logout/login: detectar el cambio de usuario
+    // evita devolver el alcance cacheado del usuario anterior.
+    effect(() => {
+      const id = this.session.user()?.id ?? null;
+      if (id !== this.lastUserId) {
+        this.lastUserId = id;
+        this.sessionChanges.next();
+      }
+    });
+    this.myScope$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((scope) => this.scopeSnapshot.set(scope));
+  }
+
   private readonly session = inject(SessionService);
   private readonly grading = inject(GradingService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly enrollment = inject(EnrollmentService);
   private readonly calendar = inject(AcademicCalendarService);
 
   readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
 
-  private readonly myScope$ = this.grading
-    .getMyScope()
-    .pipe(shareReplay(REPLAY));
+  /** Snapshot local para el Shell: se renueva al cambiar de usuario. */
+  private readonly scopeSnapshot = signal<MyScopeResponse | null>(null);
+
+  /**
+   * `getMyScope` se re-suscribe cada vez que cambia la sesión. El servicio es
+   * root y sobrevive a logout/login: un `shareReplay` construido una sola vez
+   * devolvería el alcance del usuario anterior (race condition). Errores →
+   * alcance vacío para no bloquear la navegación con un 403 fantasma.
+   */
+  private readonly sessionChanges = new Subject<void>();
+  private lastUserId: string | null = this.session.user()?.id ?? null;
+
+  /** `startWith` mantiene la primera petición síncrona (contrato de los specs). */
+  private readonly myScope$ = this.sessionChanges.pipe(
+    startWith(undefined),
+    switchMap(() => {
+      // Los roles globales usan catálogos: no deben generar una petición
+      // /my-scope innecesaria (y el Shell no necesita isHomeroom para ellos).
+      if (this.session.role() !== Role.Teacher) {
+        return of<MyScopeResponse>({ stages: [], course_subjects: [], is_homeroom: false });
+      }
+      return this.grading.getMyScope().pipe(
+        catchError(() =>
+          of<MyScopeResponse>({ stages: [], course_subjects: [], is_homeroom: false }),
+        ),
+      );
+    }),
+    shareReplay(REPLAY),
+  );
+
+  /** true solo para el Docente Guía del año activo (derivado en backend). */
+  readonly isHomeroom = computed(() => this.scopeSnapshot()?.is_homeroom === true);
 
   private readonly catalogCourses$ = this.enrollment
     .listCourses({ page: 1, page_size: 100 })

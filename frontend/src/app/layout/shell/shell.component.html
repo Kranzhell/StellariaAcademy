@@ -1,104 +1,183 @@
-<header
-  class="sticky top-0 z-40 flex items-center gap-4 px-4 md:px-6 bg-(--color-surface-raised) border-b border-(--color-border) shadow-sm min-h-16">
+<div class="stl-shell">
+  <aside
+    class="stl-sidebar"
+    [class.stl-sidebar--rail]="collapsed()"
+    aria-label="Barra lateral">
 
-  <a routerLink="/dashboard" class="shrink-0" aria-label="Ir al panel">
-    <stl-wordmark size="sm" />
-  </a>
+    <div class="stl-sidebar-header">
+      @if (collapsed()) {
+        <stl-wordmark size="sm" />
+      } @else {
+        <div class="stl-brand">
+          @if (brand().logoUrl && !logoFailed()) {
+            <img
+              class="stl-brand-logo"
+              [src]="brand().logoUrl!"
+              [alt]="brand().name + ' — escudo'"
+              width="36"
+              height="36"
+              (error)="logoFailed.set(true)" />
+          }
+          <div class="stl-brand-text">
+            <span class="stl-brand-name">{{ brand().name }}</span>
+            <span class="stl-brand-caption">Sistema académico</span>
+          </div>
+        </div>
+      }
+    </div>
 
-  <nav
-    class="hidden md:flex gap-1 flex-nowrap"
-    aria-label="Navegación principal">
+    <nav class="stl-nav" aria-label="Navegación principal">
+      <ng-container *ngTemplateOutlet="navList"></ng-container>
+    </nav>
 
-    @for (item of navItems(); track item.path) {
-      <a
-        [routerLink]="item.path"
-        routerLinkActive="bg-(--color-surface-sunken) text-(--color-accent)"
-        class="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors min-h-11 shrink-0">
-        <stl-icon [name]="item.icon" class="text-lg" />
-        <span>{{ item.label }}</span>
-      </a>
-    }
-  </nav>
+    <button
+      type="button"
+      class="stl-collapse"
+      (click)="toggleCollapsed()"
+      [attr.aria-label]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'"
+      [attr.data-tooltip]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'">
+      <stl-icon [name]="collapsed() ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left'" class="text-lg" />
+      @if (!collapsed()) {
+        <span>Colapsar menú</span>
+      }
+    </button>
+  </aside>
 
-  <span class="flex-1 md:hidden"></span>
-  <span class="flex-1 hidden md:block"></span>
-
-  @if (currentUser(); as user) {
-    <div class="flex items-center gap-1 shrink-0">
+  <div class="stl-shell-body">
+    <header class="stl-topbar">
       <button
         type="button"
-        (click)="mobileNavOpen.set(true)"
-        class="md:hidden grid place-items-center size-10 rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors"
+        class="stl-menu-button"
+        (click)="openMobileNav()"
         aria-label="Abrir navegación">
-
         <stl-icon name="menu" class="text-xl" />
       </button>
 
-      <stl-avatar-pill [email]="user.email" [expiresAt]="expiresAt()" />
+      <nav class="stl-breadcrumb" aria-label="Ruta de navegación">
+        @for (crumb of breadcrumb(); track $index; let last = $last; let first = $first) {
+          @if (!first) {
+            <stl-icon name="chevron_right" class="stl-breadcrumb-sep" />
+          }
+          <span
+            class="stl-breadcrumb-item"
+            [class.stl-breadcrumb-current]="last"
+            [attr.aria-current]="last ? 'page' : null">{{ crumb }}</span>
+        }
+      </nav>
 
-      <button
-        type="button"
-        [cdkMenuTriggerFor]="userMenu"
-        class="grid place-items-center size-10 rounded-md text-(--color-text-muted) hover:bg-(--color-surface-sunken) hover:text-(--color-text) transition-colors"
-        aria-label="Menú de usuario">
+      <div class="stl-topbar-actions">
+        <stl-theme-toggle />
 
-        <stl-icon name="expand_more" class="text-xl" />
-      </button>
-
-      <ng-template #userMenu>
-        <div
-          cdkMenu
-          class="bg-(--color-surface) border border-(--color-border) rounded-lg shadow-lg p-1 min-w-52">
-
-          <div class="px-3 py-2 border-b border-(--color-border) mb-1">
-            <div class="text-xs text-(--color-text-muted)">Sesión: {{ roleLabel(user.role) }}</div>
-          </div>
-
-          <a
-            cdkMenuItem
-            routerLink="/identity/account"
-            class="w-full text-left px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors inline-flex items-center gap-2">
-            <stl-icon name="manage_accounts" class="text-lg" />
-            Mi cuenta
-          </a>
+        @if (currentUser(); as user) {
+          <stl-avatar-pill [email]="user.email" [expiresAt]="expiresAt()" />
 
           <button
-            cdkMenuItem
-            (cdkMenuItemTriggered)="logout()"
-            class="w-full text-left px-3 py-2 rounded-md text-sm text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors inline-flex items-center gap-2">
-            <stl-icon name="logout" class="text-lg" />
-            Cerrar sesión
+            type="button"
+            [cdkMenuTriggerFor]="userMenu"
+            class="stl-profile-button"
+            aria-label="Menú de usuario">
+            <stl-icon name="expand_more" class="text-lg" />
           </button>
-        </div>
-      </ng-template>
-    </div>
+
+          <ng-template #userMenu>
+            <div
+              cdkMenu
+              class="stl-user-menu">
+              <div class="stl-user-menu-info">
+                <div class="text-xs text-(--stl-ink-muted)">Sesión: {{ roleLabel(user.role) }}</div>
+              </div>
+
+              <a
+                cdkMenuItem
+                routerLink="/identity/account"
+                class="stl-user-menu-item">
+                <stl-icon name="manage_accounts" class="text-lg" />
+                Mi cuenta
+              </a>
+
+              <button
+                cdkMenuItem
+                (cdkMenuItemTriggered)="logout()"
+                class="stl-user-menu-item">
+                <stl-icon name="logout" class="text-lg" />
+                Cerrar sesión
+              </button>
+            </div>
+          </ng-template>
+        }
+      </div>
+    </header>
+
+    <main
+      class="stl-shell-content"
+      [class.stl-shell-content--full]="fullBleed()">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (drawerOpen()) {
+    <div class="stl-drawer-scrim" aria-hidden="true" (click)="closeMobileNav()"></div>
+    <aside
+      class="stl-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navegación"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+      (keydown.escape)="closeMobileNav()">
+      <header class="stl-drawer-header">
+        <stl-wordmark size="sm" />
+        <button
+          type="button"
+          class="stl-drawer-close"
+          aria-label="Cerrar navegación"
+          (click)="closeMobileNav()">
+          <stl-icon name="close" class="text-xl" />
+        </button>
+      </header>
+      <nav class="stl-nav" aria-label="Secciones del drawer">
+        <ng-container *ngTemplateOutlet="navList"></ng-container>
+      </nav>
+    </aside>
   }
-</header>
 
-<main class="flex-1 w-full max-w-6xl mx-auto p-4 md:p-6">
-  <router-outlet />
-</main>
+  <ng-template #navList>
+    @for (group of navGroups(); track trackGroup($index, group)) {
+      <div class="stl-nav-group">
+        @if (group.label) {
+          @if (group.expandable && !collapsed()) {
+            <button
+              type="button"
+              class="stl-nav-group-label"
+              [attr.aria-expanded]="groupExpanded(group)"
+              (click)="toggleGroup(group.id)">
+              <span>{{ group.label }}</span>
+              <stl-icon
+                [name]="groupExpanded(group) ? 'expand_more' : 'chevron_right'"
+                class="text-sm" />
+            </button>
+          } @else {
+            <p class="stl-nav-group-label stl-nav-group-label--static">{{ group.label }}</p>
+          }
+        }
 
-<stl-bottom-sheet
-  [open]="mobileNavOpen()"
-  (closed)="closeMobileNav()"
-  title="Navegación">
-
-  <ul class="flex flex-col">
-    @for (item of navItems(); track item.path) {
-      <li>
-        <a
-          [routerLink]="item.path"
-          (click)="closeMobileNav()"
-          routerLinkActive="bg-(--color-surface-sunken) text-(--color-accent)"
-          class="flex items-center gap-3 px-4 py-3 rounded-md text-base font-medium text-(--color-text) hover:bg-(--color-surface-sunken) min-h-11">
-
-          <stl-icon [name]="item.icon" class="text-xl" />
-          {{ item.label }}
-        </a>
-      </li>
+        @if (groupExpanded(group)) {
+          @for (item of group.items; track trackItem($index, item)) {
+            <a
+              class="stl-nav-link"
+              [routerLink]="item.path"
+              routerLinkActive="stl-nav-active"
+              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+              [attr.data-tooltip]="item.label"
+              [attr.title]="collapsed() ? item.label : null">
+              <stl-icon [name]="item.icon" class="stl-nav-icon" />
+              <span class="stl-nav-text">{{ item.label }}</span>
+            </a>
+          }
+        }
+      </div>
     }
-  </ul>
-</stl-bottom-sheet>
+  </ng-template>
 
-<stl-toast-container />
+  <stl-toast-container />
+</div>

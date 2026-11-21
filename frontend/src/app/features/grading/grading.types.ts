@@ -350,6 +350,8 @@ export interface GradebookQuery {
 export interface MyScopeResponse {
   stages: (AcademicStage | string)[];
   course_subjects: MyScopeCourseSubject[];
+  /** `true` solo para docentes guía del año activo (Bloque 2, navegación). */
+  is_homeroom?: boolean;
 }
 
 export interface MyScopeCourseSubject {

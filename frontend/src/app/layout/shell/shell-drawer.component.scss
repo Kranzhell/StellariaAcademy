@@ -1,0 +1,63 @@
+/* ── Drawer móvil (< 1024 px) ─────────────────────────────────────────── */
+
+.stl-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--stl-scrim);
+}
+
+.stl-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 41;
+  display: flex;
+  width: min(300px, 85vw);
+  flex-direction: column;
+  background: var(--stl-raised);
+  border-inline-end: 1px solid var(--stl-border-subtle);
+  box-shadow: 8px 0 32px var(--stl-scrim);
+  animation: stl-drawer-in var(--duration-base) var(--ease-out);
+}
+
+.stl-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 60px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--stl-border-subtle);
+}
+
+@keyframes stl-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* ── Foco visible en todos los controles interactivos ─────────────────── */
+
+.stl-nav-link:focus-visible,
+.stl-nav-group-label:focus-visible,
+.stl-collapse:focus-visible,
+.stl-menu-button:focus-visible,
+.stl-profile-button:focus-visible,
+.stl-drawer-close:focus-visible,
+.stl-user-menu-item:focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stl-sidebar,
+  .stl-nav-link,
+  .stl-collapse,
+  .stl-drawer {
+    transition: none;
+    animation: none;
+  }
+}

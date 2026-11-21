@@ -1,6 +1,227 @@
 :host {
+  display: block;
+  min-block-size: 100dvh;
+  background: var(--stl-canvas);
+  color: var(--stl-ink);
+}
+
+.stl-shell {
+  display: flex;
+  min-block-size: 100dvh;
+}
+
+/* ── Sidebar (≥ 1024 px): 240 px ↔ 64 px rail ─────────────────────────── */
+
+.stl-sidebar {
+  display: none;
+  position: sticky;
+  inset-block-start: 0;
+  flex: 0 0 240px;
+  width: 240px;
+  block-size: 100dvh;
+  flex-direction: column;
+  background: var(--stl-raised);
+  border-inline-end: 1px solid var(--stl-border-subtle);
+  overflow: hidden auto;
+  transition: width var(--duration-base) var(--ease-out),
+    flex-basis var(--duration-base) var(--ease-out);
+
+  &--rail {
+    flex-basis: 64px;
+    width: 64px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stl-sidebar {
+    display: flex;
+  }
+}
+
+.stl-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 64px;
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--stl-border-subtle);
+}
+
+.stl-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.stl-brand-logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.stl-brand-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stl-brand-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--stl-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stl-brand-caption {
+  font-size: 11px;
+  color: var(--stl-ink-muted);
+}
+
+.stl-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 8px;
+}
+
+.stl-nav-group {
   display: flex;
   flex-direction: column;
-  min-block-size: 100dvh;
-  background-color: var(--color-surface);
+  gap: 2px;
+}
+
+.stl-nav-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &--static {
+    cursor: default;
+  }
+
+  &:hover:not(&--static) {
+    color: var(--stl-accent-text);
+  }
+}
+
+.stl-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--stl-ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--stl-sunken);
+    color: var(--stl-ink);
+  }
+
+  &.stl-nav-active {
+    background: var(--stl-info-bg);
+    color: var(--stl-accent-text);
+    font-weight: 650;
+  }
+}
+
+.stl-nav-icon {
+  flex: none;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.stl-collapse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: auto 8px 8px;
+  padding: 0 12px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-card);
+  color: var(--stl-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--stl-ink);
+    border-color: var(--stl-border-strong);
+  }
+}
+
+.stl-sidebar--rail {
+  .stl-nav-text,
+  .stl-nav-group-label span,
+  .stl-collapse span,
+  .stl-brand-text {
+    display: none;
+  }
+
+  .stl-sidebar-header,
+  .stl-collapse {
+    justify-content: center;
+    padding: 8px;
+  }
+
+  .stl-nav-link,
+  .stl-nav-group-label {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* Tooltip accesible solo en modo rail: hover y focus-visible. */
+  .stl-nav-link::after,
+  .stl-collapse::after {
+    position: absolute;
+    z-index: 35;
+    inset-inline-start: calc(100% + 8px);
+    padding: 6px 10px;
+    border: 1px solid var(--stl-border-subtle);
+    border-radius: 6px;
+    background: var(--stl-overlay);
+    color: var(--stl-ink);
+    content: attr(data-tooltip);
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .stl-nav-link:hover::after,
+  .stl-nav-link:focus-visible::after,
+  .stl-collapse:hover::after,
+  .stl-collapse:focus-visible::after {
+    opacity: 1;
+  }
 }

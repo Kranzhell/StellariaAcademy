@@ -1,23 +1,52 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { signal } from '@angular/core';
+import { of } from 'rxjs';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Role } from '@core/auth/permissions';
+import { SchoolBrandService } from '@core/nav/school-brand.service';
 import { SessionService } from '@core/session/session.service';
+import { GradingScopeService } from '@features/grading/grading-scope.service';
 
 import { ShellComponent } from './shell.component';
 
-describe('ShellComponent', () => {
+describe('ShellComponent — 01 · Layout & Components', () => {
   let fixture: ComponentFixture<ShellComponent>;
+  let isHomeroom: ReturnType<typeof signal<boolean>>;
 
-  function navLabels(role: Role): string[] {
+  beforeAll(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      clear: () => store.clear(),
+    });
+  });
+
+  function setup(role: Role, homeroom = false): void {
     sessionStorage.clear();
+    localStorage.clear();
     TestBed.resetTestingModule();
+    isHomeroom = signal(homeroom);
     TestBed.configureTestingModule({
       imports: [ShellComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([
+          { path: 'dashboard', children: [] },
+          { path: 'grading/gradebook', children: [] },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: GradingScopeService, useValue: { isHomeroom } },
+        {
+          provide: SchoolBrandService,
+          useValue: { brand$: of({ name: 'Escuela Demo', logoUrl: null }) },
+        },
+      ],
     });
     TestBed.inject(SessionService).start({
       token: 'jwt-fake',
@@ -30,51 +59,129 @@ describe('ShellComponent', () => {
     });
     fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
+  }
+
+  function navLabels(): string[] {
     return fixture.debugElement
-      .queryAll(By.css('nav[aria-label="Navegación principal"] a'))
+      .queryAll(By.css('aside.stl-sidebar nav[aria-label="Navegación principal"] a'))
       .map(
         (link) =>
-          (link.nativeElement as HTMLElement).querySelector('span')?.textContent?.trim() ??
+          (link.nativeElement as HTMLElement).querySelector('.stl-nav-text')?.textContent?.trim() ??
           '',
       );
   }
 
-  it('teacher ve solo la navegación SAGAC (panel, planilla, curso, horario y boletines)', () => {
-    const labels = navLabels(Role.Teacher);
-    expect(labels).toContain('Panel');
-    expect(labels).toContain('Planilla de Notas');
-    expect(labels).toContain('Mi Curso / Estudiantes');
-    expect(labels).toContain('Mi Horario');
-    expect(labels).toContain('Boletines');
+  it('docente guía ve Mi Curso y Boletines, pero no Resumen ni Calendario', () => {
+    setup(Role.Teacher, true);
+    const labels = navLabels();
+    expect(labels).toEqual(['Panel', 'Mi Curso', 'Mi Horario', 'Planilla de Notas', 'Boletines']);
+    expect(labels).not.toContain('Resumen');
     expect(labels).not.toContain('Calendario');
     expect(labels).not.toContain('Directorio');
-    expect(labels).not.toContain('Matrícula');
-    expect(labels).not.toContain('Calificaciones');
   });
 
-  it('administrative ve directorio, matrículas, horarios y boletines, sin planilla', () => {
-    const labels = navLabels(Role.Administrative);
-    expect(labels).toContain('Directorio');
-    expect(labels).toContain('Matrícula');
-    expect(labels).toContain('Horario');
-    expect(labels).toContain('Boletines');
-    expect(labels).not.toContain('Planilla de Notas');
+  it('docente especialista ve Panel, Mi Horario y Planilla, sin Mi Curso ni Boletines', () => {
+    setup(Role.Teacher, false);
+    expect(navLabels()).toEqual(['Panel', 'Mi Horario', 'Planilla de Notas']);
+  });
+
+  it('el menú del docente reacciona a un cambio de isHomeroom sin recargar', () => {
+    setup(Role.Teacher, false);
+    expect(navLabels()).not.toContain('Boletines');
+    isHomeroom.set(true);
+    fixture.detectChanges();
+    expect(navLabels()).toContain('Boletines');
+  });
+
+  it('Dirección ve los siete grupos/ítems de Calificaciones y Identidad', () => {
+    setup(Role.Director);
+    const labels = navLabels();
+    for (const expected of [
+      'Calendario',
+      'Matrícula',
+      'Horario',
+      'Directorio',
+      'Resumen',
+      'Planilla',
+      'Evaluaciones',
+      'Notas',
+      'Resultados por lapso',
+      'Resultados anuales',
+      'Boletines',
+      'Identidad',
+    ]) {
+      expect(labels).toContain(expected);
+    }
     expect(labels).not.toContain('Mi Horario');
-  });
-
-  it('director conserva la navegación administrativa completa', () => {
-    const labels = navLabels(Role.Director);
-    expect(labels).toContain('Calendario');
-    expect(labels).toContain('Directorio');
-    expect(labels).toContain('Matrícula');
-    expect(labels).toContain('Calificaciones');
     expect(labels).not.toContain('Planilla de Notas');
-    expect(labels).toContain('Identidad');
   });
 
-  it('solo la Dirección ve el enlace de identidad del plantel', () => {
-    expect(navLabels(Role.Coordinator)).not.toContain('Identidad');
-    expect(navLabels(Role.Administrative)).not.toContain('Identidad');
-    expect(navLabels(Role.Teacher)).not.toContain('Identidad');
+  it('solo Dirección ve Identidad; Admin ve el resto sin Identidad', () => {
+    setup(Role.Administrative);
+    expect(navLabels()).toContain('Directorio');
+    expect(navLabels()).toContain('Boletines');
+    expect(navLabels()).not.toContain('Identidad');
+    setup(Role.Coordinator);
+    expect(navLabels()).not.toContain('Identidad');
+  });
+
+  it('Mi cuenta vive solo en el menú de perfil, nunca en los grupos de navegación', () => {
+    setup(Role.Director);
+    expect(navLabels()).not.toContain('Mi cuenta');
+    (fixture.debugElement.query(By.css('.stl-profile-button')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(document.querySelector('.stl-user-menu')).toBeTruthy();
+  });
+
+  it('colapsa a rail de 64 px y persiste la preferencia en localStorage', () => {
+    setup(Role.Director);
+    const collapse = fixture.debugElement.query(By.css('.stl-collapse'));
+    (collapse.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const sidebar = fixture.debugElement.query(By.css('aside.stl-sidebar'));
+    expect(sidebar.nativeElement.classList).toContain('stl-sidebar--rail');
+    expect(localStorage.getItem('stl-sidebar-collapsed')).toBe('1');
+    (collapse.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(sidebar.nativeElement.classList).not.toContain('stl-sidebar--rail');
+    expect(localStorage.getItem('stl-sidebar-collapsed')).toBe('0');
+  });
+
+  it('el drawer móvil se cierra con Escape, con el scrim y al navegar', async () => {
+    setup(Role.Director);
+    const menu = fixture.debugElement.query(By.css('.stl-menu-button'));
+    (menu.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeTruthy();
+
+    (fixture.debugElement.query(By.css('aside.stl-drawer')).nativeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeFalsy();
+
+    (menu.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.debugElement.query(By.css('.stl-drawer-scrim')).nativeElement as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeFalsy();
+
+    (menu.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/grading/gradebook');
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeFalsy();
+  });
+
+  it('el breadcrumb muestra la ruta activa y la Planilla usa ancho fluido', async () => {
+    setup(Role.Director);
+    await TestBed.inject(Router).navigateByUrl('/grading/gradebook');
+    fixture.detectChanges();
+    const breadcrumb = fixture.debugElement.query(By.css('.stl-breadcrumb'));
+    expect(breadcrumb.nativeElement.textContent).toContain('Calificaciones');
+    expect(breadcrumb.nativeElement.textContent).toContain('Planilla de Notas');
+    expect(
+      fixture.debugElement.query(By.css('main.stl-shell-content')).nativeElement.classList,
+    ).toContain('stl-shell-content--full');
   });
 });
