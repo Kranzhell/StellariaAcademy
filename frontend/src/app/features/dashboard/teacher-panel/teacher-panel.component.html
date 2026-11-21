@@ -3,37 +3,37 @@
     <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-info) mb-2">
       Panel del Docente
     </p>
-    <h1 class="font-sans font-semibold text-4xl md:text-5xl text-(--color-text) leading-tight">
+    <h1 class="font-sans font-semibold text-4xl md:text-5xl text-(--stl-ink) leading-tight">
       {{ greeting() }}
     </h1>
   </header>
 
   @if (loading()) {
-    <div role="status" class="border border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div role="status" class="border border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       Cargando tu alcance docente…
     </div>
   } @else if (error(); as err) {
-    <div role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       {{ err }}
     </div>
   } @else {
     @switch (profile()) {
       @case ('homeroom') {
-        <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6 mb-6">
-          <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Mi Curso Asignado</p>
-          <h2 class="font-sans font-semibold text-2xl text-(--color-text) mb-4">{{ courseLabel() }}</h2>
+        <article class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-6 mb-6">
+          <p class="text-xs uppercase tracking-wider text-(--stl-ink-muted) mb-2">Mi Curso Asignado</p>
+          <h2 class="font-sans font-semibold text-2xl text-(--stl-ink) mb-4">{{ courseLabel() }}</h2>
           <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <div>
-              <dt class="text-(--color-text-muted)">Nivel y sección</dt>
-              <dd class="font-semibold text-(--color-text)">{{ courseLabel() }}</dd>
+              <dt class="text-(--stl-ink-muted)">Nivel y sección</dt>
+              <dd class="font-semibold text-(--stl-ink)">{{ courseLabel() }}</dd>
             </div>
             <div>
-              <dt class="text-(--color-text-muted)">Estudiantes</dt>
-              <dd class="font-semibold text-(--color-text)" data-testid="student-count">{{ students() }}</dd>
+              <dt class="text-(--stl-ink-muted)">Estudiantes</dt>
+              <dd class="font-semibold text-(--stl-ink) tabular-nums" data-testid="student-count">{{ students() }}</dd>
             </div>
             <div>
-              <dt class="text-(--color-text-muted)">Lapso activo</dt>
-              <dd class="font-semibold text-(--color-text)">{{ activeTerm() }}</dd>
+              <dt class="text-(--stl-ink-muted)">Lapso activo</dt>
+              <dd class="font-semibold text-(--stl-ink)">{{ activeTerm() }}</dd>
             </div>
           </dl>
           <div class="mt-5 flex flex-wrap items-center gap-3">
@@ -42,23 +42,23 @@
               data-testid="download-section-pdf"
               [disabled]="!activeTermId() || downloading()"
               (click)="downloadSectionPdf()"
-              class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               <stl-icon name="download" class="text-lg" />
               Descargar Boletines PDF (Sección)
             </button>
             @if (downloading()) {
-              <span role="status" class="inline-flex items-center gap-2 text-sm text-(--color-text-muted)">
+              <span role="status" class="inline-flex items-center gap-2 text-sm text-(--stl-ink-muted)">
                 <stl-icon name="progress_activity" class="text-base animate-spin" />
                 Generando PDF...
               </span>
             }
           </div>
           @if (downloadError(); as error) {
-            <p role="alert" data-testid="download-error" class="mt-3 text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ error }}</p>
+            <p role="alert" data-testid="download-error" class="mt-3 text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ error }}</p>
           }
         </article>
 
-        <h2 class="text-sm font-semibold text-(--color-text) mb-4">Mis materias regulares</h2>
+        <h2 class="text-sm font-semibold text-(--stl-ink) mb-4">Mis materias regulares</h2>
         <ul class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           @for (card of subjectCards(); track card.id) {
             <li>
@@ -66,9 +66,9 @@
                 data-testid="gradebook-link"
                 [routerLink]="['/grading/gradebook']"
                 [queryParams]="{ course_subject_id: card.id, term_id: card.termId }"
-                class="block h-full bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-                <h3 class="font-semibold text-(--color-text) mb-3">{{ card.title }}</h3>
-                <span class="inline-flex items-center gap-2 text-sm font-medium text-(--color-accent)">
+                class="block h-full bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+                <h3 class="font-semibold text-(--stl-ink) mb-3">{{ card.title }}</h3>
+                <span class="inline-flex items-center gap-2 text-sm font-medium text-(--stl-accent-solid)">
                   <stl-icon name="edit_note" class="text-base" />
                   Cargar Notas / Indicadores
                 </span>
@@ -76,18 +76,18 @@
             </li>
           }
         </ul>
-        <a routerLink="/grading/report-card" class="inline-flex items-center gap-2 text-sm font-medium text-(--color-accent) hover:underline">
+        <a routerLink="/grading/report-card" class="inline-flex items-center gap-2 text-sm font-medium text-(--stl-accent-solid) hover:underline">
           <stl-icon name="description" class="text-base" />
           Boletines de mi sección
         </a>
       }
       @case ('specialist') {
-        <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6 mb-6">
-          <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Mi Especialidad</p>
-          <h2 class="font-sans font-semibold text-2xl text-(--color-text)" data-testid="specialty-name">{{ specialtyName() }}</h2>
-          <p class="text-sm text-(--color-text-muted) mt-2">Lapso activo: {{ activeTerm() }}</p>
+        <article class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-6 mb-6">
+          <p class="text-xs uppercase tracking-wider text-(--stl-ink-muted) mb-2">Mi Especialidad</p>
+          <h2 class="font-sans font-semibold text-2xl text-(--stl-ink)" data-testid="specialty-name">{{ specialtyName() }}</h2>
+          <p class="text-sm text-(--stl-ink-muted) mt-2">Lapso activo: {{ activeTerm() }}</p>
         </article>
-        <h2 class="text-sm font-semibold text-(--color-text) mb-4">Grados y secciones que atiendo</h2>
+        <h2 class="text-sm font-semibold text-(--stl-ink) mb-4">Grados y secciones que atiendo</h2>
         <ul class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           @for (card of subjectCards(); track card.id) {
             <li>
@@ -95,29 +95,29 @@
                 data-testid="gradebook-link"
                 [routerLink]="['/grading/gradebook']"
                 [queryParams]="{ course_subject_id: card.id, term_id: card.termId }"
-                class="block h-full bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-                <h3 class="font-semibold text-(--color-text) mb-1">{{ card.courseLabel }}</h3>
-                <p class="text-sm text-(--color-text-muted)">Abrir Planilla de Notas</p>
+                class="block h-full bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+                <h3 class="font-semibold text-(--stl-ink) mb-1">{{ card.courseLabel }}</h3>
+                <p class="text-sm text-(--stl-ink-muted)">Abrir Planilla de Notas</p>
               </a>
             </li>
           }
         </ul>
       }
       @case ('support') {
-        <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6">
-          <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Rol de apoyo</p>
-          <h2 class="font-sans font-semibold text-2xl text-(--color-text) mb-2">{{ courseLabel() }}</h2>
-          <p class="text-sm text-(--color-text-muted) mb-4">
+        <article class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-6">
+          <p class="text-xs uppercase tracking-wider text-(--stl-ink-muted) mb-2">Rol de apoyo</p>
+          <h2 class="font-sans font-semibold text-2xl text-(--stl-ink) mb-2">{{ courseLabel() }}</h2>
+          <p class="text-sm text-(--stl-ink-muted) mb-4">
             Como Auxiliar o Suplente acompañas al curso, pero no cargas notas ni boletines.
           </p>
-          <a routerLink="/scheduling/schedule-slots" class="inline-flex items-center gap-2 text-sm font-medium text-(--color-accent) hover:underline">
+          <a routerLink="/scheduling/schedule-slots" class="inline-flex items-center gap-2 text-sm font-medium text-(--stl-accent-solid) hover:underline">
             <stl-icon name="calendar_month" class="text-base" />
             Ver Mi Horario
           </a>
         </article>
       }
       @case ('empty') {
-        <div class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+        <div class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
           No tienes curso ni asignaciones activas en el año escolar vigente.
         </div>
       }

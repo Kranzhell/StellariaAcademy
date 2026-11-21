@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Permission, Role } from '@core/auth/permissions';
+import { ProfileService } from '@core/session/profile.service';
 import { SessionService } from '@core/session/session.service';
 import { TeacherPanelComponent } from '@features/dashboard/teacher-panel/teacher-panel.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -13,9 +14,8 @@ import type { IconName } from '@shared/icon/icon.registry';
 // Landing post-login. Sustituye al antiguo '/identity' (que era un
 // placeholder). Muestra un saludo personalizado y una rejilla de
 // accesos directos a los modulos visibles para el rol del usuario.
-// El saludo deriva la primera palabra del local-part del email como
-// 'nombre' amigable; cuando llegue el CRUD de usuarios se usara el
-// first_names real de la persona asociada al empleado.
+// El saludo usa el `first_names` real del perfil (`/auth/current`, vía
+// ProfileService) y degrada al alias del JWT si el perfil aún no llegó.
 // =============================================================================
 
 interface Shortcut {
@@ -79,14 +79,17 @@ const SHORTCUTS: readonly Shortcut[] = [
 })
 export class HomeComponent {
   private readonly session = inject(SessionService);
+  private readonly profileService = inject(ProfileService);
 
   protected readonly user = this.session.user;
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
 
+  /** Saludo con el nombre real de la persona; degrada al alias del JWT. */
   protected readonly greeting = computed(() => {
-    const email = this.user()?.email ?? '';
-    const local = email.split('@')[0] ?? '';
-    const first = local.split(/[._-]/)[0] ?? '';
+    const profileFirst = this.profileService.profile()?.first_names?.trim().split(/\s+/)[0] ?? '';
+    const alias =
+      this.user()?.username?.split(/[._-]/)[0] ?? this.user()?.email?.split('@')[0] ?? '';
+    const first = profileFirst || alias;
     if (first.length === 0) {
       return 'Hola';
     }

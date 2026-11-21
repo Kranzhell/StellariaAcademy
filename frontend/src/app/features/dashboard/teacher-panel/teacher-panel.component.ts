@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import {
@@ -8,6 +9,7 @@ import {
   downloadBlob,
   filenameFromDisposition,
 } from '@core/utils/download-file.util';
+import { ProfileService } from '@core/session/profile.service';
 import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -33,6 +35,7 @@ export class TeacherPanelComponent {
   private readonly grading = inject(GradingService);
   private readonly enrollment = inject(EnrollmentService);
   private readonly session = inject(SessionService);
+  private readonly profileService = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly scope = signal<MyScopeResponse | null>(null);
@@ -48,9 +51,12 @@ export class TeacherPanelComponent {
 
   private readonly employeeId = this.session.user()?.employee_id ?? null;
 
+  /** Saludo con el nombre real del perfil; degrada al alias del JWT. */
   readonly greeting = computed(() => {
-    const email = this.session.user()?.email ?? '';
-    const first = (email.split('@')[0] ?? '').split(/[._-]/)[0] ?? '';
+    const profileFirst = this.profileService.profile()?.first_names?.trim().split(/\s+/)[0] ?? '';
+    const alias =
+      this.session.user()?.username?.split(/[._-]/)[0] ?? this.session.user()?.email?.split('@')[0] ?? '';
+    const first = profileFirst || alias;
     return first ? `Hola, ${first.charAt(0).toUpperCase()}${first.slice(1)}` : 'Hola';
   });
 
@@ -136,30 +142,38 @@ export class TeacherPanelComponent {
         },
       });
 
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
+    // `enrolled_count` ya viene en GET /courses: evitar un listado de
+    // matrículas por curso (N+1). Además se pagina hasta `total_pages` en
+    // lugar de asumir un `page_size` gigante.
+    this.allCourses()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courses.set(page.items);
-          this.coursesLoaded.set(true);
-          for (const course of page.items) {
-            this.enrollment
-              .listEnrollments({ course_id: course.id, page: 1, page_size: 1 })
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe({
-                next: (enrollments) =>
-                  this.studentCounts.update((current) =>
-                    new Map(current).set(course.id, enrollments.total_items),
-                  ),
-              });
+        next: (courses) => {
+          this.courses.set(courses);
+          const counts = new Map<string, number>();
+          for (const course of courses) {
+            counts.set(course.id, course.enrolled_count ?? 0);
           }
+          this.studentCounts.set(counts);
+          this.coursesLoaded.set(true);
         },
         error: (err) => {
           this.error.set(getApiErrorMessage(err, 'No se pudieron cargar tus cursos.'));
           this.coursesLoaded.set(true);
         },
       });
+  }
+
+  /** Recorre todas las páginas de `/courses` con el tamaño por defecto. */
+  private allCourses(): Observable<CourseResponse[]> {
+    return this.enrollment.listCourses({ page: 1 }).pipe(
+      expand((page) =>
+        page.page < page.total_pages
+          ? this.enrollment.listCourses({ page: page.page + 1 })
+          : EMPTY,
+      ),
+      reduce((all, page) => all.concat(page.items), [] as CourseResponse[]),
+    );
   }
 
   protected downloadSectionPdf(): void {

@@ -42,6 +42,7 @@ function course(homeroom: string | null, assistant: string | null = null): Cours
     assistant_teacher_id: assistant,
     substitute_teacher_id: null,
     max_capacity: 30,
+    enrolled_count: 27,
     grading_regime: 'qualitative_primary',
     school_year: null,
     academic_level: { name: '3.er Grado' } as CourseResponse['academic_level'],
@@ -76,16 +77,29 @@ describe('TeacherPanelComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(scope);
+    http.expectOne(`${environment.apiBaseUrl}/auth/current`).flush({
+      user_id: '00000000-0000-0000-0000-0000000000b0',
+      username: 'docente',
+      email: 'docente@example.com',
+      role: Role.Teacher,
+      employee_id: TEACHER_ID,
+      first_names: 'María Elena',
+      last_names: 'López',
+    });
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
-      .flush({ items: [courseFixture], page: 1, page_size: 100, total_pages: 1, total_items: 1 });
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1&page_size=1`)
-      .flush({ items: [], page: 1, page_size: 1, total_pages: 1, total_items: 27 });
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1`)
+      .flush({ items: [courseFixture], page: 1, page_size: 20, total_pages: 1, total_items: 1 });
+    // Sin N+1: `enrolled_count` viene en el listado de cursos.
+    http.expectNone((r) => r.url.startsWith(`${environment.apiBaseUrl}/enrollments`));
     fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
+
+  it('saluda con el nombre real del perfil docente', async () => {
+    await createComponent(course(TEACHER_ID));
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Hola, María');
+  });
 
   it('muestra Mi Curso Asignado, el número de estudiantes y el enlace a la planilla', async () => {
     await createComponent(course(TEACHER_ID));
