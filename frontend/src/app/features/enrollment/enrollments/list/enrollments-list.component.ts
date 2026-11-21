@@ -7,13 +7,15 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, expand, reduce, switchMap } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { DirectoryService } from '@features/directory/directory.service';
+import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import {
   CourseResponse,
   CreateEnrollmentInput,
@@ -22,17 +24,25 @@ import {
 } from '@features/enrollment/enrollment.types';
 import {
   courseLabel,
+  courseSectionBadge,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
 } from '@features/enrollment/utils/enrollment-presentation';
-import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
+/** Catálogo del año activo; se pagina hasta agotar todas las páginas. */
+const COURSE_PAGE_SIZE = 50;
+
+interface CourseOption {
+  readonly value: string;
+  readonly label: string;
+  readonly disabled: boolean;
+}
 
 @Component({
   selector: 'stl-enrollments-list',
@@ -41,17 +51,17 @@ const PAGE_SIZE = 25;
     RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
-    SelectComponent,
     DateInputComponent,
     FormDialogComponent,
     IconComponent,
+    StudentPickerComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
 })
 export class EnrollmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
-  private readonly directory = inject(DirectoryService);
+  private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -105,8 +115,9 @@ export class EnrollmentsListComponent {
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly createFormId = 'create-enrollment-form';
-  protected readonly studentOptions = signal<SelectOption[]>([]);
-  protected readonly courseOptions = signal<SelectOption[]>([]);
+  protected readonly courseOptions = signal<CourseOption[]>([]);
+  protected readonly optionsLoading = signal(false);
+  protected readonly optionsError = signal<string | null>(null);
 
   protected readonly createForm = new FormGroup({
     student_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -203,7 +214,7 @@ export class EnrollmentsListComponent {
     this.createError.set(null);
     this.createForm.reset({
       student_id: '',
-      course_id: this.preselectedCourseId ?? '',
+      course_id: '',
       enrollment_date: '',
     });
     this.loadCreateDependencies();
@@ -243,32 +254,75 @@ export class EnrollmentsListComponent {
       });
   }
 
+  /**
+   * Carga el año activo y sus cursos. El buscador de estudiantes hace su propia
+   * petición (`GET /students?q=`) con debounce; aquí solo se prepara el
+   * selector de cursos, que queda acotado al año escolar vigente.
+   */
   private loadCreateDependencies(): void {
-    this.directory
-      .listStudents({ page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.studentOptions.set(
-            page.items.map((s) => ({
-              value: s.id,
-              label: `${s.person.first_names} ${s.person.last_names}${s.student_code ? ` (${s.student_code})` : ''}`,
-            })),
+    this.optionsLoading.set(true);
+    this.optionsError.set(null);
+    this.courseOptions.set([]);
+
+    this.academicCalendar
+      .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
+      .pipe(
+        switchMap((page) => {
+          const activeYear = page.items[0];
+          if (!activeYear) {
+            this.optionsError.set(
+              'No hay un año escolar activo. Activa uno en Calendario académico antes de matricular.',
+            );
+            this.optionsLoading.set(false);
+            return EMPTY;
+          }
+          return this.fetchCoursesForYear(activeYear.id);
+        }),
+        catchError((err) => {
+          this.optionsError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los cursos del año escolar activo.'),
           );
-        },
+          this.optionsLoading.set(false);
+          return EMPTY;
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((courses) => {
+        const options: CourseOption[] = courses.map((course) => {
+          const enrolled = course.enrolled_count ?? 0;
+          return {
+            value: course.id,
+            label: `${courseSectionBadge(course.academic_level?.name, course.section)} · ${enrolled}/${course.max_capacity} cupos`,
+            disabled: enrolled >= course.max_capacity,
+          };
+        });
+        this.courseOptions.set(options);
+        // El query param solo manda si el curso existe en el año activo y
+        // todavía tiene cupo; en caso contrario se limpia.
+        const preselected = this.preselectedCourseId;
+        this.createForm.controls.course_id.setValue(
+          preselected && options.some((option) => option.value === preselected && !option.disabled)
+            ? preselected
+            : '',
+        );
+        this.optionsLoading.set(false);
       });
-    this.enrollment
-      .listCourses({ page: 1, page_size: 100 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page: Page<CourseResponse>) => {
-          this.courseOptions.set(
-            page.items.map((c) => ({
-              value: c.id,
-              label: `${c.academic_level?.name ?? 'Curso'} — Sección ${c.section} · Cap. ${c.max_capacity}${c.school_year?.name ? ` (${c.school_year.name})` : ''}`,
-            })),
-          );
-        },
-      });
+  }
+
+  private fetchCoursesForYear(schoolYearId: string) {
+    return this.enrollment
+      .listCourses({ school_year_id: schoolYearId, page: 1, page_size: COURSE_PAGE_SIZE })
+      .pipe(
+        expand((page) =>
+          page.page < page.total_pages
+            ? this.enrollment.listCourses({
+                school_year_id: schoolYearId,
+                page: page.page + 1,
+                page_size: COURSE_PAGE_SIZE,
+              })
+            : EMPTY,
+        ),
+        reduce((all: CourseResponse[], page: Page<CourseResponse>) => [...all, ...page.items], []),
+      );
   }
 }

@@ -134,22 +134,46 @@
   (openChange)="createOpen.set($event)"
   (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <stl-select
+    <stl-student-picker
       inputId="enrollment-student"
       label="Estudiante"
-      [options]="studentOptions()"
       [required]="true"
       [invalid]="createForm.controls.student_id.invalid && createForm.controls.student_id.touched"
-      [touched]="createForm.controls.student_id.touched"
       [formControl]="createForm.controls.student_id" />
-    <stl-select
-      inputId="enrollment-course"
-      label="Curso"
-      [options]="courseOptions()"
-      [required]="true"
-      [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
-      [touched]="createForm.controls.course_id.touched"
-      [formControl]="createForm.controls.course_id" />
+
+    <div class="flex flex-col gap-1.5">
+      <label for="enrollment-course" class="text-sm font-medium text-(--stl-ink)">
+        Curso <span aria-hidden="true" class="text-(--stl-danger)">*</span>
+      </label>
+      <select
+        id="enrollment-course"
+        [formControl]="createForm.controls.course_id"
+        [attr.required]="true"
+        [attr.aria-invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched ? 'true' : 'false'"
+        class="stl-field-input w-full min-h-11 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-2.5 text-sm text-(--stl-ink) focus:outline-none focus:ring-2 focus:ring-(--stl-accent-solid) disabled:opacity-50 aria-[invalid=true]:border-(--stl-danger-solid)">
+        <option value="" disabled selected hidden>Selecciona un curso…</option>
+        @for (option of courseOptions(); track option.value) {
+          <option [value]="option.value" [disabled]="option.disabled">{{ option.label }}</option>
+        }
+      </select>
+
+      @if (optionsLoading()) {
+        <p role="status" aria-busy="true" class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
+          <stl-icon name="progress_activity" class="text-sm animate-spin" />
+          Cargando los cursos del año activo…
+        </p>
+      } @else if (optionsError(); as err) {
+        <div role="alert" class="flex items-start gap-2 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-xs text-(--stl-danger)">
+          <stl-icon name="error" class="text-sm shrink-0" />
+          <p class="leading-snug">{{ err }}</p>
+        </div>
+      } @else {
+        <p class="text-xs text-(--stl-ink-muted)">
+          Solo cursos del año escolar activo. Los cursos que ya alcanzaron su cupo aparecen deshabilitados.
+        </p>
+      }
+    </div>
+
     <stl-date-input
       inputId="enrollment-date"
       label="Fecha de matrícula"
