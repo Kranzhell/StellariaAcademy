@@ -3,7 +3,7 @@
     <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-info) mb-2">
       Panel del Docente
     </p>
-    <h1 class="font-display text-4xl md:text-5xl text-(--color-text) leading-tight">
+    <h1 class="font-sans font-semibold text-4xl md:text-5xl text-(--color-text) leading-tight">
       {{ greeting() }}
     </h1>
   </header>
@@ -21,7 +21,7 @@
       @case ('homeroom') {
         <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6 mb-6">
           <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Mi Curso Asignado</p>
-          <h2 class="font-display text-2xl text-(--color-text) mb-4">{{ courseLabel() }}</h2>
+          <h2 class="font-sans font-semibold text-2xl text-(--color-text) mb-4">{{ courseLabel() }}</h2>
           <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <div>
               <dt class="text-(--color-text-muted)">Nivel y sección</dt>
@@ -84,7 +84,7 @@
       @case ('specialist') {
         <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6 mb-6">
           <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Mi Especialidad</p>
-          <h2 class="font-display text-2xl text-(--color-text)" data-testid="specialty-name">{{ specialtyName() }}</h2>
+          <h2 class="font-sans font-semibold text-2xl text-(--color-text)" data-testid="specialty-name">{{ specialtyName() }}</h2>
           <p class="text-sm text-(--color-text-muted) mt-2">Lapso activo: {{ activeTerm() }}</p>
         </article>
         <h2 class="text-sm font-semibold text-(--color-text) mb-4">Grados y secciones que atiendo</h2>
@@ -106,7 +106,7 @@
       @case ('support') {
         <article class="bg-(--color-surface) border border-(--color-border) rounded-xl p-6">
           <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-2">Rol de apoyo</p>
-          <h2 class="font-display text-2xl text-(--color-text) mb-2">{{ courseLabel() }}</h2>
+          <h2 class="font-sans font-semibold text-2xl text-(--color-text) mb-2">{{ courseLabel() }}</h2>
           <p class="text-sm text-(--color-text-muted) mb-4">
             Como Auxiliar o Suplente acompañas al curso, pero no cargas notas ni boletines.
           </p>

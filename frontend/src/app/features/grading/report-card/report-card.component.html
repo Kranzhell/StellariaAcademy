@@ -1,7 +1,7 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
     <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
-    <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text)">Boletín final</h1>
+    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Boletín final</h1>
     <p class="text-sm text-(--color-text-muted) max-w-prose">
       Consulta el boletín integral por matrícula: los 3 lapsos, la definitiva anual de cada
       materia, el promedio general de Bachillerato y el literal integral del grado de Primaria.
@@ -91,7 +91,7 @@
     <article class="flex flex-col gap-4 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
       <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div class="flex flex-col gap-1">
-          <h2 class="text-xl font-(--font-display) text-(--color-text)">{{ studentName(card) }}</h2>
+          <h2 class="text-xl font-sans font-semibold text-(--color-text)">{{ studentName(card) }}</h2>
           <p class="text-sm text-(--color-text-muted)">
             {{ card.course.academic_level_name }} · Sección {{ card.course.section }}
           </p>

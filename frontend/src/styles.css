@@ -78,7 +78,6 @@
   /* --- Typografia (Type) ------------------------------------------------ */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
-  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-numeric: "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
@@ -96,9 +95,9 @@
 /* ---------------------------------------------------------------------------
  * Fuentes autohospedadas (sin CDN, sin terceras fuentes de iconos)
  * ---------------------------------------------------------------------------
- * Inter variable cubre 300–700 en un unico woff2. Instrument Serif se
- * conserva porque sigue en uso en el wordmark y en titulares de grading.
- * Los tres archivos incluyen los glifos del espanol (áéíóúüñÑ¿¡ºª«»·—…).
+ * Inter variable cubre 300–700 en un unico woff2 (48 KB). Es la UNICA
+ * fuente del bundle: no se usan fuentes display ni de iconos remotas.
+ * Incluye los glifos del espanol (áéíóúüñÑ¿¡ºª«»·—…).
  * ------------------------------------------------------------------------ */
 @font-face {
   font-family: "Inter";
@@ -106,22 +105,6 @@
   font-weight: 300 700;
   font-display: swap;
   src: url("/fonts/inter-latin-variable.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/instrument-serif-latin-regular.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/instrument-serif-latin-italic.woff2") format("woff2");
 }
 
 /* ---------------------------------------------------------------------------

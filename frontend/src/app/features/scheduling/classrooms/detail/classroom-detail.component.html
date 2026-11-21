@@ -6,7 +6,7 @@
     @if (classroom(); as c) {
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-3xl md:text-4xl font-(--font-display) text-(--color-text) truncate">
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">
             {{ c.name ?? c.code }}
           </h1>
           <p class="text-sm text-(--color-text-muted) font-mono">{{ c.code }}</p>
