@@ -27,4 +27,8 @@ pub struct MyScopeCourseSubject {
 pub struct MyScopeResponse {
     pub stages: Vec<String>,
     pub course_subjects: Vec<MyScopeCourseSubject>,
+    /// `true` cuando el docente es Docente Guía de algún curso del año activo;
+    /// permite al Shell distinguir al guía del especialista. Los roles globales
+    /// y los docentes sin sección guiada reciben `false`.
+    pub is_homeroom: bool,
 }

@@ -13,7 +13,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 
 use crate::{
-    models::{academic_levels, academic_terms, course_subjects, school_years, subjects},
+    models::{academic_levels, academic_terms, course_subjects, courses, school_years, subjects},
     services::{grading::access::GradingAccess, teaching::teacher_scope::TeacherScope},
     views::{
         academic_calendar::{regime_to_str, stage_to_str},
@@ -30,7 +30,29 @@ pub async fn my_scope(
     ctx: &AppContext,
     access: &GradingAccess,
     actor_scope: &TeacherScope,
+    employee_id: Option<Uuid>,
 ) -> Result<MyScopeResponse> {
+    // El guía se deriva de `courses`, no de `pairs`: un curso recién creado
+    // puede no tener materias todavía. Se acota al año activo para no confundir
+    // a un guía de años pasados con el guía del año en curso; si no hay año
+    // activo se conserva cualquier año (así no se pierden los boletines al
+    // cerrar el año). Solo aplica a docentes: los roles globales son `false`.
+    let is_homeroom = if access.is_teacher() {
+        if let Some(employee_id) = employee_id {
+            let mut query = courses::Entity::find()
+                .filter(courses::Column::HomeroomTeacherId.eq(employee_id))
+                .filter(courses::Column::DeletedAt.is_null());
+            if let Some(year) = school_years::Model::find_active_excluding(&ctx.db, None).await? {
+                query = query.filter(courses::Column::SchoolYearId.eq(year.id));
+            }
+            query.one(&ctx.db).await?.is_some()
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
     let pairs = if access.is_teacher() {
         let mut pairs = course_subjects::Model::list_active_by_ids(
             &ctx.db,
@@ -151,6 +173,7 @@ pub async fn my_scope(
     Ok(MyScopeResponse {
         stages,
         course_subjects,
+        is_homeroom,
     })
 }
 

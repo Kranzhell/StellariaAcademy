@@ -2102,9 +2102,18 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     let guide_token = teacher_session(&app, &guide, "guia6b@test.edu").await;
     let specialist_token = teacher_session(&app, &specialist, "especialista6b@test.edu").await;
 
+    // El especialista puro no es guía de ninguna sección.
+    let (status, specialist_scope) = my_scope(&app, &specialist_token).await;
+    assert_eq!(status, 200, "my-scope del especialista: {specialist_scope}");
+    assert_eq!(specialist_scope["is_homeroom"], false);
+
     // my-scope del guía: Matemática se escribe; Historia solo se lee.
     let (status, scope) = my_scope(&app, &guide_token).await;
     assert_eq!(status, 200, "my-scope del guía: {scope}");
+    assert_eq!(
+        scope["is_homeroom"], true,
+        "el Docente Guía del año activo debe distinguirse como guía: {scope}"
+    );
     assert!(
         scope["stages"]
             .as_array()
@@ -2169,6 +2178,7 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     // Directivos: todo el año activo en solo lectura salvo asignación propia.
     let (status, director_scope) = my_scope(&app, &director).await;
     assert_eq!(status, 200, "my-scope del director: {director_scope}");
+    assert_eq!(director_scope["is_homeroom"], false);
     assert_eq!(scope_item(&director_scope, &math_cs.id)["can_write"], false);
     assert_eq!(
         scope_item(&director_scope, &history_cs.id)["can_write"],
@@ -2181,9 +2191,112 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
     // Administrativo: lectura global del boletín.
     let administrative = create_employee(&app, &director, "ADM-6B", "administrative").await;
     let administrative_token = teacher_session(&app, &administrative, "admin6b@test.edu").await;
+    let (status, administrative_scope) = my_scope(&app, &administrative_token).await;
+    assert_eq!(
+        status, 200,
+        "my-scope del administrativo: {administrative_scope}"
+    );
+    assert_eq!(administrative_scope["is_homeroom"], false);
     let (status, card) = report_card(&app, &administrative_token, &enrollment).await;
     assert_eq!(status, 200, "boletín del administrativo: {card}");
     assert_eq!(card["via_homeroom_view"], false);
+}
+
+/// El flag no puede derivarse del alcance de materias: un guía con un curso
+/// recién creado (sin `course_subjects`) sigue siendo guía.
+#[tokio::test]
+async fn my_scope_is_homeroom_true_for_guide_without_subjects() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &director, &year_id, "active").await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
+    let guide = create_employee(&app, &director, "DOC-GUIA-SIN-MAT", "teacher").await;
+    create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
+
+    let token = teacher_session(&app, &guide, "guia_sin_materias@test.edu").await;
+    let (status, scope) = my_scope(&app, &token).await;
+    assert_eq!(status, 200, "my-scope del guía sin materias: {scope}");
+    assert_eq!(scope["is_homeroom"], true);
+    assert!(
+        scope["course_subjects"]
+            .as_array()
+            .expect("course_subjects")
+            .is_empty(),
+        "el curso del guía aún no tiene materias: {scope}"
+    );
+}
+
+/// Un docente sin asignaciones ni sección guiada no es guía.
+#[tokio::test]
+async fn my_scope_is_homeroom_false_for_unassigned_teacher() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    patch_year_status(&app, &director, &id_of(&year), "active").await;
+    let teacher = create_employee(&app, &director, "DOC-SIN-ALCANCE", "teacher").await;
+
+    let token = teacher_session(&app, &teacher, "sin_alcance@test.edu").await;
+    let (status, scope) = my_scope(&app, &token).await;
+    assert_eq!(status, 200, "my-scope del docente sin alcance: {scope}");
+    assert_eq!(scope["is_homeroom"], false);
+}
+
+/// Ser guía en un año cerrado no habilita el flag mientras exista un año activo
+/// donde el docente solo tiene una asignación de materia.
+#[tokio::test]
+async fn my_scope_is_homeroom_false_for_past_year_guide_with_active_assignment() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
+    let teacher = create_employee(&app, &director, "DOC-GUIA-PASADO", "teacher").await;
+
+    let past = create_year(&app, &director, 2025).await;
+    let past_id = id_of(&past);
+    patch_year_status(&app, &director, &past_id, "active").await;
+    create_course(&app, &director, &past_id, &fourth, Some(&teacher)).await;
+    close_year(&app, &director, &past_id).await;
+
+    let current = create_year(&app, &director, 2026).await;
+    let current_id = id_of(&current);
+    patch_year_status(&app, &director, &current_id, "active").await;
+    let course = create_course(&app, &director, &current_id, &fourth, None).await;
+    let subject = create_subject(&app, &director, "Ciencias pasadas", false).await;
+    add_course_subject(&app, &director, &course, &subject, Some(&teacher)).await;
+
+    let token = teacher_session(&app, &teacher, "guia_pasado@test.edu").await;
+    let (status, scope) = my_scope(&app, &token).await;
+    assert_eq!(status, 200, "my-scope del guía de año pasado: {scope}");
+    assert_eq!(scope["is_homeroom"], false);
+    assert!(
+        !scope["course_subjects"]
+            .as_array()
+            .expect("course_subjects")
+            .is_empty(),
+        "el docente conserva su asignación en el año activo: {scope}"
+    );
+}
+
+/// Sin año activo se conserva el guía de cualquier año para no quitar los
+/// boletines al cerrar el año escolar.
+#[tokio::test]
+async fn my_scope_is_homeroom_true_for_guide_when_no_active_year() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let fourth = level_by_number(&app, &director, "primary", 4).await;
+    let guide = create_employee(&app, &director, "DOC-GUIA-CERRADO", "teacher").await;
+
+    let year = create_year(&app, &director, 2025).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &director, &year_id, "active").await;
+    create_course(&app, &director, &year_id, &fourth, Some(&guide)).await;
+    close_year(&app, &director, &year_id).await;
+
+    let token = teacher_session(&app, &guide, "guia_cerrado@test.edu").await;
+    let (status, scope) = my_scope(&app, &token).await;
+    assert_eq!(status, 200, "my-scope del guía con año cerrado: {scope}");
+    assert_eq!(scope["is_homeroom"], true);
 }
 
 // ── Identidad legible y detalle por id ────────────────────────────────────

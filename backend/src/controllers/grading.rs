@@ -342,7 +342,7 @@ async fn get_my_scope(
 ) -> Result<Response> {
     let access = access_for(&ctx, &user).await?;
     let scope = actor_scope(&ctx, &user).await?;
-    format::json(scope::my_scope(&ctx, &access, &scope).await?)
+    format::json(scope::my_scope(&ctx, &access, &scope, user.0.employee_id).await?)
 }
 
 pub fn routes() -> Routes {
