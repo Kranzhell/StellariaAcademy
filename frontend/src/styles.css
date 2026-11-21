@@ -351,6 +351,46 @@
     flex-wrap: wrap;
   }
 
+  /* Switch accesible: botón con role="switch", sin iconos de fuente.
+   * Usa solo tokens Semantic existentes; el knob se desplaza con aria-checked. */
+  .stl-switch {
+    box-sizing: border-box;
+    width: 44px;
+    height: 26px;
+    flex: none;
+    border: 1px solid var(--stl-border-strong);
+    border-radius: 999px;
+    background: var(--stl-sunken);
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .stl-switch::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 3px;
+    border-radius: 50%;
+    background: var(--stl-ink-muted);
+    transition: transform var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+  .stl-switch[aria-checked="true"] {
+    background: var(--stl-accent-solid);
+    border-color: var(--stl-accent-solid);
+  }
+  .stl-switch[aria-checked="true"]::before {
+    transform: translateX(18px);
+    background: var(--stl-accent-on);
+  }
+  .stl-switch:focus-visible {
+    outline: 2px solid var(--stl-focus-ring);
+    outline-offset: 2px;
+  }
+  .stl-switch[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   /* Campos de formulario: borde fuerte (>= 3:1), foco con focus.ring y
    * altura/fuente de 48/16 px para evitar el auto-zoom en iOS. */
   .stl-field-input {

@@ -101,6 +101,8 @@ export interface CourseResponse {
   section: string;
   homeroom_teacher_id: string | null;
   max_capacity: number;
+  /** Aditivo del listado (Bloque 3): matrículas vivas del curso. */
+  enrolled_count?: number;
   /// Derivado de la etapa; nunca se elige en el formulario.
   grading_regime: GradingRegime | string;
   school_year: SchoolYearSummary | null;

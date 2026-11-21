@@ -135,6 +135,12 @@ export const ICON_PATHS = {
     'M19 8v6',
     'M16 11h6',
   ],
+  person_search: [
+    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+    'M2 21v-2a5 5 0 0 1 7-4.6',
+    'M16 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
+    'M19 19l3 3',
+  ],
   progress_activity: ['M12 3a9 9 0 1 1-9 9'],
   publish: ['M12 16V4', 'M7 9l5-5 5 5', 'M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3'],
   radio_button_unchecked: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'],

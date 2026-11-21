@@ -3,8 +3,12 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  CreateEmployeeFullRequest,
+  CreateEmployeeFullResponse,
   CreateEmployeeRequest,
   CreateGuardianRequest,
+  CreateStudentFullRequest,
+  CreateStudentFullResponse,
   CreateStudentRequest,
   EmployeeResponse,
   GuardianResponse,
@@ -15,8 +19,10 @@ import {
   ListStudentGuardiansParams,
   ListStudentsParams,
   Page,
+  PeopleSearchParams,
   PersonInput,
   PersonProfilesResponse,
+  PersonSearchHit,
   PersonResponse,
   StudentGuardianResponse,
   StudentResponse,
@@ -65,6 +71,13 @@ export class DirectoryService {
     return this.http.get<PersonProfilesResponse>(`/people/${id}/profiles`);
   }
 
+  /** Buscador por documento exacto o texto libre (máx. 10 resultados). */
+  searchPeople(params: PeopleSearchParams): Observable<{ items: PersonSearchHit[] }> {
+    return this.http.get<{ items: PersonSearchHit[] }>('/people/search', {
+      params: this.buildParams(params),
+    });
+  }
+
   // ── Empleados ────────────────────────────────────────────────────────
 
   listEmployees(params?: ListEmployeesParams): Observable<Page<EmployeeResponse>> {
@@ -79,6 +92,11 @@ export class DirectoryService {
 
   createEmployee(input: CreateEmployeeRequest): Observable<EmployeeResponse> {
     return this.http.post<EmployeeResponse>('/employees', input);
+  }
+
+  /** Alta atómica de empleado + cuenta de acceso opcional (1 transacción). */
+  createEmployeeFull(input: CreateEmployeeFullRequest): Observable<CreateEmployeeFullResponse> {
+    return this.http.post<CreateEmployeeFullResponse>('/employees/full', input);
   }
 
   softDeleteEmployee(id: string): Observable<void> {
@@ -103,6 +121,11 @@ export class DirectoryService {
 
   createStudent(input: CreateStudentRequest): Observable<StudentResponse> {
     return this.http.post<StudentResponse>('/students', input);
+  }
+
+  /** Alta atómica de estudiante + representantes + matrícula (1 transacción). */
+  createStudentFull(input: CreateStudentFullRequest): Observable<CreateStudentFullResponse> {
+    return this.http.post<CreateStudentFullResponse>('/students/full', input);
   }
 
   softDeleteStudent(id: string): Observable<void> {

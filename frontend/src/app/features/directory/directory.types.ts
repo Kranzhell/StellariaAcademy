@@ -73,6 +73,9 @@ export interface EmployeeResponse {
   hired_on: string | null;
   ended_on: string | null;
   person: PersonResponse;
+  /** Aditivo del listado del directorio (Bloque 3): badge Con/Sin acceso. */
+  has_user?: boolean;
+  user_active?: boolean;
 }
 
 export interface CreateStudentRequest {
@@ -89,6 +92,25 @@ export interface StudentResponse {
   admission_date: string | null;
   exit_date: string | null;
   person: PersonResponse;
+  /** Aditivo del listado del directorio (Bloque 3). */
+  current_course?: CourseRef | null;
+  primary_guardian?: PrimaryGuardianRef | null;
+}
+
+/** Curso activo del estudiante en el año resuelto por el listado. */
+export interface CourseRef {
+  id: string;
+  level_name: string;
+  section: string;
+}
+
+/** Representante principal del estudiante, para la tabla del directorio. */
+export interface PrimaryGuardianRef {
+  id: string;
+  first_names: string;
+  last_names: string;
+  relationship: GuardianRelationship;
+  document_number: string | null;
 }
 
 export interface CreateGuardianRequest {
@@ -199,19 +221,94 @@ export interface ListEmployeesParams {
   page?: number;
   page_size?: number;
   employee_type?: EmployeeType;
+  /** Búsqueda server-side (nombre, apellido, código o documento). */
+  q?: string;
 }
 
 export interface ListStudentsParams {
   page?: number;
   page_size?: number;
+  /** Búsqueda server-side (nombre, apellido, código EST-#### o cédula). */
+  q?: string;
+  school_year_id?: string;
+  course_id?: string;
+  /** Evaluado contra school_year_id o el año activo si no se especifica. */
+  enrollment_status?: 'enrolled' | 'unenrolled';
 }
 
 export interface ListGuardiansParams {
   page?: number;
   page_size?: number;
+  q?: string;
 }
 
 export interface ListStudentGuardiansParams {
   page?: number;
   page_size?: number;
+}
+
+// =============================================================================
+// Bloque 3 — búsqueda de personas y altas atómicas
+// =============================================================================
+
+/** `GET /people/search`: una persona con sus perfiles activos. */
+export interface PersonSearchHit extends PersonResponse {
+  profiles: PersonProfilesResponse;
+  /** N.º de estudiantes vinculados si ya es representante; 0 en otro caso. */
+  linked_students_count: number;
+}
+
+export interface PeopleSearchParams {
+  document_type?: DocumentType;
+  document_number?: string;
+  q?: string;
+}
+
+/** Un representante dentro de `POST /students/full` (todo en estado local). */
+export interface FullGuardianInput {
+  person_id?: string;
+  guardian_id?: string;
+  person?: PersonInput;
+  occupation?: string;
+  relationship: GuardianRelationship;
+  is_primary: boolean;
+  can_pick_up: boolean;
+  receives_notifications: boolean;
+}
+
+export interface CreateStudentFullRequest {
+  student: {
+    person_id?: string;
+    person?: PersonInput;
+    student_code?: string;
+    admission_date?: string;
+  };
+  guardians: FullGuardianInput[];
+  enrollment: {
+    course_id: string;
+    enrollment_date?: string;
+  } | null;
+}
+
+/** Espejo de `StudentFullResponse` del backend. */
+export interface CreateStudentFullResponse<TStudent = StudentResponse, TLink = StudentGuardianResponse, TEnrollment = unknown> {
+  student: TStudent;
+  guardians: TLink[];
+  enrollment: TEnrollment | null;
+}
+
+export interface AccountInput {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface CreateEmployeeFullRequest {
+  employee: CreateEmployeeRequest;
+  account: AccountInput | null;
+}
+
+export interface CreateEmployeeFullResponse<TUser = unknown> {
+  employee: EmployeeResponse;
+  user: TUser | null;
 }

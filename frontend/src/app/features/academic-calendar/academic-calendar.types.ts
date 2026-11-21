@@ -50,6 +50,8 @@ export interface UpdateSchoolYearRequest {
 export interface ListSchoolYearsParams {
   page?: number;
   page_size?: number;
+  /** Bloque 3: filtro opcional `planned|active|closed`. */
+  status?: 'planned' | 'active' | 'closed';
 }
 
 // ── Academic terms ──────────────────────────────────────────────────────────

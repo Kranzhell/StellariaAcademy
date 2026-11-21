@@ -410,6 +410,65 @@ describe('DirectoryService', () => {
     });
   });
 
+  describe('Bloque 3 — búsqueda y altas atómicas', () => {
+    it('searchPeople hace GET /people/search con documento normalizado', () => {
+      service.searchPeople({ document_type: 'V', document_number: '14820310' }).subscribe();
+      const req = http.expectOne(
+        (r) =>
+          r.url === `${environment.apiBaseUrl}/people/search` &&
+          r.params.get('document_number') === '14820310',
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [] });
+    });
+
+    it('listStudents reenvía q y enrollment_status al servidor', () => {
+      service
+        .listStudents({ q: 'María', enrollment_status: 'enrolled', page: 1, page_size: 25 })
+        .subscribe();
+      const req = http.expectOne(
+        (r) =>
+          r.url === `${environment.apiBaseUrl}/students` &&
+          r.params.get('q') === 'María' &&
+          r.params.get('enrollment_status') === 'enrolled',
+      );
+      req.flush({ items: [], page: 1, page_size: 25, total_pages: 1, total_items: 0 });
+    });
+
+    it('createStudentFull hace POST /students/full con el bloque guardians', () => {
+      const body = {
+        student: { person: { first_names: 'Ana', last_names: 'Pérez' } },
+        guardians: [
+          {
+            guardian_id: 'gua-1',
+            relationship: 'mother' as const,
+            is_primary: true,
+            can_pick_up: true,
+            receives_notifications: true,
+          },
+        ],
+        enrollment: { course_id: 'course-1' },
+      };
+      service.createStudentFull(body).subscribe();
+      const req = http.expectOne(`${environment.apiBaseUrl}/students/full`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body.guardians).toHaveLength(1);
+      req.flush({ student: {}, guardians: [], enrollment: null });
+    });
+
+    it('createEmployeeFull hace POST /employees/full con la cuenta opcional', () => {
+      const body = {
+        employee: { employee_type: 'teacher' as const, person: { first_names: 'Luisa', last_names: 'Gómez' } },
+        account: { username: 'luisa.gomez', email: 'luisa@escuela.local', password: 'password123' },
+      };
+      service.createEmployeeFull(body).subscribe();
+      const req = http.expectOne(`${environment.apiBaseUrl}/employees/full`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(body);
+      req.flush({ employee: {}, user: {} });
+    });
+  });
+
   it('omits empty optional query params (no leaked empty strings)', () => {
     service.listEmployees({}).subscribe();
 
