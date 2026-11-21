@@ -76,8 +76,11 @@ lugar que produce las clases `stl-badge stl-badge--<clave>`. No se usan tonos
 
 - **Inter** (variable, un único `.woff2` latin, 300–700) es `font.family.sans`.
   Verificado: contiene `áéíóúüñÑ¿¡ºª«»·—…`.
-- **Instrument Serif** (regular + italic) es `font.family.display`; se usa solo
-  en titulares y en el wordmark. Si deja de usarse, se retira del bundle.
+- **Instrument Serif** (regular + italic) es `font.family.display`; tras el
+  rediseño de identidad queda **exclusivamente** en los encabezados de las
+  vistas de calificación (fuera de este bloque). **No** se usa en
+  `/identity/*` ni en el wordmark: el lema «Portal académico de Preescolar y
+  Primaria» y el resto de textos de marca usan Inter (`font-sans`).
 - `font.family.numeric` se resuelve con **Inter** +
   `font-variant-numeric: tabular-nums lining-nums` (utility `tabular-nums`).
   **No se incluye IBM Plex Mono**: el bundle no añade una tercera fuente.
