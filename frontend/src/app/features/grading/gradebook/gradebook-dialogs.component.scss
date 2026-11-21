@@ -1,0 +1,18 @@
+.stl-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--stl-ink);
+}
+
+.stl-form-field textarea.stl-field-input {
+  min-height: 88px;
+  padding-block: 10px;
+}
+
+:is(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
+}

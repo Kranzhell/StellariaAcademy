@@ -1,13 +1,11 @@
-<section class="flex flex-col gap-6">
+<section class="stl-gradebook flex flex-col gap-5">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
     <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
       <div class="flex flex-col gap-1">
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">
-          Libro de calificaciones
-        </h1>
+        <h1 class="stl-gradebook-title">Libro de calificaciones</h1>
         @if (payload(); as p) {
-          <p class="text-sm text-(--color-text-muted)">
+          <p class="text-sm text-(--stl-ink-muted)">
             {{ p.course_subject.subject_name }} · {{ stageLabel() }} ·
             <span data-testid="regime-badge">{{ regimeLabel() }}</span>
             · Lapso {{ p.term.term_number }}
@@ -16,29 +14,25 @@
       </div>
       <a
         routerLink="/grading"
-        class="self-start text-sm text-(--color-text-muted) hover:text-(--color-text) underline underline-offset-4">
+        class="self-start text-sm text-(--stl-ink-muted) hover:text-(--stl-accent-text) underline underline-offset-4">
         ← Volver al inicio de Calificaciones
       </a>
     </div>
   </header>
 
-  <!-- Selectores integrados: sincronizados con ?course_subject_id=&term_id= -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
+  <!-- Barra de contexto persistente: ?course_subject_id=&term_id= -->
+  <div class="stl-context-bar">
     @if (hideCourseSelect()) {
-      <div class="flex flex-col gap-1 text-sm">
-        <span class="text-(--color-text-muted)">Curso</span>
-        <span
-          data-testid="fixed-course"
-          class="px-3 py-2 rounded-lg bg-(--color-surface-sunken) font-medium text-(--color-text)">
-          {{ selectedCourseLabel() }}
-        </span>
+      <div class="stl-context-field">
+        <span class="stl-context-label">Curso</span>
+        <span data-testid="fixed-course" class="stl-context-fixed">{{ selectedCourseLabel() }}</span>
       </div>
     } @else {
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-(--color-text-muted)">Curso</span>
+      <label class="stl-context-field">
+        <span class="stl-context-label">Curso</span>
         <select
           data-testid="course-select"
-          class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+          class="stl-field-input"
           [value]="selectedCourseId()"
           (change)="onCourseChange($any($event.target).value)">
           @for (option of courseOptions(); track option.value) {
@@ -47,21 +41,18 @@
         </select>
       </label>
     }
+
     @if (hideSubjectSelect()) {
-      <div class="flex flex-col gap-1 text-sm">
-        <span class="text-(--color-text-muted)">Materia</span>
-        <span
-          data-testid="fixed-subject"
-          class="px-3 py-2 rounded-lg bg-(--color-surface-sunken) font-medium text-(--color-text)">
-          {{ fixedSubjectLabel() }}
-        </span>
+      <div class="stl-context-field">
+        <span class="stl-context-label">Materia</span>
+        <span data-testid="fixed-subject" class="stl-context-fixed">{{ fixedSubjectLabel() }}</span>
       </div>
     } @else {
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="text-(--color-text-muted)">Materia</span>
+      <label class="stl-context-field">
+        <span class="stl-context-label">Materia</span>
         <select
           data-testid="subject-select"
-          class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+          class="stl-field-input"
           [value]="selectedCourseSubjectId()"
           (change)="onSubjectChange($any($event.target).value)">
           @for (option of subjectOptions(); track option.value) {
@@ -70,11 +61,20 @@
         </select>
       </label>
     }
-    <label class="flex flex-col gap-1 text-sm">
-      <span class="text-(--color-text-muted)">Lapso</span>
+
+    <label class="stl-context-field">
+      <span class="stl-context-label">
+        Lapso
+        <span
+          data-testid="term-status-badge"
+          class="stl-badge"
+          [class]="termOpen() ? 'stl-badge--status-published' : 'stl-badge--status-closed'">
+          {{ termOpen() ? 'Abierto' : 'Cerrado' }}
+        </span>
+      </span>
       <select
         data-testid="term-select"
-        class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+        class="stl-field-input"
         [value]="selectedTermId()"
         (change)="onTermChange($any($event.target).value)">
         @for (option of termOptions(); track option.value) {
@@ -85,7 +85,7 @@
   </div>
 
   @if (payload()) {
-    <label class="flex items-center gap-2 text-sm text-(--color-text-muted)">
+    <label class="flex items-center gap-2 text-sm text-(--stl-ink-muted)">
       <input
         type="checkbox"
         data-testid="readonly-toggle"
@@ -95,27 +95,21 @@
     </label>
 
     <div class="flex flex-wrap items-center gap-3">
-      <span
-        data-testid="term-status-badge"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
-        <stl-icon [name]="termOpen() ? 'lock_open' : 'lock'" class="text-sm" />
-        {{ termOpen() ? 'Lapso Abierto' : 'Lapso Consolidado / Cerrado' }}
-      </span>
       @if (canWrite() && termOpen()) {
         <button
           type="button"
           data-testid="new-indicator"
-          (click)="openCreate()"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium hover:opacity-90">
+          class="stl-btn-primary"
+          (click)="openCreate()">
           <stl-icon name="add" class="text-base" />
-          Nuevo Indicador / Evaluación
+          + Nuevo indicador
         </button>
         @if (regime() === 'descriptive') {
           <button
             type="button"
             data-testid="term-observations"
-            (click)="consolidate()"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) text-sm font-medium hover:bg-(--color-surface-sunken)">
+            class="stl-btn-secondary"
+            (click)="consolidate()">
             <stl-icon name="fact_check" class="text-base" />
             Observaciones del Lapso
           </button>
@@ -125,55 +119,70 @@
   }
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando gradebook…</p>
+    <p class="text-sm text-(--stl-ink-muted)" data-testid="loading" role="status" aria-busy="true">
+      Cargando gradebook…
+    </p>
   }
 
   @if (errorMessage(); as msg) {
-    <p class="text-sm text-(--color-danger)" role="alert" data-testid="error">{{ msg }}</p>
+    <p class="text-sm text-(--stl-danger)" role="alert" data-testid="error">{{ msg }}</p>
   }
 
   @if (saveError(); as msg) {
-    <p class="text-sm text-(--color-danger)" role="alert" data-testid="save-error">{{ msg }}</p>
+    <p class="text-sm text-(--stl-danger)" role="alert" data-testid="save-error">{{ msg }}</p>
   }
 
   @if (payload(); as p) {
-    @if (p.via_homeroom_view) {
-      <p data-testid="homeroom-banner" class="text-xs px-3 py-2 rounded-lg bg-(--stl-info-bg) text-(--stl-info)">
-        Vista de solo lectura como Docente Guía de la sección.
-      </p>
-    } @else if (!p.can_write) {
-      <p data-testid="readonly-banner" class="text-xs px-3 py-2 rounded-lg bg-(--color-surface-sunken) text-(--color-text-muted)">
-        Consulta en solo lectura. La edición por celda solo está disponible para el docente con asignación activa en esta materia.
-      </p>
+    @if (p.via_homeroom_view || !p.can_write || !termOpen()) {
+      <div
+        data-testid="homeroom-banner"
+        class="stl-info-banner">
+        <stl-icon name="info" class="text-base shrink-0" />
+        <p>
+          @if (p.via_homeroom_view) {
+            Vista de solo lectura como Docente Guía de la sección.
+          } @else if (!termOpen()) {
+            El lapso está consolidado o cerrado: las notas son de solo lectura.
+          } @else {
+            Consulta en solo lectura: la edición requiere una asignación activa en esta materia.
+          }
+          @if (canOpenReportCards()) {
+            <a routerLink="/grading/report-card" class="stl-inline-link">
+              Ir a Boletines de la sección →
+            </a>
+          }
+        </p>
+      </div>
     }
 
     @if (p.evaluations.length === 0) {
-      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <div data-testid="empty" class="stl-empty-state">
         <stl-icon name="grid_on" class="text-3xl block mb-2 opacity-60" />
-        <p class="font-medium text-(--color-text)">No hay indicadores en este lapso todavía</p>
-        <p class="text-sm mt-1">Usa «Nuevo Indicador / Evaluación» para crear el primero: nace publicado y ya puedes cargar notas.</p>
+        <p class="font-medium text-(--stl-ink)">No hay indicadores en este lapso todavía</p>
+        <p class="text-sm mt-1">
+          Usa «+ Nuevo indicador» para crear el primero: nace publicado y ya puedes cargar notas.
+        </p>
       </div>
     } @else if (p.enrollments.length === 0) {
-      <div data-testid="empty-enrollments" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-        <p class="font-medium text-(--color-text)">No hay matrículas activas en el curso</p>
+      <div data-testid="empty-enrollments" class="stl-empty-state">
+        <p class="font-medium text-(--stl-ink)">No hay matrículas activas en el curso</p>
       </div>
     } @else {
-      <div class="overflow-x-auto border border-(--color-border) rounded-xl bg-(--color-surface)">
+      <!-- Tabla densa de escritorio: columnas sticky con variables de ancho -->
+      <div class="stl-grade-table hidden md:block">
         <table class="w-full text-sm" data-testid="gradebook-matrix">
-          <thead class="bg-(--color-surface-sunken)">
+          <thead class="bg-(--stl-sunken)">
             <tr>
-              <th scope="col" class="text-left font-medium px-3 py-2 bg-(--color-surface-sunken)">N.º</th>
-              <th scope="col" class="text-left font-medium px-3 py-2 sticky left-12 bg-(--color-surface-sunken) min-w-48">Estudiante</th>
+              <th scope="col" class="stl-col-num">N.º</th>
+              <th scope="col" class="stl-col-name">Estudiante</th>
               @for (evaluation of p.evaluations; track evaluation.id) {
-                <th scope="col" class="text-left font-medium px-3 py-2 min-w-36">
+                <th scope="col" class="stl-col-eval">
                   <span class="block">#{{ evaluation.evaluation_number }} · {{ evaluation.title }}</span>
                   @if (evaluation.weight_percentage) {
-                    <span class="text-xs text-(--color-text-muted)">{{ evaluation.weight_percentage }}%</span>
+                    <span class="text-xs text-(--stl-ink-muted)">{{ evaluation.weight_percentage }}%</span>
                   }
                   @if (evaluation.status === 'closed') {
-                    <span
-                      data-testid="closed-badge"
-                      class="mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--color-surface-sunken) text-(--color-text-muted)">
+                    <span data-testid="closed-badge" class="stl-badge stl-badge--status-closed mt-1">
                       <stl-icon name="lock" class="text-xs" />
                       Cerrada · solo lectura
                     </span>
@@ -184,7 +193,7 @@
                         type="button"
                         [attr.aria-label]="'Editar ' + evaluation.title"
                         (click)="openEdit(evaluation)"
-                        class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                        class="stl-icon-button">
                         <stl-icon name="edit" class="text-sm" />
                       </button>
                       @if (evaluation.status === 'published') {
@@ -192,7 +201,7 @@
                           type="button"
                           [attr.aria-label]="'Cerrar ' + evaluation.title"
                           (click)="requestClose(evaluation)"
-                          class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                          class="stl-icon-button">
                           <stl-icon name="lock" class="text-sm" />
                         </button>
                       }
@@ -201,7 +210,7 @@
                           type="button"
                           [attr.aria-label]="'Eliminar ' + evaluation.title"
                           (click)="requestDelete(evaluation)"
-                          class="p-1 rounded hover:bg-(--color-surface) text-(--color-text-muted)">
+                          class="stl-icon-button">
                           <stl-icon name="delete" class="text-sm" />
                         </button>
                       }
@@ -213,10 +222,25 @@
           </thead>
           <tbody>
             @for (enrollment of p.enrollments; track enrollment.id; let i = $index) {
-              <tr class="border-t border-(--color-border)">
-                <td class="px-3 py-2 text-(--color-text-muted) tabular-nums">{{ i + 1 }}</td>
-                <th scope="row" class="text-left font-normal px-3 py-2 sticky left-12 bg-(--color-surface)">
-                  <span class="block font-medium text-(--color-text)">{{ studentName(enrollment.id) }}</span>
+              <tr class="border-t border-(--stl-border-subtle)">
+                <td class="stl-col-num tabular-nums text-(--stl-ink-muted)">{{ i + 1 }}</td>
+                <th scope="row" class="stl-col-name">
+                  <span class="block font-medium text-(--stl-ink)">{{ studentName(enrollment.id) }}</span>
+                  @if (regime() === 'descriptive') {
+                    @if (canWrite() && termOpen()) {
+                      <button
+                        type="button"
+                        class="stl-inline-link text-xs"
+                        [attr.data-testid]="'cell-observation-' + enrollment.id"
+                        (click)="openObservation(enrollment.id)">
+                        {{ observationFor(enrollment.id) ? 'Editar observación' : '+ Observación' }}
+                      </button>
+                    } @else if (observationFor(enrollment.id)) {
+                      <span class="block text-xs text-(--stl-ink-muted)">
+                        {{ observationFor(enrollment.id) }}
+                      </span>
+                    }
+                  }
                 </th>
                 @for (evaluation of p.evaluations; track evaluation.id) {
                   <td class="px-3 py-2">
@@ -227,44 +251,34 @@
                           min="1"
                           max="20"
                           step="0.01"
-                          class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
+                          class="stl-field-input w-24"
                           [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
                           [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
                           [formControl]="cellControl(enrollment.id, evaluation.id)"
                           [disabled]="isSaving(enrollment.id, evaluation.id)"
                           (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
-                      } @else if (regime() === 'qualitative_primary') {
-                        <select
-                          class="w-24 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
-                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                          [formControl]="cellControl(enrollment.id, evaluation.id)"
-                          [disabled]="isSaving(enrollment.id, evaluation.id)"
-                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
-                          <option value="">—</option>
-                          @for (letter of ebraOptions; track letter) {
-                            <option [value]="letter">{{ letter }}</option>
-                          }
-                        </select>
+                        @if (cellError(enrollment.id, evaluation.id); as error) {
+                          <span class="stl-cell-error" role="alert">
+                            {{ error }}
+                            <button
+                              type="button"
+                              class="stl-cell-retry"
+                              (click)="retryCell(enrollment.id, evaluation.id)">Reintentar</button>
+                          </span>
+                        }
                       } @else {
-                        <select
-                          class="w-32 bg-(--color-surface) border border-(--color-border) rounded-lg px-2 py-1"
-                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                          [formControl]="cellControl(enrollment.id, evaluation.id)"
-                          [disabled]="isSaving(enrollment.id, evaluation.id)"
-                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)">
-                          <option value="">—</option>
-                          @for (option of descriptiveOptions; track option.value) {
-                            <option [value]="option.value">{{ option.label }}</option>
-                          }
-                        </select>
-                      }
-                      @if (isSaving(enrollment.id, evaluation.id)) {
-                        <stl-icon name="progress_activity" class="ml-1 text-sm animate-spin align-middle" />
+                        <stl-grade-cell-menu
+                          [options]="menuOptions"
+                          [value]="gradeValue(enrollment.id, evaluation.id)"
+                          [saving]="isSaving(enrollment.id, evaluation.id)"
+                          [error]="cellError(enrollment.id, evaluation.id)"
+                          [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
+                          [dataTestId]="'cell-' + enrollment.id + '-' + evaluation.id"
+                          (selected)="onCellSelected(enrollment.id, evaluation, $event)"
+                          (retry)="retryCell(enrollment.id, evaluation.id)" />
                       }
                     } @else {
-                      <span class="text-(--color-text)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
+                      <span class="text-(--stl-ink)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
                     }
                   </td>
                 }
@@ -273,94 +287,178 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Vista móvil regime-aware: tarjetas, sin scroll horizontal -->
+      <div class="md:hidden flex flex-col gap-3" data-testid="gradebook-cards">
+        @for (enrollment of p.enrollments; track enrollment.id; let i = $index) {
+          <article class="stl-grade-card">
+            <header class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs tabular-nums text-(--stl-ink-muted)">N.º {{ i + 1 }}</p>
+                <p class="font-semibold text-(--stl-ink)">{{ studentName(enrollment.id) }}</p>
+              </div>
+              @if (regime() === 'descriptive' && canWrite() && termOpen()) {
+                <button
+                  type="button"
+                  class="stl-inline-link text-xs"
+                  (click)="openObservation(enrollment.id)">
+                  Observación
+                </button>
+              }
+            </header>
+            @for (evaluation of p.evaluations; track evaluation.id) {
+              <div class="stl-grade-card-row">
+                <span class="text-xs text-(--stl-ink-muted)">{{ evaluation.title }}</span>
+                @if (canEdit(evaluation)) {
+                  @if (regime() === 'quantitative_1_20') {
+                    <input
+                      type="number"
+                      min="1"
+                      max="20"
+                      step="0.01"
+                      class="stl-field-input w-28"
+                      [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                      [formControl]="cellControl(enrollment.id, evaluation.id)"
+                      [disabled]="isSaving(enrollment.id, evaluation.id)"
+                      (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                  } @else {
+                    <stl-grade-cell-menu
+                      [options]="menuOptions"
+                      [value]="gradeValue(enrollment.id, evaluation.id)"
+                      [saving]="isSaving(enrollment.id, evaluation.id)"
+                      [error]="cellError(enrollment.id, evaluation.id)"
+                      [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
+                      (selected)="onCellSelected(enrollment.id, evaluation, $event)"
+                      (retry)="retryCell(enrollment.id, evaluation.id)" />
+                  }
+                } @else {
+                  <span class="font-medium text-(--stl-ink) tabular-nums">
+                    {{ gradeValue(enrollment.id, evaluation.id) || '—' }}
+                  </span>
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
     }
   }
 
-  <!-- Modal: nuevo indicador -->
-  @if (createOpen()) {
-    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Nuevo indicador">
-      <form [formGroup]="createForm" (ngSubmit)="submitCreate()" class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
-        <h2 class="text-xl font-semibold text-(--color-text)">Nuevo Indicador / Evaluación</h2>
-        <p class="text-sm text-(--color-text-muted)">Se crea publicado: podrás cargar notas de inmediato.</p>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Título</span>
-          <input formControlName="title" data-testid="indicator-title" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
-        </label>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Descripción (opcional)</span>
-          <textarea formControlName="description" rows="3" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"></textarea>
-        </label>
-        @if (createError(); as err) {
-          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
-        }
-        <div class="flex justify-end gap-2">
-          <button type="button" (click)="closeCreate()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
-          <button type="submit" data-testid="submit-indicator" [disabled]="createSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Crear y publicar</button>
-        </div>
-      </form>
-    </div>
-  }
+  <!-- Diálogos compartidos (sin modales a mano) -->
+  <stl-form-dialog
+    [open]="createOpen()"
+    [title]="'Nuevo indicador'"
+    [submitting]="createSubmitting()"
+    [errorMessage]="createError()"
+    [customFooter]="createFooter"
+    (openChange)="createOpen.set($event)">
+    <form id="create-indicator-form" [formGroup]="createForm" (ngSubmit)="submitCreate()">
+      <p class="text-sm text-(--stl-ink-muted)">Se crea publicado: podrás cargar notas de inmediato.</p>
+      <label class="stl-form-field">
+        <span>Título</span>
+        <input formControlName="title" data-testid="indicator-title" class="stl-field-input" />
+      </label>
+      <label class="stl-form-field">
+        <span>Descripción (opcional)</span>
+        <textarea formControlName="description" rows="3" class="stl-field-input"></textarea>
+      </label>
+    </form>
+  </stl-form-dialog>
+  <ng-template #createFooter>
+    <button type="button" class="stl-btn-secondary" (click)="closeCreate()">Cancelar</button>
+    <button
+      type="submit"
+      form="create-indicator-form"
+      data-testid="submit-indicator"
+      class="stl-btn-primary"
+      [disabled]="createSubmitting()">
+      Crear y publicar
+    </button>
+  </ng-template>
 
-  <!-- Modal: editar indicador -->
-  @if (editOpen()) {
-    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Editar indicador">
-      <form [formGroup]="editForm" (ngSubmit)="submitEdit()" class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
-        <h2 class="text-xl font-semibold text-(--color-text)">Editar indicador</h2>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Título</span>
-          <input formControlName="title" data-testid="edit-indicator-title" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
-        </label>
-        <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Descripción</span>
-          <textarea formControlName="description" rows="3" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"></textarea>
-        </label>
-        @if (editError(); as err) {
-          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
-        }
-        <div class="flex justify-end gap-2">
-          <button type="button" (click)="closeEdit()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Guardar</button>
-        </div>
-      </form>
-    </div>
-  }
+  <stl-form-dialog
+    [open]="editOpen()"
+    [title]="'Editar indicador'"
+    [submitting]="false"
+    [errorMessage]="editError()"
+    [formId]="'edit-indicator-form'"
+    (openChange)="editOpen.set($event)">
+    <form id="edit-indicator-form" [formGroup]="editForm" (ngSubmit)="submitEdit()">
+      <label class="stl-form-field">
+        <span>Título</span>
+        <input formControlName="title" data-testid="edit-indicator-title" class="stl-field-input" />
+      </label>
+      <label class="stl-form-field">
+        <span>Descripción</span>
+        <textarea formControlName="description" rows="3" class="stl-field-input"></textarea>
+      </label>
+    </form>
+  </stl-form-dialog>
 
-  <!-- Confirmación genérica -->
-  @if (confirmDialog(); as dialog) {
-    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" [attr.aria-label]="dialog.title">
-      <div class="w-full max-w-md bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
-        <h2 class="text-xl font-semibold text-(--color-text)">{{ dialog.title }}</h2>
-        <p class="text-sm text-(--color-text-muted)">{{ dialog.message }}</p>
-        @if (confirmError(); as err) {
-          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
-        }
-        <div class="flex justify-end gap-2">
-          <button type="button" (click)="cancelConfirm()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
-          <button type="button" data-testid="confirm-action" (click)="confirm()" [disabled]="confirmSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">{{ dialog.confirmLabel }}</button>
-        </div>
-      </div>
-    </div>
-  }
+  <stl-confirm-dialog
+    [open]="confirmDialog() !== null"
+    [title]="confirmDialog()?.title ?? ''"
+    [message]="confirmDialog()?.message ?? ''"
+    [confirmLabel]="confirmDialog()?.confirmLabel ?? 'Confirmar'"
+    confirmTone="danger"
+    [submitting]="confirmSubmitting()"
+    [errorMessage]="confirmError()"
+    (confirm)="confirm()"
+    (openChange)="$event || cancelConfirm()" />
 
-  <!-- Cierre descriptivo de Preescolar -->
-  @if (descriptiveOpen()) {
-    <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Resúmenes descriptivos">
-      <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-(--color-surface) border border-(--color-border) rounded-xl p-6 flex flex-col gap-4">
-        <h2 class="text-xl font-semibold text-(--color-text)">Observaciones del Lapso</h2>
-        @for (row of descriptiveRows(); track row.enrollmentId) {
-          <label class="flex flex-col gap-1 text-sm">
-            <span class="text-(--color-text-muted)">{{ row.label }}</span>
-            <input [formControl]="row.control" class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2" />
-          </label>
-        }
-        @if (descriptiveError(); as err) {
-          <p role="alert" class="text-sm text-(--color-danger)">{{ err }}</p>
-        }
-        <div class="flex justify-end gap-2">
-          <button type="button" (click)="closeDescriptive()" class="px-4 py-2 rounded-lg border border-(--color-border) text-sm">Cancelar</button>
-          <button type="button" data-testid="submit-descriptive" (click)="submitDescriptive()" [disabled]="!descriptiveValid() || descriptiveSubmitting()" class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-text-inverse) text-sm font-medium">Guardar observaciones</button>
-        </div>
-      </div>
-    </div>
-  }
+  <stl-form-dialog
+    [open]="descriptiveOpen()"
+    [title]="'Observaciones del Lapso'"
+    [submitting]="descriptiveSubmitting()"
+    [errorMessage]="descriptiveError()"
+    [customFooter]="descriptiveFooter"
+    (openChange)="descriptiveOpen.set($event)">
+    <form id="descriptive-form" (submit)="submitDescriptive(); $event.preventDefault()">
+      @for (row of descriptiveRows(); track row.enrollmentId) {
+        <label class="stl-form-field">
+          <span>{{ row.label }}</span>
+          <input
+            [attr.data-descriptive-row]="row.enrollmentId"
+            [formControl]="row.control"
+            class="stl-field-input" />
+          @if (row.control.invalid && row.control.touched) {
+            <span class="text-xs text-(--stl-danger)">Escribe una observación para este estudiante.</span>
+          }
+        </label>
+      }
+    </form>
+  </stl-form-dialog>
+  <ng-template #descriptiveFooter>
+    <button type="button" class="stl-btn-secondary" (click)="closeDescriptive()">Cancelar</button>
+    <button
+      type="submit"
+      form="descriptive-form"
+      data-testid="submit-descriptive"
+      class="stl-btn-primary"
+      [disabled]="descriptiveSubmitting()">
+      Guardar observaciones
+    </button>
+  </ng-template>
+
+  <stl-form-dialog
+    [open]="observationEnrollmentId() !== null"
+    [title]="'Observación descriptiva'"
+    [submitting]="observationSubmitting()"
+    [errorMessage]="observationError()"
+    [formId]="'observation-form'"
+    (openChange)="$event || closeObservation()">
+    <form id="observation-form" (submit)="submitObservation(); $event.preventDefault()">
+      <p class="text-sm text-(--stl-ink-muted)">
+        {{ studentName(observationEnrollmentId() ?? '') }}
+      </p>
+      <label class="stl-form-field">
+        <span>Observación del lapso (1–2000 caracteres)</span>
+        <textarea
+          rows="5"
+          class="stl-field-input"
+          [formControl]="observationText"
+          data-testid="observation-text"></textarea>
+      </label>
+    </form>
+  </stl-form-dialog>
 </section>

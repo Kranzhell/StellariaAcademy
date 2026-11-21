@@ -1,0 +1,99 @@
+:host {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.stl-cell-trigger {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--stl-border-subtle);
+    background: var(--stl-sunken);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--stl-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: progress;
+  }
+}
+
+.stl-cell-empty {
+  color: var(--stl-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stl-cell-spinner {
+  font-size: 14px;
+}
+
+.stl-cell-error {
+  display: flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 4px;
+  color: var(--stl-danger);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.stl-cell-retry {
+  border: 0;
+  background: transparent;
+  color: var(--stl-danger);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* El menú vive en el overlay global: escapa al overflow-x-auto de la tabla. */
+.stl-cell-menu {
+  display: flex;
+  min-width: 180px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--stl-border-strong);
+  border-radius: 10px;
+  background: var(--stl-card);
+  box-shadow: 0 12px 32px var(--stl-scrim);
+}
+
+.stl-cell-option {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--stl-sunken);
+    outline: none;
+  }
+
+  &[aria-selected='true'] {
+    background: var(--stl-info-bg);
+  }
+}

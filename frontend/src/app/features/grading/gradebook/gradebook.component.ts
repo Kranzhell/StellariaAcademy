@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,13 +20,22 @@ import { STAGE_LABEL } from '@features/enrollment/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
 import { SelectOption } from '@shared/select/select.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
+import { GradeCellMenuComponent, GradeMenuOption } from './grade-cell-menu.component';
 
-const EBRA_OPTIONS: readonly QualitativeEbra[] = ['E', 'B', 'R', 'A'];
+/** Orden canónico EBRA: E → B → R → A (docs/design-system.md). */
+const EBRA_OPTIONS: readonly GradeMenuOption[] = [
+  { value: 'E', label: 'E · Excelente', badgeClass: 'stl-badge--grade-excelente' },
+  { value: 'B', label: 'B · Bien', badgeClass: 'stl-badge--grade-bien' },
+  { value: 'R', label: 'R · Regular', badgeClass: 'stl-badge--grade-regular' },
+  { value: 'A', label: 'A · Aceptable', badgeClass: 'stl-badge--grade-aceptable' },
+];
 
-const DESCRIPTIVE_OPTIONS: ReadonlyArray<{ value: DescriptiveProgress; label: string }> = [
-  { value: 'initiated', label: 'Iniciado' },
-  { value: 'in_progress', label: 'En proceso' },
-  { value: 'consolidated', label: 'Consolidado' },
+const DESCRIPTIVE_OPTIONS: readonly GradeMenuOption[] = [
+  { value: 'initiated', label: 'Iniciado', badgeClass: 'stl-badge--progress-initiated' },
+  { value: 'in_progress', label: 'En proceso', badgeClass: 'stl-badge--progress-in_progress' },
+  { value: 'consolidated', label: 'Consolidado', badgeClass: 'stl-badge--progress-consolidated' },
 ];
 
 interface DescriptiveRow {
@@ -48,13 +58,21 @@ interface ConfirmDialog {
  */
 @Component({
   selector: 'stl-gradebook',
-  imports: [RouterLink, ReactiveFormsModule, IconComponent],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    IconComponent,
+    GradeCellMenuComponent,
+    FormDialogComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './gradebook.component.html',
-  styleUrl: './gradebook.component.scss',
+  styleUrls: ['./gradebook.component.scss', './gradebook-dialogs.component.scss'],
 })
 export class GradebookComponent implements OnInit {
   private readonly grading = inject(GradingService);
   private readonly scope = inject(GradingScopeService);
+  private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -68,7 +86,9 @@ export class GradebookComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly savingKey = signal<string | null>(null);
+  /** Una entrada por celda en vuelo: permite guardar varias sin perder spinners. */
+  protected readonly savingKeys = signal<ReadonlySet<string>>(new Set());
+  protected readonly cellErrors = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly cellControls = signal<Map<string, FormControl<string>>>(new Map());
 
   protected readonly ebraOptions = EBRA_OPTIONS;
@@ -165,6 +185,12 @@ export class GradebookComponent implements OnInit {
     return rows.length > 0 && rows.every((row) => row.control.value.trim().length > 0);
   });
 
+  /** Observación descriptiva de una sola matrícula (mismo contrato, 1 entrada). */
+  protected readonly observationEnrollmentId = signal<string | null>(null);
+  protected readonly observationText = new FormControl('', { nonNullable: true });
+  protected readonly observationSubmitting = signal(false);
+  protected readonly observationError = signal<string | null>(null);
+
   protected readonly stageLabel = computed(() => {
     const stage = this.payload()?.course_subject.course_stage;
     if (!stage) return '';
@@ -177,6 +203,11 @@ export class GradebookComponent implements OnInit {
 
   protected readonly regime = computed(
     () => this.payload()?.course_subject.grading_regime ?? '',
+  );
+
+  /** El boletín integral es solo de la guía y de los roles globales. */
+  protected readonly canOpenReportCards = computed(
+    () => !this.scope.isTeacher() || this.scope.isHomeroom(),
   );
 
   ngOnInit(): void {
@@ -395,7 +426,35 @@ export class GradebookComponent implements OnInit {
   }
 
   protected isSaving(enrollmentId: string, evaluationId: string): boolean {
-    return this.savingKey() === `${enrollmentId}:${evaluationId}`;
+    return this.savingKeys().has(`${enrollmentId}:${evaluationId}`);
+  }
+
+  protected cellError(enrollmentId: string, evaluationId: string): string | null {
+    return this.cellErrors().get(`${enrollmentId}:${evaluationId}`) ?? null;
+  }
+
+  /** Opciones del selector inline según el régimen de la materia. */
+  protected get menuOptions(): readonly GradeMenuOption[] {
+    return this.regime() === 'descriptive' ? DESCRIPTIVE_OPTIONS : EBRA_OPTIONS;
+  }
+
+  protected onCellSelected(
+    enrollmentId: string,
+    evaluation: EvaluationResponse,
+    value: string,
+  ): void {
+    this.saveCell(enrollmentId, evaluation, value);
+  }
+
+  /** Último valor intentado por celda, incluso si la nota se revirtió al fallar. */
+  private readonly cellAttempts = new Map<string, string>();
+
+  /** Reintento de una celda: conserva el valor escrito y vuelve a enviarlo. */
+  protected retryCell(enrollmentId: string, evaluationId: string): void {
+    const evaluation = this.payload()?.evaluations.find((item) => item.id === evaluationId);
+    const key = this.cellKey(enrollmentId, evaluationId);
+    const value = this.cellAttempts.get(key) ?? this.cellControl(enrollmentId, evaluationId).value;
+    if (evaluation && value) this.saveCell(enrollmentId, evaluation, value);
   }
 
   protected saveCell(
@@ -415,7 +474,15 @@ export class GradebookComponent implements OnInit {
       this.revertCell(enrollmentId, evaluation.id);
       return;
     }
-    this.savingKey.set(key);
+    // Valor optimista: permite reintentar exactamente lo que el docente eligió.
+    this.cellAttempts.set(key, value);
+    this.cellControl(enrollmentId, evaluation.id).setValue(value, { emitEvent: false });
+    this.savingKeys.update((current) => new Set(current).add(key));
+    this.cellErrors.update((current) => {
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
     this.saveError.set(null);
     this.grading
       .upsertGrade(evaluation.id, enrollmentId, request)
@@ -439,12 +506,22 @@ export class GradebookComponent implements OnInit {
               '',
             { emitEvent: false },
           );
-          this.savingKey.set(null);
+          this.savingKeys.update((current) => {
+            const next = new Set(current);
+            next.delete(key);
+            return next;
+          });
         },
         error: (err: { error?: { description?: string } }) => {
           this.revertCell(enrollmentId, evaluation.id);
-          this.saveError.set(getApiErrorMessage(err, 'No se pudo guardar la nota.'));
-          this.savingKey.set(null);
+          const message = getApiErrorMessage(err, 'No se pudo guardar la nota.');
+          this.saveError.set(message);
+          this.cellErrors.update((current) => new Map(current).set(key, message));
+          this.savingKeys.update((current) => {
+            const next = new Set(current);
+            next.delete(key);
+            return next;
+          });
         },
       });
   }
@@ -494,7 +571,7 @@ export class GradebookComponent implements OnInit {
         return { quantitative_grade: grade };
       }
       case 'qualitative_primary':
-        if (!this.ebraOptions.includes(value as QualitativeEbra)) return null;
+        if (!this.ebraOptions.some((option) => option.value === value)) return null;
         return { qualitative_ebra: value as QualitativeEbra };
       case 'descriptive':
         if (!this.descriptiveOptions.some((option) => option.value === value)) return null;
@@ -686,7 +763,18 @@ export class GradebookComponent implements OnInit {
   protected submitDescriptive(): void {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
-    if (!csId || !termId || !this.descriptiveValid()) return;
+    if (!csId || !termId) return;
+    if (!this.descriptiveValid()) {
+      const first = this.descriptiveRows().find((row) => !row.control.value.trim());
+      first?.control.markAsTouched();
+      this.descriptiveError.set('Completa la observación de todos los estudiantes antes de guardar.');
+      setTimeout(() =>
+        this.document
+          .querySelector<HTMLElement>(`[data-descriptive-row="${first?.enrollmentId ?? ''}"]`)
+          ?.focus(),
+      );
+      return;
+    }
     const results: TermResultEntryInput[] = this.descriptiveRows().map((row) => ({
       enrollment_id: row.enrollmentId,
       descriptive_summary: row.control.value.trim(),
@@ -711,5 +799,63 @@ export class GradebookComponent implements OnInit {
 
   protected closeDescriptive(): void {
     this.descriptiveOpen.set(false);
+  }
+
+  // ── Observación por celda (Preescolar) ───────────────────────────────────
+
+  /** Contrato existente: el resumen por estudiante vive en `term_results`. */
+  protected observationFor(enrollmentId: string): string {
+    return (
+      this.payload()
+        ?.term_results.find((row) => row.enrollment_id === enrollmentId)
+        ?.descriptive_summary ?? ''
+    );
+  }
+
+  protected openObservation(enrollmentId: string): void {
+    this.observationEnrollmentId.set(enrollmentId);
+    this.observationText.setValue(this.observationFor(enrollmentId));
+    this.observationError.set(null);
+  }
+
+  protected closeObservation(): void {
+    this.observationEnrollmentId.set(null);
+  }
+
+  /**
+   * Envía una sola entrada al endpoint de cálculo de lapso de Preescolar:
+   * `calculate_descriptive` hace upsert solo de las entradas recibidas, así
+   * que no altera las observaciones de los demás estudiantes ni el backend.
+   */
+  protected submitObservation(): void {
+    const enrollmentId = this.observationEnrollmentId();
+    const csId = this.selectedCourseSubjectId();
+    const termId = this.selectedTermId();
+    const summary = this.observationText.value.trim();
+    if (!enrollmentId || !csId || !termId) return;
+    if (!summary || summary.length > 2000) {
+      this.observationError.set('La observación debe tener entre 1 y 2000 caracteres.');
+      return;
+    }
+    this.observationSubmitting.set(true);
+    this.observationError.set(null);
+    this.grading
+      .calculateTermResults(csId, termId, {
+        results: [{ enrollment_id: enrollmentId, descriptive_summary: summary }],
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.observationSubmitting.set(false);
+          this.observationEnrollmentId.set(null);
+          this.loadGradebook();
+        },
+        error: (err) => {
+          this.observationSubmitting.set(false);
+          this.observationError.set(
+            getApiErrorMessage(err, 'No se pudo guardar la observación.'),
+          );
+        },
+      });
   }
 }

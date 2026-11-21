@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
@@ -87,11 +87,20 @@ describe('GradebookComponent', () => {
   };
   let scope: {
     isTeacher: () => boolean;
+    isHomeroom: () => boolean;
     courseOptions: ReturnType<typeof vi.fn>;
     courseSubjects: ReturnType<typeof vi.fn>;
     terms: ReturnType<typeof vi.fn>;
     firstWritable: ReturnType<typeof vi.fn>;
   };
+
+  beforeAll(() => {
+    // JSDOM/happy-dom no implementa el modal nativo usado por stl-form-dialog.
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {};
+      HTMLDialogElement.prototype.close = function (): void {};
+    }
+  });
 
   beforeEach(() => {
     grading = {
@@ -105,6 +114,7 @@ describe('GradebookComponent', () => {
     };
     scope = {
       isTeacher: () => false,
+      isHomeroom: () => false,
       courseOptions: vi.fn().mockReturnValue(
         of([{ id: 'c-1', label: '3.er Grado — Sección A', school_year_id: 'y-1' }]),
       ),
@@ -231,8 +241,8 @@ describe('GradebookComponent', () => {
     fixture.detectChanges();
 
     expect(
-      fixture.nativeElement.querySelector('[data-testid="readonly-banner"]'),
-    ).not.toBeNull();
+      fixture.nativeElement.querySelector('[data-testid="homeroom-banner"]').textContent,
+    ).toContain('solo lectura');
     expect(
       fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]'),
     ).toBeNull();
@@ -424,7 +434,8 @@ describe('GradebookComponent', () => {
     fixture.detectChanges();
 
     const html = fixture.nativeElement.innerHTML;
-    expect(html).toContain('Lapso Consolidado / Cerrado');
+    expect(html).toContain('Cerrado');
+    expect(html).toContain('El lapso está consolidado o cerrado');
     expect(fixture.nativeElement.querySelector('[data-testid="new-indicator"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Editar Examen 1"]')).toBeNull();
@@ -516,12 +527,188 @@ describe('GradebookComponent', () => {
     fixture.componentRef.setInput('termId', 't-1');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.innerHTML).toContain('Lapso Abierto');
+    expect(fixture.nativeElement.innerHTML).toContain('Abierto');
     expect(
       fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]'),
     ).not.toBeNull();
     expect(
       fixture.nativeElement.querySelector('[data-testid="new-indicator"]'),
     ).not.toBeNull();
+  });
+
+  function primaryPayload(): GradebookResponse {
+    return payload({
+      course_subject: { ...payload().course_subject, grading_regime: 'qualitative_primary' },
+    });
+  }
+
+  it('usa el selector inline EBRA con opciones E → B → R → A y guarda la nota', () => {
+    grading.getGradebook.mockReturnValue(of(primaryPayload()));
+    grading.upsertGrade.mockReturnValue(of({ ...grade(''), qualitative_ebra: 'B' }));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const options = Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'E · Excelente',
+      'B · Bien',
+      'R · Regular',
+      'A · Aceptable',
+    ]);
+    options[1]!.click();
+    fixture.detectChanges();
+    expect(grading.upsertGrade).toHaveBeenCalledWith('eval-1', 'enr-1', {
+      qualitative_ebra: 'B',
+    });
+  });
+
+  it('navega el menú EBRA con flechas y Escape devuelve el foco a la celda', async () => {
+    grading.getGradebook.mockReturnValue(of(primaryPayload()));
+    grading.upsertGrade.mockReturnValue(of({ ...grade(''), qualitative_ebra: 'E' }));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    // El componente enfoca la opción activa en un setTimeout; lo drenamos.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const listbox = document.querySelector('[role="listbox"]') as HTMLElement;
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    const options = Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[];
+    expect(document.activeElement).toBe(options[1]);
+
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(trigger);
+    expect(document.querySelector('[role="listbox"]')).toBeFalsy();
+  });
+
+  it('muestra error y reintento inline por celda sin perder la nota', () => {
+    grading.getGradebook.mockReturnValue(of(primaryPayload()));
+    grading.upsertGrade
+      .mockReturnValueOnce(throwError(() => ({ status: 500, error: { description: 'boom' } })))
+      .mockReturnValueOnce(of({ ...grade(''), qualitative_ebra: 'A' }));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    (document.querySelectorAll('[role="option"]')[3] as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.stl-cell-error')?.textContent).toContain(
+      'Reintentar',
+    );
+    (fixture.nativeElement.querySelector('.stl-cell-retry') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(grading.upsertGrade).toHaveBeenCalledTimes(2);
+  });
+
+  it('nunca muestra Resultado lapso ni notas 1.00–20.00 en Primaria', () => {
+    grading.getGradebook.mockReturnValue(of(primaryPayload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const html = fixture.nativeElement.innerHTML;
+    expect(html).not.toContain('Resultado lapso');
+    expect(html).not.toContain('Resumen de lapso');
+    expect(html).not.toContain('Final A–E');
+  });
+
+  it('el submit de observaciones no se bloquea por validez, solo por submitting', () => {
+    grading.getGradebook.mockReturnValue(
+      of(payload({ course_subject: { ...payload().course_subject, grading_regime: 'descriptive' } })),
+    );
+    grading.listTermResults.mockReturnValue(
+      of({ items: [], page: 1, page_size: 100, total_pages: 1, total_items: 0 }),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="term-observations"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const submit = fixture.nativeElement.querySelector(
+      '[data-testid="submit-descriptive"]',
+    ) as HTMLButtonElement;
+    expect(submit).not.toBeNull();
+    expect(submit.disabled).toBe(false);
+  });
+
+  it('la observación por celda envía una sola entrada al contrato existente', () => {
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          course_subject: { ...payload().course_subject, grading_regime: 'descriptive' },
+          evaluations: [{ ...payload().evaluations[0], status: 'closed' }],
+        }),
+      ),
+    );
+    grading.calculateTermResults.mockReturnValue(of({ calculated: 1, skipped: 0 }));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="cell-observation-enr-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="observation-text"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = 'Avanza con apoyo visual';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#observation-form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    expect(grading.calculateTermResults).toHaveBeenCalledWith('cs-1', 't-1', {
+      results: [{ enrollment_id: 'enr-1', descriptive_summary: 'Avanza con apoyo visual' }],
+    });
+  });
+
+  it('ofrece Boletines en el banner de solo lectura solo al docente guía', () => {
+    grading.getGradebook.mockReturnValue(of(payload({ can_write: false })));
+    scope.isHomeroom = () => true;
+    let fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="homeroom-banner"]').textContent).toContain(
+      'Ir a Boletines de la sección',
+    );
+    fixture.destroy();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [GradebookComponent],
+      providers: [
+        provideRouter([]),
+        { provide: GradingService, useValue: grading },
+        { provide: GradingScopeService, useValue: { ...scope, isHomeroom: () => false, isTeacher: () => true } },
+      ],
+    });
+    fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="homeroom-banner"]').textContent).not.toContain(
+      'Ir a Boletines de la sección',
+    );
   });
 });

@@ -1,6 +1,244 @@
 :host {
+  --stl-gradebook-num-width: 56px;
+  --stl-gradebook-name-width: 220px;
+
   display: block;
-  padding: 1.5rem 1rem;
-  max-width: 80rem;
-  margin-inline: auto;
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 768px) {
+  :host {
+    padding: 20px 24px 40px;
+  }
+}
+
+.stl-gradebook-title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+@media (min-width: 768px) {
+  .stl-gradebook-title {
+    font-size: 22px;
+  }
+}
+
+.stl-context-bar {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.stl-context-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.stl-context-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--stl-ink-muted);
+  font-weight: 500;
+}
+
+.stl-context-fixed {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-sunken);
+  color: var(--stl-ink);
+  font-weight: 600;
+}
+
+.stl-btn-primary,
+.stl-btn-secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stl-btn-primary {
+  border: 1px solid var(--stl-accent-solid);
+  background: var(--stl-accent-solid);
+  color: var(--stl-accent-on);
+
+  &:hover:not(:disabled) {
+    background: var(--stl-accent-hover);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.stl-btn-secondary {
+  border: 1px solid var(--stl-border-strong);
+  background: var(--stl-card);
+  color: var(--stl-ink);
+
+  &:hover {
+    background: var(--stl-sunken);
+  }
+}
+
+.stl-cell-error {
+  display: flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 4px;
+  color: var(--stl-danger);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.stl-cell-retry {
+  border: 0;
+  background: transparent;
+  color: var(--stl-danger);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.stl-icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--stl-sunken);
+    color: var(--stl-ink);
+  }
+}
+
+.stl-info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--stl-info-border);
+  border-radius: 10px;
+  background: var(--stl-info-bg);
+  color: var(--stl-info);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stl-inline-link {
+  color: var(--stl-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stl-empty-state {
+  padding: 40px 16px;
+  border: 1px dashed var(--stl-border-strong);
+  border-radius: 12px;
+  background: var(--stl-card);
+  color: var(--stl-ink-muted);
+  text-align: center;
+}
+
+.stl-grade-table {
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+  overflow-x: auto;
+}
+
+.stl-col-num,
+.stl-col-name {
+  position: sticky;
+  z-index: 2;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--stl-card);
+}
+
+.stl-col-num {
+  left: 0;
+  width: var(--stl-gradebook-num-width);
+  min-width: var(--stl-gradebook-num-width);
+}
+
+.stl-col-name {
+  left: var(--stl-gradebook-num-width);
+  min-width: var(--stl-gradebook-name-width);
+  max-width: var(--stl-gradebook-name-width);
+  border-inline-end: 1px solid var(--stl-border-subtle);
+  font-weight: inherit;
+}
+
+.stl-grade-table thead .stl-col-num,
+.stl-grade-table thead .stl-col-name {
+  z-index: 3;
+  background: var(--stl-sunken);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stl-col-eval {
+  min-width: 160px;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stl-grade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+}
+
+.stl-grade-card-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--stl-border-subtle);
+  font-variant-numeric: tabular-nums;
 }
