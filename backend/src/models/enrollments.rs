@@ -9,8 +9,8 @@ use std::collections::HashMap;
 pub use super::_entities::enrollments::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
-use sea_orm::Condition;
 use sea_orm::entity::prelude::*;
+use sea_orm::{Condition, JoinType, QuerySelect};
 
 use super::_entities::sea_orm_active_enums::EnrollmentStatus;
 
@@ -47,11 +47,13 @@ impl Model {
     }
 
     /// Lista matrículas vivas paginadas, con filtros por estudiante, año,
-    /// curso y estado.
+    /// curso, estado y búsqueda parcial por nombre, apellido, documento o
+    /// código del estudiante (`q`).
     ///
     /// # Errors
     ///
     /// Cuando falla la consulta paginada.
+    #[allow(clippy::too_many_arguments)]
     pub async fn paginate_live(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -59,9 +61,31 @@ impl Model {
         school_year_id: Option<Uuid>,
         course_id: Option<Uuid>,
         status: Option<EnrollmentStatus>,
+        q: Option<&str>,
         visible_course_ids: Option<&[Uuid]>,
     ) -> Result<PageResponse<Self>> {
         let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            select = select
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::enrollments::Relation::Students.def(),
+                )
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::students::Relation::People.def(),
+                )
+                .filter(
+                    Condition::any()
+                        .add(super::_entities::people::Column::FirstNames.ilike(pattern.clone()))
+                        .add(super::_entities::people::Column::LastNames.ilike(pattern.clone()))
+                        .add(
+                            super::_entities::people::Column::DocumentNumber.ilike(pattern.clone()),
+                        )
+                        .add(super::_entities::students::Column::StudentCode.ilike(pattern)),
+                );
+        }
         if let Some(student_id) = student_id {
             select = select.filter(Column::StudentId.eq(student_id));
         }

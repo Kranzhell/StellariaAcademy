@@ -8,11 +8,48 @@ pub use super::_entities::teacher_assignments::{ActiveModel, Column, Entity, Mod
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
+use sea_orm::{Condition, JoinType, QuerySelect};
 
 use super::_entities::sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus};
 use super::course_subjects;
 
 pub type TeacherAssignments = Entity;
+
+/// Aplica la búsqueda parcial por docente (nombre, apellido o código) o
+/// materia sobre una consulta de asignaciones. Todos los joins son `LEFT JOIN`:
+/// la búsqueda nunca debe descartar asignaciones por relaciones ausentes, y
+/// cada asignación tiene a lo sumo un empleado, una persona, una materia de
+/// curso y una materia, así que no se duplican filas.
+fn with_search_filter(select: Select<Entity>, q: Option<&str>) -> Select<Entity> {
+    let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) else {
+        return select;
+    };
+    let pattern = format!("%{}%", term.to_lowercase());
+    select
+        .join(
+            JoinType::LeftJoin,
+            super::_entities::teacher_assignments::Relation::Employees.def(),
+        )
+        .join(
+            JoinType::LeftJoin,
+            super::_entities::employees::Relation::People.def(),
+        )
+        .join(
+            JoinType::LeftJoin,
+            super::_entities::teacher_assignments::Relation::CourseSubjects.def(),
+        )
+        .join(
+            JoinType::LeftJoin,
+            super::_entities::course_subjects::Relation::Subjects.def(),
+        )
+        .filter(
+            Condition::any()
+                .add(super::_entities::people::Column::FirstNames.ilike(pattern.clone()))
+                .add(super::_entities::people::Column::LastNames.ilike(pattern.clone()))
+                .add(super::_entities::employees::Column::EmployeeCode.ilike(pattern.clone()))
+                .add(super::_entities::subjects::Column::Name.ilike(pattern)),
+        )
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -44,8 +81,9 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista asignaciones vivas paginadas, con filtros por materia de curso y
-    /// empleado.
+    /// Lista asignaciones vivas paginadas, con filtros por materia de curso,
+    /// empleado y búsqueda parcial por docente (nombre, apellido o código) o
+    /// materia (`q`).
     ///
     /// # Errors
     ///
@@ -55,8 +93,9 @@ impl Model {
         query: &PaginationQuery,
         course_subject_id: Option<Uuid>,
         employee_id: Option<Uuid>,
+        q: Option<&str>,
     ) -> Result<PageResponse<Self>> {
-        let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        let mut select = with_search_filter(Entity::find().filter(Column::DeletedAt.is_null()), q);
         if let Some(course_subject_id) = course_subject_id {
             select = select.filter(Column::CourseSubjectId.eq(course_subject_id));
         }
@@ -70,10 +109,11 @@ impl Model {
     }
 
     /// Lista las asignaciones `primary` activas de un conjunto de materias de
-    /// curso.
+    /// curso, con búsqueda opcional por docente o materia (`q`).
     ///
     /// Es la base del modelo "especialista del año": las filas `primary`
     /// activas sobre las materias de especialidad de los cursos de un año.
+    /// El filtro `q` usa los mismos joins que [`Self::paginate_live`].
     ///
     /// # Errors
     ///
@@ -81,19 +121,19 @@ impl Model {
     pub async fn list_active_primary_in_courses(
         db: &impl ConnectionTrait,
         course_subject_ids: &[Uuid],
+        q: Option<&str>,
     ) -> ModelResult<Vec<Self>> {
         if course_subject_ids.is_empty() {
             return Ok(Vec::new());
         }
-        Ok(Entity::find()
+        let select = with_search_filter(Entity::find(), q)
             .filter(Column::CourseSubjectId.is_in(course_subject_ids.to_vec()))
             .filter(Column::DeletedAt.is_null())
             .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
             .filter(Column::Role.eq(TeacherAssignmentRole::Primary))
             .order_by_asc(Column::CreatedAt)
-            .order_by_asc(Column::Id)
-            .all(db)
-            .await?)
+            .order_by_asc(Column::Id);
+        Ok(select.all(db).await?)
     }
 
     /// Lista las asignaciones `primary` activas de un empleado en un conjunto

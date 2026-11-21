@@ -137,8 +137,14 @@ pub async fn list(
         classroom_id: query.classroom_id,
         day_of_week: query.day_of_week,
     };
-    let page =
-        Model::paginate_active(&ctx.db, &query.pagination, &filters, visibility.as_ref()).await?;
+    let page = Model::paginate_active(
+        &ctx.db,
+        &query.pagination,
+        &filters,
+        query.q.as_deref(),
+        visibility.as_ref(),
+    )
+    .await?;
     let relations = Relations::load(&ctx.db, &page.page).await?;
     Ok(Page::map(page, |slot| relations.response(&slot)))
 }

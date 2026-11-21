@@ -3226,3 +3226,455 @@ async fn course_role_indexes_are_enforced_by_postgres() {
         "{err}"
     );
 }
+
+// =============================================================================
+// Bloque 4B — búsqueda `q` en los listados de matrículas
+// =============================================================================
+
+/// Crea un estudiante con nombres explícitos para las pruebas de `q`.
+async fn create_named_student(
+    app: &TestApp,
+    token: &str,
+    first_names: &str,
+    last_names: &str,
+    code: &str,
+) -> Value {
+    let (status, body) = post_json(
+        app,
+        token,
+        "/api/v1/students",
+        &json!({
+            "person": { "first_names": first_names, "last_names": last_names },
+            "student_code": code
+        }),
+    )
+    .await;
+    assert_eq!(
+        status, 201,
+        "create named student failed ({status}): {body}"
+    );
+    body
+}
+
+#[tokio::test]
+async fn list_subjects_q_matches_name_and_code_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    create_subject(&app, &token, "Matemática", false).await;
+    create_subject(&app, &token, "Música", false).await;
+    create_subject(&app, &token, "Ciencias", false).await;
+
+    // Parcial y case-insensitive: "mat" coincide con el nombre "Matemática" y
+    // con el código autogenerado "MAT".
+    let (status, body) = get_json(&app, &token, "/api/v1/subjects?q=mat").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["name"], "Matemática");
+
+    let (status, body) = get_json(&app, &token, "/api/v1/subjects?q=MAT").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+
+    let (status, body) = get_json(&app, &token, "/api/v1/subjects?q=cien").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["name"], "Ciencias");
+
+    // Sin coincidencias: items vacío y total_items a cero.
+    let (status, body) = get_json(&app, &token, "/api/v1/subjects?q=zzz-no-existe").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    // La paginación cuenta solo el conjunto filtrado.
+    let (status, body) = get_json(&app, &token, "/api/v1/subjects?q=mat&page=1&page_size=1").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+    assert_eq!(body["page"], 1);
+    assert_eq!(body["page_size"], 1);
+}
+
+#[tokio::test]
+async fn list_courses_q_matches_level_and_section_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let primary = level_id(&app, &token, "primary").await;
+
+    let first = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let third = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    // Tres secciones del mismo año → A, B, C.
+    assert_eq!(third["section"], "C");
+    let level_name = first["academic_level"]["name"]
+        .as_str()
+        .expect("level name");
+
+    // Parcial y case-insensitive sobre la sección.
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&q=c"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], third["id"]);
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&q=C"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+
+    // Búsqueda parcial sobre el nombre del nivel (p. ej. "Grado").
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&q=grado"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 3, "{body}");
+    assert!(level_name.to_lowercase().contains("grado"));
+
+    // Sin coincidencias.
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&q=zzz-no-existe"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    // Paginación sobre el conjunto filtrado.
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&q=grado&page=1&page_size=1"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 3);
+    assert_eq!(body["total_pages"], 3);
+}
+
+#[tokio::test]
+async fn list_teacher_assignments_q_matches_employee_and_subject() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, None, 30).await;
+
+    let math = create_subject(&app, &token, "Matemática", false).await;
+    let physics = create_subject(&app, &token, "Física", false).await;
+    let maria = create_employee(&app, &token, "MARIA", "teacher").await;
+    let fisica = create_employee(&app, &token, "FISICA", "teacher").await;
+
+    add_course_subject(
+        &app,
+        &token,
+        &id_of(&course),
+        &id_of(&math),
+        Some(&id_of(&maria)),
+    )
+    .await;
+    add_course_subject(
+        &app,
+        &token,
+        &id_of(&course),
+        &id_of(&physics),
+        Some(&id_of(&fisica)),
+    )
+    .await;
+
+    // "mar" coincide con el nombre "Empleado MARIA" (case-insensitive).
+    let (status, body) = get_json(&app, &token, "/api/v1/teacher-assignments?q=mar").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(
+        body["items"][0]["employee"]["first_names"],
+        "Empleado MARIA"
+    );
+
+    // "MAT" coincide con el nombre y el código de la materia, no con el docente.
+    let (status, body) = get_json(&app, &token, "/api/v1/teacher-assignments?q=MAT").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(
+        body["items"][0]["course_subject"]["subject_name"],
+        "Matemática"
+    );
+
+    // El código del empleado también es buscable.
+    let (status, body) = get_json(&app, &token, "/api/v1/teacher-assignments?q=fisica").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+
+    // Sin coincidencias.
+    let (status, body) =
+        get_json(&app, &token, "/api/v1/teacher-assignments?q=zzz-no-existe").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    // Paginación sobre el conjunto filtrado.
+    let (status, body) = get_json(
+        &app,
+        &token,
+        "/api/v1/teacher-assignments?q=mar&page=1&page_size=1",
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+}
+
+#[tokio::test]
+async fn list_enrollments_q_matches_student_fields_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, None, 30).await;
+
+    let maria = create_named_student(&app, &token, "María", "García", "EST-MARIA").await;
+    let pedro = create_named_student(&app, &token, "Pedro", "López", "EST-PEDRO").await;
+    create_enrollment(&app, &token, &id_of(&maria), &id_of(&course)).await;
+    create_enrollment(&app, &token, &id_of(&pedro), &id_of(&course)).await;
+
+    let (status, body) = get_json(&app, &token, "/api/v1/enrollments?q=mar").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["student"]["first_names"], "María");
+
+    let (status, body) = get_json(&app, &token, "/api/v1/enrollments?q=GARC").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+
+    let (status, body) = get_json(&app, &token, "/api/v1/enrollments?q=EST-MARIA").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+
+    let (status, body) = get_json(&app, &token, "/api/v1/enrollments?q=zzz-no-existe").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    let (status, body) =
+        get_json(&app, &token, "/api/v1/enrollments?q=mar&page=1&page_size=1").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+}
+
+#[tokio::test]
+async fn list_enrollments_with_q_respects_teacher_scope() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let fixture = setup_teacher_scope_fixture(&app, &token).await;
+
+    let team = create_named_student(&app, &token, "Equipo", "QSCOPE", "EST-Q1").await;
+    let specialty = create_named_student(&app, &token, "Especial", "QSCOPE", "EST-Q2").await;
+    let foreign = create_named_student(&app, &token, "Ajeno", "QSCOPE", "EST-Q3").await;
+    let only_foreign = create_named_student(&app, &token, "Solo", "QFOREIGN", "EST-Q4").await;
+    create_enrollment(&app, &token, &id_of(&team), &fixture.team_course).await;
+    create_enrollment(&app, &token, &id_of(&specialty), &fixture.specialty_course).await;
+    create_enrollment(&app, &token, &id_of(&foreign), &fixture.foreign_course).await;
+    create_enrollment(&app, &token, &id_of(&only_foreign), &fixture.foreign_course).await;
+
+    let path = format!(
+        "/api/v1/enrollments?school_year_id={}&q=qscope&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &token, &path).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 3, "el rol global no se recorta");
+
+    let guide = teacher_session(&app, &fixture.guide, "scope-guide@test.edu").await;
+    let (status, body) = get_json(&app, &guide, &path).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "la guía solo ve su matrícula");
+    assert_eq!(body["items"][0]["student"]["last_names"], "QSCOPE");
+
+    let specialist = teacher_session(&app, &fixture.specialist, "scope-specialist@test.edu").await;
+    let (status, body) = get_json(&app, &specialist, &path).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "el especialista solo ve su materia");
+    assert_eq!(body["items"][0]["student"]["first_names"], "Especial");
+
+    // Un `q` que solo coincide con una matrícula fuera de alcance no filtra
+    // existencia: la guía no la ve.
+    let path_foreign = format!(
+        "/api/v1/enrollments?school_year_id={}&q=qforeign&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &token, &path_foreign).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+    let (status, body) = get_json(&app, &guide, &path_foreign).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+}
+
+#[tokio::test]
+async fn list_courses_with_q_respects_teacher_scope() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let fixture = setup_teacher_scope_fixture(&app, &token).await;
+
+    // Tres cursos del mismo nivel → secciones A (equipo), B (especialidad),
+    // C (ajeno).
+    let path_c = format!(
+        "/api/v1/courses?school_year_id={}&q=c&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &token, &path_c).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["id"], fixture.foreign_course);
+
+    let guide = teacher_session(&app, &fixture.guide, "scope-guide@test.edu").await;
+    let (status, body) = get_json(&app, &guide, &path_c).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(
+        body["total_items"], 0,
+        "el docente no ve cursos ajenos con q"
+    );
+
+    let path_a = format!(
+        "/api/v1/courses?school_year_id={}&q=a&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &guide, &path_a).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["id"], fixture.team_course);
+
+    // `q` por nivel coincide con los tres cursos, pero el docente sigue
+    // recortado antes de paginar.
+    let path_level = format!(
+        "/api/v1/courses?school_year_id={}&q=grado&page=1&page_size=50",
+        fixture.year_id
+    );
+    let (status, body) = get_json(&app, &token, &path_level).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 3);
+    let (status, body) = get_json(&app, &guide, &path_level).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+}
+
+// =============================================================================
+// Bloque 4B (segundo pase) — búsqueda `q` en "Especialistas del año"
+// =============================================================================
+
+#[tokio::test]
+async fn list_specialist_assignments_q_matches_teacher_and_subject() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_a = id_of(&create_year(&app, &token, 2026).await);
+    let year_b = id_of(&create_year(&app, &token, 2027).await);
+    let primary = level_id(&app, &token, "primary").await;
+
+    let guide_a = create_employee(&app, &token, "GUIDE-2026-A", "teacher").await;
+    let guide_b = create_employee(&app, &token, "GUIDE-2026-B", "teacher").await;
+    let guide_c = create_employee(&app, &token, "GUIDE-2027", "teacher").await;
+    let maria = create_employee(&app, &token, "MARIA", "teacher").await;
+    let pedro = create_employee(&app, &token, "PEDRO", "teacher").await;
+    let otro = create_employee(&app, &token, "OTRO", "teacher").await;
+
+    create_course(&app, &token, &year_a, &primary, Some(&id_of(&guide_a)), 30).await;
+    create_course(&app, &token, &year_a, &primary, Some(&id_of(&guide_b)), 30).await;
+    create_course(&app, &token, &year_b, &primary, Some(&id_of(&guide_c)), 30).await;
+
+    let english = create_subject_with_stages(&app, &token, "Inglés", true, false, true).await;
+    let music = create_subject_with_stages(&app, &token, "Música", true, false, true).await;
+
+    for (year, subject, employee) in [
+        (&year_a, &english, &maria),
+        (&year_a, &music, &pedro),
+        (&year_b, &english, &otro),
+    ] {
+        let (status, body) = post_json(
+            &app,
+            &token,
+            "/api/v1/specialist-assignments",
+            &json!({
+                "school_year_id": year,
+                "subject_id": id_of(subject),
+                "employee_id": id_of(employee)
+            }),
+        )
+        .await;
+        assert_eq!(status, 201, "crear especialista: {body}");
+    }
+
+    let base =
+        format!("/api/v1/specialist-assignments?school_year_id={year_a}&page=1&page_size=50");
+    let (status, body) = get_json(&app, &token, &base).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 2, "{body}");
+
+    // Parcial y case-insensitive por el nombre del docente ("Empleado MARIA").
+    let (status, body) = get_json(&app, &token, &format!("{base}&q=mar")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["employee"]["employee_code"], "MARIA");
+
+    // También por apellido/nombre ("Empleado PEDRO") y por código.
+    let (status, body) = get_json(&app, &token, &format!("{base}&q=PED")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["employee"]["employee_code"], "PEDRO");
+
+    // Parcial y case-insensitive por el nombre de la materia ("Inglés").
+    let (status, body) = get_json(&app, &token, &format!("{base}&q=ING")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["subject"]["name"], "Inglés");
+
+    // Sin coincidencias.
+    let (status, body) = get_json(&app, &token, &format!("{base}&q=zzz-no-existe")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    // Paginación sobre el conjunto filtrado.
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/specialist-assignments?school_year_id={year_a}&q=mar&page=1&page_size=1"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+
+    // El recorte por año sigue intacto: `q` no filtra existencia de otro año.
+    let other_year =
+        format!("/api/v1/specialist-assignments?school_year_id={year_b}&page=1&page_size=50");
+    let (status, body) = get_json(&app, &token, &format!("{other_year}&q=ING")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["employee"]["employee_code"], "OTRO");
+
+    let (status, body) = get_json(&app, &token, &format!("{other_year}&q=mar")).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+}

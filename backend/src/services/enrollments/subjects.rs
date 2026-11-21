@@ -116,8 +116,14 @@ pub async fn list(ctx: &AppContext, query: &ListSubjectsQuery) -> Result<Page<Su
         .map(parse_subject_stage)
         .transpose()
         .map_err(errors::validation_error)?;
-    let page =
-        Model::paginate_active(&ctx.db, &query.pagination, query.is_specialty, stage).await?;
+    let page = Model::paginate_active(
+        &ctx.db,
+        &query.pagination,
+        query.is_specialty,
+        stage,
+        query.q.as_deref(),
+    )
+    .await?;
     Ok(Page::from_query(page))
 }
 

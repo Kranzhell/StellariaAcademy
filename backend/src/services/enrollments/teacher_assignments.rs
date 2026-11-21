@@ -136,6 +136,7 @@ pub async fn list(
         &query.pagination,
         query.course_subject_id,
         query.employee_id,
+        query.q.as_deref(),
     )
     .await?;
 

@@ -40,7 +40,8 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista aulas activas paginadas (`page`/`page_size`).
+    /// Lista aulas activas paginadas (`page`/`page_size`), con búsqueda
+    /// parcial por código o nombre (`q`).
     ///
     /// # Errors
     ///
@@ -48,9 +49,18 @@ impl Model {
     pub async fn paginate_active(
         db: &DatabaseConnection,
         query: &PaginationQuery,
+        q: Option<&str>,
     ) -> Result<PageResponse<Self>> {
-        let select = Entity::find()
-            .filter(Column::DeletedAt.is_null())
+        let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            select = select.filter(
+                sea_orm::Condition::any()
+                    .add(Column::Code.ilike(pattern.clone()))
+                    .add(Column::Name.ilike(pattern)),
+            );
+        }
+        let select = select
             .order_by_desc(Column::CreatedAt)
             .order_by_desc(Column::Id);
         paginate_query(db, select, None, query).await

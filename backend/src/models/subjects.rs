@@ -101,7 +101,8 @@ impl Model {
             .await?)
     }
 
-    /// Lista materias activas paginadas, con filtros por especialidad y etapa.
+    /// Lista materias activas paginadas, con filtros por especialidad, etapa y
+    /// búsqueda parcial por nombre o código (`q`).
     ///
     /// El filtro de etapa se resuelve en SQL sobre `applies_to_preschool` /
     /// `applies_to_primary`: el catálogo ya no codifica el alcance en `code`.
@@ -114,8 +115,17 @@ impl Model {
         query: &PaginationQuery,
         is_specialty: Option<bool>,
         stage: Option<SubjectStage>,
+        q: Option<&str>,
     ) -> Result<PageResponse<Self>> {
         let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            select = select.filter(
+                sea_orm::Condition::any()
+                    .add(Column::Name.ilike(pattern.clone()))
+                    .add(Column::Code.ilike(pattern)),
+            );
+        }
         if let Some(is_specialty) = is_specialty {
             select = select.filter(Column::IsSpecialty.eq(is_specialty));
         }

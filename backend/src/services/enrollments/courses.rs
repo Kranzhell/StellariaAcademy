@@ -320,6 +320,7 @@ pub async fn list(
         query.school_year_id,
         query.academic_level_id,
         query.homeroom_teacher_id,
+        query.q.as_deref(),
         visible_course_ids,
     )
     .await?;

@@ -46,7 +46,7 @@ pub async fn list(
     ctx: &AppContext,
     query: &ListClassroomsQuery,
 ) -> Result<Page<ClassroomResponse>> {
-    let page = Model::paginate_active(&ctx.db, &query.pagination).await?;
+    let page = Model::paginate_active(&ctx.db, &query.pagination, query.q.as_deref()).await?;
     Ok(Page::from_query(page))
 }
 

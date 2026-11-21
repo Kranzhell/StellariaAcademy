@@ -1788,3 +1788,225 @@ async fn teacher_without_assignments_sees_nothing() {
     let token = teacher_session(&app, &outsider, "outsider@test.edu").await;
     assert!(listed_slot_ids(&app, &token).await.is_empty());
 }
+
+// =============================================================================
+// Bloque 4B — búsqueda `q` en aulas y bloques horarios
+// =============================================================================
+
+async fn get_json(app: &TestApp, token: &str, path: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app.server.get(path).add_header(key, value).await;
+    (response.status_code().as_u16(), body_json(&response.text()))
+}
+
+#[tokio::test]
+async fn list_classrooms_q_matches_code_and_name_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let lab = create_classroom(&app, &director, "A-101", Some("Laboratorio"), None).await;
+    create_classroom(&app, &director, "B-202", None, None).await;
+
+    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=a-101").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], lab["id"]);
+
+    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=LAB").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["code"], "A-101");
+
+    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=zzz-no-existe").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    let (status, body) = get_json(
+        &app,
+        &director,
+        "/api/v1/classrooms?q=a-101&page=1&page_size=1",
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+}
+
+#[tokio::test]
+async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let third = level_by_number(&app, &director, "primary", 3).await;
+    let teacher = create_employee(&app, &director, "MARIA", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática", false).await;
+    let classroom = create_classroom(&app, &director, "A-101", Some("Laboratorio"), None).await;
+    let classroom_id = id_of(&classroom);
+
+    let course = create_course(&app, &director, &year_id, &third, None).await;
+    let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
+    let slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &course,
+            &assigned.course_subject_id,
+            &assigned.teacher_assignment_id,
+            Some(&classroom_id),
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+    let slot_id = id_of(&slot);
+
+    // Materia (nombre y código autogenerado "MAT"), nivel, aula (código y
+    // nombre) y docente: todos coinciden y son case-insensitive.
+    for q in ["MAT", "mat", "grado", "a-101", "laboratorio", "mar"] {
+        let (status, body) = get_json(
+            &app,
+            &director,
+            &format!("/api/v1/schedule-slots?q={q}&page=1&page_size=20"),
+        )
+        .await;
+        assert_eq!(status, 200, "q={q}");
+        assert_eq!(body["total_items"], 1, "q={q}: {body}");
+        assert_eq!(body["items"][0]["id"], slot_id, "q={q}");
+    }
+
+    let (status, body) = get_json(&app, &director, "/api/v1/schedule-slots?q=zzz-no-existe").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
+    assert_eq!(body["total_items"], 0);
+
+    let (status, body) = get_json(
+        &app,
+        &director,
+        "/api/v1/schedule-slots?q=MAT&page=1&page_size=1",
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["total_pages"], 1);
+}
+
+#[tokio::test]
+async fn list_schedule_slots_q_includes_slot_without_classroom() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let third = level_by_number(&app, &director, "primary", 3).await;
+    let teacher = create_employee(&app, &director, "PEDRO", "teacher").await;
+    let biology = create_subject(&app, &director, "Biología", false).await;
+    // Existe un aula en la base, pero el bloque NO la usa: classroom_id = null.
+    create_classroom(&app, &director, "Z-999", None, None).await;
+
+    let course = create_course(&app, &director, &year_id, &third, None).await;
+    let assigned = add_assigned_subject(&app, &director, &course, &biology, Some(&teacher)).await;
+    let slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &course,
+            &assigned.course_subject_id,
+            &assigned.teacher_assignment_id,
+            None, // sin aula
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+    let slot_id = id_of(&slot);
+
+    //Si el join a classrooms fuera INNER, este bloque desaparecería al buscar.
+    let (status, body) = get_json(&app, &director, "/api/v1/schedule-slots?q=bio").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], slot_id);
+
+    let (status, body) = get_json(&app, &director, "/api/v1/schedule-slots?q=pedro").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], slot_id);
+}
+
+#[tokio::test]
+async fn list_schedule_slots_with_q_respects_teacher_scope() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let third = level_by_number(&app, &director, "primary", 3).await;
+    let mine = create_employee(&app, &director, "DOC-MINE", "teacher").await;
+    let other = create_employee(&app, &director, "DOC-OTHER", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática", false).await;
+    let physics = create_subject(&app, &director, "Física", false).await;
+
+    let my_course = create_course(&app, &director, &year_id, &third, None).await;
+    let my_assignment = add_assigned_subject(&app, &director, &my_course, &math, Some(&mine)).await;
+    let my_slot = create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &my_course,
+            &my_assignment.course_subject_id,
+            &my_assignment.teacher_assignment_id,
+            None,
+            1,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+
+    let other_course = create_course(&app, &director, &year_id, &third, None).await;
+    let foreign =
+        add_assigned_subject(&app, &director, &other_course, &physics, Some(&other)).await;
+    create_slot_ok(
+        &app,
+        &director,
+        &slot_payload(
+            None,
+            &other_course,
+            &foreign.course_subject_id,
+            &foreign.teacher_assignment_id,
+            None,
+            2,
+            "08:00",
+            "09:00",
+        ),
+    )
+    .await;
+
+    // El rol global sí ve el bloque ajeno con `q` ("SICA" coincide con
+    // "Física" sin depender de la tilde).
+    let (status, body) = get_json(&app, &director, "/api/v1/schedule-slots?q=SICA").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1);
+
+    let token = teacher_session(&app, &mine, "qscope.mine@test.edu").await;
+    // Un `q` que coincide solo con el bloque fuera de alcance no lo revela.
+    for q in ["SICA", "DOC-OTHER"] {
+        let (status, body) = get_json(&app, &token, &format!("/api/v1/schedule-slots?q={q}")).await;
+        assert_eq!(status, 200, "q={q}");
+        assert_eq!(body["items"].as_array().map(Vec::len), Some(0), "q={q}");
+        assert_eq!(body["total_items"], 0, "q={q}");
+    }
+
+    // Con un `q` que coincide con su propio bloque, solo ve ese.
+    for q in ["MAT", "DOC-MINE"] {
+        let (status, body) = get_json(&app, &token, &format!("/api/v1/schedule-slots?q={q}")).await;
+        assert_eq!(status, 200, "q={q}");
+        assert_eq!(body["total_items"], 1, "q={q}");
+        assert_eq!(body["items"][0]["id"], id_of(&my_slot), "q={q}");
+    }
+}

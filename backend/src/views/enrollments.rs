@@ -287,6 +287,8 @@ impl From<subjects::Model> for SubjectResponse {
 pub struct ListSubjectsQuery {
     pub is_specialty: Option<bool>,
     pub stage: Option<String>,
+    /// Búsqueda parcial por nombre o código de la materia.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -495,6 +497,8 @@ pub struct ListCoursesQuery {
     pub school_year_id: Option<Uuid>,
     pub academic_level_id: Option<Uuid>,
     pub homeroom_teacher_id: Option<Uuid>,
+    /// Búsqueda parcial por nivel académico o sección.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -784,6 +788,8 @@ impl TeacherAssignmentResponse {
 pub struct ListTeacherAssignmentsQuery {
     pub course_subject_id: Option<Uuid>,
     pub employee_id: Option<Uuid>,
+    /// Búsqueda parcial por docente (nombre, apellido o código) o materia.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -804,6 +810,8 @@ pub struct CreateSpecialistAssignmentRequest {
 #[derive(Debug, Deserialize)]
 pub struct ListSpecialistAssignmentsQuery {
     pub school_year_id: Option<Uuid>,
+    /// Búsqueda parcial por docente (nombre, apellido o código) o materia.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -978,6 +986,8 @@ pub struct ListEnrollmentsQuery {
     pub school_year_id: Option<Uuid>,
     pub course_id: Option<Uuid>,
     pub status: Option<String>,
+    /// Búsqueda parcial por nombre, apellido, documento o código del estudiante.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }

@@ -169,6 +169,7 @@ pub async fn list(
         query.school_year_id,
         query.course_id,
         status,
+        query.q.as_deref(),
         visible_course_ids,
     )
     .await?;

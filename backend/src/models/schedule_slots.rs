@@ -5,10 +5,11 @@
 //! `services/scheduling/slots.rs`; aquí solo se leen candidatos y se filtra
 //! por visibilidad del docente.
 
-pub use super::_entities::schedule_slots::{ActiveModel, Column, Entity, Model};
+pub use super::_entities::schedule_slots::{ActiveModel, Column, Entity, Model, Relation};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
+use sea_orm::{JoinType, QuerySelect};
 
 pub type ScheduleSlots = Entity;
 
@@ -66,6 +67,10 @@ impl Model {
 
     /// Lista bloques activos paginados, con filtros y visibilidad opcional.
     ///
+    /// `q` busca por materia, nivel/sección del curso, aula o docente. Todos
+    /// los joins son `LEFT JOIN`: `classroom_id` es opcional, así que un bloque
+    /// sin aula debe seguir apareciendo al buscar por materia o docente.
+    ///
     /// # Errors
     ///
     /// Cuando falla la consulta paginada.
@@ -73,9 +78,49 @@ impl Model {
         db: &DatabaseConnection,
         query: &PaginationQuery,
         filters: &SlotFilters,
+        q: Option<&str>,
         visibility: Option<&SlotVisibility>,
     ) -> Result<PageResponse<Self>> {
         let mut select = Entity::find().filter(Column::DeletedAt.is_null());
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            select = select
+                // Materia: schedule_slots → course_subjects → subjects.
+                .join(JoinType::LeftJoin, Relation::CourseSubjects.def())
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::course_subjects::Relation::Subjects.def(),
+                )
+                // Nivel/sección: schedule_slots → courses → academic_levels.
+                .join(JoinType::LeftJoin, Relation::Courses.def())
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::courses::Relation::AcademicLevels.def(),
+                )
+                // Aula: classroom_id es opcional → LEFT JOIN obligatorio.
+                .join(JoinType::LeftJoin, Relation::Classrooms.def())
+                // Docente: schedule_slots → teacher_assignments → employees → people.
+                .join(JoinType::LeftJoin, Relation::TeacherAssignments.def())
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::teacher_assignments::Relation::Employees.def(),
+                )
+                .join(
+                    JoinType::LeftJoin,
+                    super::_entities::employees::Relation::People.def(),
+                )
+                .filter(
+                    Condition::any()
+                        .add(super::_entities::subjects::Column::Name.ilike(pattern.clone()))
+                        .add(super::_entities::academic_levels::Column::Name.ilike(pattern.clone()))
+                        .add(super::_entities::courses::Column::Section.ilike(pattern.clone()))
+                        .add(super::_entities::classrooms::Column::Code.ilike(pattern.clone()))
+                        .add(super::_entities::classrooms::Column::Name.ilike(pattern.clone()))
+                        .add(super::_entities::people::Column::FirstNames.ilike(pattern.clone()))
+                        .add(super::_entities::people::Column::LastNames.ilike(pattern.clone()))
+                        .add(super::_entities::employees::Column::EmployeeCode.ilike(pattern)),
+                );
+        }
         if let Some(school_year_id) = filters.school_year_id {
             select = select.filter(Column::SchoolYearId.eq(school_year_id));
         }

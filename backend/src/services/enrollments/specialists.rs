@@ -147,7 +147,8 @@ pub(crate) async fn year_specialist_for_subject(
         .map(|row| row.course_subject.id)
         .collect();
     let assignments =
-        teacher_assignments::Model::list_active_primary_in_courses(db, &course_subject_ids).await?;
+        teacher_assignments::Model::list_active_primary_in_courses(db, &course_subject_ids, None)
+            .await?;
     Ok(assignments.first().map(|assignment| assignment.employee_id))
 }
 
@@ -456,8 +457,12 @@ pub async fn list_specialist_assignments(
         .filter(|row| row.subject.is_specialty)
         .map(|row| row.course_subject.id)
         .collect();
-    let assignments =
-        teacher_assignments::Model::list_active_primary_in_courses(&ctx.db, &specialty_ids).await?;
+    let assignments = teacher_assignments::Model::list_active_primary_in_courses(
+        &ctx.db,
+        &specialty_ids,
+        query.q.as_deref(),
+    )
+    .await?;
     let course_subject_map: HashMap<Uuid, &YearCourseSubject> = rows
         .iter()
         .map(|row| (row.course_subject.id, row))
@@ -626,7 +631,7 @@ pub async fn available_teachers(
         .map(|row| row.course_subject.id)
         .collect();
     busy.extend(
-        teacher_assignments::Model::list_active_primary_in_courses(&ctx.db, &specialty_ids)
+        teacher_assignments::Model::list_active_primary_in_courses(&ctx.db, &specialty_ids, None)
             .await?
             .into_iter()
             .map(|assignment| assignment.employee_id),

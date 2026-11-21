@@ -61,7 +61,7 @@ impl Model {
     }
 
     /// Lista cursos activos con su nivel, paginados y filtrables por año,
-    /// nivel y docente de aula.
+    /// nivel y docente de aula. `q` filtra por nombre del nivel o sección.
     ///
     /// # Errors
     ///
@@ -72,11 +72,20 @@ impl Model {
         school_year_id: Option<Uuid>,
         academic_level_id: Option<Uuid>,
         homeroom_teacher_id: Option<Uuid>,
+        q: Option<&str>,
         visible_course_ids: Option<&[Uuid]>,
     ) -> Result<PageResponse<(Self, Option<academic_levels::Model>)>> {
         let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
             .find_also_related(academic_levels::Entity);
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            select = select.filter(
+                sea_orm::Condition::any()
+                    .add(academic_levels::Column::Name.ilike(pattern.clone()))
+                    .add(Column::Section.ilike(pattern)),
+            );
+        }
         if let Some(school_year_id) = school_year_id {
             select = select.filter(Column::SchoolYearId.eq(school_year_id));
         }

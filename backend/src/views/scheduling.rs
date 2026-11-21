@@ -113,6 +113,8 @@ impl From<classrooms::Model> for ClassroomResponse {
 /// Query string de `GET /api/v1/classrooms`.
 #[derive(Debug, Deserialize)]
 pub struct ListClassroomsQuery {
+    /// Búsqueda parcial por código o nombre del aula.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
@@ -348,6 +350,8 @@ pub struct ListScheduleSlotsQuery {
     pub teacher_employee_id: Option<Uuid>,
     pub classroom_id: Option<Uuid>,
     pub day_of_week: Option<i16>,
+    /// Búsqueda parcial por materia, nivel/sección, aula o docente.
+    pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
