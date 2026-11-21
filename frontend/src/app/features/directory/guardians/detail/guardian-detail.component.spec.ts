@@ -153,6 +153,54 @@ describe('GuardianDetailComponent', () => {
     });
   });
 
+  describe('editar datos personales', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('abre el diálogo reutilizable y recarga la ficha tras guardar', () => {
+      render(guardian.id);
+      http.expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`).flush(guardian);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('[data-testid="edit-personal-data"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('stl-person-edit-dialog'));
+      expect(dialog).not.toBeNull();
+      const address = dialog.query(By.css('#person-edit-address')).nativeElement as HTMLInputElement;
+      expect(address.value).toBe('');
+      address.value = 'Avenida Bolívar';
+      address.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      dialog.query(By.css('button[type="submit"]')).nativeElement.click();
+      fixture.detectChanges();
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${guardian.person_id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body.address).toBe('Avenida Bolívar');
+      req.flush({ ...guardian.person, address: 'Avenida Bolívar' });
+      fixture.detectChanges();
+
+      http
+        .expectOne(`${environment.apiBaseUrl}/guardians/${guardian.id}`)
+        .flush({ ...guardian, person: { ...guardian.person, address: 'Avenida Bolívar' } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Avenida Bolívar');
+    });
+  });
+
   describe('delete guardian confirmation', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {

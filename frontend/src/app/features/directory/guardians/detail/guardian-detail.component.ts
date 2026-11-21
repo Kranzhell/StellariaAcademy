@@ -18,12 +18,14 @@ import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   GuardianResponse,
+  PersonResponse,
   UpdateGuardianRequest,
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { PersonEditDialogComponent } from '@shared/person-edit-dialog/person-edit-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
@@ -49,6 +51,7 @@ const DOCUMENT_TYPE_LABELS = new Map([
     RouterLink,
     ConfirmDialogComponent,
     FormDialogComponent,
+    PersonEditDialogComponent,
     TextInputComponent,
     IconComponent,
   ],
@@ -79,6 +82,9 @@ export class GuardianDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
 
+  /** Modal reutilizable de datos personales (persona vinculada). */
+  protected readonly personEditOpen = signal(false);
+
   protected readonly editForm = new FormGroup({
     occupation: new FormControl('', { nonNullable: true }),
   });
@@ -101,7 +107,9 @@ export class GuardianDetailComponent {
 
   protected readonly avatarTone = computed(() => {
     const g = this.guardian();
-    return g ? personAvatarTone(g.person.first_names, g.person.last_names) : 'bg-brand-300 text-brand-700';
+    return g
+      ? personAvatarTone(g.person.first_names, g.person.last_names)
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   });
 
   protected readonly documentLabel = computed(() => {
@@ -172,6 +180,12 @@ export class GuardianDetailComponent {
           this.editError.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
+  }
+
+  /** Tras guardar los datos personales se recarga la ficha completa. */
+  protected onPersonSaved(_updated: PersonResponse): void {
+    this.personEditOpen.set(false);
+    this.load(this.id());
   }
 
   // ── Borrado lógico ──────────────────────────────────

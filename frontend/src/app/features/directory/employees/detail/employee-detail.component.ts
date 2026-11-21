@@ -32,6 +32,7 @@ import {
 import {
   EmployeeResponse,
   EmployeeType,
+  PersonResponse,
   UpdateEmployeeRequest,
 } from '@features/directory/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
@@ -40,6 +41,7 @@ import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
+import { PersonEditDialogComponent } from '@shared/person-edit-dialog/person-edit-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -94,6 +96,7 @@ function passwordsMatchValidator(control: AbstractControl): ValidationErrors | n
     DateInputComponent,
     FormDialogComponent,
     PasswordInputComponent,
+    PersonEditDialogComponent,
     SelectComponent,
     TextInputComponent,
     IconComponent,
@@ -127,6 +130,9 @@ export class EmployeeDetailComponent {
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
+
+  /** Modal reutilizable de datos personales (persona vinculada). */
+  protected readonly personEditOpen = signal(false);
 
   // ── Confirmación de cambio de tipo (altera el rol de acceso) ─────────────
 
@@ -210,7 +216,9 @@ export class EmployeeDetailComponent {
 
   protected readonly avatarTone = computed(() => {
     const e = this.employee();
-    return e ? personAvatarTone(e.person.first_names, e.person.last_names) : 'bg-brand-300 text-brand-700';
+    return e
+      ? personAvatarTone(e.person.first_names, e.person.last_names)
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   });
 
   protected readonly employeeTypeLabel = computed(() => {
@@ -345,6 +353,12 @@ export class EmployeeDetailComponent {
           }
         },
       });
+  }
+
+  /** Tras guardar los datos personales se recarga la ficha completa. */
+  protected onPersonSaved(_updated: PersonResponse): void {
+    this.personEditOpen.set(false);
+    this.load(this.id());
   }
 
   // ── Acceso al sistema ──────────────────────────────

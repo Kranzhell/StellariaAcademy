@@ -15,11 +15,6 @@ export default [
         loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
       },
       {
-        path: 'people/:id',
-        loadComponent: () =>
-          import('./people/detail/person-detail.component').then((m) => m.PersonDetailComponent),
-      },
-      {
         path: 'employees',
         canActivate: [permissionGuard([Permission.EmployeeRead])],
         loadComponent: () =>

@@ -185,6 +185,60 @@ describe('StudentDetailComponent', () => {
     });
   });
 
+  describe('editar datos personales', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('abre el diálogo reutilizable y recarga la ficha tras guardar', () => {
+      render(student.id);
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
+        .flush(pageOf([]));
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('[data-testid="edit-personal-data"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('stl-person-edit-dialog'));
+      expect(dialog).not.toBeNull();
+      const names = dialog.query(By.css('#person-edit-first-names')).nativeElement as HTMLInputElement;
+      expect(names.value).toBe('Ada');
+      names.value = 'Ada Maria';
+      names.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      dialog.query(By.css('button[type="submit"]')).nativeElement.click();
+      fixture.detectChanges();
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${student.person_id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body.first_names).toBe('Ada Maria');
+      expect(req.request.body.document_type).toBeUndefined();
+      req.flush({ ...student.person, first_names: 'Ada Maria' });
+      fixture.detectChanges();
+
+      const updated = { ...student, person: { ...student.person, first_names: 'Ada Maria' } };
+      http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(updated);
+      http
+        .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page_size=100`)
+        .flush(pageOf([]));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Ada Maria');
+    });
+  });
+
   describe('delete student confirmation', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {

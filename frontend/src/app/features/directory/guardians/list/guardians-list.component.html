@@ -12,7 +12,7 @@
         (click)="openCreateDialog()"
         class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
         <stl-icon name="add" class="text-lg" />
-        Crear representante
+        Nuevo representante
       </button>
       }
     </div>
@@ -104,109 +104,115 @@
   }
 </section>
 
-<stl-wizard-form-dialog
+<stl-form-dialog
   [open]="createOpen()"
-  title="Crear representante"
-  [steps]="steps"
-  [currentStep]="currentStep()"
+  title="Nuevo representante"
+  submitLabel="Guardar representante"
+  cancelLabel="Cancelar"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
   [formId]="createFormId"
-  submitLabel="Crear representante"
   (openChange)="createOpen.set($event)"
-  (cancel)="closeCreateDialog()"
-  (next)="onNext()"
-  (previous)="onPrevious()"
-  (submit)="submitCreate()">
-  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Persona · Identidad</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="gua-first-names"
-          label="Nombres"
-          [required]="true"
-          autocomplete="given-name"
-          [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
-          [touched]="createForm.controls.first_names.touched"
-          [formControl]="createForm.controls.first_names" />
-        <stl-text-input
-          inputId="gua-last-names"
-          label="Apellidos"
-          [required]="true"
-          autocomplete="family-name"
-          [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
-          [touched]="createForm.controls.last_names.touched"
-          [formControl]="createForm.controls.last_names" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="gua-gender"
-          label="Género"
-          [options]="genderOptions"
-          [invalid]="createForm.controls.gender.invalid && createForm.controls.gender.touched"
-          [touched]="createForm.controls.gender.touched"
-          [formControl]="createForm.controls.gender" />
-        <stl-date-input
-          inputId="gua-birth-date"
-          label="Fecha de nacimiento"
-          [invalid]="createForm.controls.birth_date.invalid && createForm.controls.birth_date.touched"
-          [touched]="createForm.controls.birth_date.touched"
-          [formControl]="createForm.controls.birth_date" />
-      </div>
-    </fieldset>
+  (cancel)="closeCreateDialog()">
+  <form
+    [id]="createFormId"
+    [formGroup]="createForm"
+    (ngSubmit)="submitCreate()"
+    class="flex flex-col gap-4"
+    novalidate>
+    @if (!registerNew()) {
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+          Buscar persona
+        </legend>
+        <p class="text-xs leading-relaxed text-(--stl-ink-muted)">
+          Busca por documento. Si la persona ya es representante verás su ficha; si no, podrás usar sus datos.
+        </p>
+        <stl-person-lookup
+          context="guardian"
+          [blockExistingGuardian]="true"
+          (reuse)="onPersonSelected($event)"
+          (documentChange)="onDocumentChange($event)" />
 
-    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Persona · Documento y contacto</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="gua-document-type"
-          label="Tipo de documento"
-          [options]="documentTypeOptions"
-          [invalid]="createForm.controls.document_type.invalid && createForm.controls.document_type.touched"
-          [touched]="createForm.controls.document_type.touched"
-          [formControl]="createForm.controls.document_type" />
-        <stl-text-input
-          inputId="gua-document-number"
-          label="Número de documento"
-          [helperText]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
-          [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
-          [touched]="createForm.controls.document_number.touched"
-          [formControl]="createForm.controls.document_number" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="gua-phone"
-          label="Teléfono"
-          type="tel"
-          autocomplete="tel"
-          helperText="Con código de área, p. ej. 0414 1234567."
-          [invalid]="createForm.controls.phone.invalid && createForm.controls.phone.touched"
-          [touched]="createForm.controls.phone.touched"
-          [formControl]="createForm.controls.phone" />
-        <stl-text-input
-          inputId="gua-email"
-          label="Correo electrónico"
-          type="email"
-          autocomplete="email"
-          [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
-          [touched]="createForm.controls.email.touched"
-          [formControl]="createForm.controls.email" />
-      </div>
-      <stl-text-input
-        inputId="gua-address"
-        label="Dirección"
-        autocomplete="street-address"
-        [invalid]="createForm.controls.address.invalid && createForm.controls.address.touched"
-        [touched]="createForm.controls.address.touched"
-        [formControl]="createForm.controls.address" />
-      <stl-text-input
-        inputId="gua-occupation"
-        label="Ocupación"
-        helperText="Opcional. Profesión u oficio del representante."
-        [invalid]="createForm.controls.occupation.invalid && createForm.controls.occupation.touched"
-        [touched]="createForm.controls.occupation.touched"
-        [formControl]="createForm.controls.occupation" />
-    </fieldset>
+        @if (selectedPerson(); as person) {
+          <p data-testid="selected-person" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-sm text-(--stl-info)">
+            Usando a
+            <span class="font-medium text-(--stl-ink)">{{ person.first_names }} {{ person.last_names }}</span>
+            <span class="tabular-nums">· {{ person.document_type }} {{ person.document_number }}</span>
+          </p>
+        }
+
+        <button
+          type="button"
+          data-testid="register-new"
+          (click)="setRegisterNew(true)"
+          class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-3 text-[13px] font-medium text-(--stl-ink) transition-colors hover:bg-(--stl-sunken)">
+          <stl-icon name="person_add" class="text-base" />
+          Registrar persona nueva
+        </button>
+      </fieldset>
+    } @else {
+      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+          Persona nueva
+        </legend>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="gua-first-names"
+            label="Nombres"
+            [required]="true"
+            autocomplete="given-name"
+            [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
+            [touched]="createForm.controls.first_names.touched"
+            [formControl]="createForm.controls.first_names" />
+          <stl-text-input
+            inputId="gua-last-names"
+            label="Apellidos"
+            [required]="true"
+            autocomplete="family-name"
+            [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
+            [touched]="createForm.controls.last_names.touched"
+            [formControl]="createForm.controls.last_names" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-select
+            inputId="gua-document-type"
+            label="Tipo de documento"
+            [options]="documentTypeOptions"
+            [formControl]="createForm.controls.document_type" />
+          <div class="flex min-w-0 flex-col gap-1.5">
+            <label for="gua-document-number" class="text-[13px] font-medium text-(--stl-ink)">
+              Número de documento <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+            </label>
+            <input
+              id="gua-document-number"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Ej. 14.820.310"
+              class="stl-field-input tabular-nums"
+              [formControl]="createForm.controls.document_number" />
+            @if (createForm.controls.document_number.invalid && createForm.controls.document_number.touched) {
+              <p class="text-xs text-(--stl-danger)">Formato inválido para el tipo elegido.</p>
+            }
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="search-existing"
+          (click)="setRegisterNew(false)"
+          class="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-(--stl-accent-text) hover:underline">
+          <stl-icon name="arrow_back" class="text-sm" />
+          Buscar una persona registrada
+        </button>
+      </fieldset>
+    }
+
+    <stl-text-input
+      inputId="gua-occupation"
+      label="Ocupación"
+      helperText="Opcional. Profesión u oficio del representante."
+      [formControl]="createForm.controls.occupation" />
   </form>
-</stl-wizard-form-dialog>
+</stl-form-dialog>

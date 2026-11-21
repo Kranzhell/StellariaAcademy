@@ -21,6 +21,7 @@ import {
   CreateGuardianRequest,
   GuardianRelationship,
   LinkGuardianRequest,
+  PersonResponse,
   PersonSearchHit,
   StudentGuardianResponse,
   StudentResponse,
@@ -35,6 +36,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
+import { PersonEditDialogComponent } from '@shared/person-edit-dialog/person-edit-dialog.component';
 import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -76,6 +78,7 @@ const RELATIONSHIP_LABELS = new Map(
     ConfirmDialogComponent,
     DateInputComponent,
     FormDialogComponent,
+    PersonEditDialogComponent,
     PersonLookupComponent,
     SelectComponent,
     TextInputComponent,
@@ -112,6 +115,9 @@ export class StudentDetailComponent {
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
+
+  /** Modal reutilizable de datos personales (persona vinculada). */
+  protected readonly personEditOpen = signal(false);
 
   protected readonly editForm = new FormGroup({
     admission_date: new FormControl('', { nonNullable: true }),
@@ -183,7 +189,9 @@ export class StudentDetailComponent {
 
   protected readonly avatarTone = computed(() => {
     const s = this.student();
-    return s ? personAvatarTone(s.person.first_names, s.person.last_names) : 'bg-brand-300 text-brand-700';
+    return s
+      ? personAvatarTone(s.person.first_names, s.person.last_names)
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   });
 
   protected readonly admissionLabel = computed(() => this.formatDate(this.student()?.admission_date ?? null));
@@ -250,6 +258,12 @@ export class StudentDetailComponent {
           this.editError.set(getApiErrorMessage(err, 'No se pudieron guardar los cambios.'));
         },
       });
+  }
+
+  /** Tras guardar los datos personales se recarga la ficha completa. */
+  protected onPersonSaved(_updated: PersonResponse): void {
+    this.personEditOpen.set(false);
+    this.load(this.id());
   }
 
   // ── Borrado lógico ──────────────────────────────────

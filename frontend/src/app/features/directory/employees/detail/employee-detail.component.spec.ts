@@ -222,6 +222,56 @@ describe('EmployeeDetailComponent', () => {
     });
   });
 
+  describe('editar datos personales', () => {
+    beforeEach(() => {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function (): void {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function (): void {
+          this.removeAttribute('open');
+        };
+      }
+    });
+
+    it('abre el diálogo reutilizable y recarga la ficha tras guardar', () => {
+      render(employee.id);
+      flushEmployee();
+
+      fixture.debugElement
+        .query(By.css('[data-testid="edit-personal-data"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+
+      const dialog = fixture.debugElement.query(By.css('stl-person-edit-dialog'));
+      expect(dialog).not.toBeNull();
+      const document = dialog.query(By.css('#person-edit-document-number'))
+        .nativeElement as HTMLInputElement;
+      expect(document.value).toBe('12345678');
+      document.value = '12.345.679';
+      document.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      dialog.query(By.css('button[type="submit"]')).nativeElement.click();
+      fixture.detectChanges();
+      const req = http.expectOne(`${environment.apiBaseUrl}/people/${employee.person_id}`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body.document_number).toBe('12.345.679');
+      expect(req.request.body.document_type).toBe('V');
+      req.flush({ ...employee.person, document_number: '12345679' });
+      fixture.detectChanges();
+
+      http.expectOne(`${environment.apiBaseUrl}/employees/${employee.id}`).flush(employee);
+      http
+        .expectOne(`${environment.apiBaseUrl}/users?employee_id=${employee.id}`)
+        .flush(emptyUsers);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Ada Lovelace');
+    });
+  });
+
   describe('system access card', () => {
     const account: UserResponse = {
       user_id: '00000000-0000-0000-0000-0000000000a1',

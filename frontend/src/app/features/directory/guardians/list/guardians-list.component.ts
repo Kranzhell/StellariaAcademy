@@ -10,35 +10,33 @@ import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
-  GenderType,
+  DocumentType,
   GuardianResponse,
   Page,
+  PersonSearchHit,
 } from '@features/directory/directory.types';
-import { documentNumberValidator, optionalDocumentPayload } from '@features/directory/utils/optional-document';
+import {
+  documentNumberValidator,
+  optionalDocumentPayload,
+} from '@features/directory/utils/optional-document';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
-import { DateInputComponent } from '@shared/date-input/date-input.component';
-import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { SelectComponent, SelectOption } from '@shared/select/select.component';
-import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
-import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 const PAGE_SIZE = 25;
 
 // =============================================================================
 // GuardiansListComponent
 // =============================================================================
-// Listado paginado de representantes (familiares / acudientes de
-// estudiantes) con busqueda en servidor, carga incremental y wizard de
-// creacion en 2 pasos:
-// Persona Identidad / Persona Documento y contacto (incluye Ocupación).
+// Listado paginado de representantes con búsqueda en servidor. El alta es un
+// `stl-form-dialog` directo (sin wizard): primero se busca la persona por
+// documento; si ya es representante el lookup muestra su ficha (bloquea el
+// duplicado), si no lo es se usa esta persona. También se puede registrar una
+// persona nueva con campos inline.
 // =============================================================================
-
-const GENDER_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'female', label: 'Femenino' },
-  { value: 'male', label: 'Masculino' },
-  { value: 'other', label: 'Otro' },
-];
 
 const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'V', label: 'Venezolano (V)' },
@@ -46,36 +44,23 @@ const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'P', label: 'Pasaporte (P)' },
 ];
 
-const STEPS: ReadonlyArray<WizardStep> = [
-  { id: 'identity', label: 'Persona · Identidad' },
-  { id: 'document', label: 'Persona · Documento y contacto' },
-];
-
-const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
-  ['first_names', 'last_names', 'gender', 'birth_date'],
-  ['document_type', 'document_number', 'phone', 'email', 'address', 'occupation'],
-];
-
 @Component({
   selector: 'stl-guardians-list',
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    DateInputComponent,
-    TextInputComponent,
-    SelectComponent,
-    WizardFormDialogComponent,
+    FormDialogComponent,
     IconComponent,
+    PersonLookupComponent,
+    SelectComponent,
+    TextInputComponent,
   ],
   templateUrl: './guardians-list.component.html',
   styleUrl: './guardians-list.component.scss',
 })
 export class GuardiansListComponent {
   protected readonly createFormId = 'create-guardian-form';
-
-  protected readonly genderOptions = GENDER_OPTIONS;
   protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
-  protected readonly steps = STEPS;
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -104,26 +89,24 @@ export class GuardiansListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Estado del wizard de creación ─────────────────
+  // ── Estado del alta ─────────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
-  protected readonly currentStep = signal(0);
+  /** Persona ya existente elegida con «Usar esta persona». */
+  protected readonly selectedPerson = signal<PersonSearchHit | null>(null);
+  /** Alterna entre reutilizar una persona y registrar una nueva inline. */
+  protected readonly registerNew = signal(false);
 
   protected readonly createForm = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    document_type: new FormControl('V', { nonNullable: true }),
+    first_names: new FormControl('', { nonNullable: true }),
+    last_names: new FormControl('', { nonNullable: true }),
+    document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
       validators: [documentNumberValidator()],
     }),
-    gender: new FormControl('female', { nonNullable: true }),
-    birth_date: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
-    email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
-    address: new FormControl('', { nonNullable: true }),
     occupation: new FormControl('', { nonNullable: true }),
   });
 
@@ -168,11 +151,11 @@ export class GuardiansListComponent {
         },
       });
   }
+
   protected retryLoad(): void {
     this.loadError.set(null);
     this.loadPage(1);
   }
-
 
   protected loadMore(): void {
     if (this.hasMore() && !this.loading()) {
@@ -194,21 +177,17 @@ export class GuardiansListComponent {
     return personAvatarTone(g.person.first_names, g.person.last_names);
   }
 
-  // ── Wizard de creación ──────────────────────────────
+  // ── Alta de representante ────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
-    this.currentStep.set(0);
+    this.selectedPerson.set(null);
+    this.registerNew.set(false);
     this.createForm.reset({
       first_names: '',
       last_names: '',
       document_type: 'V',
       document_number: '',
-      gender: 'female',
-      birth_date: '',
-      phone: '',
-      email: '',
-      address: '',
       occupation: '',
     });
     this.createOpen.set(true);
@@ -218,47 +197,69 @@ export class GuardiansListComponent {
     this.createOpen.set(false);
   }
 
-  protected onNext(): void {
-    if (!this.validateCurrentStep()) return;
-    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
-  }
-
-  protected onPrevious(): void {
-    this.currentStep.update((n) => Math.max(n - 1, 0));
-  }
-
-  private validateCurrentStep(): boolean {
-    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
-    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
-    if (!allValid) {
-      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
+  protected setRegisterNew(registerNew: boolean): void {
+    this.createError.set(null);
+    this.registerNew.set(registerNew);
+    if (registerNew) {
+      this.selectedPerson.set(null);
     }
-    return allValid;
+  }
+
+  /** El lookup ya bloquea a quien tiene perfil; aquí solo guardamos la id. */
+  protected onPersonSelected(person: PersonSearchHit): void {
+    this.createError.set(null);
+    this.selectedPerson.set(person);
+  }
+
+  /** Sincroniza el documento escrito en el lookup con el alta nueva inline. */
+  protected onDocumentChange(document: {
+    document_type: DocumentType;
+    document_number: string;
+  }): void {
+    this.createForm.patchValue({
+      document_type: document.document_type,
+      document_number: document.document_number,
+    });
   }
 
   protected submitCreate(): void {
-    if (this.createForm.invalid) {
-      this.createForm.markAllAsTouched();
+    if (this.createSubmitting()) return;
+    this.createError.set(null);
+
+    const raw = this.createForm.getRawValue();
+    if (this.registerNew()) {
+      if (!raw.first_names.trim() || !raw.last_names.trim()) {
+        this.createForm.controls.first_names.markAsTouched();
+        this.createForm.controls.last_names.markAsTouched();
+        this.createError.set('Completa nombres y apellidos de la persona nueva.');
+        return;
+      }
+      if (this.createForm.controls.document_number.invalid) {
+        this.createForm.controls.document_number.markAsTouched();
+        this.createError.set('Revisa el número de documento.');
+        return;
+      }
+    } else if (!this.selectedPerson()) {
+      this.createError.set('Busca una persona y pulsa «Usar esta persona» para continuar.');
       return;
     }
-    this.createSubmitting.set(true);
-    this.createError.set(null);
-    const raw = this.createForm.getRawValue();
+
     const document = optionalDocumentPayload(raw);
     const request: CreateGuardianRequest = {
-      person: {
-        first_names: raw.first_names.trim(),
-        last_names: raw.last_names.trim(),
-        document_type: document.document_type,
-        document_number: document.document_number,
-        gender: (raw.gender || undefined) as GenderType | undefined,
-        birth_date: raw.birth_date || undefined,
-        phone: raw.phone.trim() || undefined,
-        email: raw.email.trim() || undefined,
-        address: raw.address.trim() || undefined,
-      },
+      ...(this.registerNew()
+        ? {
+            person: {
+              first_names: raw.first_names.trim(),
+              last_names: raw.last_names.trim(),
+              document_type: document.document_type,
+              document_number: document.document_number,
+            },
+          }
+        : { person_id: this.selectedPerson()!.id }),
       occupation: raw.occupation.trim() || undefined,
     };
+
+    this.createSubmitting.set(true);
     this.directory
       .createGuardian(request)
       .pipe(takeUntilDestroyed(this.destroyRef))

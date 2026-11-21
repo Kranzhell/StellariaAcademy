@@ -32,6 +32,16 @@
         @if (canManage()) {
         <button
           type="button"
+          data-testid="edit-personal-data"
+          (click)="personEditOpen.set(true)"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
+          <stl-icon name="assignment_ind" class="text-lg" />
+          Editar datos personales
+        </button>
+        }
+        @if (canManage()) {
+        <button
+          type="button"
           data-testid="delete-employee"
           (click)="openDeleteDialog()"
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
@@ -100,10 +110,9 @@
           @if (account(); as user) {
             <span
               class="text-xs px-2 py-0.5 rounded-full shrink-0 font-medium"
-              [class.bg-emerald-100]="user.status === 'active'"
-              [class.text-emerald-700]="user.status === 'active'"
-              [class.bg-amber-100]="user.status !== 'active'"
-              [class.text-amber-700]="user.status !== 'active'">
+              [class]="user.status === 'active'
+                ? 'bg-(--stl-info-bg) text-(--stl-success)'
+                : 'bg-(--stl-sunken) text-(--stl-warning)'">
               {{ statusLabel(user.status) }}
             </span>
           }
@@ -356,3 +365,11 @@
     </div>
   </form>
 </stl-form-dialog>
+
+@if (employee(); as e) {
+  <stl-person-edit-dialog
+    [person]="e.person"
+    [open]="personEditOpen()"
+    (saved)="onPersonSaved($event)"
+    (openChange)="personEditOpen.set($event)" />
+}

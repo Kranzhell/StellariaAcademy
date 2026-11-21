@@ -29,6 +29,16 @@
         @if (canManage()) {
         <button
           type="button"
+          data-testid="edit-personal-data"
+          (click)="personEditOpen.set(true)"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
+          <stl-icon name="assignment_ind" class="text-lg" />
+          Editar datos personales
+        </button>
+        }
+        @if (canManage()) {
+        <button
+          type="button"
           data-testid="delete-guardian"
           (click)="openDeleteDialog()"
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
@@ -135,3 +145,11 @@
   (openChange)="deleteOpen.set($event)"
   (cancel)="closeDeleteDialog()"
   (confirm)="confirmDelete()" />
+
+@if (guardian(); as g) {
+  <stl-person-edit-dialog
+    [person]="g.person"
+    [open]="personEditOpen()"
+    (saved)="onPersonSaved($event)"
+    (openChange)="personEditOpen.set($event)" />
+}

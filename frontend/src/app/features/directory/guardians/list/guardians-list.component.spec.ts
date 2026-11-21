@@ -3,10 +3,11 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
-import { GuardianResponse, Page } from '@features/directory/directory.types';
+import { GuardianResponse, Page, PersonSearchHit } from '@features/directory/directory.types';
 import { environment } from '@env/environment';
 
 import { GuardiansListComponent } from './guardians-list.component';
@@ -29,11 +30,26 @@ const guardian = (id: string, occupation: string | null): GuardianResponse => ({
   },
 });
 
-function pageOf(
-  items: GuardianResponse[],
-  page = 1,
-  totalPages = 1,
-): Page<GuardianResponse> {
+const personHit = (withGuardianProfile: boolean): PersonSearchHit => ({
+  id: 'person-1',
+  first_names: 'Rosa',
+  last_names: 'Nueva',
+  document_type: 'V',
+  document_number: '14820310',
+  birth_date: null,
+  gender: 'female',
+  address: null,
+  phone: null,
+  email: null,
+  profiles: {
+    employee: null,
+    student: null,
+    guardian: withGuardianProfile ? { id: 'gua-99', occupation: 'Madre' } : null,
+  },
+  linked_students_count: 0,
+});
+
+function pageOf(items: GuardianResponse[], page = 1, totalPages = 1): Page<GuardianResponse> {
   return {
     items,
     page,
@@ -71,12 +87,57 @@ describe('GuardiansListComponent', () => {
     fixture = TestBed.createComponent(GuardiansListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    initialRequest = http.expectOne(
-      `${environment.apiBaseUrl}/guardians?page=1&page_size=25`,
-    );
+    initialRequest = http.expectOne(`${environment.apiBaseUrl}/guardians?page=1&page_size=25`);
   }
 
-  afterEach(() => http.verify());
+  function openDialog(): void {
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+    fixture.detectChanges();
+  }
+
+  /** Escribe un documento en el lookup y resuelve la búsqueda en servidor. */
+  function findPerson(hit: PersonSearchHit): void {
+    vi.useFakeTimers();
+    const input = fixture.debugElement.query(By.css('stl-person-lookup input'))
+      .nativeElement as HTMLInputElement;
+    input.value = '14820310';
+    input.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    const req = http.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/people/search`,
+    );
+    req.flush({ items: [hit] });
+    vi.useRealTimers();
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    const button = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
+      .nativeElement as HTMLButtonElement;
+    button.click();
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   it('fetches the first page on init', async () => {
     await createComponent();
@@ -97,101 +158,105 @@ describe('GuardiansListComponent', () => {
     await createComponent();
     initialRequest.flush(emptyPage);
     fixture.detectChanges();
-    const empty = fixture.debugElement.query(By.css('[data-testid="empty"]'));
-    expect(empty).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
 
-  describe('create guardian modal', () => {
-    beforeEach(() => {
-      if (!HTMLDialogElement.prototype.showModal) {
-        HTMLDialogElement.prototype.showModal = function (): void {
-          this.setAttribute('open', '');
-        };
-      }
-      if (!HTMLDialogElement.prototype.close) {
-        HTMLDialogElement.prototype.close = function (): void {
-          this.removeAttribute('open');
-        };
-      }
+  describe('create guardian dialog', () => {
+    it('opens the direct form dialog (no wizard)', async () => {
+      await createComponent();
+      openDialog();
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('stl-person-lookup'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('[data-testid="wizard-next"]'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))).toBeNull();
     });
 
-    it('opens the dialog when the create button is clicked', async () => {
+    it('uses a found person without guardian profile and POSTs only person_id + occupation', async () => {
       await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+      openDialog();
+      findPerson(personHit(false));
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      const useButton = fixture.debugElement.queryAll(By.css('button')).find((b) =>
+        b.nativeElement.textContent.includes('Usar esta persona'),
+      );
+      expect(useButton).toBeTruthy();
+      useButton!.nativeElement.click();
       fixture.detectChanges();
-
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
-
-    it('POSTs the combined person + guardian payload and prepends the result', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('[data-testid="selected-person"]')).nativeElement.textContent)
+        .toContain('Rosa Nueva');
 
       const component = fixture.componentInstance;
-      component['createForm'].patchValue({
-        first_names: 'Ana',
-        last_names: 'Lovelace',
-        occupation: 'Docente',
-      });
-
-      // Avanzar 1 step (Identidad -> Documento y contacto).
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      component['createForm'].controls.occupation.setValue('Abuela');
       fixture.detectChanges();
-
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
+      submit();
 
       const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({
-        person: {
-          first_names: 'Ana',
-          last_names: 'Lovelace',
-          gender: 'female',
-        },
-        occupation: 'Docente',
-      });
-      req.flush(guardian('00000000-0000-0000-0000-000000000555', 'Docente'));
+      expect(req.request.body).toEqual({ person_id: 'person-1', occupation: 'Abuela' });
+      const created = guardian('00000000-0000-0000-0000-000000000555', 'Abuela');
+      created.person = { ...created.person, first_names: 'Rosa', last_names: 'Nueva' };
+      req.flush(created);
       fixture.detectChanges();
 
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).toBeNull();
-      const cards = fixture.debugElement.queryAll(By.css('a[href*="/directory/guardians/"]'));
-      expect(cards[0].nativeElement.textContent).toContain('Ana Lovelace');
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Rosa Nueva');
     });
 
-    it('surfaces the server error message inside the dialog when the POST fails', async () => {
+    it('blocks a person already registered as guardian with badge and profile link', async () => {
       await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
+      openDialog();
+      findPerson(personHit(true));
 
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      const badge = fixture.debugElement.query(By.css('[data-testid="lookup-already"]'));
+      expect(badge.nativeElement.textContent).toContain('Ya es representante');
+      expect(fixture.debugElement.query(By.css('a[href="/directory/guardians/gua-99"]'))).not.toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('Usar esta persona');
+
+      submit();
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Usar esta persona');
+      http.expectNone(`${environment.apiBaseUrl}/guardians`);
+    });
+
+    it('registers a brand new person with inline document + occupation', async () => {
+      await createComponent();
+      openDialog();
+      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
-        first_names: 'Ana',
-        last_names: 'Lovelace',
+        first_names: 'Rosa',
+        last_names: 'Nueva',
+        document_type: 'V',
+        document_number: '',
+        occupation: 'Madre',
       });
+      fixture.detectChanges();
+      submit();
 
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body.person.first_names).toBe('Rosa');
+      expect(req.request.body.person.last_names).toBe('Nueva');
+      expect(req.request.body.person.document_type).toBeUndefined();
+      expect(req.request.body.person.document_number).toBeUndefined();
+      expect(req.request.body.occupation).toBe('Madre');
+      req.flush(guardian('00000000-0000-0000-0000-000000000556', 'Madre'));
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
+    });
+
+    it('surfaces the server error inside the dialog when the POST fails', async () => {
+      await createComponent();
+      openDialog();
+      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Ana', last_names: 'Lovelace' });
       fixture.detectChanges();
 
-      const submitBtn = fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))
-        .nativeElement;
-      submitBtn.click();
-      fixture.detectChanges();
-
+      submit();
       const req = http.expectOne(`${environment.apiBaseUrl}/guardians`);
       req.flush(
         { error: 'validation_error', message: 'first_names is required' },
@@ -201,36 +266,7 @@ describe('GuardiansListComponent', () => {
 
       const alert = fixture.debugElement.query(By.css('dialog [role="alert"]'));
       expect(alert?.nativeElement.textContent).toContain('first_names is required');
-      const dialog = fixture.debugElement.query(By.css('dialog[open]'));
-      expect(dialog).not.toBeNull();
-    });
-
-    it('blocks advancement at step 0 when required fields are empty', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const component = fixture.componentInstance;
-      expect(component['currentStep']()).toBe(0);
-      expect(component['createForm'].controls.first_names.touched).toBe(true);
-    });
-
-    it('Atrás is disabled on step 0', async () => {
-      await createComponent();
-      initialRequest.flush(emptyPage);
-      fixture.detectChanges();
-
-      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-      fixture.detectChanges();
-
-      const prev = fixture.debugElement.query(By.css('[data-testid="wizard-prev"]')).nativeElement as HTMLButtonElement;
-      expect(prev.disabled).toBe(true);
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
     });
   });
 

@@ -132,6 +132,9 @@ export interface GuardianResponse {
 export interface UpdatePersonRequest {
   first_names?: string;
   last_names?: string;
+  /** Documento opcional: viaja solo cuando el usuario lo cambia. */
+  document_type?: DocumentType;
+  document_number?: string;
   birth_date?: string | null;
   gender?: GenderType;
   address?: string;
