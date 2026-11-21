@@ -12,7 +12,7 @@ import { Component, Input } from '@angular/core';
 //   - 'sm' (default): header del shell (~28px)
 //   - 'lg': heroes de login y setup (~96px)
 //
-// Color del trazo: --color-accent (brand purple) por defecto; se puede
+// Color del trazo: --stl-accent-solid (brand purple) por defecto; se puede
 // sobreescribir via la propiedad de CSS currentColor en el contenedor.
 // =============================================================================
 

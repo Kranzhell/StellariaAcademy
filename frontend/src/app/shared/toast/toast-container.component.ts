@@ -24,11 +24,11 @@ export class ToastContainerComponent {
   protected toneClass(tone: ToastTone): string {
     switch (tone) {
       case 'success':
-        return 'border-(--color-accent) bg-(--stl-info-bg) text-(--color-text)';
+        return 'border-(--stl-accent-solid) bg-(--stl-info-bg) text-(--stl-ink)';
       case 'error':
-        return 'border-(--color-danger-border) bg-(--color-danger-soft) text-(--color-danger)';
+        return 'border-(--stl-danger-border-token) bg-(--stl-danger-bg) text-(--stl-danger)';
       default:
-        return 'border-(--color-border) bg-(--color-surface) text-(--color-text)';
+        return 'border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink)';
     }
   }
 

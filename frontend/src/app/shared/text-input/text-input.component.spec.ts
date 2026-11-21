@@ -101,7 +101,7 @@ describe('TextInputComponent', () => {
   it('marks aria-invalid and switches helper color when invalid + touched are true', () => {
     render({ inputId: 'x', helperText: 'Requerido', invalid: true, touched: true });
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(helper?.classList.contains('text-(--color-danger)')).toBe(true);
+    expect(helper?.classList.contains('text-(--stl-danger)')).toBe(true);
   });
 
   it('does not mark aria-invalid when invalid is true but touched is false', () => {

@@ -161,14 +161,14 @@ describe('ConfirmDialogComponent', () => {
     render();
     const button = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
     expect(button).not.toBeNull();
-    expect(button.nativeElement.className).toContain('bg-(--color-danger)');
+    expect(button.nativeElement.className).toContain('bg-(--stl-danger)');
   });
 
   it('renders the neutral button with accent styling when confirmTone is "neutral"', () => {
     render({ confirmTone: signal<'danger' | 'neutral'>('neutral') });
     const button = fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]'));
     expect(button).not.toBeNull();
-    expect(button.nativeElement.className).toContain('bg-(--color-accent)');
+    expect(button.nativeElement.className).toContain('bg-(--stl-accent-solid)');
   });
 
   it('renders the title and message', () => {

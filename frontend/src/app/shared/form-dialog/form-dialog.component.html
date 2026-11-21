@@ -1,11 +1,11 @@
 <dialog #dialog class="stl-dialog">
   <div class="stl-dialog-shell">
     <header class="stl-dialog-header flex items-center justify-between gap-3">
-      <h2 class="text-xl font-medium text-(--color-text)">{{ title() }}</h2>
+      <h2 class="text-xl font-medium text-(--stl-ink)">{{ title() }}</h2>
       <button
         type="button"
         (click)="onCancelClick()"
-        class="size-8 grid place-items-center rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors"
+        class="size-8 grid place-items-center rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors"
         aria-label="Cerrar">
         <stl-icon name="close" class="text-lg" />
       </button>
@@ -13,7 +13,7 @@
 
     @if (errorMessage()) {
       <div
-        class="stl-dialog-header flex items-start gap-3 rounded-lg border border-(--color-danger-border) bg-(--color-danger-soft) px-3 py-2.5 text-sm text-(--color-danger)"
+        class="stl-dialog-header flex items-start gap-3 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2.5 text-sm text-(--stl-danger)"
         role="alert">
         <stl-icon name="error" class="text-lg shrink-0" />
         <p class="leading-snug">{{ errorMessage() }}</p>
@@ -31,7 +31,7 @@
         <button
           type="button"
           (click)="onCancelClick()"
-          class="px-4 py-2 rounded-lg border border-(--color-border) text-sm text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+          class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">
           {{ cancelLabel() }}
         </button>
         <button
@@ -39,7 +39,7 @@
           [attr.form]="effectiveFormId()"
           (click)="onSubmitClick($event)"
           [disabled]="submitting()"
-          class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
           @if (submitting()) {
             <stl-icon name="progress_activity" class="text-lg animate-spin" />
             {{ submitLabel() }}…

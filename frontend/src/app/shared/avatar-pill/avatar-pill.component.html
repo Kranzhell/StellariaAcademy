@@ -1,5 +1,5 @@
 <span
-  class="group relative inline-flex items-center gap-2 px-1.5 py-1 rounded-full hover:bg-(--color-surface-sunken) transition-colors cursor-default"
+  class="group relative inline-flex items-center gap-2 px-1.5 py-1 rounded-full hover:bg-(--stl-sunken) transition-colors cursor-default"
   [attr.title]="tooltipTitle() !== null ? 'Expira: ' + tooltipTitle() : null">
 
   <span
@@ -8,13 +8,13 @@
     {{ initials() }}
   </span>
 
-  <span class="hidden md:inline text-sm text-(--color-text) max-w-44 truncate">
+  <span class="hidden md:inline text-sm text-(--stl-ink) max-w-44 truncate">
     {{ email }}
   </span>
 
   @if (expiryLabel(); as label) {
     <span
-      class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-2 px-3 py-1.5 rounded-md text-xs whitespace-nowrap bg-(--color-text) text-(--color-text-inverse) opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+      class="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-2 px-3 py-1.5 rounded-md text-xs whitespace-nowrap bg-(--stl-ink) text-(--stl-accent-on) opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
 
       {{ label }}
     </span>

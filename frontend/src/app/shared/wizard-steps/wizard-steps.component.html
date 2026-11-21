@@ -7,20 +7,20 @@
       <span
         [attr.aria-current]="i === currentIndex() ? 'step' : null"
         class="grid place-items-center size-7 rounded-full text-xs font-semibold transition-colors"
-        [class.bg-(--color-accent)]="i === currentIndex()"
-        [class.text-(--color-accent-contrast)]="i === currentIndex()"
-        [class.bg-(--color-surface-sunken)]="i !== currentIndex()"
-        [class.text-(--color-text-muted)]="i !== currentIndex()">
+        [class.bg-(--stl-accent-solid)]="i === currentIndex()"
+        [class.text-(--stl-accent-on)]="i === currentIndex()"
+        [class.bg-(--stl-sunken)]="i !== currentIndex()"
+        [class.text-(--stl-ink-muted)]="i !== currentIndex()">
         {{ i + 1 }}
       </span>
       <span
         class="font-medium"
-        [class.text-(--color-text)]="i === currentIndex()"
-        [class.text-(--color-text-muted)]="i !== currentIndex()">
+        [class.text-(--stl-ink)]="i === currentIndex()"
+        [class.text-(--stl-ink-muted)]="i !== currentIndex()">
         {{ step.label }}
       </span>
       @if (i < steps().length - 1) {
-        <span class="text-(--color-text-muted)" aria-hidden="true">—</span>
+        <span class="text-(--stl-ink-muted)" aria-hidden="true">—</span>
       }
     </li>
   }

@@ -50,7 +50,7 @@ describe('WizardStepsComponent', () => {
     const items = fixture.debugElement.queryAll(By.css('li'));
     const currentCircle = items[1]?.query(By.css('span'));
     expect(currentCircle?.nativeElement.getAttribute('aria-current')).toBe('step');
-    expect(currentCircle?.nativeElement.className).toContain('bg-(--color-accent)');
+    expect(currentCircle?.nativeElement.className).toContain('bg-(--stl-accent-solid)');
   });
 
   it('does not mark non-current steps with aria-current', () => {

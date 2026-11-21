@@ -6,6 +6,6 @@
 // el pseudo-class :invalid aplica. Esto hace que el placeholder se vea en
 // color muted + italic, distinguiendolo visualmente de una seleccion real.
 select:invalid {
-  color: var(--color-text-muted);
+  color: var(--stl-ink-muted);
   font-style: italic;
 }

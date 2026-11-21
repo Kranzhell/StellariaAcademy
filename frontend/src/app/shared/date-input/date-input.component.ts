@@ -272,9 +272,9 @@ export class DateInputComponent implements ControlValueAccessor {
 
   protected helperToneClass(): string {
     if (this.showError() || this.typedError() !== null) {
-      return 'text-(--color-danger)';
+      return 'text-(--stl-danger)';
     }
-    return 'text-(--color-text-muted)';
+    return 'text-(--stl-ink-muted)';
   }
 
   // ── CVA ───────────────────────────────────────────────────────────
