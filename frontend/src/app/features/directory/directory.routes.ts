@@ -26,6 +26,14 @@ export default [
           import('./employees/list/employees-list.component').then((m) => m.EmployeesListComponent),
       },
       {
+        path: 'employees/new',
+        canActivate: [permissionGuard([Permission.EmployeeManage])],
+        loadComponent: () =>
+          import('./employees/create/employees-create.component').then(
+            (m) => m.EmployeesCreateComponent,
+          ),
+      },
+      {
         path: 'employees/:id',
         canActivate: [permissionGuard([Permission.EmployeeRead])],
         loadComponent: () =>
@@ -37,6 +45,14 @@ export default [
         path: 'students',
         loadComponent: () =>
           import('./students/list/students-list.component').then((m) => m.StudentsListComponent),
+      },
+      {
+        path: 'students/new',
+        canActivate: [permissionGuard([Permission.StudentManage])],
+        loadComponent: () =>
+          import('./students/create/students-create.component').then(
+            (m) => m.StudentsCreateComponent,
+          ),
       },
       {
         path: 'students/:id',

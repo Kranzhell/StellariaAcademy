@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, of } from 'rxjs';
@@ -45,6 +45,7 @@ const CATALOG_SIZE = 100;
 export class TeacherAssignmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
+  private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
@@ -218,10 +219,12 @@ export class TeacherAssignmentsListComponent {
 
   protected openCreateDialog(): void {
     this.createError.set(null);
+    // Deep-link desde el alta de docente: deja el empleado preseleccionado.
+    const preselectedEmployeeId = this.route.snapshot.queryParamMap.get('employee_id') ?? '';
     this.createForm.reset({
       school_year_id: this.selectedYear(),
       subject_id: '',
-      employee_id: '',
+      employee_id: preselectedEmployeeId,
     });
     this.createOpen.set(true);
   }

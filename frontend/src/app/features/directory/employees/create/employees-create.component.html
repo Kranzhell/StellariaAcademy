@@ -1,0 +1,244 @@
+<div class="stl-create-shell">
+  <header class="stl-create-top">
+    <button
+      type="button"
+      class="inline-flex min-h-11 items-center gap-1.5 rounded-md text-[13px] font-medium text-(--stl-ink-muted) transition-colors hover:text-(--stl-ink)"
+      (click)="back()">
+      <stl-icon name="arrow_back" class="text-base" />
+      Volver
+    </button>
+    <span class="text-xs font-medium tracking-wide text-(--stl-ink-muted)">Nuevo empleado</span>
+  </header>
+
+  <nav class="flex flex-wrap items-center gap-1.5 text-xs text-(--stl-ink-muted)" aria-label="Ruta de navegación">
+    <a routerLink="/directory/employees" class="hover:text-(--stl-accent-text) hover:underline">Directorio</a>
+    <stl-icon name="chevron_right" class="text-xs" />
+    <a routerLink="/directory/employees" class="hover:text-(--stl-accent-text) hover:underline">Empleados</a>
+    <stl-icon name="chevron_right" class="text-xs" />
+    <span class="text-(--stl-ink)">Nuevo empleado</span>
+  </nav>
+
+  <main class="stl-create-card">
+    @if (created(); as result) {
+      <section class="flex flex-col items-start gap-4" data-testid="create-success">
+        <span class="grid size-12 place-items-center rounded-full bg-(--stl-info-bg) text-(--stl-info)">
+          <stl-icon name="check_circle" class="text-2xl" />
+        </span>
+        <div>
+          <h1 class="text-2xl font-semibold text-(--stl-ink)">Empleado registrado</h1>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
+            {{ result.employee.person.first_names }} {{ result.employee.person.last_names }}
+            @if (result.user) { · cuenta de acceso creada }
+          </p>
+        </div>
+        <div class="flex w-full flex-col gap-2 sm:flex-row">
+          <button type="button" class="stl-create-primary" (click)="viewEmployee()">
+            Ver ficha del empleado
+          </button>
+          @if (result.employee.employee_type === 'teacher') {
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-4 text-[13px] font-medium text-(--stl-ink)"
+              data-testid="assign-courses"
+              (click)="assignCourses()">
+              <stl-icon name="assignment_ind" class="text-base" />
+              Asignar cursos y materias
+            </button>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="flex flex-col gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold text-(--stl-ink)">Datos personales</h1>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
+            Busca por cédula si la persona ya existe en el plantel; de lo contrario, completa el alta nueva.
+          </p>
+        </div>
+
+        <stl-person-lookup
+          context="employee"
+          [documentType]="personForm.controls.document_type.value"
+          [documentNumber]="personForm.controls.document_number.value"
+          (documentChange)="personForm.patchValue($event)"
+          (reuse)="reusePerson($event)" />
+
+        @if (personId()) {
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px] text-(--stl-info)">
+            <stl-icon name="how_to_reg" class="text-base" />
+            Datos reutilizados de una persona existente.
+            <button type="button" class="font-semibold underline underline-offset-2" (click)="editPerson()">Editar datos</button>
+          </div>
+        }
+
+        <div class="grid gap-4 sm:grid-cols-2" [formGroup]="personForm">
+          <stl-text-input
+            inputId="new-employee-first-names"
+            label="Nombres"
+            [required]="true"
+            [invalid]="personForm.controls.first_names.invalid && personForm.controls.first_names.touched"
+            [touched]="personForm.controls.first_names.touched"
+            [formControl]="personForm.controls.first_names" />
+          <stl-text-input
+            inputId="new-employee-last-names"
+            label="Apellidos"
+            [required]="true"
+            [invalid]="personForm.controls.last_names.invalid && personForm.controls.last_names.touched"
+            [touched]="personForm.controls.last_names.touched"
+            [formControl]="personForm.controls.last_names" />
+          <stl-date-input
+            inputId="new-employee-birth-date"
+            label="Fecha de nacimiento"
+            [formControl]="personForm.controls.birth_date" />
+          <stl-select
+            inputId="new-employee-gender"
+            label="Género"
+            [options]="genderOptions"
+            [formControl]="personForm.controls.gender" />
+          <stl-text-input
+            inputId="new-employee-phone"
+            label="Teléfono"
+            type="tel"
+            [formControl]="personForm.controls.phone" />
+          <stl-text-input
+            inputId="new-employee-email"
+            label="Correo de contacto"
+            type="email"
+            autocomplete="email"
+            helperText="Se usa para proponer el correo de la cuenta de acceso."
+            [invalid]="personForm.controls.email.invalid && personForm.controls.email.touched"
+            [touched]="personForm.controls.email.touched"
+            [formControl]="personForm.controls.email"
+            (input)="onPersonalEmailChange()" />
+          <stl-text-input
+            inputId="new-employee-address"
+            label="Dirección"
+            class="sm:col-span-2"
+            [formControl]="personForm.controls.address" />
+        </div>
+      </section>
+
+      <hr class="border-(--stl-border-subtle)" />
+
+      <section class="flex flex-col gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-(--stl-ink)">Datos laborales</h2>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">El rol de acceso se deriva del tipo de empleado.</p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <stl-select
+            inputId="new-employee-type"
+            label="Tipo de empleado"
+            [options]="employeeTypes"
+            [formControl]="personForm.controls.employee_type" />
+          <stl-text-input
+            inputId="new-employee-code"
+            label="Código de empleado (opcional)"
+            class="tabular-nums"
+            [formControl]="personForm.controls.employee_code" />
+          <stl-text-input
+            inputId="new-employee-position"
+            label="Cargo"
+            [formControl]="personForm.controls.position" />
+          <stl-date-input
+            inputId="new-employee-hired"
+            label="Fecha de ingreso"
+            [formControl]="personForm.controls.hired_on" />
+          @if (isTeacher()) {
+            <stl-text-input
+              inputId="new-employee-specialty"
+              label="Especialidad"
+              helperText="Solo para docentes: define la materia de especialidad."
+              class="sm:col-span-2"
+              [formControl]="personForm.controls.specialty" />
+          }
+        </div>
+      </section>
+
+      @if (canCreateAccount()) {
+        <hr class="border-(--stl-border-subtle)" />
+
+        <section class="flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) p-3">
+            <div>
+              <h2 class="text-[15px] font-semibold text-(--stl-ink)">Crear cuenta de acceso ahora</h2>
+              <p class="text-xs text-(--stl-ink-muted)">Si la omites, podrás habilitarla después desde la ficha del empleado.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              class="stl-switch"
+              aria-label="Crear cuenta de acceso ahora"
+              [attr.aria-checked]="accountEnabled()"
+              (click)="toggleAccount()">
+            </button>
+          </div>
+
+          @if (accountEnabled()) {
+            <div class="grid gap-4 sm:grid-cols-2" [formGroup]="accountForm">
+              <stl-text-input
+                inputId="new-employee-username"
+                label="Usuario"
+                [required]="true"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                helperText="3–32 caracteres: letras, números, punto y guion bajo. Empieza por letra."
+                [invalid]="accountForm.controls.username.invalid && accountForm.controls.username.touched"
+                [touched]="accountForm.controls.username.touched"
+                [formControl]="accountForm.controls.username" />
+              <stl-text-input
+                inputId="new-employee-account-email"
+                label="Correo de acceso"
+                type="email"
+                autocomplete="email"
+                [required]="true"
+                [invalid]="accountForm.controls.email.invalid && accountForm.controls.email.touched"
+                [touched]="accountForm.controls.email.touched"
+                [formControl]="accountForm.controls.email"
+                (input)="emailEdited.set(true)" />
+              <div class="flex flex-col gap-1.5">
+                <label for="new-employee-password" class="text-[13px] font-medium text-(--stl-ink)">Contraseña (mín. 8)</label>
+                <stl-password-input
+                  inputId="new-employee-password"
+                  autocomplete="new-password"
+                  [minlength]="8"
+                  [invalid]="accountForm.controls.password.invalid && accountForm.controls.password.touched"
+                  [touched]="accountForm.controls.password.touched"
+                  [formControl]="accountForm.controls.password" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label for="new-employee-confirm" class="text-[13px] font-medium text-(--stl-ink)">Confirmar contraseña</label>
+                <stl-password-input
+                  inputId="new-employee-confirm"
+                  autocomplete="new-password"
+                  [invalid]="accountForm.controls.confirm.invalid && accountForm.controls.confirm.touched"
+                  [touched]="accountForm.controls.confirm.touched"
+                  [formControl]="accountForm.controls.confirm" />
+              </div>
+              @if (accountForm.controls.confirm.hasError('passwordMismatch') && accountForm.controls.confirm.touched) {
+                <p class="text-xs text-(--stl-danger) sm:col-span-2">Las contraseñas no coinciden.</p>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (errorMessage(); as message) {
+        <stl-alert kind="danger" title="No se pudo guardar" [message]="message" />
+      }
+
+      <footer class="stl-create-footer">
+        <button type="button" class="stl-create-primary" [disabled]="submitting()" [attr.aria-busy]="submitting()" (click)="submit()">
+          @if (submitting()) {
+            <stl-spinner [size]="16" />
+            Guardando…
+          } @else {
+            <stl-icon name="check_circle" class="text-base" />
+            Guardar empleado
+          }
+        </button>
+      </footer>
+    }
+  </main>
+</div>

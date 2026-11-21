@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+.stl-create-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--stl-canvas);
+
+  @media (min-width: 1024px) {
+    padding: 24px 0 48px;
+  }
+}
+
+.stl-create-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+
+.stl-create-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 16px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+
+  @media (min-width: 768px) {
+    padding: 32px;
+  }
+}
+
+.stl-create-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--stl-border-subtle);
+}
+
+.stl-create-primary {
+  display: inline-flex;
+  min-height: 50px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--stl-accent-solid);
+  color: var(--stl-accent-on);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.stl-create-primary:hover:not(:disabled) {
+  background: var(--stl-accent-hover);
+}
+
+.stl-create-primary:focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
+}
+
+.stl-create-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .stl-create-primary {
+    width: auto;
+  }
+}

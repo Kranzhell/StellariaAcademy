@@ -1,0 +1,358 @@
+<div class="stl-create-shell">
+  <header class="stl-create-top">
+    <button
+      type="button"
+      class="inline-flex min-h-11 items-center gap-1.5 rounded-md text-[13px] font-medium text-(--stl-ink-muted) transition-colors hover:text-(--stl-ink)"
+      (click)="back()">
+      <stl-icon name="arrow_back" class="text-base" />
+      Volver
+    </button>
+    <span class="text-xs font-medium tracking-wide text-(--stl-ink-muted)">
+      Paso {{ currentStep() + 1 }} de 3
+    </span>
+  </header>
+
+  <nav class="flex flex-wrap items-center gap-1.5 text-xs text-(--stl-ink-muted)" aria-label="Ruta de navegación">
+    <a routerLink="/directory/students" class="hover:text-(--stl-accent-text) hover:underline">Directorio</a>
+    <stl-icon name="chevron_right" class="text-xs" />
+    <a routerLink="/directory/students" class="hover:text-(--stl-accent-text) hover:underline">Estudiantes</a>
+    <stl-icon name="chevron_right" class="text-xs" />
+    <span class="text-(--stl-ink)">Nuevo estudiante</span>
+  </nav>
+
+  <main class="stl-create-card">
+    <stl-wizard-steps [steps]="steps" [currentIndex]="currentStep()" />
+
+    <!-- Paso 1: estudiante (documento opcional) -->
+    @if (currentStep() === 0) {
+      <section class="flex flex-col gap-5">
+        <div>
+          <h1 class="text-2xl font-semibold text-(--stl-ink)">Datos del estudiante</h1>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
+            Busca por cédula para reutilizar una persona ya registrada. Si es un niño sin documento, completa los datos directamente.
+          </p>
+        </div>
+
+        <stl-person-lookup
+          context="student"
+          [documentType]="studentForm.controls.document_type.value"
+          [documentNumber]="studentForm.controls.document_number.value"
+          (documentChange)="studentForm.patchValue($event)"
+          (reuse)="reuseStudent($event)" />
+
+        @if (personId()) {
+          <div class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px] text-(--stl-info)">
+            <stl-icon name="how_to_reg" class="text-base" />
+            Datos reutilizados de una persona existente.
+            <button type="button" class="font-semibold underline underline-offset-2" (click)="editStudent()">
+              Editar datos
+            </button>
+          </div>
+        }
+
+        <form [formGroup]="studentForm" class="grid gap-4 sm:grid-cols-2" novalidate>
+          <stl-text-input
+            inputId="new-student-first-names"
+            label="Nombres"
+            [required]="true"
+            autocomplete="given-name"
+            [invalid]="studentForm.controls.first_names.invalid && studentForm.controls.first_names.touched"
+            [touched]="studentForm.controls.first_names.touched"
+            [formControl]="studentForm.controls.first_names" />
+          <stl-text-input
+            inputId="new-student-last-names"
+            label="Apellidos"
+            [required]="true"
+            autocomplete="family-name"
+            [invalid]="studentForm.controls.last_names.invalid && studentForm.controls.last_names.touched"
+            [touched]="studentForm.controls.last_names.touched"
+            [formControl]="studentForm.controls.last_names" />
+          <stl-select
+            inputId="new-student-gender"
+            label="Género"
+            [options]="genderOptions"
+            [formControl]="studentForm.controls.gender" />
+          <stl-date-input
+            inputId="new-student-birth-date"
+            label="Fecha de nacimiento"
+            [formControl]="studentForm.controls.birth_date" />
+          <stl-text-input
+            inputId="new-student-phone"
+            label="Teléfono"
+            type="tel"
+            autocomplete="tel"
+            [formControl]="studentForm.controls.phone" />
+          <stl-text-input
+            inputId="new-student-email"
+            label="Correo de contacto"
+            type="email"
+            autocomplete="email"
+            [invalid]="studentForm.controls.email.invalid && studentForm.controls.email.touched"
+            [touched]="studentForm.controls.email.touched"
+            [formControl]="studentForm.controls.email" />
+          <stl-text-input
+            inputId="new-student-address"
+            label="Dirección"
+            class="sm:col-span-2"
+            autocomplete="street-address"
+            [formControl]="studentForm.controls.address" />
+          <stl-date-input
+            inputId="new-student-admission"
+            label="Fecha de ingreso (opcional)"
+            helperText="Si se omite, queda sin fecha de ingreso."
+            [formControl]="studentForm.controls.admission_date" />
+        </form>
+      </section>
+    }
+
+    <!-- Paso 2: representantes (RBAC condicional) -->
+    @else if (currentStep() === 1) {
+      <section class="flex flex-col gap-5">
+        <div>
+          <h1 class="text-2xl font-semibold text-(--stl-ink)">Representantes</h1>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
+            Vincula a quienes ya están registrados o registra representantes nuevos. Nada se guarda hasta el envío final.
+          </p>
+        </div>
+
+        @if (!canManageGuardians()) {
+          <stl-alert
+            kind="info"
+            title="Vinculación de representantes"
+            message="No tienes permiso para vincular representantes. Puedes continuar: un administrador los vinculará después desde la ficha del estudiante." />
+        } @else {
+          @if (canReadGuardians()) {
+            <div class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) p-3">
+              <p class="mb-2 text-[13px] font-medium text-(--stl-ink)">Buscar un representante existente</p>
+              <stl-person-lookup
+                context="guardian"
+                (reuse)="reuseGuardian($event)" />
+            </div>
+          }
+
+          @for (draft of guardians(); track draft.key) {
+            <fieldset class="flex flex-col gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+              <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-(--stl-accent-text)">
+                Representante {{ $index + 1 }}
+              </legend>
+              <div class="grid gap-3 sm:grid-cols-2" [formGroup]="draft.form">
+                <stl-text-input
+                  [inputId]="'guardian-first-' + draft.key"
+                  label="Nombres"
+                  [required]="true"
+                  [invalid]="draft.form.controls.first_names.invalid && draft.form.controls.first_names.touched"
+                  [touched]="draft.form.controls.first_names.touched"
+                  [formControl]="draft.form.controls.first_names" />
+                <stl-text-input
+                  [inputId]="'guardian-last-' + draft.key"
+                  label="Apellidos"
+                  [required]="true"
+                  [invalid]="draft.form.controls.last_names.invalid && draft.form.controls.last_names.touched"
+                  [touched]="draft.form.controls.last_names.touched"
+                  [formControl]="draft.form.controls.last_names" />
+                <stl-select
+                  [inputId]="'guardian-doc-type-' + draft.key"
+                  label="Tipo de documento"
+                  [options]="documentOptions"
+                  [formControl]="draft.form.controls.document_type" />
+                <stl-text-input
+                  [inputId]="'guardian-doc-' + draft.key"
+                  label="Documento (opcional)"
+                  class="tabular-nums"
+                  inputmode="numeric"
+                  [formControl]="draft.form.controls.document_number" />
+                <stl-select
+                  [inputId]="'guardian-relationship-' + draft.key"
+                  label="Parentesco"
+                  [options]="relationshipOptions"
+                  [formControl]="draft.form.controls.relationship" />
+                <stl-text-input
+                  [inputId]="'guardian-occupation-' + draft.key"
+                  label="Ocupación (opcional)"
+                  [formControl]="draft.form.controls.occupation" />
+              </div>
+              <div class="flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  role="switch"
+                  class="stl-switch"
+                  aria-label="Representante principal"
+                  [attr.aria-checked]="draft.form.get('is_primary')?.value"
+                  (click)="setPrimary(draft.key)">
+                </button>
+                <span class="stl-badge stl-badge--status-published">Principal</span>
+
+                <button
+                  type="button"
+                  role="switch"
+                  class="stl-switch"
+                  aria-label="Puede retirar"
+                  [attr.aria-checked]="draft.form.get('can_pick_up')?.value"
+                  (click)="draft.form.get('can_pick_up')?.setValue(!draft.form.get('can_pick_up')?.value)">
+                </button>
+                <span class="stl-badge stl-badge--status-draft">Puede retirar</span>
+
+                <button
+                  type="button"
+                  role="switch"
+                  class="stl-switch"
+                  aria-label="Recibe notificaciones"
+                  [attr.aria-checked]="draft.form.get('receives_notifications')?.value"
+                  (click)="draft.form.get('receives_notifications')?.setValue(!draft.form.get('receives_notifications')?.value)">
+                </button>
+                <span class="stl-badge stl-badge--status-draft">Notificaciones</span>
+              </div>
+              <button
+                type="button"
+                class="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-(--stl-danger)"
+                (click)="removeGuardian(draft.key)">
+                <stl-icon name="close" class="text-sm" />
+                Quitar representante
+              </button>
+            </fieldset>
+          } @empty {
+            <p class="text-[13px] text-(--stl-ink-muted)">Todavía no hay representantes en esta alta.</p>
+          }
+
+          <button
+            type="button"
+            class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-3 text-[13px] font-medium text-(--stl-ink) transition-colors hover:bg-(--stl-sunken)"
+            (click)="addGuardian()">
+            <stl-icon name="person_add" class="text-base" />
+            Registrar representante nuevo
+          </button>
+        }
+      </section>
+    }
+
+    <!-- Paso 3: matrícula y resumen atómico -->
+    @else {
+      <section class="flex flex-col gap-5">
+        <div>
+          <h1 class="text-2xl font-semibold text-(--stl-ink)">Matrícula y resumen</h1>
+          <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
+            Revisa lo que se guardará. Todo se crea en una sola operación: si algo falla, no queda ningún registro a medias.
+          </p>
+        </div>
+
+        @if (canManageEnrollment()) {
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) p-3">
+            <div>
+              <p class="text-[13px] font-medium text-(--stl-ink)">Matricular en el año escolar activo</p>
+              <p class="text-xs text-(--stl-ink-muted)">
+                @if (activeYear(); as year) { {{ year.name }} } @else { No hay un año activo configurado. }
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              class="stl-switch"
+              aria-label="Matricular en el año escolar activo"
+              [attr.aria-checked]="enrollEnabled()"
+              (click)="setEnrollEnabled(!enrollEnabled())">
+            </button>
+          </div>
+
+          @if (enrollEnabled()) {
+            <div class="flex flex-col gap-1.5">
+              <label for="new-student-course" class="text-[13px] font-medium text-(--stl-ink)">Curso</label>
+              @if (loadingCourses()) {
+                <p class="flex items-center gap-2 text-[13px] text-(--stl-ink-muted)" role="status" aria-busy="true">
+                  <stl-spinner [size]="16" />
+                  Cargando cursos del año…
+                </p>
+              } @else {
+                <select
+                  id="new-student-course"
+                  class="stl-field-input"
+                  [value]="selectedCourseId() ?? ''"
+                  (change)="selectedCourseId.set($any($event.target).value || null)">
+                  <option value="">Selecciona un curso</option>
+                  @for (course of courses(); track course.id) {
+                    <option
+                      [value]="course.id"
+                      [disabled]="(course.enrolled_count ?? 0) >= course.max_capacity">
+                      {{ courseLabel(course) }}
+                    </option>
+                  }
+                </select>
+                @if (courses().length === 0) {
+                  <p class="text-xs text-(--stl-ink-muted)">No hay cursos para el año activo.</p>
+                }
+              }
+            </div>
+          }
+        } @else if (canReadEnrollment()) {
+          <stl-alert
+            kind="info"
+            title="Matrícula"
+            message="No tienes permiso para matricular. El estudiante quedará registrado y podrás inscribirlo desde Matrículas." />
+        }
+
+        <div class="flex flex-col gap-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-(--stl-accent-text)">Resumen atómico</p>
+          <p class="text-[13px] text-(--stl-ink)">
+            <strong>{{ studentForm.controls.first_names.value }} {{ studentForm.controls.last_names.value }}</strong>
+            @if (personId()) { · persona existente reutilizada }
+          </p>
+          <p class="text-[13px] text-(--stl-ink-muted)">
+            {{ guardians().length }} representante(s) ·
+            {{ enrollEnabled() && selectedCourseId() ? 'Con matrícula' : 'Sin matrícula' }}
+          </p>
+          @for (draft of guardians(); track draft.key) {
+            <p class="text-xs text-(--stl-ink-muted)">
+              · {{ draft.form.controls.first_names.value }} {{ draft.form.controls.last_names.value }}
+              @if (draft.form.get('is_primary')?.value) {
+                <span class="stl-badge stl-badge--status-published">Principal</span>
+              }
+            </p>
+          }
+        </div>
+      </section>
+    }
+
+    @if (errorMessage(); as message) {
+      <stl-alert
+        kind="danger"
+        title="No se pudo guardar"
+        [message]="message"
+        [attr.data-step]="errorStep()" />
+    }
+
+    <footer class="stl-create-footer">
+      @if (currentStep() > 0) {
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-4 text-[13px] font-medium text-(--stl-ink)"
+          (click)="previous()">
+          <stl-icon name="arrow_back" class="text-base" />
+          Anterior
+        </button>
+      }
+      @if (currentStep() < 2) {
+        <button
+          type="button"
+          class="stl-create-primary"
+          (click)="next()">
+          Siguiente
+          <stl-icon name="arrow_forward" class="text-base" />
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="stl-create-primary"
+          [disabled]="submitting()"
+          [attr.aria-busy]="submitting()"
+          (click)="submit()">
+          @if (submitting()) {
+            <stl-spinner [size]="16" />
+            Guardando…
+          } @else {
+            <stl-icon name="check_circle" class="text-base" />
+            Guardar e inscribir estudiante
+          }
+        </button>
+      }
+    </footer>
+  </main>
+</div>
