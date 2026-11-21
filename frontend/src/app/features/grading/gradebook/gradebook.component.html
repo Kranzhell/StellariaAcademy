@@ -128,6 +128,15 @@
     <p class="text-sm text-(--stl-danger)" role="alert" data-testid="error">{{ msg }}</p>
   }
 
+  @if (noTermsMessage(); as msg) {
+    <p
+      class="text-sm text-(--stl-ink-muted) bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-lg p-4"
+      role="status"
+      data-testid="no-terms-message">
+      {{ msg }}
+    </p>
+  }
+
   @if (saveError(); as msg) {
     <p class="text-sm text-(--stl-danger)" role="alert" data-testid="save-error">{{ msg }}</p>
   }

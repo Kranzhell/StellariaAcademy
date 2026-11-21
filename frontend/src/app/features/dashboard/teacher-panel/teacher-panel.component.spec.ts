@@ -54,7 +54,10 @@ describe('TeacherPanelComponent', () => {
   let fixture: ComponentFixture<TeacherPanelComponent>;
   let http: HttpTestingController;
 
-  async function createComponent(courseFixture: CourseResponse): Promise<void> {
+  async function createComponent(
+    courseFixture: CourseResponse,
+    scopeFixture: MyScopeResponse = scope,
+  ): Promise<void> {
     sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [TeacherPanelComponent],
@@ -76,7 +79,7 @@ describe('TeacherPanelComponent', () => {
     fixture = TestBed.createComponent(TeacherPanelComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(scope);
+    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(scopeFixture);
     http.expectOne(`${environment.apiBaseUrl}/auth/current`).flush({
       user_id: '00000000-0000-0000-0000-0000000000b0',
       username: 'docente',
@@ -155,5 +158,57 @@ describe('TeacherPanelComponent', () => {
     const panel = fixture.nativeElement as HTMLElement;
     expect(panel.textContent).toContain('Rol de apoyo');
     expect(panel.textContent).toContain('no cargas notas');
+  });
+
+  it('ofrece Mi Horario en la tarjeta del docente guía', async () => {
+    await createComponent(course(TEACHER_ID));
+    const link = fixture.debugElement.query(By.css('[data-testid="mi-horario-link"]'));
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.getAttribute('href')).toBe('/scheduling/schedule-slots');
+    expect(link.nativeElement.querySelector('stl-icon').getAttribute('name')).toBe(
+      'calendar_month',
+    );
+  });
+
+  it('ofrece Mi Horario en la tarjeta del especialista', async () => {
+    await createComponent(course(null));
+    const link = fixture.debugElement.query(By.css('[data-testid="mi-horario-link"]'));
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.getAttribute('href')).toBe('/scheduling/schedule-slots');
+    expect(link.nativeElement.querySelector('stl-icon').getAttribute('name')).toBe(
+      'calendar_month',
+    );
+  });
+
+  it('prioriza el lapso abierto en el panel y en los deep-links del guía', async () => {
+    const openScope: MyScopeResponse = {
+      ...scope,
+      course_subjects: [
+        {
+          ...scope.course_subjects[0],
+          available_terms: [
+            { id: 'term-closed', term_number: 1, name: 'Cerrado', is_open: false },
+            { id: 'term-open', term_number: 2, name: 'Lapso Abierto', is_open: true },
+          ],
+        },
+      ],
+    };
+    await createComponent(course(TEACHER_ID), openScope);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lapso Abierto');
+    expect(
+      fixture.debugElement
+        .query(By.css('[data-testid="gradebook-link"]'))
+        .nativeElement.getAttribute('href'),
+    ).toContain('term_id=term-open');
+
+    fixture.debugElement
+      .query(By.css('[data-testid="download-section-pdf"]'))
+      .nativeElement.click();
+    const request = http.expectOne(
+      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+    );
+    expect(request.request.params.get('term_id')).toBe('term-open');
+    request.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    fixture.detectChanges();
   });
 });

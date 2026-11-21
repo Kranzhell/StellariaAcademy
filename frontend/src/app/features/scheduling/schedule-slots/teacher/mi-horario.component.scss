@@ -1,0 +1,70 @@
+:host {
+  display: block;
+  padding: 1.5rem 1rem;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+:host :is(button, a):focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
+}
+
+.stl-day-pill {
+  min-height: 2.5rem;
+  background: var(--stl-card);
+  border: 1px solid var(--stl-border-strong);
+  color: var(--stl-ink-muted);
+  transition: background-color 120ms ease-out;
+
+  &[aria-pressed='true'] {
+    background: var(--stl-accent-solid);
+    border-color: var(--stl-accent-solid);
+    color: var(--stl-accent-on);
+  }
+}
+
+.stl-slot-card {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--stl-card);
+  border: 1px solid var(--stl-border-strong);
+  border-radius: 0.75rem;
+  color: var(--stl-ink);
+}
+
+.stl-slot-rail {
+  display: block;
+  min-width: 4rem;
+  padding-right: 0.5rem;
+  border-right: 1px solid var(--stl-border-strong);
+  color: var(--stl-accent-text);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.stl-slot-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.stl-specialist-badge {
+  padding: 0.125rem 0.5rem;
+  background: var(--stl-raised);
+  border: 1px solid var(--stl-border-strong);
+  border-radius: 999px;
+  color: var(--stl-ink-muted);
+}
+
+/* En escritorio la tarjeta es compacta y el raíl de franja vive en la grilla. */
+@media (min-width: 768px) {
+  .stl-slot-card {
+    display: block;
+  }
+
+  .stl-slot-rail {
+    display: none;
+  }
+}

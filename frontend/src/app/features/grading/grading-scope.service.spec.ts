@@ -112,6 +112,32 @@ describe('GradingScopeService', () => {
     });
   });
 
+  it('openTermId prefiere el lapso abierto, cae al primero y devuelve null sin materia', () => {
+    configure(Role.Teacher);
+    const scopeWithOpenTerm = {
+      ...myScope,
+      course_subjects: [
+        {
+          ...myScope.course_subjects[0],
+          available_terms: [
+            { id: 'term-closed', term_number: 1, name: null, is_open: false },
+            { id: 'term-open', term_number: 2, name: null, is_open: true },
+          ],
+        },
+        {
+          ...myScope.course_subjects[1],
+          available_terms: [{ id: 'term-only', term_number: 1, name: null, is_open: false }],
+        },
+      ],
+    };
+    service.courseOptions().subscribe();
+    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(scopeWithOpenTerm);
+
+    expect(service.openTermId('cs-1')).toBe('term-open');
+    expect(service.openTermId('cs-2')).toBe('term-only');
+    expect(service.openTermId('desconocida')).toBeNull();
+  });
+
   it('director usa catálogos completos y no consulta my-scope', () => {
     configure(Role.Director);
     let courses: ScopeCourse[] = [];

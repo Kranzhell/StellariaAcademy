@@ -15,7 +15,7 @@ import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
 import { GradingService } from '@features/grading/grading.service';
-import { MyScopeResponse } from '@features/grading/grading.types';
+import { MyScopeCourseSubject, MyScopeResponse } from '@features/grading/grading.types';
 import { IconComponent } from '@shared/icon/icon.component';
 
 interface SubjectCard {
@@ -95,18 +95,25 @@ export class TeacherPanelComponent {
     const course = this.mainCourse();
     return course ? (this.studentCounts().get(course.id) ?? 0) : 0;
   });
+  /** Lapso abierto primero; el primero disponible como compatibilidad. */
+  private openTerm(subject: MyScopeCourseSubject | undefined) {
+    return subject?.available_terms.find((term) => term.is_open) ?? subject?.available_terms[0];
+  }
+
   readonly activeTerm = computed(() => {
     const course = this.mainCourse();
     const subject =
       this.writable().find((item) => item.course_id === course?.id) ?? this.writable()[0];
-    const term = subject?.available_terms[0];
+    const term = this.openTerm(subject);
     return term?.name ?? (term ? `Lapso ${term.term_number}` : '—');
   });
 
   readonly activeTermId = computed(
     () =>
-      this.writable().find((item) => item.course_id === this.mainCourse()?.id)?.available_terms[0]
-        ?.id ??
+      this.openTerm(
+        this.writable().find((item) => item.course_id === this.mainCourse()?.id) ??
+          this.writable()[0],
+      )?.id ??
       this.subjectCards()[0]?.termId ??
       null,
   );
@@ -120,7 +127,7 @@ export class TeacherPanelComponent {
         courseLabel: course
           ? courseSectionBadge(course.academic_level?.name, course.section)
           : courseSectionBadge(null, subject.course_section),
-        termId: subject.available_terms[0]?.id ?? null,
+        termId: this.openTerm(subject)?.id ?? null,
       };
     }),
   );

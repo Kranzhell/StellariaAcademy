@@ -237,6 +237,25 @@ export class GradingScopeService {
     );
   }
 
+  /**
+   * Lapso abierto de una materia (o el primero disponible) para deep-links.
+   * Sin lapso conocido devuelve `null`: el llamador debe navegar solo con el
+   * `course_subject_id` en vez de enviar un `term_id` vacío.
+   */
+  openTermId(courseSubjectId: string): string | null {
+    const subject = this.scopeSnapshot()?.course_subjects.find(
+      (cs) => cs.id === courseSubjectId,
+    );
+    if (!subject) {
+      return null;
+    }
+    return (
+      subject.available_terms.find((term) => term.is_open)?.id ??
+      subject.available_terms[0]?.id ??
+      null
+    );
+  }
+
   /** Primera materia escribible con lapso del Docente Guía/Especialista. */
   firstWritable(): Observable<ScopeSelection | null> {
     if (!this.isTeacher()) {

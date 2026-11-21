@@ -85,6 +85,8 @@ export class GradebookComponent implements OnInit {
   protected readonly grades = signal<GradeResponse[]>([]);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  /** Deep-link con materia pero sin lapsos configurados: aviso informativo. */
+  protected readonly noTermsMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
   /** Una entrada por celda en vuelo: permite guardar varias sin perder spinners. */
   protected readonly savingKeys = signal<ReadonlySet<string>>(new Set());
@@ -223,15 +225,21 @@ export class GradebookComponent implements OnInit {
       });
 
     if (csId && termId) {
-      this.selectedCourseSubjectId.set(csId);
-      this.selectedTermId.set(termId);
-      this.loadGradebook(() => {
-        const courseId = this.payload()?.course_subject.course_id;
-        if (courseId) {
-          this.selectedCourseId.set(courseId);
-          this.loadScopeForCourse(courseId);
-        }
-      });
+      this.openWith(csId, termId);
+      return;
+    }
+
+    if (csId) {
+      // Deep-link incompleto: conservar la materia y resolver el lapso
+      // abierto desde el alcance en vez de descartar el `course_subject_id`.
+      const openTermId = this.scope.openTermId(csId);
+      if (openTermId) {
+        this.openWith(csId, openTermId);
+      } else {
+        this.selectedCourseSubjectId.set(csId);
+        this.selectedTermId.set('');
+        this.noTermsMessage.set('Este curso todavía no tiene lapsos configurados.');
+      }
       return;
     }
 
@@ -258,6 +266,20 @@ export class GradebookComponent implements OnInit {
           this.selectCourse(first.id);
         }
       });
+  }
+
+  /** Abre la planilla con materia y lapso ya resueltos (deep-link o selector). */
+  private openWith(csId: string, termId: string): void {
+    this.noTermsMessage.set(null);
+    this.selectedCourseSubjectId.set(csId);
+    this.selectedTermId.set(termId);
+    this.loadGradebook(() => {
+      const courseId = this.payload()?.course_subject.course_id;
+      if (courseId) {
+        this.selectedCourseId.set(courseId);
+        this.loadScopeForCourse(courseId);
+      }
+    });
   }
 
   private loadScopeForCourse(courseId: string): void {
@@ -334,7 +356,9 @@ export class GradebookComponent implements OnInit {
           subjects[0];
         if (!candidate) return;
         this.selectedCourseSubjectId.set(candidate.id);
-        this.selectedTermId.set(termId ?? candidate.terms[0]?.id ?? '');
+        this.selectedTermId.set(
+          termId ?? this.scope.openTermId(candidate.id) ?? candidate.terms[0]?.id ?? '',
+        );
         this.syncQueryParams();
         this.loadGradebook();
       });
@@ -356,6 +380,7 @@ export class GradebookComponent implements OnInit {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
     if (!csId || !termId) return;
+    this.noTermsMessage.set(null);
     this.loading.set(true);
     this.errorMessage.set(null);
     this.grading

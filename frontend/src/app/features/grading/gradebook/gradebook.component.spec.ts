@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 
@@ -92,6 +92,7 @@ describe('GradebookComponent', () => {
     courseSubjects: ReturnType<typeof vi.fn>;
     terms: ReturnType<typeof vi.fn>;
     firstWritable: ReturnType<typeof vi.fn>;
+    openTermId: ReturnType<typeof vi.fn>;
   };
 
   beforeAll(() => {
@@ -139,6 +140,7 @@ describe('GradebookComponent', () => {
       firstWritable: vi
         .fn()
         .mockReturnValue(of({ course_id: 'c-1', course_subject_id: 'cs-1', term_id: 't-1' })),
+      openTermId: vi.fn().mockReturnValue(null),
     };
     TestBed.configureTestingModule({
       imports: [GradebookComponent],
@@ -714,5 +716,78 @@ describe('GradebookComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="homeroom-banner"]').textContent).not.toContain(
       'Ir a Boletines de la sección',
     );
+  });
+
+  it('abre la planilla con ambos parámetros de la ruta', () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          queryParamMap: convertToParamMap({
+            course_subject_id: 'cs-1',
+            term_id: 't-de-ruta',
+          }),
+        },
+      },
+    });
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', null);
+    fixture.componentRef.setInput('termId', null);
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-1', 't-de-ruta');
+  });
+
+  it('con solo course_subject_id elige el lapso abierto del helper, no el primero', () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { queryParamMap: convertToParamMap({ course_subject_id: 'cs-1' }) },
+      },
+    });
+    // El primer lapso está cerrado: el helper resuelve el abierto.
+    scope.openTermId.mockImplementation((id: string) => (id === 'cs-1' ? 't-abierto' : null));
+    scope.courseSubjects.mockReturnValue(
+      of([
+        {
+          id: 'cs-1',
+          subject_id: 's-1',
+          label: 'Matemática',
+          regime: 'quantitative_1_20',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [
+            { id: 't-1', term_number: 1, name: 'Cerrado' },
+            { id: 't-abierto', term_number: 2, name: 'Abierto', is_open: true },
+          ],
+        },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', null);
+    fixture.componentRef.setInput('termId', null);
+    fixture.detectChanges();
+
+    expect(scope.openTermId).toHaveBeenCalledWith('cs-1');
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-1', 't-abierto');
+    expect(grading.getGradebook).not.toHaveBeenCalledWith('cs-1', 't-1');
+  });
+
+  it('con solo course_subject_id y sin lapsos muestra aviso sin pedir un term_id vacío', () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { queryParamMap: convertToParamMap({ course_subject_id: 'cs-1' }) },
+      },
+    });
+    scope.openTermId.mockReturnValue(null);
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', null);
+    fixture.componentRef.setInput('termId', null);
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).not.toHaveBeenCalled();
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="no-terms-message"]').textContent,
+    ).toContain('todavía no tiene lapsos configurados');
   });
 });
