@@ -2194,6 +2194,54 @@ async fn enrollment_list_filters_by_course_and_status() {
     );
 }
 
+/// El filtro `status` separa vigentes de retiradas incluso cuando ambas
+/// pertenecen al mismo curso (solo el estado las distingue).
+#[tokio::test]
+async fn enrollment_list_filters_by_status_active_and_withdrawn() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+    let primary = level_id(&app, &token, "primary").await;
+    let course = create_course(&app, &token, &year_id, &primary, None, 30).await;
+    let course_id = id_of(&course);
+
+    let active_student = create_student(&app, &token, "EST-ACT").await;
+    let withdrawn_student = create_student(&app, &token, "EST-RET").await;
+    let active = create_enrollment(&app, &token, &id_of(&active_student), &course_id).await;
+    let to_withdraw = create_enrollment(&app, &token, &id_of(&withdrawn_student), &course_id).await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{}", id_of(&to_withdraw)))
+        .add_header(key, value)
+        .json(&json!({ "status": "withdrawn" }))
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/enrollments?course_id={course_id}&status=active&page=1&page_size=10"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], id_of(&active));
+    assert_eq!(body["items"][0]["status"], "active");
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/enrollments?course_id={course_id}&status=withdrawn&page=1&page_size=10"),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_items"], 1, "{body}");
+    assert_eq!(body["items"][0]["id"], id_of(&to_withdraw));
+    assert_eq!(body["items"][0]["status"], "withdrawn");
+}
+
 #[tokio::test]
 async fn enrollment_endpoints_require_authentication() {
     let app = TestApp::spawn().await;

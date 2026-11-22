@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 
@@ -209,7 +209,10 @@ describe('ReportCardComponent', () => {
   });
   afterEach(() => resetTestSession());
 
-  async function createComponent(setup: Setup = {}): Promise<void> {
+  async function createComponent(
+    setup: Setup = {},
+    queryParams: Record<string, string> = {},
+  ): Promise<void> {
     const role = setup.role ?? 'director';
     const brand = setup.brand ?? { name: 'Colegio Stellaria', logoUrl: null };
     await TestBed.configureTestingModule({
@@ -218,6 +221,10 @@ describe('ReportCardComponent', () => {
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
+        },
         { provide: SchoolBrandService, useValue: { brand$: of(brand) } },
       ],
     }).compileComponents();
@@ -584,5 +591,61 @@ describe('ReportCardComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="download-error"]')).nativeElement
         .textContent,
     ).toContain('The course has no active enrollments');
+  });
+
+  // ── Deep-link exacto desde «Mi Curso» (Bloque 7) ──────────────────────────
+
+  it('abre el deep-link con el curso y la matrícula de la URL sin duplicar el boletín', async () => {
+    await createComponent({}, { course_id: 'course-1', enrollment_id: 'enr-1' });
+
+    http.expectOne(`${api}/enrollments?course_id=course-1&page=1`).flush(enrollmentPage());
+    http.expectOne((request) => request.url === `${api}/school-years/year-1/terms`).flush(terms);
+    fixture.detectChanges();
+
+    expect(component()['form'].controls.course_id.value).toBe('course-1');
+    expect(component()['form'].controls.enrollment_id.value).toBe('enr-1');
+
+    http.expectOne(`${api}/enrollments/enr-1/report-card`).flush(report);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // `emitEvent: false` + llamada explícita: una sola petición de boletín.
+    http.expectNone((request) => request.url.endsWith('/report-card'));
+    expect(root().textContent).toContain('Ana Pérez');
+    expect(component()['form'].controls.term_id.value).toBe('term-2');
+  });
+
+  it('ignora un course_id inválido y cede a la preselección del curso visible', async () => {
+    await createComponent(
+      { role: 'teacher', employeeId: 'emp-1', courses: [teacherCourse] },
+      { course_id: 'course-invalido', enrollment_id: 'enr-1' },
+    );
+
+    http.expectOne(`${api}/enrollments?course_id=course-1&page=1`).flush(enrollmentPage());
+    http.expectOne((request) => request.url === `${api}/my-scope`).flush({
+      stages: ['primary'],
+      course_subjects: [],
+      is_homeroom: true,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component()['form'].controls.course_id.value).toBe('course-1');
+    expect(component()['fixedCourse']()).toBe(true);
+    http.expectNone((request) => request.url.endsWith('/report-card'));
+  });
+
+  it('no carga el boletín cuando el enrollment_id de la URL no está en el curso', async () => {
+    await createComponent({}, { course_id: 'course-1', enrollment_id: 'enr-invalido' });
+
+    http.expectOne(`${api}/enrollments?course_id=course-1&page=1`).flush(enrollmentPage());
+    http.expectOne((request) => request.url === `${api}/school-years/year-1/terms`).flush(terms);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component()['form'].controls.course_id.value).toBe('course-1');
+    expect(component()['form'].controls.enrollment_id.value).toBe('');
+    expect(component()['report']()).toBeNull();
+    http.expectNone((request) => request.url.endsWith('/report-card'));
   });
 });

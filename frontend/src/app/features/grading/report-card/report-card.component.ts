@@ -2,6 +2,7 @@ import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { catchError, combineLatest, map, of, shareReplay, tap } from 'rxjs';
 
 import {
@@ -92,7 +93,11 @@ export class ReportCardComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly scope = inject(GradingScopeService);
   private readonly calendar = inject(AcademicCalendarService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** El deep-link de «Mi Curso» se aplica una sola vez por instancia. */
+  private deepLinkApplied = false;
 
   /** Identidad del plantel para el membrete del documento (AsyncPipe). */
   protected readonly brand$ = inject(SchoolBrandService).brand$;
@@ -129,6 +134,12 @@ export class ReportCardComponent {
     );
 
   constructor() {
+    // Deep-link exacto desde «Mi Curso». Se lee del snapshot: la vista no
+    // navega dentro del componente, así que basta con el valor inicial.
+    const params = this.route.snapshot.queryParamMap;
+    const deepLinkCourseId = params.get('course_id');
+    const deepLinkEnrollmentId = params.get('enrollment_id');
+
     // El catálogo y el año activo llegan en cualquier orden: combineLatest
     // garantiza filtrar los cursos una vez conocido el año.
     combineLatest([this.scope.reportCardCourseOptions(), this.activeYear$])
@@ -142,6 +153,25 @@ export class ReportCardComponent {
           this.courseOptions.set(
             visible.map((course) => ({ value: course.id, label: course.label })),
           );
+
+          // El `course_id` de la URL gana a la preselección siempre que
+          // pertenezca a los cursos visibles (ya recortados al año activo).
+          // Un id ajeno se ignora sin romper el flujo normal.
+          const deepLinkCourse =
+            deepLinkCourseId && visible.some((course) => course.id === deepLinkCourseId)
+              ? deepLinkCourseId
+              : null;
+          if (deepLinkCourse && !this.deepLinkApplied) {
+            this.deepLinkApplied = true;
+            if (this.scope.isTeacher() && visible.length === 1) {
+              this.fixedCourse.set(true);
+            }
+            this.form.controls.course_id.setValue(deepLinkCourse, { emitEvent: false });
+            this.loadEnrollments(deepLinkCourse, deepLinkEnrollmentId);
+            this.loadTerms(deepLinkCourse);
+            return;
+          }
+
           if (this.scope.isTeacher() && visible.length === 1) {
             this.fixedCourse.set(true);
             this.form.controls.course_id.setValue(visible[0].id, { emitEvent: false });
@@ -489,7 +519,7 @@ export class ReportCardComponent {
       });
   }
 
-  private loadEnrollments(courseId: string): void {
+  private loadEnrollments(courseId: string, deepLinkEnrollmentId: string | null = null): void {
     this.enrollmentOptions.set([]);
     this.totalEnrollments.set(null);
     fetchAllPages((page: number) =>
@@ -520,6 +550,19 @@ export class ReportCardComponent {
             }),
           );
           if (this.totalEnrollments() === null) this.totalEnrollments.set(rows.length);
+
+          // La matrícula del deep-link solo se fija si está entre las opciones
+          // del curso. `emitEvent: false` evita que `valueChanges` dispare un
+          // segundo `loadReportCard()`: se hace una única llamada explícita.
+          if (
+            deepLinkEnrollmentId &&
+            rows.some((row) => row.id === deepLinkEnrollmentId)
+          ) {
+            this.form.controls.enrollment_id.setValue(deepLinkEnrollmentId, {
+              emitEvent: false,
+            });
+            this.loadReportCard();
+          }
         },
         error: () => {
           this.enrollmentOptions.set([]);
