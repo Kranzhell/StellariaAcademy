@@ -232,6 +232,16 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [x] Membrete con `SchoolBrandService` y fallback SVG; tabla accesible, tarjetas móviles y estados de carga/vacío
 - [x] Penpot: página `07 · Boletines` con frames Desktop Claro y Móvil Oscuro Grafito, auditados (0 solapes, 0 desbordes, 1 tablero raíz)
 
+### B11 · Matrícula docente y cierre de fugas de rol — CERRADO
+
+- [x] `roleGuard` en las rutas administrativas de Enrollment, Directory, Academic Calendar, Scheduling y Grading; `homeroomGuard` con `catchError` LAN en Mi Curso y Boletines
+- [x] `/directory/students/:id` accesible al Docente Guía desde Mi Curso con retorno «Volver a Mi Curso», representantes sin enlace y breadcrumb `['Mi Curso', 'Ficha del estudiante']`
+- [x] Acordeón de Matrícula en el sidebar con filtro por permisos reales; retiro definitivo de las píldoras de `enrollment/`; breadcrumb Teacher `Mi Curso`
+- [x] Vista `Mi Curso` para Docente Guía: año activo, `employee_id` real, `fetchAllPages`, contador `enrolled_count / max_capacity`, tabla con código `whitespace-nowrap tabular-nums` y tarjetas móviles
+- [x] `Matrículas` admin con tabla densa full-bleed, filtros server-side (año/curso/estado/q) persistidos y modal de alta intacto
+- [x] Deep-link exacto `/grading/report-card?course_id=&enrollment_id=` aplicado en el boletín; cobertura Rust del filtro `status=active|withdrawn`
+- [x] Penpot: página `08 · Matrícula` con 3 frames (Mi Curso claro, Matrículas admin, Mi Curso móvil oscuro), 0 solapes/desbordes/IBM Plex
+
 ### Registro de avance
 
 | Fecha | Bloque | Ítems cerrados | Commits | Notas |
@@ -243,5 +253,7 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 | 2026-11-22 | 5 | Cierre administrativo, barrido `--stl-*`, close-impact y specs deterministas | `db96172`, `64486cf`, `4220a3f`, `7c7aab1`, `54b1d27`, `31cb8e7`, `0ef4053` | `cargo fmt` · `clippy -D warnings` · `cargo test` 252 passed · `pnpm build` sin warnings · `pnpm test` 654/654 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 `page_size:100/50` no intencionales, 0 IBM Plex, gate offline limpio |
 
 | 2026-11-22 | 6 | Boletines rediseñados y pestañas unificadas | `a4e56fc`, `57d0a9e`, `8279394`, `b0d7bfe` | Penpot `07 · Boletines` auditado; `pnpm build` sin warnings · `pnpm test` 672/672 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
+
+| 2026-11-22 | 7 | Cierre de fugas de rol, Mi Curso y Matrículas admin | `3931d01`, `270516d`, `1a10daf`, `75ab09a` | Penpot `08 · Matrícula` auditado; `cargo test` 253 passed · `pnpm build` sin warnings · `pnpm test` 695/695 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
