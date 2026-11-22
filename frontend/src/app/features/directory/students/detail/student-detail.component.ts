@@ -15,7 +15,7 @@ import { switchMap } from 'rxjs';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { parseLocalDate } from '@core/utils/local-date';
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
@@ -102,6 +102,8 @@ export class StudentDetailComponent {
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.StudentManage));
+  /** El docente llega desde «Mi Curso»: ficha de solo lectura con otra salida. */
+  protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 

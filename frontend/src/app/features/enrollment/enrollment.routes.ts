@@ -1,13 +1,38 @@
 import { Routes } from '@angular/router';
 
-import { Permission } from '@core/auth/permissions';
-import { permissionGuard } from '@core/auth/permission.guard';
+import { Permission, Role } from '@core/auth/permissions';
 import { authGuard } from '@core/auth/auth.guard';
+import { homeroomGuard } from '@core/auth/homeroom.guard';
+import { permissionGuard } from '@core/auth/permission.guard';
+import { roleGuard } from '@core/auth/role.guard';
+
+const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as const;
+const ADMIN_MESSAGE =
+  'Esa vista de matrículas es administrativa. Te llevamos a tu Planilla de Notas.';
+const AUTH = [authGuard, permissionGuard([Permission.SubjectRead])];
 
 export default [
   {
+    // «Mi Curso» es el único submódulo admitido para docentes (y solo para el
+    // Docente Guía). Va en un padre propio ANTES del bloque administrativo:
+    // un canActivate de padre nunca puede ser relevado por un guard de hijo.
     path: '',
-    canActivate: [authGuard, permissionGuard([Permission.SubjectRead])],
+    canActivate: AUTH,
+    children: [
+      {
+        path: 'enrollments',
+        pathMatch: 'full',
+        canActivate: [homeroomGuard()],
+        loadComponent: () =>
+          import('./enrollments/list/enrollments-list.component').then(
+            (m) => m.EnrollmentsListComponent,
+          ),
+      },
+    ],
+  },
+  {
+    path: '',
+    canActivate: [...AUTH, roleGuard(ADMIN_ONLY, '/grading/gradebook', ADMIN_MESSAGE)],
     children: [
       {
         path: '',
@@ -51,14 +76,8 @@ export default [
           ),
       },
       {
-        path: 'enrollments',
-        loadComponent: () =>
-          import('./enrollments/list/enrollments-list.component').then(
-            (m) => m.EnrollmentsListComponent,
-          ),
-      },
-      {
         path: 'enrollments/:id',
+        canActivate: [roleGuard(ADMIN_ONLY, '/grading/gradebook', ADMIN_MESSAGE)],
         loadComponent: () =>
           import('./enrollments/detail/enrollment-detail.component').then(
             (m) => m.EnrollmentDetailComponent,

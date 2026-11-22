@@ -1,13 +1,24 @@
 import { Routes } from '@angular/router';
 
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { permissionGuard } from '@core/auth/permission.guard';
+import { roleGuard } from '@core/auth/role.guard';
 import { authGuard } from '@core/auth/auth.guard';
+
+const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as const;
 
 export default [
   {
     path: '',
-    canActivate: [authGuard, permissionGuard([Permission.AcademicCalendarRead])],
+    canActivate: [
+      authGuard,
+      permissionGuard([Permission.AcademicCalendarRead]),
+      roleGuard(
+        ADMIN_ONLY,
+        '/grading/gradebook',
+        'Esa vista del calendario académico es administrativa. Te llevamos a tu Planilla de Notas.',
+      ),
+    ],
     children: [
       {
         path: '',

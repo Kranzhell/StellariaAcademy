@@ -1,8 +1,15 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/directory/students" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
-    <stl-icon name="arrow_back" class="text-base" />
-    Volver a estudiantes
-  </a>
+  @if (isTeacher()) {
+    <a routerLink="/enrollment/enrollments" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
+      <stl-icon name="arrow_back" class="text-base" />
+      Volver a Mi Curso
+    </a>
+  } @else {
+    <a routerLink="/directory/students" class="inline-flex items-center gap-1.5 text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) transition-colors">
+      <stl-icon name="arrow_back" class="text-base" />
+      Volver a estudiantes
+    </a>
+  }
 
   @if (student(); as s) {
     <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -92,9 +99,13 @@
             <li class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3 flex items-baseline justify-between gap-3">
               <div>
                 <p class="font-medium text-(--stl-ink)">{{ relationshipLabel(link.relationship) }}</p>
-                <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--stl-accent-solid) hover:underline">
-                  Ver representante →
-                </a>
+                @if (isTeacher()) {
+                  <span class="text-sm text-(--stl-ink)">Representante vinculado</span>
+                } @else {
+                  <a [routerLink]="['/directory/guardians', link.guardian_id]" class="text-sm text-(--stl-accent-solid) hover:underline">
+                    Ver representante →
+                  </a>
+                }
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 @if (link.is_primary) {

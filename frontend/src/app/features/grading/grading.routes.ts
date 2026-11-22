@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { Permission, Role } from '@core/auth/permissions';
 import { permissionGuard } from '@core/auth/permission.guard';
 import { roleGuard } from '@core/auth/role.guard';
+import { homeroomGuard } from '@core/auth/homeroom.guard';
 import { authGuard } from '@core/auth/auth.guard';
 
 // Listados avanzados: solo Dirección, Coordinación y Administración. El
@@ -15,6 +16,10 @@ export default [
     canActivate: [authGuard, permissionGuard([Permission.GradeRead])],
     children: [
       {
+        // Home sin guard de rol: `home.component.ts` ya detecta al docente con
+        // `showScopeBanner()` y le muestra atajos válidos (Planilla + Boletines)
+        // y auto-navega al gradebook con su primer curso/materia. Bloquearlo
+        // con roleGuard rompería ese aterrizaje; se mantiene accesible.
         path: '',
         pathMatch: 'full',
         loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
@@ -83,7 +88,10 @@ export default [
           ),
       },
       {
+        // Boletín integral: los roles globales pasan; entre docentes solo el
+        // Docente Guía (el backend ya devuelve 403 al resto del equipo de aula).
         path: 'report-card',
+        canActivate: [homeroomGuard()],
         loadComponent: () =>
           import('./report-card/report-card.component').then(
             (m) => m.ReportCardComponent,

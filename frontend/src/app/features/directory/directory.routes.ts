@@ -1,13 +1,36 @@
 import { Routes } from '@angular/router';
 
-import { Permission } from '@core/auth/permissions';
-import { permissionGuard } from '@core/auth/permission.guard';
+import { Permission, Role } from '@core/auth/permissions';
 import { authGuard } from '@core/auth/auth.guard';
+import { permissionGuard } from '@core/auth/permission.guard';
+import { roleGuard } from '@core/auth/role.guard';
+
+const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as const;
+const ADMIN_MESSAGE =
+  'Esa vista del directorio es administrativa. Te llevamos a tu Planilla de Notas.';
+const AUTH = [authGuard, permissionGuard([Permission.PersonRead])];
 
 export default [
   {
+    // La ficha del estudiante se abre también desde «Mi Curso», así que el
+    // docente debe poder entrar por URL. Se monta en un padre propio ANTES
+    // del bloque ADMIN_ONLY: los guards de padre no son anulables por hijos.
     path: '',
-    canActivate: [authGuard, permissionGuard([Permission.PersonRead])],
+    canActivate: AUTH,
+    children: [
+      {
+        path: 'students/:id',
+        canActivate: [roleGuard([...ADMIN_ONLY, Role.Teacher], '/grading/gradebook', ADMIN_MESSAGE)],
+        loadComponent: () =>
+          import('./students/detail/student-detail.component').then(
+            (m) => m.StudentDetailComponent,
+          ),
+      },
+    ],
+  },
+  {
+    path: '',
+    canActivate: [...AUTH, roleGuard(ADMIN_ONLY, '/grading/gradebook', ADMIN_MESSAGE)],
     children: [
       {
         path: '',
@@ -47,13 +70,6 @@ export default [
         loadComponent: () =>
           import('./students/create/students-create.component').then(
             (m) => m.StudentsCreateComponent,
-          ),
-      },
-      {
-        path: 'students/:id',
-        loadComponent: () =>
-          import('./students/detail/student-detail.component').then(
-            (m) => m.StudentDetailComponent,
           ),
       },
       {

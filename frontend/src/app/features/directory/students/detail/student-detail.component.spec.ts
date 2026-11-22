@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter, Route } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
+import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import {
@@ -59,6 +60,8 @@ describe('StudentDetailComponent', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: 'directory/students', component: StudentsListComponent },
+          { path: 'enrollment/enrollments', component: StudentsListComponent },
+          { path: 'directory/guardians/:id', component: StudentsListComponent },
         ] as Route[]),
       ],
     }).compileComponents();
@@ -66,15 +69,15 @@ describe('StudentDetailComponent', () => {
 
   afterEach(() => http.verify());
 
-  function render(id: string): void {
+  function render(id: string, role: Role = Role.Director): void {
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
-      username: 'director',
+      username: role,
       expires_at: '2030-01-01T00:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: null,
-      email: 'director@example.com',
-      role: 'director',
+      email: `${role}@example.com`,
+      role,
     });
     fixture = TestBed.createComponent(StudentDetailComponent);
     http = TestBed.inject(HttpTestingController);
@@ -123,6 +126,54 @@ describe('StudentDetailComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Madre');
     expect(text).toContain('Principal');
+  });
+
+  it('el docente ve «Volver a Mi Curso» y los representantes sin enlace', () => {
+    const link: StudentGuardianResponse = {
+      id: '00000000-0000-0000-0000-000000000050',
+      student_id: student.id,
+      guardian_id: '00000000-0000-0000-0000-000000000040',
+      relationship: 'mother',
+      is_primary: true,
+      can_pick_up: true,
+      receives_notifications: true,
+    };
+    render(student.id, Role.Teacher);
+    http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+    http
+      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page=1&page_size=100`)
+      .flush(pageOf([link]));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Volver a Mi Curso');
+    expect(el.textContent).not.toContain('Volver a estudiantes');
+    expect(el.querySelector('a[href="/enrollment/enrollments"]')).not.toBeNull();
+    expect(el.textContent).toContain('Representante vinculado');
+    expect(el.querySelector('a[href^="/directory/guardians/"]')).toBeNull();
+  });
+
+  it('dirección mantiene «Volver a estudiantes» y el enlace al representante', () => {
+    const link: StudentGuardianResponse = {
+      id: '00000000-0000-0000-0000-000000000050',
+      student_id: student.id,
+      guardian_id: '00000000-0000-0000-0000-000000000040',
+      relationship: 'mother',
+      is_primary: true,
+      can_pick_up: true,
+      receives_notifications: true,
+    };
+    render(student.id, Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/students/${student.id}`).flush(student);
+    http
+      .expectOne(`${environment.apiBaseUrl}/students/${student.id}/guardians?page=1&page_size=100`)
+      .flush(pageOf([link]));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Volver a estudiantes');
+    expect(el.querySelector('a[href="/directory/students"]')).not.toBeNull();
+    expect(el.querySelector(`a[href="/directory/guardians/${link.guardian_id}"]`)).not.toBeNull();
   });
 
   describe('edit student modal', () => {
