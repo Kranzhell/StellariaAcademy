@@ -242,6 +242,16 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [x] Deep-link exacto `/grading/report-card?course_id=&enrollment_id=` aplicado en el boletín; cobertura Rust del filtro `status=active|withdrawn`
 - [x] Penpot: página `08 · Matrícula` con 3 frames (Mi Curso claro, Matrículas admin, Mi Curso móvil oscuro), 0 solapes/desbordes/IBM Plex
 
+### B12 · Experiencia de Dirección — CERRADO
+
+- [x] Penpot `09 · Dirección`: 1 tablero raíz, 3 frames (Dashboard claro, Usuarios + modal nuevo usuario, Usuarios móvil oscuro), 0 solapes/desbordes/IBM Plex, `00–08` y los 6 Token Sets intactos
+- [x] Backend aditivo: `GET /users` con `?q=` (username, email, nombre y apellido del empleado, case-insensitive vía LEFT JOIN) y `?status=active|inactive|blocked`, `employee_name`/`role` en `UserResponse` (cuentas sin `employee_id` no se pierden), 0 N+1
+- [x] `GET /school-years` con `term_count`/`open_terms` en una sola consulta agregada por página; año sin lapsos → `0/0`
+- [x] `/identity/users` con `roleGuard` + `permissionGuard(UserRead)`, tabla densa full-bleed, filtros `q`/`status`, alta con picker de empleados (los que ya tienen cuenta se muestran marcados y no seleccionables), reset LAN sin SMTP y tarjetas móviles
+- [x] Sidebar unificado: Directorio, Calendario y Horario como acordeones por permiso; Usuarios junto a Perfil escolar; 0 píldoras internas y 0 Homes de tarjetas (redirecciones absolutas por rol, verificadas para Director/Coordinación/Administración sin 403 ni bucles)
+- [x] Dashboard ejecutivo con año activo, 3 chips de lapso, 4 KPIs reales (`total_items` con `page_size: 1`, `forkJoin`), aviso sin año activo y accesos filtrados por permiso; tarjetas estáticas retiradas de `/grading` para roles globales
+- [x] `school-years-list` migrado a tabla densa con lapsos `open_terms/term_count`, paginación y ruta full-bleed
+
 ### Registro de avance
 
 | Fecha | Bloque | Ítems cerrados | Commits | Notas |
@@ -255,5 +265,7 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 | 2026-11-22 | 6 | Boletines rediseñados y pestañas unificadas | `a4e56fc`, `57d0a9e`, `8279394`, `b0d7bfe` | Penpot `07 · Boletines` auditado; `pnpm build` sin warnings · `pnpm test` 672/672 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
 
 | 2026-11-22 | 7 | Cierre de fugas de rol, Mi Curso y Matrículas admin | `3931d01`, `270516d`, `1a10daf`, `75ab09a` | Penpot `08 · Matrícula` auditado; `cargo test` 253 passed · `pnpm build` sin warnings · `pnpm test` 695/695 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
+
+| 2026-11-22 | 8 | Experiencia de Dirección: usuarios, navegación unificada, dashboard real y años densos | `0fa761f`, `973ab75`, `835b436`, `773577d`, `849d0e0`, `1bfdd37` | Penpot `09 · Dirección` auditado; `cargo fmt` · `clippy -D warnings` · `cargo test` 257 passed · `pnpm build` sin warnings · `pnpm test` 729/729 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, 0 píldoras, 0 homes, gate offline limpio |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
