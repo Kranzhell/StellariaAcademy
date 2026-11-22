@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { CanMatchFn, Routes } from '@angular/router';
 
 import { Permission, Role } from '@core/auth/permissions';
 import { authGuard } from '@core/auth/auth.guard';
@@ -9,6 +9,8 @@ const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as con
 const ADMIN_MESSAGE =
   'Esa vista de horarios es administrativa. Te llevamos a tu Planilla de Notas.';
 const AUTH = [authGuard, permissionGuard([Permission.ScheduleRead])];
+/** El padre hermano de «Mi Horario» solo vive en subrutas; la raíz la decide el redirect admin. */
+const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
@@ -16,6 +18,7 @@ export default [
     // ANTES del bloque administrativo: un canActivate de padre no puede ser
     // relevado por un guard de hijo.
     path: '',
+    canMatch: [HAS_SEGMENTS],
     canActivate: AUTH,
     children: [
       {
@@ -36,7 +39,7 @@ export default [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+        redirectTo: '/scheduling/schedule-slots',
       },
       {
         path: 'classrooms',

@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { CanMatchFn, Routes } from '@angular/router';
 
 import { Permission, Role } from '@core/auth/permissions';
 import { authGuard } from '@core/auth/auth.guard';
@@ -10,6 +10,8 @@ const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as con
 const ADMIN_MESSAGE =
   'Esa vista de matrículas es administrativa. Te llevamos a tu Planilla de Notas.';
 const AUTH = [authGuard, permissionGuard([Permission.SubjectRead])];
+/** El padre hermano de «Mi Curso» solo vive en subrutas; la raíz la decide el redirect admin. */
+const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
@@ -17,6 +19,7 @@ export default [
     // Docente Guía). Va en un padre propio ANTES del bloque administrativo:
     // un canActivate de padre nunca puede ser relevado por un guard de hijo.
     path: '',
+    canMatch: [HAS_SEGMENTS],
     canActivate: AUTH,
     children: [
       {
@@ -37,7 +40,7 @@ export default [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+        redirectTo: '/enrollment/courses',
       },
       {
         path: 'subjects',

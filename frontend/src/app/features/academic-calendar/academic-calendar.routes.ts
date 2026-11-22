@@ -23,7 +23,7 @@ export default [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+        redirectTo: '/academic-calendar/school-years',
       },
       {
         path: 'school-years',

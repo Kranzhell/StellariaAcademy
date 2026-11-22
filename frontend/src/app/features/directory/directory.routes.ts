@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { CanMatchFn, Routes } from '@angular/router';
 
 import { Permission, Role } from '@core/auth/permissions';
 import { authGuard } from '@core/auth/auth.guard';
@@ -9,6 +9,8 @@ const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as con
 const ADMIN_MESSAGE =
   'Esa vista del directorio es administrativa. Te llevamos a tu Planilla de Notas.';
 const AUTH = [authGuard, permissionGuard([Permission.PersonRead])];
+/** El padre hermano del docente solo vive en subrutas; la raíz la decide el redirect admin. */
+const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
@@ -16,6 +18,7 @@ export default [
     // docente debe poder entrar por URL. Se monta en un padre propio ANTES
     // del bloque ADMIN_ONLY: los guards de padre no son anulables por hijos.
     path: '',
+    canMatch: [HAS_SEGMENTS],
     canActivate: AUTH,
     children: [
       {
@@ -35,7 +38,7 @@ export default [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () => import('./home/home.component').then((m) => m.HomeComponent),
+        redirectTo: '/directory/students',
       },
       {
         path: 'employees',
