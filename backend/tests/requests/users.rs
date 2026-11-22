@@ -5,7 +5,12 @@
 //! reset administrativo de contraseña y el gating RBAC.
 
 use axum::http::{HeaderName, HeaderValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::{Value, json};
+use stellaria_core::models::{
+    _entities::sea_orm_active_enums::UserStatus,
+    users::{self, RegisterParams},
+};
 
 use crate::common::TestApp;
 
@@ -59,6 +64,37 @@ async fn create_user(app: &TestApp, token: &str, payload: Value) -> Value {
     let body = response.text();
     assert_eq!(status, 201, "create user failed ({status}): {body}");
     serde_json::from_str(&body).expect("user response should be valid JSON")
+}
+
+async fn get_users(
+    app: &TestApp,
+    path: &str,
+    key: &HeaderName,
+    value: &HeaderValue,
+) -> (u16, Value) {
+    let response = app
+        .server
+        .get(path)
+        .add_header(key.clone(), value.clone())
+        .await;
+    let status = response.status_code().as_u16();
+    let text = response.text();
+    (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+}
+
+async fn set_status(app: &TestApp, user_id: &str, status: UserStatus) {
+    let id: uuid::Uuid = user_id.parse().expect("valid user uuid");
+    let user = users::Entity::find_by_id(id)
+        .one(&app.app_context.db)
+        .await
+        .expect("user lookup")
+        .expect("user exists");
+    let mut active: users::ActiveModel = user.into();
+    active.status = ActiveValue::Set(status);
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("status update");
 }
 
 fn user_payload(employee_id: &str, username: &str, email: &str, password: &str) -> Value {
@@ -444,4 +480,182 @@ async fn teacher_and_administrative_cannot_manage_users() {
             "{employee_type} no debe crear usuarios"
         );
     }
+}
+
+#[tokio::test]
+async fn list_users_q_matches_username_email_and_employee_names_case_insensitively() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let maria = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "María", "last_names": "González" },
+            "employee_type": "teacher"
+        }),
+    )
+    .await;
+    let pedro = create_employee(
+        &app,
+        &token,
+        json!({
+            "person": { "first_names": "Pedro", "last_names": "Pérez" },
+            "employee_type": "coordinator"
+        }),
+    )
+    .await;
+    let maria_user = create_user(
+        &app,
+        &token,
+        user_payload(
+            maria["id"].as_str().expect("employee id"),
+            "maria.gonzalez",
+            "maria@test.edu",
+            "password123",
+        ),
+    )
+    .await;
+    create_user(
+        &app,
+        &token,
+        user_payload(
+            pedro["id"].as_str().expect("employee id"),
+            "pedro.perez",
+            "pedro@test.edu",
+            "password123",
+        ),
+    )
+    .await;
+    let maria_id = maria_user["user_id"].as_str().expect("user id");
+
+    // El alias y el email se normalizan en minúsculas; la búsqueda ignora la
+    // capitalización del usuario.
+    for term in ["MaRiA.GoNzAlEz", "MARIA@TEST.EDU"] {
+        let (status, body) =
+            get_users(&app, &format!("/api/v1/users?q={term}"), &key, &value).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["total_items"], 1, "q={term}: {body}");
+        assert_eq!(body["items"][0]["user_id"], maria_id);
+        assert_eq!(body["items"][0]["employee_name"], "María González");
+        assert_eq!(body["items"][0]["role"], "teacher");
+    }
+
+    // Nombre y apellido del empleado se buscan a través de employees→people.
+    for term in ["mArIa", "GONZ", "pEdRo"] {
+        let (status, body) =
+            get_users(&app, &format!("/api/v1/users?q={term}"), &key, &value).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["total_items"], 1, "q={term}: {body}");
+        assert_eq!(
+            body["items"][0]["employee_id"].as_str(),
+            if term == "pEdRo" {
+                pedro["id"].as_str()
+            } else {
+                maria["id"].as_str()
+            }
+        );
+    }
+
+    // El detalle también expone nombre y rol del empleado.
+    let (status, detail) =
+        get_users(&app, &format!("/api/v1/users/{maria_id}"), &key, &value).await;
+    assert_eq!(status, 200);
+    assert_eq!(detail["employee_name"], "María González");
+    assert_eq!(detail["role"], "teacher");
+}
+
+#[tokio::test]
+async fn list_users_filters_by_status_and_rejects_invalid_values() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let mut accounts = Vec::new();
+    for (name, status) in [
+        ("inactiva", UserStatus::Inactive),
+        ("bloqueada", UserStatus::Blocked),
+    ] {
+        let employee = create_employee(
+            &app,
+            &token,
+            json!({
+                "person": { "first_names": name, "last_names": "Estado" },
+                "employee_type": "teacher"
+            }),
+        )
+        .await;
+        let user = create_user(
+            &app,
+            &token,
+            user_payload(
+                employee["id"].as_str().expect("employee id"),
+                &format!("usuario.{name}"),
+                &format!("{name}@test.edu"),
+                "password123",
+            ),
+        )
+        .await;
+        let user_id = user["user_id"].as_str().expect("user id").to_string();
+        set_status(&app, &user_id, status).await;
+        accounts.push(user_id);
+    }
+
+    let (status, body) = get_users(&app, "/api/v1/users?status=inactive", &key, &value).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["user_id"], accounts[0]);
+
+    let (status, body) = get_users(&app, "/api/v1/users?status=blocked", &key, &value).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["total_items"], 1);
+    assert_eq!(body["items"][0]["user_id"], accounts[1]);
+
+    let (status, body) = get_users(&app, "/api/v1/users?status=active", &key, &value).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body["total_items"].as_u64().expect("total") >= 1);
+    assert!(
+        body["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .all(|item| item["status"] == "active")
+    );
+
+    let (status, body) = get_users(&app, "/api/v1/users?status=bad", &key, &value).await;
+    assert_eq!(status, 400);
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+}
+
+#[tokio::test]
+async fn list_users_includes_accounts_without_an_employee() {
+    let app = TestApp::spawn().await;
+    let (_token, key, value) = director_session(&app).await;
+
+    // Las cuentas creadas fuera del alta de empleados (bootstrap, por ejemplo)
+    // tienen employee_id NULL y deben seguir apareciendo en el listado.
+    let orphan = users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: "sin.empleado".to_string(),
+            email: "sin.empleado@test.edu".to_string(),
+            password: "password123".to_string(),
+        },
+    )
+    .await
+    .expect("orphan user should be created");
+
+    let (status, body) = get_users(
+        &app,
+        &format!("/api/v1/users?q={}", orphan.username),
+        &key,
+        &value,
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["total_items"], 1);
+    let item = &body["items"][0];
+    assert_eq!(item["user_id"], orphan.id.to_string());
+    assert!(item["employee_id"].is_null());
+    assert!(item["employee_name"].is_null());
+    assert!(item["role"].is_null());
 }

@@ -2,14 +2,16 @@ use async_trait::async_trait;
 use chrono::{Duration, offset::Local};
 use loco_rs::{
     hash,
-    model::query::{PageResponse, PaginationQuery, paginate as paginate_query},
+    model::query::{PageResponse, PaginationQuery, fetch_page},
     prelude::*,
 };
+use sea_orm::QueryTrait;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
+use super::_entities::{employees, people};
 
 /// Expiración del token de recuperación de contraseña (forgot/reset).
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
@@ -305,24 +307,58 @@ impl Model {
             .await?)
     }
 
-    /// Lista usuarios paginados, con filtro opcional por empleado.
+    /// Lista usuarios paginados con su empleado (LEFT JOIN), con filtros
+    /// opcionales por empleado, estado y búsqueda libre.
+    ///
+    /// El `LEFT JOIN` es imprescindible: las cuentas sin `employee_id` deben
+    /// seguir apareciendo. La búsqueda por nombre/apellido del empleado se
+    /// resuelve con subconsultas (`people` → `employees` → `users`) para no
+    /// duplicar filas en el `COUNT` de la paginación.
     ///
     /// # Errors
     ///
     /// Cuando falla la consulta paginada.
-    pub async fn paginate(
+    pub async fn paginate_directory(
         db: &DatabaseConnection,
         query: &PaginationQuery,
         employee_id: Option<Uuid>,
-    ) -> Result<PageResponse<Self>> {
-        let mut select = users::Entity::find();
+        status: Option<crate::models::_entities::sea_orm_active_enums::UserStatus>,
+        q: Option<&str>,
+    ) -> Result<PageResponse<(Self, Option<employees::Model>)>> {
+        let mut select = users::Entity::find().find_also_related(employees::Entity);
         if let Some(employee_id) = employee_id {
             select = select.filter(users::Column::EmployeeId.eq(employee_id));
         }
-        select = select
+        if let Some(status) = status {
+            select = select.filter(users::Column::Status.eq(status));
+        }
+        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
+            let pattern = format!("%{}%", term.to_lowercase());
+            let matching_people = people::Entity::find()
+                .select_only()
+                .column(people::Column::Id)
+                .filter(
+                    Condition::any()
+                        .add(people::Column::FirstNames.ilike(pattern.clone()))
+                        .add(people::Column::LastNames.ilike(pattern.clone())),
+                )
+                .into_query();
+            let matching_employees = employees::Entity::find()
+                .select_only()
+                .column(employees::Column::Id)
+                .filter(employees::Column::PersonId.in_subquery(matching_people))
+                .into_query();
+            select = select.filter(
+                Condition::any()
+                    .add(users::Column::Username.ilike(pattern.clone()))
+                    .add(users::Column::Email.ilike(pattern.clone()))
+                    .add(users::Column::EmployeeId.in_subquery(matching_employees)),
+            );
+        }
+        let select = select
             .order_by_desc(users::Column::CreatedAt)
             .order_by_desc(users::Column::Id);
-        paginate_query(db, select, None, query).await
+        fetch_page(db, select, query).await
     }
 
     /// Busca un usuario por su UUID público (claim `sub` del JWT).

@@ -1,19 +1,23 @@
 //! Casos de uso de gestión de usuarios del dominio de identidad.
 
+use std::collections::HashMap;
+
 use loco_rs::{model::ModelError, prelude::*};
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
-        _entities::academic_audit_logs,
+        _entities::{academic_audit_logs, people},
         employees,
         users::{self, Model},
     },
     services::directory::unique_violation_constraint,
     views::{
         common::Page,
-        users::{CreateUserRequest, ListUsersQuery, ResetUserPasswordRequest, UserResponse},
+        users::{
+            CreateUserRequest, ListUsersQuery, ResetUserPasswordRequest, UserResponse, parse_status,
+        },
     },
 };
 
@@ -120,27 +124,91 @@ pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<UserRes
     Ok(UserResponse::new(&user))
 }
 
-/// Lista cuentas paginadas, con filtro opcional por empleado.
+/// Resuelve las personas de los empleados de una página en una sola consulta.
+///
+/// Cero N+1: las filas se agrupan por `person_id` y se consultan todas juntas.
+async fn load_people(
+    db: &DatabaseConnection,
+    employees: &[Option<employees::Model>],
+) -> Result<HashMap<Uuid, people::Model>> {
+    let person_ids: Vec<Uuid> = employees
+        .iter()
+        .filter_map(|employee| employee.as_ref().map(|employee| employee.person_id))
+        .collect();
+    if person_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let people = people::Entity::find()
+        .filter(people::Column::Id.is_in(person_ids))
+        .all(db)
+        .await?;
+    Ok(people
+        .into_iter()
+        .map(|person| (person.id, person))
+        .collect())
+}
+
+/// Lista cuentas paginadas, con filtros opcionales por empleado, búsqueda
+/// libre y estado.
 ///
 /// # Errors
 ///
-/// Cuando falla la consulta paginada.
+/// `400 validation_error` si el estado no es `active`/`inactive`/`blocked`;
+/// error de persistencia en otro caso.
 pub async fn list(ctx: &AppContext, query: &ListUsersQuery) -> Result<Page<UserResponse>> {
-    let page = Model::paginate(&ctx.db, &query.pagination, query.employee_id).await?;
-    Ok(Page::from_query(page))
+    let status = query
+        .status
+        .as_deref()
+        .map(parse_status)
+        .transpose()
+        .map_err(errors::validation_error)?;
+    let page = Model::paginate_directory(
+        &ctx.db,
+        &query.pagination,
+        query.employee_id,
+        status,
+        query.q.as_deref(),
+    )
+    .await?;
+    let employee_rows: Vec<Option<employees::Model>> = page
+        .page
+        .iter()
+        .map(|(_, employee)| employee.clone())
+        .collect();
+    let people = load_people(&ctx.db, &employee_rows).await?;
+    Ok(Page::map(page, |(user, employee)| {
+        let person = employee
+            .as_ref()
+            .and_then(|employee| people.get(&employee.person_id));
+        UserResponse::from_parts(&user, employee.as_ref(), person)
+    }))
 }
 
-/// Devuelve una cuenta por id.
+/// Devuelve una cuenta por id, con el nombre y rol de su empleado cuando lo
+/// tiene (LEFT JOIN).
 ///
 /// # Errors
 ///
 /// `404` si no existe.
 pub async fn get(ctx: &AppContext, user_id: Uuid) -> Result<UserResponse> {
-    let user = users::Entity::find_by_id(user_id)
+    let (user, employee) = users::Entity::find_by_id(user_id)
+        .find_also_related(employees::Entity)
         .one(&ctx.db)
         .await?
         .ok_or_else(|| errors::not_found_error("User not found"))?;
-    Ok(UserResponse::new(&user))
+    let person = match &employee {
+        Some(employee) => {
+            people::Entity::find_by_id(employee.person_id)
+                .one(&ctx.db)
+                .await?
+        }
+        None => None,
+    };
+    Ok(UserResponse::from_parts(
+        &user,
+        employee.as_ref(),
+        person.as_ref(),
+    ))
 }
 
 /// Restablece la contraseña de una cuenta (reset administrativo directo).

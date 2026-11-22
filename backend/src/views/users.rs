@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::{
-    _entities::{sea_orm_active_enums::UserStatus, users},
+    _entities::{employees, people, sea_orm_active_enums::UserStatus, users},
     users::{self as user_rules, RegisterParams},
 };
 
@@ -53,13 +53,34 @@ impl ResetUserPasswordRequest {
     }
 }
 
-/// Query string de `GET /api/v1/users`: filtro opcional por empleado +
-/// paginación Loco.
+/// Query string de `GET /api/v1/users`: filtros opcionales por empleado,
+/// búsqueda libre y estado, más paginación Loco.
 #[derive(Debug, Deserialize)]
 pub struct ListUsersQuery {
     pub employee_id: Option<Uuid>,
+    /// Búsqueda parcial case-insensitive por alias, email o nombre del
+    /// empleado vinculado (nombre y apellidos de `people`).
+    pub q: Option<String>,
+    /// `active`, `inactive` o `blocked`.
+    pub status: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
+}
+
+/// Traduce el filtro `status` recibido por la API al enum de base de datos.
+///
+/// # Errors
+///
+/// Cuando el valor no es uno de los estados oficiales.
+pub fn parse_status(raw: &str) -> Result<UserStatus, String> {
+    match raw.trim().to_lowercase().as_str() {
+        "active" => Ok(UserStatus::Active),
+        "inactive" => Ok(UserStatus::Inactive),
+        "blocked" => Ok(UserStatus::Blocked),
+        other => Err(format!(
+            "invalid status '{other}' (expected active, inactive or blocked)"
+        )),
+    }
 }
 
 /// Cuenta de acceso expuesta por la API (nunca incluye `password_hash`).
@@ -70,18 +91,41 @@ pub struct UserResponse {
     pub email: String,
     pub status: String,
     pub employee_id: Option<Uuid>,
+    /// Nombre legible del empleado vinculado; `null` si la cuenta no tiene
+    /// empleado (p. ej. el bootstrap o una cuenta creada sin vínculo).
+    pub employee_name: Option<String>,
+    /// Rol RBAC derivado de `employees.employee_type`; `null` sin empleado.
+    pub role: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
 impl UserResponse {
+    /// Construcción para altas y reset: sin datos de empleado todavía.
     #[must_use]
     pub fn new(user: &users::Model) -> Self {
+        Self::from_parts(user, None, None)
+    }
+
+    /// Compone la respuesta con la información del empleado y su persona.
+    /// `list` y `get` resuelven el vínculo con un `LEFT JOIN` y una consulta
+    /// agrupada por ids de la página (cero N+1).
+    #[must_use]
+    pub fn from_parts(
+        user: &users::Model,
+        employee: Option<&employees::Model>,
+        person: Option<&people::Model>,
+    ) -> Self {
         Self {
             user_id: user.id,
             username: user.username.clone(),
             email: user.email.clone(),
             status: status_to_str(user.status).to_string(),
             employee_id: user.employee_id,
+            employee_name: person
+                .map(|person| format!("{} {}", person.first_names, person.last_names)),
+            role: employee.map(|employee| {
+                crate::views::directory::employee_type_to_str(employee.employee_type).to_string()
+            }),
             created_at: user.created_at.with_timezone(&Utc),
         }
     }
