@@ -38,6 +38,8 @@ describe('ShellComponent — 01 · Layout & Components', () => {
         provideRouter([
           { path: 'dashboard', children: [] },
           { path: 'grading/gradebook', children: [] },
+          { path: 'enrollment/enrollments', children: [] },
+          { path: 'directory/students/:id', children: [] },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -180,6 +182,36 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     const breadcrumb = fixture.debugElement.query(By.css('.stl-breadcrumb'));
     expect(breadcrumb.nativeElement.textContent).toContain('Calificaciones');
     expect(breadcrumb.nativeElement.textContent).toContain('Planilla de Notas');
+    expect(
+      fixture.debugElement.query(By.css('main.stl-shell-content')).nativeElement.classList,
+    ).toContain('stl-shell-content--full');
+  });
+
+  it('el acordeón de Matrícula despliega sus sub-ítems bajo demanda', () => {
+    setup(Role.Director);
+    const toggle = fixture.debugElement.query(
+      By.css('button[aria-label="Mostrar Matrícula"]'),
+    );
+    expect(toggle).not.toBeNull();
+    expect(navLabels()).not.toContain('Cursos');
+    (toggle.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const labels = navLabels();
+    for (const expected of ['Cursos', 'Materias', 'Asignaciones', 'Matrículas']) {
+      expect(labels).toContain(expected);
+    }
+    expect(
+      fixture.debugElement.query(By.css('button[aria-label="Ocultar Matrícula"]')),
+    ).not.toBeNull();
+  });
+
+  it('el docente ve el breadcrumb de Mi Curso y su tabla a ancho fluido', async () => {
+    setup(Role.Teacher, true);
+    await TestBed.inject(Router).navigateByUrl('/enrollment/enrollments');
+    fixture.detectChanges();
+    const breadcrumb = fixture.debugElement.query(By.css('.stl-breadcrumb'));
+    expect(breadcrumb.nativeElement.textContent).toContain('Mi Curso');
+    expect(breadcrumb.nativeElement.textContent).not.toContain('Matrículas');
     expect(
       fixture.debugElement.query(By.css('main.stl-shell-content')).nativeElement.classList,
     ).toContain('stl-shell-content--full');

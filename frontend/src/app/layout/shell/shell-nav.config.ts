@@ -16,6 +16,9 @@ export interface NavLeaf {
   readonly required?: readonly Permission[];
   /** Coincidencia exacta (Panel y Resumen no deben quedar activos en subrutas). */
   readonly exact?: boolean;
+  /** Acordeón: despliega `children` con un botón junto al enlace padre. */
+  readonly expandable?: boolean;
+  readonly children?: readonly NavLeaf[];
 }
 
 export interface NavGroup {
@@ -34,6 +37,44 @@ const PANEL: NavLeaf = {
   exact: true,
 };
 
+/**
+ * Acordeón de Matrícula: cada destino exige su propio permiso de lectura para
+ * que ningún rol (p. ej. Administración) siga un enlace que devuelve 403.
+ */
+const ENROLLMENT_NAV_ITEM: NavLeaf = {
+  path: '/enrollment',
+  label: 'Matrícula',
+  icon: 'how_to_reg',
+  required: [Permission.EnrollmentRead],
+  expandable: true,
+  children: [
+    {
+      path: '/enrollment/courses',
+      label: 'Cursos',
+      icon: 'school',
+      required: [Permission.CourseRead],
+    },
+    {
+      path: '/enrollment/subjects',
+      label: 'Materias',
+      icon: 'menu_book',
+      required: [Permission.SubjectRead],
+    },
+    {
+      path: '/enrollment/teacher-assignments',
+      label: 'Asignaciones',
+      icon: 'assignment_ind',
+      required: [Permission.TeacherAssignmentRead],
+    },
+    {
+      path: '/enrollment/enrollments',
+      label: 'Matrículas',
+      icon: 'how_to_reg',
+      required: [Permission.EnrollmentRead],
+    },
+  ],
+};
+
 const GLOBAL_GROUPS: readonly NavGroup[] = [
   { id: 'main', label: null, items: [PANEL] },
   {
@@ -46,12 +87,7 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         icon: 'calendar_month',
         required: [Permission.AcademicCalendarRead],
       },
-      {
-        path: '/enrollment',
-        label: 'Matrícula',
-        icon: 'how_to_reg',
-        required: [Permission.SubjectRead],
-      },
+      ENROLLMENT_NAV_ITEM,
       {
         path: '/scheduling',
         label: 'Horario',
@@ -243,8 +279,29 @@ const ROUTE_LABELS: Readonly<Record<string, string>> = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function breadcrumbFor(url: string): readonly string[] {
-  const segments = url.split('?')[0]?.split('/').filter(Boolean) ?? [];
+export function breadcrumbFor(url: string, role?: Role | null): readonly string[] {
+  const path = url.split('?')[0] ?? '';
+
+  // El docente no navega por catálogos: sus rutas tienen nombre propio.
+  if (role === Role.Teacher) {
+    if (/^\/enrollment\/enrollments(?:[/?]|$)/.test(path)) {
+      return ['Mi Curso'];
+    }
+    if (/^\/scheduling\/schedule-slots(?:[/?]|$)/.test(path)) {
+      return ['Mi Horario'];
+    }
+    if (/^\/grading\/gradebook(?:[/?]|$)/.test(path)) {
+      return ['Planilla de Notas'];
+    }
+    if (/^\/grading\/report-card(?:[/?]|$)/.test(path)) {
+      return ['Boletines'];
+    }
+    if (/^\/directory\/students\/[^/]+(?:[/?]|$)/.test(path)) {
+      return ['Mi Curso', 'Ficha del estudiante'];
+    }
+  }
+
+  const segments = path.split('/').filter(Boolean);
   return segments
     .filter((segment) => !UUID_RE.test(segment))
     .map((segment) => ROUTE_LABELS[segment] ?? segment.charAt(0).toUpperCase() + segment.slice(1));
@@ -252,5 +309,5 @@ export function breadcrumbFor(url: string): readonly string[] {
 
 /** Las tablas densas pueden usar el ancho completo del viewport. */
 export function isFullBleedRoute(url: string): boolean {
-  return /^\/grading\/gradebook(?:[/?]|$)/.test(url);
+  return /^\/(?:grading\/gradebook|enrollment\/enrollments)(?:[/?]|$)/.test(url);
 }

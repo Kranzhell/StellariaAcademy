@@ -27,7 +27,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -40,18 +39,11 @@ const PAGE_SIZE = 25;
     SelectComponent,
     FormDialogComponent,
     IconComponent,
-    SectionTabsComponent,
   ],
   templateUrl: './courses-list.component.html',
   styleUrl: './courses-list.component.scss',
 })
 export class CoursesListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Materias', route: '/enrollment/subjects' },
-    { label: 'Cursos', route: '/enrollment/courses' },
-    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
-    { label: 'Matrículas', route: '/enrollment/enrollments' },
-  ];
 
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);

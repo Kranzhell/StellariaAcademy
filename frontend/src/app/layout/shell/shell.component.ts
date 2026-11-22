@@ -100,7 +100,7 @@ export class ShellComponent {
   protected readonly expiresAt = this.session.expiresAt;
   protected readonly roleLabel = roleLabel;
 
-  protected readonly breadcrumb = computed(() => breadcrumbFor(this.currentUrl()));
+  protected readonly breadcrumb = computed(() => breadcrumbFor(this.currentUrl(), this.session.role()));
   protected readonly fullBleed = computed(() => isFullBleedRoute(this.currentUrl()));
 
   /** El profesor sin `is_homeroom` ve el menú de especialista. */
@@ -110,7 +110,13 @@ export class ShellComponent {
     return groups
       .map((group) => ({
         ...group,
-        items: group.items.filter((item) => this.canShow(item)),
+        items: group.items
+          .filter((item) => this.canShow(item))
+          .map((item) =>
+            item.children
+              ? { ...item, children: item.children.filter((child) => this.canShow(child)) }
+              : item,
+          ),
       }))
       .filter((group) => group.items.length > 0);
   });
@@ -121,6 +127,24 @@ export class ShellComponent {
 
   protected groupExpanded(group: NavGroup): boolean {
     return this.collapsed() || !group.expandable || this.expandedGroups().has(group.id);
+  }
+
+  /** El estado del acordeón comparte el conjunto de grupos, con prefijo de ítem. */
+  protected itemExpanded(item: NavLeaf): boolean {
+    return this.collapsed() || !item.expandable || this.expandedGroups().has(`item:${item.path}`);
+  }
+
+  protected toggleItem(item: NavLeaf): void {
+    const key = `item:${item.path}`;
+    this.expandedGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
   }
 
   protected toggleGroup(id: string): void {

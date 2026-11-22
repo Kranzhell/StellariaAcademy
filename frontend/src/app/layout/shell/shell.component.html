@@ -163,16 +163,43 @@
 
         @if (groupExpanded(group)) {
           @for (item of group.items; track trackItem($index, item)) {
-            <a
-              class="stl-nav-link"
-              [routerLink]="item.path"
-              routerLinkActive="stl-nav-active"
-              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-              [attr.data-tooltip]="item.label"
-              [attr.title]="collapsed() ? item.label : null">
-              <stl-icon [name]="item.icon" class="stl-nav-icon" />
-              <span class="stl-nav-text">{{ item.label }}</span>
-            </a>
+            <div class="relative flex flex-col">
+              <a
+                class="stl-nav-link pr-9"
+                [routerLink]="item.path"
+                routerLinkActive="stl-nav-active"
+                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                [attr.data-tooltip]="item.label"
+                [attr.title]="collapsed() ? item.label : null">
+                <stl-icon [name]="item.icon" class="stl-nav-icon" />
+                <span class="stl-nav-text">{{ item.label }}</span>
+              </a>
+              @if (item.expandable && item.children?.length && !collapsed()) {
+                <button
+                  type="button"
+                  class="absolute right-1 top-0 grid h-11 w-8 place-items-center text-(--stl-ink-muted) hover:text-(--stl-accent-text) focus-visible:outline-2 focus-visible:outline-(--stl-focus-ring)"
+                  [attr.aria-expanded]="itemExpanded(item)"
+                  [attr.aria-label]="(itemExpanded(item) ? 'Ocultar ' : 'Mostrar ') + item.label"
+                  (click)="toggleItem(item)">
+                  <stl-icon [name]="itemExpanded(item) ? 'expand_more' : 'chevron_right'" class="text-sm" />
+                </button>
+                @if (itemExpanded(item)) {
+                  <div class="ml-5 flex flex-col gap-0.5 border-l border-(--stl-border-subtle) pl-3">
+                    @for (child of item.children; track trackItem($index, child)) {
+                      <a
+                        class="stl-nav-link min-h-9 text-sm"
+                        [routerLink]="child.path"
+                        routerLinkActive="stl-nav-active"
+                        [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
+                        [attr.data-tooltip]="child.label">
+                        <stl-icon [name]="child.icon" class="stl-nav-icon" />
+                        <span class="stl-nav-text">{{ child.label }}</span>
+                      </a>
+                    }
+                  </div>
+                }
+              }
+            </div>
           }
         }
       </div>

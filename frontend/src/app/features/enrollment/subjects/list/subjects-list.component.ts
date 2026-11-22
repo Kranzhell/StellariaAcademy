@@ -20,7 +20,6 @@ import {
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -32,18 +31,11 @@ const PAGE_SIZE = 25;
     TextInputComponent,
     FormDialogComponent,
     IconComponent,
-    SectionTabsComponent,
   ],
   templateUrl: './subjects-list.component.html',
   styleUrl: './subjects-list.component.scss',
 })
 export class SubjectsListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Materias', route: '/enrollment/subjects' },
-    { label: 'Cursos', route: '/enrollment/courses' },
-    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
-    { label: 'Matrículas', route: '/enrollment/enrollments' },
-  ];
 
   private readonly enrollment = inject(EnrollmentService);
   private readonly destroyRef = inject(DestroyRef);
