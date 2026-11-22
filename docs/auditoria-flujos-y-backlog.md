@@ -222,6 +222,16 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 - [x] Decir explícitamente el alcance del docente en `GET /students` (`services/directory/students.rs:162`): recortar por `TeacherScope` o documentar la lectura total
 - [ ] Aviso en la UI a Administración cuando no exista curso del nivel activo que pueda crear (punto muerto `authz.rs:63-82`)
 
+### B10 · Boletines y navegación — CERRADO
+
+- [x] Retirar las píldoras `<nav aria-label="Secciones de calificaciones">` de `grading/` (home, evaluaciones, resultados por lapso y anuales, boletines) — el sidebar ya contiene el grupo completo
+- [x] Unificar las pestañas de Directorio, Matrícula, Calendario y Horarios en el componente compartido `stl-section-tabs` (13 destinos, `aria-current`, foco visible)
+- [x] Rediseñar la vista de boletines como documento por régimen: EBRA con badges `grade-*`, descriptivo con textos/progreso y cuantitativo con promedio solo si el payload lo trae
+- [x] Selección por año escolar activo y curso fijo para el Docente Guía con un solo curso en su alcance
+- [x] Lote de la sección con contador real de matrículas, confirm-dialog, empty state con 0 matrículas y errores LAN/409 accionables
+- [x] Membrete con `SchoolBrandService` y fallback SVG; tabla accesible, tarjetas móviles y estados de carga/vacío
+- [x] Penpot: página `07 · Boletines` con frames Desktop Claro y Móvil Oscuro Grafito, auditados (0 solapes, 0 desbordes, 1 tablero raíz)
+
 ### Registro de avance
 
 | Fecha | Bloque | Ítems cerrados | Commits | Notas |
@@ -231,5 +241,7 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 | 2026-11-21 | 4A | Auth/account, edición de personas, limpieza B3, saludo real y recorte TeacherScope | `4f5cf3f`, `679894f`, `4293dbe`, `7479b4d`, `4fbdf98`, `eeb0a83`, `74b6ca4` | `cargo test` 237 passed; `pnpm test` 636/636; `smoke.sh` 38/38; build sin warnings; 0 `--color-*` en todos los archivos tocados |
 | 2026-11-21 | 4B | Mi Horario, gestión sin wizard, `?q=` server-side y fin de `page_size:100` | `faa83a6`, `423b506`, `ac79148`, `42e7bf0`, `aaec56e`, `54a6c75`, `5cfa20a` | `cargo test` 248 passed; `pnpm test` 659/659; `pnpm build` sin warnings; `smoke.sh` 38/38; 0 `--color-*`, 0 `page_size:100`, 0 IBM Plex, gate offline limpio |
 | 2026-11-22 | 5 | Cierre administrativo, barrido `--stl-*`, close-impact y specs deterministas | `db96172`, `64486cf`, `4220a3f`, `7c7aab1`, `54b1d27`, `31cb8e7`, `0ef4053` | `cargo fmt` · `clippy -D warnings` · `cargo test` 252 passed · `pnpm build` sin warnings · `pnpm test` 654/654 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 `page_size:100/50` no intencionales, 0 IBM Plex, gate offline limpio |
+
+| 2026-11-22 | 6 | Boletines rediseñados y pestañas unificadas | `a4e56fc`, `57d0a9e`, `8279394`, `b0d7bfe` | Penpot `07 · Boletines` auditado; `pnpm build` sin warnings · `pnpm test` 672/672 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
