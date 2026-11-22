@@ -1,0 +1,375 @@
+<section class="flex flex-col gap-6">
+  <header class="flex flex-col gap-2">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Identidad · Accesos</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Usuarios</h1>
+        <p class="text-sm text-(--stl-ink-muted)">
+          Cuentas de acceso del personal. Crea accesos y restablece contraseñas sin depender del correo.
+        </p>
+      </div>
+      @if (canManage()) {
+        <button
+          type="button"
+          data-testid="open-create"
+          (click)="openCreateDialog()"
+          class="flex items-center gap-2 self-start px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
+          <stl-icon name="add" class="text-lg" />
+          Nuevo usuario
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <stl-text-input
+      inputId="users-search"
+      label="Buscar"
+      type="search"
+      placeholder="Usuario, correo o nombre del empleado"
+      helperText="La búsqueda se resuelve en el servidor del plantel."
+      [formControl]="searchControl"
+      class="min-w-0 flex-1 sm:max-w-sm" />
+    <stl-select
+      inputId="users-status"
+      label="Estado"
+      [options]="statusOptions"
+      [formControl]="statusControl"
+      class="sm:w-44" />
+  </div>
+
+  @if (loadError(); as err) {
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
+      <p class="font-medium">No se pudieron cargar las cuentas</p>
+      <p class="text-sm mt-1">{{ err }}</p>
+      <button
+        type="button"
+        (click)="retryLoad()"
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+        <stl-icon name="refresh" class="text-base" />
+        Reintentar
+      </button>
+    </div>
+  } @else if (isEmpty()) {
+    <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+      <stl-icon name="assignment_ind" class="text-3xl block mb-2 opacity-60" />
+      <p class="font-medium text-(--stl-ink)">Todavía no hay cuentas registradas</p>
+      <p class="text-sm mt-1">Usa «Nuevo usuario» para dar acceso a un empleado.</p>
+    </div>
+  } @else if (hasFilters() && items().length === 0 && !loading()) {
+    <div data-testid="no-matches" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+      <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
+      <p class="font-medium text-(--stl-ink)">No hay cuentas que coincidan con el filtro</p>
+      <button
+        type="button"
+        (click)="clearFilters()"
+        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
+        <stl-icon name="close" class="text-base" />
+        Limpiar filtros
+      </button>
+    </div>
+  } @else {
+    <!-- Escritorio: tabla densa a todo el ancho disponible. -->
+    <div class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-(--stl-sunken) text-xs uppercase tracking-wide text-(--stl-ink-muted)">
+          <tr>
+            <th scope="col" class="px-3 py-2.5 font-medium">Usuario</th>
+            <th scope="col" class="px-3 py-2.5 font-medium">Empleado / Persona</th>
+            <th scope="col" class="px-3 py-2.5 font-medium">Rol</th>
+            <th scope="col" class="px-3 py-2.5 font-medium">Estado</th>
+            <th scope="col" class="px-3 py-2.5 font-medium">Creada</th>
+            <th scope="col" class="px-3 py-2.5 text-right font-medium">Acción</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-(--stl-border-subtle)">
+          @for (user of items(); track user.user_id) {
+            <tr data-testid="user-row" class="hover:bg-(--stl-sunken)">
+              <td class="px-3 py-2.5">
+                <span class="flex flex-col gap-0.5">
+                  <span class="font-medium text-(--stl-ink)">{{ user.username }}</span>
+                  <span class="text-xs text-(--stl-ink-muted)">{{ user.email }}</span>
+                </span>
+              </td>
+              <td class="px-3 py-2.5">
+                @if (user.employee_name) {
+                  <span class="text-(--stl-ink)">{{ user.employee_name }}</span>
+                } @else {
+                  <span class="text-(--stl-ink-muted)">Sin empleado</span>
+                }
+              </td>
+              <td class="px-3 py-2.5">
+                <span data-testid="role-badge" class="stl-badge stl-badge--status-published">
+                  {{ roleLabel(user.role) }}
+                </span>
+              </td>
+              <td class="px-3 py-2.5">
+                <span data-testid="status-badge" class="stl-badge {{ statusBadge(user.status) }}">
+                  {{ statusLabel(user.status) }}
+                </span>
+              </td>
+              <td class="px-3 py-2.5 tabular-nums text-(--stl-ink-muted)">
+                {{ formatCreatedAt(user.created_at) }}
+              </td>
+              <td class="px-3 py-2.5 text-right">
+                @if (canManage()) {
+                  <button
+                    type="button"
+                    data-testid="reset-password"
+                    (click)="openResetDialog(user)"
+                    class="inline-flex items-center gap-1 whitespace-nowrap text-(--stl-accent-text) text-sm font-medium hover:underline">
+                    <stl-icon name="key" class="text-base" />
+                    Restablecer
+                  </button>
+                } @else {
+                  <span class="text-(--stl-ink-muted)">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Móvil: las mismas seis columnas en formato de ficha. -->
+    <ul class="flex flex-col gap-3 md:hidden">
+      @for (user of items(); track user.user_id) {
+        <li data-testid="user-card" class="border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-medium text-(--stl-ink)">{{ user.username }}</span>
+              <span class="text-xs text-(--stl-ink-muted) break-all">{{ user.email }}</span>
+            </div>
+            <span data-testid="card-status-badge" class="stl-badge {{ statusBadge(user.status) }} shrink-0">
+              {{ statusLabel(user.status) }}
+            </span>
+          </div>
+          <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+            <div>
+              <dt class="text-(--stl-ink-muted)">Empleado / Persona</dt>
+              <dd class="text-(--stl-ink)">{{ employeeName(user) }}</dd>
+            </div>
+            <div>
+              <dt class="text-(--stl-ink-muted)">Rol</dt>
+              <dd class="text-(--stl-ink)">{{ roleLabel(user.role) }}</dd>
+            </div>
+            <div>
+              <dt class="text-(--stl-ink-muted)">Creada</dt>
+              <dd class="tabular-nums text-(--stl-ink)">{{ formatCreatedAt(user.created_at) }}</dd>
+            </div>
+          </dl>
+          @if (canManage()) {
+            <button
+              type="button"
+              data-testid="card-reset-password"
+              (click)="openResetDialog(user)"
+              class="mt-3 inline-flex items-center gap-1 text-sm font-medium text-(--stl-accent-text) hover:underline">
+              <stl-icon name="key" class="text-base" />
+              Restablecer contraseña
+            </button>
+          }
+        </li>
+      }
+    </ul>
+
+    <nav
+      aria-label="Paginación de usuarios"
+      class="flex flex-wrap items-center justify-between gap-3 border-t border-(--stl-border-subtle) pt-3">
+      <p data-testid="pagination-summary" class="text-xs text-(--stl-ink-muted) tabular-nums">
+        Página {{ page() }} de {{ totalPages() }} · {{ totalItems() }} cuentas
+      </p>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="prev-page"
+          (click)="goToPage(page() - 1)"
+          [disabled]="page() <= 1 || loading()"
+          class="inline-flex items-center gap-1 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-1.5 text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          <stl-icon name="chevron_left" class="text-base" />
+          Anterior
+        </button>
+        <button
+          type="button"
+          data-testid="next-page"
+          (click)="goToPage(page() + 1)"
+          [disabled]="page() >= totalPages() || loading()"
+          class="inline-flex items-center gap-1 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-1.5 text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          Siguiente
+          <stl-icon name="chevron_right" class="text-base" />
+        </button>
+      </div>
+    </nav>
+  }
+</section>
+
+<!-- Alta de usuario: el directorio se consulta en servidor y se recorren
+     todas sus páginas; quien ya tiene cuenta queda deshabilitado. -->
+<stl-form-dialog
+  [open]="createOpen()"
+  title="Nuevo usuario"
+  submitLabel="Crear usuario"
+  cancelLabel="Cancelar"
+  [submitting]="createSubmitting()"
+  [errorMessage]="createError()"
+  [formId]="createFormId"
+  (openChange)="createOpen.set($event)"
+  (cancel)="closeCreateDialog()">
+  <form
+    [id]="createFormId"
+    [formGroup]="createForm"
+    (ngSubmit)="submitCreate()"
+    class="flex flex-col gap-4"
+    novalidate>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+        Empleado
+      </legend>
+      <p class="text-xs leading-relaxed text-(--stl-ink-muted)">
+        Busca al empleado por nombre, apellido o código. Quien ya tiene cuenta figura como
+        «Ya tiene cuenta» y no se puede seleccionar: usa «Restablecer» en el listado.
+      </p>
+      <stl-text-input
+        inputId="usr-employee-search"
+        label="Buscar empleado"
+        type="search"
+        placeholder="Nombre, apellido o código"
+        [formControl]="employeeSearchControl" />
+
+      @if (employeesLoading()) {
+        <p data-testid="employees-loading" class="text-xs text-(--stl-ink-muted)">
+          Consultando el directorio…
+        </p>
+      }
+      @if (employeesError(); as err) {
+        <p data-testid="employees-error" role="alert" class="text-xs text-(--stl-danger)">{{ err }}</p>
+      }
+
+      <ul data-testid="employee-list" class="max-h-48 overflow-y-auto rounded-lg border border-(--stl-border-subtle) divide-y divide-(--stl-border-subtle)">
+        @for (employee of employees(); track employee.id) {
+          <li>
+            <button
+              type="button"
+              data-testid="employee-option"
+              (click)="selectEmployee(employee)"
+              [disabled]="employee.has_user === true"
+              [attr.aria-pressed]="selectedEmployee()?.id === employee.id"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-(--stl-ink) hover:bg-(--stl-sunken) disabled:cursor-not-allowed disabled:opacity-60">
+              <span class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-medium truncate">
+                  {{ employee.person.first_names }} {{ employee.person.last_names }}
+                </span>
+                <span class="text-xs text-(--stl-ink-muted) tabular-nums">
+                  {{ employee.employee_code ?? 'Sin código' }}
+                </span>
+              </span>
+              @if (employee.has_user === true) {
+                <span data-testid="already-has-user" class="stl-badge stl-badge--status-draft shrink-0">
+                  Ya tiene cuenta
+                </span>
+              } @else if (selectedEmployee()?.id === employee.id) {
+                <stl-icon name="check_circle" class="text-base text-(--stl-accent-text)" />
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="px-3 py-3 text-xs text-(--stl-ink-muted)">
+            No hay empleados que coincidan con la búsqueda.
+          </li>
+        }
+      </ul>
+
+      @if (selectedEmployee(); as employee) {
+        <p data-testid="selected-employee" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-sm text-(--stl-info)">
+          Creando la cuenta de
+          <span class="font-medium text-(--stl-ink)">
+            {{ employee.person.first_names }} {{ employee.person.last_names }}
+          </span>
+        </p>
+      }
+    </fieldset>
+
+    <stl-text-input
+      inputId="usr-username"
+      label="Nombre de usuario"
+      autocomplete="off"
+      [required]="true"
+      helperText="Sugerido a partir del nombre del empleado; puedes ajustarlo."
+      [invalid]="createForm.controls.username.invalid && createForm.controls.username.touched"
+      [touched]="createForm.controls.username.touched"
+      [formControl]="createForm.controls.username" />
+
+    <stl-text-input
+      inputId="usr-email"
+      label="Correo electrónico"
+      type="email"
+      autocomplete="email"
+      [required]="true"
+      [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
+      [touched]="createForm.controls.email.touched"
+      [formControl]="createForm.controls.email" />
+
+    <div class="flex flex-col gap-1.5">
+      <label for="usr-password" class="text-[13px] font-medium text-(--stl-ink)">
+        Contraseña <span class="font-normal text-(--stl-ink-muted)">(mínimo 8 caracteres)</span>
+      </label>
+      <stl-password-input
+        inputId="usr-password"
+        autocomplete="new-password"
+        placeholder="Mínimo 8 caracteres"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="createForm.controls.password.invalid && createForm.controls.password.touched"
+        [touched]="createForm.controls.password.touched"
+        [formControl]="createForm.controls.password" />
+      @if (createForm.controls.password.invalid && createForm.controls.password.touched) {
+        <p class="text-xs text-(--stl-danger)">La contraseña debe tener al menos 8 caracteres.</p>
+      }
+    </div>
+  </form>
+</stl-form-dialog>
+
+<stl-form-dialog
+  [open]="resetOpen()"
+  title="Restablecer contraseña"
+  submitLabel="Restablecer"
+  cancelLabel="Cancelar"
+  [submitting]="resetSubmitting()"
+  [errorMessage]="resetError()"
+  [formId]="resetFormId"
+  (openChange)="resetOpen.set($event)"
+  (cancel)="closeResetDialog()">
+  <form
+    [id]="resetFormId"
+    [formGroup]="resetForm"
+    (ngSubmit)="submitReset()"
+    class="flex flex-col gap-4"
+    novalidate>
+    <p data-testid="lan-note" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-sm leading-relaxed text-(--stl-info)">
+      <stl-icon name="info" class="mr-1 text-base" />
+      Sin correo: la contraseña aplica de inmediato en la red del plantel.
+    </p>
+    @if (resetTarget(); as user) {
+      <p class="text-sm text-(--stl-ink)">
+        Nueva contraseña para <span class="font-medium">{{ user.username }}</span>
+        <span class="text-(--stl-ink-muted)">· {{ user.email }}</span>
+      </p>
+    }
+    <div class="flex flex-col gap-1.5">
+      <label for="usr-reset-password" class="text-[13px] font-medium text-(--stl-ink)">
+        Nueva contraseña <span class="font-normal text-(--stl-ink-muted)">(mínimo 8 caracteres)</span>
+      </label>
+      <stl-password-input
+        inputId="usr-reset-password"
+        autocomplete="new-password"
+        placeholder="Mínimo 8 caracteres"
+        [minlength]="8"
+        [required]="true"
+        [invalid]="resetForm.controls.password.invalid && resetForm.controls.password.touched"
+        [touched]="resetForm.controls.password.touched"
+        [formControl]="resetForm.controls.password" />
+      @if (resetForm.controls.password.invalid && resetForm.controls.password.touched) {
+        <p class="text-xs text-(--stl-danger)">La contraseña debe tener al menos 8 caracteres.</p>
+      }
+    </div>
+  </form>
+</stl-form-dialog>

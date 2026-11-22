@@ -103,6 +103,15 @@ export interface UserResponse {
   status: UserStatus;
   employee_id: string | null;
   created_at: string;
+  /**
+   * Aditivos del listado (Bloque 8). El backend siempre los envía; se marcan
+   * como opcionales en TS para no romper los fixtures existentes de la ficha
+   * del empleado, que construyen `UserResponse` con el contrato anterior.
+   * `role` usa los valores estables de `Role` (director, coordinator, teacher,
+   * administrative) o `null` si la cuenta no está vinculada a un empleado.
+   */
+  employee_name?: string | null;
+  role?: string | null;
 }
 
 export interface UserPage {
@@ -111,6 +120,15 @@ export interface UserPage {
   page_size: number;
   total_pages: number;
   total_items: number;
+}
+
+/** Parámetros del `GET /users` (búsqueda y filtros resueltos en servidor). */
+export interface ListUsersParams {
+  page?: number;
+  page_size?: number;
+  employee_id?: string;
+  q?: string;
+  status?: UserStatus;
 }
 
 /** POST /users: habilita el acceso de un empleado existente. */

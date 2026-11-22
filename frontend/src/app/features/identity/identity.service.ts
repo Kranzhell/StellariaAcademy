@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -9,6 +9,7 @@ import {
   CreateUserRequest,
   CurrentUserProfile,
   ForgotRequest,
+  ListUsersParams,
   LoginRequest,
   LoginResponse,
   PublicContext,
@@ -87,9 +88,10 @@ export class IdentityService {
 
   // ── Administración de cuentas (Director / Coordinador) ────────────────
 
-  listUsers(employeeId: string): Observable<UserPage> {
+  /** `GET /users`: búsqueda, filtro de estado y paginación resueltos en servidor. */
+  listUsers(params?: ListUsersParams): Observable<UserPage> {
     return this.http.get<UserPage>('/users', {
-      params: { employee_id: employeeId },
+      params: this.buildParams(params),
     });
   }
 
@@ -102,5 +104,20 @@ export class IdentityService {
     request: ResetUserPasswordRequest,
   ): Observable<UserResponse> {
     return this.http.post<UserResponse>(`/users/${userId}/reset-password`, request);
+  }
+
+  /** Params tipados: omite vacíos para no enviar `?status=` al backend. */
+  private buildParams(params?: ListUsersParams): HttpParams {
+    let httpParams = new HttpParams();
+    if (!params) {
+      return httpParams;
+    }
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined || value === null || value === '') {
+        continue;
+      }
+      httpParams = httpParams.set(key, String(value));
+    }
+    return httpParams;
   }
 }
