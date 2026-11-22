@@ -10,17 +10,19 @@ import { SchoolYearsListComponent } from './school-years-list.component';
 import { environment } from '@env/environment';
 import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 
-const schoolYearFixture: SchoolYearResponse = {
+const schoolYearFixture: SchoolYearResponse & { term_count: number; open_terms: number } = {
   id: '00000000-0000-0000-0000-000000000001',
   code: '2025-2026',
   name: 'Año Escolar 2025-2026',
   start_date: '2025-09-01',
   end_date: '2026-07-31',
   status: 'planned',
+  term_count: 3,
+  open_terms: 2,
 };
 
 function pageOf(
-  items: SchoolYearResponse[],
+  items: readonly unknown[],
   page = 1,
   totalPages = 1,
 ): Record<string, unknown> {
@@ -96,16 +98,19 @@ describe('SchoolYearsListComponent', () => {
     expect(empty).not.toBeNull();
   });
 
-  it('renders one card per school year with link to the detail', async () => {
+  it('renders a dense table row with code, name and link to the detail', async () => {
     await createComponent();
     initialRequest.flush(pageOf([schoolYearFixture]));
     fixture.detectChanges();
-    const cards = fixture.debugElement.queryAll(
-      By.css('a[href*="/academic-calendar/school-years/"]'),
-    );
-    expect(cards.length).toBe(1);
-    expect(cards[0].nativeElement.textContent).toContain('Año Escolar 2025-2026');
-    expect(cards[0].nativeElement.textContent).toContain('2025-2026');
+    const table = fixture.debugElement.query(By.css('[data-testid="school-years-table"]'));
+    expect(table).not.toBeNull();
+    const links = table.queryAll(By.css('a[href*="/academic-calendar/school-years/"]'));
+    expect(links.length).toBe(1);
+    expect(links[0].nativeElement.textContent).toContain('Abrir detalle');
+    expect(table.nativeElement.textContent).toContain('2025-2026');
+    expect(table.nativeElement.textContent).toContain('sept. 2025');
+    // La píldora de secciones ya no se renderiza en este listado.
+    expect(fixture.debugElement.query(By.css('stl-section-tabs'))).toBeNull();
   });
 
   it('shows the status label of the school year', async () => {
@@ -115,23 +120,53 @@ describe('SchoolYearsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Vigente');
   });
 
-  it('shows a Load more button when there are more pages', async () => {
+  it('shows open_terms/term_count in the Lapsos column', async () => {
+    await createComponent();
+    initialRequest.flush(pageOf([schoolYearFixture]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('2 de 3 abiertos');
+  });
+
+  it('shows 0 de 0 for a school year without terms', async () => {
+    await createComponent();
+    initialRequest.flush(pageOf([{ ...schoolYearFixture, term_count: 0, open_terms: 0 }]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('0 de 0');
+  });
+
+  it('navigates between pages with controls instead of a load-more button', async () => {
     await createComponent();
     initialRequest.flush(pageOf([schoolYearFixture], 1, 2));
     fixture.detectChanges();
-    const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
-    expect(btn).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).toBeNull();
+    const next = fixture.debugElement.query(By.css('[data-testid="next-page"]'));
+    expect(next).not.toBeNull();
+    expect((next.nativeElement as HTMLButtonElement).disabled).toBe(false);
+    (next.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const second = http.expectOne(
+      (r) =>
+        r.url === `${environment.apiBaseUrl}/school-years` &&
+        r.params.get('page') === '2' &&
+        r.params.get('page_size') === '12',
+    );
+    second.flush(pageOf([schoolYearFixture], 2, 2));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Página 2 de 2');
+    expect((fixture.nativeElement.querySelector('[data-testid="prev-page"]') as HTMLButtonElement).disabled).toBe(false);
+    expect((fixture.nativeElement.querySelector('[data-testid="next-page"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('hides the Load more button on the last page', async () => {
+  it('disables both page controls on a single page', async () => {
     await createComponent();
     initialRequest.flush(pageOf([schoolYearFixture], 1, 1));
     fixture.detectChanges();
-    const btn = fixture.debugElement.query(By.css('[data-testid="load-more"]'));
-    expect(btn).toBeNull();
+    expect((fixture.nativeElement.querySelector('[data-testid="prev-page"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((fixture.nativeElement.querySelector('[data-testid="next-page"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('submits POST /school-years with year_start derived from the selected chip', async () => {
+  it('exposes the create button with the new label and submits POST /school-years', async () => {
     await createComponent();
     initialRequest.flush(pageOf([]));
     fixture.detectChanges();
@@ -141,6 +176,7 @@ describe('SchoolYearsListComponent', () => {
       By.css('[data-testid="open-create"]'),
     );
     expect(openBtn).not.toBeNull();
+    expect((openBtn.nativeElement as HTMLButtonElement).textContent).toContain('Nuevo año escolar');
     (openBtn.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -182,6 +218,21 @@ describe('SchoolYearsListComponent', () => {
       ...schoolYearFixture,
       name: `Año Escolar ${targetYear}-${targetYear + 1}`,
       code: `${targetYear}-${targetYear + 1}`,
+      term_count: 3,
+      open_terms: 0,
     });
+    fixture.detectChanges();
+    // El backend devuelve los conteos del año recién creado: se muestran tal cual.
+    expect(fixture.nativeElement.textContent).toContain('0 de 3 abiertos');
+  });
+
+  it('offers a retry when loading fails', async () => {
+    await createComponent();
+    initialRequest.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No se pudo conectar con el servidor');
+    (fixture.nativeElement.querySelector('[data-testid="load-error"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${environment.apiBaseUrl}/school-years`).flush(pageOf([]));
   });
 });

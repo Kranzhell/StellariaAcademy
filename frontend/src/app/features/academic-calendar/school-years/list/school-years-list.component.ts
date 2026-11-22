@@ -13,7 +13,6 @@ import {
   SchoolYearResponse,
 } from '@features/academic-calendar/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 // =============================================================================
 // SchoolYearsListComponent
@@ -21,6 +20,7 @@ import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/secti
 // Listado paginado (page/page_size) de años escolares con creación guiada por
 // selector de año. El backend deriva `code`/`name` del año elegido y crea los
 // 3 lapsos en la misma transacción; el modal solo previsualiza fechas.
+// La tabla densa de escritorio muestra `open_terms/term_count` sin N+1.
 // =============================================================================
 
 interface LapsoPreview {
@@ -34,16 +34,11 @@ const PAGE_SIZE = 12;
 
 @Component({
   selector: 'stl-school-years-list',
-  imports: [RouterLink, IconComponent, SectionTabsComponent],
+  imports: [RouterLink, IconComponent],
   templateUrl: './school-years-list.component.html',
   styleUrl: './school-years-list.component.scss',
 })
 export class SchoolYearsListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Años', route: '/academic-calendar/school-years' },
-    { label: 'Niveles', route: '/academic-calendar/academic-levels' },
-  ];
-
   @ViewChild('createDialog') private createDialogRef!: ElementRef<HTMLDialogElement>;
 
   private readonly academicCalendar = inject(AcademicCalendarService);
@@ -52,7 +47,7 @@ export class SchoolYearsListComponent {
 
   protected readonly canManage = computed(() => this.session.can(Permission.AcademicCalendarManage));
 
-  protected readonly items = signal<SchoolYearResponse[]>([]);
+  protected readonly items = signal<readonly SchoolYearResponse[]>([]);
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
@@ -60,9 +55,25 @@ export class SchoolYearsListComponent {
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly hasMore = computed(() => this.page() < this.totalPages());
-  protected readonly isEmpty = computed(() => this.items().length === 0 && !this.loading() && !this.loadError());
+  protected readonly isEmpty = computed(
+    () => this.items().length === 0 && !this.loading() && !this.loadError(),
+  );
+  protected readonly canGoPrevious = computed(() => this.page() > 1 && !this.loading());
+  protected readonly canGoNext = computed(() => this.page() < this.totalPages() && !this.loading());
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
+
+  /** Ventana de hasta 5 números de página alrededor de la actual. */
+  protected readonly visiblePages = computed<readonly number[]>(() => {
+    const total = this.totalPages();
+    const current = this.page();
+    const start = Math.max(1, Math.min(current - 2, Math.max(1, total - 4)));
+    const end = Math.min(total, start + 4);
+    const pages: number[] = [];
+    for (let p = start; p <= end; p += 1) {
+      pages.push(p);
+    }
+    return pages;
+  });
 
   // ── Estado del formulario de creación ───────────────────────────────────
 
@@ -185,6 +196,7 @@ export class SchoolYearsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (created) => {
+          // El backend devuelve el año creado ya con sus conteos de lapsos.
           this.items.update((current) => [created, ...current]);
           this.submitting.set(false);
           this.closeCreateDialog();
@@ -204,9 +216,7 @@ export class SchoolYearsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
-          this.items.update((current) =>
-            page === 1 ? result.items : [...current, ...result.items],
-          );
+          this.items.set(result.items);
           this.page.set(result.page);
           this.totalPages.set(result.total_pages);
           this.loading.set(false);
@@ -217,16 +227,17 @@ export class SchoolYearsListComponent {
         },
       });
   }
+
   protected retryLoad(): void {
     this.loadError.set(null);
     this.loadPage(1);
   }
 
-
-  protected loadMore(): void {
-    if (this.hasMore() && !this.loading()) {
-      this.loadPage(this.page() + 1);
+  protected goToPage(page: number): void {
+    if (page < 1 || page > this.totalPages() || page === this.page() || this.loading()) {
+      return;
     }
+    this.loadPage(page);
   }
 
   protected formatDateRange(start: string, end: string): string {
@@ -247,6 +258,13 @@ export class SchoolYearsListComponent {
       year: 'numeric',
     };
     return new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(value));
+  }
+
+  /** «2 de 3 abiertos»; un año sin lapsos muestra «0 de 0». */
+  protected termsLabel(row: SchoolYearResponse): string {
+    return row.term_count === 0
+      ? '0 de 0'
+      : `${row.open_terms} de ${row.term_count} abiertos`;
   }
 }
 

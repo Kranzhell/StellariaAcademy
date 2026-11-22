@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <a routerLink="/academic-calendar" class="text-sm text-(--stl-ink-muted) hover:text-(--stl-ink)">
+    <a routerLink="/academic-calendar" class="text-sm text-(--stl-ink-muted) hover:text-(--stl-ink) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
       ← Calendario académico
     </a>
     <div class="flex items-center justify-between gap-4 flex-wrap">
@@ -10,73 +10,152 @@
         type="button"
         data-testid="open-create"
         (click)="openCreateDialog()"
-        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
         <stl-icon name="add" class="text-lg" />
-        Crear año escolar
+        Nuevo año escolar
       </button>
       }
     </div>
   </header>
 
-  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones del calendario" />
-
-    @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
-      <p class="font-medium">No se pudo cargar la información</p>
-      <p class="text-sm mt-1">{{ err }}</p>
-      <button
-        type="button"
-        (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
-        <stl-icon name="refresh" class="text-base" />
-        Reintentar
-      </button>
-    </div>
+  @if (loadError(); as err) {
+  <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
+    <p class="font-medium">No se pudo cargar la información</p>
+    <p class="text-sm mt-1">{{ err }}</p>
+    <button
+      type="button"
+      (click)="retryLoad()"
+      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
+      <stl-icon name="refresh" class="text-base" />
+      Reintentar
+    </button>
+  </div>
   } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
-      No hay años escolares registrados todavía.
-    </div>
+  <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+    No hay años escolares registrados todavía.
+  </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
+    <!-- Tabla densa (escritorio ≥ 768px, ancho completo) -->
+    <div data-testid="school-years-table" class="hidden md:block overflow-x-auto border border-(--stl-border-subtle) rounded-xl bg-(--stl-card)">
+      <table class="w-full border-collapse text-sm">
+        <thead>
+          <tr class="text-xs uppercase tracking-wide text-(--stl-ink-muted) bg-(--stl-sunken)">
+            <th scope="col" class="text-left font-semibold px-4 py-2.5">Año</th>
+            <th scope="col" class="text-left font-semibold px-4 py-2.5">Rango de fechas</th>
+            <th scope="col" class="text-left font-semibold px-4 py-2.5">Lapsos</th>
+            <th scope="col" class="text-left font-semibold px-4 py-2.5">Estado</th>
+            <th scope="col" class="text-right font-semibold px-4 py-2.5">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (year of items(); track year.id) {
+            <tr class="border-t border-(--stl-border-subtle) hover:bg-(--stl-sunken)">
+              <td class="px-4 py-2.5 align-middle">
+                <span class="block font-medium text-(--stl-ink) tabular-nums">{{ year.code }}</span>
+                <span class="block text-xs text-(--stl-ink-muted)">{{ year.name }}</span>
+              </td>
+              <td class="px-4 py-2.5 align-middle text-(--stl-ink-muted) tabular-nums whitespace-nowrap">
+                {{ formatDateRange(year.start_date, year.end_date) }}
+              </td>
+              <td class="px-4 py-2.5 align-middle text-(--stl-ink) tabular-nums whitespace-nowrap">
+                {{ termsLabel(year) }}
+              </td>
+              <td class="px-4 py-2.5 align-middle">
+                <span
+                  class="text-xs px-2 py-0.5 rounded-full shrink-0 font-medium"
+                  [class.bg-(--stl-info-bg)]="year.status === 'active'"
+                  [class.text-(--stl-info)]="year.status === 'active'"
+                  [class.bg-(--stl-sunken)]="year.status !== 'active'"
+                  [class.text-(--stl-ink-muted)]="year.status !== 'active'">
+                  {{ statusLabel[year.status] }}
+                </span>
+              </td>
+              <td class="px-4 py-2.5 text-right align-middle">
+                <a
+                  [routerLink]="['/academic-calendar/school-years', year.id]"
+                  class="inline-flex items-center gap-1 text-sm font-medium text-(--stl-info) hover:text-(--stl-accent-solid) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring) rounded">
+                  Abrir detalle
+                  <stl-icon name="arrow_forward" class="text-base" />
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Tarjetas (móvil < 768px) -->
+    <ul class="grid gap-3 sm:grid-cols-2 md:hidden">
       @for (year of items(); track year.id) {
         <li>
           <a
             [routerLink]="['/academic-calendar/school-years', year.id]"
-            class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
+            class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <h2 class="font-medium text-(--stl-ink)">{{ year.name }}</h2>
-                <p class="text-sm text-(--stl-ink-muted)">{{ year.code }}</p>
+                <h2 class="font-medium text-(--stl-ink) tabular-nums">{{ year.code }}</h2>
+                <p class="text-sm text-(--stl-ink-muted)">{{ year.name }}</p>
               </div>
               <span
                 class="text-xs px-2 py-0.5 rounded-full shrink-0 font-medium"
                 [class.bg-(--stl-info-bg)]="year.status === 'active'"
                 [class.text-(--stl-info)]="year.status === 'active'"
-                [class.bg-(--stl-sunken)]="year.status === 'planned'"
-                [class.text-(--stl-accent-text)]="year.status === 'planned'"
-                [class.bg-(--stl-sunken)]="year.status === 'closed'"
-                [class.text-(--stl-ink-muted)]="year.status === 'closed'">
+                [class.bg-(--stl-sunken)]="year.status !== 'active'"
+                [class.text-(--stl-ink-muted)]="year.status !== 'active'">
                 {{ statusLabel[year.status] }}
               </span>
             </div>
-            <p class="text-sm text-(--stl-ink-muted)">
+            <p class="text-sm text-(--stl-ink-muted) tabular-nums">
               {{ formatDateRange(year.start_date, year.end_date) }}
             </p>
+            <p class="text-xs text-(--stl-ink-muted) tabular-nums">{{ termsLabel(year) }}</p>
           </a>
         </li>
       }
     </ul>
 
-    @if (hasMore()) {
+    <!-- Paginación (sustituye al antiguo «Cargar más») -->
+    <nav
+      aria-label="Paginación de años escolares"
+      class="flex flex-wrap items-center justify-center gap-2 mt-2">
       <button
         type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        Cargar más
+        data-testid="prev-page"
+        aria-label="Página anterior"
+        (click)="goToPage(page() - 1)"
+        [disabled]="!canGoPrevious()"
+        class="grid place-items-center size-9 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
+        <stl-icon name="chevron_left" class="text-lg" />
       </button>
-    }
+      @for (p of visiblePages(); track p) {
+        <button
+          type="button"
+          [attr.data-testid]="'page-' + p"
+          [attr.aria-current]="p === page() ? 'page' : null"
+          (click)="goToPage(p)"
+          [disabled]="loading()"
+          class="size-9 rounded-lg border text-sm tabular-nums transition-colors hover:bg-(--stl-sunken) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)"
+          [class.border-(--stl-accent-solid)]="p === page()"
+          [class.bg-(--stl-accent-solid)]="p === page()"
+          [class.text-(--stl-accent-on)]="p === page()"
+          [class.border-(--stl-border-subtle)]="p !== page()"
+          [class.text-(--stl-ink-muted)]="p !== page()">
+          {{ p }}
+        </button>
+      }
+      <button
+        type="button"
+        data-testid="next-page"
+        aria-label="Página siguiente"
+        (click)="goToPage(page() + 1)"
+        [disabled]="!canGoNext()"
+        class="grid place-items-center size-9 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
+        <stl-icon name="chevron_right" class="text-lg" />
+      </button>
+      <span class="text-sm text-(--stl-ink-muted) tabular-nums ml-2">
+        Página {{ page() }} de {{ totalPages() }}
+      </span>
+    </nav>
   }
 </section>
 

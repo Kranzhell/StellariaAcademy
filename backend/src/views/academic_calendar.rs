@@ -174,10 +174,16 @@ pub struct SchoolYearResponse {
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
     pub status: String,
+    /// Lapsos del año (0 si no tiene ninguno).
+    pub term_count: u8,
+    /// Lapsos abiertos del año.
+    pub open_terms: u8,
 }
 
-impl From<&school_years::Model> for SchoolYearResponse {
-    fn from(model: &school_years::Model) -> Self {
+impl SchoolYearResponse {
+    /// Compone la respuesta con los conteos de lapsos calculados en servidor.
+    #[must_use]
+    pub fn with_term_counts(model: &school_years::Model, term_count: u8, open_terms: u8) -> Self {
         Self {
             id: model.id,
             code: model.code.clone(),
@@ -185,7 +191,15 @@ impl From<&school_years::Model> for SchoolYearResponse {
             start_date: model.start_date,
             end_date: model.end_date,
             status: status_to_str(model.status).to_string(),
+            term_count,
+            open_terms,
         }
+    }
+}
+
+impl From<&school_years::Model> for SchoolYearResponse {
+    fn from(model: &school_years::Model) -> Self {
+        Self::with_term_counts(model, 0, 0)
     }
 }
 

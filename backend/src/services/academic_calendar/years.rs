@@ -1,5 +1,7 @@
 //! Casos de uso del calendario académico: años escolares.
 
+use std::collections::HashMap;
+
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -11,7 +13,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::SchoolYearStatus,
-        academic_terms::ActiveModel as TermActive,
+        academic_terms::{self, ActiveModel as TermActive},
         school_years::{ActiveModel as SchoolYearActive, Model as SchoolYear},
     },
     services::audit::{self, AuditActor, action},
@@ -23,6 +25,64 @@ use crate::{
         common::Page,
     },
 };
+
+/// Conteo de lapsos por año en una sola consulta agregada (`GROUP BY`).
+///
+/// Un año sin lapsos no aparece en el resultado y se interpreta como `(0, 0)`
+/// en el llamador. Cero N+1: una única consulta para toda la página.
+async fn term_counts_by_year(
+    db: &impl ConnectionTrait,
+    year_ids: &[Uuid],
+) -> Result<HashMap<Uuid, (u8, u8)>> {
+    if year_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    // Los literales son `int4`: `SUM(int4)` devuelve `int8` (i64) en
+    // PostgreSQL, mientras que `SUM(int8)` devolvería `numeric`.
+    let open_terms: Expr = Expr::case(
+        sea_orm::ColumnTrait::eq(&academic_terms::Column::IsOpen, true),
+        Expr::value(1_i32),
+    )
+    .finally(Expr::value(0_i32))
+    .into();
+    let rows: Vec<(Uuid, i64, i64)> = academic_terms::Entity::find()
+        .select_only()
+        .column(academic_terms::Column::SchoolYearId)
+        .column_as(
+            sea_orm::ExprTrait::count(Expr::col(academic_terms::Column::Id)),
+            "term_count",
+        )
+        .column_as(sea_orm::ExprTrait::sum(open_terms), "open_terms")
+        .filter(academic_terms::Column::SchoolYearId.is_in(year_ids.to_vec()))
+        .group_by(academic_terms::Column::SchoolYearId)
+        .into_tuple()
+        .all(db)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(year_id, total, open)| {
+            (
+                year_id,
+                (
+                    u8::try_from(total).unwrap_or(u8::MAX),
+                    u8::try_from(open).unwrap_or(u8::MAX),
+                ),
+            )
+        })
+        .collect())
+}
+
+/// Respuesta de un año con sus conteos de lapsos (1 consulta agregada).
+async fn response_with_counts(
+    db: &DatabaseConnection,
+    year: &SchoolYear,
+) -> Result<SchoolYearResponse> {
+    let counts = term_counts_by_year(db, &[year.id]).await?;
+    let (term_count, open_terms) = counts.get(&year.id).copied().unwrap_or((0, 0));
+    Ok(SchoolYearResponse::with_term_counts(
+        year, term_count, open_terms,
+    ))
+}
 
 /// Payload completo para persistir un año escolar y sus tres lapsos.
 pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<SchoolYearResponse> {
@@ -93,7 +153,7 @@ pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<S
     }
 
     txn.commit().await?;
-    Ok(SchoolYearResponse::from(&year))
+    response_with_counts(&ctx.db, &year).await
 }
 
 /// Lista años escolares paginados (`page`/`page_size`), recientes primero.
@@ -108,17 +168,22 @@ pub async fn list(
         .transpose()
         .map_err(errors::validation_error)?;
     let page = SchoolYear::paginate(&ctx.db, &query.pagination, status).await?;
-    Ok(Page::from_query(page))
+    let year_ids: Vec<Uuid> = page.page.iter().map(|year| year.id).collect();
+    let counts = term_counts_by_year(&ctx.db, &year_ids).await?;
+    Ok(Page::map(page, |year| {
+        let (term_count, open_terms) = counts.get(&year.id).copied().unwrap_or((0, 0));
+        SchoolYearResponse::with_term_counts(&year, term_count, open_terms)
+    }))
 }
 
-/// Devuelve un año escolar por id.
+/// Devuelve un año escolar por id, con sus conteos de lapsos.
 ///
 /// # Errors
 ///
 /// Cuando no existe.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SchoolYearResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
-    Ok(SchoolYearResponse::from(&year))
+    response_with_counts(&ctx.db, &year).await
 }
 
 /// Edita fechas y aplica transiciones de estado unidireccionales.
@@ -139,7 +204,7 @@ pub async fn update(
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
 
     if req.start_date.is_none() && req.end_date.is_none() && req.status.is_none() {
-        return Ok(SchoolYearResponse::from(&year));
+        return response_with_counts(&ctx.db, &year).await;
     }
 
     let requested_status = match req.status.as_deref() {
@@ -240,7 +305,7 @@ pub async fn update(
     }
 
     txn.commit().await?;
-    Ok(SchoolYearResponse::from(&updated))
+    response_with_counts(&ctx.db, &updated).await
 }
 
 /// Fechas oficiales de los tres lapsos, recortadas al rango del año.

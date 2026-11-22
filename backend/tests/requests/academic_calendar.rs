@@ -5,7 +5,7 @@ use stellaria_core::models::{
         sea_orm_active_enums::{AcademicStage, QualitativeEbra},
         term_subject_results,
     },
-    academic_levels,
+    academic_levels, academic_terms,
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -152,6 +152,67 @@ async fn list_school_years_is_paginated_and_recent_first() {
     assert_eq!(body["total_pages"], 2);
     assert_eq!(body["items"].as_array().expect("items").len(), 1);
     assert_eq!(body["items"][0]["code"], "2025-2026");
+}
+
+#[tokio::test]
+async fn school_year_responses_report_term_counts_and_open_terms() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+
+    let empty = create_year(&app, &token, json!({ "year_start": 2036 })).await;
+    let empty_id = empty["id"].as_str().expect("year id").to_string();
+    let empty_uuid = Uuid::parse_str(&empty_id).expect("valid year uuid");
+    academic_terms::Entity::delete_many()
+        .filter(academic_terms::Column::SchoolYearId.eq(empty_uuid))
+        .exec(&app.app_context.db)
+        .await
+        .expect("terms should be removable in the fixture");
+
+    let full = create_year(&app, &token, json!({ "year_start": 2037 })).await;
+    let full_id = full["id"].as_str().expect("year id").to_string();
+    let full_uuid = Uuid::parse_str(&full_id).expect("valid year uuid");
+    let mut terms = academic_terms::Entity::find()
+        .filter(academic_terms::Column::SchoolYearId.eq(full_uuid))
+        .all(&app.app_context.db)
+        .await
+        .expect("terms should load");
+    terms.sort_by_key(|term| term.term_number);
+    assert_eq!(terms.len(), 3);
+    for term in terms.iter().take(2) {
+        let mut active: academic_terms::ActiveModel = term.clone().into();
+        active.is_open = ActiveValue::Set(true);
+        active
+            .update(&app.app_context.db)
+            .await
+            .expect("term should open");
+    }
+
+    let (status, detail) =
+        get_json(&app, &format!("/api/v1/school-years/{empty_id}"), &token).await;
+    assert_eq!(status, 200, "{detail}");
+    assert_eq!(detail["term_count"], 0);
+    assert_eq!(detail["open_terms"], 0);
+
+    let (status, detail) = get_json(&app, &format!("/api/v1/school-years/{full_id}"), &token).await;
+    assert_eq!(status, 200, "{detail}");
+    assert_eq!(detail["term_count"], 3);
+    assert_eq!(detail["open_terms"], 2);
+
+    let (status, body) = get_json(&app, "/api/v1/school-years?page=1&page_size=100", &token).await;
+    assert_eq!(status, 200, "{body}");
+    let items = body["items"].as_array().expect("items");
+    let empty_item = items
+        .iter()
+        .find(|item| item["id"] == empty_id)
+        .expect("empty year in list");
+    assert_eq!(empty_item["term_count"], 0);
+    assert_eq!(empty_item["open_terms"], 0);
+    let full_item = items
+        .iter()
+        .find(|item| item["id"] == full_id)
+        .expect("full year in list");
+    assert_eq!(full_item["term_count"], 3);
+    assert_eq!(full_item["open_terms"], 2);
 }
 
 #[tokio::test]
