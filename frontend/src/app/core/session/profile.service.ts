@@ -59,10 +59,14 @@ export class ProfileService {
   readonly profile$: Observable<CurrentUserProfile | null> = this.refreshes.pipe(
     startWith(undefined),
     switchMap(() =>
-      this.identity.current().pipe(
-        // Sin perfil disponible los componentes caen al usuario de la sesión.
-        catchError(() => of<CurrentUserProfile | null>(null)),
-      ),
+      // Sin sesión no hay token que enviar: emitir null sin pedir /auth/current
+      // evita un segundo 401 cuando el interceptor acaba de cerrar la sesión.
+      this.session.isLoggedIn()
+        ? this.identity.current().pipe(
+            // Sin perfil disponible los componentes caen al usuario de la sesión.
+            catchError(() => of<CurrentUserProfile | null>(null)),
+          )
+        : of<CurrentUserProfile | null>(null),
     ),
     shareReplay(REPLAY),
   );

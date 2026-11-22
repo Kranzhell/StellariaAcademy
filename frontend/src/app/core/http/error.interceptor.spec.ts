@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_REDIRECT, PendingRedirectService } from '@core/auth/pending-redirect.service';
 import { SessionService } from '@core/session/session.service';
 
 import { errorInterceptor } from './error.interceptor';
@@ -73,7 +74,9 @@ describe('errorInterceptor', () => {
       email: 'director@example.com',
       role: 'director',
     });
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const pending = TestBed.inject(PendingRedirectService);
+    pending.remember('/grading/gradebook');
 
     TestBed.inject(HttpClient)
       .get('/courses')
@@ -85,7 +88,36 @@ describe('errorInterceptor', () => {
     );
 
     expect(session.isLoggedIn()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/identity/login']);
+    // Al expirar la sesión se descarta la ruta previa: el login vuelve al panel.
+    expect(pending.consume()).toBe(DEFAULT_REDIRECT);
+    expect(navigate).toHaveBeenCalledWith('/identity/login', { replaceUrl: true });
+  });
+
+  it('no repite la redirección cuando varias peticiones reciben 401 a la vez', () => {
+    session.start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    for (const path of ['/courses', '/enrollments']) {
+      TestBed.inject(HttpClient).get(path).subscribe({ error: () => undefined });
+    }
+    http.expectOne('/courses').flush(
+      { error: 'unauthorized', description: 'token inválido' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    http.expectOne('/enrollments').flush(
+      { error: 'unauthorized', description: 'token inválido' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it('delivers 401 from /auth/login to the caller without touching the session', () => {

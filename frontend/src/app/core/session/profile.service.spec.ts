@@ -68,6 +68,31 @@ describe('ProfileService', () => {
     http.expectNone(`${environment.apiBaseUrl}/auth/current`);
   });
 
+  it('no pide /auth/current sin sesión: un 401 no provoca un segundo 401', () => {
+    http.expectOne(`${environment.apiBaseUrl}/auth/current`).flush(profile('Ana'));
+
+    session.clear();
+    TestBed.flushEffects();
+
+    // Al caducar la sesión el perfil pasa a null sin nueva petición HTTP.
+    expect(service.profile()).toBeNull();
+    http.expectNone(`${environment.apiBaseUrl}/auth/current`);
+
+    session.start({
+      token: 'jwt-nuevo',
+      username: 'nuevo',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-0000000000c1',
+      employee_id: null,
+      email: 'nuevo@stellaria.local',
+      role: Role.Director,
+    });
+    TestBed.flushEffects();
+
+    http.expectOne(`${environment.apiBaseUrl}/auth/current`).flush(profile('Nuevo'));
+    expect(service.profile()?.first_names).toBe('Nuevo');
+  });
+
   it('refresh() invalida la caché y vuelve a consultar /auth/current', () => {
     http.expectOne(`${environment.apiBaseUrl}/auth/current`).flush(profile('Ana'));
     expect(service.profile()?.username).toBe('Ana');

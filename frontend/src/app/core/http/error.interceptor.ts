@@ -32,9 +32,16 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
       if (err.status === 401 && !AUTH_BYPASS_PATHS.some((p) => req.url.includes(p))) {
-        session.clear();
-        pendingRedirect.remember(router.url);
-        void router.navigate(['/identity/login']);
+        // Solo la primera respuesta 401 cierra la sesión: varias peticiones en
+        // vuelo pueden expirar a la vez y no queremos navegaciones duplicadas.
+        if (session.isLoggedIn()) {
+          pendingRedirect.clear();
+          session.clear();
+          // Al caducar la sesión NO se recuerda la ruta anterior: el reingreso
+          // empieza en el panel. `replaceUrl` descarta la ruta rota del historial
+          // para que el login no dependa de recargar con F5.
+          void router.navigateByUrl('/identity/login', { replaceUrl: true });
+        }
       }
 
       const body = err.error as
