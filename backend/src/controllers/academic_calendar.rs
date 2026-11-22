@@ -100,6 +100,17 @@ async fn update_term(
     format::json(terms::update(&ctx, year_id, term_id, &params, &actor).await?)
 }
 
+/// Vista previa del impacto de cerrar el lapso (Bloque 5). Mismo permiso que
+/// `update_term` porque anticipa una operación de gestión del calendario.
+#[debug_handler]
+async fn close_term_impact(
+    State(ctx): State<AppContext>,
+    Path((year_id, term_id)): Path<(Uuid, Uuid)>,
+    _: RequirePermission<AcademicCalendarManage>,
+) -> Result<Response> {
+    format::json(terms::close_impact(&ctx, year_id, term_id).await?)
+}
+
 // ── Academic levels ────────────────────────────────────────────────────────
 
 #[debug_handler]
@@ -144,6 +155,10 @@ pub fn routes() -> Routes {
         .add(
             "/school-years/{year_id}/terms/{term_id}",
             get(get_term).patch(update_term),
+        )
+        .add(
+            "/school-years/{year_id}/terms/{term_id}/close-impact",
+            get(close_term_impact),
         )
         .add("/academic-levels", get(list_levels))
         .add("/academic-levels/{id}", get(get_level).patch(update_level))

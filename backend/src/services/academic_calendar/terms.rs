@@ -1,18 +1,27 @@
 //! Casos de uso del calendario académico: lapsos.
 
 use loco_rs::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, EntityTrait, JoinType, RelationTrait, TransactionTrait,
+    sea_query::{Expr as SqlExpr, ExprTrait as SqlExprTrait},
+};
 use uuid::Uuid;
 
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::SchoolYearStatus,
+        _entities::{
+            academic_levels, course_subjects, courses, enrollments, evaluations,
+            sea_orm_active_enums::{
+                EnrollmentStatus, EvaluationStatus, GradingRegimeType, SchoolYearStatus,
+            },
+            term_subject_results,
+        },
         academic_terms::{self, ActiveModel as TermActive, Model as AcademicTerm},
         school_years::Model as SchoolYear,
     },
     services::audit::{self, AuditActor, action},
-    views::academic_calendar::{AcademicTermResponse, UpdateTermRequest},
+    views::academic_calendar::{AcademicTermResponse, CloseImpactResponse, UpdateTermRequest},
 };
 
 /// Lista los lapsos de un año escolar.
@@ -34,6 +43,88 @@ pub async fn list(ctx: &AppContext, year_id: Uuid) -> Result<Vec<AcademicTermRes
 pub async fn get(ctx: &AppContext, year_id: Uuid, term_id: Uuid) -> Result<AcademicTermResponse> {
     let term = AcademicTerm::find_in_year(&ctx.db, year_id, term_id).await?;
     Ok(AcademicTermResponse::from(&term))
+}
+
+/// Impacto estimado de cerrar un lapso, sin mutar nada.
+///
+/// Tres `COUNT` agregados (cero N+1): evaluaciones en borrador del lapso,
+/// materias activas de Primaria que el cierre consolidaría y matrículas activas
+/// de esas materias aún sin fila en `term_subject_results` para el lapso.
+///
+/// El recorte de Primaria replica el de
+/// `course_subjects::Model::list_active_for_school_year` más el filtro de
+/// régimen de `grading::term_results::ensure_primary_results_for_term`: materias
+/// vivas de cursos vivos del año cuyo nivel es `QualitativePrimary`.
+///
+/// # Errors
+///
+/// Cuando el año o el lapso no existen (o el lapso no pertenece al año), con el
+/// mismo `404` que [`get`], o falla alguna consulta.
+pub async fn close_impact(
+    ctx: &AppContext,
+    year_id: Uuid,
+    term_id: Uuid,
+) -> Result<CloseImpactResponse> {
+    // Misma validación que `get`: el lapso debe existir dentro del año.
+    AcademicTerm::find_in_year(&ctx.db, year_id, term_id).await?;
+
+    let draft_evaluations = evaluations::Entity::find()
+        .filter(evaluations::Column::TermId.eq(term_id))
+        .filter(evaluations::Column::Status.eq(EvaluationStatus::Draft))
+        .filter(evaluations::Column::DeletedAt.is_null())
+        .count(&ctx.db)
+        .await?;
+
+    let primary_subjects_to_consolidate = course_subjects::Entity::find()
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        .join(
+            JoinType::InnerJoin,
+            course_subjects::Relation::Courses.def(),
+        )
+        .filter(courses::Column::SchoolYearId.eq(year_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .join(JoinType::InnerJoin, courses::Relation::AcademicLevels.def())
+        .filter(academic_levels::Column::GradingRegime.eq(GradingRegimeType::QualitativePrimary))
+        .count(&ctx.db)
+        .await?;
+
+    let enrollments_without_result = enrollments::Entity::find()
+        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .join(JoinType::InnerJoin, enrollments::Relation::Courses.def())
+        .filter(courses::Column::SchoolYearId.eq(year_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .join(JoinType::InnerJoin, courses::Relation::AcademicLevels.def())
+        .filter(academic_levels::Column::GradingRegime.eq(GradingRegimeType::QualitativePrimary))
+        .join(JoinType::InnerJoin, courses::Relation::CourseSubjects.def())
+        .filter(course_subjects::Column::DeletedAt.is_null())
+        // Un LEFT JOIN por par (materia, matrícula) con el lapso en la condición
+        // del join: `NULL` a la derecha significa que falta consolidar.
+        .join(
+            JoinType::LeftJoin,
+            course_subjects::Relation::TermSubjectResults
+                .def()
+                .on_condition(move |_left, right| {
+                    Condition::all()
+                        .add(<SqlExpr as SqlExprTrait>::eq(
+                            Expr::col((right.clone(), term_subject_results::Column::EnrollmentId)),
+                            Expr::col((enrollments::Entity, enrollments::Column::Id)),
+                        ))
+                        .add(<SqlExpr as SqlExprTrait>::eq(
+                            Expr::col((right, term_subject_results::Column::TermId)),
+                            term_id,
+                        ))
+                }),
+        )
+        .filter(term_subject_results::Column::Id.is_null())
+        .count(&ctx.db)
+        .await?;
+
+    Ok(CloseImpactResponse {
+        draft_evaluations,
+        primary_subjects_to_consolidate,
+        enrollments_without_result,
+    })
 }
 
 /// Edita fechas y apertura de un lapso.

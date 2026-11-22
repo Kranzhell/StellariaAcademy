@@ -1,10 +1,24 @@
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
-use stellaria_core::models::{_entities::sea_orm_active_enums::AcademicStage, academic_levels};
+use stellaria_core::models::{
+    _entities::{
+        sea_orm_active_enums::{AcademicStage, QualitativeEbra},
+        term_subject_results,
+    },
+    academic_levels,
+    users::{self, RegisterParams},
+};
+use uuid::Uuid;
 
 use crate::common::TestApp;
 
-use super::prepare_data;
+use super::{
+    grading::{
+        add_course_subject, create_course, create_employee, create_enrollment, create_evaluation,
+        create_student, create_subject, level_by_number, publish, terms_of_year,
+    },
+    prepare_data,
+};
 
 async fn login_token(app: &TestApp) -> String {
     prepare_data::init_user_login(app).await.token
@@ -496,4 +510,213 @@ async fn academic_calendar_requires_authentication() {
 
     let response = app.server.get("/api/v1/school-years").await;
     assert_eq!(response.status_code(), 401);
+}
+
+// ── Close impact (Bloque 5) ─────────────────────────────────────────────────
+
+/// Año + lapso abierto + curso de Primaria con una sola materia.
+async fn primary_fixture(app: &TestApp, token: &str) -> (String, String, String, String) {
+    let year = create_year(app, token, json!({ "year_start": 2026 })).await;
+    let year_id = year["id"].as_str().expect("year id").to_string();
+    let term_id = terms_of_year(app, token, &year_id).await[0]["id"]
+        .as_str()
+        .expect("term id")
+        .to_string();
+    let level = level_by_number(app, token, "primary", 3).await;
+    let teacher = create_employee(app, token, "DOC-IMPACT", "teacher").await;
+    let subject = create_subject(app, token, "Matemática", false).await;
+    let course = create_course(app, token, &year_id, &level, Some(&teacher)).await;
+    let course_subject = add_course_subject(app, token, &course, &subject, None).await;
+    let (status, _) = patch_json(
+        app,
+        &format!("/api/v1/school-years/{year_id}/terms/{term_id}"),
+        token,
+        json!({ "is_open": true }),
+    )
+    .await;
+    assert_eq!(status, 200, "open term failed");
+    (year_id, term_id, course_subject.id, course)
+}
+
+/// Usuario vinculado a un empleado de un rol concreto, con sesión HTTP.
+async fn session_for(app: &TestApp, employee_id: &str, email: &str) -> String {
+    let user = users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: email
+                .split('@')
+                .next()
+                .unwrap_or("empleado")
+                .replace('-', "_"),
+            email: email.to_string(),
+            password: prepare_data::USER_PASSWORD.to_string(),
+        },
+    )
+    .await
+    .expect("user should be created");
+    let mut active: users::ActiveModel = user.into();
+    active.employee_id = ActiveValue::Set(Some(
+        Uuid::parse_str(employee_id).expect("valid employee uuid"),
+    ));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("user should be linked to the employee");
+    prepare_data::login(app, email, prepare_data::USER_PASSWORD)
+        .await
+        .token
+}
+
+#[tokio::test]
+async fn close_impact_counts_only_draft_evaluations_of_the_term() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let (year_id, term_id, course_subject_id, _) = primary_fixture(&app, &token).await;
+
+    for title in ["Borrador 1", "Borrador 2"] {
+        create_evaluation(&app, &token, &course_subject_id, &term_id, title, None).await;
+    }
+    let published = create_evaluation(
+        &app,
+        &token,
+        &course_subject_id,
+        &term_id,
+        "Publicada",
+        None,
+    )
+    .await;
+    publish(
+        &app,
+        &token,
+        published["id"].as_str().expect("evaluation id"),
+    )
+    .await;
+
+    let (status, body) = get_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}/terms/{term_id}/close-impact"),
+        &token,
+    )
+    .await;
+    assert_eq!(status, 200, "close-impact: {body}");
+    assert_eq!(body["draft_evaluations"], 2, "solo los borradores: {body}");
+}
+
+#[tokio::test]
+async fn close_impact_reports_primary_scope_and_missing_enrollment_results() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let (year_id, term_id, course_subject_id, course_id) = primary_fixture(&app, &token).await;
+
+    let with_result = create_student(&app, &token, "EST-CI-1").await;
+    let without_result = create_student(&app, &token, "EST-CI-2").await;
+    let enrollment_with = create_enrollment(&app, &token, &with_result, &course_id).await;
+    let _enrollment_without = create_enrollment(&app, &token, &without_result, &course_id).await;
+
+    // Solo una de las dos matrículas tiene ya su resultado consolidado.
+    term_subject_results::ActiveModel {
+        enrollment_id: ActiveValue::Set(Uuid::parse_str(&enrollment_with).expect("uuid")),
+        course_subject_id: ActiveValue::Set(Uuid::parse_str(&course_subject_id).expect("uuid")),
+        term_id: ActiveValue::Set(Uuid::parse_str(&term_id).expect("uuid")),
+        qualitative_ebra: ActiveValue::Set(Some(QualitativeEbra::B)),
+        ..Default::default()
+    }
+    .insert(&app.app_context.db)
+    .await
+    .expect("term subject result should be inserted");
+
+    let (status, body) = get_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}/terms/{term_id}/close-impact"),
+        &token,
+    )
+    .await;
+    assert_eq!(status, 200, "close-impact: {body}");
+    assert!(
+        body["primary_subjects_to_consolidate"]
+            .as_u64()
+            .expect("primary subjects count")
+            > 0,
+        "la materia de Primaria cuenta: {body}"
+    );
+    assert_eq!(
+        body["enrollments_without_result"], 1,
+        "falta una fila: {body}"
+    );
+}
+
+#[tokio::test]
+async fn close_impact_requires_academic_calendar_manage_permission() {
+    let app = TestApp::spawn().await;
+    let director = login_token(&app).await;
+    let year = create_year(&app, &director, json!({ "year_start": 2026 })).await;
+    let year_id = year["id"].as_str().expect("year id");
+    let term_id = terms_of_year(&app, &director, year_id).await[0]["id"]
+        .as_str()
+        .expect("term id")
+        .to_string();
+    let path = format!("/api/v1/school-years/{year_id}/terms/{term_id}/close-impact");
+
+    let coordinator = create_employee(&app, &director, "COORD-CI", "coordinator").await;
+    let teacher = create_employee(&app, &director, "DOC-CI-RBAC", "teacher").await;
+    let administrative = create_employee(&app, &director, "ADM-CI", "administrative").await;
+
+    for (label, employee, email, expected) in [
+        ("director", None, "director-ci@test.edu", 200),
+        (
+            "coordinator",
+            Some(coordinator.as_str()),
+            "coordinator-ci@test.edu",
+            200,
+        ),
+        (
+            "teacher",
+            Some(teacher.as_str()),
+            "teacher-ci@test.edu",
+            403,
+        ),
+        (
+            "administrative",
+            Some(administrative.as_str()),
+            "administrative-ci@test.edu",
+            403,
+        ),
+    ] {
+        let token = match employee {
+            Some(employee) => session_for(&app, employee, email).await,
+            None => director.clone(),
+        };
+        let (status, body) = get_json(&app, &path, &token).await;
+        assert_eq!(status, expected, "{label}: {body}");
+        if expected == 403 {
+            assert_eq!(body["error"], "forbidden", "{label}: {body}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn close_impact_returns_not_found_for_unknown_year_or_term() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let year = create_year(&app, &token, json!({ "year_start": 2026 })).await;
+    let year_id = year["id"].as_str().expect("year id");
+    let term_id = terms_of_year(&app, &token, year_id).await[0]["id"]
+        .as_str()
+        .expect("term id")
+        .to_string();
+
+    let unknown = Uuid::new_v4();
+    for (label, path) in [
+        (
+            "año inexistente",
+            format!("/api/v1/school-years/{unknown}/terms/{term_id}/close-impact"),
+        ),
+        (
+            "lapso inexistente",
+            format!("/api/v1/school-years/{year_id}/terms/{unknown}/close-impact"),
+        ),
+    ] {
+        let (status, body) = get_json(&app, &path, &token).await;
+        assert_eq!(status, 404, "{label}: {body}");
+    }
 }

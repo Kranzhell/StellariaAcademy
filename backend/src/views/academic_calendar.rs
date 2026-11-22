@@ -222,6 +222,15 @@ impl From<&academic_terms::Model> for AcademicTermResponse {
     }
 }
 
+/// Impacto estimado de cerrar un lapso (Bloque 5): qué se consolidaría y cuántas
+/// filas faltarían. Solo lectura; no dispara el cierre.
+#[derive(Debug, Serialize)]
+pub struct CloseImpactResponse {
+    pub draft_evaluations: u64,
+    pub primary_subjects_to_consolidate: u64,
+    pub enrollments_without_result: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AcademicLevelResponse {
     pub id: Uuid,
