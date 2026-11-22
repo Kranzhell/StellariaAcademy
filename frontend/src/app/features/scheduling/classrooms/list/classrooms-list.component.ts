@@ -22,7 +22,6 @@ import {
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 @Component({
   selector: 'stl-classrooms-list',
@@ -32,17 +31,11 @@ import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/secti
     TextInputComponent,
     FormDialogComponent,
     IconComponent,
-    SectionTabsComponent,
   ],
   templateUrl: './classrooms-list.component.html',
   styleUrl: './classrooms-list.component.scss',
 })
 export class ClassroomsListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Aulas', route: '/scheduling/classrooms' },
-    { label: 'Bloques horarios', route: '/scheduling/schedule-slots' },
-  ];
-
   private readonly scheduling = inject(SchedulingService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);

@@ -16,7 +16,6 @@ import {
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -39,17 +38,12 @@ const EMPLOYEE_TYPE_LABELS = new Map(EMPLOYEE_TYPES.map((t) => [t.value, t.label
 
 @Component({
   selector: 'stl-employees-list',
-  imports: [ReactiveFormsModule, RouterLink, TextInputComponent, IconComponent, SectionTabsComponent],
+  imports: [ReactiveFormsModule, RouterLink, TextInputComponent, IconComponent],
   templateUrl: './employees-list.component.html',
   styleUrl: './employees-list.component.scss',
 })
 export class EmployeesListComponent {
   protected readonly employeeTypes = EMPLOYEE_TYPES;
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Empleados', route: '/directory/employees' },
-    { label: 'Estudiantes', route: '/directory/students' },
-    { label: 'Representantes', route: '/directory/guardians' },
-  ];
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);

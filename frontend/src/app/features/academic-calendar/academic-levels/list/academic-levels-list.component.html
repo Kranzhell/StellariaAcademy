@@ -10,8 +10,6 @@
     </p>
   </header>
 
-  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones del calendario" />
-
   @if (errorMessage(); as err) {
     <p class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg px-3 py-2" role="alert">
       {{ err }}

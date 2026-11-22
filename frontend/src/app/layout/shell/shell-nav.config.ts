@@ -86,6 +86,21 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         label: 'Calendario',
         icon: 'calendar_month',
         required: [Permission.AcademicCalendarRead],
+        expandable: true,
+        children: [
+          {
+            path: '/academic-calendar/school-years',
+            label: 'Años escolares',
+            icon: 'calendar_month',
+            required: [Permission.AcademicCalendarRead],
+          },
+          {
+            path: '/academic-calendar/academic-levels',
+            label: 'Niveles académicos',
+            icon: 'school',
+            required: [Permission.AcademicCalendarRead],
+          },
+        ],
       },
       ENROLLMENT_NAV_ITEM,
       {
@@ -93,6 +108,21 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         label: 'Horario',
         icon: 'schedule',
         required: [Permission.ScheduleRead],
+        expandable: true,
+        children: [
+          {
+            path: '/scheduling/schedule-slots',
+            label: 'Bloques horarios',
+            icon: 'calendar_month',
+            required: [Permission.ScheduleRead],
+          },
+          {
+            path: '/scheduling/classrooms',
+            label: 'Aulas',
+            icon: 'meeting_room',
+            required: [Permission.ClassroomRead],
+          },
+        ],
       },
     ],
   },
@@ -105,6 +135,27 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         label: 'Directorio',
         icon: 'groups',
         required: [Permission.PersonRead],
+        expandable: true,
+        children: [
+          {
+            path: '/directory/students',
+            label: 'Estudiantes',
+            icon: 'school',
+            required: [Permission.StudentRead],
+          },
+          {
+            path: '/directory/employees',
+            label: 'Empleados',
+            icon: 'badge',
+            required: [Permission.EmployeeRead],
+          },
+          {
+            path: '/directory/guardians',
+            label: 'Representantes',
+            icon: 'family_restroom',
+            required: [Permission.GuardianRead],
+          },
+        ],
       },
     ],
   },
@@ -157,8 +208,14 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
     label: 'Sistema',
     items: [
       {
+        path: '/identity/users',
+        label: 'Usuarios',
+        icon: 'manage_accounts',
+        required: [Permission.UserRead],
+      },
+      {
         path: '/settings/school-profile',
-        label: 'Identidad',
+        label: 'Perfil escolar',
         icon: 'school',
         required: [Permission.SchoolProfileManage],
       },
@@ -259,9 +316,10 @@ const ROUTE_LABELS: Readonly<Record<string, string>> = {
   evaluations: 'Evaluaciones',
   'term-results': 'Resultados por lapso',
   'annual-results': 'Resultados anuales',
-  'school-profile': 'Identidad',
+  'school-profile': 'Perfil escolar',
   identity: 'Mi cuenta',
   account: 'Mi cuenta',
+  users: 'Usuarios',
   students: 'Estudiantes',
   employees: 'Empleados',
   guardians: 'Representantes',
@@ -301,6 +359,12 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
     }
   }
 
+  // La administración de cuentas comparte prefijo con «Mi cuenta», pero su
+  // breadcrumb es propio y no debe quedar como «Mi cuenta / Users».
+  if (/^\/identity\/users(?:[/?]|$)/.test(path)) {
+    return ['Sistema', 'Usuarios'];
+  }
+
   const segments = path.split('/').filter(Boolean);
   return segments
     .filter((segment) => !UUID_RE.test(segment))
@@ -309,5 +373,5 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
 
 /** Las tablas densas pueden usar el ancho completo del viewport. */
 export function isFullBleedRoute(url: string): boolean {
-  return /^\/(?:grading\/gradebook|enrollment\/enrollments)(?:[/?]|$)/.test(url);
+  return /^\/(?:grading\/gradebook|enrollment\/enrollments|academic-calendar\/school-years|identity\/users)(?:[/?]|$)/.test(url);
 }

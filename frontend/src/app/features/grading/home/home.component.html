@@ -123,36 +123,5 @@
         <p class="text-sm text-(--stl-ink-muted)">Boletín integral de tu sección como docente guía.</p>
       </a>
     </div>
-  } @else {
-  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    <a
-      routerLink="/grading/evaluations"
-      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
-      <stl-icon name="edit_note" class="text-(--stl-accent-solid) text-2xl" />
-      <h2 class="font-medium text-(--stl-ink)">Evaluaciones</h2>
-      <p class="text-sm text-(--stl-ink-muted)">Listado paginado de evaluaciones por materia y lapso.</p>
-    </a>
-    <a
-      routerLink="/grading/term-results"
-      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
-      <stl-icon name="summarize" class="text-(--stl-accent-solid) text-2xl" />
-      <h2 class="font-medium text-(--stl-ink)">Resultados por lapso</h2>
-      <p class="text-sm text-(--stl-ink-muted)">Cálculo final de cada materia al cierre del lapso.</p>
-    </a>
-    <a
-      routerLink="/grading/annual-results"
-      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
-      <stl-icon name="workspace_premium" class="text-(--stl-accent-solid) text-2xl" />
-      <h2 class="font-medium text-(--stl-ink)">Resultados anuales</h2>
-      <p class="text-sm text-(--stl-ink-muted)">Definitiva anual por materia, CEIL y reparación.</p>
-    </a>
-    <a
-      routerLink="/grading/report-card"
-      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
-      <stl-icon name="description" class="text-(--stl-accent-solid) text-2xl" />
-      <h2 class="font-medium text-(--stl-ink)">Boletín final</h2>
-      <p class="text-sm text-(--stl-ink-muted)">Boletín integral por matrícula con literal del grado.</p>
-    </a>
-  </div>
   }
 </section>

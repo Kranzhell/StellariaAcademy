@@ -95,7 +95,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(navLabels()).toContain('Boletines');
   });
 
-  it('Dirección ve los seis ítems de Calificaciones y el de Identidad, sin Notas', () => {
+  it('Dirección ve los seis ítems de Calificaciones y el de Perfil escolar, sin Notas', () => {
     setup(Role.Director);
     const labels = navLabels();
     for (const expected of [
@@ -109,7 +109,8 @@ describe('ShellComponent — 01 · Layout & Components', () => {
       'Resultados por lapso',
       'Resultados anuales',
       'Boletines',
-      'Identidad',
+      'Perfil escolar',
+      'Usuarios',
     ]) {
       expect(labels).toContain(expected);
     }
@@ -118,13 +119,15 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(labels).not.toContain('Planilla de Notas');
   });
 
-  it('solo Dirección ve Identidad; Admin ve el resto sin Identidad', () => {
+  it('Perfil escolar es solo de Dirección; Usuarios es de Dirección y Coordinación', () => {
     setup(Role.Administrative);
     expect(navLabels()).toContain('Directorio');
     expect(navLabels()).toContain('Boletines');
-    expect(navLabels()).not.toContain('Identidad');
+    expect(navLabels()).not.toContain('Perfil escolar');
+    expect(navLabels()).not.toContain('Usuarios');
     setup(Role.Coordinator);
-    expect(navLabels()).not.toContain('Identidad');
+    expect(navLabels()).toContain('Usuarios');
+    expect(navLabels()).not.toContain('Perfil escolar');
   });
 
   it('Mi cuenta vive solo en el menú de perfil, nunca en los grupos de navegación', () => {
@@ -203,6 +206,27 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(
       fixture.debugElement.query(By.css('button[aria-label="Ocultar Matrícula"]')),
     ).not.toBeNull();
+  });
+
+  it('Directorio, Calendario y Horario despliegan sus sub-ítems bajo demanda', () => {
+    setup(Role.Director);
+    const accordions: ReadonlyArray<readonly [string, readonly string[]]> = [
+      ['Directorio', ['Estudiantes', 'Empleados', 'Representantes']],
+      ['Calendario', ['Años escolares', 'Niveles académicos']],
+      ['Horario', ['Bloques horarios', 'Aulas']],
+    ];
+    for (const [parent, children] of accordions) {
+      expect(navLabels()).not.toContain(children[0]);
+      const toggle = fixture.debugElement.query(
+        By.css(`button[aria-label="Mostrar ${parent}"]`),
+      );
+      expect(toggle).not.toBeNull();
+      (toggle.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+      for (const child of children) {
+        expect(navLabels()).toContain(child);
+      }
+    }
   });
 
   it('el docente ve el breadcrumb de Mi Curso y su tabla a ancho fluido', async () => {

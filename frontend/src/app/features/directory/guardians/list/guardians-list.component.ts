@@ -25,7 +25,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -55,7 +54,6 @@ const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
     PersonLookupComponent,
     SelectComponent,
     TextInputComponent,
-    SectionTabsComponent,
   ],
   templateUrl: './guardians-list.component.html',
   styleUrl: './guardians-list.component.scss',
@@ -63,11 +61,6 @@ const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
 export class GuardiansListComponent {
   protected readonly createFormId = 'create-guardian-form';
   protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Empleados', route: '/directory/employees' },
-    { label: 'Estudiantes', route: '/directory/students' },
-    { label: 'Representantes', route: '/directory/guardians' },
-  ];
 
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);

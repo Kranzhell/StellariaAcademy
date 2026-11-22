@@ -84,6 +84,8 @@ const activeYear: SchoolYearResponse = {
   start_date: '2026-09-01',
   end_date: '2027-07-31',
   status: 'active',
+  term_count: 3,
+  open_terms: 1,
 };
 
 const api = (path: string) => `${environment.apiBaseUrl}${path}`;

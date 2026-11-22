@@ -11,7 +11,6 @@ import {
   STAGE_LABEL,
 } from '@features/academic-calendar/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 // =============================================================================
 // AcademicLevelsListComponent
@@ -29,16 +28,11 @@ interface StageGroup {
 
 @Component({
   selector: 'stl-academic-levels-list',
-  imports: [RouterLink, IconComponent, SectionTabsComponent],
+  imports: [RouterLink, IconComponent],
   templateUrl: './academic-levels-list.component.html',
   styleUrl: './academic-levels-list.component.scss',
 })
 export class AcademicLevelsListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Años', route: '/academic-calendar/school-years' },
-    { label: 'Niveles', route: '/academic-calendar/academic-levels' },
-  ];
-
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
 
