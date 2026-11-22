@@ -33,8 +33,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BACKEND_DIR="$ROOT/backend"
 DIST_DIR="$ROOT/frontend/dist/stellaria-web/browser"
-LOG="${SMOKE_LOG:-/tmp/opencode/stellaria-smoke.log}"
-WORK="$(mktemp -d "${TMPDIR:-/tmp/opencode}/stellaria-smoke.XXXXXX")"
+TMPDIR="${TMPDIR:-/tmp/opencode}"
+mkdir -p "$TMPDIR"
+LOG="${SMOKE_LOG:-$TMPDIR/stellaria-smoke.log}"
+WORK="$(mktemp -d "$TMPDIR/stellaria-smoke.XXXXXX")"
 
 SERVER_PID=""
 TOKEN=""
