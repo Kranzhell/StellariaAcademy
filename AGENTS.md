@@ -422,8 +422,10 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
 | `documentation-and-adrs` | Docs de arquitectura y ADRs.                         |
 | `hallmark`               | Diseño anti-slop para UI (pages y componentes).       |
 | `loco`                   | Doctrina, API index y recetas de Loco 1.3.1.          |
+| `penpot-ds-authoring`    | Autoría segura de tokens y lienzo Penpot vía MCP (0 solapes). |
 | `sea-orm-cli`            | Regenerar entities tras cambios de schema.           |
 | `sea-orm-no-raw-sql`     | Regla de builders SeaORM vs SQL crudo.               |
+| `stellaria-design-system`| Tokens Penpot, grafito oscuro, badges EBRA y LAN offline. |
 | `tailwind-4-docs`        | Snapshot de docs oficiales de Tailwind v4.           |
 | `tailwind-design-system` | Patrones de design system sobre Tailwind v4.          |
 
