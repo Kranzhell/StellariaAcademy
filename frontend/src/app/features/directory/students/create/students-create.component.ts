@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { SessionService } from '@core/session/session.service';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -422,12 +423,13 @@ export class StudentsCreateComponent {
 
   private loadCourses(schoolYearId: string): void {
     this.loadingCourses.set(true);
-    this.enrollment
-      .listCourses({ school_year_id: schoolYearId, page_size: 100 })
+    fetchAllPages((page: number) =>
+      this.enrollment.listCourses({ school_year_id: schoolYearId, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.courses.set(page.items);
+        next: (courses) => {
+          this.courses.set(courses);
           this.loadingCourses.set(false);
         },
         error: () => {

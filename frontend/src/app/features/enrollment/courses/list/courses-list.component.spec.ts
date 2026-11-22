@@ -215,7 +215,7 @@ describe('CoursesListComponent', () => {
       fixture.detectChanges();
 
       http
-        .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+        .expectOne(`${environment.apiBaseUrl}/school-years?page=1`)
         .flush({
           items: [
             { id: 'year-closed', code: '2024-2025', name: 'Año Escolar 2024-2025', start_date: '2024-09-01', end_date: '2025-07-31', status: 'closed' },
@@ -312,7 +312,7 @@ describe('CoursesListComponent', () => {
       fixture.detectChanges();
 
       http
-        .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+        .expectOne(`${environment.apiBaseUrl}/school-years?page=1`)
         .flush({
           items: [
             { id: 'year-active', code: '2026-2027', name: 'Año Escolar 2026-2027', start_date: '2026-09-01', end_date: '2027-07-31', status: 'active' },

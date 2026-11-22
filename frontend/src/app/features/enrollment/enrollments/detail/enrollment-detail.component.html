@@ -1,15 +1,15 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/enrollment/enrollments" class="hover:underline">Matrícula / Matrículas</a>
     </p>
     @if (enrollmentData(); as e) {
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink) truncate">
             {{ courseLabel() }}
           </h1>
-          <p class="text-sm text-(--color-text-muted)">{{ studentName() }} · {{ studentCode() }}</p>
+          <p class="text-sm text-(--stl-ink-muted)">{{ studentName() }} · {{ studentCode() }}</p>
         </div>
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone() }}">
@@ -20,7 +20,7 @@
             type="button"
             data-testid="open-edit"
             (click)="openEditDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:bg-(--stl-sunken) transition-colors">
             <stl-icon name="edit" class="text-base" />
             Cambiar estado
           </button>
@@ -30,7 +30,7 @@
             type="button"
             data-testid="open-delete"
             (click)="openDeleteDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-(--stl-danger) text-sm hover:bg-(--stl-danger-bg) transition-colors">
             <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
@@ -41,25 +41,25 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="how_to_reg" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró la matrícula solicitada.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró la matrícula solicitada.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminada o no tengas acceso.</p>
-      <a routerLink="/enrollment/enrollments" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/enrollment/enrollments" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
@@ -68,39 +68,39 @@
     @if (isTerminal()) {
       <div
         data-testid="terminal-notice"
-        class="flex items-start gap-3 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-4 text-sm text-(--color-text-muted)">
+        class="flex items-start gap-3 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-4 text-sm text-(--stl-ink-muted)">
         <stl-icon name="lock" class="text-base mt-0.5" />
         <p>
-          <span class="font-medium text-(--color-text)">Estado final.</span>
+          <span class="font-medium text-(--stl-ink)">Estado final.</span>
           Esta matrícula no admite más cambios de estado; si el estudiante se reincorpora,
           debe crearse una matrícula nueva.
         </p>
       </div>
     }
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
-        <dd class="text-sm text-(--color-text)">{{ studentName() }} · <span class="font-mono text-xs">{{ studentCode() }}</span></dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ studentName() }} · <span class="font-mono text-xs">{{ studentCode() }}</span></dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">{{ courseLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Curso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ courseLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
-        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Año escolar</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ schoolYearLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de matrícula</dt>
-        <dd class="text-sm text-(--color-text)">{{ enrollmentDateLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de matrícula</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ enrollmentDateLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fecha de retiro</dt>
-        <dd class="text-sm text-(--color-text)">{{ withdrawalDateLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fecha de retiro</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ withdrawalDateLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estado</dt>
-        <dd class="text-sm text-(--color-text)">{{ statusLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Estado</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ statusLabel() }}</dd>
       </div>
     </dl>
   }
@@ -116,7 +116,7 @@
   (openChange)="editOpen.set($event)"
   (cancel)="closeEditDialog()">
   <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
-    <p class="text-sm text-(--color-text-muted)">
+    <p class="text-sm text-(--stl-ink-muted)">
       Solo se ofrecen las transiciones que el backend acepta desde el estado actual.
     </p>
     <stl-select

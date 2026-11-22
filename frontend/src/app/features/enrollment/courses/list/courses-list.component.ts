@@ -306,12 +306,11 @@ export class CoursesListComponent {
     academic_level_id?: string;
   }): void {
     // Solo años no cerrados; el vigente se preselecciona para acelerar el alta.
-    this.academicCalendar
-      .listSchoolYears({ page: 1, page_size: 50 })
+    fetchAllPages((page: number) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          const selectable = page.items.filter((year) => year.status !== 'closed');
+        next: (years) => {
+          const selectable = years.filter((year) => year.status !== 'closed');
           this.schoolYearOptions.set(
             selectable.map((year) => ({ value: year.id, label: year.name })),
           );

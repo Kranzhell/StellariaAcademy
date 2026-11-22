@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -22,6 +23,7 @@ export class SchoolProfileComponent {
   private readonly service = inject(SchoolProfileService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly form = new FormGroup({
     country_header: new FormControl('', {
@@ -102,6 +104,7 @@ export class SchoolProfileComponent {
   protected save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.focusFirstInvalid();
       return;
     }
     this.saving.set(true);
@@ -193,6 +196,29 @@ export class SchoolProfileComponent {
 
   protected optional(value: string | null | undefined): string {
     return value?.trim() ? value.trim() : '';
+  }
+
+  /**
+   * Mensaje inline de los campos obligatorios. Se pasa como `helperText` del
+   * `stl-text-input`, que ya lo enlaza con `aria-describedby` y lo pinta en
+   * color de error cuando `invalid && touched`.
+   */
+  protected fieldError(field: 'country_header' | 'ministry_header'): string {
+    const control = this.form.controls[field];
+    if (!control.touched || control.valid) return '';
+    if (control.hasError('required')) return 'Este campo es obligatorio.';
+    if (control.hasError('maxlength')) {
+      const max = field === 'country_header' ? 160 : 200;
+      return `Máximo ${max} caracteres.`;
+    }
+    return 'Revisa este campo.';
+  }
+
+  /** Lleva el foco al primer control inválido tras `markAllAsTouched()`. */
+  private focusFirstInvalid(): void {
+    setTimeout(() => {
+      this.document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }, 0);
   }
 
   private values(): SchoolProfileUpdate {

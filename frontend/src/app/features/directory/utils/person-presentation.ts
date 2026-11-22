@@ -7,11 +7,11 @@
 // =============================================================================
 
 const TONES = [
-  'bg-brand-300 text-brand-700',
-  'bg-brand-600 text-neutral-0',
-  'bg-brand-700 text-neutral-0',
-  'bg-brand-500 text-neutral-0',
-  'bg-warning-300 text-warning-700',
+  'bg-(--stl-info-bg) text-(--stl-info)',
+  'bg-(--stl-accent-solid) text-(--stl-accent-on)',
+  'bg-(--stl-accent-hover) text-(--stl-accent-on)',
+  'bg-(--stl-info) text-(--stl-accent-on)',
+  'bg-(--stl-sunken) text-(--stl-warning)',
 ] as const;
 
 /** Iniciales de un nombre completo (1ra letra de nombres + 1ra letra de

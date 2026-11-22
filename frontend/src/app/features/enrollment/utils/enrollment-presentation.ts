@@ -34,7 +34,10 @@ export function courseSectionBadge(
 }
 
 export function enrollmentStatusTone(s: string): string {
-  return (ENROLLMENT_STATUS_TONE as Record<string, string>)[s] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+  return (
+    (ENROLLMENT_STATUS_TONE as Record<string, string>)[s] ??
+    'bg-(--stl-sunken) text-(--stl-ink-muted)'
+  );
 }
 
 /// Régimen de calificación derivado de la etapa (solo lectura).

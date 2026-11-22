@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
@@ -530,11 +531,14 @@ export class StudentDetailComponent {
 
 
   private loadLinks(id: string): void {
-    this.directory
-      .listStudentGuardians(id, { page_size: 100 })
+    // `page_size: 100` es el tamaño de chunk de `fetchAllPages`, no un
+    // truncamiento: se recorren todas las páginas hasta agotar el catálogo.
+    fetchAllPages((page: number) =>
+      this.directory.listStudentGuardians(id, { page, page_size: 100 }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => this.links.set(page.items),
+        next: (links) => this.links.set(links),
       });
   }
 

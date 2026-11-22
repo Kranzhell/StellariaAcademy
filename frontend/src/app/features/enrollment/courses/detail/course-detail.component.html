@@ -1,15 +1,15 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/enrollment/courses" class="hover:underline">Matrícula / Cursos</a>
     </p>
     @if (course(); as c) {
       <div class="flex items-end justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink) truncate">
             {{ levelLabel() }} — Sección {{ sectionLabel(c.section) }}
           </h1>
-          <p class="text-sm text-(--color-text-muted)">{{ schoolYearLabel() }}</p>
+          <p class="text-sm text-(--stl-ink-muted)">{{ schoolYearLabel() }}</p>
         </div>
         <div class="flex gap-2 shrink-0">
           @if (canManageCourse()) {
@@ -17,7 +17,7 @@
             type="button"
             data-testid="open-edit-course"
             (click)="openEditCourseDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:bg-(--color-surface-sunken) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:bg-(--stl-sunken) transition-colors">
             <stl-icon name="edit" class="text-base" />
             Editar
           </button>
@@ -27,7 +27,7 @@
             type="button"
             data-testid="open-delete-course"
             (click)="openDeleteCourseDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-danger-border) text-(--color-danger) text-sm hover:bg-(--color-danger-soft) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-danger-border-token) text-(--stl-danger) text-sm hover:bg-(--stl-danger-bg) transition-colors">
             <stl-icon name="delete" class="text-base" />
             Eliminar
           </button>
@@ -38,92 +38,92 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="school" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró el curso solicitado.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró el curso solicitado.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminado.</p>
-      <a routerLink="/enrollment/courses" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/enrollment/courses" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (course(); as c) {
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</dt>
-        <dd class="text-sm text-(--color-text)">{{ schoolYearLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Año escolar</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ schoolYearLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Nivel académico</dt>
-        <dd class="text-sm text-(--color-text)">{{ levelLabel() }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Nivel académico</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ levelLabel() }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Sección</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ sectionLabel(c.section) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Sección</dt>
+        <dd class="text-sm text-(--stl-ink) font-mono">{{ sectionLabel(c.section) }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Capacidad máxima</dt>
-        <dd class="text-sm text-(--color-text)">{{ c.max_capacity }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Capacidad máxima</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ c.max_capacity }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente-guía</dt>
-        <dd class="text-sm text-(--color-text)">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Docente-guía</dt>
+        <dd class="text-sm text-(--stl-ink)">
           @if (c.homeroom_teacher) {
             {{ homeroomTeacherLabel() }}
           } @else {
-            <span class="text-(--color-text-muted)">Sin asignar</span>
+            <span class="text-(--stl-ink-muted)">Sin asignar</span>
           }
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente auxiliar</dt>
-        <dd class="text-sm text-(--color-text)">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Docente auxiliar</dt>
+        <dd class="text-sm text-(--stl-ink)">
           @if (c.assistant_teacher) {
             {{ teamMemberLabel(c.assistant_teacher) }}
           } @else {
-            <span class="text-(--color-text-muted)">Sin asignar</span>
+            <span class="text-(--stl-ink-muted)">Sin asignar</span>
           }
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Docente suplente</dt>
-        <dd class="text-sm text-(--color-text)">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Docente suplente</dt>
+        <dd class="text-sm text-(--stl-ink)">
           @if (c.substitute_teacher) {
             {{ teamMemberLabel(c.substitute_teacher) }}
           } @else {
-            <span class="text-(--color-text-muted)">Sin asignar</span>
+            <span class="text-(--stl-ink-muted)">Sin asignar</span>
           }
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Régimen de calificación</dt>
-        <dd class="text-sm text-(--color-text)">{{ gradingRegime(c) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Régimen de calificación</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ gradingRegime(c) }}</dd>
       </div>
     </dl>
 
     <section
       data-testid="course-config-status"
-      class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">
+      class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
         Estado de configuración del curso
       </h2>
       <ul class="flex flex-wrap gap-2 text-sm">
         @for (item of configStatus(); track item.key) {
-          <li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ item.done ? 'bg-(--stl-info-bg) text-(--stl-info)' : 'bg-(--color-surface-sunken) text-(--color-text-muted)' }}">
+          <li class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ item.done ? 'bg-(--stl-info-bg) text-(--stl-info)' : 'bg-(--stl-sunken) text-(--stl-ink-muted)' }}">
             <stl-icon [name]="item.done ? 'check_circle' : 'radio_button_unchecked'" class="text-base" />
             {{ item.label }}
           </li>
@@ -135,7 +135,7 @@
             type="button"
             data-testid="config-assign-homeroom"
             (click)="openEditCourseDialog()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
             <stl-icon name="person_add" class="text-base" />
             Asignar docente guía
           </button>
@@ -145,7 +145,7 @@
             type="button"
             data-testid="open-new-section"
             (click)="openNewSection()"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) transition-colors">
             <stl-icon name="library_add" class="text-base" />
             Abrir nueva sección de {{ levelLabel() }}
           </button>
@@ -155,7 +155,7 @@
             data-testid="config-enroll"
             routerLink="/enrollment/enrollments"
             [queryParams]="{ course_id: c.id }"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) transition-colors">
             <stl-icon name="how_to_reg" class="text-base" />
             Matricular estudiante
           </a>
@@ -166,47 +166,47 @@
     <section class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-1">
-          <h2 class="text-lg font-medium text-(--color-text)">Materias del curso</h2>
-          <p class="text-xs text-(--color-text-muted)">
+          <h2 class="text-lg font-medium text-(--stl-ink)">Materias del curso</h2>
+          <p class="text-xs text-(--stl-ink-muted)">
             El pensum se define por materia y etapa; aquí solo se consulta quién la dicta.
           </p>
         </div>
         <a
           routerLink="/enrollment/teacher-assignments"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--color-border) text-sm hover:border-(--color-accent) transition-colors">
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm hover:border-(--stl-accent-solid) transition-colors">
           <stl-icon name="assignment_ind" class="text-base" />
           Gestionar asignaciones
         </a>
       </div>
       @if (csLoading()) {
-        <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+        <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
       } @else if (courseSubjects().length === 0) {
-        <p data-testid="no-course-subjects" class="text-sm text-(--color-text-muted)">
+        <p data-testid="no-course-subjects" class="text-sm text-(--stl-ink-muted)">
           Este curso aún no tiene materias asignadas.
         </p>
       } @else {
         <ul class="grid gap-2 sm:grid-cols-2">
           @for (cs of courseSubjects(); track cs.id) {
-            <li class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
+            <li class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
               <div class="flex items-center gap-3">
-                <span class="font-mono text-xs text-(--color-text-muted) shrink-0">{{ cs.code ?? '—' }}</span>
-                <span class="font-medium text-(--color-text) truncate flex-1">{{ cs.name ?? '—' }}</span>
+                <span class="font-mono text-xs text-(--stl-ink-muted) shrink-0">{{ cs.code ?? '—' }}</span>
+                <span class="font-medium text-(--stl-ink) truncate flex-1">{{ cs.name ?? '—' }}</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 {{ specialtyTone(cs) }}">
                   {{ specialtyLabel(cs) }}
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 @if (activeTeachers(cs).length === 0) {
-                  <span class="text-(--color-text-muted)">Sin docente asignado.</span>
+                  <span class="text-(--stl-ink-muted)">Sin docente asignado.</span>
                   <a
                     routerLink="/enrollment/teacher-assignments"
-                    class="font-medium text-(--color-accent) hover:underline">
+                    class="font-medium text-(--stl-accent-solid) hover:underline">
                     Asignar en especialistas del año
                   </a>
                 } @else {
                   @for (teacher of activeTeachers(cs); track teacher.id) {
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text)">
-                      <span class="text-(--color-text-muted)">{{ assignmentRoleLabel(teacher.role) }}:</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink)">
+                      <span class="text-(--stl-ink-muted)">{{ assignmentRoleLabel(teacher.role) }}:</span>
                       {{ teacherName(teacher) }}
                     </span>
                   }

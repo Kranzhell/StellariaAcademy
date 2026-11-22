@@ -1,33 +1,34 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Configuración</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Configuración</p>
+    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">
       Identidad del plantel
     </h1>
-    <p class="text-sm text-(--color-text-muted) max-w-prose">
+    <p class="text-sm text-(--stl-ink-muted) max-w-prose">
       Personaliza el membrete y el escudo que aparecen en los boletines PDF. Los cambios se
       aplican de inmediato a la generación de boletines; no se guarda ninguna marca en el código.
     </p>
   </header>
 
   @if (loading()) {
-    <p role="status" class="text-sm text-(--color-text-muted)">Cargando identidad del plantel…</p>
+    <p role="status" class="text-sm text-(--stl-ink-muted)">Cargando identidad del plantel…</p>
   }
 
   @if (error(); as message) {
-    <p role="alert" data-testid="profile-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">{{ message }}</p>
+    <p role="alert" data-testid="profile-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ message }}</p>
   }
 
   <div class="grid gap-6 lg:grid-cols-2">
     <form
       [formGroup]="form"
       data-testid="profile-form"
-      class="flex flex-col gap-4 border border-(--color-border) rounded-xl p-5 bg-(--color-surface)">
-      <h2 class="text-lg font-sans font-semibold text-(--color-text)">Membrete</h2>
+      class="flex flex-col gap-4 border border-(--stl-border-subtle) rounded-xl p-5 bg-(--stl-card)">
+      <h2 class="text-lg font-sans font-semibold text-(--stl-ink)">Membrete</h2>
       <stl-text-input
         inputId="profile-country"
         label="País / encabezado superior"
         [required]="true"
+        [helperText]="fieldError('country_header')"
         [invalid]="form.controls.country_header.invalid && form.controls.country_header.touched"
         [touched]="form.controls.country_header.touched"
         [formControl]="form.controls.country_header" />
@@ -39,6 +40,7 @@
         inputId="profile-ministry"
         label="Línea del ministerio"
         [required]="true"
+        [helperText]="fieldError('ministry_header')"
         [invalid]="form.controls.ministry_header.invalid && form.controls.ministry_header.touched"
         [touched]="form.controls.ministry_header.touched"
         [formControl]="form.controls.ministry_header" />
@@ -60,26 +62,26 @@
         <button
           type="button"
           data-testid="save-profile"
-          [disabled]="form.invalid || saving()"
+          [disabled]="saving()"
           (click)="save()"
-          class="px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed">
+          class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) disabled:opacity-50 disabled:cursor-not-allowed">
           {{ saving() ? 'Guardando…' : 'Guardar membrete' }}
         </button>
       </div>
     </form>
 
     <div class="flex flex-col gap-6">
-      <div class="border border-(--color-border) rounded-xl p-5 bg-(--color-surface)">
-        <h2 class="text-lg font-sans font-semibold text-(--color-text) mb-4">Escudo / logo</h2>
+      <div class="border border-(--stl-border-subtle) rounded-xl p-5 bg-(--stl-card)">
+        <h2 class="text-lg font-sans font-semibold text-(--stl-ink) mb-4">Escudo / logo</h2>
         <div class="flex flex-wrap items-center gap-4">
           @if (previewImage(); as image) {
             <img
               data-testid="logo-preview"
               [src]="image"
               alt="Logo del plantel"
-              class="size-16 object-contain border border-(--color-border) rounded-lg bg-white" />
+              class="size-16 object-contain border border-(--stl-border-subtle) rounded-lg bg-white" />
           } @else {
-            <div data-testid="no-logo" class="size-16 grid place-items-center rounded-lg border border-dashed border-(--color-border) text-(--color-text-muted) text-xs text-center px-2">
+            <div data-testid="no-logo" class="size-16 grid place-items-center rounded-lg border border-dashed border-(--stl-border-subtle) text-(--stl-ink-muted) text-xs text-center px-2">
               Sin logo
             </div>
           }
@@ -89,14 +91,14 @@
               type="file"
               accept="image/png,image/jpeg"
               (change)="onFileSelected($event)"
-              class="text-sm text-(--color-text-muted) file:mr-3 file:px-3 file:py-1.5 file:rounded-md file:border-0 file:bg-(--color-surface-sunken) file:text-(--color-text) file:text-sm" />
+              class="text-sm text-(--stl-ink-muted) file:mr-3 file:px-3 file:py-1.5 file:rounded-md file:border-0 file:bg-(--stl-sunken) file:text-(--stl-ink) file:text-sm" />
             <div class="flex flex-wrap gap-2">
               <button
                 type="button"
                 data-testid="upload-logo"
                 [disabled]="!pendingFile() || uploading()"
                 (click)="uploadLogo()"
-                class="px-3 py-1.5 rounded-md border border-(--color-border) text-sm font-medium text-(--color-text) disabled:opacity-50 disabled:cursor-not-allowed">
+                class="px-3 py-1.5 rounded-md border border-(--stl-border-subtle) text-sm font-medium text-(--stl-ink) disabled:opacity-50 disabled:cursor-not-allowed">
                 Subir logo
               </button>
               <button
@@ -104,17 +106,17 @@
                 data-testid="remove-logo"
                 [disabled]="!profile()?.has_logo || uploading()"
                 (click)="removeLogo()"
-                class="px-3 py-1.5 rounded-md border border-(--color-danger-border) text-sm font-medium text-(--color-danger) disabled:opacity-50 disabled:cursor-not-allowed">
+                class="px-3 py-1.5 rounded-md border border-(--stl-danger-border-token) text-sm font-medium text-(--stl-danger) disabled:opacity-50 disabled:cursor-not-allowed">
                 Quitar logo
               </button>
             </div>
-            <p class="text-xs text-(--color-text-muted)">PNG o JPEG, máximo 1 MB.</p>
+            <p class="text-xs text-(--stl-ink-muted)">PNG o JPEG, máximo 1 MB.</p>
           </div>
         </div>
       </div>
 
-      <article class="border border-(--color-border) rounded-xl bg-white text-black p-5" data-testid="letterhead-preview">
-        <p class="text-xs uppercase tracking-wider text-(--color-text-muted) mb-3">Vista previa del membrete</p>
+      <article class="border border-(--stl-border-subtle) rounded-xl bg-white text-black p-5" data-testid="letterhead-preview">
+        <p class="text-xs uppercase tracking-wider text-(--stl-ink-muted) mb-3">Vista previa del membrete</p>
         <div class="flex items-start gap-4">
           @if (previewImage(); as image) {
             <img [src]="image" alt="Logo" class="size-12 object-contain shrink-0" />

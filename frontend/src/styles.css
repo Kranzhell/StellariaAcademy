@@ -20,61 +20,13 @@
 @source "./src/**/*.ts";
 
 /* ---------------------------------------------------------------------------
- * Tema utilitario — mapeo directo de los primitivos de Penpot
+ * Tema utilitario — tipografía, radios y sombras
  * ---------------------------------------------------------------------------
- * Los nombres de utilidades (bg-brand-600, text-neutral-900, …) se conservan
- * para no romper las features que aun no se rediseñan (Shell, Planilla,
- * Directorio), pero apuntan a los valores cerrados del DS. Se elimina el
- * hue 270 (morado) del tema anterior.
+ * La paleta Brand/Neutral, los primitivos de estado y los alias legacy se
+ * retiraron: la única fuente de verdad son los tokens semánticos `--stl-*`
+ * de `@layer base`. Los tonos de estado se expresan con esos mismos tokens.
  * ------------------------------------------------------------------------ */
 @theme {
-  /* --- Brand (primitive.brand.*) ---------------------------------------- */
-  --color-brand-50: #EFF6FF;
-  --color-brand-100: #DBE9FF;
-  --color-brand-200: #BED6FC;
-  --color-brand-300: #92B9F8;
-  --color-brand-350: #7BA8F3;
-  --color-brand-400: #6397EE;
-  --color-brand-500: #3D77D7;
-  --color-brand-600: #2A5FB7;
-  --color-brand-700: #1D4A93;
-  --color-brand-800: #113570;
-  --color-brand-900: #082451;
-  --color-brand-950: #02183F;
-  --color-brand-solid-dark: #3B72CE;
-
-  /* --- Neutral (primitive.slate.*) ------------------------------------- */
-  --color-neutral-0: #FFFFFF;
-  --color-neutral-50: #F9FAFC;
-  --color-neutral-100: #F0F2F5;
-  --color-neutral-200: #DFE1E6;
-  --color-neutral-300: #C3C7CE;
-  --color-neutral-400: #9A9FA6;
-  --color-neutral-500: #6D727A;
-  --color-neutral-600: #50565E;
-  --color-neutral-700: #363B43;
-  --color-neutral-800: #22272D;
-  --color-neutral-900: #15181E;
-  --color-neutral-950: #0A0D12;
-
-  /* --- Status (primitive.status.*) ------------------------------------- */
-  --color-success-300: #93E4A4;
-  --color-success-500: #45B164;
-  --color-success-700: #197037;
-  --color-success-800: #115629;
-  --color-warning-300: #FAD18A;
-  --color-warning-500: #EBA941;
-  --color-warning-700: #AA6A00;
-  --color-warning-800: #874E00;
-  --color-danger-300: #FFB4AD;
-  --color-danger-500: #E64343;
-  --color-danger-700: #A92227;
-  --color-danger-800: #831A1D;
-  --color-info-300: #A8DBFF;
-  --color-info-500: #3496DE;
-  --color-info-700: #02629C;
-  --color-info-800: #014B79;
-
   /* --- Typografia (Type) ------------------------------------------------ */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
@@ -111,8 +63,7 @@
  * Tokens semanticos — espejo 1:1 de Penpot
  * ---------------------------------------------------------------------------
  * Nombres canonicos `--stl-*` (sin colision con las utilidades generadas por
- * @theme). Debajo se mantienen los alias `--color-*` usados por las features
- * todavia no rediseñadas, para que hereden la paleta sin tocar su codigo.
+ * @theme). Es la unica fuente de verdad de color del proyecto.
  * El tema se aplica con `data-theme` en <html> (ThemeService + inline anti-FOUC).
  * ------------------------------------------------------------------------ */
 @layer base {
@@ -146,24 +97,6 @@
     --stl-info-border: #B8DAFA;
     --stl-danger-bg: #FDECEC;
     --stl-danger-border-token: #F7BDBD;
-
-    /* Alias legacy (features fuera de alcance del Bloque 1) */
-    --color-text: var(--stl-ink);
-    --color-text-muted: var(--stl-ink-muted);
-    --color-text-inverse: var(--stl-accent-on);
-    --color-surface: var(--stl-card);
-    --color-surface-raised: var(--stl-raised);
-    --color-surface-sunken: var(--stl-sunken);
-    --color-border: var(--stl-border-subtle);
-    --color-border-strong: var(--stl-border-strong);
-    --color-accent: var(--stl-accent-solid);
-    --color-accent-hover: var(--stl-accent-hover);
-    --color-accent-contrast: var(--stl-accent-on);
-    --color-focus-ring: var(--stl-focus-ring);
-    --color-danger: var(--stl-danger);
-    --color-danger-soft: var(--stl-danger-bg);
-    --color-danger-border: var(--stl-danger-border-token);
-    --color-overlay: var(--stl-scrim);
 
     /* Academic — claro (19 badges × bg/fg/border) */
     --badge-grade-excelente-bg: #E8F7EE;
