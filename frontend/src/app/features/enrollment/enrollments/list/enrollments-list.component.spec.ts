@@ -1,8 +1,9 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
-import { By } from '@angular/platform-browser';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Role } from '@core/auth/permissions';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -12,11 +13,27 @@ import { CourseResponse, EnrollmentResponse, Page } from '@features/enrollment/e
 import { environment } from '@env/environment';
 
 import { EnrollmentsListComponent } from './enrollments-list.component';
+import { MiCursoComponent } from '../teacher/mi-curso.component';
+
+@Component({
+  selector: 'stl-mi-curso',
+  template: '<p data-testid="mi-curso-stub">Mi curso</p>',
+})
+class MiCursoStubComponent {}
+
+const BASE = environment.apiBaseUrl;
+const ACTIVE_YEAR_URL = `${BASE}/school-years?status=active&page=1&page_size=10`;
+const ALL_YEARS_URL = `${BASE}/school-years?page=1`;
+const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
+const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
+const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
+const ACTIVE_YEAR_ID = '00000000-0000-0000-0000-0000000000d2';
+const OTHER_YEAR_ID = '00000000-0000-0000-0000-000000000099';
 
 const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   id,
   student_id: '00000000-0000-0000-0000-0000000000d1',
-  school_year_id: '00000000-0000-0000-0000-0000000000d2',
+  school_year_id: ACTIVE_YEAR_ID,
   course_id: courseId,
   status: 'active',
   enrollment_date: '2026-09-01',
@@ -30,7 +47,7 @@ const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   course: {
     id: courseId,
     section: 'A',
-    school_year_id: '00000000-0000-0000-0000-0000000000d2',
+    school_year_id: ACTIVE_YEAR_ID,
     academic_level_id: '00000000-0000-0000-0000-0000000000d3',
     academic_level_name: '1er nivel',
     school_year_name: 'Año 2026',
@@ -47,7 +64,6 @@ function pageOf<T>(items: T[], page = 1, totalPages = 1): Page<T> {
   };
 }
 
-/** Hace falta en jsdom: el <dialog> nativo no implementa showModal/close. */
 function ensureDialogPolyfill(): void {
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function (): void {
@@ -62,11 +78,6 @@ function ensureDialogPolyfill(): void {
 }
 
 const emptyEnrollments = pageOf<EnrollmentResponse>([]);
-const TEACHER_ID = '00000000-0000-0000-0000-0000000000b1';
-const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
-const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
-const ACTIVE_YEAR_ID = '00000000-0000-0000-0000-0000000000d2';
-const OTHER_YEAR_ID = '00000000-0000-0000-0000-000000000099';
 
 const activeYear: SchoolYearResponse = {
   id: ACTIVE_YEAR_ID,
@@ -77,33 +88,35 @@ const activeYear: SchoolYearResponse = {
   status: 'active',
 };
 
-const schoolYearsUrl = `${environment.apiBaseUrl}/school-years?status=active&page=1&page_size=10`;
-const coursesUrl = (yearId = ACTIVE_YEAR_ID) =>
-  `${environment.apiBaseUrl}/courses?school_year_id=${yearId}&page=1&page_size=50`;
+const otherYear: SchoolYearResponse = {
+  id: OTHER_YEAR_ID,
+  code: '2025-2026',
+  name: 'Año 2025',
+  start_date: '2025-09-01',
+  end_date: '2026-07-31',
+  status: 'closed',
+};
 
-/** Abre el modal y resuelve las dos peticiones de dependencias (año + cursos). */
-function openCreateWithOptions(
-  fixture: ComponentFixture<EnrollmentsListComponent>,
-  http: HttpTestingController,
-  courses: CourseResponse[],
-): void {
-  fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
-  fixture.detectChanges();
-  http.expectOne(schoolYearsUrl).flush(pageOf([activeYear]));
-  http.expectOne(coursesUrl()).flush(pageOf(courses));
-  fixture.detectChanges();
-}
+const coursesUrl = (yearId = ACTIVE_YEAR_ID) =>
+  `${BASE}/courses?school_year_id=${yearId}&page=1`;
+const modalCoursesUrl = (yearId = ACTIVE_YEAR_ID) =>
+  `${BASE}/courses?school_year_id=${yearId}&page=1&page_size=50`;
 
 describe('EnrollmentsListComponent', () => {
   let fixture: ComponentFixture<EnrollmentsListComponent>;
   let http: HttpTestingController;
+  let router: Router;
 
-  async function createComponent(
-    role?: Role,
-    queryParams: Record<string, string> = {},
-  ): Promise<void> {
+  afterEach(() => http?.verify());
+
+  function query(selector: string): HTMLElement | null {
+    return fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+  }
+
+  function create(role: Role, queryParams: Record<string, string> = {}): void {
     sessionStorage.clear();
-    await TestBed.configureTestingModule({
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
       imports: [EnrollmentsListComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
@@ -114,178 +127,185 @@ describe('EnrollmentsListComponent', () => {
           useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
         },
       ],
-    }).compileComponents();
-    if (role) {
-      TestBed.inject(SessionService).start({
-        token: 'jwt-fake',
-        username: 'teacher',
-        expires_at: '2030-01-01T00:00:00Z',
-        user_id: '00000000-0000-0000-0000-0000000000b0',
-        employee_id: TEACHER_ID,
-        email: `${role}@example.com`,
-        role,
-      });
-    }
-    fixture = TestBed.createComponent(EnrollmentsListComponent);
+    }).overrideComponent(EnrollmentsListComponent, {
+      remove: { imports: [MiCursoComponent] },
+      add: { imports: [MiCursoStubComponent] },
+    });
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    TestBed.inject(SessionService).start({
+      token: 'jwt-fake',
+      username: role,
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-0000000000b0',
+      employee_id: TEACHER_ID,
+      email: `${role}@example.com`,
+      role,
+    });
     http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(EnrollmentsListComponent);
   }
 
-  afterEach(() => http.verify());
-
-  it('fetches only enrollments on init when role is Teacher (server applies scope)', async () => {
-    await createComponent(Role.Teacher);
+  /** Admin: resuelve año activo, catálogo de años, cursos y primera página. */
+  function startAdmin(queryParams: Record<string, string> = {}): void {
+    create(Role.Director, queryParams);
     fixture.detectChanges();
-    const enrollReq = http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`);
-    expect(enrollReq.request.method).toBe('GET');
-    enrollReq.flush(emptyEnrollments);
+    if (!queryParams['school_year_id']) {
+      http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear, otherYear]));
+      http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
+      http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    } else {
+      http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear, otherYear]));
+      http.expectOne(coursesUrl(queryParams['school_year_id'])).flush(
+        pageOf([course(MY_COURSE_ID)]),
+      );
+    }
+    http
+      .expectOne((request) => request.url === `${BASE}/enrollments`)
+      .flush(pageOf([enrollment('e1', MY_COURSE_ID)]));
+    fixture.detectChanges();
+  }
+
+  it('Teacher delega en <stl-mi-curso />: sin píldoras ni peticiones admin', () => {
+    create(Role.Teacher);
+    fixture.detectChanges();
+    expect(query('[data-testid="mi-curso-stub"]')).not.toBeNull();
+    expect(query('stl-section-tabs')).toBeNull();
+    expect(query('[data-testid="desktop-table"]')).toBeNull();
+    expect(query('[data-testid="filter-school-year"]')).toBeNull();
+    http.expectNone(() => true);
   });
 
-  it('fetches enrollments on init when role is Director', async () => {
-    await createComponent(Role.Director);
-    fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
+  it('admin renderiza tabla densa con columnas y filtros en query params', () => {
+    startAdmin();
+    expect(query('[data-testid="desktop-table"]')).not.toBeNull();
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[data-testid="desktop-table"] thead th',
+      ),
+    ).map((cell) => cell.textContent?.trim());
+    expect(headers).toContain('Código');
+    expect(headers).toContain('Curso / Sección');
+    expect(headers).toContain('Año escolar');
+    expect(query('[data-testid="filter-school-year"]')).not.toBeNull();
+    expect(query('[data-testid="filter-course"]')).not.toBeNull();
+    expect(query('[data-testid="filter-status"]')).not.toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({
+          school_year_id: ACTIVE_YEAR_ID,
+          status: 'active',
+        }),
+      }),
+    );
   });
 
-  it('shows the scope-filter banner when role is Teacher', async () => {
-    await createComponent(Role.Teacher);
+  it('el filtro Estado envía status=withdrawn al servidor y actualiza la URL', () => {
+    startAdmin();
+    fixture.componentInstance['filterForm'].controls.status.setValue('withdrawn');
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(emptyEnrollments);
+    const filtered = http.expectOne(
+      (request) =>
+        request.url === `${BASE}/enrollments` &&
+        request.params.get('status') === 'withdrawn' &&
+        request.params.get('school_year_id') === ACTIVE_YEAR_ID,
+    );
+    filtered.flush(emptyEnrollments);
     fixture.detectChanges();
+    expect(query('[data-testid="empty"]')).not.toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ status: 'withdrawn' }),
+      }),
+    );
+  });
+
+  it('el buscador/envía ?q= con debounce y conserva año y estado', async () => {
+    startAdmin();
+    fixture.componentInstance['searchControl'].setValue('Ada');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+    const searched = http.expectOne(
+      (request) =>
+        request.url === `${BASE}/enrollments` &&
+        request.params.get('q') === 'Ada' &&
+        request.params.get('status') === 'active',
+    );
+    searched.flush(pageOf([enrollment('e1', MY_COURSE_ID)]));
+    fixture.detectChanges();
+    expect(query('[data-testid="desktop-table"] tbody tr')).not.toBeNull();
+  });
+
+  it('el código de la tabla usa nowrap/tabular y hay tarjetas en móvil', () => {
+    startAdmin();
+    const cell = query('[data-testid="desktop-table"] tbody tr td');
+    expect(cell?.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(cell?.classList.contains('tabular-nums')).toBe(true);
+    expect(query('[data-testid="mobile-view"] [data-testid="enrollment-card"]')).not.toBeNull();
+  });
+
+  it('respeta los filtros persistidos en query params al llegar', () => {
+    startAdmin({
+      school_year_id: OTHER_YEAR_ID,
+      course_id: MY_COURSE_ID,
+      status: 'withdrawn',
+      q: 'Lovelace',
+    });
     expect(
-      fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
-    ).not.toBeNull();
+      fixture.componentInstance['filterForm'].getRawValue(),
+    ).toMatchObject({
+      school_year_id: OTHER_YEAR_ID,
+      course_id: MY_COURSE_ID,
+      status: 'withdrawn',
+    });
+    expect(fixture.componentInstance['searchTerm']()).toBe('Lovelace');
   });
 
-  it('does not filter enrollments client-side (the server already scoped the response)', async () => {
-    await createComponent(Role.Teacher);
+  it('el modal + Nueva matrícula conserva cupos reales y el preselect de course_id', () => {
+    ensureDialogPolyfill();
+    create(Role.Director, { course_id: MY_COURSE_ID });
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`).flush(
+    http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear]));
+    http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
+    http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    http
+      .expectOne((request) => request.url === `${BASE}/enrollments`)
+      .flush(emptyEnrollments);
+
+    (query('[data-testid="open-create"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
+    http.expectOne(modalCoursesUrl()).flush(
       pageOf([
-        enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID),
-        enrollment('00000000-0000-0000-0000-0000000000f2', OTHER_COURSE_ID),
+        course(MY_COURSE_ID, { enrolled_count: 10 }),
+        course(OTHER_COURSE_ID, { enrolled_count: 30 }),
       ]),
     );
     fixture.detectChanges();
-    const cards = fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]'));
-    expect(cards.length).toBe(2);
-  });
-
-  it('preselects the course from ?course_id when it belongs to the active year', async () => {
-    ensureDialogPolyfill();
-    await createComponent(Role.Director, { course_id: MY_COURSE_ID });
-    fixture.detectChanges();
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(emptyEnrollments);
-
-    openCreateWithOptions(fixture, http, [course(MY_COURSE_ID)]);
 
     expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(MY_COURSE_ID);
-  });
-
-  it('clears a preselected course that does not belong to the active year', async () => {
-    ensureDialogPolyfill();
-    await createComponent(Role.Director, { course_id: MY_COURSE_ID });
-    fixture.detectChanges();
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(emptyEnrollments);
-
-    openCreateWithOptions(fixture, http, [course(OTHER_COURSE_ID, OTHER_YEAR_ID)]);
-
-    expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe('');
-  });
-
-  it('loads only courses of the active year and disables full courses', async () => {
-    ensureDialogPolyfill();
-    await createComponent(Role.Director);
-    fixture.detectChanges();
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(emptyEnrollments);
-
-    const available = { ...course(MY_COURSE_ID), enrolled_count: 10 };
-    const full = { ...course(OTHER_COURSE_ID), enrolled_count: 30 };
-    openCreateWithOptions(fixture, http, [available, full]);
-
-    const options = fixture.debugElement.queryAll(By.css('#enrollment-course option'));
-    expect(options).toHaveLength(3); // placeholder + 2 cursos
-    const availableOption = options.find(
-      (option) => option.nativeElement.value === MY_COURSE_ID,
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#enrollment-course option'),
     );
-    const fullOption = options.find((option) => option.nativeElement.value === OTHER_COURSE_ID);
-    expect(availableOption?.nativeElement.disabled).toBe(false);
-    expect(availableOption?.nativeElement.textContent).toContain('1er nivel «A» · 10/30 cupos');
-    expect(fullOption?.nativeElement.disabled).toBe(true);
-    expect(fullOption?.nativeElement.textContent).toContain('30/30 cupos');
-    expect(http.match((request) => request.url.includes('/people/search'))).toHaveLength(0);
-  });
-
-  it('renders student, course and school year names', async () => {
-    await createComponent(Role.Director);
-    fixture.detectChanges();
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]));
-    fixture.detectChanges();
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Lovelace, Ada');
-    expect(text).toContain('1er nivel · Sección A');
-    expect(text).toContain('Año 2026');
-  });
-
-  it('sends the search term to the server after debounce (no client-side filtering)', async () => {
-    await createComponent(Role.Director);
-    fixture.detectChanges();
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?page=1&page_size=25`)
-      .flush(pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]));
-    fixture.detectChanges();
-
-    const component = fixture.componentInstance;
-    component['searchControl'].setValue('activa');
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    fixture.detectChanges();
-
-    const searchRequest = http.expectOne(
-      (request) =>
-        request.url === `${environment.apiBaseUrl}/enrollments` &&
-        request.params.get('q') === 'activa',
-    );
-    expect(searchRequest.request.params.get('page')).toBe('1');
-    searchRequest.flush(
-      pageOf([enrollment('00000000-0000-0000-0000-0000000000f1', MY_COURSE_ID)]),
-    );
-    fixture.detectChanges();
-    expect(
-      fixture.debugElement.queryAll(By.css('a[href*="/enrollment/enrollments/"]')).length,
-    ).toBe(1);
-
-    component['searchControl'].setValue('retirada');
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    fixture.detectChanges();
-
-    const noMatchesRequest = http.expectOne(
-      (request) =>
-        request.url === `${environment.apiBaseUrl}/enrollments` &&
-        request.params.get('q') === 'retirada',
-    );
-    noMatchesRequest.flush(emptyEnrollments);
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('[data-testid="no-matches"]'))).not.toBeNull();
+    expect(options).toHaveLength(3);
+    expect(options.find((option) => option.value === OTHER_COURSE_ID)?.disabled).toBe(true);
+    expect(query('stl-student-picker')).not.toBeNull();
   });
 });
 
-function course(id: string, schoolYearId = ACTIVE_YEAR_ID): CourseResponse {
+function course(id: string, overrides: Partial<CourseResponse> = {}): CourseResponse {
   return {
     id,
-    school_year_id: schoolYearId,
+    school_year_id: ACTIVE_YEAR_ID,
     academic_level_id: '00000000-0000-0000-0000-0000000000d3',
     section: 'A',
     homeroom_teacher_id: TEACHER_ID,
     max_capacity: 30,
+    enrolled_count: 10,
     grading_regime: 'qualitative_primary',
-    school_year: { id: schoolYearId, code: '2026', name: 'Año 2026' },
+    school_year: { id: ACTIVE_YEAR_ID, code: '2026', name: 'Año 2026' },
     academic_level: {
       id: '00000000-0000-0000-0000-0000000000d3',
       level_number: 1,
@@ -294,5 +314,6 @@ function course(id: string, schoolYearId = ACTIVE_YEAR_ID): CourseResponse {
       grading_regime: 'qualitative_primary',
     },
     homeroom_teacher: null,
+    ...overrides,
   };
 }

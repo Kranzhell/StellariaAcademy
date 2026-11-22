@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -12,7 +12,10 @@ import {
   Subject,
   catchError,
   debounceTime,
+  distinctUntilChanged,
   expand,
+  map,
+  of,
   reduce,
   switchMap,
   takeUntil,
@@ -22,13 +25,18 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
+import { MiCursoComponent } from '../teacher/mi-curso.component';
 import {
   CourseResponse,
   CreateEnrollmentInput,
   EnrollmentResponse,
+  EnrollmentStatus,
+  ListEnrollmentsParams,
   Page,
 } from '@features/enrollment/enrollment.types';
 import {
@@ -42,10 +50,10 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
+import { SelectComponent, SelectOption } from '@shared/select/select.component';
 
 const PAGE_SIZE = 25;
-/** Catálogo del año activo; se pagina hasta agotar todas las páginas. */
+/** Catálogo del año activo para el modal; se pagina hasta agotar las páginas. */
 const COURSE_PAGE_SIZE = 50;
 
 interface CourseOption {
@@ -63,24 +71,19 @@ interface CourseOption {
     DateInputComponent,
     FormDialogComponent,
     IconComponent,
+    SelectComponent,
     StudentPickerComponent,
-    SectionTabsComponent,
+    MiCursoComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
 })
 export class EnrollmentsListComponent {
-  protected readonly sectionTabs: readonly SectionTabItem[] = [
-    { label: 'Materias', route: '/enrollment/subjects' },
-    { label: 'Cursos', route: '/enrollment/courses' },
-    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
-    { label: 'Matrículas', route: '/enrollment/enrollments' },
-  ];
-
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   /// Curso pedido por query param (`?course_id=…`) al llegar desde la ficha
@@ -97,8 +100,24 @@ export class EnrollmentsListComponent {
   /** Cancela la petición en vuelo cuando cambia la búsqueda. */
   private readonly filterChanged = new Subject<void>();
 
+  /** El docente delega en <stl-mi-curso />: ni filtros admin ni carga admin. */
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
+
+  // ── Barra de filtros conectada al backend ─────────────────────
+
+  protected readonly filterForm = new FormGroup({
+    school_year_id: new FormControl('', { nonNullable: true }),
+    course_id: new FormControl('', { nonNullable: true }),
+    status: new FormControl('active', { nonNullable: true }),
+  });
+  protected readonly filterYearOptions = signal<SelectOption[]>([]);
+  protected readonly filterCourseOptions = signal<SelectOption[]>([]);
+  protected readonly statusOptions: readonly SelectOption[] = [
+    { value: 'active', label: 'Activa' },
+    { value: 'withdrawn', label: 'Retirada' },
+    { value: '', label: 'Todas' },
+  ];
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
   protected readonly isEmpty = computed(
@@ -130,14 +149,131 @@ export class EnrollmentsListComponent {
   });
 
   constructor() {
+    const params = this.route.snapshot.queryParamMap;
+    const yearFromQuery = params.get('school_year_id') ?? '';
+    const courseFromQuery = params.get('course_id') ?? '';
+    const statusFromQuery = params.get('status');
+    const qFromQuery = params.get('q') ?? '';
+    this.filterForm.controls.school_year_id.setValue(yearFromQuery, { emitEvent: false });
+    this.filterForm.controls.course_id.setValue(courseFromQuery, { emitEvent: false });
+    if (statusFromQuery !== null) {
+      this.filterForm.controls.status.setValue(statusFromQuery, { emitEvent: false });
+    }
+    if (qFromQuery) {
+      this.searchControl.setValue(qFromQuery, { emitEvent: false });
+      this.searchTerm.set(qFromQuery);
+    }
+
+    // El docente no usa la UI admin: renderiza su propio alcance.
+    if (this.isTeacher()) {
+      return;
+    }
+
     this.searchControl.valueChanges
-      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
         this.searchTerm.set(value.trim());
+        this.syncQueryParams();
         this.reload();
       });
 
-    this.loadPage(1);
+    // Cambiar el año reinicia el curso (cascada) y recarga con los nuevos filtros.
+    this.filterForm.controls.school_year_id.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((yearId) => {
+        this.filterForm.controls.course_id.setValue('', { emitEvent: false });
+        this.filterCourseOptions.set([]);
+        if (yearId) {
+          this.loadFilterCourses(yearId);
+        }
+        this.syncQueryParams();
+        this.reload();
+      });
+
+    for (const control of [this.filterForm.controls.course_id, this.filterForm.controls.status]) {
+      control.valueChanges
+        .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          this.syncQueryParams();
+          this.reload();
+        });
+    }
+
+    this.loadFilterYears();
+
+    if (yearFromQuery) {
+      this.loadFilterCourses(yearFromQuery);
+      this.loadPage(1);
+    } else {
+      this.resolveActiveYear();
+    }
+  }
+
+  /** Catálogo de años del selector (paginas completas, sin page_size fijo). */
+  private loadFilterYears(): void {
+    fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (years: SchoolYearResponse[]) =>
+          this.filterYearOptions.set(
+            years.map((year) => ({ value: year.id, label: year.name })),
+          ),
+        error: () => this.filterYearOptions.set([]),
+      });
+  }
+
+  /** Año activo por defecto en la primera carga; sin él se listan todos. */
+  private resolveActiveYear(): void {
+    this.academicCalendar
+      .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
+      .pipe(
+        map((page) => page.items.find((year) => year.status === 'active') ?? page.items[0] ?? null),
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((year) => {
+        if (year) {
+          // La suscripción del control ya sincroniza la URL y recarga.
+          this.filterForm.controls.school_year_id.setValue(year.id);
+        } else {
+          this.loadPage(1);
+          this.syncQueryParams();
+        }
+      });
+  }
+
+  /** Cursos del año para el filtro en cascada (sin page_size fijo). */
+  private loadFilterCourses(schoolYearId: string): void {
+    fetchAllPages((page) =>
+      this.enrollment.listCourses({ school_year_id: schoolYearId, page }),
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (courses) =>
+          this.filterCourseOptions.set(
+            courses.map((course) => ({
+              value: course.id,
+              label: `${courseSectionBadge(course.academic_level?.name, course.section)} · ${course.enrolled_count ?? 0}/${course.max_capacity}`,
+            })),
+          ),
+        error: () => this.filterCourseOptions.set([]),
+      });
+  }
+
+  /** Espejo de los filtros en la URL (patrón `schedule-slots-list.component.ts`). */
+  private syncQueryParams(): void {
+    const raw = this.filterForm.getRawValue();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        school_year_id: raw.school_year_id || null,
+        course_id: raw.course_id || null,
+        status: raw.status || null,
+        q: this.searchTerm().trim() || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Reinicia la paginación y descarta la primera página en vuelo. */
@@ -152,9 +288,8 @@ export class EnrollmentsListComponent {
   protected loadPage(page: number): void {
     this.loading.set(true);
     this.loadError.set(null);
-    const q = this.searchTerm().trim();
     this.enrollment
-      .listEnrollments({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
+      .listEnrollments({ ...this.buildFilterParams(), page, page_size: PAGE_SIZE })
       .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<EnrollmentResponse>) => {
@@ -171,11 +306,23 @@ export class EnrollmentsListComponent {
         },
       });
   }
+
+  /** Filtros activos en el formato que consume `GET /enrollments`. */
+  private buildFilterParams(): ListEnrollmentsParams {
+    const raw = this.filterForm.getRawValue();
+    const q = this.searchTerm().trim();
+    return {
+      school_year_id: raw.school_year_id || undefined,
+      course_id: raw.course_id || undefined,
+      status: (raw.status || undefined) as EnrollmentStatus | undefined,
+      ...(q ? { q } : {}),
+    };
+  }
+
   protected retryLoad(): void {
     this.loadError.set(null);
     this.loadPage(1);
   }
-
 
   protected loadMore(): void {
     if (this.hasMore() && !this.loading()) {
@@ -183,9 +330,21 @@ export class EnrollmentsListComponent {
     }
   }
 
+  protected clearFilters(): void {
+    this.filterForm.controls.school_year_id.setValue('', { emitEvent: false });
+    this.filterForm.controls.course_id.setValue('', { emitEvent: false });
+    this.filterForm.controls.status.setValue('', { emitEvent: false });
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.filterCourseOptions.set([]);
+    this.syncQueryParams();
+    this.reload();
+  }
+
   protected clearSearch(): void {
     this.searchControl.setValue('', { emitEvent: false });
     this.searchTerm.set('');
+    this.syncQueryParams();
     this.reload();
   }
 
@@ -225,7 +384,7 @@ export class EnrollmentsListComponent {
     return formatDate(e.enrollment_date);
   }
 
-  // ── Wizard de creación ──────────────────────────────────────
+  // ── Wizard de creación (sin cambios) ─────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);

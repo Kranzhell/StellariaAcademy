@@ -1,6 +1,10 @@
 :host {
   display: block;
   padding: 1.5rem 1rem;
-  max-width: 64rem;
-  margin-inline: auto;
+  /* La tabla admin usa el ancho completo; `isFullBleedRoute` ya lo habilita. */
+}
+
+:host :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
 }

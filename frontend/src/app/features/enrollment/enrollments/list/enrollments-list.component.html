@@ -1,178 +1,242 @@
-<section class="flex flex-col gap-6">
-  <header class="flex flex-col gap-2">
-    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-      <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
+@if (isTeacher()) {
+  <stl-mi-curso />
+} @else {
+  <section class="flex flex-col gap-6">
+    <header class="flex flex-col gap-2">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
+          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
+        </div>
+        @if (canCreate()) {
+          <button
+            type="button"
+            data-testid="open-create"
+            (click)="openCreateDialog()"
+            class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
+            <stl-icon name="add" class="text-lg" />
+            Crear matrícula
+          </button>
+        }
       </div>
-      @if (canCreate()) {
+    </header>
+
+    <form
+      [formGroup]="filterForm"
+      class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-strong) rounded-xl p-4"
+      aria-label="Filtros de matrículas">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Filtros</h2>
         <button
           type="button"
-          data-testid="open-create"
-          (click)="openCreateDialog()"
-          class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
-          <stl-icon name="add" class="text-lg" />
-          Crear matrícula
+          data-testid="clear-filters"
+          (click)="clearFilters()"
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline">
+          <stl-icon name="filter_alt_off" class="text-base" />
+          Limpiar filtros
+        </button>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <stl-select
+          inputId="filter-enrollment-year"
+          data-testid="filter-school-year"
+          label="Año escolar"
+          [options]="filterYearOptions()"
+          [formControl]="filterForm.controls.school_year_id" />
+        <stl-select
+          inputId="filter-enrollment-course"
+          data-testid="filter-course"
+          label="Curso"
+          [options]="filterCourseOptions()"
+          [formControl]="filterForm.controls.course_id" />
+        <stl-select
+          inputId="filter-enrollment-status"
+          data-testid="filter-status"
+          label="Estado"
+          [options]="statusOptions"
+          [formControl]="filterForm.controls.status" />
+      </div>
+    </form>
+
+    <stl-text-input
+      inputId="enrollments-search"
+      label="Buscar"
+      type="search"
+      placeholder="Estudiante, código EST-0001, curso, año o estado"
+      helperText="Busca en el servidor por estudiante, código, curso, año o estado (Activa, Retirada…)."
+      [formControl]="searchControl" />
+
+    @if (loadError(); as err) {
+      <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
+        <p class="font-medium">No se pudo cargar la información</p>
+        <p class="text-sm mt-1">{{ err }}</p>
+        <button
+          type="button"
+          (click)="retryLoad()"
+          class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+          <stl-icon name="refresh" class="text-base" />
+          Reintentar
+        </button>
+      </div>
+    } @else if (isEmpty()) {
+      <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+        <stl-icon name="how_to_reg" class="text-3xl block mb-2 opacity-60" />
+        <p class="font-medium text-(--stl-ink)">No hay matrículas registradas todavía</p>
+        <p class="text-sm mt-1">Pídele al director o coordinador que cree la primera matrícula del año escolar.</p>
+      </div>
+    } @else if (hasNoMatches()) {
+      <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+        <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
+        <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
+        <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
+        <button
+          type="button"
+          (click)="clearSearch()"
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
+          <stl-icon name="close" class="text-base" />
+          Limpiar búsqueda
+        </button>
+      </div>
+    } @else {
+      <!-- Escritorio: tabla densa a ancho fluido. -->
+      <div data-testid="desktop-table" class="hidden md:block overflow-x-auto border border-(--stl-border-strong) rounded-xl bg-(--stl-card)">
+        <table class="w-full border-collapse text-sm">
+          <caption class="sr-only">Matrículas registradas</caption>
+          <thead class="bg-(--stl-sunken)">
+            <tr>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Código</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Estudiante</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Curso / Sección</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Año escolar</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Estado</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Fecha</th>
+              <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)"><span class="sr-only">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of items(); track e.id) {
+              <tr class="border-t border-(--stl-border-subtle)" [attr.data-enrollment-id]="e.id">
+                <td class="px-3 py-2 whitespace-nowrap tabular-nums text-(--stl-ink-muted)">{{ studentCode(e) }}</td>
+                <td class="px-3 py-2 font-medium text-(--stl-ink)">{{ studentName(e) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap text-(--stl-ink)">{{ courseLabel(e) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap text-(--stl-ink-muted)">{{ schoolYearLabel(e) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap">
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {{ statusTone(e) }}">{{ statusLabel(e) }}</span>
+                </td>
+                <td class="px-3 py-2 whitespace-nowrap tabular-nums text-(--stl-ink-muted)">{{ enrollmentDateLabel(e) }}</td>
+                <td class="px-3 py-2 whitespace-nowrap">
+                  <a
+                    [routerLink]="['/enrollment/enrollments', e.id]"
+                    data-testid="view-detail"
+                    class="inline-flex min-h-9 items-center text-sm font-medium text-(--stl-accent-text) hover:underline">
+                    Ver detalle
+                    <stl-icon name="arrow_forward" class="text-base" />
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Móvil (< 768 px): tarjetas compactas. -->
+      <div data-testid="mobile-view" class="md:hidden flex flex-col gap-3">
+        @for (e of items(); track e.id) {
+          <article
+            data-testid="enrollment-card"
+            [attr.data-enrollment-id]="e.id"
+            class="rounded-xl border border-(--stl-border-strong) bg-(--stl-card) p-4 flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <span class="whitespace-nowrap tabular-nums text-xs text-(--stl-ink-muted)">{{ studentCode(e) }}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {{ statusTone(e) }}">{{ statusLabel(e) }}</span>
+            </div>
+            <p class="font-medium text-(--stl-ink)">{{ studentName(e) }}</p>
+            <p class="text-xs text-(--stl-ink)">{{ courseLabel(e) }}</p>
+            <p class="text-xs text-(--stl-ink-muted)">{{ schoolYearLabel(e) }} · {{ enrollmentDateLabel(e) }}</p>
+            <a
+              [routerLink]="['/enrollment/enrollments', e.id]"
+              data-testid="view-detail-mobile"
+              class="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-(--stl-accent-text) hover:underline">
+              Ver detalle
+              <stl-icon name="arrow_forward" class="text-base" />
+            </a>
+          </article>
+        }
+      </div>
+
+      @if (hasMore()) {
+        <button
+          type="button"
+          data-testid="load-more"
+          (click)="loadMore()"
+          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
+          [disabled]="loading()">
+          @if (loading()) {
+            <stl-icon name="progress_activity" class="text-base animate-spin" />
+            Cargando…
+          } @else {
+            Cargar más
+          }
         </button>
       }
-    </div>
-  </header>
-
-  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones de matrícula" />
-
-  @if (isTeacher()) {
-    <aside
-      data-testid="homeroom-filter-banner"
-      class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
-      <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
-      <div class="flex flex-col gap-1 text-sm">
-        <p class="font-medium text-(--stl-ink)">Filtrado a tus cursos</p>
-        <p class="text-(--stl-ink-muted)">
-          El listado solo muestra matrículas de tus cursos: los de tu equipo de aula y donde tienes una materia asignada.
-        </p>
-      </div>
-    </aside>
-  }
-
-  <stl-text-input
-    inputId="enrollments-search"
-    label="Buscar"
-    type="search"
-    placeholder="Estudiante, código EST-0001, curso, año o estado"
-    helperText="Busca en el servidor por estudiante, código, curso, año o estado (Activa, Retirada…)."
-    [formControl]="searchControl" />
-
-  @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
-      <p class="font-medium">No se pudo cargar la información</p>
-      <p class="text-sm mt-1">{{ err }}</p>
-      <button
-        type="button"
-        (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
-        <stl-icon name="refresh" class="text-base" />
-        Reintentar
-      </button>
-    </div>
-  } @else if (isEmpty()) {
-    <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
-      <stl-icon name="how_to_reg" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--stl-ink)">No hay matrículas registradas todavía</p>
-      <p class="text-sm mt-1">Pídele al director o coordinador que cree la primera matrícula del año escolar.</p>
-    </div>
-  } @else if (hasNoMatches()) {
-    <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
-      <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
-      <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
-      <button
-        type="button"
-        (click)="clearSearch()"
-        class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
-        <stl-icon name="close" class="text-base" />
-        Limpiar búsqueda
-      </button>
-    </div>
-  } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (e of items(); track e.id) {
-        <li>
-          <a
-            [routerLink]="['/enrollment/enrollments', e.id]"
-            class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink-muted) font-sans tabular-nums text-xs" aria-hidden="true">
-              {{ studentCode(e) }}
-            </span>
-            <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-medium text-(--stl-ink)">{{ studentName(e) }}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {{ statusTone(e) }}">
-                  {{ statusLabel(e) }}
-                </span>
-              </span>
-              <span class="text-xs text-(--stl-ink)">{{ courseLabel(e) }}</span>
-              <span class="text-xs text-(--stl-ink-muted)">
-                {{ schoolYearLabel(e) }} · Matriculado el {{ enrollmentDateLabel(e) }}
-              </span>
-            </span>
-            <stl-icon name="chevron_right" class="text-(--stl-ink-muted)" />
-          </a>
-        </li>
-      }
-    </ul>
-
-    @if (hasMore()) {
-      <button
-        type="button"
-        data-testid="load-more"
-        (click)="loadMore()"
-        class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50"
-        [disabled]="loading()">
-        @if (loading()) {
-          <stl-icon name="progress_activity" class="text-base animate-spin" />
-          Cargando…
-        } @else {
-          Cargar más
-        }
-      </button>
     }
-  }
-</section>
+  </section>
 
-<stl-form-dialog
-  [open]="createOpen()"
-  title="Crear matrícula"
-  [submitting]="createSubmitting()"
-  [errorMessage]="createError()"
-  [formId]="createFormId"
-  submitLabel="Crear matrícula"
-  (openChange)="createOpen.set($event)"
-  (cancel)="closeCreateDialog()">
-  <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <stl-student-picker
-      inputId="enrollment-student"
-      label="Estudiante"
-      [required]="true"
-      [invalid]="createForm.controls.student_id.invalid && createForm.controls.student_id.touched"
-      [formControl]="createForm.controls.student_id" />
+  <stl-form-dialog
+    [open]="createOpen()"
+    title="Crear matrícula"
+    [submitting]="createSubmitting()"
+    [errorMessage]="createError()"
+    [formId]="createFormId"
+    submitLabel="Crear matrícula"
+    (openChange)="createOpen.set($event)"
+    (cancel)="closeCreateDialog()">
+    <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
+      <stl-student-picker
+        inputId="enrollment-student"
+        label="Estudiante"
+        [required]="true"
+        [invalid]="createForm.controls.student_id.invalid && createForm.controls.student_id.touched"
+        [formControl]="createForm.controls.student_id" />
 
-    <div class="flex flex-col gap-1.5">
-      <label for="enrollment-course" class="text-sm font-medium text-(--stl-ink)">
-        Curso <span aria-hidden="true" class="text-(--stl-danger)">*</span>
-      </label>
-      <select
-        id="enrollment-course"
-        [formControl]="createForm.controls.course_id"
-        [attr.required]="true"
-        [attr.aria-invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched ? 'true' : 'false'"
-        class="stl-field-input w-full min-h-11 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-2.5 text-sm text-(--stl-ink) focus:outline-none focus:ring-2 focus:ring-(--stl-accent-solid) disabled:opacity-50 aria-[invalid=true]:border-(--stl-danger-solid)">
-        <option value="" disabled selected hidden>Selecciona un curso…</option>
-        @for (option of courseOptions(); track option.value) {
-          <option [value]="option.value" [disabled]="option.disabled">{{ option.label }}</option>
+      <div class="flex flex-col gap-1.5">
+        <label for="enrollment-course" class="text-sm font-medium text-(--stl-ink)">
+          Curso <span aria-hidden="true" class="text-(--stl-danger)">*</span>
+        </label>
+        <select
+          id="enrollment-course"
+          [formControl]="createForm.controls.course_id"
+          [attr.required]="true"
+          [attr.aria-invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched ? 'true' : 'false'"
+          class="stl-field-input w-full min-h-11 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-2.5 text-sm text-(--stl-ink) focus:outline-none focus:ring-2 focus:ring-(--stl-accent-solid) disabled:opacity-50 aria-[invalid=true]:border-(--stl-danger-solid)">
+          <option value="" disabled selected hidden>Selecciona un curso…</option>
+          @for (option of courseOptions(); track option.value) {
+            <option [value]="option.value" [disabled]="option.disabled">{{ option.label }}</option>
+          }
+        </select>
+
+        @if (optionsLoading()) {
+          <p role="status" aria-busy="true" class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
+            <stl-icon name="progress_activity" class="text-sm animate-spin" />
+            Cargando los cursos del año activo…
+          </p>
+        } @else if (optionsError(); as err) {
+          <div role="alert" class="flex items-start gap-2 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-xs text-(--stl-danger)">
+            <stl-icon name="error" class="text-sm shrink-0" />
+            <p class="leading-snug">{{ err }}</p>
+          </div>
+        } @else {
+          <p class="text-xs text-(--stl-ink-muted)">
+            Solo cursos del año escolar activo. Los cursos que ya alcanzaron su cupo aparecen deshabilitados.
+          </p>
         }
-      </select>
+      </div>
 
-      @if (optionsLoading()) {
-        <p role="status" aria-busy="true" class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
-          <stl-icon name="progress_activity" class="text-sm animate-spin" />
-          Cargando los cursos del año activo…
-        </p>
-      } @else if (optionsError(); as err) {
-        <div role="alert" class="flex items-start gap-2 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-xs text-(--stl-danger)">
-          <stl-icon name="error" class="text-sm shrink-0" />
-          <p class="leading-snug">{{ err }}</p>
-        </div>
-      } @else {
-        <p class="text-xs text-(--stl-ink-muted)">
-          Solo cursos del año escolar activo. Los cursos que ya alcanzaron su cupo aparecen deshabilitados.
-        </p>
-      }
-    </div>
-
-    <stl-date-input
-      inputId="enrollment-date"
-      label="Fecha de matrícula"
-      helperText="Opcional. Si se omite, se usa la fecha de hoy."
-      [formControl]="createForm.controls.enrollment_date" />
-  </form>
-</stl-form-dialog>
+      <stl-date-input
+        inputId="enrollment-date"
+        label="Fecha de matrícula"
+        helperText="Opcional. Si se omite, se usa la fecha de hoy."
+        [formControl]="createForm.controls.enrollment_date" />
+    </form>
+  </stl-form-dialog>
+}
