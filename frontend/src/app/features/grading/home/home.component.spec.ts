@@ -112,16 +112,36 @@ describe('HomeComponent', () => {
     expect(html).not.toContain('Resultados anuales');
   });
 
-  it('conserva las tarjetas de acceso sin las píldoras de sección', () => {
-    grading.getMyScope.mockReturnValue(of({ stages: [], course_subjects: [] }));
+  it('conserva el picker real y no duplica el acordeón con tarjetas estáticas', () => {
+    grading.getMyScope.mockReturnValue(
+      of({
+        stages: [],
+        course_subjects: [
+          {
+            id: 'cs-1',
+            course_id: 'c-1',
+            course_section: 'A',
+            subject_id: 's-1',
+            subject_name: 'Matemática',
+            grading_regime: 'quantitative_1_20',
+            course_stage: 'high_school',
+            can_write: true,
+            available_terms: [{ id: 't-1', term_number: 1, name: 'Primer lapso' }],
+          },
+        ],
+      }),
+    );
     const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
+    expect(root.querySelector('[data-testid="gradebook-picker"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="teacher-shortcuts"]')).toBeNull();
     expect(root.querySelector('nav[aria-label="Secciones de calificaciones"]')).toBeNull();
-    expect(root.querySelector('a[href="/grading/evaluations"]')).not.toBeNull();
-    expect(root.querySelector('a[href="/grading/annual-results"]')).not.toBeNull();
-    expect(root.querySelector('a[href="/grading/report-card"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/grading/evaluations"]')).toBeNull();
+    expect(root.querySelector('a[href="/grading/term-results"]')).toBeNull();
+    expect(root.querySelector('a[href="/grading/annual-results"]')).toBeNull();
+    expect(root.querySelector('a[href="/grading/report-card"]')).toBeNull();
   });
 
   it('shows error copy when my-scope fails to load', () => {

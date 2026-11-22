@@ -42,6 +42,8 @@ describe('AcademicCalendarService', () => {
     start_date: '2025-09-01',
     end_date: '2026-07-31',
     status: 'planned',
+    term_count: 3,
+    open_terms: 1,
   };
 
   const termFixture: AcademicTermResponse = {

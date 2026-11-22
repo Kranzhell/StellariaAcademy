@@ -86,6 +86,8 @@ const activeYear: SchoolYearResponse = {
   start_date: '2026-09-01',
   end_date: '2027-07-31',
   status: 'active',
+  term_count: 3,
+  open_terms: 1,
 };
 
 const otherYear: SchoolYearResponse = {
@@ -95,6 +97,8 @@ const otherYear: SchoolYearResponse = {
   start_date: '2025-09-01',
   end_date: '2026-07-31',
   status: 'closed',
+  term_count: 3,
+  open_terms: 1,
 };
 
 const coursesUrl = (yearId = ACTIVE_YEAR_ID) =>

@@ -542,7 +542,7 @@ export class EmployeeDetailComponent {
     this.accountLoading.set(true);
     this.accountError.set(null);
     this.identity
-      .listUsers(employeeId)
+      .listUsers({ employee_id: employeeId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {

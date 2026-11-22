@@ -29,6 +29,9 @@ export interface SchoolYearResponse {
   start_date: string;
   end_date: string;
   status: SchoolYearStatus;
+  /** Conteos agregados de lapsos del año (0/0 si aún no tiene). */
+  term_count: number;
+  open_terms: number;
 }
 
 export interface CreateSchoolYearRequest {
