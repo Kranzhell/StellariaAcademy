@@ -112,6 +112,18 @@ describe('HomeComponent', () => {
     expect(html).not.toContain('Resultados anuales');
   });
 
+  it('conserva las tarjetas de acceso sin las píldoras de sección', () => {
+    grading.getMyScope.mockReturnValue(of({ stages: [], course_subjects: [] }));
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('nav[aria-label="Secciones de calificaciones"]')).toBeNull();
+    expect(root.querySelector('a[href="/grading/evaluations"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/grading/annual-results"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/grading/report-card"]')).not.toBeNull();
+  });
+
   it('shows error copy when my-scope fails to load', () => {
     grading.getMyScope.mockReturnValue(throwError(() => new Error('boom')));
     const fixture = TestBed.createComponent(HomeComponent);

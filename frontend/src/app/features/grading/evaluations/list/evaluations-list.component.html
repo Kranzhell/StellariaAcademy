@@ -18,11 +18,6 @@
     </div>
   </header>
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
-    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Evaluaciones</a>
-    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Resultados por lapso</a>
-  </nav>
-
   <form
     [formGroup]="filterForm"
     data-testid="evaluations-filter"
