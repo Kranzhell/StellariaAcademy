@@ -503,10 +503,21 @@ export class ReportCardComponent {
       .subscribe({
         next: (rows) => {
           this.enrollmentOptions.set(
-            rows.map((row) => ({
-              value: row.id,
-              label: row.student?.student_code ?? row.id,
-            })),
+            rows.map((row) => {
+              const student = row.student;
+              // El selector de matrícula se lee por persona, no por código:
+              // "Apellidos, Nombres" con el código solo como último recurso.
+              const names = [
+                student?.last_names?.trim(),
+                student?.first_names?.trim(),
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return {
+                value: row.id,
+                label: names || student?.student_code || row.id,
+              };
+            }),
           );
           if (this.totalEnrollments() === null) this.totalEnrollments.set(rows.length);
         },

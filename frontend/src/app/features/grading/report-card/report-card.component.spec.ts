@@ -290,6 +290,14 @@ describe('ReportCardComponent', () => {
     expect(root().querySelector('nav[aria-label="Secciones de calificaciones"]')).toBeNull();
   });
 
+  it('muestra apellidos y nombres en el selector de matrícula, no el código', async () => {
+    await createComponent();
+    selectCourse();
+    const options = component()['enrollmentOptions']();
+    expect(options).toEqual([{ value: 'enr-1', label: 'Pérez, Ana' }]);
+    expect(options[0]?.label).not.toContain('EST-1');
+  });
+
   it('carga el boletín al elegir la matrícula y ordena las materias', async () => {
     await createComponent();
     await selectCourseAndEnrollment();
