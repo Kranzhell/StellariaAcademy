@@ -101,7 +101,7 @@ export class AnnualResultDetailComponent {
   protected finalTone(result: AnnualResultResponse): string {
     return result.final_letter
       ? finalLetterTone(result.final_letter)
-      : 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+      : 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected letterLabel(result: AnnualResultResponse): string {

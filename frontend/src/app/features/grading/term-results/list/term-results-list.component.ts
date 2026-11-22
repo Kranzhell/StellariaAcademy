@@ -1,11 +1,12 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { personDisplayName } from '@core/utils/person-name';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
@@ -24,6 +25,10 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
+
+/** Un `status === 0` significa LAN caída: el mensaje debe decir qué hacer. */
+const LAN_ERROR =
+  'No se pudo conectar con el servidor del colegio. Revisa la red local e inténtalo de nuevo (LAN).';
 
 interface DescriptiveRow {
   enrollmentId: string;
@@ -51,8 +56,15 @@ export class TermResultsListComponent {
   private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly canManage = computed(() => this.session.can(Permission.GradeManage));
+
+  /** Contexto restaurado desde la URL (deep-link). */
+  private readonly pendingCourseId: string;
+  private readonly pendingSubjectId: string;
+  private readonly pendingTermId: string;
 
   protected readonly items = signal<TermResultResponse[]>([]);
   protected readonly page = signal(0);
@@ -125,6 +137,11 @@ export class TermResultsListComponent {
   });
 
   constructor() {
+    const params = this.route.snapshot.queryParamMap;
+    this.pendingCourseId = params.get('course_id') ?? '';
+    this.pendingSubjectId = params.get('course_subject_id') ?? '';
+    this.pendingTermId = params.get('term_id') ?? '';
+
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
@@ -139,6 +156,7 @@ export class TermResultsListComponent {
         this.filterForm.controls.course_subject_id.setValue('', { emitEvent: false });
         this.filterForm.controls.term_id.setValue('', { emitEvent: false });
         this.selectedCourseSubjectId.set('');
+        this.selectedRegime.set('');
         this.courseSubjectOptions.set([]);
         this.termOptions.set([]);
         this.resetList();
@@ -146,6 +164,7 @@ export class TermResultsListComponent {
           this.loadFilterCourseSubjects(courseId);
           this.loadFilterTerms(courseId);
         }
+        this.syncQueryParams();
       });
 
     this.filterForm.controls.course_subject_id.valueChanges
@@ -155,11 +174,29 @@ export class TermResultsListComponent {
         this.selectedRegime.set(
           courseSubjecId ? (this.courseSubjectRegimes.get(courseSubjecId) ?? '') : '',
         );
+        this.syncQueryParams();
         this.reload();
       });
     this.filterForm.controls.term_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.reload());
+      .subscribe(() => {
+        this.syncQueryParams();
+        this.reload();
+      });
+  }
+
+  /** Mantiene el contexto de la lista en la URL (patrón de gradebook). */
+  private syncQueryParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        course_id: this.filterForm.controls.course_id.value || null,
+        course_subject_id: this.filterForm.controls.course_subject_id.value || null,
+        term_id: this.filterForm.controls.term_id.value || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ── Listado ──────────────────────────────────────────────────────────────
@@ -192,7 +229,11 @@ export class TermResultsListComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los resultados por lapso.'));
+          this.loadError.set(
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudieron cargar los resultados por lapso.'),
+          );
           this.loading.set(false);
         },
       });
@@ -233,9 +274,9 @@ export class TermResultsListComponent {
       return qualitativeGradeTone(r.qualitative_ebra);
     }
     if (r.descriptive_summary) {
-      return 'bg-brand-300 text-brand-700';
+      return 'bg-(--stl-info-bg) text-(--stl-info)';
     }
-    return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+    return 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected studentLabel(r: TermResultResponse): string {
@@ -268,6 +309,23 @@ export class TermResultsListComponent {
       this.filterForm.controls.term_id.value !== ''
     );
   }
+
+  /** Razón visible cuando el CTA de consolidación está deshabilitado. */
+  protected readonly calculateDisabledReason = computed(() => {
+    if (this.viaHomeroomView()) {
+      return 'Solo lectura: eres docente-guía de la sección, no impartes esta materia.';
+    }
+    if (!this.canManage()) {
+      return 'Solo Dirección o Coordinación pueden cerrar el lapso.';
+    }
+    if (!this.filterForm.controls.course_subject_id.value) {
+      return 'Selecciona una materia para poder cerrar el lapso.';
+    }
+    if (!this.filterForm.controls.term_id.value) {
+      return 'Selecciona el lapso que deseas cerrar y consolidar.';
+    }
+    return '';
+  });
 
   protected calculate(): void {
     const courseSubjectId = this.filterForm.controls.course_subject_id.value;
@@ -309,7 +367,11 @@ export class TermResultsListComponent {
         },
         error: (err) => {
           this.calculateSubmitting.set(false);
-          this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
+          this.confirmError.set(
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudo cerrar el lapso.'),
+          );
         },
       });
   }
@@ -334,19 +396,22 @@ export class TermResultsListComponent {
     this.descriptiveRows.set([]);
     this.calculateError.set(null);
     this.calculateMessage.set(null);
-    this.grading
-      .listTermResults(courseSubjectId, { term_id: termId, page: 1, page_size: 100 })
+    fetchAllPages((page) =>
+      this.grading.listTermResults(courseSubjectId, { term_id: termId, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (existing) => {
           const summaries = new Map(
-            existing.items.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
+            existing.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
           );
           this.loadEnrollmentsForDescriptive(courseId, summaries);
         },
         error: (err) => {
           this.descriptiveError.set(
-            getApiErrorMessage(err, 'No se pudieron cargar los resultados del lapso.'),
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudieron cargar los resultados del lapso.'),
           );
         },
       });
@@ -356,12 +421,11 @@ export class TermResultsListComponent {
     courseId: string,
     summaries: Map<string, string>,
   ): void {
-    this.enrollment
-      .listEnrollments({ course_id: courseId, page: 1, page_size: 100 })
+    fetchAllPages((page) => this.enrollment.listEnrollments({ course_id: courseId, page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          const rows: DescriptiveRow[] = page.items
+        next: (enrollments) => {
+          const rows: DescriptiveRow[] = enrollments
             .filter((enrollment) => enrollment.status === 'active')
             .map((enrollment) => ({
               enrollmentId: enrollment.id,
@@ -384,7 +448,9 @@ export class TermResultsListComponent {
         },
         error: (err) => {
           this.descriptiveError.set(
-            getApiErrorMessage(err, 'No se pudieron cargar los estudiantes del curso.'),
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudieron cargar los estudiantes del curso.'),
           );
         },
       });
@@ -435,7 +501,11 @@ export class TermResultsListComponent {
         },
         error: (err) => {
           this.descriptiveSubmitting.set(false);
-          this.descriptiveError.set(getApiErrorMessage(err, 'No se pudo cerrar el lapso.'));
+          this.descriptiveError.set(
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudo cerrar el lapso.'),
+          );
         },
       });
   }
@@ -453,6 +523,15 @@ export class TermResultsListComponent {
       .subscribe({
         next: (courses) => {
           this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+          if (this.pendingCourseId) {
+            this.filterForm.controls.course_id.setValue(this.pendingCourseId, { emitEvent: false });
+            if (this.pendingTermId) {
+              this.filterForm.controls.term_id.setValue(this.pendingTermId, { emitEvent: false });
+            }
+            this.loadFilterTerms(this.pendingCourseId);
+            this.loadFilterCourseSubjects(this.pendingCourseId, this.pendingSubjectId);
+            return;
+          }
           if (this.scope.isTeacher() && courses.length === 1) {
             this.filterForm.controls.course_id.setValue(courses[0].id, { emitEvent: false });
             this.loadFilterCourseSubjects(courses[0].id);
@@ -462,7 +541,7 @@ export class TermResultsListComponent {
       });
   }
 
-  private loadFilterCourseSubjects(courseId: string): void {
+  private loadFilterCourseSubjects(courseId: string, preferredSubjectId = ''): void {
     this.scope
       .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -470,13 +549,15 @@ export class TermResultsListComponent {
         next: (subjects) => {
           this.courseSubjectRegimes = new Map(subjects.map((cs) => [cs.id, cs.regime]));
           this.courseSubjectOptions.set(subjects.map((cs) => ({ value: cs.id, label: cs.label })));
-          const firstWritable = subjects.find((cs) => cs.can_write);
-          if (this.scope.isTeacher() && firstWritable) {
-            this.filterForm.controls.course_subject_id.setValue(firstWritable.id, {
-              emitEvent: false,
-            });
-            this.selectedCourseSubjectId.set(firstWritable.id);
-            this.selectedRegime.set(firstWritable.regime);
+          const preferred = preferredSubjectId
+            ? subjects.find((cs) => cs.id === preferredSubjectId)
+            : undefined;
+          const chosen =
+            preferred ?? (this.scope.isTeacher() ? subjects.find((cs) => cs.can_write) : undefined);
+          if (chosen) {
+            this.filterForm.controls.course_subject_id.setValue(chosen.id, { emitEvent: false });
+            this.selectedCourseSubjectId.set(chosen.id);
+            this.selectedRegime.set(chosen.regime);
             this.reload();
           }
         },

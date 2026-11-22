@@ -101,8 +101,8 @@ export class TermResultDetailComponent {
   protected gradeTone(r: TermResultResponse): string {
     if (r.quantitative_final) return quantitativeGradeTone(r.quantitative_final);
     if (r.qualitative_ebra) return qualitativeGradeTone(r.qualitative_ebra);
-    if (r.descriptive_summary) return 'bg-brand-300 text-brand-700';
-    return 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+    if (r.descriptive_summary) return 'bg-(--stl-info-bg) text-(--stl-info)';
+    return 'bg-(--stl-sunken) text-(--stl-ink-muted)';
   }
 
   protected qualitativeLabel(letter: NonNullable<TermResultResponse['qualitative_ebra']>): string {

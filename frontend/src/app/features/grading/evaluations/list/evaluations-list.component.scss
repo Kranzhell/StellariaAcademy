@@ -4,3 +4,9 @@
   max-width: 64rem;
   margin-inline: auto;
 }
+
+/* Penpot 06/01: diálogo directo de 560 px. El shared `stl-form-dialog` no
+   expone ancho configurable, así que se acota solo en este consumidor. */
+:host ::ng-deep stl-form-dialog dialog.stl-dialog {
+  max-width: min(35rem, calc(100vw - 2rem));
+}

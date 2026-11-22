@@ -14,6 +14,7 @@ import {
 import { Role } from '@core/auth/permissions';
 
 import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
@@ -115,9 +116,9 @@ export class GradingScopeService {
   /** true solo para el Docente Guía del año activo (derivado en backend). */
   readonly isHomeroom = computed(() => this.scopeSnapshot()?.is_homeroom === true);
 
-  private readonly catalogCourses$ = this.enrollment
-    .listCourses({ page: 1, page_size: 100 })
-    .pipe(shareReplay(REPLAY));
+  private readonly catalogCourses$ = fetchAllPages((page) =>
+    this.enrollment.listCourses({ page }),
+  ).pipe(shareReplay(REPLAY));
 
   /** Cursos disponibles para el rol actual. */
   courseOptions(): Observable<ScopeCourse[]> {
@@ -142,8 +143,8 @@ export class GradingScopeService {
       );
     }
     return this.catalogCourses$.pipe(
-      map((page) =>
-        page.items.map((course) => ({
+      map((courses) =>
+        courses.map((course) => ({
           id: course.id,
           label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
           school_year_id: course.school_year_id,
@@ -160,8 +161,8 @@ export class GradingScopeService {
   reportCardCourseOptions(): Observable<ScopeCourse[]> {
     const employeeId = this.session.user()?.employee_id;
     return this.catalogCourses$.pipe(
-      map((page) =>
-        page.items
+      map((courses) =>
+        courses
           .filter((course) => !this.isTeacher() || course.homeroom_teacher_id === employeeId)
           .map((course) => ({
             id: course.id,
@@ -193,21 +194,21 @@ export class GradingScopeService {
         ),
       );
     }
-    return this.enrollment
-      .listCourseSubjects(courseId, { page: 1, page_size: 100 })
-      .pipe(
-        map((page) =>
-          page.items.map((cs) => ({
-            id: cs.id,
-            subject_id: cs.subject_id,
-            label: cs.subject?.name ?? 'Materia',
-            regime: cs.grading_regime,
-            can_write: true,
-            via_homeroom_view: false,
-            terms: [] as readonly TermEvalSummary[],
-          })),
-        ),
-      );
+    return fetchAllPages((page) =>
+      this.enrollment.listCourseSubjects(courseId, { page }),
+    ).pipe(
+      map((subjects) =>
+        subjects.map((cs) => ({
+          id: cs.id,
+          subject_id: cs.subject_id,
+          label: cs.subject?.name ?? 'Materia',
+          regime: cs.grading_regime,
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [] as readonly TermEvalSummary[],
+        })),
+      ),
+    );
   }
 
   /** Lapsos de un curso, desde `my-scope` o desde el calendario académico. */
@@ -225,7 +226,7 @@ export class GradingScopeService {
       );
     }
     return this.catalogCourses$.pipe(
-      map((page) => page.items.find((course) => course.id === courseId)?.school_year_id ?? null),
+      map((courses) => courses.find((course) => course.id === courseId)?.school_year_id ?? null),
       switchMap((yearId) => (yearId ? this.calendar.listTerms(yearId) : of([]))),
       map((terms) =>
         terms.map((term) => ({

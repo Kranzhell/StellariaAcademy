@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -121,7 +122,7 @@ describe('AnnualResultsListComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1`)
       .flush({
         items: [course],
         page: 1,
@@ -135,7 +136,7 @@ describe('AnnualResultsListComponent', () => {
     const component = fixture.componentInstance as AnnualResultsListComponent;
     component['filterForm'].controls.course_id.setValue('course-1');
     http
-      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1`)
       .flush({
         items: [],
         page: 1,
@@ -268,5 +269,20 @@ describe('AnnualResultsListComponent', () => {
     const text = card.nativeElement.textContent as string;
     expect(text).toContain('Cerrado');
     expect(text).not.toContain('Reparación');
+  });
+
+  it('persiste el contexto de los filtros en query params', async () => {
+    await createComponent();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/annual-results?page=1&page_size=20`)
+      .flush(page([]));
+
+    const queryParams = (
+      navigate.mock.calls.at(-1)?.[1] as { queryParams?: Record<string, string | null> } | undefined
+    )?.queryParams;
+    expect(queryParams?.['course_id']).toBe('course-1');
+    expect(queryParams?.['course_subject_id']).toBe('cs-1');
   });
 });

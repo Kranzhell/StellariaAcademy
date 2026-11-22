@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -102,10 +103,10 @@ describe('EvaluationsListComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http
-      .expectOne(`${environment.apiBaseUrl}/school-years?page=1&page_size=50`)
+      .expectOne(`${environment.apiBaseUrl}/school-years?page=1`)
       .flush({ items: [], page: 1, page_size: 50, total_pages: 0, total_items: 0 });
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1`)
       .flush({
         items: [course],
         page: 1,
@@ -119,7 +120,7 @@ describe('EvaluationsListComponent', () => {
     const component = fixture.componentInstance as EvaluationsListComponent;
     component['filterForm'].controls.course_id.setValue('course-1');
     http
-      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1`)
       .flush({
         items: [
           {
@@ -174,7 +175,7 @@ describe('EvaluationsListComponent', () => {
     const component = fixture.componentInstance as EvaluationsListComponent;
     component['filterForm'].controls.course_id.setValue('course-1');
     http
-      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1&page_size=100`)
+      .expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1`)
       .flush({
         items: [
           {
@@ -241,29 +242,58 @@ describe('EvaluationsListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="load-more"]'))).toBeNull();
   });
 
-  describe('create evaluation modal', () => {
-    it('opens the dialog when the create button is clicked', async () => {
+  describe('create evaluation dialog', () => {
+    it('opens a single-step dialog with every field visible', async () => {
       await createComponent();
       fixture.detectChanges();
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
-      expect(
-        fixture.debugElement.query(By.css('[data-testid="wizard-next"]')),
-      ).not.toBeNull();
+      for (const id of [
+        'eval-school-year',
+        'eval-course',
+        'eval-course-subject',
+        'eval-term',
+        'eval-title',
+        'eval-auto-publish',
+      ]) {
+        expect(fixture.nativeElement.querySelector(`#${id}`)).not.toBeNull();
+      }
+      expect(fixture.debugElement.query(By.css('[data-testid="wizard-next"]'))).toBeNull();
     });
 
-    it('blocks advancement at step 0 when required fields are empty', async () => {
+    it('marks touched and focuses the first invalid field on submit', async () => {
       await createComponent();
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
       fixture.detectChanges();
 
-      fixture.debugElement.query(By.css('[data-testid="wizard-next"]')).nativeElement.click();
+      const submit = fixture.nativeElement.querySelector(
+        'button[type="submit"][form="create-evaluation-form"]',
+      ) as HTMLButtonElement;
+      submit.click();
       fixture.detectChanges();
 
       const component = fixture.componentInstance as EvaluationsListComponent;
-      expect(component['currentStep']()).toBe(0);
       expect(component['createForm'].controls.school_year_id.touched).toBe(true);
+      expect(fixture.nativeElement.querySelector('#eval-school-year')).toBe(
+        (fixture.nativeElement as HTMLElement).ownerDocument.activeElement,
+      );
+      http.expectNone(`${environment.apiBaseUrl}/evaluations`);
     });
+  });
+
+  it('persiste el contexto de los filtros en query params', async () => {
+    await createComponent();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await selectContext();
+    http
+      .expectOne(`${environment.apiBaseUrl}/course-subjects/cs-1/evaluations?page=1&page_size=20`)
+      .flush(page([]));
+
+    const queryParams = (
+      navigate.mock.calls.at(-1)?.[1] as { queryParams?: Record<string, string | null> } | undefined
+    )?.queryParams;
+    expect(queryParams?.['course_id']).toBe('course-1');
+    expect(queryParams?.['course_subject_id']).toBe('cs-1');
   });
 });

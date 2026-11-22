@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
+import { resetTestSession } from '@core/errors/api-error';
+import { SessionService } from '@core/session/session.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { ReportCardResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
@@ -126,6 +128,12 @@ describe('ReportCardComponent', () => {
   let fixture: ComponentFixture<ReportCardComponent>;
   let http: HttpTestingController;
 
+  // `SessionService` se hidrata de sessionStorage: sin limpiarlo, un spec
+  // anterior con sesión Teacher filtra el curso por homeroom y este suite
+  // deja de recibir la petición de lapsos (flaky por orden de ejecución).
+  beforeEach(() => resetTestSession());
+  afterEach(() => resetTestSession());
+
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ReportCardComponent],
@@ -135,6 +143,15 @@ describe('ReportCardComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
     fixture = TestBed.createComponent(ReportCardComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();

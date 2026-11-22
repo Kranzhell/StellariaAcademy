@@ -1,9 +1,9 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
@@ -22,6 +22,10 @@ import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
 
+/** Un `status === 0` significa LAN caída: el mensaje debe decir qué hacer. */
+const LAN_ERROR =
+  'No se pudo conectar con el servidor del colegio. Revisa la red local e inténtalo de nuevo (LAN).';
+
 @Component({
   selector: 'stl-annual-results-list',
   imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent, ConfirmDialogComponent, IconComponent],
@@ -33,8 +37,14 @@ export class AnnualResultsListComponent {
   private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly canManage = computed(() => this.session.can(Permission.GradeManage));
+
+  /** Contexto restaurado desde la URL (deep-link). */
+  private readonly pendingCourseId: string;
+  private readonly pendingSubjectId: string;
 
   protected readonly items = signal<AnnualResultResponse[]>([]);
   protected readonly page = signal(0);
@@ -92,6 +102,10 @@ export class AnnualResultsListComponent {
   });
 
   constructor() {
+    const params = this.route.snapshot.queryParamMap;
+    this.pendingCourseId = params.get('course_id') ?? '';
+    this.pendingSubjectId = params.get('course_subject_id') ?? '';
+
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
@@ -110,14 +124,29 @@ export class AnnualResultsListComponent {
         if (courseId) {
           this.loadCourseSubjects(courseId);
         }
+        this.syncQueryParams();
       });
 
     this.filterForm.controls.course_subject_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courseSubjectId) => {
         this.selectedCourseSubjectId.set(courseSubjectId);
+        this.syncQueryParams();
         this.reload();
       });
+  }
+
+  /** Mantiene el contexto de la lista en la URL (patrón de gradebook). */
+  private syncQueryParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        course_id: this.filterForm.controls.course_id.value || null,
+        course_subject_id: this.filterForm.controls.course_subject_id.value || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ── Listado ──────────────────────────────────────────────────────────────
@@ -149,7 +178,11 @@ export class AnnualResultsListComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar los resultados anuales.'));
+          this.loadError.set(
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudieron cargar los resultados anuales.'),
+          );
           this.loading.set(false);
         },
       });
@@ -212,6 +245,20 @@ export class AnnualResultsListComponent {
     return this.selectedCourseSubjectId() !== '';
   }
 
+  /** Razón visible cuando el CTA de cierre anual está deshabilitado. */
+  protected readonly calculateDisabledReason = computed(() => {
+    if (this.viaHomeroomView()) {
+      return 'Solo lectura: eres docente-guía de la sección, no impartes esta materia.';
+    }
+    if (!this.canManage()) {
+      return 'Solo Dirección o Coordinación pueden cerrar el año.';
+    }
+    if (!this.selectedCourseSubjectId()) {
+      return 'Selecciona una materia para consolidar su definitiva anual.';
+    }
+    return '';
+  });
+
   protected calculate(): void {
     const courseSubjectId = this.selectedCourseSubjectId();
     if (!courseSubjectId) {
@@ -246,7 +293,11 @@ export class AnnualResultsListComponent {
         },
         error: (err) => {
           this.calculateSubmitting.set(false);
-          this.confirmError.set(getApiErrorMessage(err, 'No se pudo cerrar el año.'));
+          this.confirmError.set(
+            getApiErrorStatus(err) === 0
+              ? LAN_ERROR
+              : getApiErrorMessage(err, 'No se pudo cerrar el año.'),
+          );
         },
       });
   }
@@ -264,6 +315,11 @@ export class AnnualResultsListComponent {
       .subscribe({
         next: (courses) => {
           this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+          if (this.pendingCourseId) {
+            this.filterForm.controls.course_id.setValue(this.pendingCourseId, { emitEvent: false });
+            this.loadCourseSubjects(this.pendingCourseId, this.pendingSubjectId);
+            return;
+          }
           if (this.scope.isTeacher() && courses.length === 1) {
             this.filterForm.controls.course_id.setValue(courses[0].id, { emitEvent: false });
             this.loadCourseSubjects(courses[0].id);
@@ -272,19 +328,21 @@ export class AnnualResultsListComponent {
       });
   }
 
-  private loadCourseSubjects(courseId: string): void {
+  private loadCourseSubjects(courseId: string, preferredSubjectId = ''): void {
     this.scope
       .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (subjects) => {
           this.courseSubjectOptions.set(subjects.map((cs) => ({ value: cs.id, label: cs.label })));
-          const firstWritable = subjects.find((cs) => cs.can_write);
-          if (this.scope.isTeacher() && firstWritable) {
-            this.filterForm.controls.course_subject_id.setValue(firstWritable.id, {
-              emitEvent: false,
-            });
-            this.selectedCourseSubjectId.set(firstWritable.id);
+          const preferred = preferredSubjectId
+            ? subjects.find((cs) => cs.id === preferredSubjectId)
+            : undefined;
+          const chosen =
+            preferred ?? (this.scope.isTeacher() ? subjects.find((cs) => cs.can_write) : undefined);
+          if (chosen) {
+            this.filterForm.controls.course_subject_id.setValue(chosen.id, { emitEvent: false });
+            this.selectedCourseSubjectId.set(chosen.id);
             this.reload();
           }
         },

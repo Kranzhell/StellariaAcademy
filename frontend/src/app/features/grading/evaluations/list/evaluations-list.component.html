@@ -2,15 +2,15 @@
   <header class="flex flex-col gap-2">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Evaluaciones</h1>
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Evaluaciones</h1>
       </div>
       @if (canManage() && !viaHomeroomView()) {
       <button
         type="button"
         data-testid="open-create"
         (click)="openCreateDialog()"
-        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors">
+        class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
         <stl-icon name="add" class="text-lg" />
         Crear evaluación
       </button>
@@ -19,15 +19,14 @@
   </header>
 
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
-    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Evaluaciones</a>
-    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
-    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Evaluaciones</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Resultados por lapso</a>
   </nav>
 
   <form
     [formGroup]="filterForm"
     data-testid="evaluations-filter"
-    class="grid gap-3 sm:grid-cols-3 border border-(--color-border) rounded-xl p-4 bg-(--color-surface)">
+    class="grid gap-3 sm:grid-cols-3 border border-(--stl-border-subtle) rounded-xl p-4 bg-(--stl-card)">
     <stl-select
       inputId="eval-filter-course"
       label="Curso"
@@ -51,15 +50,15 @@
   @if (filterRegime() === 'quantitative_1_20' && termWeightTotal() !== null) {
     <p
       data-testid="term-weight-total"
-      class="text-sm px-3 py-2 rounded-lg bg-(--color-surface) border border-(--color-border)">
+      class="text-sm px-3 py-2 rounded-lg bg-(--stl-card) border border-(--stl-border-subtle) tabular-nums">
       Pesos acumulados del lapso: <strong>{{ weightLabel() }}</strong>
     </p>
   }
 
   @if (!contextReady()) {
-    <div data-testid="select-context" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="select-context" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="filter_alt" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">Selecciona un curso y una materia</p>
+      <p class="font-medium text-(--stl-ink)">Selecciona un curso y una materia</p>
       <p class="text-sm mt-1">Las evaluaciones se listan y crean por materia del curso.</p>
     </div>
   } @else {
@@ -78,32 +77,32 @@
       [formControl]="searchControl" />
 
       @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (isEmpty()) {
-      <div data-testid="empty" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <stl-icon name="edit_note" class="text-3xl block mb-2 opacity-60" />
-        <p class="font-medium text-(--color-text)">No hay evaluaciones registradas todavía</p>
+        <p class="font-medium text-(--stl-ink)">No hay evaluaciones registradas todavía</p>
         <p class="text-sm mt-1">Crea la primera evaluación para esta materia y lapso.</p>
       </div>
     } @else if (hasNoMatches()) {
-      <div data-testid="no-matches" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+      <div data-testid="no-matches" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
-        <p class="font-medium text-(--color-text)">No hay coincidencias para «{{ searchTerm() }}»</p>
+        <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
         <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
         <button
           type="button"
           (click)="clearSearch()"
-          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-text) hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
           <stl-icon name="close" class="text-base" />
           Limpiar búsqueda
         </button>
@@ -114,14 +113,14 @@
           <li>
             <a
               [routerLink]="['/grading/evaluations', evaluation.id]"
-              class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-4 hover:border-(--color-accent) transition-colors">
+              class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
               <div class="flex items-start justify-between gap-2">
-                <span class="font-medium text-(--color-text) truncate">{{ evaluation.title }}</span>
+                <span class="font-medium text-(--stl-ink) truncate">{{ evaluation.title }}</span>
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(evaluation.status) }}">
                   {{ statusLabel(evaluation.status) }}
                 </span>
               </div>
-              <div class="flex items-center justify-between gap-2 text-xs text-(--color-text-muted)">
+              <div class="flex items-center justify-between gap-2 text-xs text-(--stl-ink-muted) tabular-nums">
                 <span>#{{ evaluation.evaluation_number }}</span>
                 <span class="flex items-center gap-2">
                   @if (filterRegime() === 'quantitative_1_20' && evaluation.weight_percentage) {
@@ -139,7 +138,7 @@
           type="button"
           data-testid="load-more"
           (click)="loadMore()"
-          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:border-(--color-accent) transition-colors disabled:opacity-50"
+          class="self-center flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)"
           [disabled]="loading()">
           @if (loading()) {
             <stl-icon name="progress_activity" class="text-base animate-spin" />
@@ -153,23 +152,18 @@
   }
 </section>
 
-<stl-wizard-form-dialog
+<stl-form-dialog
   [open]="createOpen()"
   title="Crear evaluación"
-  [steps]="steps"
-  [currentStep]="currentStep()"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
   [formId]="createFormId"
   submitLabel="Crear evaluación"
   (openChange)="createOpen.set($event)"
-  (cancel)="closeCreateDialog()"
-  (next)="onNext()"
-  (previous)="onPrevious()"
-  (submit)="submitCreate()">
+  (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
-    <fieldset [hidden]="currentStep() !== 0" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Año y curso</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Contexto</legend>
       <stl-select
         inputId="eval-school-year"
         label="Año escolar"
@@ -182,15 +176,11 @@
         inputId="eval-course"
         label="Curso"
         [required]="true"
-        helperText="Cargará las materias del curso en el siguiente paso."
+        helperText="Al elegirlo se cargan sus materias y sus lapsos."
         [options]="createCourseOptions()"
         [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
         [touched]="createForm.controls.course_id.touched"
         [formControl]="createForm.controls.course_id" />
-    </fieldset>
-
-    <fieldset [hidden]="currentStep() !== 1" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Materia, docente y lapso</legend>
       <stl-select
         inputId="eval-course-subject"
         label="Materia del curso"
@@ -200,12 +190,6 @@
         [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
         [touched]="createForm.controls.course_subject_id.touched"
         [formControl]="createForm.controls.course_subject_id" />
-      <stl-select
-        inputId="eval-teacher-assignment"
-        label="Asignación de docente (opcional)"
-        helperText="Si se omite, la evaluación queda sin asignación específica."
-        [options]="teacherAssignmentOptions()"
-        [formControl]="createForm.controls.teacher_assignment_id" />
       <stl-select
         inputId="eval-term"
         label="Lapso"
@@ -217,13 +201,19 @@
         [formControl]="createForm.controls.term_id" />
     </fieldset>
 
-    <fieldset [hidden]="currentStep() !== 2" class="flex flex-col gap-3 border border-(--color-border) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--color-text-muted)">Detalles</legend>
+    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Detalle de la evaluación</legend>
+      <stl-select
+        inputId="eval-teacher-assignment"
+        label="Asignación de docente (opcional)"
+        helperText="Si se omite, la evaluación queda sin asignación específica."
+        [options]="teacherAssignmentOptions()"
+        [formControl]="createForm.controls.teacher_assignment_id" />
       <stl-text-input
         inputId="eval-title"
         label="Título"
         [required]="true"
-        helperText="Describe brevemente la evaluación."
+        helperText="Describe brevemente la evaluación (máximo 150 caracteres)."
         [invalid]="createForm.controls.title.invalid && createForm.controls.title.touched"
         [touched]="createForm.controls.title.touched"
         [formControl]="createForm.controls.title" />
@@ -242,6 +232,14 @@
         label="Descripción (opcional)"
         helperText="Detalle o instrucciones para el estudiante."
         [formControl]="createForm.controls.description" />
+      <label for="eval-auto-publish" class="flex items-center gap-2 text-sm text-(--stl-ink)">
+        <input
+          id="eval-auto-publish"
+          type="checkbox"
+          [formControl]="createForm.controls.auto_publish"
+          class="size-4 rounded border-(--stl-border-strong) accent-(--stl-accent-solid) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)" />
+        Publicar automáticamente al crear (listo para registrar notas)
+      </label>
     </fieldset>
   </form>
-</stl-wizard-form-dialog>
+</stl-form-dialog>

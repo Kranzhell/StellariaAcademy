@@ -34,7 +34,7 @@ describe('HomeComponent', () => {
     );
     const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
-    const html = fixture.nativeElement.innerHTML as string;
+    const html = fixture.nativeElement.outerHTML as string;
     expect(html).toContain('data-testid="stage-banner"');
     expect(html).toContain('Preescolar');
     expect(html).toContain('Primaria');
@@ -64,7 +64,7 @@ describe('HomeComponent', () => {
     );
     const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
-    const html = fixture.nativeElement.innerHTML as string;
+    const html = fixture.nativeElement.outerHTML as string;
     expect(html).toContain('data-testid="gradebook-picker"');
     expect(html).toContain('Matemática · A');
     expect(html).toContain('Lapso 1 · Primer lapso');
@@ -107,7 +107,7 @@ describe('HomeComponent', () => {
       queryParams: { course_subject_id: 'cs-1', term_id: 't-1' },
       replaceUrl: true,
     });
-    const html = fixture.nativeElement.innerHTML as string;
+    const html = fixture.nativeElement.outerHTML as string;
     expect(html).toContain('data-testid="teacher-shortcuts"');
     expect(html).not.toContain('Resultados anuales');
   });
@@ -116,7 +116,7 @@ describe('HomeComponent', () => {
     grading.getMyScope.mockReturnValue(throwError(() => new Error('boom')));
     const fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
-    const html = fixture.nativeElement.innerHTML as string;
+    const html = fixture.nativeElement.outerHTML as string;
     expect(html).toContain('data-testid="load-error"');
     expect(html).toContain('boom');
   });

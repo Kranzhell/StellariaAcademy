@@ -4,6 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { SessionService } from '@core/session/session.service';
 import { Permission } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
@@ -261,12 +262,13 @@ export class EvaluationDetailComponent {
       this.termWeightTotal.set(null);
       return;
     }
-    this.grading
-      .listEvaluations(e.course_subject_id, { term_id: e.term_id, page: 1, page_size: 100 })
+    fetchAllPages((page) =>
+      this.grading.listEvaluations(e.course_subject_id, { term_id: e.term_id, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          const total = page.items
+        next: (items) => {
+          const total = items
             .filter((item) => item.status !== 'cancelled')
             .reduce((sum, item) => sum + Number(item.weight_percentage ?? 0), 0);
           this.termWeightTotal.set(total);

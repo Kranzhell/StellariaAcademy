@@ -30,7 +30,7 @@ const evaluation: EvaluationResponse = {
   term: { id: '00000000-0000-0000-0000-000000000020', term_number: 1, name: 'Primer lapso' },
 };
 
-const weightsUrl = `${environment.apiBaseUrl}/course-subjects/${evaluation.course_subject_id}/evaluations?term_id=${evaluation.term_id}&page=1&page_size=100`;
+const weightsUrl = `${environment.apiBaseUrl}/course-subjects/${evaluation.course_subject_id}/evaluations?term_id=${evaluation.term_id}&page=1`;
 
 const weightsPage = (items: EvaluationResponse[]) => ({
   items,

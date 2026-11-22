@@ -1,5 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -8,9 +9,10 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { getApiErrorMessage } from '@core/errors/api-error';
+import { getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { GradingService } from '@features/grading/grading.service';
@@ -25,23 +27,24 @@ import {
 } from '@features/grading/utils/grading-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
-import { WizardFormDialogComponent } from '@shared/wizard-form-dialog/wizard-form-dialog.component';
-import { WizardStep } from '@shared/wizard-steps/wizard-steps.component';
+import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 20;
 
-const STEPS: ReadonlyArray<WizardStep> = [
-  { id: 'when', label: 'Año y curso' },
-  { id: 'who', label: 'Materia y docente' },
-  { id: 'what', label: 'Detalles' },
-];
+/** Un `status === 0` significa LAN caída: el mensaje debe decir qué hacer. */
+const LAN_ERROR =
+  'No se pudo conectar con el servidor del colegio. Revisa la red local e inténtalo de nuevo (LAN).';
 
-const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
-  ['school_year_id', 'course_id'],
-  ['course_subject_id', 'term_id'],
-  ['title'],
-];
+/** Id nativo de cada campo, para llevar el foco al primer inválido. */
+const FIELD_IDS: Readonly<Record<string, string>> = {
+  school_year_id: 'eval-school-year',
+  course_id: 'eval-course',
+  course_subject_id: 'eval-course-subject',
+  term_id: 'eval-term',
+  title: 'eval-title',
+  weight_percentage: 'eval-weight',
+};
 
 @Component({
   selector: 'stl-evaluations-list',
@@ -50,7 +53,7 @@ const FIELDS_BY_STEP: ReadonlyArray<ReadonlyArray<string>> = [
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,
-    WizardFormDialogComponent,
+    FormDialogComponent,
     IconComponent,
   ],
   templateUrl: './evaluations-list.component.html',
@@ -63,6 +66,9 @@ export class EvaluationsListComponent {
   private readonly scope = inject(GradingScopeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly canManage = computed(() => this.session.can(Permission.EvaluationManage));
 
@@ -100,6 +106,11 @@ export class EvaluationsListComponent {
   protected readonly termWeightTotal = signal<number | null>(null);
   private courseSubjectRegimes = new Map<string, string>();
 
+  /** Contexto restaurado desde la URL (deep-link). */
+  private readonly pendingCourseId: string;
+  private readonly pendingSubjectId: string;
+  private readonly pendingTermId: string;
+
   /**
    * Solo el régimen cuantitativo (Bachillerato) usa pesos porcentuales; en
    * Preescolar y Primaria el peso y el acumulado del lapso no se muestran.
@@ -117,14 +128,12 @@ export class EvaluationsListComponent {
     term_id: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal crear (wizard 3 pasos) ────────────
+  // ── Estado del modal crear (diálogo directo, sin stepper) ────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly createFormId = 'create-evaluation-form';
-  protected readonly currentStep = signal(0);
-  protected readonly steps = STEPS;
 
   protected readonly schoolYearOptions = signal<SelectOption[]>([]);
   protected readonly createTermOptions = signal<SelectOption[]>([]);
@@ -141,9 +150,15 @@ export class EvaluationsListComponent {
     title: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(150)] }),
     description: new FormControl('', { nonNullable: true }),
     weight_percentage: new FormControl<number | null>(null, { validators: [Validators.min(0.01), Validators.max(100)] }),
+    auto_publish: new FormControl(false, { nonNullable: true }),
   });
 
   constructor() {
+    const params = this.route.snapshot.queryParamMap;
+    this.pendingCourseId = params.get('course_id') ?? '';
+    this.pendingSubjectId = params.get('course_subject_id') ?? '';
+    this.pendingTermId = params.get('term_id') ?? '';
+
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
@@ -165,17 +180,22 @@ export class EvaluationsListComponent {
           this.loadFilterCourseSubjects(courseId);
           this.loadFilterTerms(courseId);
         }
+        this.syncQueryParams();
       });
 
     this.filterForm.controls.course_subject_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courseSubjectId) => {
         this.selectedCourseSubjectId.set(courseSubjectId);
+        this.syncQueryParams();
         this.reload();
       });
     this.filterForm.controls.term_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.reload());
+      .subscribe(() => {
+        this.syncQueryParams();
+        this.reload();
+      });
 
     this.createForm.controls.school_year_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -202,6 +222,20 @@ export class EvaluationsListComponent {
         this.teacherAssignmentOptions.set([]);
         if (csId) this.loadTeacherAssignments(csId);
       });
+  }
+
+  /** Mantiene el contexto de la lista en la URL (patrón de gradebook). */
+  private syncQueryParams(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        course_id: this.filterForm.controls.course_id.value || null,
+        course_subject_id: this.filterForm.controls.course_subject_id.value || null,
+        term_id: this.filterForm.controls.term_id.value || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ── Listado ──────────────────────────────────────────────────────────────
@@ -235,7 +269,9 @@ export class EvaluationsListComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          this.loadError.set(getApiErrorMessage(err, 'No se pudieron cargar las evaluaciones.'));
+          this.loadError.set(
+            getApiErrorStatus(err) === 0 ? LAN_ERROR : getApiErrorMessage(err, 'No se pudieron cargar las evaluaciones.'),
+          );
           this.loading.set(false);
         },
       });
@@ -285,12 +321,13 @@ export class EvaluationsListComponent {
       this.termWeightTotal.set(null);
       return;
     }
-    this.grading
-      .listEvaluations(courseSubjectId, { term_id: termId, page: 1, page_size: 100 })
+    fetchAllPages((page) =>
+      this.grading.listEvaluations(courseSubjectId, { term_id: termId, page }),
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          const total = page.items
+        next: (items) => {
+          const total = items
             .filter((item) => item.status !== 'cancelled')
             .reduce((sum, item) => sum + Number(item.weight_percentage ?? 0), 0);
           this.termWeightTotal.set(total);
@@ -299,11 +336,10 @@ export class EvaluationsListComponent {
       });
   }
 
-  // ── Wizard de creación ──────────────────────────────
+  // ── Diálogo directo de creación ─────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
-    this.currentStep.set(0);
     this.createForm.reset({
       school_year_id: '',
       course_id: '',
@@ -313,6 +349,7 @@ export class EvaluationsListComponent {
       title: '',
       description: '',
       weight_percentage: null,
+      auto_publish: false,
     });
     this.createTermOptions.set([]);
     this.createCourseSubjectOptions.set([]);
@@ -324,27 +361,10 @@ export class EvaluationsListComponent {
     this.createOpen.set(false);
   }
 
-  protected onNext(): void {
-    if (!this.validateCurrentStep()) return;
-    this.currentStep.update((n) => Math.min(n + 1, this.steps.length - 1));
-  }
-
-  protected onPrevious(): void {
-    this.currentStep.update((n) => Math.max(n - 1, 0));
-  }
-
-  private validateCurrentStep(): boolean {
-    const fields = FIELDS_BY_STEP[this.currentStep()] ?? [];
-    const allValid = fields.every((name) => this.createForm.get(name)?.valid);
-    if (!allValid) {
-      fields.forEach((name) => this.createForm.get(name)?.markAsTouched());
-    }
-    return allValid;
-  }
-
   protected submitCreate(): void {
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
+      this.focusFirstInvalid();
       return;
     }
     this.createSubmitting.set(true);
@@ -356,6 +376,7 @@ export class EvaluationsListComponent {
       title: raw.title.trim(),
       description: raw.description.trim() || undefined,
       weight_percentage: raw.weight_percentage ?? undefined,
+      auto_publish: raw.auto_publish,
     };
     this.grading
       .createEvaluation(raw.course_subject_id, request)
@@ -370,22 +391,31 @@ export class EvaluationsListComponent {
           });
           this.filterForm.controls.term_id.setValue(raw.term_id, { emitEvent: false });
           this.selectedCourseSubjectId.set(raw.course_subject_id);
+          this.syncQueryParams();
           this.reload();
         },
         error: (err) => {
           this.createSubmitting.set(false);
-          this.createError.set(getApiErrorMessage(err, 'No se pudo crear la evaluación.'));
+          this.createError.set(
+            getApiErrorStatus(err) === 0 ? LAN_ERROR : getApiErrorMessage(err, 'No se pudo crear la evaluación.'),
+          );
         },
       });
   }
 
+  private focusFirstInvalid(): void {
+    const name = Object.keys(FIELD_IDS).find((field) => this.createForm.get(field)?.invalid);
+    if (name) {
+      this.document.getElementById(FIELD_IDS[name] ?? '')?.focus();
+    }
+  }
+
   private loadCourseOptions(): void {
-    this.academicCalendar
-      .listSchoolYears({ page: 1, page_size: 50 })
+    fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (page) => {
-          this.schoolYearOptions.set(page.items.map((sy) => ({ value: sy.id, label: sy.name })));
+        next: (years) => {
+          this.schoolYearOptions.set(years.map((sy) => ({ value: sy.id, label: sy.name })));
         },
       });
     this.scope
@@ -399,6 +429,15 @@ export class EvaluationsListComponent {
           }));
           this.courseOptions.set(options);
           this.createCourseOptions.set(options);
+          if (this.pendingCourseId) {
+            this.filterForm.controls.course_id.setValue(this.pendingCourseId, { emitEvent: false });
+            if (this.pendingTermId) {
+              this.filterForm.controls.term_id.setValue(this.pendingTermId, { emitEvent: false });
+            }
+            this.loadFilterTerms(this.pendingCourseId);
+            this.loadFilterCourseSubjects(this.pendingCourseId, this.pendingSubjectId);
+            return;
+          }
           // El Docente Guía con un solo curso lo tiene listo para trabajar.
           if (this.scope.isTeacher() && options.length === 1) {
             this.filterForm.controls.course_id.setValue(options[0].value, { emitEvent: false });
@@ -410,7 +449,7 @@ export class EvaluationsListComponent {
       });
   }
 
-  private loadFilterCourseSubjects(courseId: string): void {
+  private loadFilterCourseSubjects(courseId: string, preferredSubjectId = ''): void {
     this.scope
       .courseSubjects(courseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -420,12 +459,14 @@ export class EvaluationsListComponent {
           this.courseSubjectOptions.set(
             subjects.map((cs) => ({ value: cs.id, label: cs.label })),
           );
-          const firstWritable = subjects.find((cs) => cs.can_write);
-          if (this.scope.isTeacher() && firstWritable) {
-            this.filterForm.controls.course_subject_id.setValue(firstWritable.id, {
-              emitEvent: false,
-            });
-            this.selectedCourseSubjectId.set(firstWritable.id);
+          const preferred = preferredSubjectId
+            ? subjects.find((cs) => cs.id === preferredSubjectId)
+            : undefined;
+          const chosen =
+            preferred ?? (this.scope.isTeacher() ? subjects.find((cs) => cs.can_write) : undefined);
+          if (chosen) {
+            this.filterForm.controls.course_subject_id.setValue(chosen.id, { emitEvent: false });
+            this.selectedCourseSubjectId.set(chosen.id);
             this.reload();
           }
         },

@@ -1,6 +1,6 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/grading/annual-results" class="hover:underline">Calificaciones / Resultados anuales</a>
     </p>
     @if (result(); as r) {
@@ -10,19 +10,19 @@
             {{ finalLabel(r) }}
           </span>
           <div class="flex flex-col gap-1 min-w-0">
-            <h1 class="text-2xl md:text-3xl font-sans font-semibold text-(--color-text) truncate">
+            <h1 class="text-2xl md:text-3xl font-sans font-semibold text-(--stl-ink) truncate">
               Resultado anual
             </h1>
-            <p class="text-sm font-medium text-(--color-text)">
+            <p class="text-sm font-medium text-(--stl-ink)">
               {{ studentLabel(r) }}
               @if (r.student?.student_code) {
-                <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+                <span class="text-(--stl-ink-muted)">· {{ r.student?.student_code }}</span>
               }
             </p>
-            <p class="text-sm text-(--color-text-muted)">
+            <p class="text-sm text-(--stl-ink-muted)">
               {{ subjectLabel(r) }} · {{ courseLabel(r) }}
             </p>
-            <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
+            <div class="flex items-center gap-2 flex-wrap text-sm text-(--stl-ink-muted)">
               <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ statusTone(r) }}">{{ statusLabel(r) }}</span>
               <span>Calculado {{ calculatedLabel(r) }}</span>
               @if (r.via_homeroom_view) {
@@ -39,55 +39,55 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)" data-testid="loading">Cargando resultado anual…</p>
+    <p class="text-sm text-(--stl-ink-muted)" data-testid="loading">Cargando resultado anual…</p>
   }
 
   @if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium">
         Reintentar
       </button>
     </div>
   }
 
   @if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
-      <p class="font-medium text-(--color-text)">No se encontró el resultado anual</p>
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+      <p class="font-medium text-(--stl-ink)">No se encontró el resultado anual</p>
       <p class="text-sm mt-1">Puede haber sido recalculado o no estar en tu alcance.</p>
     </div>
   }
 
   @if (result(); as r) {
     <dl class="grid gap-3 sm:grid-cols-2">
-      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
-        <dd class="text-sm text-(--color-text)">
+      <div class="flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--stl-ink)">
           {{ studentLabel(r) }}
           @if (r.student?.student_code) {
-            <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+            <span class="text-(--stl-ink-muted)">· {{ r.student?.student_code }}</span>
           }
         </dd>
       </div>
-      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
-        <dd class="text-sm text-(--color-text)">{{ subjectLabel(r) }}</dd>
+      <div class="flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Materia</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ subjectLabel(r) }}</dd>
       </div>
-      <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">{{ courseLabel(r) }}</dd>
+      <div class="sm:col-span-2 flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Curso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ courseLabel(r) }}</dd>
       </div>
-      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Literal final (Primaria)</dt>
-        <dd class="text-sm text-(--color-text)">{{ letterLabel(r) }}</dd>
+      <div class="flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Literal final (Primaria)</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ letterLabel(r) }}</dd>
       </div>
-      <div class="flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrado</dt>
-        <dd class="text-sm text-(--color-text)">{{ closedAtLabel(r) }}</dd>
+      <div class="flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Cerrado</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ closedAtLabel(r) }}</dd>
       </div>
     </dl>
   }

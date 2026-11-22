@@ -1,8 +1,8 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Calificaciones</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">Calificaciones</h1>
-    <p class="text-sm text-(--color-text-muted) max-w-prose">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Calificaciones</h1>
+    <p class="text-sm text-(--stl-ink-muted) max-w-prose">
       Evaluaciones, registro de notas y consulta de resultados por periodo.
     </p>
   </header>
@@ -13,8 +13,8 @@
       class="flex items-start gap-3 bg-(--stl-info-bg) border border-(--stl-info) rounded-xl p-4">
       <stl-icon name="visibility" class="text-(--stl-info) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
-        <p class="font-medium text-(--color-text)">Estás viendo un alcance restringido</p>
-        <p class="text-(--color-text-muted)">
+        <p class="font-medium text-(--stl-ink)">Estás viendo un alcance restringido</p>
+        <p class="text-(--stl-ink-muted)">
           El backend filtra los resultados a las evaluaciones, notas y resultados de lapso donde
           impartes la materia <strong>o</strong> eres docente-guía del curso. El resto del colegio
           no es visible para tu rol.
@@ -27,10 +27,10 @@
   @if (stages().length > 0) {
     <aside
       data-testid="stage-banner"
-      class="flex items-start gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-4">
-      <stl-icon name="school" class="text-(--color-accent) mt-0.5" />
+      class="flex items-start gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+      <stl-icon name="school" class="text-(--stl-accent-solid) mt-0.5" />
       <div class="flex flex-col gap-1 text-sm">
-        <p class="font-medium text-(--color-text)">Etapas en tu alcance</p>
+        <p class="font-medium text-(--stl-ink)">Etapas en tu alcance</p>
         <div class="flex flex-wrap gap-2">
           @for (stage of stages(); track stage; let i = $index) {
             <span
@@ -49,19 +49,19 @@
   @if (courseSubjects().length > 0) {
     <section
       data-testid="gradebook-picker"
-      class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
+      class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       <header class="flex flex-col gap-1">
-        <h2 class="font-medium text-(--color-text)">Abrir libro de calificaciones</h2>
-        <p class="text-sm text-(--color-text-muted)">
+        <h2 class="font-medium text-(--stl-ink)">Abrir libro de calificaciones</h2>
+        <p class="text-sm text-(--stl-ink-muted)">
           Elige la materia y el lapso; el libro se abrirá en una matriz con todos los estudiantes.
         </p>
       </header>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Materia</span>
+          <span class="text-(--stl-ink-muted)">Materia</span>
           <select
             data-testid="course-subject-select"
-            class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+            class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
             [(ngModel)]="selectedCourseSubjectId">
             @for (cs of courseSubjects(); track cs.id) {
               <option [value]="cs.id">
@@ -70,14 +70,14 @@
             }
           </select>
           @if (selectedScaleLabel(); as lbl) {
-            <span class="text-xs text-(--color-text-muted)">Régimen: {{ lbl }}</span>
+            <span class="text-xs text-(--stl-ink-muted)">Régimen: {{ lbl }}</span>
           }
         </label>
         <label class="flex flex-col gap-1 text-sm">
-          <span class="text-(--color-text-muted)">Lapso</span>
+          <span class="text-(--stl-ink-muted)">Lapso</span>
           <select
             data-testid="term-select"
-            class="bg-(--color-surface) border border-(--color-border) rounded-lg px-3 py-2"
+            class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
             [(ngModel)]="selectedTermId">
             @for (t of availableTerms(); track t.id) {
               <option [value]="t.id">
@@ -91,7 +91,7 @@
         <button
           type="button"
           data-testid="open-gradebook"
-          class="inline-flex items-center gap-2 bg-(--color-accent) text-(--color-accent-contrast) rounded-lg px-4 py-2 text-sm font-medium hover:bg-(--color-accent-hover) disabled:opacity-50"
+          class="inline-flex items-center gap-2 bg-(--stl-accent-solid) text-(--stl-accent-on) rounded-lg px-4 py-2 text-sm font-medium hover:bg-(--stl-accent-hover) disabled:opacity-50"
           [disabled]="!selectedCourseSubjectId() || !selectedTermId()"
           (click)="openGradebook()">
           <stl-icon name="grid_on" class="text-base" />
@@ -102,71 +102,63 @@
   }
 
   @if (loadingMyScope()) {
-    <p class="text-sm text-(--color-text-muted)" data-testid="loading-my-scope">
+    <p class="text-sm text-(--stl-ink-muted)" data-testid="loading-my-scope">
       Cargando tu alcance…
     </p>
   }
   @if (loadError(); as err) {
-    <p class="text-sm text-(--color-danger)" role="alert" data-testid="load-error">{{ err }}</p>
+    <p class="text-sm text-(--stl-danger)" role="alert" data-testid="load-error">{{ err }}</p>
   }
 
   @if (showScopeBanner()) {
     <div class="grid gap-3 sm:grid-cols-2" data-testid="teacher-shortcuts">
-      <a routerLink="/grading/gradebook" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-        <stl-icon name="table_rows" class="text-(--color-accent) text-2xl" />
-        <h2 class="font-medium text-(--color-text)">Planilla de Notas</h2>
-        <p class="text-sm text-(--color-text-muted)">Indicadores, notas y cierre del lapso en una sola vista.</p>
+      <a routerLink="/grading/gradebook" class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+        <stl-icon name="table_rows" class="text-(--stl-accent-solid) text-2xl" />
+        <h2 class="font-medium text-(--stl-ink)">Planilla de Notas</h2>
+        <p class="text-sm text-(--stl-ink-muted)">Indicadores, notas y cierre del lapso en una sola vista.</p>
       </a>
-      <a routerLink="/grading/report-card" class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-        <stl-icon name="description" class="text-(--color-accent) text-2xl" />
-        <h2 class="font-medium text-(--color-text)">Boletines</h2>
-        <p class="text-sm text-(--color-text-muted)">Boletín integral de tu sección como docente guía.</p>
+      <a routerLink="/grading/report-card" class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+        <stl-icon name="description" class="text-(--stl-accent-solid) text-2xl" />
+        <h2 class="font-medium text-(--stl-ink)">Boletines</h2>
+        <p class="text-sm text-(--stl-ink-muted)">Boletín integral de tu sección como docente guía.</p>
       </a>
     </div>
   } @else {
   <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
-    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Evaluaciones</a>
-    <a routerLink="/grading/grades" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Notas</a>
-    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados por lapso</a>
-    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Resultados anuales</a>
-    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">Boletín</a>
+    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Evaluaciones</a>
+    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">Resultados por lapso</a>
+    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Resultados anuales</a>
+    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Boletín</a>
   </nav>
 
   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     <a
       routerLink="/grading/evaluations"
-      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <stl-icon name="edit_note" class="text-(--color-accent) text-2xl" />
-      <h2 class="font-medium text-(--color-text)">Evaluaciones</h2>
-      <p class="text-sm text-(--color-text-muted)">Listado paginado de evaluaciones por materia y lapso.</p>
-    </a>
-    <a
-      routerLink="/grading/grades"
-      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <stl-icon name="grade" class="text-(--color-accent) text-2xl" />
-      <h2 class="font-medium text-(--color-text)">Notas</h2>
-      <p class="text-sm text-(--color-text-muted)">Registro de calificaciones por evaluación y estudiante.</p>
+      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+      <stl-icon name="edit_note" class="text-(--stl-accent-solid) text-2xl" />
+      <h2 class="font-medium text-(--stl-ink)">Evaluaciones</h2>
+      <p class="text-sm text-(--stl-ink-muted)">Listado paginado de evaluaciones por materia y lapso.</p>
     </a>
     <a
       routerLink="/grading/term-results"
-      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <stl-icon name="summarize" class="text-(--color-accent) text-2xl" />
-      <h2 class="font-medium text-(--color-text)">Resultados por lapso</h2>
-      <p class="text-sm text-(--color-text-muted)">Cálculo final de cada materia al cierre del lapso.</p>
+      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+      <stl-icon name="summarize" class="text-(--stl-accent-solid) text-2xl" />
+      <h2 class="font-medium text-(--stl-ink)">Resultados por lapso</h2>
+      <p class="text-sm text-(--stl-ink-muted)">Cálculo final de cada materia al cierre del lapso.</p>
     </a>
     <a
       routerLink="/grading/annual-results"
-      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <stl-icon name="workspace_premium" class="text-(--color-accent) text-2xl" />
-      <h2 class="font-medium text-(--color-text)">Resultados anuales</h2>
-      <p class="text-sm text-(--color-text-muted)">Definitiva anual por materia, CEIL y reparación.</p>
+      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+      <stl-icon name="workspace_premium" class="text-(--stl-accent-solid) text-2xl" />
+      <h2 class="font-medium text-(--stl-ink)">Resultados anuales</h2>
+      <p class="text-sm text-(--stl-ink-muted)">Definitiva anual por materia, CEIL y reparación.</p>
     </a>
     <a
       routerLink="/grading/report-card"
-      class="flex flex-col gap-2 bg-(--color-surface) border border-(--color-border) rounded-xl p-5 hover:border-(--color-accent) transition-colors">
-      <stl-icon name="description" class="text-(--color-accent) text-2xl" />
-      <h2 class="font-medium text-(--color-text)">Boletín final</h2>
-      <p class="text-sm text-(--color-text-muted)">Boletín integral por matrícula con literal del grado.</p>
+      class="flex flex-col gap-2 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors">
+      <stl-icon name="description" class="text-(--stl-accent-solid) text-2xl" />
+      <h2 class="font-medium text-(--stl-ink)">Boletín final</h2>
+      <p class="text-sm text-(--stl-ink-muted)">Boletín integral por matrícula con literal del grado.</p>
     </a>
   </div>
   }

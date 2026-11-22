@@ -1,22 +1,22 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/grading/term-results" class="hover:underline">Calificaciones / Resultados por lapso</a>
     </p>
     @if (result(); as r) {
       <div class="flex items-center gap-3">
-        <span class="grid place-items-center size-14 shrink-0 rounded-xl text-xl font-semibold {{ gradeTone(r) }}" aria-hidden="true">
+        <span class="grid place-items-center size-14 shrink-0 rounded-xl text-xl font-semibold tabular-nums {{ gradeTone(r) }}" aria-hidden="true">
           {{ gradeText(r) }}
         </span>
         <div class="flex flex-col gap-1 min-w-0">
-          <h1 class="text-2xl md:text-3xl font-sans font-semibold text-(--color-text)">{{ termLabel(r) }}</h1>
-          <p class="text-sm font-medium text-(--color-text)">
+          <h1 class="text-2xl md:text-3xl font-sans font-semibold text-(--stl-ink)">{{ termLabel(r) }}</h1>
+          <p class="text-sm font-medium text-(--stl-ink)">
             {{ studentLabel(r) }}
             @if (r.student?.student_code) {
-              <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+              <span class="text-(--stl-ink-muted)">· {{ r.student?.student_code }}</span>
             }
           </p>
-          <div class="flex items-center gap-2 flex-wrap text-sm text-(--color-text-muted)">
+          <div class="flex items-center gap-2 flex-wrap text-sm text-(--stl-ink-muted)">
             <span>Calculado {{ calculatedLabel(r) }}</span>
             @if (r.qualitative_ebra) {
               <span>· {{ qualitativeLabel(r.qualitative_ebra) }}</span>
@@ -37,62 +37,62 @@
   </header>
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="summarize" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró el resultado solicitado.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró el resultado solicitado.</p>
       <p class="text-sm mt-1">Puede que haya sido cerrado o que no tengas acceso a esta materia.</p>
-      <a routerLink="/grading/term-results" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/grading/term-results" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (result(); as r) {
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Estudiante</dt>
-        <dd class="text-sm text-(--color-text)">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Estudiante</dt>
+        <dd class="text-sm text-(--stl-ink)">
           {{ studentLabel(r) }}
           @if (r.student?.student_code) {
-            <span class="text-(--color-text-muted)">· {{ r.student?.student_code }}</span>
+            <span class="text-(--stl-ink-muted)">· {{ r.student?.student_code }}</span>
           }
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia</dt>
-        <dd class="text-sm text-(--color-text)">{{ subjectLabel(r) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Materia</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ subjectLabel(r) }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Curso</dt>
-        <dd class="text-sm text-(--color-text)">{{ courseLabel(r) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Curso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ courseLabel(r) }}</dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
-        <dd class="text-sm text-(--color-text)">{{ termLabel(r) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Lapso</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ termLabel(r) }}</dd>
       </div>
       @if (r.closed_at) {
-        <div class="sm:col-span-2 flex flex-col gap-1 bg-(--color-surface) border border-(--color-border) rounded-lg p-3">
-          <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrado</p>
-          <p class="text-sm text-(--color-text)">El {{ closedAtLabel(r) }}.</p>
+        <div class="sm:col-span-2 flex flex-col gap-1 bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg p-3">
+          <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Cerrado</p>
+          <p class="text-sm text-(--stl-ink)">El {{ closedAtLabel(r) }}.</p>
         </div>
       }
       @if (r.descriptive_summary) {
         <div class="sm:col-span-2 flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Resumen descriptivo</dt>
-          <dd class="text-sm text-(--color-text) whitespace-pre-line">{{ r.descriptive_summary }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Resumen descriptivo</dt>
+          <dd class="text-sm text-(--stl-ink) whitespace-pre-line">{{ r.descriptive_summary }}</dd>
         </div>
       }
     </dl>

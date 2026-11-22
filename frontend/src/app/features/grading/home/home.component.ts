@@ -62,7 +62,7 @@ export class HomeComponent {
   protected readonly stageLabel = (stage: string): string =>
     STAGE_LABEL[stage as AcademicStage] ?? stage;
   protected readonly stageTone = (stage: string): string =>
-    STAGE_TONE[stage as AcademicStage] ?? 'bg-(--color-surface-sunken) text-(--color-text-muted)';
+    STAGE_TONE[stage as AcademicStage] ?? 'bg-(--stl-sunken) text-(--stl-ink-muted)';
 
   /// Lapsos disponibles para el `course_subject` seleccionado.
   protected readonly availableTerms = computed(() => {

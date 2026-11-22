@@ -1,18 +1,18 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
       <a routerLink="/grading/evaluations" class="hover:underline">Calificaciones / Evaluaciones</a>
     </p>
     @if (evaluation(); as e) {
       <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div class="flex flex-col gap-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text) truncate">{{ e.title }}</h1>
+            <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink) truncate">{{ e.title }}</h1>
             <span class="px-2 py-0.5 rounded-full text-xs font-medium shrink-0 {{ statusTone(e.status) }}">
               {{ statusLabel(e.status) }}
             </span>
           </div>
-          <p class="text-sm text-(--color-text-muted)">Evaluación #{{ e.evaluation_number }}</p>
+          <p class="text-sm text-(--stl-ink-muted)">Evaluación #{{ e.evaluation_number }}</p>
         </div>
         @if (canManage()) {
           <div class="flex flex-wrap gap-2 self-start sm:self-auto">
@@ -22,7 +22,7 @@
                 data-testid="edit-evaluation"
                 [disabled]="transitionSubmitting()"
                 (click)="openEditDialog()"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
                 <stl-icon name="edit" class="text-lg" />
                 Editar evaluación
               </button>
@@ -31,7 +31,7 @@
                 data-testid="publish-evaluation"
                 [disabled]="transitionSubmitting()"
                 (click)="changeStatus('published')"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--color-accent) text-(--color-accent-contrast) text-sm font-medium hover:bg-(--color-accent-hover) transition-colors disabled:opacity-50">
+                class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50">
                 <stl-icon name="publish" class="text-lg" />
                 Publicar
               </button>
@@ -42,7 +42,7 @@
                 data-testid="close-evaluation"
                 [disabled]="transitionSubmitting()"
                 (click)="changeStatus('closed')"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
                 <stl-icon name="lock" class="text-lg" />
                 Cerrar
               </button>
@@ -53,7 +53,7 @@
                 data-testid="cancel-evaluation"
                 [disabled]="transitionSubmitting()"
                 (click)="changeStatus('cancelled')"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors disabled:opacity-50">
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors disabled:opacity-50">
                 <stl-icon name="block" class="text-lg" />
                 Cancelar
               </button>
@@ -63,7 +63,7 @@
                 type="button"
                 data-testid="delete-evaluation"
                 (click)="openDeleteDialog()"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-danger) hover:bg-(--color-danger-soft) transition-colors">
+                class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-danger) hover:bg-(--stl-danger-bg) transition-colors">
                 <stl-icon name="delete" class="text-lg" />
                 Eliminar
               </button>
@@ -75,46 +75,46 @@
   </header>
 
   @if (transitionError(); as err) {
-    <p role="alert" data-testid="transition-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
+    <p role="alert" data-testid="transition-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">
       {{ err }}
     </p>
   }
 
   @if (deleteError(); as err) {
-    <p role="alert" data-testid="delete-error" class="text-sm text-(--color-danger) bg-(--color-danger-soft) border border-(--color-danger-border) rounded-lg p-3">
+    <p role="alert" data-testid="delete-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">
       {{ err }}
     </p>
   }
 
   @if (loading()) {
-    <p class="text-sm text-(--color-text-muted)">Cargando…</p>
+    <p class="text-sm text-(--stl-ink-muted)">Cargando…</p>
   } @else if (notFound()) {
-    <div data-testid="not-found" class="border border-dashed border-(--color-border) rounded-xl p-8 text-center text-(--color-text-muted)">
+    <div data-testid="not-found" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="edit_note" class="text-3xl block mb-2 opacity-60" />
-      <p class="font-medium text-(--color-text)">No se encontró la evaluación solicitada.</p>
+      <p class="font-medium text-(--stl-ink)">No se encontró la evaluación solicitada.</p>
       <p class="text-sm mt-1">Puede que haya sido eliminada o que no tengas acceso a su materia.</p>
-      <a routerLink="/grading/evaluations" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--color-accent) hover:underline">
+      <a routerLink="/grading/evaluations" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-(--stl-accent-solid) hover:underline">
         <stl-icon name="arrow_back" class="text-base" />
         Volver al listado
       </a>
     </div>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else if (evaluation(); as e) {
-    <dl class="grid gap-4 sm:grid-cols-2 bg-(--color-surface-sunken) border border-(--color-border) rounded-xl p-5">
+    <dl class="grid gap-4 sm:grid-cols-2 bg-(--stl-sunken) border border-(--stl-border-subtle) rounded-xl p-5">
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Lapso</dt>
-        <dd class="text-sm text-(--color-text)">
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Lapso</dt>
+        <dd class="text-sm text-(--stl-ink)">
           @if (e.term) {
             Lapso {{ e.term.term_number }}@if (e.term.name) { · {{ e.term.name }} }
           } @else {
@@ -123,39 +123,39 @@
         </dd>
       </div>
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Materia del curso</dt>
-        <dd class="text-sm text-(--color-text) font-mono">{{ e.course_subject_id }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Materia del curso</dt>
+        <dd class="text-sm text-(--stl-ink) font-mono">{{ e.course_subject_id }}</dd>
       </div>
       @if (isWeighted()) {
         <div class="flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Peso</dt>
-          <dd class="text-sm text-(--color-text)">{{ e.weight_percentage }}%</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Peso</dt>
+          <dd class="text-sm text-(--stl-ink)">{{ e.weight_percentage }}%</dd>
         </div>
         <div class="flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Pesos del lapso</dt>
-          <dd class="text-sm text-(--color-text)" data-testid="term-weight-total">{{ weightLabel() }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Pesos del lapso</dt>
+          <dd class="text-sm text-(--stl-ink)" data-testid="term-weight-total">{{ weightLabel() }}</dd>
         </div>
       }
       @if (e.published_at) {
         <div class="flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Publicada</dt>
-          <dd class="text-sm text-(--color-text)">{{ publishedAtLabel(e) }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Publicada</dt>
+          <dd class="text-sm text-(--stl-ink)">{{ publishedAtLabel(e) }}</dd>
         </div>
       }
       @if (e.closed_at) {
         <div class="flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Cerrada</dt>
-          <dd class="text-sm text-(--color-text)">{{ closedAtLabel(e) }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Cerrada</dt>
+          <dd class="text-sm text-(--stl-ink)">{{ closedAtLabel(e) }}</dd>
         </div>
       }
       <div class="flex flex-col gap-1">
-        <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Creada</dt>
-        <dd class="text-sm text-(--color-text)">{{ createdAtLabel(e) }}</dd>
+        <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Creada</dt>
+        <dd class="text-sm text-(--stl-ink)">{{ createdAtLabel(e) }}</dd>
       </div>
       @if (e.description) {
         <div class="sm:col-span-2 flex flex-col gap-1">
-          <dt class="text-xs uppercase tracking-wide text-(--color-text-muted)">Descripción</dt>
-          <dd class="text-sm text-(--color-text) whitespace-pre-line">{{ e.description }}</dd>
+          <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Descripción</dt>
+          <dd class="text-sm text-(--stl-ink) whitespace-pre-line">{{ e.description }}</dd>
         </div>
       }
     </dl>
@@ -197,7 +197,7 @@
     (openChange)="editOpen.set($event)"
     (cancel)="closeEditDialog()">
     <form [id]="editFormId" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4" novalidate>
-      <p class="text-sm text-(--color-text-muted)">
+      <p class="text-sm text-(--stl-ink-muted)">
         Solo las evaluaciones en borrador se pueden editar.
       </p>
       <stl-text-input
