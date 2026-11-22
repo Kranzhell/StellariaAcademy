@@ -3,30 +3,15 @@
   --stl-gradebook-name-width: 220px;
 
   display: block;
-  width: 100%;
-  padding: 16px;
+  padding: clamp(16px, 2vw, 20px) clamp(16px, 3vw, 24px) clamp(16px, 4vw, 40px);
   box-sizing: border-box;
-}
-
-@media (min-width: 768px) {
-  :host {
-    padding: 20px 24px 40px;
-  }
 }
 
 .stl-gradebook-title {
   margin: 0;
   color: var(--stl-ink);
-  font-family: Inter, system-ui, sans-serif;
-  font-size: 20px;
+  font-size: clamp(20px, 2vw, 22px);
   font-weight: 650;
-  line-height: 1.25;
-}
-
-@media (min-width: 768px) {
-  .stl-gradebook-title {
-    font-size: 22px;
-  }
 }
 
 .stl-context-bar {
@@ -109,36 +94,64 @@
   }
 }
 
+.stl-cell-error,
+.stl-cell-retry {
+  color: var(--stl-danger);
+  font-size: 11px;
+}
+
 .stl-cell-error {
   display: flex;
   max-width: 220px;
   align-items: center;
-  gap: 4px;
-  color: var(--stl-danger);
-  font-size: 11px;
   line-height: 1.3;
 }
 
 .stl-cell-retry {
   border: 0;
   background: transparent;
-  color: var(--stl-danger);
-  font-size: 11px;
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
 }
 
+/* Celda cuantitativa: el botón de anulación convive con el input numérico. */
+.stl-voidable-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stl-void-cell-button,
 .stl-icon-button {
   display: grid;
   place-items: center;
+  cursor: pointer;
+}
+
+.stl-void-cell-button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-card);
+  color: var(--stl-danger);
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--stl-danger-border-token);
+    background: var(--stl-danger-bg);
+  }
+}
+
+.stl-icon-button {
   width: 28px;
   height: 28px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--stl-ink-muted);
-  cursor: pointer;
 
   &:hover,
   &:focus-visible {
@@ -164,22 +177,24 @@
   color: var(--stl-accent-text);
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .stl-empty-state {
   padding: 40px 16px;
-  border: 1px dashed var(--stl-border-strong);
-  border-radius: 12px;
-  background: var(--stl-card);
+  border-style: dashed;
   color: var(--stl-ink-muted);
   text-align: center;
 }
 
-.stl-grade-table {
+.stl-grade-table,
+.stl-grade-card,
+.stl-empty-state {
   border: 1px solid var(--stl-border-subtle);
   border-radius: 12px;
   background: var(--stl-card);
+}
+
+.stl-grade-table {
   overflow-x: auto;
 }
 
@@ -227,9 +242,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border: 1px solid var(--stl-border-subtle);
-  border-radius: 12px;
-  background: var(--stl-card);
 }
 
 .stl-grade-card-row {

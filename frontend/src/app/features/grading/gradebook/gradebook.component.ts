@@ -5,6 +5,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService, ScopeSubject } from '@features/grading/grading-scope.service';
 import {
@@ -72,6 +75,7 @@ interface ConfirmDialog {
 export class GradebookComponent implements OnInit {
   private readonly grading = inject(GradingService);
   private readonly scope = inject(GradingScopeService);
+  private readonly session = inject(SessionService);
   private readonly document = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -192,6 +196,22 @@ export class GradebookComponent implements OnInit {
   protected readonly observationText = new FormControl('', { nonNullable: true });
   protected readonly observationSubmitting = signal(false);
   protected readonly observationError = signal<string | null>(null);
+
+  // ── Diálogo: anular nota (absorbe el antiguo detalle de Notas) ────────────
+  protected readonly voidFormId = 'void-grade-form';
+  protected readonly voidOpen = signal(false);
+  protected readonly voidSubmitting = signal(false);
+  protected readonly voidError = signal<string | null>(null);
+  protected readonly voidEnrollmentId = signal<string | null>(null);
+  protected readonly voidEvaluation = signal<EvaluationResponse | null>(null);
+  protected readonly voidForm = new FormGroup({
+    void_reason: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+  });
+  /** Aviso efímero: la celda queda vacía y ya puede recibir una nota nueva. */
+  protected readonly voidNotice = signal<string | null>(null);
 
   protected readonly stageLabel = computed(() => {
     const stage = this.payload()?.course_subject.course_stage;
@@ -381,6 +401,7 @@ export class GradebookComponent implements OnInit {
     const termId = this.selectedTermId();
     if (!csId || !termId) return;
     this.noTermsMessage.set(null);
+    this.voidNotice.set(null);
     this.loading.set(true);
     this.errorMessage.set(null);
     this.grading
@@ -448,6 +469,98 @@ export class GradebookComponent implements OnInit {
 
   protected canEdit(evaluation: EvaluationResponse): boolean {
     return this.canWrite() && this.termOpen() && evaluation.status === 'published';
+  }
+
+  /**
+   * «Anular nota» exige permiso de escritura, alcance real (no vista de guía),
+   * año y lapso abiertos, indicador publicado y una nota vigente en la celda.
+   */
+  protected canVoid(enrollmentId: string, evaluation: EvaluationResponse): boolean {
+    const payload = this.payload();
+    const grade = this.gradeFor(enrollmentId, evaluation.id);
+    return (
+      this.session.can(Permission.GradeManage) &&
+      payload?.can_write === true &&
+      payload.via_homeroom_view !== true &&
+      this.termOpen() &&
+      evaluation.status === 'published' &&
+      !!grade &&
+      !grade.voided_at
+    );
+  }
+
+  protected openVoid(enrollmentId: string, evaluation: EvaluationResponse): void {
+    this.voidEnrollmentId.set(enrollmentId);
+    this.voidEvaluation.set(evaluation);
+    this.voidError.set(null);
+    this.voidNotice.set(null);
+    this.voidForm.reset({ void_reason: '' });
+    this.voidOpen.set(true);
+  }
+
+  protected closeVoid(): void {
+    this.voidOpen.set(false);
+  }
+
+  protected submitVoid(): void {
+    const enrollmentId = this.voidEnrollmentId();
+    const evaluation = this.voidEvaluation();
+    if (!enrollmentId || !evaluation) return;
+
+    const reason = this.voidForm.controls.void_reason.value.trim();
+    if (!reason) {
+      this.voidForm.controls.void_reason.markAsTouched();
+      this.voidError.set('Indica el motivo de la anulación.');
+      this.focusVoidReason();
+      return;
+    }
+
+    this.voidSubmitting.set(true);
+    this.voidError.set(null);
+    this.grading
+      .voidGrade(evaluation.id, enrollmentId, { void_reason: reason })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const key = this.cellKey(enrollmentId, evaluation.id);
+          // El gradebook recarga con `list_valid_for_term`: la anulada no vuelve.
+          // La celda queda vacía para que la recarga sea idéntica a este estado.
+          this.grades.update((current) =>
+            current.filter(
+              (row) =>
+                !(
+                  row.enrollment_id === enrollmentId && row.evaluation_id === evaluation.id
+                ),
+            ),
+          );
+          this.cellControl(enrollmentId, evaluation.id).setValue('', { emitEvent: false });
+          this.cellAttempts.delete(key);
+          this.cellErrors.update((current) => {
+            const next = new Map(current);
+            next.delete(key);
+            return next;
+          });
+          this.voidSubmitting.set(false);
+          this.voidOpen.set(false);
+          this.voidNotice.set('Nota anulada. Puedes registrar una nueva nota.');
+        },
+        error: (err: { status?: number }) => {
+          this.voidSubmitting.set(false);
+          this.voidError.set(
+            err.status === 0
+              ? 'No se pudo conectar con el servidor del colegio. Revisa la red local e inténtalo de nuevo (LAN).'
+              : getApiErrorMessage(err, 'No se pudo anular la nota.'),
+          );
+        },
+      });
+  }
+
+  private focusVoidReason(): void {
+    setTimeout(() =>
+      this.document
+        .querySelector<HTMLElement>('[data-testid="void-reason"]')
+        ?.focus(),
+    );
   }
 
   protected isSaving(enrollmentId: string, evaluationId: string): boolean {
@@ -757,13 +870,12 @@ export class GradebookComponent implements OnInit {
   private openDescriptive(csId: string, termId: string): void {
     this.descriptiveError.set(null);
     this.descriptiveRows.set([]);
-    this.grading
-      .listTermResults(csId, { term_id: termId, page: 1, page_size: 100 })
+    fetchAllPages((page) => this.grading.listTermResults(csId, { term_id: termId, page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (existing) => {
           const summaries = new Map(
-            existing.items.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
+            existing.map((row) => [row.enrollment_id, row.descriptive_summary ?? '']),
           );
           const rows: DescriptiveRow[] = (this.payload()?.enrollments ?? [])
             .filter((enrollment) => enrollment.status === 'active')

@@ -44,19 +44,12 @@ export default [
           ),
       },
       {
+        // El antiguo detalle/listado de Notas quedó absorbido por la Planilla.
         path: 'grades',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./grades/list/grades-list.component').then((m) => m.GradesListComponent),
+        redirectTo: 'gradebook',
+        pathMatch: 'full',
       },
-      {
-        path: 'grades/:id',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./grades/detail/grade-detail.component').then(
-            (m) => m.GradeDetailComponent,
-          ),
-      },
+      { path: 'grades/:id', redirectTo: 'gradebook' },
       {
         path: 'term-results',
         canActivate: [roleGuard(ADMIN_ONLY)],

@@ -52,5 +52,17 @@
         <span class="stl-badge" [class]="'stl-badge ' + option.badgeClass">{{ option.label }}</span>
       </button>
     }
+    @if (canVoid()) {
+      <div class="stl-cell-menu-divider" role="separator"></div>
+      <button
+        type="button"
+        class="stl-cell-option stl-cell-option--danger"
+        role="option"
+        aria-selected="false"
+        (click)="voidSelected()">
+        <stl-icon name="delete" class="text-sm shrink-0" />
+        <span>Anular nota</span>
+      </button>
+    }
   </div>
 </ng-template>

@@ -97,3 +97,25 @@
     background: var(--stl-info-bg);
   }
 }
+
+/* Divisor sutil y acción destructiva: misma navegación por flechas que las
+   opciones, pero no altera el valor de la celda. */
+.stl-cell-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--stl-border-subtle);
+}
+
+.stl-cell-option--danger {
+  gap: 8px;
+  color: var(--stl-danger);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--stl-danger-bg);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--stl-danger-bg);
+  }
+}

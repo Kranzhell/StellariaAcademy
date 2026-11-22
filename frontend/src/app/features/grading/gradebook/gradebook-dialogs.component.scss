@@ -16,3 +16,72 @@
   outline: 2px solid var(--stl-focus-ring);
   outline-offset: 2px;
 }
+
+/* Penpot: el diálogo de anulación mide 560 px en escritorio. */
+@media (min-width: 640px) {
+  :host ::ng-deep .void-dialog-host dialog.stl-dialog {
+    max-width: 35rem;
+  }
+}
+
+/* Resumen de la nota que se va a anular. */
+.stl-void-summary {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 10px;
+  background: var(--stl-sunken);
+
+  @media (min-width: 480px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+}
+
+.stl-void-summary-label {
+  color: var(--stl-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stl-void-summary-value {
+  color: var(--stl-ink);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Botón destructivo del pie: solo se deshabilita mientras se envía. */
+.stl-void-confirm {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--stl-danger-solid);
+  border-radius: 8px;
+  background: var(--stl-danger-solid);
+  color: var(--stl-accent-on);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

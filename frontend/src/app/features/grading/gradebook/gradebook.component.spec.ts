@@ -1,8 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 
+import { SessionService } from '@core/session/session.service';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
 import { GradebookResponse, GradeResponse, EvaluationResponse } from '@features/grading/grading.types';
@@ -79,12 +80,15 @@ describe('GradebookComponent', () => {
   let grading: {
     getGradebook: ReturnType<typeof vi.fn>;
     upsertGrade: ReturnType<typeof vi.fn>;
+    voidGrade: ReturnType<typeof vi.fn>;
     createEvaluation: ReturnType<typeof vi.fn>;
     updateEvaluation: ReturnType<typeof vi.fn>;
     deleteEvaluation: ReturnType<typeof vi.fn>;
     calculateTermResults: ReturnType<typeof vi.fn>;
     listTermResults: ReturnType<typeof vi.fn>;
   };
+  /** Bandera del permiso GradeManage para probar la visibilidad de «Anular nota». */
+  let sessionCan = true;
   let scope: {
     isTeacher: () => boolean;
     isHomeroom: () => boolean;
@@ -108,9 +112,11 @@ describe('GradebookComponent', () => {
   });
 
   beforeEach(() => {
+    sessionCan = true;
     grading = {
       getGradebook: vi.fn(),
       upsertGrade: vi.fn(),
+      voidGrade: vi.fn(),
       createEvaluation: vi.fn(),
       updateEvaluation: vi.fn(),
       deleteEvaluation: vi.fn(),
@@ -148,6 +154,7 @@ describe('GradebookComponent', () => {
         provideRouter([]),
         { provide: GradingService, useValue: grading },
         { provide: GradingScopeService, useValue: scope },
+        { provide: SessionService, useValue: { can: () => sessionCan } },
       ],
     });
   });
@@ -707,6 +714,7 @@ describe('GradebookComponent', () => {
         provideRouter([]),
         { provide: GradingService, useValue: grading },
         { provide: GradingScopeService, useValue: { ...scope, isHomeroom: () => false, isTeacher: () => true } },
+        { provide: SessionService, useValue: { can: () => sessionCan } },
       ],
     });
     fixture = TestBed.createComponent(GradebookComponent);
@@ -789,5 +797,178 @@ describe('GradebookComponent', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="no-terms-message"]').textContent,
     ).toContain('todavía no tiene lapsos configurados');
+  });
+
+  // ── Anulación de notas absorbida desde el antiguo detalle de Notas ─────────
+
+  function openGradebook(data: GradebookResponse): ComponentFixture<GradebookComponent> {
+    grading.getGradebook.mockReturnValue(of(data));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function voidButton(fixture: ComponentFixture<GradebookComponent>): HTMLButtonElement | null {
+    return fixture.nativeElement.querySelector('[data-testid="void-enr-1-eval-1"]');
+  }
+
+  function openVoidDialog(fixture: ComponentFixture<GradebookComponent>): void {
+    voidButton(fixture)?.click();
+    fixture.detectChanges();
+  }
+
+  function fillReason(fixture: ComponentFixture<GradebookComponent>, reason: string): void {
+    const textarea = fixture.nativeElement.querySelector(
+      '[data-testid="void-reason"]',
+    ) as HTMLTextAreaElement;
+    textarea.value = reason;
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function submitVoid(fixture: ComponentFixture<GradebookComponent>): void {
+    (fixture.nativeElement.querySelector('[data-testid="void-confirm"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  it('ofrece «Anular nota» solo con nota vigente, permiso, publicada y lapso abierto', () => {
+    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    const button = voidButton(fixture);
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe(
+      'Anular nota de Pérez, Ana en Examen 1',
+    );
+  });
+
+  it('oculta la anulación si la nota está anulada, vacía, borrador, sin permiso o en lectura', () => {
+    const scenarios: ReadonlyArray<{
+      label: string;
+      data: GradebookResponse;
+      can: boolean;
+    }> = [
+      {
+        label: 'anulada',
+        data: payload({ grades: [{ ...grade('15.50'), voided_at: '2026-08-13T00:00:00Z' }] }),
+        can: true,
+      },
+      { label: 'vacía', data: payload(), can: true },
+      {
+        label: 'borrador',
+        data: payload({
+          evaluations: [{ ...payload().evaluations[0], status: 'draft' }],
+          grades: [grade('15.50')],
+        }),
+        can: true,
+      },
+      { label: 'sin permiso', data: payload({ grades: [grade('15.50')] }), can: false },
+      {
+        label: 'solo lectura',
+        data: payload({ grades: [grade('15.50')], can_write: false }),
+        can: true,
+      },
+      {
+        label: 'vista de guía',
+        data: payload({ grades: [grade('15.50')], via_homeroom_view: true }),
+        can: true,
+      },
+      {
+        label: 'lapso cerrado',
+        data: payload({
+          grades: [grade('15.50')],
+          term: { ...payload().term, is_open: false },
+        }),
+        can: true,
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      sessionCan = scenario.can;
+      const fixture = openGradebook(scenario.data);
+      expect(voidButton(fixture)).toBeNull();
+      fixture.destroy();
+    }
+  });
+
+  it('anula la nota: quita la celda, cierra el diálogo y avisa de que se puede recargar', () => {
+    grading.voidGrade.mockReturnValue(
+      of({ ...grade('15.50'), voided_at: '2026-08-13T00:00:00Z' }),
+    );
+    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    openVoidDialog(fixture);
+
+    expect(fixture.nativeElement.querySelector('[data-testid="void-summary"]')?.textContent).toContain(
+      'Pérez, Ana',
+    );
+    expect(fixture.nativeElement.querySelector('[data-testid="void-summary"]')?.textContent).toContain(
+      'Examen 1',
+    );
+    fillReason(fixture, 'Error de transcripción');
+    submitVoid(fixture);
+
+    expect(grading.voidGrade).toHaveBeenCalledWith('eval-1', 'enr-1', {
+      void_reason: 'Error de transcripción',
+    });
+    const cell = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLInputElement;
+    expect(cell.value).toBe('');
+    expect(voidButton(fixture)).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="void-notice"]')?.textContent).toContain(
+      'Puedes registrar una nueva nota',
+    );
+    const confirm = fixture.nativeElement.querySelector(
+      '[data-testid="void-confirm"]',
+    ) as HTMLButtonElement;
+    expect(confirm.closest('dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('muestra un mensaje accionable de LAN cuando falla la conexión (status 0)', () => {
+    grading.voidGrade.mockReturnValue(throwError(() => ({ status: 0 })));
+    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    openVoidDialog(fixture);
+    fillReason(fixture, 'Nota duplicada');
+    submitVoid(fixture);
+
+    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain('red local');
+    const confirm = fixture.nativeElement.querySelector(
+      '[data-testid="void-confirm"]',
+    ) as HTMLButtonElement;
+    expect(confirm.closest('dialog')?.hasAttribute('open')).toBe(true);
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]').value,
+    ).toBe('15.50');
+  });
+
+  it('focaliza el motivo y no envía cuando el motivo está vacío', async () => {
+    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    openVoidDialog(fixture);
+    submitVoid(fixture);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(grading.voidGrade).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="void-reason-error"]')).not.toBeNull();
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('[data-testid="void-reason"]'),
+    );
+  });
+
+  it('ofrece «Anular nota» desde el menú de celdas EBRA de Primaria', () => {
+    const data = payload({
+      course_subject: { ...payload().course_subject, grading_regime: 'qualitative_primary' },
+      grades: [{ ...grade(''), qualitative_ebra: 'E' }],
+    });
+    const fixture = openGradebook(data);
+    (fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const voidOption = (
+      Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[]
+    ).find((option) => option.textContent?.trim() === 'Anular nota');
+    expect(voidOption).toBeTruthy();
+    voidOption?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="void-reason"]')).not.toBeNull();
   });
 });

@@ -96,7 +96,6 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         icon: 'fact_check',
         required: [Permission.GradeRead],
       },
-      { path: '/grading/grades', label: 'Notas', icon: 'grade', required: [Permission.GradeRead] },
       {
         path: '/grading/term-results',
         label: 'Resultados por lapso',
@@ -222,7 +221,6 @@ const ROUTE_LABELS: Readonly<Record<string, string>> = {
   gradebook: 'Planilla de Notas',
   'report-card': 'Boletines',
   evaluations: 'Evaluaciones',
-  grades: 'Notas',
   'term-results': 'Resultados por lapso',
   'annual-results': 'Resultados anuales',
   'school-profile': 'Identidad',

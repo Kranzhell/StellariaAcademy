@@ -83,4 +83,50 @@ describe('GradeCellMenuComponent — CDK Overlay', () => {
     (fixture.nativeElement.querySelector('.stl-cell-retry') as HTMLButtonElement).click();
     expect(retried).toHaveBeenCalled();
   });
+
+  it('no ofrece «Anular nota» por defecto', () => {
+    trigger().click();
+    fixture.detectChanges();
+    const options = Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[];
+    expect(options.map((option) => option.textContent?.trim())).not.toContain('Anular nota');
+    expect(document.querySelector('.stl-cell-menu-divider')).toBeFalsy();
+  });
+
+  it('con canVoid ofrece la opción destructiva y emite voidGrade sin cambiar el valor', () => {
+    const voided = vi.fn();
+    const chosen = vi.fn();
+    fixture.componentInstance.voidGrade.subscribe(voided);
+    fixture.componentInstance.selected.subscribe(chosen);
+    fixture.componentRef.setInput('canVoid', true);
+    fixture.detectChanges();
+
+    trigger().click();
+    fixture.detectChanges();
+    const options = Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[];
+    expect(options).toHaveLength(OPTIONS.length + 1);
+    expect(document.querySelector('.stl-cell-menu-divider')).toBeTruthy();
+    const voidOption = options.find((option) => option.textContent?.trim() === 'Anular nota');
+    expect(voidOption?.querySelector('stl-icon')).toBeTruthy();
+    voidOption?.click();
+    fixture.detectChanges();
+
+    expect(voided).toHaveBeenCalledTimes(1);
+    expect(chosen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger());
+    expect(document.querySelector('[role="listbox"]')).toBeFalsy();
+  });
+
+  it('la opción destructiva participa en la navegación con flechas', () => {
+    fixture.componentRef.setInput('canVoid', true);
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+    const listbox = document.querySelector('[role="listbox"]') as HTMLElement;
+    const options = Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[];
+    options[0]!.focus();
+    // Cuatro opciones EBRA + la destructiva: desde la última se envuelve a la primera.
+    options[options.length - 1]!.focus();
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(options[0]);
+  });
 });

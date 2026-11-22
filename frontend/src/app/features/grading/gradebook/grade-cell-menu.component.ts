@@ -39,9 +39,13 @@ export class GradeCellMenuComponent {
   readonly error = input<string | null>(null);
   readonly ariaLabel = input('Nota');
   readonly dataTestId = input('');
+  /** Solo se ofrece «Anular nota» cuando hay una nota vigente y permiso. */
+  readonly canVoid = input(false);
 
   readonly selected = output<string>();
   readonly retry = output<void>();
+  /** Anulación confirmada en el diálogo de la Planilla. */
+  readonly voidGrade = output<void>();
 
   protected readonly open = signal(false);
   private readonly origin = viewChild.required<ElementRef<HTMLButtonElement>>('origin');
@@ -87,6 +91,13 @@ export class GradeCellMenuComponent {
     this.open.set(false);
     this.origin().nativeElement.focus();
     this.selected.emit(value);
+  }
+
+  /** La opción destructiva no cambia el valor: delega en la Planilla. */
+  protected voidSelected(): void {
+    this.open.set(false);
+    this.origin().nativeElement.focus();
+    this.voidGrade.emit();
   }
 
   protected onKeydown(event: KeyboardEvent): void {

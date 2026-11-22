@@ -93,7 +93,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(navLabels()).toContain('Boletines');
   });
 
-  it('Dirección ve los siete grupos/ítems de Calificaciones y Identidad', () => {
+  it('Dirección ve los seis ítems de Calificaciones y el de Identidad, sin Notas', () => {
     setup(Role.Director);
     const labels = navLabels();
     for (const expected of [
@@ -104,7 +104,6 @@ describe('ShellComponent — 01 · Layout & Components', () => {
       'Resumen',
       'Planilla',
       'Evaluaciones',
-      'Notas',
       'Resultados por lapso',
       'Resultados anuales',
       'Boletines',
@@ -112,6 +111,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     ]) {
       expect(labels).toContain(expected);
     }
+    expect(labels).not.toContain('Notas');
     expect(labels).not.toContain('Mi Horario');
     expect(labels).not.toContain('Planilla de Notas');
   });

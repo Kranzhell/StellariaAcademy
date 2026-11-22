@@ -141,6 +141,16 @@
     <p class="text-sm text-(--stl-danger)" role="alert" data-testid="save-error">{{ msg }}</p>
   }
 
+  @if (voidNotice(); as msg) {
+    <p
+      class="text-sm text-(--stl-ink) bg-(--stl-info-bg) border border-(--stl-info-border) rounded-lg p-3"
+      role="status"
+      data-testid="void-notice">
+      <stl-icon name="check_circle" class="text-base mr-1" />
+      {{ msg }}
+    </p>
+  }
+
   @if (payload(); as p) {
     @if (p.via_homeroom_view || !p.can_write || !termOpen()) {
       <div
@@ -255,17 +265,29 @@
                   <td class="px-3 py-2">
                     @if (canEdit(evaluation)) {
                       @if (regime() === 'quantitative_1_20') {
-                        <input
-                          type="number"
-                          min="1"
-                          max="20"
-                          step="0.01"
-                          class="stl-field-input w-24"
-                          [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                          [formControl]="cellControl(enrollment.id, evaluation.id)"
-                          [disabled]="isSaving(enrollment.id, evaluation.id)"
-                          (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                        <div class="stl-voidable-cell">
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            step="0.01"
+                            class="stl-field-input w-24"
+                            [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
+                            [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                            [formControl]="cellControl(enrollment.id, evaluation.id)"
+                            [disabled]="isSaving(enrollment.id, evaluation.id)"
+                            (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                          @if (canVoid(enrollment.id, evaluation)) {
+                            <button
+                              type="button"
+                              class="stl-void-cell-button"
+                              [attr.data-testid]="'void-' + enrollment.id + '-' + evaluation.id"
+                              [attr.aria-label]="'Anular nota de ' + studentName(enrollment.id) + ' en ' + evaluation.title"
+                              (click)="openVoid(enrollment.id, evaluation)">
+                              <stl-icon name="delete" class="text-sm" />
+                            </button>
+                          }
+                        </div>
                         @if (cellError(enrollment.id, evaluation.id); as error) {
                           <span class="stl-cell-error" role="alert">
                             {{ error }}
@@ -283,8 +305,10 @@
                           [error]="cellError(enrollment.id, evaluation.id)"
                           [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
                           [dataTestId]="'cell-' + enrollment.id + '-' + evaluation.id"
+                          [canVoid]="canVoid(enrollment.id, evaluation)"
                           (selected)="onCellSelected(enrollment.id, evaluation, $event)"
-                          (retry)="retryCell(enrollment.id, evaluation.id)" />
+                          (retry)="retryCell(enrollment.id, evaluation.id)"
+                          (voidGrade)="openVoid(enrollment.id, evaluation)" />
                       }
                     } @else {
                       <span class="text-(--stl-ink)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
@@ -320,16 +344,27 @@
                 <span class="text-xs text-(--stl-ink-muted)">{{ evaluation.title }}</span>
                 @if (canEdit(evaluation)) {
                   @if (regime() === 'quantitative_1_20') {
-                    <input
-                      type="number"
-                      min="1"
-                      max="20"
-                      step="0.01"
-                      class="stl-field-input w-28"
-                      [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                      [formControl]="cellControl(enrollment.id, evaluation.id)"
-                      [disabled]="isSaving(enrollment.id, evaluation.id)"
-                      (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                    <div class="stl-voidable-cell">
+                      <input
+                        type="number"
+                        min="1"
+                        max="20"
+                        step="0.01"
+                        class="stl-field-input w-28"
+                        [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
+                        [formControl]="cellControl(enrollment.id, evaluation.id)"
+                        [disabled]="isSaving(enrollment.id, evaluation.id)"
+                        (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
+                      @if (canVoid(enrollment.id, evaluation)) {
+                        <button
+                          type="button"
+                          class="stl-void-cell-button"
+                          [attr.aria-label]="'Anular nota de ' + studentName(enrollment.id) + ' en ' + evaluation.title"
+                          (click)="openVoid(enrollment.id, evaluation)">
+                          <stl-icon name="delete" class="text-sm" />
+                        </button>
+                      }
+                    </div>
                   } @else {
                     <stl-grade-cell-menu
                       [options]="menuOptions"
@@ -337,8 +372,10 @@
                       [saving]="isSaving(enrollment.id, evaluation.id)"
                       [error]="cellError(enrollment.id, evaluation.id)"
                       [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
+                      [canVoid]="canVoid(enrollment.id, evaluation)"
                       (selected)="onCellSelected(enrollment.id, evaluation, $event)"
-                      (retry)="retryCell(enrollment.id, evaluation.id)" />
+                      (retry)="retryCell(enrollment.id, evaluation.id)"
+                      (voidGrade)="openVoid(enrollment.id, evaluation)" />
                   }
                 } @else {
                   <span class="font-medium text-(--stl-ink) tabular-nums">
@@ -470,4 +507,65 @@
       </label>
     </form>
   </stl-form-dialog>
+
+  <!-- Anulación de una nota vigente: el motivo es obligatorio y auditable. -->
+  <div class="void-dialog-host">
+    <stl-form-dialog
+      [open]="voidOpen()"
+      [title]="'Anular nota'"
+      [submitting]="voidSubmitting()"
+      [errorMessage]="voidError()"
+      [formId]="voidFormId"
+      [customFooter]="voidFooter"
+      (openChange)="$event || closeVoid()">
+      <form
+        [id]="voidFormId"
+        [formGroup]="voidForm"
+        (ngSubmit)="submitVoid(); $event.preventDefault()"
+        novalidate>
+        <div class="stl-void-summary" data-testid="void-summary">
+          <div>
+            <span class="stl-void-summary-label">Estudiante</span>
+            <span class="stl-void-summary-value">{{ studentName(voidEnrollmentId() ?? '') }}</span>
+          </div>
+          <div>
+            <span class="stl-void-summary-label">Indicador</span>
+            <span class="stl-void-summary-value">{{ voidEvaluation()?.title ?? '—' }}</span>
+          </div>
+          <div>
+            <span class="stl-void-summary-label">Calificación actual</span>
+            <span class="stl-void-summary-value tabular-nums">
+              {{ gradeValue(voidEnrollmentId() ?? '', voidEvaluation()?.id ?? '') || '—' }}
+            </span>
+          </div>
+        </div>
+        <label class="stl-form-field">
+          <span>Motivo de anulación <span class="text-(--stl-danger)">*</span></span>
+          <textarea
+            formControlName="void_reason"
+            rows="4"
+            data-testid="void-reason"
+            class="stl-field-input border-(--stl-border-strong)"
+            placeholder="Describe por qué se anula la nota"></textarea>
+          @if (voidForm.controls.void_reason.invalid && voidForm.controls.void_reason.touched) {
+            <span class="text-xs text-(--stl-danger)" data-testid="void-reason-error">
+              Indica el motivo de la anulación.
+            </span>
+          }
+        </label>
+        <p class="text-xs text-(--stl-ink-muted)">Quedará registrado en el historial de auditoría.</p>
+      </form>
+    </stl-form-dialog>
+  </div>
+  <ng-template #voidFooter>
+    <button type="button" class="stl-btn-secondary" (click)="closeVoid()">Cancelar</button>
+    <button
+      type="submit"
+      [attr.form]="voidFormId"
+      data-testid="void-confirm"
+      class="stl-void-confirm"
+      [disabled]="voidSubmitting()">
+      Confirmar anulación
+    </button>
+  </ng-template>
 </section>
