@@ -12,6 +12,7 @@ import {
   AcademicTermResponse,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
+  TermCloseImpactResponse,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
 } from '@features/academic-calendar/academic-calendar.types';
@@ -62,6 +63,18 @@ export class SchoolYearDetailComponent {
   protected readonly transitionTarget = signal<'active' | 'closed' | null>(null);
   protected readonly transitionSubmitting = signal(false);
   protected readonly transitionError = signal<string | null>(null);
+
+  // ── Apertura/cierre de lapsos con impacto real (Bloque 5 / D2) ──────────
+
+  /** Lapso sobre el que se está confirmando una acción. */
+  protected readonly termCloseTarget = signal<AcademicTermResponse | null>(null);
+  /** `close` exige consultar el impacto; `reopen` es confirmación directa. */
+  protected readonly termAction = signal<'close' | 'reopen' | null>(null);
+  protected readonly impactLoading = signal(false);
+  protected readonly termImpact = signal<TermCloseImpactResponse | null>(null);
+  protected readonly impactError = signal<string | null>(null);
+  protected readonly termSubmitting = signal(false);
+  protected readonly termDialogError = signal<string | null>(null);
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
@@ -319,18 +332,105 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Abre o cierra un lapso (solo si el año no está cerrado). */
+  // ── Apertura/cierre de lapsos ───────────────────────────────────────────
+
+  /**
+   * Punto de entrada del botón «Cerrar/Abrir lapso».
+   * Cerrar exige conocer el impacto real primero; reabrir solo confirma.
+   */
   protected toggleTermOpen(term: AcademicTermResponse): void {
-    if (!this.canEditTerms()) return;
-    this.saving.set(true);
+    if (!this.canEditTerms() || this.impactLoading() || this.termSubmitting()) return;
     this.errorMessage.set(null);
     this.successMessage.set(null);
+    this.impactError.set(null);
+    this.termDialogError.set(null);
+    this.termImpact.set(null);
+    this.termCloseTarget.set(term);
+
+    if (term.is_open) {
+      this.requestCloseImpact(term);
+    } else {
+      this.termAction.set('reopen');
+    }
+  }
+
+  /** Pide el impacto real al backend. Nunca se abre el confirm con datos falsos. */
+  private requestCloseImpact(term: AcademicTermResponse): void {
+    this.impactError.set(null);
+    this.termImpact.set(null);
+    this.termAction.set(null);
+    this.impactLoading.set(true);
     this.academicCalendar
-      .updateTerm(this.id, term.id, { is_open: !term.is_open })
+      .getTermCloseImpact(this.id, term.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (impact) => {
+          this.impactLoading.set(false);
+          this.termImpact.set(impact);
+          this.termAction.set('close');
+        },
+        error: (err) => {
+          this.impactLoading.set(false);
+          this.termImpact.set(null);
+          this.termAction.set(null);
+          this.impactError.set(
+            this.operationErrorMessage(err, 'No se pudo calcular el impacto del cierre.'),
+          );
+        },
+      });
+  }
+
+  /** Reintenta la consulta de impacto tras un fallo de red/backend. */
+  protected retryCloseImpact(): void {
+    const term = this.termCloseTarget();
+    if (!term || !term.is_open) return;
+    this.requestCloseImpact(term);
+  }
+
+  protected termDialogTitle(): string {
+    const numero = this.termCloseTarget()?.term_number ?? '';
+    return this.termAction() === 'close'
+      ? `Cerrar Lapso ${numero}`
+      : `Reabrir Lapso ${numero}`;
+  }
+
+  protected termDialogMessage(): string {
+    if (this.termAction() === 'reopen') {
+      return 'Se habilitará de nuevo la escritura de notas y resultados del lapso.';
+    }
+    const impact = this.termImpact();
+    if (!impact) return '';
+    return (
+      'Al cerrar este lapso se bloqueará la edición de notas. ' +
+      `Evaluaciones en borrador: ${impact.draft_evaluations} · ` +
+      `Materias de Primaria a consolidar automáticamente: ${impact.primary_subjects_to_consolidate} · ` +
+      `Matrículas sin resultado registrado: ${impact.enrollments_without_result}.`
+    );
+  }
+
+  protected termDialogConfirmLabel(): string {
+    return this.termAction() === 'close' ? 'Cerrar lapso' : 'Reabrir lapso';
+  }
+
+  /** Ejecuta el PATCH solo después de una confirmación válida. */
+  protected confirmTermOpen(): void {
+    const term = this.termCloseTarget();
+    if (!term || this.termSubmitting()) return;
+    if (this.termAction() === 'close' && !this.termImpact()) return;
+
+    const isOpen = !term.is_open;
+    this.termSubmitting.set(true);
+    this.termDialogError.set(null);
+    this.academicCalendar
+      .updateTerm(this.id, term.id, { is_open: isOpen })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
           this.replaceTerm(updated);
+          this.termSubmitting.set(false);
+          this.termCloseTarget.set(null);
+          this.termImpact.set(null);
+          this.termAction.set(null);
           this.successMessage.set(
             updated.is_open
               ? `${updated.name ?? 'Lapso'} abierto.`
@@ -338,10 +438,35 @@ export class SchoolYearDetailComponent {
           );
         },
         error: (err) => {
-          this.saving.set(false);
-          this.errorMessage.set(getApiErrorMessage(err, 'No se pudo cambiar la apertura del lapso.'));
+          this.termSubmitting.set(false);
+          this.termDialogError.set(
+            this.operationErrorMessage(err, 'No se pudo cambiar la apertura del lapso.'),
+          );
         },
       });
+  }
+
+  protected closeTermDialog(): void {
+    if (this.termSubmitting()) return;
+    this.termCloseTarget.set(null);
+    this.termImpact.set(null);
+    this.termAction.set(null);
+    this.termDialogError.set(null);
+    this.impactError.set(null);
+  }
+
+  protected onTermDialogOpenChange(open: boolean): void {
+    if (!open) {
+      this.closeTermDialog();
+    }
+  }
+
+  /** Un `status === 0` significa LAN caída: el mensaje debe decir qué hacer. */
+  private operationErrorMessage(err: unknown, fallback: string): string {
+    if (getApiErrorStatus(err) === 0) {
+      return 'No se pudo conectar con el servidor. Compruebe la conexión a la red de la escuela e intente de nuevo.';
+    }
+    return getApiErrorMessage(err, fallback);
   }
 
   /** Habilita o retira la carga extraordinaria de un lapso. */

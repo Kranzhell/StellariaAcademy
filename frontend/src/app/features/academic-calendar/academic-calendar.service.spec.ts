@@ -11,6 +11,7 @@ import {
   CreateSchoolYearRequest,
   Page,
   SchoolYearResponse,
+  TermCloseImpactResponse,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
 } from './academic-calendar.types';
@@ -168,6 +169,24 @@ describe('AcademicCalendarService', () => {
       );
       expect(req.request.method).toBe('GET');
       req.flush(termFixture);
+    });
+
+    it('getTermCloseImpact issues GET .../terms/{termId}/close-impact', () => {
+      let actual: TermCloseImpactResponse | undefined;
+      service
+        .getTermCloseImpact(schoolYearFixture.id, termFixture.id)
+        .subscribe((impact) => (actual = impact));
+      const req = http.expectOne(
+        `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}/close-impact`,
+      );
+      expect(req.request.method).toBe('GET');
+      const impact: TermCloseImpactResponse = {
+        draft_evaluations: 2,
+        primary_subjects_to_consolidate: 14,
+        enrollments_without_result: 3,
+      };
+      req.flush(impact);
+      expect(actual).toEqual(impact);
     });
 
     it('updateTerm issues PATCH /school-years/{id}/terms/{termId}', () => {

@@ -1,37 +1,37 @@
 <section class="flex flex-col gap-6">
-  <a routerLink="/academic-calendar/school-years" class="text-sm text-(--color-text-muted) hover:text-(--color-text)">
+  <a routerLink="/academic-calendar/school-years" class="text-sm text-(--stl-ink-muted) hover:text-(--stl-ink)">
     ← Años escolares
   </a>
 
   @if (schoolYear(); as y) {
     <header class="flex flex-col gap-1">
-      <p class="text-xs uppercase tracking-wide text-(--color-text-muted)">Año escolar</p>
-      <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--color-text)">{{ y.name }}</h1>
-      <p class="text-(--color-text-muted)">{{ y.code }}</p>
+      <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Año escolar</p>
+      <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">{{ y.name }}</h1>
+      <p class="text-(--stl-ink-muted)">{{ y.code }}</p>
     </header>
 
-    <div class="flex flex-col gap-3 bg-(--color-surface) border border-(--color-border) rounded-xl p-5">
-      <h2 class="text-sm font-medium text-(--color-text)">Periodo</h2>
+    <div class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
+      <h2 class="text-sm font-medium text-(--stl-ink)">Periodo</h2>
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="flex flex-col gap-1">
-          <label for="sy-start" class="text-xs uppercase tracking-wide text-(--color-text-muted)">Inicio</label>
+          <label for="sy-start" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Inicio</label>
           <input
             id="sy-start"
             type="date"
             [disabled]="!canEditDates()"
             [value]="schoolYearDraft()?.start_date ?? y.start_date"
             (input)="onSchoolYearStartChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
+            class="w-full px-3 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="sy-end" class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fin</label>
+          <label for="sy-end" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fin</label>
           <input
             id="sy-end"
             type="date"
             [disabled]="!canEditDates()"
             [value]="schoolYearDraft()?.end_date ?? y.end_date"
             (input)="onSchoolYearEndChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
+            class="w-full px-3 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
         </div>
       </div>
       <div class="flex items-center justify-between gap-3 flex-wrap">
@@ -39,10 +39,10 @@
           class="text-xs px-2 py-0.5 rounded-full font-medium"
           [class.bg-(--stl-info-bg)]="y.status === 'active'"
           [class.text-(--stl-info)]="y.status === 'active'"
-          [class.bg-brand-100]="y.status === 'planned'"
-          [class.text-brand-700]="y.status === 'planned'"
-          [class.bg-(--color-surface-sunken)]="y.status === 'closed'"
-          [class.text-(--color-text-muted)]="y.status === 'closed'">
+          [class.bg-(--stl-sunken)]="y.status === 'planned'"
+          [class.text-(--stl-accent-text)]="y.status === 'planned'"
+          [class.bg-(--stl-sunken)]="y.status === 'closed'"
+          [class.text-(--stl-ink-muted)]="y.status === 'closed'">
           {{ statusLabel[y.status] }}
         </span>
         <div class="flex gap-2">
@@ -53,7 +53,7 @@
               data-testid="activate-year"
               (click)="openTransition('active')"
               [disabled]="saving()"
-              class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
               Activar año
             </button>
           }
@@ -63,7 +63,7 @@
               data-testid="close-year"
               (click)="openTransition('closed')"
               [disabled]="saving()"
-              class="px-3 py-1.5 rounded-lg border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) hover:border-(--color-accent) transition-colors disabled:opacity-50">
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
               Cerrar año
             </button>
           }
@@ -72,14 +72,14 @@
             (click)="saveSchoolYear()"
             [disabled]="!canSaveSchoolYear() || saving()"
             data-testid="save-school-year"
-            class="px-3 py-1.5 rounded-lg bg-(--color-accent) text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
+            class="px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
             Guardar fechas
           </button>
           }
         </div>
       </div>
       @if (!canEditDates()) {
-        <p class="text-xs text-(--color-text-muted)">
+        <p class="text-xs text-(--stl-ink-muted)">
           Las fechas solo se editan mientras el año está planificado.
         </p>
       }
@@ -87,19 +87,40 @@
 
     <div class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-4">
-        <h2 class="text-lg font-medium text-(--color-text)">Lapsos</h2>
-        <span class="text-xs text-(--color-text-muted)">
+        <h2 class="text-lg font-medium text-(--stl-ink)">Lapsos</h2>
+        <span class="text-xs text-(--stl-ink-muted)">
           {{ termsSorted().length }} de 3 lapsos oficiales
         </span>
       </div>
 
+      @if (impactLoading()) {
+        <p data-testid="impact-loading" role="status" class="flex items-center gap-2 text-sm text-(--stl-ink-muted)">
+          <stl-icon name="progress_activity" class="text-base animate-spin" />
+          Calculando el impacto real del cierre…
+        </p>
+      }
+      @if (impactError(); as err) {
+        <div data-testid="impact-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-4 text-(--stl-danger)">
+          <p class="text-sm font-medium">No se pudo obtener el impacto del cierre. El lapso sigue abierto.</p>
+          <p class="text-sm mt-1">{{ err }}</p>
+          <button
+            type="button"
+            data-testid="retry-impact"
+            (click)="retryCloseImpact()"
+            class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+            <stl-icon name="refresh" class="text-base" />
+            Reintentar
+          </button>
+        </div>
+      }
+
       @if (termsError(); as err) {
-        <div data-testid="terms-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-4 text-(--color-danger)">
+        <div data-testid="terms-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-4 text-(--stl-danger)">
           <p class="text-sm">{{ err }}</p>
           <button
             type="button"
             (click)="retryTerms()"
-            class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+            class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
             <stl-icon name="refresh" class="text-base" />
             Reintentar
           </button>
@@ -107,21 +128,21 @@
       } @else if (termsSorted().length > 0) {
         <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           @for (term of termsSorted(); track term.id) {
-            <li class="bg-(--color-surface) border border-(--color-border) rounded-xl p-4 flex flex-col gap-3">
+            <li class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 flex flex-col gap-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <p class="font-medium text-(--color-text)">{{ termName(term) }}</p>
-                  <p class="text-xs text-(--color-text-muted)">Lapso {{ term.term_number }}</p>
+                  <p class="font-medium text-(--stl-ink)">{{ termName(term) }}</p>
+                  <p class="text-xs text-(--stl-ink-muted)">Lapso {{ term.term_number }}</p>
                 </div>
                 <div class="flex flex-col items-end gap-1 shrink-0">
                   @if (term.is_open) {
                     <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-info-bg) text-(--stl-info)">Abierto</span>
                   } @else {
-                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--color-surface-sunken) text-(--color-text-muted)">Cerrado</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">Cerrado</span>
                   }
                   @if (term.force_open) {
                     <span
-                      class="text-xs px-2 py-0.5 rounded-full bg-brand-100 text-brand-700"
+                      class="text-xs px-2 py-0.5 rounded-full bg-(--stl-info-bg) text-(--stl-info)"
                       [attr.data-testid]="'force-open-chip-' + term.term_number">
                       Carga extraordinaria
                     </span>
@@ -131,22 +152,22 @@
 
               <div class="grid gap-2 sm:grid-cols-2">
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs uppercase tracking-wide text-(--color-text-muted)">Inicio</label>
+                  <label class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Inicio</label>
                   <input
                     type="date"
                     [disabled]="!canEditTerms()"
                     [value]="termDrafts().get(term.id)?.start_date ?? term.start_date"
                     (input)="onTermStartChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
+                    class="w-full px-2 py-1.5 rounded-md border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs uppercase tracking-wide text-(--color-text-muted)">Fin</label>
+                  <label class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fin</label>
                   <input
                     type="date"
                     [disabled]="!canEditTerms()"
                     [value]="termDrafts().get(term.id)?.end_date ?? term.end_date"
                     (input)="onTermEndChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--color-border) bg-(--color-surface) text-sm text-(--color-text) focus:outline-none focus:border-(--color-accent) disabled:opacity-60" />
+                    class="w-full px-2 py-1.5 rounded-md border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
                 </div>
               </div>
 
@@ -157,15 +178,16 @@
                   (click)="toggleTermForceOpen(term)"
                   [disabled]="!canEditTerms() || saving()"
                   [attr.data-testid]="'toggle-force-open-' + term.term_number"
-                  class="px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                  class="px-2 py-1 rounded-md border border-(--stl-border-subtle) text-xs text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
                   {{ term.force_open ? 'Quitar carga extraordinaria' : 'Forzar apertura' }}
                 </button>
                 <button
                   type="button"
                   (click)="toggleTermOpen(term)"
-                  [disabled]="!canEditTerms() || saving()"
+                  [disabled]="!canEditTerms() || saving() || impactLoading() || termSubmitting()"
+                  [attr.aria-busy]="impactLoading()"
                   [attr.data-testid]="'toggle-term-' + term.term_number"
-                  class="px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text) hover:bg-(--color-surface-sunken) transition-colors disabled:opacity-50">
+                  class="px-2 py-1 rounded-md border border-(--stl-border-subtle) text-xs text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
                   {{ term.is_open ? 'Cerrar lapso' : 'Abrir lapso' }}
                 </button>
                 @if (termDrafts().get(term.id)?.dirty) {
@@ -173,7 +195,7 @@
                     type="button"
                     (click)="resetTermDraft(term)"
                     [disabled]="saving()"
-                    class="px-2 py-1 rounded-md border border-(--color-border) text-xs text-(--color-text-muted) hover:bg-(--color-surface-sunken) transition-colors">
+                    class="px-2 py-1 rounded-md border border-(--stl-border-subtle) text-xs text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">
                     Cancelar
                   </button>
                   <button
@@ -181,12 +203,12 @@
                     (click)="saveTerm(term)"
                     [disabled]="!canSaveTerm(term.id)() || saving()"
                     [attr.data-testid]="'save-term-' + term.term_number"
-                    class="px-2 py-1 rounded-md bg-(--color-accent) text-white text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
+                    class="px-2 py-1 rounded-md bg-(--stl-accent-solid) text-(--stl-accent-on) text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50">
                     Guardar
                   </button>
                 }
               </div>
-              <p class="text-[11px] leading-snug text-(--color-text-muted)">
+              <p class="text-[11px] leading-snug text-(--stl-ink-muted)">
                 Forzar apertura permite calificar excepcionalmente fuera de las fechas del lapso. El cierre del año lo desactiva.
               </p>
               }
@@ -194,19 +216,19 @@
           }
         </ul>
       } @else {
-        <div class="border border-dashed border-(--color-border) rounded-xl p-6 text-center text-(--color-text-muted)">
+        <div class="border border-dashed border-(--stl-border-subtle) rounded-xl p-6 text-center text-(--stl-ink-muted)">
           No hay lapsos registrados para este año escolar.
         </div>
       }
     </div>
 
     @if (successMessage(); as msg) {
-      <p class="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2" role="status">
+      <p class="text-sm text-(--stl-success) bg-(--stl-card) border border-(--stl-success) rounded-lg px-3 py-2" role="status">
         {{ msg }}
       </p>
     }
     @if (errorMessage(); as err) {
-      <p class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+      <p class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg px-3 py-2" role="alert">
         {{ err }}
       </p>
     }
@@ -222,21 +244,57 @@
       (confirm)="confirmTransition()"
       (cancel)="closeTransition()"
       (openChange)="onTransitionOpenChange($event)" />
+
+    <div class="term-close-dialog-host">
+      <stl-confirm-dialog
+        [open]="termCloseTarget() !== null && (termAction() === 'reopen' || termImpact() !== null)"
+        [title]="termDialogTitle()"
+        [message]="termDialogMessage()"
+        [confirmLabel]="termDialogConfirmLabel()"
+        [confirmTone]="termAction() === 'close' ? 'danger' : 'neutral'"
+        [submitting]="termSubmitting()"
+        [errorMessage]="termDialogError()"
+        (confirm)="confirmTermOpen()"
+        (cancel)="closeTermDialog()"
+        (openChange)="onTermDialogOpenChange($event)">
+        @if (termAction() === 'close') {
+          @if (termImpact(); as impact) {
+            <section data-testid="close-impact-summary" class="stl-impact" aria-label="Resumen de impacto real">
+              <h3 class="stl-impact__title">Resumen de impacto real</h3>
+              <ul class="stl-impact__grid">
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.draft_evaluations }}</span>
+                  <span class="stl-impact__label">Evaluaciones en borrador</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.primary_subjects_to_consolidate }}</span>
+                  <span class="stl-impact__label">Materias de Primaria a consolidar automáticamente</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.enrollments_without_result }}</span>
+                  <span class="stl-impact__label">Matrículas sin resultado registrado</span>
+                </li>
+              </ul>
+            </section>
+          }
+        }
+      </stl-confirm-dialog>
+    </div>
   } @else if (loading()) {
-    <p class="text-(--color-text-muted)">Cargando…</p>
+    <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
-    <div data-testid="load-error" role="alert" class="border border-(--color-danger-border) bg-(--color-danger-soft) rounded-xl p-6 text-(--color-danger)">
+    <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
       <p class="font-medium">No se pudo cargar la información</p>
       <p class="text-sm mt-1">{{ err }}</p>
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--color-danger) text-(--color-text-inverse) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
     </div>
   } @else {
-    <p class="text-(--color-text-muted)">No se encontró el año escolar solicitado.</p>
+    <p class="text-(--stl-ink-muted)">No se encontró el año escolar solicitado.</p>
   }
 </section>

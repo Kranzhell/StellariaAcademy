@@ -9,6 +9,7 @@ import {
   ListSchoolYearsParams,
   Page,
   SchoolYearResponse,
+  TermCloseImpactResponse,
   UpdateAcademicLevelRequest,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
@@ -95,6 +96,16 @@ export class AcademicCalendarService {
     return this.http.patch<AcademicTermResponse>(
       `/school-years/${schoolYearId}/terms/${termId}`,
       body,
+    );
+  }
+
+  /** Impacto real de cerrar un lapso; se consulta ANTES de cualquier PATCH. */
+  getTermCloseImpact(
+    schoolYearId: string,
+    termId: string,
+  ): Observable<TermCloseImpactResponse> {
+    return this.http.get<TermCloseImpactResponse>(
+      `/school-years/${schoolYearId}/terms/${termId}/close-impact`,
     );
   }
 

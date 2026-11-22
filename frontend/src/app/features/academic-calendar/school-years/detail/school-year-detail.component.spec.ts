@@ -245,21 +245,169 @@ describe('SchoolYearDetailComponent', () => {
     patch.flush({ ...termFixture, start_date: '2025-09-15', end_date: '2025-12-20' });
   });
 
-  it('PATCHes is_open when toggling the term aperture', () => {
-    renderWithId(schoolYearFixture.id);
-    flushInitialLoad();
+  describe('apertura/cierre de lapsos con impacto real', () => {
+    const patchUrl = `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}`;
+    const impactUrl = `${patchUrl}/close-impact`;
+    const impact = {
+      draft_evaluations: 2,
+      primary_subjects_to_consolidate: 14,
+      enrollments_without_result: 3,
+    };
 
-    const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-term-1"]'));
-    expect(toggle).not.toBeNull();
-    (toggle.nativeElement as HTMLButtonElement).click();
-    fixture.detectChanges();
+    function clickToggle(): void {
+      const toggle = fixture.debugElement.query(By.css('[data-testid="toggle-term-1"]'));
+      expect(toggle).not.toBeNull();
+      (toggle.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
 
-    const patch = http.expectOne(
-      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/terms/${termFixture.id}`,
-    );
-    expect(patch.request.method).toBe('PATCH');
-    expect(patch.request.body).toEqual({ is_open: false });
-    patch.flush({ ...termFixture, is_open: false });
+    function termDialog(): HTMLElement {
+      const node = fixture.debugElement.query(
+        By.css('.term-close-dialog-host dialog[open]'),
+      );
+      expect(node).not.toBeNull();
+      return node.nativeElement as HTMLElement;
+    }
+
+    it('pide close-impact antes de cerrar, muestra las cifras reales y solo entonces hace PATCH', () => {
+      renderWithId(schoolYearFixture.id);
+      flushInitialLoad();
+
+      clickToggle();
+
+      const impactReq = http.expectOne(impactUrl);
+      expect(impactReq.request.method).toBe('GET');
+      // Sin respuesta de impacto: ni diálogo ni escritura.
+      http.expectNone(patchUrl);
+      expect(fixture.debugElement.query(By.css('.term-close-dialog-host dialog[open]'))).toBeNull();
+
+      impactReq.flush(impact);
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(termDialog()).not.toBeNull();
+      expect(text).toContain('Cerrar Lapso 1');
+      expect(text).toContain('se bloqueará la edición de notas');
+      expect(text).toContain('Evaluaciones en borrador: 2');
+      expect(text).toContain('Materias de Primaria a consolidar automáticamente: 14');
+      expect(text).toContain('Matrículas sin resultado registrado: 3');
+      expect(fixture.debugElement.query(By.css('[data-testid="close-impact-summary"]'))).not.toBeNull();
+
+      http.expectNone(patchUrl);
+      const confirm = fixture.debugElement.query(
+        By.css('.term-close-dialog-host [data-testid="confirm-danger"]'),
+      );
+      expect(confirm).not.toBeNull();
+      (confirm.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const patch = http.expectOne(patchUrl);
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ is_open: false });
+      patch.flush({ ...termFixture, is_open: false });
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('.term-close-dialog-host dialog[open]'))).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Primer Lapso cerrado.');
+    });
+
+    it('no cierra ante un fallo de red (status 0) y el Reintentar vuelve a pedir el impacto', () => {
+      renderWithId(schoolYearFixture.id);
+      flushInitialLoad();
+
+      clickToggle();
+      http.expectOne(impactUrl).flush(
+        { error: 'network', description: 'Servidor no disponible' },
+        { status: 0, statusText: 'Unknown Error' },
+      );
+      fixture.detectChanges();
+
+      http.expectNone(patchUrl);
+      expect(fixture.debugElement.query(By.css('.term-close-dialog-host dialog[open]'))).toBeNull();
+      const error = fixture.debugElement.query(By.css('[data-testid="impact-error"]'));
+      expect(error).not.toBeNull();
+      expect((error.nativeElement as HTMLElement).getAttribute('role')).toBe('alert');
+      const errorText = fixture.nativeElement.textContent as string;
+      expect(errorText).toContain('El lapso sigue abierto');
+      expect(errorText).toContain('conexión a la red');
+
+      const retry = fixture.debugElement.query(By.css('[data-testid="retry-impact"]'));
+      expect(retry).not.toBeNull();
+      (retry.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      http.expectOne(impactUrl).flush({ ...impact, draft_evaluations: 1 });
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('[data-testid="impact-error"]'))).toBeNull();
+      expect(termDialog()).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Evaluaciones en borrador: 1');
+
+      const confirm = fixture.debugElement.query(
+        By.css('.term-close-dialog-host [data-testid="confirm-danger"]'),
+      );
+      (confirm!.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const patch = http.expectOne(patchUrl);
+      expect(patch.request.body).toEqual({ is_open: false });
+      patch.flush({ ...termFixture, is_open: false });
+      fixture.detectChanges();
+    });
+
+    it('reabre con confirmación directa, sin pedir close-impact', () => {
+      renderWithId(schoolYearFixture.id);
+      flushInitialLoad(schoolYearFixture, [{ ...termFixture, is_open: false }]);
+
+      clickToggle();
+
+      http.expectNone(impactUrl);
+      http.expectNone(patchUrl);
+      expect(termDialog()).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain(
+        'Se habilitará de nuevo la escritura de notas y resultados del lapso.',
+      );
+      expect(fixture.debugElement.query(By.css('[data-testid="close-impact-summary"]'))).toBeNull();
+
+      const confirm = fixture.debugElement.query(
+        By.css('.term-close-dialog-host [data-testid="confirm-neutral"]'),
+      );
+      expect(confirm).not.toBeNull();
+      (confirm.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const patch = http.expectOne(patchUrl);
+      expect(patch.request.body).toEqual({ is_open: true });
+      patch.flush({ ...termFixture, is_open: true });
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('.term-close-dialog-host dialog[open]'))).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Primer Lapso abierto.');
+    });
+
+    it('mantiene el diálogo abierto con mensaje accionable si el PATCH de cierre falla en LAN', () => {
+      renderWithId(schoolYearFixture.id);
+      flushInitialLoad();
+
+      clickToggle();
+      http.expectOne(impactUrl).flush(impact);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(
+        By.css('.term-close-dialog-host [data-testid="confirm-danger"]'),
+      );
+      (confirm!.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+      http.expectOne(patchUrl).flush(
+        { error: 'network', description: 'Servidor no disponible' },
+        { status: 0, statusText: 'Unknown Error' },
+      );
+      fixture.detectChanges();
+
+      const error = fixture.debugElement.query(By.css('[data-testid="confirm-error"]'));
+      expect(error).not.toBeNull();
+      expect((error.nativeElement as HTMLElement).textContent).toContain('conexión a la red');
+      expect(termDialog()).not.toBeNull();
+    });
   });
 
   it('does not fire the transition when the confirmation is cancelled', () => {

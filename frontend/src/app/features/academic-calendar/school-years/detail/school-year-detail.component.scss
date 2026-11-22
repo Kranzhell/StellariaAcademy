@@ -4,3 +4,54 @@
   max-width: 64rem;
   margin-inline: auto;
 }
+
+/* Penpot 06/01: el diálogo de cierre de lapso mide 560 px en escritorio. */
+@media (min-width: 640px) {
+  :host ::ng-deep .term-close-dialog-host dialog.stl-dialog {
+    max-width: 35rem;
+  }
+}
+
+.stl-impact {
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 0.5rem;
+  background: var(--stl-sunken);
+  padding: 0.875rem 1rem;
+}
+
+.stl-impact__title {
+  margin: 0 0 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--stl-ink-muted);
+}
+
+.stl-impact__grid {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stl-impact__item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+}
+
+.stl-impact__value {
+  min-width: 2.25rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--stl-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.stl-impact__label {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--stl-ink-muted);
+}

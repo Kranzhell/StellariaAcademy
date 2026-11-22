@@ -74,6 +74,18 @@ export interface UpdateAcademicTermRequest {
   force_open?: boolean;
 }
 
+/**
+ * Impacto real del cierre de un lapso (Bloque 5 / D2).
+ * Espejo de `GET /school-years/{year_id}/terms/{term_id}/close-impact`.
+ * El backend calcula las cifras antes de cualquier escritura; el cliente nunca
+ * inventa valores ni abre la confirmación si esta consulta falla.
+ */
+export interface TermCloseImpactResponse {
+  draft_evaluations: number;
+  primary_subjects_to_consolidate: number;
+  enrollments_without_result: number;
+}
+
 // ── Academic levels ─────────────────────────────────────────────────────────
 
 export type AcademicStage = 'preschool' | 'primary' | 'high_school';
