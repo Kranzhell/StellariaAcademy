@@ -27,6 +27,10 @@ frontend/.env.*
 # OpenCode (configuración local por desarrollador)
 opencode.json
 
+# Material de referencia PDF local (no versionado)
+docs/pdf/
+docs/REPORTE_PDF.md
+
 # Staging del build Docker y entorno productivo (Etapa 13)
 .docker-build/
 .env.prod
