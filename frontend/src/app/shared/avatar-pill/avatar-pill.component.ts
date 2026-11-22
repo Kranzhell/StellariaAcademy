@@ -13,7 +13,7 @@ import { Component, Input, computed, signal } from '@angular/core';
 //
 // Determinismo de color: el color de fondo del avatar se deriva de un
 // hash simple del email, para que el mismo usuario vea siempre el mismo
-// color. Paleta cerrada de 6 tonos brand para mantener identidad.
+// color. Paleta cerrada de 4 tonos semánticos `--stl-*` para mantener identidad.
 // =============================================================================
 
 @Component({
@@ -50,10 +50,10 @@ export class AvatarPillComponent {
     // (WCAG AA para texto pequeno). Determinismo: el mismo email
     // siempre mapea al mismo tono.
     const tones = [
-      'bg-brand-300 text-brand-700', // morado claro + morado oscuro (≈5.5:1)
-      'bg-brand-600 text-neutral-0', // morado medio + blanco (≈7:1)
-      'bg-brand-700 text-neutral-0', // morado oscuro + blanco (≈9:1)
-      'bg-brand-500 text-neutral-0', // morado medio-claro + blanco (≈5:1)
+      'bg-(--stl-info-bg) text-(--stl-info)', // info claro + info oscuro (≈7:1)
+      'bg-(--stl-accent-solid) text-(--stl-accent-on)', // azul + blanco (≈6.8:1)
+      'bg-(--stl-accent-hover) text-(--stl-accent-on)', // azul oscuro + blanco (≈8.6:1)
+      'bg-(--stl-info) text-(--stl-accent-on)', // info + blanco (≈6.5:1)
     ] as const;
     return tones[hash % tones.length];
   });
