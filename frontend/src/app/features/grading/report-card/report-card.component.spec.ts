@@ -3,15 +3,19 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { resetTestSession } from '@core/errors/api-error';
+import { SchoolBrand, SchoolBrandService } from '@core/nav/school-brand.service';
 import { SessionService } from '@core/session/session.service';
-import { CourseResponse } from '@features/enrollment/enrollment.types';
+import { CourseResponse, EnrollmentResponse } from '@features/enrollment/enrollment.types';
 import { ReportCardResponse } from '@features/grading/grading.types';
 import { environment } from '@env/environment';
 
 import { ReportCardComponent } from './report-card.component';
+
+const api = environment.apiBaseUrl;
 
 const course: CourseResponse = {
   id: 'course-1',
@@ -30,6 +34,44 @@ const course: CourseResponse = {
     stage: 'primary',
     grading_regime: 'qualitative_primary',
   },
+};
+
+const oldCourse: CourseResponse = {
+  ...course,
+  id: 'course-old',
+  school_year_id: 'year-0',
+  academic_level: { ...course.academic_level!, name: '3.er Grado' },
+};
+
+const teacherCourse: CourseResponse = {
+  ...course,
+  homeroom_teacher_id: 'emp-1',
+};
+
+const activeYear = {
+  id: 'year-1',
+  code: '2026-2027',
+  name: 'Año Escolar 2026-2027',
+  start_date: '2026-09-01',
+  end_date: '2027-07-31',
+  status: 'active' as const,
+};
+
+const enrollment: EnrollmentResponse = {
+  id: 'enr-1',
+  student_id: 'student-1',
+  school_year_id: 'year-1',
+  course_id: 'course-1',
+  status: 'active',
+  enrollment_date: '2026-09-01',
+  withdrawal_date: null,
+  student: {
+    id: 'student-1',
+    student_code: 'EST-1',
+    first_names: 'Ana',
+    last_names: 'Pérez',
+  },
+  course: null,
 };
 
 const report: ReportCardResponse = {
@@ -124,6 +166,27 @@ const terms = [
   },
 ];
 
+function enrollmentPage(
+  items: EnrollmentResponse[] = [enrollment],
+  totalItems = items.length,
+): object {
+  return {
+    items,
+    page: 1,
+    page_size: 25,
+    total_pages: items.length ? 1 : 0,
+    total_items: totalItems,
+  };
+}
+
+interface Setup {
+  readonly role?: 'director' | 'teacher';
+  readonly employeeId?: string | null;
+  readonly courses?: CourseResponse[];
+  readonly activeYearId?: string | null;
+  readonly brand?: SchoolBrand;
+}
+
 describe('ReportCardComponent', () => {
   let fixture: ComponentFixture<ReportCardComponent>;
   let http: HttpTestingController;
@@ -131,115 +194,341 @@ describe('ReportCardComponent', () => {
   // `SessionService` se hidrata de sessionStorage: sin limpiarlo, un spec
   // anterior con sesión Teacher filtra el curso por homeroom y este suite
   // deja de recibir la petición de lapsos (flaky por orden de ejecución).
-  beforeEach(() => resetTestSession());
+  beforeEach(() => {
+    resetTestSession();
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
+  });
   afterEach(() => resetTestSession());
 
-  async function createComponent(): Promise<void> {
+  async function createComponent(setup: Setup = {}): Promise<void> {
+    const role = setup.role ?? 'director';
+    const brand = setup.brand ?? { name: 'Colegio Stellaria', logoUrl: null };
     await TestBed.configureTestingModule({
       imports: [ReportCardComponent],
       providers: [
         provideHttpClient(withInterceptors([baseUrlInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: SchoolBrandService, useValue: { brand$: of(brand) } },
       ],
     }).compileComponents();
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
-      username: 'director',
+      username: role,
       expires_at: '2030-01-01T00:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
-      employee_id: null,
-      email: 'director@example.com',
-      role: 'director',
+      employee_id: setup.employeeId ?? (role === 'teacher' ? 'emp-1' : null),
+      email: `${role}@example.com`,
+      role,
     });
     fixture = TestBed.createComponent(ReportCardComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http
-      .expectOne((request) => request.url === `${environment.apiBaseUrl}/courses`)
-      .flush({
-        items: [course],
-        page: 1,
-        page_size: 25,
-        total_pages: 1,
-        total_items: 1,
-      });
+    http.expectOne((request) => request.url === `${api}/courses`).flush({
+      items: setup.courses ?? [course],
+      page: 1,
+      page_size: 25,
+      total_pages: 1,
+      total_items: (setup.courses ?? [course]).length,
+    });
+    const yearId = setup.activeYearId === undefined ? 'year-1' : setup.activeYearId;
+    http.expectOne((request) => request.url === `${api}/school-years`).flush({
+      items: yearId ? [{ ...activeYear, id: yearId }] : [],
+      page: 1,
+      page_size: 10,
+      total_pages: yearId ? 1 : 0,
+      total_items: yearId ? 1 : 0,
+    });
+    fixture.detectChanges();
   }
 
-  async function selectCourseAndEnrollment(): Promise<void> {
-    const component = fixture.componentInstance as ReportCardComponent;
-    component['form'].controls.course_id.setValue('course-1');
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1`)
-      .flush({
-        items: [
-          {
-            id: 'enr-1',
-            student_id: 'student-1',
-            school_year_id: 'year-1',
-            course_id: 'course-1',
-            status: 'active',
-            enrollment_date: '2026-09-01',
-            withdrawal_date: null,
-            student: { id: 'student-1', student_code: 'EST-1' },
-            course: null,
-          },
-        ],
-        page: 1,
-        page_size: 25,
-        total_pages: 1,
-        total_items: 1,
-      });
-    http.expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`).flush(terms);
-    component['form'].controls.enrollment_id.setValue('enr-1');
-    http.expectOne(`${environment.apiBaseUrl}/enrollments/enr-1/report-card`).flush(report);
+  function component(): ReportCardComponent {
+    return fixture.componentInstance;
+  }
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function selectCourse(
+    id = 'course-1',
+    page: object = enrollmentPage(),
+    yearId = 'year-1',
+  ): void {
+    component()['form'].controls.course_id.setValue(id);
+    http.expectOne(`${api}/enrollments?course_id=${id}&page=1`).flush(page);
+    http.expectOne(`${api}/school-years/${yearId}/terms`).flush(terms);
+    fixture.detectChanges();
+  }
+
+  function selectEnrollment(card: ReportCardResponse = report): void {
+    component()['form'].controls.enrollment_id.setValue('enr-1');
+    http.expectOne(`${api}/enrollments/enr-1/report-card`).flush(card);
+    fixture.detectChanges();
+  }
+
+  async function selectCourseAndEnrollment(card: ReportCardResponse = report): Promise<void> {
+    selectCourse();
+    selectEnrollment(card);
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
   afterEach(() => http.verify());
 
+  it('no renderiza el nav de secciones de calificaciones', async () => {
+    await createComponent();
+    expect(root().querySelector('nav[aria-label="Secciones de calificaciones"]')).toBeNull();
+  });
+
   it('carga el boletín al elegir la matrícula y ordena las materias', async () => {
     await createComponent();
     await selectCourseAndEnrollment();
 
-    const root = fixture.nativeElement as HTMLElement;
-    const text = root.textContent ?? '';
-    expect(root.querySelector('[data-testid="report-card-table"]')).not.toBeNull();
-    expect(text).toContain('Ana Pérez');
-    expect(text).toContain('Matemática');
-    expect(root.querySelector('[data-testid="integral-letter"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="homeroom-badge"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="report-card-table"]')).not.toBeNull();
+    expect(root().textContent).toContain('Ana Pérez');
+    expect(root().textContent).toContain('Matemática');
+    expect(root().querySelector('[data-testid="integral-letter"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="homeroom-badge"]')).not.toBeNull();
   });
 
   it('preselecciona el lapso abierto', async () => {
     await createComponent();
     await selectCourseAndEnrollment();
 
-    const component = fixture.componentInstance as ReportCardComponent;
-    expect(component['form'].controls.term_id.value).toBe('term-2');
+    expect(component()['form'].controls.term_id.value).toBe('term-2');
   });
 
   it('muestra el error report_card_incomplete', async () => {
     await createComponent();
-    const component = fixture.componentInstance as ReportCardComponent;
-    component['form'].controls.course_id.setValue('course-1');
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments?course_id=course-1&page=1`)
-      .flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
-    http.expectOne(`${environment.apiBaseUrl}/school-years/year-1/terms`).flush(terms);
-    component['form'].controls.enrollment_id.setValue('enr-1');
-    http
-      .expectOne(`${environment.apiBaseUrl}/enrollments/enr-1/report-card`)
-      .flush(
-        { error: 'report_card_incomplete', description: 'missing terms' },
-        { status: 409, statusText: 'Conflict' },
-      );
+    selectCourse('course-1', enrollmentPage([], 0));
+    component()['form'].controls.enrollment_id.setValue('enr-1');
+    http.expectOne(`${api}/enrollments/enr-1/report-card`).flush(
+      { error: 'report_card_incomplete', description: 'missing terms' },
+      { status: 409, statusText: 'Conflict' },
+    );
     fixture.detectChanges();
 
     expect(
       fixture.debugElement.query(By.css('[data-testid="report-card-error"]')).nativeElement
         .textContent,
     ).toContain('3 lapsos cerrados');
+  });
+
+  it('muestra EBRA y el literal integral sin filtrar promedios numéricos', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment({ ...report, general_average: '15.50' });
+
+    expect(root().querySelector('.stl-badge--grade-excelente')?.textContent).toContain('E');
+    expect(root().querySelector('.stl-badge--final-a')?.textContent).toContain('A');
+    expect(root().querySelector('[data-testid="integral-letter"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="general-average"]')).toBeNull();
+    expect(root().textContent).not.toContain('15.50');
+  });
+
+  it('muestra el progreso descriptivo y la observación sin números', async () => {
+    const descriptive: ReportCardResponse = {
+      ...report,
+      course: { ...report.course, grading_regime: 'descriptive', stage: 'preschool' },
+      subjects: [
+        {
+          ...report.subjects[0],
+          term_results: [
+            {
+              term_id: 'term-1',
+              term_number: 1,
+              quantitative_final: null,
+              qualitative_ebra: null,
+              descriptive_summary: 'consolidated',
+            },
+          ],
+          annual_result: { ...report.subjects[0].annual_result!, status: 'promoted', final_letter: null },
+        },
+      ],
+      integral_letter: null,
+      general_average: '18.00',
+    };
+    await createComponent();
+    await selectCourseAndEnrollment(descriptive);
+
+    expect(root().querySelector('.stl-badge--progress-consolidated')?.textContent).toContain(
+      'Consolidado',
+    );
+    expect(root().textContent).toContain('consolidated');
+    expect(root().textContent).toContain('Promovido');
+    expect(root().querySelector('[data-testid="general-average"]')).toBeNull();
+    expect(root().textContent).not.toContain('18.00');
+  });
+
+  it('muestra notas tabulares y el promedio general solo en el régimen cuantitativo', async () => {
+    const quantitative: ReportCardResponse = {
+      ...report,
+      course: { ...report.course, grading_regime: 'quantitative_1_20', stage: 'high_school' },
+      subjects: [
+        {
+          ...report.subjects[0],
+          term_results: [
+            {
+              term_id: 'term-1',
+              term_number: 1,
+              quantitative_final: '16.50',
+              qualitative_ebra: null,
+              descriptive_summary: null,
+            },
+          ],
+          annual_result: {
+            ...report.subjects[0].annual_result!,
+            status: 'passed',
+            final_grade: 17,
+            final_letter: null,
+          },
+        },
+      ],
+      integral_letter: null,
+      general_average: '15.75',
+    };
+    await createComponent();
+    await selectCourseAndEnrollment(quantitative);
+
+    expect(root().querySelector('[data-testid="general-average"]')?.textContent).toContain('15.75');
+    expect(root().textContent).toContain('16.50');
+    expect(root().textContent).toContain('17');
+    expect(root().querySelector('.stl-badge--grade-excelente')).toBeNull();
+  });
+
+  it('filtra los cursos por el año escolar activo', async () => {
+    await createComponent({ courses: [course, oldCourse], activeYearId: 'year-1' });
+
+    expect(component()['courseOptions']().map((option) => option.value)).toEqual(['course-1']);
+  });
+
+  it('muestra todos los cursos cuando no hay año escolar activo', async () => {
+    await createComponent({ courses: [course, oldCourse], activeYearId: null });
+
+    expect(component()['courseOptions']().map((option) => option.value)).toEqual([
+      'course-1',
+      'course-old',
+    ]);
+  });
+
+  it('fija el curso como etiqueta estática para el docente guía con un solo curso', async () => {
+    await createComponent({
+      role: 'teacher',
+      employeeId: 'emp-1',
+      courses: [teacherCourse],
+    });
+    http.expectOne(`${api}/enrollments?course_id=course-1&page=1`).flush(enrollmentPage());
+    http.expectOne((request) => request.url === `${api}/my-scope`).flush({
+      stages: ['primary'],
+      course_subjects: [],
+      is_homeroom: true,
+    });
+    fixture.detectChanges();
+
+    expect(root().querySelector('[data-testid="fixed-course"]')?.textContent).toContain(
+      '4.to Grado',
+    );
+    expect(root().querySelector('#report-card-course')).toBeNull();
+    expect(component()['form'].controls.course_id.value).toBe('course-1');
+  });
+
+  it('muestra empty state y no abre el diálogo cuando el curso no tiene matrículas activas', async () => {
+    await createComponent();
+    selectCourse('course-1', enrollmentPage([], 0));
+
+    expect(root().querySelector('[data-testid="batch-empty"]')?.textContent).toContain(
+      'Este curso no tiene matrículas activas.',
+    );
+    const batchButton = fixture.debugElement.query(
+      By.css('[data-testid="download-section-pdf"]'),
+    );
+    expect(batchButton).toBeNull();
+  });
+
+  it('el diálogo muestra el número real de boletines y el lapso', async () => {
+    await createComponent();
+    selectCourse('course-1', enrollmentPage([enrollment, { ...enrollment, id: 'enr-2' }, { ...enrollment, id: 'enr-3' }], 3));
+
+    fixture.debugElement.query(By.css('[data-testid="download-section-pdf"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const dialogText = root().querySelector('stl-confirm-dialog')?.textContent ?? '';
+    expect(dialogText).toContain('3 boletines');
+    expect(dialogText).toContain('Segundo Lapso');
+    expect(component()['batchDialogOpen']()).toBe(true);
+  });
+
+  it('confirma el lote con el lapso seleccionado', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment();
+    const blob = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+
+    fixture.debugElement.query(By.css('[data-testid="download-section-pdf"]')).nativeElement.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]')).nativeElement.click();
+
+    const request = http.expectOne(
+      (req) => req.url === `${api}/courses/course-1/report-cards/pdf`,
+    );
+    expect(request.request.params.get('term_id')).toBe('term-2');
+    request.flush(blob, {
+      headers: { 'Content-Disposition': 'attachment; filename="boletines.pdf"' },
+    });
+    fixture.detectChanges();
+    expect(component()['batchDialogOpen']()).toBe(false);
+  });
+
+  it('muestra un mensaje accionable ante un error LAN y permite reintentar', async () => {
+    await createComponent();
+    await selectCourseAndEnrollment();
+
+    fixture.debugElement.query(By.css('[data-testid="download-section-pdf"]')).nativeElement.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('[data-testid="confirm-neutral"]')).nativeElement.click();
+    http.expectOne((req) => req.url === `${api}/courses/course-1/report-cards/pdf`).flush(
+      new Blob(['Network failure'], { type: 'text/plain' }),
+      { status: 0, statusText: 'Unknown Error' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const errorText = root().querySelector('[data-testid="confirm-error"]')?.textContent ?? '';
+    expect(errorText).toContain('conexión');
+    expect(errorText).toContain('LAN');
+    expect(component()['batchDialogOpen']()).toBe(true);
+    expect(component()['submitting']()).toBe(false);
+  });
+
+  it('pinta el membrete con el logo y el nombre de la escuela', async () => {
+    await createComponent({
+      brand: { name: 'U.E. Los Estudiantes', logoUrl: 'http://localhost:3000/api/v1/school-profile/logo' },
+    });
+    await selectCourseAndEnrollment();
+
+    const logo = root().querySelector('[data-testid="report-card-document"] img.stl-report-logo');
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('src')).toContain('/school-profile/logo');
+    expect(root().textContent).toContain('U.E. Los Estudiantes');
+  });
+
+  it('usa el icono SVG cuando la escuela no tiene logo', async () => {
+    await createComponent({ brand: { name: 'Colegio Stellaria', logoUrl: null } });
+    await selectCourseAndEnrollment();
+
+    expect(
+      root().querySelector('[data-testid="report-card-document"] stl-icon[name="school"]'),
+    ).not.toBeNull();
+    expect(root().querySelector('[data-testid="report-card-document"] img')).toBeNull();
+    expect(root().textContent).toContain('Colegio Stellaria');
   });
 
   it('descarga el boletín individual con el lapso elegido', async () => {
@@ -251,7 +540,7 @@ describe('ReportCardComponent', () => {
       .query(By.css('[data-testid="download-student-pdf"]'))
       .nativeElement.click();
     const request = http.expectOne(
-      (req) => req.url === `${environment.apiBaseUrl}/enrollments/enr-1/report-card/pdf`,
+      (req) => req.url === `${api}/enrollments/enr-1/report-card/pdf`,
     );
     expect(request.request.method).toBe('GET');
     expect(request.request.responseType).toBe('blob');
@@ -262,30 +551,15 @@ describe('ReportCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('descarga el lote de la sección', async () => {
-    await createComponent();
-    await selectCourseAndEnrollment();
-
-    fixture.debugElement
-      .query(By.css('[data-testid="download-section-pdf"]'))
-      .nativeElement.click();
-    const request = http.expectOne(
-      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
-    );
-    expect(request.request.params.get('term_id')).toBe('term-2');
-    request.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
-    fixture.detectChanges();
-  });
-
   it('muestra el mensaje real del backend cuando la descarga falla', async () => {
     await createComponent();
     await selectCourseAndEnrollment();
 
     fixture.debugElement
-      .query(By.css('[data-testid="download-section-pdf"]'))
+      .query(By.css('[data-testid="download-student-pdf"]'))
       .nativeElement.click();
     http.expectOne(
-      (req) => req.url === `${environment.apiBaseUrl}/courses/course-1/report-cards/pdf`,
+      (req) => req.url === `${api}/enrollments/enr-1/report-card/pdf`,
     ).flush(
       new Blob([
         JSON.stringify({
@@ -295,7 +569,7 @@ describe('ReportCardComponent', () => {
       ]),
       { status: 409, statusText: 'Conflict' },
     );
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(

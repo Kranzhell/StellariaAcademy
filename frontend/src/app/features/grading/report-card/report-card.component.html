@@ -1,35 +1,35 @@
-<section class="flex flex-col gap-6">
-  <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Boletín final</h1>
-    <p class="text-sm text-(--stl-ink-muted) max-w-prose">
+<section
+  class="stl-report-card"
+  [attr.aria-busy]="downloadingStudent() || downloadingSection() || submitting() ? 'true' : null">
+  <header class="stl-report-header">
+    <p class="stl-eyebrow">Calificaciones</p>
+    <h1 class="stl-report-title">Boletín final</h1>
+    <p class="stl-report-lead">
       Consulta el boletín integral por matrícula: los 3 lapsos, la definitiva anual de cada
-      materia, el promedio general de Bachillerato y el literal integral del grado de Primaria.
+      materia, el promedio general de Bachillerato y el literal integral de Primaria.
     </p>
   </header>
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de calificaciones">
-    <a routerLink="/grading/evaluations" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Evaluaciones</a>
-    <a routerLink="/grading/term-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Resultados por lapso</a>
-    <a routerLink="/grading/annual-results" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Resultados anuales</a>
-    <a routerLink="/grading/report-card" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Boletín</a>
-  </nav>
-
-  <form
-    [formGroup]="form"
-    data-testid="report-card-picker"
-    class="grid gap-3 sm:grid-cols-4 items-end border border-(--stl-border-subtle) rounded-xl p-4 bg-(--stl-card)">
-    <stl-select
-      inputId="report-card-course"
-      label="Curso"
-      [required]="true"
-      [options]="courseOptions()"
-      [formControl]="form.controls.course_id" />
+  <form [formGroup]="form" data-testid="report-card-picker" class="stl-picker-card">
+    @if (fixedCourse()) {
+      <div class="stl-context-field">
+        <span class="stl-context-label">Curso</span>
+        <span data-testid="fixed-course" class="stl-context-fixed">
+          {{ courseOptions()[0]?.label }}
+        </span>
+      </div>
+    } @else {
+      <stl-select
+        inputId="report-card-course"
+        label="Curso"
+        [required]="true"
+        [options]="courseOptions()"
+        [formControl]="form.controls.course_id" />
+    }
     <stl-select
       inputId="report-card-enrollment"
       label="Matrícula"
       [required]="true"
-      helperText="Selecciona primero un curso."
       [options]="enrollmentOptions()"
       [formControl]="form.controls.enrollment_id" />
     <stl-select
@@ -38,127 +38,261 @@
       [required]="true"
       [options]="termOptions()"
       [formControl]="form.controls.term_id" />
-    <button
-      type="button"
-      data-testid="load-report-card"
-      [disabled]="!form.controls.course_id.value || !form.controls.enrollment_id.value || loading()"
-      (click)="loadReportCard()"
-      class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <stl-icon name="description" class="text-lg" />
-      Ver boletín
-    </button>
+
+    <div class="stl-picker-action">
+      <button
+        type="button"
+        data-testid="download-student-pdf"
+        class="stl-btn stl-btn--primary"
+        [disabled]="!form.controls.enrollment_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection() || submitting()"
+        [attr.aria-busy]="downloadingStudent() ? 'true' : null"
+        (click)="downloadStudentPdf()">
+        <stl-icon name="download" class="stl-btn-icon" />
+        Descargar PDF del estudiante
+      </button>
+    </div>
   </form>
 
-  <div class="flex flex-wrap items-center gap-3">
-    <button
-      type="button"
-      data-testid="download-student-pdf"
-      [disabled]="!form.controls.enrollment_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
-      (click)="downloadStudentPdf()"
-      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm font-medium text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <stl-icon name="download" class="text-lg" />
-      Descargar Boletín del Estudiante (PDF)
-    </button>
-    <button
-      type="button"
-      data-testid="download-section-pdf"
-      [disabled]="!form.controls.course_id.value || !form.controls.term_id.value || downloadingStudent() || downloadingSection()"
-      (click)="downloadSectionPdf()"
-      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm font-medium text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-      <stl-icon name="folder_zip" class="text-lg" />
-      Descargar Boletines de toda la Sección (PDF en lote)
-    </button>
-    @if (downloadingStudent() || downloadingSection()) {
-      <span role="status" data-testid="pdf-loading" class="inline-flex items-center gap-2 text-sm text-(--stl-ink-muted)">
-        <stl-icon name="progress_activity" class="text-base animate-spin" />
-        Generando PDF...
-      </span>
-    }
-  </div>
-  @if (downloadError(); as error) {
-    <p role="alert" data-testid="download-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ error }}</p>
+  @if (downloadingStudent() || downloadingSection() || submitting()) {
+    <p role="status" data-testid="pdf-loading" class="stl-loading">
+      <stl-icon name="progress_activity" class="stl-spin" />
+      Generando PDF…
+    </p>
   }
+  @if (downloadError(); as error) {
+    <p
+      role="alert"
+      aria-live="assertive"
+      data-testid="download-error"
+      class="stl-alert-error">
+      {{ error }}
+    </p>
+  }
+
+  <!-- Celda reutilizable por la tabla de escritorio y las tarjetas móviles. -->
+  <ng-template #gradeCell let-cell>
+    @switch (cell.kind) {
+      @case ('ebra') {
+        <span [class]="cell.tone" [attr.title]="cell.observation">{{ cell.value }}</span>
+      }
+      @case ('progress') {
+        @if (cell.tone) {
+          <span [class]="cell.tone">{{ cell.value }}</span>
+        }
+        @if (cell.observation) {
+          <span class="stl-observation">«{{ cell.observation }}»</span>
+        }
+      }
+      @case ('quant') {
+        <span class="tabular-nums">{{ cell.value }}</span>
+      }
+      @case ('letter') {
+        <span [class]="cell.tone" [attr.title]="cell.observation">{{ cell.value }}</span>
+      }
+      @case ('grade') {
+        <span [class]="cell.tone + ' tabular-nums'">{{ cell.value }}</span>
+      }
+      @case ('status') {
+        <span [class]="cell.tone">{{ cell.value }}</span>
+      }
+      @default {
+        <span class="stl-dash">—</span>
+      }
+    }
+  </ng-template>
 
   @if (loading()) {
-    <p class="text-sm text-(--stl-ink-muted)" data-testid="loading">Cargando boletín…</p>
-  }
-  @if (errorMessage(); as error) {
-    <p role="alert" data-testid="report-card-error" class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg p-3">{{ error }}</p>
-  }
+    <div data-testid="report-card-skeleton" class="stl-document-card stl-skeleton" aria-hidden="true">
+      <div class="stl-skeleton-bar stl-skeleton-logo"></div>
+      <div class="stl-skeleton-bar stl-skeleton-title"></div>
+      <div class="stl-skeleton-bar stl-skeleton-subtitle"></div>
+      <div class="stl-skeleton-rows">
+        @for (bar of [1, 2, 3, 4]; track bar) {
+          <div class="stl-skeleton-bar"></div>
+        }
+      </div>
+    </div>
+  } @else if (errorMessage(); as error) {
+    <p
+      role="alert"
+      aria-live="assertive"
+      data-testid="report-card-error"
+      class="stl-alert-error">
+      {{ error }}
+    </p>
+  } @else if (report(); as card) {
+    <article data-testid="report-card-document" class="stl-document-card">
+      <header class="stl-letterhead">
+        @if (brand$ | async; as brand) {
+          @if (brand.logoUrl) {
+            <img class="stl-report-logo" [src]="brand.logoUrl" [alt]="brand.name" />
+          } @else {
+            <stl-icon name="school" class="stl-report-logo-fallback" />
+          }
+          <div class="stl-letterhead-text">
+            <p class="stl-school-name">{{ brand.name }}</p>
+            <p class="stl-school-caption">Boletín de calificaciones</p>
+          </div>
+        }
+      </header>
 
-  @if (report(); as card) {
-    <article class="flex flex-col gap-4 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
-      <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div class="flex flex-col gap-1">
-          <h2 class="text-xl font-sans font-semibold text-(--stl-ink)">
-            {{ studentName(card) }}@if (studentCode(card)) { <span class="tabular-nums">· {{ studentCode(card) }}</span> }
+      <div class="stl-student-header">
+        <div class="stl-student-identity">
+          <h2 class="stl-student-name">
+            {{ studentName(card) }}@if (studentCode(card)) {
+              <span class="tabular-nums"> · {{ studentCode(card) }}</span>
+            }
           </h2>
-          <p class="text-sm text-(--stl-ink-muted)">
+          <p class="stl-student-meta">
             {{ card.course.academic_level_name }} · Sección {{ card.course.section }}
           </p>
           @if (card.via_homeroom_view) {
-            <span data-testid="homeroom-badge" class="inline-flex items-center gap-0.5 self-start px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-(--stl-info-bg) text-(--stl-info)">
-              <stl-icon name="visibility" class="text-xs" />
+            <span data-testid="homeroom-badge" class="stl-badge stl-badge--status-published">
+              <stl-icon name="visibility" />
               Vista como docente-guía
             </span>
           }
         </div>
-        <div class="flex flex-wrap gap-2">
-          @if (card.general_average) {
-            <span data-testid="general-average" class="inline-flex flex-col items-center px-4 py-2 rounded-xl bg-(--stl-sunken)">
-              <span class="text-xs text-(--stl-ink-muted)">Promedio general</span>
-              <span class="text-xl font-semibold tabular-nums text-(--stl-ink)">{{ card.general_average }}</span>
+        <div class="stl-document-summary">
+          @if (showGeneralAverage(card)) {
+            <span data-testid="general-average" class="stl-summary-chip">
+              <span class="stl-summary-label">Promedio general</span>
+              <span class="stl-summary-value tabular-nums">{{ card.general_average }}</span>
             </span>
           }
           @if (card.integral_letter) {
-            <span data-testid="integral-letter" class="inline-flex flex-col items-center px-4 py-2 rounded-xl {{ integralTone(card) }}">
-              <span class="text-xs opacity-80">Literal integral</span>
-              <span class="text-xl font-semibold">{{ card.integral_letter }}</span>
+            <span data-testid="integral-letter" class="stl-summary-chip">
+              <span class="stl-summary-label">Literal integral</span>
+              <span [class]="integralTone(card)">{{ card.integral_letter }}</span>
             </span>
+            <p data-testid="integral-letter-description" class="stl-integral-description">
+              {{ integralLabel(card) }}
+            </p>
           }
         </div>
-      </header>
+      </div>
 
-      @if (card.integral_letter) {
-        <p data-testid="integral-letter-description" class="text-xs text-(--stl-ink-muted)">
-          {{ integralLabel(card) }}
-        </p>
-      }
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm" data-testid="report-card-table">
-          <thead class="bg-(--stl-sunken)">
+      <!-- Vista documento (≥768px): tabla accesible con primera columna fija. -->
+      <div class="stl-desktop-doc">
+        <table class="stl-report-table" data-testid="report-card-table">
+          <caption class="sr-only">
+            Boletín de {{ studentName(card) }}, {{ card.course.academic_level_name }} sección
+            {{ card.course.section }}
+          </caption>
+          <thead>
             <tr>
-              <th scope="col" class="text-left font-medium px-3 py-2 min-w-40">Materia</th>
+              <th scope="col" class="stl-sticky-col">Materia</th>
               @for (term of card.terms; track term.id) {
-                <th scope="col" class="text-left font-medium px-3 py-2 min-w-24">Lapso {{ term.term_number }}</th>
+                <th scope="col">Lapso {{ term.term_number }}</th>
               }
-              <th scope="col" class="text-left font-medium px-3 py-2 min-w-20">Anual</th>
-              <th scope="col" class="text-left font-medium px-3 py-2 min-w-32">Estado</th>
+              <th scope="col">Anual</th>
+              <th scope="col">Estado</th>
             </tr>
           </thead>
           <tbody>
-            @for (subject of sortedSubjects(card); track subject.course_subject_id) {
-              <tr class="border-t border-(--stl-border-subtle)">
-                <th scope="row" class="text-left font-normal px-3 py-2 text-(--stl-ink)">{{ subject.subject_name }}</th>
-                @for (term of card.terms; track term.id) {
-                  <td class="px-3 py-2 tabular-nums text-(--stl-ink)">{{ termValue(subject, term.id) }}</td>
+            @for (row of rows(card); track row.subject.course_subject_id) {
+              <tr>
+                <th scope="row" class="stl-sticky-col">{{ row.subject.subject_name }}</th>
+                @for (cell of row.terms; track $index) {
+                  <td>
+                    <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: cell }"></ng-container>
+                  </td>
                 }
-                <td class="px-3 py-2">
-                  <span class="inline-grid place-items-center min-w-8 h-8 px-2 rounded-lg text-sm font-semibold tabular-nums {{ annualTone(subject.annual_result) }}">
-                    {{ annualValue(subject.annual_result) }}
-                  </span>
+                <td>
+                  <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: row.annual }"></ng-container>
                 </td>
-                <td class="px-3 py-2">
-                  <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ annualStatusTone(subject.annual_result) }}">
-                    {{ annualStatus(subject.annual_result) }}
-                  </span>
+                <td>
+                  <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: row.status }"></ng-container>
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+
+      <!-- Móvil (<768px): una tarjeta por materia, acciones apiladas. -->
+      <div class="stl-mobile-doc">
+        @for (row of rows(card); track row.subject.course_subject_id) {
+          <article class="stl-mobile-subject">
+            <h3 class="stl-mobile-subject-title">{{ row.subject.subject_name }}</h3>
+            <div class="stl-mobile-term-grid">
+              @for (cell of row.terms; track $index) {
+                <div class="stl-mobile-term">
+                  <span class="stl-mobile-term-label">Lapso {{ card.terms[$index].term_number }}</span>
+                  <div class="stl-mobile-term-value">
+                    <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: cell }"></ng-container>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="stl-mobile-foot">
+              <div>
+                <span class="stl-mobile-term-label">Anual</span>
+                <div class="stl-mobile-term-value">
+                  <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: row.annual }"></ng-container>
+                </div>
+              </div>
+              <div>
+                <span class="stl-mobile-term-label">Estado</span>
+                <div class="stl-mobile-term-value">
+                  <ng-container *ngTemplateOutlet="gradeCell; context: { $implicit: row.status }"></ng-container>
+                </div>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
     </article>
+  } @else {
+    <div class="stl-empty-state" data-testid="report-card-empty">
+      <stl-icon name="description" class="stl-empty-icon" />
+      <p>Selecciona una matrícula para consultar el boletín.</p>
+      <p class="stl-empty-hint">El documento se mostrará aquí con el membrete del plantel.</p>
+    </div>
   }
+
+  <aside class="stl-batch-card" aria-labelledby="stl-batch-title">
+    <div class="stl-batch-heading">
+      <div>
+        <p class="stl-eyebrow">Por sección</p>
+        <h2 id="stl-batch-title" class="stl-batch-title">Boletín de la sección</h2>
+      </div>
+      <span class="stl-badge stl-badge--status-published" data-testid="enrollment-count">
+        {{ enrollmentCount() }} matrículas activas
+      </span>
+    </div>
+
+    @if (enrollmentCount() === 0) {
+      <div class="stl-empty-state" data-testid="batch-empty">
+        <stl-icon name="groups" class="stl-empty-icon" />
+        <p>Este curso no tiene matrículas activas.</p>
+        <p class="stl-empty-hint">Selecciona otro curso para generar el lote.</p>
+      </div>
+    } @else {
+      <p class="stl-batch-help">
+        Se generará un PDF por cada matrícula activa del curso para el lapso seleccionado.
+      </p>
+      <button
+        type="button"
+        data-testid="download-section-pdf"
+        class="stl-btn stl-btn--secondary"
+        [disabled]="!form.controls.course_id.value || !form.controls.term_id.value || submitting()"
+        [attr.aria-busy]="submitting() ? 'true' : null"
+        (click)="openBatchDialog()">
+        <stl-icon name="folder_zip" class="stl-btn-icon" />
+        Generar lote
+      </button>
+    }
+  </aside>
+
+  <stl-confirm-dialog
+    [open]="batchDialogOpen()"
+    title="Generar boletines de la sección"
+    [message]="batchDialogMessage()"
+    confirmLabel="Generar lote"
+    confirmTone="neutral"
+    [submitting]="submitting()"
+    [errorMessage]="batchDialogError()"
+    (openChange)="onBatchDialogOpenChange($event)"
+    (confirm)="confirmBatch()" />
 </section>

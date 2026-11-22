@@ -1,8 +1,598 @@
 :host {
   display: block;
-  padding: 1.5rem 1rem;
+  padding: clamp(16px, 2vw, 24px);
+  box-sizing: border-box;
+  color: var(--stl-ink);
+}
+
+.stl-report-card {
+  display: flex;
   max-width: 72rem;
   margin-inline: auto;
-  /* Color canónico del DS: el mismo que hereda del shell, sin alias heredados. */
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ── Cabecera ───────────────────────────────────────────────────────────── */
+
+.stl-report-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stl-eyebrow {
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.stl-report-title {
+  margin: 0;
   color: var(--stl-ink);
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.stl-report-lead {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ── Tarjetas ───────────────────────────────────────────────────────────── */
+
+.stl-picker-card,
+.stl-document-card,
+.stl-batch-card {
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+}
+
+.stl-picker-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  align-items: end;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr);
+  }
+}
+
+.stl-context-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+}
+
+.stl-context-label {
+  display: flex;
+  align-items: center;
+  color: var(--stl-ink-muted);
+  font-weight: 500;
+}
+
+.stl-context-fixed {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-sunken);
+  color: var(--stl-ink);
+  font-weight: 600;
+}
+
+.stl-picker-action {
+  display: flex;
+  min-width: 0;
+}
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+
+.stl-btn {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.stl-btn--primary {
+  border-color: var(--stl-accent-solid);
+  background: var(--stl-accent-solid);
+  color: var(--stl-accent-on);
+
+  &:hover:not(:disabled) {
+    background: var(--stl-accent-hover);
+    border-color: var(--stl-accent-hover);
+  }
+}
+
+.stl-btn--secondary {
+  border-color: var(--stl-border-strong);
+  background: var(--stl-card);
+  color: var(--stl-ink);
+
+  &:hover:not(:disabled) {
+    border-color: var(--stl-accent-solid);
+    color: var(--stl-accent-text);
+  }
+}
+
+.stl-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stl-btn:focus-visible {
+  outline: 2px solid var(--stl-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ── Feedback ───────────────────────────────────────────────────────────── */
+
+.stl-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.875rem;
+}
+
+.stl-spin {
+  animation: stl-rotate 1s linear infinite;
+}
+
+@keyframes stl-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stl-alert-error {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--stl-danger-border-token);
+  border-radius: 8px;
+  background: var(--stl-danger-bg);
+  color: var(--stl-danger);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* ── Documento ──────────────────────────────────────────────────────────── */
+
+.stl-document-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.stl-letterhead {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 2px solid var(--stl-border-subtle);
+}
+
+.stl-report-logo,
+.stl-report-logo-fallback {
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+}
+
+.stl-report-logo {
+  object-fit: contain;
+}
+
+.stl-report-logo-fallback {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-raised);
+  color: var(--stl-accent-text);
+  font-size: 1.5rem;
+}
+
+.stl-letterhead-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.stl-school-name {
+  margin: 0;
+  color: var(--stl-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.stl-school-caption {
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+}
+
+.stl-student-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.stl-student-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.stl-student-name {
+  margin: 0;
+  color: var(--stl-ink);
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.stl-student-meta {
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.875rem;
+}
+
+.stl-document-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+
+  @media (min-width: 768px) {
+    align-items: flex-end;
+  }
+}
+
+.stl-summary-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 8px;
+  background: var(--stl-sunken);
+}
+
+.stl-summary-label {
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+}
+
+.stl-summary-value {
+  color: var(--stl-ink);
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.stl-integral-description {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+
+  @media (min-width: 768px) {
+    text-align: right;
+  }
+}
+
+/* ── Tabla de escritorio ────────────────────────────────────────────────── */
+
+.stl-desktop-doc {
+  display: none;
+  overflow-x: auto;
+
+  @media (min-width: 768px) {
+    display: block;
+  }
+}
+
+.stl-report-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  color: var(--stl-ink);
+  font-size: 0.8125rem;
+
+  th,
+  td {
+    padding: 0.6rem 0.7rem;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--stl-border-subtle);
+  }
+
+  thead th {
+    background: var(--stl-sunken);
+    color: var(--stl-ink-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+}
+
+.stl-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 11rem;
+  background: var(--stl-card);
+  box-shadow: inset -1px 0 0 0 var(--stl-border-subtle);
+
+  thead & {
+    z-index: 2;
+    background: var(--stl-sunken);
+  }
+}
+
+.stl-observation {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+.stl-dash {
+  color: var(--stl-ink-muted);
+}
+
+/* ── Tarjetas móviles ───────────────────────────────────────────────────── */
+
+.stl-mobile-doc {
+  display: grid;
+  gap: 0.75rem;
+
+  @media (min-width: 768px) {
+    display: none;
+  }
+}
+
+.stl-mobile-subject {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 10px;
+  background: var(--stl-raised);
+}
+
+.stl-mobile-subject-title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.stl-mobile-term-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.stl-mobile-term,
+.stl-mobile-foot > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.stl-mobile-term-label {
+  color: var(--stl-ink-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.stl-mobile-term-value {
+  display: flex;
+  min-height: 2rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--stl-ink);
+  font-size: 0.875rem;
+}
+
+.stl-mobile-foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--stl-border-subtle);
+}
+
+/* ── Estados vacíos ─────────────────────────────────────────────────────── */
+
+.stl-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--stl-border-strong);
+  border-radius: 10px;
+  background: var(--stl-card);
+  color: var(--stl-ink);
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+}
+
+.stl-empty-icon {
+  color: var(--stl-ink-muted);
+  font-size: 1.75rem;
+}
+
+.stl-empty-hint {
+  color: var(--stl-ink-muted);
+  font-size: 0.78rem;
+}
+
+/* ── Lote por sección ───────────────────────────────────────────────────── */
+
+.stl-batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+
+  @media (min-width: 1024px) {
+    max-width: 32rem;
+  }
+}
+
+.stl-batch-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.stl-batch-title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.stl-batch-help {
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.stl-batch-card .stl-btn {
+  align-self: stretch;
+
+  @media (max-width: 767px) {
+    width: 100%;
+  }
+}
+
+/* ── Skeleton de carga ──────────────────────────────────────────────────── */
+
+.stl-skeleton {
+  gap: 1rem;
+}
+
+.stl-skeleton-bar {
+  height: 0.85rem;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--stl-sunken) 0%,
+    var(--stl-border-subtle) 50%,
+    var(--stl-sunken) 100%
+  );
+  background-size: 200% 100%;
+  animation: stl-shimmer 1.4s var(--ease-in-out) infinite;
+}
+
+.stl-skeleton-logo {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 8px;
+}
+
+.stl-skeleton-title {
+  width: 45%;
+  height: 1.4rem;
+}
+
+.stl-skeleton-subtitle {
+  width: 30%;
+}
+
+.stl-skeleton-rows {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+@keyframes stl-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stl-skeleton-bar,
+  .stl-spin {
+    animation: none;
+  }
+
+  .stl-btn {
+    transition: none;
+  }
+}
+
+/* ── Apilado de acciones en móvil ───────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  .stl-picker-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stl-picker-action .stl-btn {
+    width: 100%;
+  }
+
+  .stl-document-summary {
+    width: 100%;
+  }
+
+  .stl-summary-chip {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
