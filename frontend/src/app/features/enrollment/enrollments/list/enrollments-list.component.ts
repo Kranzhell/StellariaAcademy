@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
@@ -42,6 +42,7 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 /** Catálogo del año activo; se pagina hasta agotar todas las páginas. */
@@ -57,18 +58,25 @@ interface CourseOption {
   selector: 'stl-enrollments-list',
   imports: [
     RouterLink,
-    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     DateInputComponent,
     FormDialogComponent,
     IconComponent,
     StudentPickerComponent,
+    SectionTabsComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
 })
 export class EnrollmentsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Materias', route: '/enrollment/subjects' },
+    { label: 'Cursos', route: '/enrollment/courses' },
+    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
+    { label: 'Matrículas', route: '/enrollment/enrollments' },
+  ];
+
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly session = inject(SessionService);

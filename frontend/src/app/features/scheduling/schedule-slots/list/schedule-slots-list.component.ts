@@ -46,6 +46,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 /** 40 páginas × 25 bloques = 1000 bloques; tope defensivo de la grilla. */
@@ -71,11 +72,17 @@ const DAY_OF_WEEK_OPTIONS: ReadonlyArray<SelectOption> = [
     FormDialogComponent,
     MiHorarioComponent,
     IconComponent,
+    SectionTabsComponent,
   ],
   templateUrl: './schedule-slots-list.component.html',
   styleUrl: './schedule-slots-list.component.scss',
 })
 export class ScheduleSlotsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Aulas', route: '/scheduling/classrooms' },
+    { label: 'Bloques horarios', route: '/scheduling/schedule-slots' },
+  ];
+
   private readonly scheduling = inject(SchedulingService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly enrollment = inject(EnrollmentService);

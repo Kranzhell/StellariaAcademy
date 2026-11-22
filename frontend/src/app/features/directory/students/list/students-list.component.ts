@@ -15,6 +15,7 @@ import {
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -30,11 +31,17 @@ type EnrollmentFilter = '' | 'enrolled' | 'unenrolled';
 
 @Component({
   selector: 'stl-students-list',
-  imports: [ReactiveFormsModule, RouterLink, TextInputComponent, IconComponent],
+  imports: [ReactiveFormsModule, RouterLink, TextInputComponent, IconComponent, SectionTabsComponent],
   templateUrl: './students-list.component.html',
   styleUrl: './students-list.component.scss',
 })
 export class StudentsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Empleados', route: '/directory/employees' },
+    { label: 'Estudiantes', route: '/directory/students' },
+    { label: 'Representantes', route: '/directory/guardians' },
+  ];
+
   private readonly directory = inject(DirectoryService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);

@@ -21,10 +21,7 @@
     </div>
   </header>
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de horarios">
-    <a routerLink="/scheduling/classrooms" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Aulas</a>
-    <a routerLink="/scheduling/schedule-slots" class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Bloques horarios</a>
-  </nav>
+  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones de horarios" />
 
   <form
     [formGroup]="filterForm"

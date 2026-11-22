@@ -4,14 +4,20 @@ import { RouterLink } from '@angular/router';
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 @Component({
   selector: 'stl-scheduling-home',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, SectionTabsComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })
 export class HomeComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Aulas', route: '/scheduling/classrooms' },
+    { label: 'Bloques horarios', route: '/scheduling/schedule-slots' },
+  ];
+
   private readonly session = inject(SessionService);
 
   protected readonly showScopeBanner = computed(() => this.session.role() === Role.Teacher);

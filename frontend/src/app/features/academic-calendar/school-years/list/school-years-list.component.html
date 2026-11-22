@@ -18,13 +18,7 @@
     </div>
   </header>
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del calendario">
-    <span class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Años</span>
-    <a routerLink="/academic-calendar/academic-levels"
-       class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">
-      Niveles
-    </a>
-  </nav>
+  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones del calendario" />
 
     @if (loadError(); as err) {
     <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">

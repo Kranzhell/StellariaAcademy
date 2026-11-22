@@ -22,12 +22,7 @@
     </aside>
   }
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones de matrícula">
-    <a routerLink="/enrollment/subjects" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Materias</a>
-    <a routerLink="/enrollment/courses" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Cursos</a>
-    <a routerLink="/enrollment/teacher-assignments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Asignaciones</a>
-    <a routerLink="/enrollment/enrollments" routerLinkActive="bg-(--stl-info-bg) text-(--stl-info) font-medium" class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">Matrículas</a>
-  </nav>
+  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones de matrícula" />
 
   <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
     <a

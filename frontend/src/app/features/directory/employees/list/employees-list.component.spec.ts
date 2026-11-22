@@ -159,6 +159,14 @@ describe('EmployeesListComponent', () => {
     fixture.detectChanges();
     const nav = fixture.debugElement.query(By.css('nav[aria-label="Secciones del directorio"]'));
     expect(nav.nativeElement.textContent).not.toContain('Personas');
+    const links = fixture.debugElement.queryAll(
+      By.css('nav[aria-label="Secciones del directorio"] a'),
+    );
+    expect(links.map((l) => l.nativeElement.getAttribute('href'))).toEqual([
+      '/directory/employees',
+      '/directory/students',
+      '/directory/guardians',
+    ]);
   });
 
   it('sends the search term to the server after debounce', async () => {

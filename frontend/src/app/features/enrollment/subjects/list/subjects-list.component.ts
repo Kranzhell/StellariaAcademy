@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, takeUntil } from 'rxjs';
@@ -20,6 +20,7 @@ import {
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 25;
 
@@ -27,16 +28,23 @@ const PAGE_SIZE = 25;
   selector: 'stl-subjects-list',
   imports: [
     RouterLink,
-    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     FormDialogComponent,
     IconComponent,
+    SectionTabsComponent,
   ],
   templateUrl: './subjects-list.component.html',
   styleUrl: './subjects-list.component.scss',
 })
 export class SubjectsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Materias', route: '/enrollment/subjects' },
+    { label: 'Cursos', route: '/enrollment/courses' },
+    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
+    { label: 'Matrículas', route: '/enrollment/enrollments' },
+  ];
+
   private readonly enrollment = inject(EnrollmentService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);

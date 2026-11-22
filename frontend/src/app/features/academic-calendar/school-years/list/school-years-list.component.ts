@@ -13,6 +13,7 @@ import {
   SchoolYearResponse,
 } from '@features/academic-calendar/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 // =============================================================================
 // SchoolYearsListComponent
@@ -33,11 +34,16 @@ const PAGE_SIZE = 12;
 
 @Component({
   selector: 'stl-school-years-list',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, SectionTabsComponent],
   templateUrl: './school-years-list.component.html',
   styleUrl: './school-years-list.component.scss',
 })
 export class SchoolYearsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Años', route: '/academic-calendar/school-years' },
+    { label: 'Niveles', route: '/academic-calendar/academic-levels' },
+  ];
+
   @ViewChild('createDialog') private createDialogRef!: ElementRef<HTMLDialogElement>;
 
   private readonly academicCalendar = inject(AcademicCalendarService);

@@ -10,13 +10,7 @@
     </p>
   </header>
 
-  <nav class="flex flex-wrap gap-2 text-sm" aria-label="Secciones del calendario">
-    <a routerLink="/academic-calendar/school-years"
-       class="px-3 py-1.5 rounded-full text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors">
-      Años
-    </a>
-    <span class="px-3 py-1.5 rounded-full bg-(--stl-info-bg) text-(--stl-info) font-medium">Niveles</span>
-  </nav>
+  <stl-section-tabs [items]="sectionTabs" ariaLabel="Secciones del calendario" />
 
   @if (errorMessage(); as err) {
     <p class="text-sm text-(--stl-danger) bg-(--stl-danger-bg) border border-(--stl-danger-border-token) rounded-lg px-3 py-2" role="alert">

@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, forkJoin, of, takeUntil } from 'rxjs';
@@ -23,25 +23,32 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
+import { SectionTabItem, SectionTabsComponent } from '@shared/section-tabs/section-tabs.component';
 
 const PAGE_SIZE = 50;
 
 @Component({
   selector: 'stl-teacher-assignments-list',
   imports: [
-    RouterLink,
-    RouterLinkActive,
     ReactiveFormsModule,
     TextInputComponent,
     SelectComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
     IconComponent,
+    SectionTabsComponent,
   ],
   templateUrl: './teacher-assignments-list.component.html',
   styleUrl: './teacher-assignments-list.component.scss',
 })
 export class TeacherAssignmentsListComponent {
+  protected readonly sectionTabs: readonly SectionTabItem[] = [
+    { label: 'Materias', route: '/enrollment/subjects' },
+    { label: 'Cursos', route: '/enrollment/courses' },
+    { label: 'Asignaciones', route: '/enrollment/teacher-assignments' },
+    { label: 'Matrículas', route: '/enrollment/enrollments' },
+  ];
+
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly route = inject(ActivatedRoute);
