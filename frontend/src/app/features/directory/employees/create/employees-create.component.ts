@@ -22,8 +22,8 @@ import { optionalDocumentPayload } from '@features/directory/utils/optional-docu
 import { AlertComponent } from '@shared/alert/alert.component';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
+import { TemporaryPasswordDialogComponent } from '@shared/temporary-password-dialog/temporary-password-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -60,12 +60,6 @@ function usernameValidator(control: AbstractControl): ValidationErrors | null {
   return null;
 }
 
-function matchPassword(control: AbstractControl): ValidationErrors | null {
-  const password = control.parent?.get('password')?.value;
-  if (!control.value || !password) return null;
-  return password === control.value ? null : { passwordMismatch: true };
-}
-
 function suggestUsername(first: string, last: string): string {
   const clean = (value: string): string =>
     value
@@ -89,7 +83,7 @@ function suggestUsername(first: string, last: string): string {
     AlertComponent,
     DateInputComponent,
     IconComponent,
-    PasswordInputComponent,
+    TemporaryPasswordDialogComponent,
     PersonLookupComponent,
     SelectComponent,
     SpinnerComponent,
@@ -119,6 +113,7 @@ export class EmployeesCreateComponent {
   protected readonly accountEnabled = signal(false);
   protected readonly emailEdited = signal(false);
   protected readonly created = signal<CreateEmployeeFullResponse | null>(null);
+  protected readonly tempDialogOpen = signal(false);
 
   protected readonly personForm = new FormGroup({
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -146,22 +141,12 @@ export class EmployeesCreateComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
     }),
-    password: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(8), Validators.maxLength(128)],
-    }),
-    confirm: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, matchPassword],
-    }),
   });
 
+  /** Clave temporal devuelta por el backend: se muestra sin navegar. */
+  protected readonly temporaryPassword = computed(() => this.created()?.temporary_password ?? null);
+
   constructor() {
-    this.accountForm.controls.password.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.accountForm.controls.confirm.updateValueAndValidity({ emitEvent: false });
-      });
     this.personForm.controls.employee_type.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((value) => {
@@ -252,6 +237,8 @@ export class EmployeesCreateComponent {
         next: (response) => {
           this.submitting.set(false);
           this.created.set(response);
+          // Sin navegación automática: primero se entrega la clave temporal.
+          this.tempDialogOpen.set(response.temporary_password !== null);
           this.toast.success('Empleado guardado correctamente.');
         },
         error: (err) => {
@@ -286,7 +273,6 @@ export class EmployeesCreateComponent {
     return {
       username: raw.username.trim().toLowerCase(),
       email: raw.email.trim(),
-      password: raw.password,
     };
   }
 

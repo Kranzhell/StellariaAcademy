@@ -115,6 +115,11 @@
                 : 'bg-(--stl-sunken) text-(--stl-warning)'">
               {{ statusLabel(user.status) }}
             </span>
+            @if (user.must_change_password === true) {
+              <span data-testid="pending-change-badge" class="stl-badge stl-badge--status-draft shrink-0">
+                Pendiente de cambio
+              </span>
+            }
           }
         </div>
 
@@ -297,74 +302,34 @@
       [invalid]="createAccountForm.controls.email.invalid && createAccountForm.controls.email.touched"
       [touched]="createAccountForm.controls.email.touched"
       [formControl]="createAccountForm.controls.email" />
-    <div class="flex flex-col gap-1">
-      <label for="account-password" class="text-sm font-medium text-(--stl-ink)">Contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
-      <stl-password-input
-        inputId="account-password"
-        autocomplete="new-password"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="createAccountForm.controls.password.invalid && createAccountForm.controls.password.touched"
-        [touched]="createAccountForm.controls.password.touched"
-        [formControl]="createAccountForm.controls.password" />
-      <p class="text-xs text-(--stl-ink-muted)">Mínimo 8 caracteres.</p>
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="account-confirm-password" class="text-sm font-medium text-(--stl-ink)">Confirmar contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
-      <stl-password-input
-        inputId="account-confirm-password"
-        autocomplete="new-password"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="createAccountForm.hasError('passwordMismatch') && createAccountForm.controls.confirmPassword.touched"
-        [touched]="createAccountForm.controls.confirmPassword.touched"
-        [formControl]="createAccountForm.controls.confirmPassword" />
-      @if (createAccountForm.hasError('passwordMismatch') && createAccountForm.controls.confirmPassword.touched) {
-        <p class="text-xs text-(--stl-danger)">Las contraseñas no coinciden.</p>
-      }
-    </div>
+    <p class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-sm leading-relaxed text-(--stl-info)">
+      El sistema generará una clave temporal y el usuario la cambiará al entrar. No escribas ni compartas una contraseña definitiva.
+    </p>
   </form>
 </stl-form-dialog>
 
 <stl-form-dialog
   [open]="resetPasswordOpen()"
   title="Restablecer contraseña"
-  submitLabel="Restablecer"
+  submitLabel="Generar clave temporal"
   cancelLabel="Cancelar"
   [submitting]="resetPasswordSubmitting()"
   [errorMessage]="resetPasswordError()"
   [formId]="resetPasswordFormId"
   (openChange)="resetPasswordOpen.set($event)"
   (cancel)="closeResetPassword()">
-  <form [id]="resetPasswordFormId" [formGroup]="resetPasswordForm" (ngSubmit)="submitResetPassword()" class="flex flex-col gap-4" novalidate>
-    <div class="flex flex-col gap-1">
-      <label for="reset-account-password" class="text-sm font-medium text-(--stl-ink)">Nueva contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
-      <stl-password-input
-        inputId="reset-account-password"
-        autocomplete="new-password"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="resetPasswordForm.controls.password.invalid && resetPasswordForm.controls.password.touched"
-        [touched]="resetPasswordForm.controls.password.touched"
-        [formControl]="resetPasswordForm.controls.password" />
-      <p class="text-xs text-(--stl-ink-muted)">Mínimo 8 caracteres.</p>
-    </div>
-    <div class="flex flex-col gap-1">
-      <label for="reset-account-confirm-password" class="text-sm font-medium text-(--stl-ink)">Confirmar contraseña <span aria-hidden="true" class="text-(--stl-danger)">*</span></label>
-      <stl-password-input
-        inputId="reset-account-confirm-password"
-        autocomplete="new-password"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="resetPasswordForm.hasError('passwordMismatch') && resetPasswordForm.controls.confirmPassword.touched"
-        [touched]="resetPasswordForm.controls.confirmPassword.touched"
-        [formControl]="resetPasswordForm.controls.confirmPassword" />
-      @if (resetPasswordForm.hasError('passwordMismatch') && resetPasswordForm.controls.confirmPassword.touched) {
-        <p class="text-xs text-(--stl-danger)">Las contraseñas no coinciden.</p>
-      }
-    </div>
+  <form [id]="resetPasswordFormId" (ngSubmit)="submitResetPassword()" class="flex flex-col gap-4" novalidate>
+    <p class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-sm leading-relaxed text-(--stl-info)">
+      Se generará una nueva clave temporal. El usuario deberá cambiarla al entrar; entrégala tú en la red del plantel.
+    </p>
   </form>
 </stl-form-dialog>
+
+<stl-temporary-password-dialog
+  [open]="temporaryPassword() !== null"
+  [password]="temporaryPassword() ?? ''"
+  (openChange)="temporaryPassword.set(null)"
+  (done)="onTemporaryPasswordDone()" />
 
 @if (employee(); as e) {
   <stl-person-edit-dialog

@@ -107,6 +107,13 @@
                 <span data-testid="status-badge" class="stl-badge {{ statusBadge(user.status) }}">
                   {{ statusLabel(user.status) }}
                 </span>
+                @if (user.must_change_password === true) {
+                  <span
+                    data-testid="pending-change-badge"
+                    class="stl-badge stl-badge--status-draft ml-2 whitespace-nowrap">
+                    Pendiente de cambio
+                  </span>
+                }
               </td>
               <td class="px-3 py-2.5 tabular-nums text-(--stl-ink-muted)">
                 {{ formatCreatedAt(user.created_at) }}
@@ -144,6 +151,11 @@
               {{ statusLabel(user.status) }}
             </span>
           </div>
+          @if (user.must_change_password === true) {
+            <p data-testid="card-pending-change" class="mt-2 text-xs text-(--stl-ink-muted)">
+              <span class="stl-badge stl-badge--status-draft">Pendiente de cambio</span>
+            </p>
+          }
           <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
             <div>
               <dt class="text-(--stl-ink-muted)">Empleado / Persona</dt>
@@ -308,30 +320,17 @@
       [touched]="createForm.controls.email.touched"
       [formControl]="createForm.controls.email" />
 
-    <div class="flex flex-col gap-1.5">
-      <label for="usr-password" class="text-[13px] font-medium text-(--stl-ink)">
-        Contraseña <span class="font-normal text-(--stl-ink-muted)">(mínimo 8 caracteres)</span>
-      </label>
-      <stl-password-input
-        inputId="usr-password"
-        autocomplete="new-password"
-        placeholder="Mínimo 8 caracteres"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="createForm.controls.password.invalid && createForm.controls.password.touched"
-        [touched]="createForm.controls.password.touched"
-        [formControl]="createForm.controls.password" />
-      @if (createForm.controls.password.invalid && createForm.controls.password.touched) {
-        <p class="text-xs text-(--stl-danger)">La contraseña debe tener al menos 8 caracteres.</p>
-      }
-    </div>
+    <p data-testid="temporary-note" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-sm leading-relaxed text-(--stl-info)">
+      <stl-icon name="info" class="mr-1 text-base" />
+      El sistema generará una clave temporal. No hace falta escribir ni conocer la contraseña final: el usuario la cambiará al entrar.
+    </p>
   </form>
 </stl-form-dialog>
 
 <stl-form-dialog
   [open]="resetOpen()"
   title="Restablecer contraseña"
-  submitLabel="Restablecer"
+  submitLabel="Generar clave temporal"
   cancelLabel="Cancelar"
   [submitting]="resetSubmitting()"
   [errorMessage]="resetError()"
@@ -340,36 +339,24 @@
   (cancel)="closeResetDialog()">
   <form
     [id]="resetFormId"
-    [formGroup]="resetForm"
     (ngSubmit)="submitReset()"
     class="flex flex-col gap-4"
     novalidate>
     <p data-testid="lan-note" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-sm leading-relaxed text-(--stl-info)">
       <stl-icon name="info" class="mr-1 text-base" />
-      Sin correo: la contraseña aplica de inmediato en la red del plantel.
+      Se generará una nueva clave temporal y el usuario deberá cambiarla al entrar. No se envía correo: entrégala tú en la red del plantel.
     </p>
     @if (resetTarget(); as user) {
       <p class="text-sm text-(--stl-ink)">
-        Nueva contraseña para <span class="font-medium">{{ user.username }}</span>
+        Restablecer acceso de <span class="font-medium">{{ user.username }}</span>
         <span class="text-(--stl-ink-muted)">· {{ user.email }}</span>
       </p>
     }
-    <div class="flex flex-col gap-1.5">
-      <label for="usr-reset-password" class="text-[13px] font-medium text-(--stl-ink)">
-        Nueva contraseña <span class="font-normal text-(--stl-ink-muted)">(mínimo 8 caracteres)</span>
-      </label>
-      <stl-password-input
-        inputId="usr-reset-password"
-        autocomplete="new-password"
-        placeholder="Mínimo 8 caracteres"
-        [minlength]="8"
-        [required]="true"
-        [invalid]="resetForm.controls.password.invalid && resetForm.controls.password.touched"
-        [touched]="resetForm.controls.password.touched"
-        [formControl]="resetForm.controls.password" />
-      @if (resetForm.controls.password.invalid && resetForm.controls.password.touched) {
-        <p class="text-xs text-(--stl-danger)">La contraseña debe tener al menos 8 caracteres.</p>
-      }
-    </div>
   </form>
 </stl-form-dialog>
+
+<stl-temporary-password-dialog
+  [open]="temporaryPassword() !== null"
+  [password]="temporaryPassword() ?? ''"
+  (openChange)="temporaryPassword.set(null)"
+  (done)="onTemporaryPasswordDone()" />

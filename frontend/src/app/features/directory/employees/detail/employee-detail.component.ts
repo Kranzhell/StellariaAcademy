@@ -8,14 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import {
-  AbstractControl,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
@@ -40,8 +33,8 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
-import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { PersonEditDialogComponent } from '@shared/person-edit-dialog/person-edit-dialog.component';
+import { TemporaryPasswordDialogComponent } from '@shared/temporary-password-dialog/temporary-password-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -81,12 +74,6 @@ const USER_STATUS_LABEL: Record<UserStatus, string> = {
   blocked: 'Bloqueado',
 };
 
-function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
-  return password === confirmPassword ? null : { passwordMismatch: true };
-}
-
 @Component({
   selector: 'stl-employee-detail',
   imports: [
@@ -95,7 +82,7 @@ function passwordsMatchValidator(control: AbstractControl): ValidationErrors | n
     ConfirmDialogComponent,
     DateInputComponent,
     FormDialogComponent,
-    PasswordInputComponent,
+    TemporaryPasswordDialogComponent,
     PersonEditDialogComponent,
     SelectComponent,
     TextInputComponent,
@@ -160,42 +147,21 @@ export class EmployeeDetailComponent {
   protected readonly createAccountSubmitting = signal(false);
   protected readonly createAccountError = signal<string | null>(null);
   protected readonly createAccountFormId = 'create-employee-account-form';
-  protected readonly createAccountForm = new FormGroup(
-    {
-      username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-      email: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.email],
-      }),
-      password: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.minLength(8)],
-      }),
-      confirmPassword: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
-    },
-    { validators: passwordsMatchValidator },
-  );
+  protected readonly createAccountForm = new FormGroup({
+    username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
+  });
 
   protected readonly resetPasswordOpen = signal(false);
   protected readonly resetPasswordSubmitting = signal(false);
   protected readonly resetPasswordError = signal<string | null>(null);
   protected readonly resetPasswordFormId = 'reset-employee-password-form';
-  protected readonly resetPasswordForm = new FormGroup(
-    {
-      password: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.minLength(8)],
-      }),
-      confirmPassword: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
-    },
-    { validators: passwordsMatchValidator },
-  );
+
+  /** Clave de un solo uso: mientras tiene valor se muestra el diálogo de éxito. */
+  protected readonly temporaryPassword = signal<string | null>(null);
 
   // ── Estado del modal de confirmación de borrado ──────
 
@@ -374,8 +340,6 @@ export class EmployeeDetailComponent {
     this.createAccountForm.reset({
       username: this.suggestedUsername(),
       email: e.person.email ?? '',
-      password: '',
-      confirmPassword: '',
     });
     this.createAccountOpen.set(true);
   }
@@ -389,11 +353,7 @@ export class EmployeeDetailComponent {
     if (!e) return;
     if (this.createAccountForm.invalid) {
       this.createAccountForm.markAllAsTouched();
-      this.createAccountError.set(
-        this.createAccountForm.hasError('passwordMismatch')
-          ? 'Las contraseñas no coinciden.'
-          : 'Revisa los campos del formulario.',
-      );
+      this.createAccountError.set('Revisa el usuario y el correo del formulario.');
       return;
     }
     const raw = this.createAccountForm.getRawValue();
@@ -401,7 +361,6 @@ export class EmployeeDetailComponent {
       employee_id: e.id,
       username: raw.username.trim(),
       email: raw.email.trim(),
-      password: raw.password,
     };
     this.createAccountSubmitting.set(true);
     this.createAccountError.set(null);
@@ -409,11 +368,11 @@ export class EmployeeDetailComponent {
       .createUser(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (user) => {
-          this.account.set(user);
+        next: (created) => {
+          this.account.set(created);
           this.createAccountSubmitting.set(false);
           this.createAccountOpen.set(false);
-          this.toast.success('Acceso al sistema habilitado.');
+          this.temporaryPassword.set(created.temporary_password);
         },
         error: (err) => {
           this.createAccountSubmitting.set(false);
@@ -426,7 +385,6 @@ export class EmployeeDetailComponent {
 
   protected openResetPassword(): void {
     this.resetPasswordError.set(null);
-    this.resetPasswordForm.reset({ password: '', confirmPassword: '' });
     this.resetPasswordOpen.set(true);
   }
 
@@ -437,26 +395,20 @@ export class EmployeeDetailComponent {
   protected submitResetPassword(): void {
     const account = this.account();
     if (!account) return;
-    if (this.resetPasswordForm.invalid) {
-      this.resetPasswordForm.markAllAsTouched();
-      this.resetPasswordError.set(
-        this.resetPasswordForm.hasError('passwordMismatch')
-          ? 'Las contraseñas no coinciden.'
-          : 'Revisa los campos del formulario.',
-      );
+    if (account.must_change_password === true) {
+      this.resetPasswordError.set('Esta cuenta ya tiene un cambio de contraseña pendiente.');
       return;
     }
-    const raw = this.resetPasswordForm.getRawValue();
     this.resetPasswordSubmitting.set(true);
     this.resetPasswordError.set(null);
     this.identity
-      .resetUserPassword(account.user_id, { password: raw.password })
+      .resetUserPassword(account.user_id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: (reset) => {
           this.resetPasswordSubmitting.set(false);
           this.resetPasswordOpen.set(false);
-          this.toast.success('Contraseña restablecida.');
+          this.temporaryPassword.set(reset.temporary_password);
         },
         error: (err) => {
           this.resetPasswordSubmitting.set(false);
@@ -465,6 +417,12 @@ export class EmployeeDetailComponent {
           );
         },
       });
+  }
+
+  protected onTemporaryPasswordDone(): void {
+    this.temporaryPassword.set(null);
+    this.toast.success('Clave temporal entregada. El usuario deberá cambiarla al entrar.');
+    this.loadAccount(this.id());
   }
 
   protected retryAccount(): void {

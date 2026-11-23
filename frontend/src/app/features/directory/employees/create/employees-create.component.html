@@ -32,8 +32,8 @@
           </p>
         </div>
         <div class="flex w-full flex-col gap-2 sm:flex-row">
-          <button type="button" class="stl-create-primary" (click)="viewEmployee()">
-            Ver ficha del empleado
+          <button type="button" class="stl-create-primary" data-testid="view-employee" (click)="viewEmployee()">
+            Ir a la ficha del empleado
           </button>
           @if (result.employee.employee_type === 'teacher') {
             <button
@@ -197,28 +197,9 @@
                 [touched]="accountForm.controls.email.touched"
                 [formControl]="accountForm.controls.email"
                 (input)="emailEdited.set(true)" />
-              <div class="flex flex-col gap-1.5">
-                <label for="new-employee-password" class="text-[13px] font-medium text-(--stl-ink)">Contraseña (mín. 8)</label>
-                <stl-password-input
-                  inputId="new-employee-password"
-                  autocomplete="new-password"
-                  [minlength]="8"
-                  [invalid]="accountForm.controls.password.invalid && accountForm.controls.password.touched"
-                  [touched]="accountForm.controls.password.touched"
-                  [formControl]="accountForm.controls.password" />
-              </div>
-              <div class="flex flex-col gap-1.5">
-                <label for="new-employee-confirm" class="text-[13px] font-medium text-(--stl-ink)">Confirmar contraseña</label>
-                <stl-password-input
-                  inputId="new-employee-confirm"
-                  autocomplete="new-password"
-                  [invalid]="accountForm.controls.confirm.invalid && accountForm.controls.confirm.touched"
-                  [touched]="accountForm.controls.confirm.touched"
-                  [formControl]="accountForm.controls.confirm" />
-              </div>
-              @if (accountForm.controls.confirm.hasError('passwordMismatch') && accountForm.controls.confirm.touched) {
-                <p class="text-xs text-(--stl-danger) sm:col-span-2">Las contraseñas no coinciden.</p>
-              }
+              <p class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-[13px] leading-relaxed text-(--stl-info) sm:col-span-2">
+                El sistema generará una clave temporal. No escribas una contraseña: el usuario la cambiará al entrar y te mostraremos la clave una sola vez.
+              </p>
             </div>
           }
         </section>
@@ -242,3 +223,10 @@
     }
   </main>
 </div>
+
+<stl-temporary-password-dialog
+  [open]="tempDialogOpen()"
+  [password]="temporaryPassword() ?? ''"
+  title="Clave temporal del nuevo acceso"
+  (openChange)="tempDialogOpen.set($event)"
+  (done)="tempDialogOpen.set(false)" />

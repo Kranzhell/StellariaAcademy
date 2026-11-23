@@ -19,8 +19,8 @@ import {
 import { IdentityService } from '@features/identity/identity.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { TemporaryPasswordDialogComponent } from '@shared/temporary-password-dialog/temporary-password-dialog.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
 
@@ -73,7 +73,7 @@ const LAN_ERROR_MESSAGE =
     ReactiveFormsModule,
     FormDialogComponent,
     IconComponent,
-    PasswordInputComponent,
+    TemporaryPasswordDialogComponent,
     SelectComponent,
     TextInputComponent,
   ],
@@ -131,10 +131,6 @@ export class UsersComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
     }),
-    password: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(8)],
-    }),
   });
 
   protected readonly employeeSearchControl = new FormControl('', { nonNullable: true });
@@ -150,12 +146,8 @@ export class UsersComponent {
   protected readonly resetError = signal<string | null>(null);
   protected readonly resetTarget = signal<UserResponse | null>(null);
 
-  protected readonly resetForm = new FormGroup({
-    password: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(8)],
-    }),
-  });
+  /** Clave de un solo uso: mientras tiene valor se muestra el diálogo de éxito. */
+  protected readonly temporaryPassword = signal<string | null>(null);
 
   constructor() {
     this.searchControl.valueChanges
@@ -329,9 +321,7 @@ export class UsersComponent {
     if (this.createSubmitting()) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
-      this.createError.set(
-        'Selecciona un empleado y completa usuario, correo y contraseña (mínimo 8 caracteres).',
-      );
+      this.createError.set('Selecciona un empleado y completa el usuario y el correo.');
       return;
     }
 
@@ -340,7 +330,6 @@ export class UsersComponent {
       employee_id: raw.employee_id,
       username: raw.username.trim(),
       email: raw.email.trim(),
-      password: raw.password,
     };
 
     this.createSubmitting.set(true);
@@ -349,11 +338,10 @@ export class UsersComponent {
       .createUser(request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: (created) => {
           this.createSubmitting.set(false);
           this.createOpen.set(false);
-          this.toast.success('Cuenta creada. Ya puede iniciar sesión en la red del plantel.');
-          this.reload();
+          this.temporaryPassword.set(created.temporary_password);
         },
         error: (err) => {
           this.createSubmitting.set(false);
@@ -380,7 +368,6 @@ export class UsersComponent {
   protected openResetDialog(user: UserResponse): void {
     this.resetTarget.set(user);
     this.resetError.set(null);
-    this.resetForm.reset({ password: '' });
     this.resetOpen.set(true);
   }
 
@@ -392,22 +379,21 @@ export class UsersComponent {
     if (this.resetSubmitting()) return;
     const target = this.resetTarget();
     if (!target) return;
-    if (this.resetForm.invalid) {
-      this.resetForm.markAllAsTouched();
-      this.resetError.set('La contraseña debe tener al menos 8 caracteres.');
+    if (target.must_change_password === true) {
+      this.resetError.set('Esta cuenta ya tiene un cambio de contraseña pendiente.');
       return;
     }
 
     this.resetSubmitting.set(true);
     this.resetError.set(null);
     this.identity
-      .resetUserPassword(target.user_id, { password: this.resetForm.controls.password.value })
+      .resetUserPassword(target.user_id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: (reset) => {
           this.resetSubmitting.set(false);
           this.resetOpen.set(false);
-          this.toast.success('Contraseña restablecida. Aplica de inmediato en la red del plantel.');
+          this.temporaryPassword.set(reset.temporary_password);
         },
         error: (err) => {
           this.resetSubmitting.set(false);
@@ -416,6 +402,13 @@ export class UsersComponent {
           );
         },
       });
+  }
+
+  /** Cierre del diálogo de clave temporal: refresca el listado y notifica. */
+  protected onTemporaryPasswordDone(): void {
+    this.temporaryPassword.set(null);
+    this.toast.success('Clave temporal entregada. El usuario deberá cambiarla al entrar.');
+    this.reload();
   }
 
   /** status 0 = sin respuesta HTTP: mensaje accionable de red, nunca el texto inglés. */
