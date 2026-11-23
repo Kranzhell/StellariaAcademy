@@ -119,6 +119,9 @@ pub struct LoginResponse {
     pub email: String,
     pub role: String,
     pub employee_id: Option<Uuid>,
+    /// La sesión es válida, pero la API sigue bloqueada hasta que el usuario
+    /// cambie su contraseña temporal.
+    pub must_change_password: bool,
 }
 
 impl LoginResponse {
@@ -132,6 +135,7 @@ impl LoginResponse {
             email: user.email.clone(),
             role: role.to_owned(),
             employee_id: user.employee_id,
+            must_change_password: user.must_change_password,
         }
     }
 }
@@ -187,6 +191,7 @@ pub struct CurrentResponse {
     pub position: Option<String>,
     pub specialty: Option<String>,
     pub employee_type: Option<String>,
+    pub must_change_password: bool,
 }
 
 impl CurrentResponse {
@@ -205,6 +210,7 @@ impl CurrentResponse {
             position: None,
             specialty: None,
             employee_type: None,
+            must_change_password: user.must_change_password,
         }
     }
 

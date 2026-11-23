@@ -3,11 +3,20 @@
 //! Extractor de Fase 0: lee `sub`, `email`, `role` y `employee_id` desde el
 //! token firmado por el servidor. El `sub` es el UUID del usuario (columna
 //! `users.id`), y los claims adicionales viajan en el mapa de Loco.
+//!
+//! Además verifica en base de datos si el cambio de contraseña está pendiente.
+//! El flag NO viaja en el JWT: si Dirección resetea la clave mientras el
+//! usuario tiene otra pestaña abierta, el token antiguo debe dejar de servir
+//! de inmediato. Loco registra las rutas con su prefijo completo
+//! (`/api/v1/...`) directamente en axum, así que `parts.uri.path()` es la ruta
+//! real solicitada y basta con compararla junto al método HTTP.
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
-use loco_rs::prelude::*;
+use loco_rs::{model::ModelError, prelude::*};
 use serde::{Deserialize, Serialize};
+
+use crate::models::users;
 use uuid::Uuid;
 /// Claims tipados de una request autenticada.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +95,28 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let jwt = auth::JWT::from_request_parts(parts, state).await?;
-        Ok(Self(AuthClaims::from_user_claims(&jwt.claims)?))
+        let claims = AuthClaims::from_user_claims(&jwt.claims)?;
+
+        // Blindaje real: se consulta la BD en cada request autenticado. Solo
+        // se exceptúan el propio cambio de contraseña y la lectura del perfil,
+        // necesarios para llegar a la pantalla y completar el flujo.
+        let ctx = AppContext::from_ref(state);
+        let must_change = match users::Model::must_change_password(&ctx.db, claims.sub).await {
+            Ok(flag) => flag,
+            Err(ModelError::EntityNotFound) => return Err(crate::errors::invalid_token()),
+            Err(err) => return Err(err.into()),
+        };
+        if must_change && !is_password_change_exempt(parts) {
+            return Err(crate::errors::password_change_required());
+        }
+
+        Ok(Self(claims))
     }
+}
+
+/// Whitelist exacta (método + ruta) mientras el cambio está pendiente.
+fn is_password_change_exempt(parts: &Parts) -> bool {
+    let path = parts.uri.path();
+    (parts.method.as_str() == "POST" && path == "/api/v1/auth/change-password")
+        || (parts.method.as_str() == "GET" && path == "/api/v1/auth/current")
 }

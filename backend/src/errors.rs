@@ -55,6 +55,17 @@ pub fn inactive_user() -> Error {
     )
 }
 
+/// `403 password_change_required` — la cuenta debe cambiar su contraseña
+/// temporal antes de poder usar cualquier otra ruta autenticada.
+#[must_use]
+pub fn password_change_required() -> Error {
+    custom(
+        StatusCode::FORBIDDEN,
+        "password_change_required",
+        "You must change your password before continuing",
+    )
+}
+
 /// `403 forbidden` — el rol no tiene el permiso requerido.
 #[must_use]
 pub fn forbidden() -> Error {
