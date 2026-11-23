@@ -275,6 +275,67 @@ if [[ -n "$TOKEN" ]]; then
   expect_status "GET /api/v1/auth/current" 200 "$code"
 fi
 
+# Regresión del flujo de clave temporal (Etapa 14). Se reutiliza una cuenta
+# sembrada, se resetea su clave y se completa el cambio con una contraseña
+# final fija: cada corrida parte de esa contraseña conocida, así que no quedan
+# usuarios basura y el paso es idempotente.
+if [[ -n "$TOKEN" ]]; then
+  echo "→ Verificando clave temporal y cambio obligatorio…"
+  DIRECTOR_TOKEN="$TOKEN"
+  SMOKE_TEACHER="docente.preescolar"
+  SMOKE_FINAL_PASSWORD="StellariaSmoke2026!"
+
+  code=$(curl_auth -o "$WORK/smoke-user.json" -w '%{http_code}' \
+    "$BASE/api/v1/users?q=$SMOKE_TEACHER&page=1&page_size=10")
+  expect_status "GET /users?q=$SMOKE_TEACHER" 200 "$code"
+  SMOKE_USER_ID=$(jq -r --arg u "$SMOKE_TEACHER" \
+    '(.items // [])[] | select(.username == $u) | .user_id' "$WORK/smoke-user.json" | head -n1)
+  if [[ -z "$SMOKE_USER_ID" ]]; then
+    ko "no se encontró la cuenta sembrada $SMOKE_TEACHER; ejecuta el seed"
+  else
+    # Reset administrativo sin body: la clave temporal se devuelve una vez.
+    code=$(curl_auth -o "$WORK/smoke-reset.json" -w '%{http_code}' -X POST \
+      "$BASE/api/v1/users/$SMOKE_USER_ID/reset-password")
+    expect_status "POST /users/{id}/reset-password (body vacío)" 200 "$code"
+    TEMP_PASSWORD=$(jq -r '.temporary_password // empty' "$WORK/smoke-reset.json")
+    if [[ "$TEMP_PASSWORD" =~ ^Stellaria[0-9]{4}$ ]]; then
+      ok "clave temporal con formato Stellaria + 4 dígitos"
+    else
+      ko "clave temporal con formato inesperado: $TEMP_PASSWORD"
+    fi
+
+    code=$(curl -sS -o "$WORK/smoke-login.json" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' \
+      -d "{\"identifier\":\"$SMOKE_TEACHER\",\"password\":\"$TEMP_PASSWORD\"}" \
+      "$BASE/api/v1/auth/login")
+    expect_status "login con clave temporal" 200 "$code"
+    TOKEN=$(jq -r '.token // empty' "$WORK/smoke-login.json")
+    MUST_CHANGE=$(jq -r '.must_change_password // false' "$WORK/smoke-login.json")
+    if [[ "$MUST_CHANGE" == "true" ]]; then
+      ok "login reporta must_change_password=true"
+    else
+      ko "login no reportó cambio pendiente: $MUST_CHANGE"
+    fi
+
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' "$BASE/api/v1/auth/current")
+    expect_status "GET /auth/current con cambio pendiente" 200 "$code"
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' "$BASE/api/v1/users")
+    expect_status "GET /users con cambio pendiente" 403 "$code"
+    expect_contains "bloqueo con código estable" 'password_change_required' "$WORK/body"
+
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' \
+      -d "{\"current_password\":\"$TEMP_PASSWORD\",\"new_password\":\"$SMOKE_FINAL_PASSWORD\"}" \
+      "$BASE/api/v1/auth/change-password")
+    expect_status "POST /auth/change-password" 200 "$code"
+
+    # Mismo JWT: la ruta legible por docente se habilita sin re-login.
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' "$BASE/api/v1/school-profile")
+    expect_status "GET /school-profile con el mismo JWT tras el cambio" 200 "$code"
+    TOKEN="$DIRECTOR_TOKEN"
+  fi
+fi
+
 if [[ "${SMOKE_SKIP_DATA:-0}" == "1" ]]; then
   echo "→ SMOKE_SKIP_DATA=1: se omiten boletín y logo"
 else
