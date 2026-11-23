@@ -24,6 +24,8 @@ interface PersistedSession {
   readonly user: SessionUser;
   /** ISO 8601. */
   readonly expiresAt: string;
+  /** El backend exige cambiar la contraseña antes de usar la API. */
+  readonly mustChangePassword?: boolean;
 }
 
 export interface SessionUser {
@@ -39,10 +41,12 @@ export class SessionService {
   private readonly _token = signal<string | null>(null);
   private readonly _user = signal<SessionUser | null>(null);
   private readonly _expiresAt = signal<Date | null>(null);
+  private readonly _mustChangePassword = signal(false);
 
   readonly token = this._token.asReadonly();
   readonly user = this._user.asReadonly();
   readonly expiresAt = this._expiresAt.asReadonly();
+  readonly mustChangePassword = this._mustChangePassword.asReadonly();
   readonly isLoggedIn = computed(() => this._token() !== null && this._user() !== null);
   readonly role = computed<Role | null>(() => this._user()?.role ?? null);
 
@@ -60,6 +64,20 @@ export class SessionService {
       role: response.role,
     });
     this._expiresAt.set(new Date(response.expires_at));
+    this._mustChangePassword.set(response.must_change_password === true);
+    this.persist();
+  }
+
+  /** El interceptor lo activa si otra pestaña recibe un reset administrativo. */
+  markMustChangePassword(): void {
+    if (!this.isLoggedIn()) return;
+    this._mustChangePassword.set(true);
+    this.persist();
+  }
+
+  /** Tras cambiar la clave la sesión queda habilitada sin nuevo login. */
+  clearMustChangePassword(): void {
+    this._mustChangePassword.set(false);
     this.persist();
   }
 
@@ -67,6 +85,7 @@ export class SessionService {
     this._token.set(null);
     this._user.set(null);
     this._expiresAt.set(null);
+    this._mustChangePassword.set(false);
     this.removePersisted();
   }
 
@@ -106,6 +125,7 @@ export class SessionService {
       this._token.set(parsed.token as string);
       this._user.set(parsed.user as SessionUser);
       this._expiresAt.set(expiresAt as Date);
+      this._mustChangePassword.set(parsed.mustChangePassword === true);
     } catch {
       this.removePersisted();
     }
@@ -122,6 +142,7 @@ export class SessionService {
       token,
       user,
       expiresAt: expiresAt.toISOString(),
+      mustChangePassword: this._mustChangePassword(),
     };
     this.storage?.setItem(STORAGE_KEY, JSON.stringify(payload));
   }

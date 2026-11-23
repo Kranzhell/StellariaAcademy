@@ -31,6 +31,20 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
+      // El Director pudo resetear la clave mientras esta pestaña seguía abierta:
+      // el backend responde 403 con este código exacto (`error`, nunca `code`).
+      if (
+        err.status === 403 &&
+        (err.error as { error?: string } | null)?.error === 'password_change_required' &&
+        session.isLoggedIn()
+      ) {
+        if (!session.mustChangePassword()) {
+          session.markMustChangePassword();
+          pendingRedirect.clear();
+          void router.navigateByUrl('/identity/change-password', { replaceUrl: true });
+        }
+      }
+
       if (err.status === 401 && !AUTH_BYPASS_PATHS.some((p) => req.url.includes(p))) {
         // Solo la primera respuesta 401 cierra la sesión: varias peticiones en
         // vuelo pueden expirar a la vez y no queremos navegaciones duplicadas.

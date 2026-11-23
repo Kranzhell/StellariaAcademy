@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
+import {
+  passwordChangeRequiredGuard,
+  passwordChangeScreenGuard,
+} from './core/auth/password-change.guard';
 import { wildcardRedirectGuard } from './core/auth/wildcard-redirect.guard';
 
 export const routes: Routes = [
@@ -29,11 +33,21 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/identity/reset/reset.component').then((m) => m.ResetComponent),
   },
+  // Cambio obligatorio: autenticada pero FUERA del shell (sin sidebar ni
+  // navegación a otros módulos) hasta que se establezca la clave definitiva.
+  {
+    path: 'identity/change-password',
+    canActivate: [passwordChangeScreenGuard],
+    loadComponent: () =>
+      import('./features/identity/change-password/change-password.component').then(
+        (m) => m.ChangePasswordComponent,
+      ),
+  },
   // Rutas autenticadas envueltas por el shell (header sticky con
   // wordmark + nav + avatar pill + menú de usuario).
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [authGuard, passwordChangeRequiredGuard],
     loadComponent: () =>
       import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [

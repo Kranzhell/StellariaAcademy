@@ -303,7 +303,6 @@ export interface CreateStudentFullResponse<TStudent = StudentResponse, TLink = S
 export interface AccountInput {
   username: string;
   email: string;
-  password: string;
 }
 
 export interface CreateEmployeeFullRequest {
@@ -314,4 +313,6 @@ export interface CreateEmployeeFullRequest {
 export interface CreateEmployeeFullResponse<TUser = unknown> {
   employee: EmployeeResponse;
   user: TUser | null;
+  /** Clave temporal, presente solo cuando se creó cuenta. Un solo uso. */
+  temporary_password: string | null;
 }

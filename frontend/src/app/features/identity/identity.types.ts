@@ -53,6 +53,8 @@ export interface LoginResponse {
   /// vinculado; se conserva nullable por el contrato del JWT.
   employee_id: string | null;
   role: Role;
+  /** La API permanece bloqueada hasta completar el cambio de contraseña. */
+  must_change_password: boolean;
 }
 
 /** `POST /auth/change-password` — el JWT sigue vigente tras el cambio. */
@@ -79,6 +81,7 @@ export interface CurrentUserProfile {
   position?: string | null;
   specialty?: string | null;
   employee_type?: string | null;
+  must_change_password: boolean;
 }
 
 export interface ForgotRequest {
@@ -112,6 +115,7 @@ export interface UserResponse {
    */
   employee_name?: string | null;
   role?: string | null;
+  must_change_password?: boolean;
 }
 
 export interface UserPage {
@@ -136,10 +140,12 @@ export interface CreateUserRequest {
   employee_id: string;
   username: string;
   email: string;
-  password: string;
 }
 
-/** POST /users/{id}/reset-password. */
-export interface ResetUserPasswordRequest {
-  password: string;
+/**
+ * Alta y reset incluyen la clave temporal generada por el backend. Aparece
+ * solo en esa respuesta: nunca en `GET /users`, ni en el detalle, ni en logs.
+ */
+export interface TemporaryPasswordResponse extends UserResponse {
+  temporary_password: string;
 }

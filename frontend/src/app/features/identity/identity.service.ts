@@ -14,9 +14,8 @@ import {
   LoginResponse,
   PublicContext,
   ResetRequest,
-  ResetUserPasswordRequest,
+  TemporaryPasswordResponse,
   UserPage,
-  UserResponse,
 } from './identity.types';
 
 // =============================================================================
@@ -95,15 +94,13 @@ export class IdentityService {
     });
   }
 
-  createUser(request: CreateUserRequest): Observable<UserResponse> {
-    return this.http.post<UserResponse>('/users', request);
+  createUser(request: CreateUserRequest): Observable<TemporaryPasswordResponse> {
+    return this.http.post<TemporaryPasswordResponse>('/users', request);
   }
 
-  resetUserPassword(
-    userId: string,
-    request: ResetUserPasswordRequest,
-  ): Observable<UserResponse> {
-    return this.http.post<UserResponse>(`/users/${userId}/reset-password`, request);
+  /** El backend genera la clave: no se envía ningún body. */
+  resetUserPassword(userId: string): Observable<TemporaryPasswordResponse> {
+    return this.http.post<TemporaryPasswordResponse>(`/users/${userId}/reset-password`, null);
   }
 
   /** Params tipados: omite vacíos para no enviar `?status=` al backend. */

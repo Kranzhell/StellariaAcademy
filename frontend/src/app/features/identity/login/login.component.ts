@@ -77,7 +77,11 @@ export class LoginComponent {
 
   constructor() {
     if (this.session.isLoggedIn()) {
-      void this.router.navigateByUrl(this.pendingRedirect.consume());
+      void this.router.navigateByUrl(
+        this.session.mustChangePassword()
+          ? '/identity/change-password'
+          : this.pendingRedirect.consume(),
+      );
     }
     this.loadContext();
   }
@@ -100,7 +104,11 @@ export class LoginComponent {
     this.identity.login(this.form.getRawValue()).subscribe({
       next: (response) => {
         this.session.start(response);
-        void this.router.navigateByUrl(this.pendingRedirect.consume());
+        void this.router.navigateByUrl(
+          response.must_change_password
+            ? '/identity/change-password'
+            : this.pendingRedirect.consume(),
+        );
       },
       error: (err: HttpErrorResponse & AppError) => {
         this.loading.set(false);
