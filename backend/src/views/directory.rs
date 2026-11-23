@@ -16,7 +16,7 @@ use crate::models::_entities::{
     student_guardians, students,
 };
 use crate::models::people;
-use crate::models::users::{self as user_rules, RegisterParams};
+use crate::models::users as user_rules;
 use crate::views::enrollments::EnrollmentResponse;
 use crate::views::users::UserResponse;
 
@@ -989,25 +989,21 @@ pub struct CreateStudentFullResponse {
 }
 
 /// Cuenta de acceso opcional dentro del alta completa de empleado.
+/// La contraseña la genera el sistema y se entrega una sola vez.
 #[derive(Debug, Deserialize)]
 pub struct FullAccountInput {
     pub username: String,
     pub email: String,
-    pub password: String,
 }
 
 impl FullAccountInput {
-    /// Aplica las mismas reglas de alias, email y contraseña que `/users`.
+    /// Aplica las mismas reglas de alias y email que `/users`.
     ///
     /// # Errors
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        user_rules::validate_register_params(&RegisterParams {
-            username: self.username.clone(),
-            email: self.email.clone(),
-            password: self.password.clone(),
-        })
+        user_rules::validate_username_email(&self.username, &self.email)
     }
 }
 
@@ -1038,4 +1034,7 @@ impl CreateEmployeeFullRequest {
 pub struct CreateEmployeeFullResponse {
     pub employee: EmployeeResponse,
     pub user: Option<UserResponse>,
+    /// Clave temporal, presente solo cuando se creó cuenta. Se muestra una
+    /// única vez en el cliente y el usuario deberá cambiarla al entrar.
+    pub temporary_password: Option<String>,
 }

@@ -37,6 +37,7 @@ pub async fn create(
     .await?;
     let employee = employees::create_in_txn(&txn, person_id, &req.employee, now).await?;
 
+    let mut temporary_password = None;
     let user_id = match req.account.as_ref() {
         Some(account) => {
             if users::Model::find_by_employee_id(&txn, employee.id)
@@ -56,15 +57,18 @@ pub async fn create(
             if users::Model::email_exists(&txn, &email).await? {
                 return Err(errors::email_taken());
             }
-            let user = users::Model::insert_with_password(
+            let generated = users::temporary_password();
+            let user = users::Model::insert_with_password_flags(
                 &txn,
                 &username,
                 &email,
-                &account.password,
+                &generated,
                 Some(employee.id),
+                true,
             )
             .await
             .map_err(user_service::map_user_insert_violation)?;
+            temporary_password = Some(generated);
             Some(user.id)
         }
         None => None,
@@ -80,5 +84,6 @@ pub async fn create(
     Ok(CreateEmployeeFullResponse {
         employee: employee_response,
         user: user_response,
+        temporary_password,
     })
 }
