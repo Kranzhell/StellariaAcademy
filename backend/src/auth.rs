@@ -120,3 +120,49 @@ fn is_password_change_exempt(parts: &Parts) -> bool {
     (parts.method.as_str() == "POST" && path == "/api/v1/auth/change-password")
         || (parts.method.as_str() == "GET" && path == "/api/v1/auth/current")
 }
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, Request};
+
+    use super::*;
+
+    fn parts(method: Method, uri: &str) -> Parts {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(())
+            .expect("request");
+        let (parts, _) = request.into_parts();
+        parts
+    }
+
+    #[test]
+    fn password_change_whitelist_is_exact_method_and_full_path() {
+        assert!(is_password_change_exempt(&parts(
+            Method::POST,
+            "/api/v1/auth/change-password"
+        )));
+        assert!(is_password_change_exempt(&parts(
+            Method::GET,
+            "/api/v1/auth/current"
+        )));
+        // Método distinto o ruta sin el prefijo completo no exceptúan.
+        assert!(!is_password_change_exempt(&parts(
+            Method::GET,
+            "/api/v1/auth/change-password"
+        )));
+        assert!(!is_password_change_exempt(&parts(
+            Method::POST,
+            "/api/v1/auth/current"
+        )));
+        assert!(!is_password_change_exempt(&parts(
+            Method::GET,
+            "/auth/current"
+        )));
+        assert!(!is_password_change_exempt(&parts(
+            Method::GET,
+            "/api/v1/users"
+        )));
+    }
+}

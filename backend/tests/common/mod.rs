@@ -77,6 +77,7 @@ fn migration_hash() -> String {
     include_str!("../../migration/src/m0003_users_username.rs").hash(&mut hasher);
     include_str!("../../migration/src/m0004_course_team_and_subject_stages.rs").hash(&mut hasher);
     include_str!("../../migration/src/m0005_school_profile.rs").hash(&mut hasher);
+    include_str!("../../migration/src/m0006_users_must_change_password.rs").hash(&mut hasher);
     format!("{:016x}", hasher.finish())
 }
 

@@ -230,10 +230,7 @@ pub async fn get(ctx: &AppContext, user_id: Uuid) -> Result<UserResponse> {
 /// # Errors
 ///
 /// `404` si la cuenta no existe; error de persistencia en otro caso.
-pub async fn reset_password(
-    ctx: &AppContext,
-    user_id: Uuid,
-) -> Result<ResetUserPasswordResponse> {
+pub async fn reset_password(ctx: &AppContext, user_id: Uuid) -> Result<ResetUserPasswordResponse> {
     let user = Model::find_by_id(&ctx.db, &user_id.to_string())
         .await
         .map_err(|err| match err {

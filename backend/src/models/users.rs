@@ -580,10 +580,7 @@ impl Model {
     /// # Errors
     ///
     /// Cuando el usuario no existe o falla la consulta.
-    pub async fn must_change_password(
-        db: &DatabaseConnection,
-        user_id: Uuid,
-    ) -> ModelResult<bool> {
+    pub async fn must_change_password(db: &DatabaseConnection, user_id: Uuid) -> ModelResult<bool> {
         let user = users::Entity::find_by_id(user_id).one(db).await?;
         user.map(|user| user.must_change_password)
             .ok_or(ModelError::EntityNotFound)

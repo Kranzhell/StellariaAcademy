@@ -62,11 +62,39 @@ async fn role_token(app: &TestApp, director: &str, employee_type: &str, suffix: 
         .json(&json!({
             "employee_id": employee_id,
             "username": suffix,
-            "email": email,
-            "password": "password123"
+            "email": email
         }))
         .await;
     assert_eq!(user.status_code(), 201, "{}", user.text());
+    let temporary = body_json(&user.text())["temporary_password"]
+        .as_str()
+        .expect("temporary password")
+        .to_string();
+
+    let first_login = app
+        .server
+        .post("/api/v1/auth/login")
+        .json(&json!({ "identifier": email, "password": temporary }))
+        .await;
+    assert_eq!(first_login.status_code(), 200, "{}", first_login.text());
+    let first_token = body_json(&first_login.text())["token"]
+        .as_str()
+        .expect("token")
+        .to_string();
+
+    // Se completa el cambio obligatorio para que el token sirva en el resto
+    // de la API (los permisos RBAC se comprueban sin el bloqueo de clave).
+    let (first_key, first_value) = header(&first_token);
+    let change = app
+        .server
+        .post("/api/v1/auth/change-password")
+        .add_header(first_key, first_value)
+        .json(&json!({
+            "current_password": temporary,
+            "new_password": "password123"
+        }))
+        .await;
+    assert_eq!(change.status_code(), 200, "{}", change.text());
 
     let login = app
         .server

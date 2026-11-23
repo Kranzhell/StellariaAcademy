@@ -97,13 +97,51 @@ async fn set_status(app: &TestApp, user_id: &str, status: UserStatus) {
         .expect("status update");
 }
 
-fn user_payload(employee_id: &str, username: &str, email: &str, password: &str) -> Value {
+/// Contraseña final usada por los tests tras completar el cambio obligatorio.
+const ACTIVATED_PASSWORD: &str = "clave-activada-123";
+
+fn user_payload(employee_id: &str, username: &str, email: &str) -> Value {
     json!({
         "employee_id": employee_id,
         "username": username,
         "email": email,
-        "password": password,
     })
+}
+
+/// Extrae y valida el formato de la clave temporal devuelta una sola vez.
+fn temporary_password(body: &Value) -> String {
+    let password = body["temporary_password"]
+        .as_str()
+        .expect("temporary_password in response")
+        .to_string();
+    assert!(
+        password.len() == 13
+            && password.starts_with("Stellaria")
+            && password[9..].chars().all(|c| c.is_ascii_digit()),
+        "formato inválido de clave temporal: {password}"
+    );
+    password
+}
+
+/// Completa el cambio obligatorio con el JWT que se acaba de emitir.
+async fn change_password(app: &TestApp, token: &str, current: &str, new: &str) -> u16 {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .post("/api/v1/auth/change-password")
+        .add_header(key, value)
+        .json(&json!({ "current_password": current, "new_password": new }))
+        .await;
+    response.status_code().as_u16()
+}
+
+/// Crea la cuenta, entra con la clave temporal y deja la cuenta activada.
+async fn activate_account(app: &TestApp, identifier: &str, temporary: &str) {
+    let login = prepare_data::login(app, identifier, temporary).await;
+    assert_eq!(
+        change_password(app, &login.token, temporary, ACTIVATED_PASSWORD).await,
+        200
+    );
 }
 
 #[tokio::test]
@@ -126,12 +164,7 @@ async fn create_user_links_an_employee_and_normalizes_credentials() {
     let created = create_user(
         &app,
         &token,
-        user_payload(
-            employee_id,
-            "  Maria.Gonzalez ",
-            "  Docente@Test.EDU ",
-            "password123",
-        ),
+        user_payload(employee_id, "  Maria.Gonzalez ", "  Docente@Test.EDU "),
     )
     .await;
 
@@ -140,21 +173,15 @@ async fn create_user_links_an_employee_and_normalizes_credentials() {
     assert_eq!(created["status"], "active");
     assert_eq!(created["employee_id"], employee_id);
     assert!(created["created_at"].is_string());
+    assert_eq!(created["must_change_password"], true);
     assert!(created.get("password_hash").is_none());
+    let temporary = temporary_password(&created);
+    activate_account(&app, "maria.gonzalez", &temporary).await;
 
-    // El rol efectivo se deriva del empleado al iniciar sesión.
-    let login = app
-        .server
-        .post("/api/v1/auth/login")
-        .json(&json!({
-            "identifier": "maria.gonzalez",
-            "password": "password123"
-        }))
-        .await;
-    assert_eq!(login.status_code(), 200);
-    let login_body = body_json(&login.text());
-    assert_eq!(login_body["role"], "teacher");
-    assert_eq!(login_body["employee_id"], employee_id);
+    // El rol efectivo se deriva del empleado al iniciar sesión, ya con la
+    // contraseña definitiva elegida por el usuario.
+    let login = prepare_data::login(&app, "maria.gonzalez", ACTIVATED_PASSWORD).await;
+    assert_eq!(login.user.email, "docente@test.edu");
 
     let users = app
         .server
@@ -165,6 +192,9 @@ async fn create_user_links_an_employee_and_normalizes_credentials() {
     let body = body_json(&users.text());
     assert_eq!(body["total_items"], 1);
     assert_eq!(body["items"][0]["username"], "maria.gonzalez");
+    assert_eq!(body["items"][0]["must_change_password"], false);
+    // La clave temporal nunca se expone en el listado ni en el detalle.
+    assert!(body["items"][0].get("temporary_password").is_none());
 }
 
 #[tokio::test]
@@ -204,7 +234,7 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
     create_user(
         &app,
         &token,
-        user_payload(first_id, "ana.uno", "ana@test.edu", "password123"),
+        user_payload(first_id, "ana.uno", "ana@test.edu"),
     )
     .await;
 
@@ -212,12 +242,7 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
         .server
         .post("/api/v1/users")
         .add_header(key.clone(), value.clone())
-        .json(&user_payload(
-            first_id,
-            "otra.cuenta",
-            "otra@test.edu",
-            "password123",
-        ))
+        .json(&user_payload(first_id, "otra.cuenta", "otra@test.edu"))
         .await;
     assert_eq!(duplicate_employee.status_code(), 409);
     assert_eq!(
@@ -233,7 +258,6 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
             second["id"].as_str().expect("second id"),
             "ANA.UNO",
             "beto@test.edu",
-            "password123",
         ))
         .await;
     assert_eq!(duplicate_username.status_code(), 409);
@@ -247,7 +271,6 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
             third["id"].as_str().expect("third id"),
             "carla.tres",
             "ANA@test.edu",
-            "password123",
         ))
         .await;
     assert_eq!(duplicate_email.status_code(), 409);
@@ -261,25 +284,23 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
             third["id"].as_str().expect("third id"),
             "1invalido",
             "carla@test.edu",
-            "password123",
         ))
         .await;
     assert_eq!(invalid_username.status_code(), 400);
     assert_eq!(error_code(&invalid_username.text()), "validation_error");
 
-    let short_password = app
+    let invalid_email = app
         .server
         .post("/api/v1/users")
         .add_header(key.clone(), value.clone())
         .json(&user_payload(
             third["id"].as_str().expect("third id"),
             "carla.tres",
-            "carla@test.edu",
-            "short",
+            "correo-invalido",
         ))
         .await;
-    assert_eq!(short_password.status_code(), 400);
-    assert_eq!(error_code(&short_password.text()), "validation_error");
+    assert_eq!(invalid_email.status_code(), 400);
+    assert_eq!(error_code(&invalid_email.text()), "validation_error");
 
     let missing_employee = app
         .server
@@ -289,7 +310,6 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
             &uuid::Uuid::new_v4().to_string(),
             "nadie.aqui",
             "nadie@test.edu",
-            "password123",
         ))
         .await;
     assert_eq!(missing_employee.status_code(), 404);
@@ -297,7 +317,7 @@ async fn create_user_rejects_duplicates_invalid_payloads_and_missing_employee() 
 }
 
 #[tokio::test]
-async fn reset_password_allows_login_with_the_new_password() {
+async fn reset_password_issues_a_temporary_password_and_locks_the_api() {
     let app = TestApp::spawn().await;
     let (token, key, value) = director_session(&app).await;
 
@@ -317,42 +337,91 @@ async fn reset_password_allows_login_with_the_new_password() {
             employee["id"].as_str().expect("employee id"),
             "rita.reset",
             "rita@test.edu",
-            "password123",
         ),
     )
     .await;
     let user_id = user["user_id"].as_str().expect("user id");
+    let initial_temporary = temporary_password(&user);
+    activate_account(&app, "rita.reset", &initial_temporary).await;
 
+    // El reset no recibe contraseña: el backend genera otra clave temporal.
     let reset = app
         .server
         .post(&format!("/api/v1/users/{user_id}/reset-password"))
         .add_header(key.clone(), value.clone())
-        .json(&json!({ "password": "new-password-123" }))
         .await;
-    assert_eq!(reset.status_code(), 200);
+    assert_eq!(reset.status_code(), 200, "{}", reset.text());
+    let reset_body = body_json(&reset.text());
+    let temporary = temporary_password(&reset_body);
+    assert_eq!(reset_body["must_change_password"], true);
+    assert_ne!(temporary, initial_temporary);
 
     let old_password = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "identifier": "rita.reset", "password": "password123" }))
+        .json(&json!({ "identifier": "rita.reset", "password": ACTIVATED_PASSWORD }))
         .await;
     assert_eq!(old_password.status_code(), 401);
 
-    let new_password = app
+    let login = app
         .server
         .post("/api/v1/auth/login")
-        .json(&json!({ "identifier": "rita.reset", "password": "new-password-123" }))
+        .json(&json!({ "identifier": "rita.reset", "password": temporary }))
         .await;
-    assert_eq!(new_password.status_code(), 200);
+    assert_eq!(login.status_code(), 200);
+    let login_body = body_json(&login.text());
+    assert_eq!(login_body["must_change_password"], true);
+    let jwt = login_body["token"].as_str().expect("token").to_string();
+    let (user_key, user_value) = header(&jwt);
 
-    let too_short = app
+    // Whitelist exacta: current y change-password pasan, el resto no.
+    let current = app
         .server
-        .post(&format!("/api/v1/users/{user_id}/reset-password"))
-        .add_header(key.clone(), value.clone())
-        .json(&json!({ "password": "short" }))
+        .get("/api/v1/auth/current")
+        .add_header(user_key.clone(), user_value.clone())
         .await;
-    assert_eq!(too_short.status_code(), 400);
-    assert_eq!(error_code(&too_short.text()), "validation_error");
+    assert_eq!(current.status_code(), 200);
+    let protected = app
+        .server
+        .get("/api/v1/users")
+        .add_header(user_key.clone(), user_value.clone())
+        .await;
+    assert_eq!(protected.status_code(), 403, "{}", protected.text());
+    assert_eq!(
+        error_code(&protected.text()),
+        "password_change_required",
+        "{}",
+        protected.text()
+    );
+
+    let changed = change_password(&app, &jwt, &temporary, ACTIVATED_PASSWORD).await;
+    assert_eq!(changed, 200);
+
+    // El MISMO JWT queda habilitado en cuanto se limpia el flag en BD.
+    // Se usa una ruta legible por `teacher` para no confundir el 403 de RBAC
+    // con el bloqueo de clave pendiente.
+    let protected = app
+        .server
+        .get("/api/v1/school-profile")
+        .add_header(user_key, user_value)
+        .await;
+    assert_eq!(protected.status_code(), 200, "{}", protected.text());
+
+    // El administrador no puede resetearse a sí mismo y bloquearse.
+    let current = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key.clone(), value.clone())
+        .await;
+    let current_body = body_json(&current.text());
+    let director_id = current_body["user_id"].as_str().expect("director id");
+    let self_reset = app
+        .server
+        .post(&format!("/api/v1/users/{director_id}/reset-password"))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(self_reset.status_code(), 400, "{}", self_reset.text());
+    assert_eq!(error_code(&self_reset.text()), "cannot_reset_own_password");
 
     let missing = app
         .server
@@ -361,7 +430,6 @@ async fn reset_password_allows_login_with_the_new_password() {
             uuid::Uuid::new_v4()
         ))
         .add_header(key, value)
-        .json(&json!({ "password": "new-password-123" }))
         .await;
     assert_eq!(missing.status_code(), 404);
 }
@@ -428,28 +496,21 @@ async fn teacher_and_administrative_cannot_manage_users() {
             }),
         )
         .await;
-        create_user(
+        let created = create_user(
             &app,
             &token,
             user_payload(
                 employee["id"].as_str().expect("employee id"),
                 username,
                 email,
-                "password123",
             ),
         )
         .await;
+        let temporary = temporary_password(&created);
+        activate_account(&app, email, &temporary).await;
 
-        let login = app
-            .server
-            .post("/api/v1/auth/login")
-            .json(&json!({ "identifier": email, "password": "password123" }))
-            .await;
-        assert_eq!(login.status_code(), 200);
-        let role_token = body_json(&login.text())["token"]
-            .as_str()
-            .expect("token")
-            .to_string();
+        let login = prepare_data::login(&app, email, ACTIVATED_PASSWORD).await;
+        let role_token = login.token;
         let (role_key, role_value) = header(&role_token);
 
         let list = app
@@ -471,7 +532,6 @@ async fn teacher_and_administrative_cannot_manage_users() {
                 employee["id"].as_str().expect("employee id"),
                 "otra.cuenta",
                 "otra.cuenta@test.edu",
-                "password123",
             ))
             .await;
         assert_eq!(
@@ -512,7 +572,6 @@ async fn list_users_q_matches_username_email_and_employee_names_case_insensitive
             maria["id"].as_str().expect("employee id"),
             "maria.gonzalez",
             "maria@test.edu",
-            "password123",
         ),
     )
     .await;
@@ -523,7 +582,6 @@ async fn list_users_q_matches_username_email_and_employee_names_case_insensitive
             pedro["id"].as_str().expect("employee id"),
             "pedro.perez",
             "pedro@test.edu",
-            "password123",
         ),
     )
     .await;
@@ -591,7 +649,6 @@ async fn list_users_filters_by_status_and_rejects_invalid_values() {
                 employee["id"].as_str().expect("employee id"),
                 &format!("usuario.{name}"),
                 &format!("{name}@test.edu"),
-                "password123",
             ),
         )
         .await;

@@ -1,4 +1,5 @@
 use axum::body::Bytes;
+use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
 use stellaria_core::models::users;
 
@@ -448,15 +449,21 @@ async fn current_exposes_the_real_legal_and_job_profile() {
             },
             "account": {
                 "username": "esp.current",
-                "email": "esp.current@test.edu",
-                "password": prepare_data::USER_PASSWORD
+                "email": "esp.current@test.edu"
             }
         }))
         .await;
     assert_eq!(created.status_code(), 201, "{}", created.text());
+    let created_body: Value = serde_json::from_str(&created.text()).expect("valid JSON body");
+    let temporary = created_body["temporary_password"]
+        .as_str()
+        .expect("temporary password")
+        .to_string();
+    assert!(
+        temporary.starts_with("Stellaria") && temporary[9..].chars().all(|c| c.is_ascii_digit())
+    );
 
-    let teacher =
-        prepare_data::login(&app, "esp.current@test.edu", prepare_data::USER_PASSWORD).await;
+    let teacher = prepare_data::login(&app, "esp.current@test.edu", &temporary).await;
     let (key, value) = prepare_data::auth_header(&teacher.token);
     let response = app
         .server
@@ -465,6 +472,7 @@ async fn current_exposes_the_real_legal_and_job_profile() {
         .await;
     assert_eq!(response.status_code(), 200, "{}", response.text());
     let body: Value = serde_json::from_str(&response.text()).expect("valid JSON body");
+    assert_eq!(body["must_change_password"], true);
     assert_eq!(body["first_names"], "Ana");
     assert_eq!(body["last_names"], "Especialista");
     assert_eq!(body["document_type"], "V");
@@ -472,4 +480,55 @@ async fn current_exposes_the_real_legal_and_job_profile() {
     assert_eq!(body["employee_type"], "teacher");
     assert_eq!(body["position"], "Docente de aula");
     assert_eq!(body["specialty"], "Matemática");
+}
+
+// --- Bloqueo por cambio de contraseña pendiente (Etapa 14) -----------------
+
+#[tokio::test]
+async fn password_change_required_allows_only_whitelisted_routes() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+
+    // Se fuerza el flag directamente para probar el gate con un JWT ya emitido:
+    // si el flag viviera en el token, este escenario no lo detectaría.
+    let mut active: users::ActiveModel = login.user.into();
+    active.must_change_password = ActiveValue::Set(true);
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("flag update");
+    let (key, value) = prepare_data::auth_header(&login.token);
+
+    let current = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(current.status_code(), 200, "{}", current.text());
+    let current_body: Value = serde_json::from_str(&current.text()).expect("valid JSON body");
+    assert_eq!(current_body["must_change_password"], true);
+
+    let protected = app
+        .server
+        .get("/api/v1/users")
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(protected.status_code(), 403, "{}", protected.text());
+    let error: Value = serde_json::from_str(&protected.text()).expect("valid JSON body");
+    assert_eq!(error["error"], "password_change_required");
+    // El contrato de errores es `error`, nunca `code`: el interceptor de la SPA
+    // depende de esta clave exacta.
+    assert!(error.get("code").is_none());
+
+    let (status, body) = change_password(
+        &app,
+        &login.token,
+        prepare_data::USER_PASSWORD,
+        "clave-definitiva-456",
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+
+    let protected = app.server.get("/api/v1/users").add_header(key, value).await;
+    assert_eq!(protected.status_code(), 200, "{}", protected.text());
 }
