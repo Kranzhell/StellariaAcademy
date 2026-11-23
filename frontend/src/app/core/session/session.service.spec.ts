@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Permission, Role } from '@core/auth/permissions';
+import { TEST_SESSION_STORAGE_KEY } from '@core/errors/api-error';
 import { LoginResponse } from '@features/identity/identity.types';
 
 import { SessionService } from './session.service';
@@ -51,6 +52,31 @@ describe('SessionService', () => {
       expect(service.role()).toBe(Role.Director);
       expect(service.isLoggedIn()).toBe(true);
       expect(service.expiresAt()?.toISOString()).toBe('2026-07-06T12:00:00.000Z');
+    });
+  });
+
+  describe('mustChangePassword', () => {
+    it('se persiste al iniciar y se limpia tras el cambio sin cerrar la sesión', () => {
+      service.start({ ...makeLogin(Role.Teacher), must_change_password: true });
+      expect(service.mustChangePassword()).toBe(true);
+      expect(
+        JSON.parse(sessionStorage.getItem(TEST_SESSION_STORAGE_KEY) ?? '{}').mustChangePassword,
+      ).toBe(true);
+
+      service.clearMustChangePassword();
+      expect(service.mustChangePassword()).toBe(false);
+      expect(service.isLoggedIn()).toBe(true);
+      expect(
+        JSON.parse(sessionStorage.getItem(TEST_SESSION_STORAGE_KEY) ?? '{}').mustChangePassword,
+      ).toBe(false);
+    });
+
+    it('lo activa el interceptor y se desecha al cerrar sesión', () => {
+      service.start(makeLogin(Role.Teacher));
+      service.markMustChangePassword();
+      expect(service.mustChangePassword()).toBe(true);
+      service.clear();
+      expect(service.mustChangePassword()).toBe(false);
     });
   });
 

@@ -9,7 +9,7 @@ import { Role } from '@core/auth/permissions';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { SessionService } from '@core/session/session.service';
 import { EmployeeResponse, Page } from '@features/directory/directory.types';
-import { UserPage, UserResponse } from '@features/identity/identity.types';
+import { TemporaryPasswordResponse, UserPage, UserResponse } from '@features/identity/identity.types';
 import { environment } from '@env/environment';
 
 import { UsersComponent } from './users.component';
@@ -25,7 +25,13 @@ const user = (overrides: Partial<UserResponse> = {}): UserResponse => ({
   created_at: '2026-01-01T00:00:00Z',
   employee_name: 'Ada Lovelace',
   role: 'teacher',
+  must_change_password: false,
   ...overrides,
+});
+
+const withTemporary = (overrides: Partial<UserResponse> = {}): TemporaryPasswordResponse => ({
+  ...user(overrides),
+  temporary_password: 'Stellaria4829',
 });
 
 const employee = (overrides: Partial<EmployeeResponse> = {}): EmployeeResponse => ({
@@ -281,7 +287,6 @@ describe('UsersComponent', () => {
     component['createForm'].patchValue({
       username: 'grace.hopper',
       email: 'grace@test.edu',
-      password: 'password123',
     });
     fixture.detectChanges();
 
@@ -292,11 +297,15 @@ describe('UsersComponent', () => {
       employee_id: 'emp-2',
       username: 'grace.hopper',
       email: 'grace@test.edu',
-      password: 'password123',
     });
-    req.flush(user({ username: 'grace.hopper' }));
+    req.flush(withTemporary({ username: 'grace.hopper' }));
     fixture.detectChanges();
 
+    expect(query('[data-testid="temporary-password"]').nativeElement.textContent).toContain(
+      'Stellaria4829',
+    );
+    query('[data-testid="temporary-password-done"]').nativeElement.click();
+    fixture.detectChanges();
     firstRequest().flush(userPage([user({ username: 'grace.hopper' })]));
     fixture.detectChanges();
     expect(query('dialog[open]')).toBeNull();
@@ -310,7 +319,6 @@ describe('UsersComponent', () => {
     fixture.componentInstance['createForm'].patchValue({
       username: 'ada.lovelace',
       email: 'ada@test.edu',
-      password: 'password123',
     });
     fixture.detectChanges();
 
@@ -337,7 +345,6 @@ describe('UsersComponent', () => {
     fixture.componentInstance['createForm'].patchValue({
       username: 'grace.hopper',
       email: 'grace@test.edu',
-      password: 'password123',
     });
     fixture.detectChanges();
 
@@ -350,26 +357,50 @@ describe('UsersComponent', () => {
     expect(query('dialog [role="alert"]').nativeElement.textContent).toContain('red local');
   });
 
-  it('restablece la contraseña con la nota visible de red local', async () => {
+  it('genera una clave temporal al restablecer, sin pedir contraseña', async () => {
     await createComponent();
     flushInitial();
 
     query('[data-testid="reset-password"]').nativeElement.click();
     fixture.detectChanges();
     expect(query('[data-testid="lan-note"]').nativeElement.textContent).toContain(
-      'aplica de inmediato en la red del plantel',
+      'deberá cambiarla al entrar',
     );
 
-    fixture.componentInstance['resetForm'].controls.password.setValue('new-password-123');
+    fixture.componentInstance['submitReset']();
     fixture.detectChanges();
-    submitOpenDialog();
 
     const req = http.expectOne(`${api}/users/u-1/reset-password`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ password: 'new-password-123' });
-    req.flush(user());
+    expect(req.request.body).toBeNull();
+    req.flush(withTemporary());
+    fixture.detectChanges();
+    expect(query('[data-testid="temporary-password"]').nativeElement.textContent).toContain(
+      'Stellaria4829',
+    );
+    query('[data-testid="temporary-password-done"]').nativeElement.click();
+    fixture.detectChanges();
+    firstRequest().flush(userPage([user()]));
     fixture.detectChanges();
     expect(query('dialog[open]')).toBeNull();
+  });
+
+  it('muestra el badge Pendiente de cambio y bloquea un segundo reset', async () => {
+    await createComponent();
+    flushInitial([user({ must_change_password: true })]);
+    fixture.detectChanges();
+    expect(query('[data-testid="pending-change-badge"]').nativeElement.textContent).toContain(
+      'Pendiente de cambio',
+    );
+
+    query('[data-testid="reset-password"]').nativeElement.click();
+    fixture.detectChanges();
+    fixture.componentInstance['submitReset']();
+    fixture.detectChanges();
+    expect(query('dialog[open] [role="alert"]').nativeElement.textContent).toContain(
+      'cambio de contraseña pendiente',
+    );
+    http.expectNone(`${api}/users/u-1/reset-password`);
   });
 
   it('pinta tarjetas móviles con los mismos datos y acción', async () => {

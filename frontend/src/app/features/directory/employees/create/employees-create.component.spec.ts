@@ -17,6 +17,16 @@ describe('EmployeesCreateComponent — alta atómica', () => {
   let granted: ReadonlySet<Permission>;
 
   beforeEach(async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function (): void {
+        this.setAttribute('open', '');
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function (): void {
+        this.removeAttribute('open');
+      };
+    }
     granted = new Set([Permission.EmployeeManage, Permission.EmployeeRead, Permission.UserManage]);
     createEmployeeFull = vi.fn(() =>
       of({
@@ -27,6 +37,7 @@ describe('EmployeesCreateComponent — alta atómica', () => {
           person: { first_names: 'Luisa', last_names: 'Gómez' },
         },
         user: { user_id: 'user-new', username: 'luisa.gomez' },
+        temporary_password: 'Stellaria4829',
       }),
     );
     await TestBed.configureTestingModule({
@@ -84,14 +95,12 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     expect(component().accountForm.controls.email.value).toBe('luisa@escuela.local');
   });
 
-  it('no envía si las contraseñas no coinciden', () => {
+  it('no envía si el alias de la cuenta es inválido', () => {
     fillPerson();
     component().toggleAccount();
     component().accountForm.patchValue({
-      username: 'luisa.gomez',
+      username: '1-invalido',
       email: 'luisa@escuela.local',
-      password: 'password123',
-      confirm: 'otra-cosa',
     });
     component().submit();
     expect(createEmployeeFull).not.toHaveBeenCalled();
@@ -103,13 +112,11 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     component().accountForm.patchValue({
       username: 'luisa.gomez',
       email: 'luisa@escuela.local',
-      password: 'password123',
-      confirm: 'password123',
     });
     component().submit();
     expect(createEmployeeFull).toHaveBeenCalledWith(
       expect.objectContaining({
-        account: { username: 'luisa.gomez', email: 'luisa@escuela.local', password: 'password123' },
+        account: { username: 'luisa.gomez', email: 'luisa@escuela.local' },
         employee: expect.objectContaining({ employee_type: 'teacher' }),
       }),
     );
@@ -117,5 +124,31 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     expect(fixture.nativeElement.textContent).toContain('Empleado registrado');
     const cta = fixture.debugElement.query(By.css('[data-testid="assign-courses"]'));
     expect(cta).toBeTruthy();
+  });
+
+  it('muestra la clave temporal sin navegar y solo va a la ficha al pulsar el CTA', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fillPerson();
+    component().toggleAccount();
+    component().accountForm.patchValue({
+      username: 'luisa.gomez',
+      email: 'luisa@escuela.local',
+    });
+    component().submit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Stellaria4829');
+    expect(fixture.debugElement.query(By.css('[data-testid="copy-password"]'))).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="temporary-password-done"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.debugElement.query(By.css('[data-testid="view-employee"]'))).toBeTruthy();
+
+    fixture.debugElement.query(By.css('[data-testid="view-employee"]')).nativeElement.click();
+    expect(navigate).toHaveBeenCalledWith(['/directory/employees', 'emp-new']);
   });
 });

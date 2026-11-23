@@ -318,8 +318,6 @@ describe('EmployeeDetailComponent', () => {
       component['createAccountForm'].patchValue({
         username: 'ada.lovelace',
         email: 'ada@test.edu',
-        password: 'password123',
-        confirmPassword: 'password123',
       });
       fixture.detectChanges();
 
@@ -335,9 +333,17 @@ describe('EmployeeDetailComponent', () => {
         employee_id: employee.id,
         username: 'ada.lovelace',
         email: 'ada@test.edu',
-        password: 'password123',
       });
-      req.flush(account);
+      req.flush({ ...account, must_change_password: true, temporary_password: 'Stellaria4829' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Stellaria4829');
+      fixture.debugElement
+        .query(By.css('[data-testid="temporary-password-done"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${environment.apiBaseUrl}/users?employee_id=${employee.id}`)
+        .flush({ ...emptyUsers, items: [account], total_items: 1 });
       fixture.detectChanges();
 
       const text = fixture.nativeElement.textContent;
@@ -355,24 +361,24 @@ describe('EmployeeDetailComponent', () => {
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
-      component['resetPasswordForm'].patchValue({
-        password: 'new-password-123',
-        confirmPassword: 'new-password-123',
-      });
-      fixture.detectChanges();
-
-      const formEl = fixture.debugElement.query(
-        By.css(`#${component['resetPasswordFormId']}`),
-      ).nativeElement as HTMLFormElement;
-      formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      component['submitResetPassword']();
       fixture.detectChanges();
 
       const req = http.expectOne(
         `${environment.apiBaseUrl}/users/${account.user_id}/reset-password`,
       );
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ password: 'new-password-123' });
-      req.flush(account);
+      expect(req.request.body).toBeNull();
+      req.flush({ ...account, must_change_password: true, temporary_password: 'Stellaria4829' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Stellaria4829');
+      fixture.debugElement
+        .query(By.css('[data-testid="temporary-password-done"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${environment.apiBaseUrl}/users?employee_id=${employee.id}`)
+        .flush({ ...emptyUsers, items: [account], total_items: 1 });
       fixture.detectChanges();
     });
   });

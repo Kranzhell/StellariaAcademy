@@ -261,7 +261,6 @@ export class UsersComponent {
       employee_id: '',
       username: '',
       email: '',
-      password: '',
     });
     this.selectedEmployee.set(null);
     this.employees.set([]);

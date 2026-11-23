@@ -120,6 +120,34 @@ describe('errorInterceptor', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('redirects to the forced password change on 403 password_change_required', () => {
+    session.start({
+      token: 'jwt-test',
+      username: 'docente',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'docente@example.com',
+      role: 'teacher',
+    });
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    for (const path of ['/courses', '/enrollments']) {
+      TestBed.inject(HttpClient).get(path).subscribe({ error: () => undefined });
+    }
+    for (const path of ['/courses', '/enrollments']) {
+      http.expectOne(path).flush(
+        { error: 'password_change_required', description: 'Change your password first' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    }
+
+    expect(session.mustChangePassword()).toBe(true);
+    expect(session.isLoggedIn()).toBe(true);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/identity/change-password', { replaceUrl: true });
+  });
+
   it('delivers 401 from /auth/login to the caller without touching the session', () => {
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     let received: { error?: string } | undefined;

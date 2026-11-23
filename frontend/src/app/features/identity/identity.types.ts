@@ -53,8 +53,9 @@ export interface LoginResponse {
   /// vinculado; se conserva nullable por el contrato del JWT.
   employee_id: string | null;
   role: Role;
-  /** La API permanece bloqueada hasta completar el cambio de contraseña. */
-  must_change_password: boolean;
+  /** La API permanece bloqueada hasta completar el cambio de contraseña.
+   * El backend siempre lo envía; opcional en TS para no romper fixtures. */
+  must_change_password?: boolean;
 }
 
 /** `POST /auth/change-password` — el JWT sigue vigente tras el cambio. */
@@ -81,7 +82,7 @@ export interface CurrentUserProfile {
   position?: string | null;
   specialty?: string | null;
   employee_type?: string | null;
-  must_change_password: boolean;
+  must_change_password?: boolean;
 }
 
 export interface ForgotRequest {
