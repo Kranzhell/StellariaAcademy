@@ -318,6 +318,22 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   puerto en loopback para VS Code Port Forwarding. `smoke.sh` acepta `BASE_URL`
   y verifica SPA, 404 JSON, login, boletín individual y de lote, y logo con
   `ETag`/`304`; `smoke-docker.sh` orquesta up/smoke/down sin borrar el volumen.
+- **Etapa 14 — Clave temporal y cambio obligatorio (ver ADR-0019)**: `POST /users`,
+  `POST /users/{id}/reset-password` (body vacío) y el bloque `account` de
+  `POST /employees/full` **no reciben contraseña**: el backend genera
+  `Stellaria` + 4 dígitos y la devuelve una sola vez en la respuesta. La columna
+  `users.must_change_password` (default `false`; bootstrap/seed quedan `false`)
+  bloquea con `403 password_change_required` toda petición autenticada desde
+  `CurrentUser::from_request_parts`, salvo `POST /auth/change-password` y
+  `GET /auth/current` (whitelist exacta de método + ruta). El flag se resuelve
+  en BD, no en el JWT: al completar el cambio con el mismo token la sesión se
+  habilita sin re-login. `change-password` verifica la clave temporal actual
+  (`400 invalid_current_password`) y limpia el flag en el mismo UPDATE.
+  El reset de la propia cuenta responde `400 cannot_reset_own_password`. La SPA
+  persiste el flag, fuerza `/identity/change-password` fuera del Shell, y el
+  interceptor redirige ante el `403`. Ningún diálogo de administración permite
+  escribir la contraseña final; todos muestran la clave con Copiar (fallback
+  LAN HTTP) y aviso de un solo uso.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
