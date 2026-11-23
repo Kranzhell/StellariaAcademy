@@ -177,12 +177,32 @@ pub fn validate_password(password: &str) -> std::result::Result<(), String> {
 ///
 /// Cuando el alias, el email o la contraseña no cumplen las reglas.
 pub fn validate_register_params(params: &RegisterParams) -> std::result::Result<(), String> {
-    let validator = Validator {
-        username: normalize_username(&params.username),
-        email: normalize_email(&params.email),
-    };
-    validator::Validate::validate(&validator).map_err(|err| err.to_string())?;
+    validate_username_email(&params.username, &params.email)?;
     validate_password(&params.password)
+}
+
+/// Valida alias y email sin exigir contraseña: las altas gestionadas por
+/// Dirección/Coordinación reciben una clave temporal generada por el sistema.
+///
+/// # Errors
+///
+/// Cuando el alias o el email no cumplen las reglas canónicas.
+pub fn validate_username_email(username: &str, email: &str) -> std::result::Result<(), String> {
+    let validator = Validator {
+        username: normalize_username(username),
+        email: normalize_email(email),
+    };
+    validator::Validate::validate(&validator).map_err(|err| err.to_string())
+}
+
+/// Genera la contraseña temporal legible entregada una sola vez al administrador.
+///
+/// `Stellaria` + cuatro dígitos derivados de la entropía de un UUID v4 (el
+/// crate `uuid` ya está en el proyecto, así que no se añade ninguna
+/// dependencia).
+#[must_use]
+pub fn temporary_password() -> String {
+    format!("Stellaria{:04}", Uuid::new_v4().as_u128() % 10_000)
 }
 
 /// Ejecuta una verificación Argon2 de relleno cuando el email no existe.
@@ -510,6 +530,7 @@ impl Model {
     /// Es una primitiva de persistencia: la orquestación (bootstrap, creación
     /// con reglas) vive en `services/identity/`. El `employee_id` se vincula en
     /// la misma inserción cuando el alta crea persona y empleado (bootstrap).
+    /// Las cuentas creadas aquí no exigen cambio de contraseña.
     ///
     /// # Errors
     ///
@@ -521,6 +542,24 @@ impl Model {
         password: &str,
         employee_id: Option<Uuid>,
     ) -> ModelResult<Self> {
+        Self::insert_with_password_flags(db, username, email, password, employee_id, false).await
+    }
+
+    /// Variante para altas con clave temporal: la cuenta nace con
+    /// `must_change_password = true` y el sistema entregará la clave una sola
+    /// vez en la respuesta HTTP.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el hash falla o la inserción viola una restricción.
+    pub(crate) async fn insert_with_password_flags(
+        db: &impl ConnectionTrait,
+        username: &str,
+        email: &str,
+        password: &str,
+        employee_id: Option<Uuid>,
+        must_change_password: bool,
+    ) -> ModelResult<Self> {
         let password_hash = hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?;
 
         users::ActiveModel {
@@ -528,11 +567,26 @@ impl Model {
             email: ActiveValue::set(normalize_email(email)),
             password_hash: ActiveValue::set(password_hash),
             employee_id: ActiveValue::set(employee_id),
+            must_change_password: ActiveValue::set(must_change_password),
             ..Default::default()
         }
         .insert(db)
         .await
         .map_err(ModelError::from)
+    }
+
+    /// Indica si la cuenta debe cambiar su contraseña antes de usar la API.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el usuario no existe o falla la consulta.
+    pub async fn must_change_password(
+        db: &DatabaseConnection,
+        user_id: Uuid,
+    ) -> ModelResult<bool> {
+        let user = users::Entity::find_by_id(user_id).one(db).await?;
+        user.map(|user| user.must_change_password)
+            .ok_or(ModelError::EntityNotFound)
     }
 }
 
@@ -554,19 +608,36 @@ impl ActiveModel {
     ///
     /// Cuando falla el hash o la actualización en base de datos.
     pub async fn reset_password(
+        self,
+        db: &DatabaseConnection,
+        password: &str,
+    ) -> ModelResult<Model> {
+        self.reset_password_flags(db, password, false).await
+    }
+
+    /// Variante para el reset administrativo: fuerza el cambio obligatorio en
+    /// la misma transición (el reset por email conserva el flag del usuario).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla el hash o la actualización en base de datos.
+    pub async fn reset_password_flags(
         mut self,
         db: &DatabaseConnection,
         password: &str,
+        force_change: bool,
     ) -> ModelResult<Model> {
         self.password_hash =
             ActiveValue::set(hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?);
         self.reset_token = ActiveValue::Set(None);
         self.reset_sent_at = ActiveValue::Set(None);
+        self.must_change_password = ActiveValue::Set(force_change);
         self.update(db).await.map_err(ModelError::from)
     }
 
-    /// Cambia la contraseña propia: solo re-hashea y persiste, sin tocar el
-    /// token de recuperación ni invalidar JWTs ya emitidos.
+    /// Cambia la contraseña propia: re-hashea, limpia el flag de cambio
+    /// obligatorio en el mismo UPDATE y conserva el JWT en curso (el flag no
+    /// viaja en el token, se resuelve en base de datos).
     ///
     /// # Errors
     ///
@@ -578,6 +649,7 @@ impl ActiveModel {
     ) -> ModelResult<Model> {
         self.password_hash =
             ActiveValue::set(hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?);
+        self.must_change_password = ActiveValue::Set(false);
         self.update(db).await.map_err(ModelError::from)
     }
 }

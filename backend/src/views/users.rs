@@ -10,47 +10,45 @@ use uuid::Uuid;
 
 use crate::models::{
     _entities::{employees, people, sea_orm_active_enums::UserStatus, users},
-    users::{self as user_rules, RegisterParams},
+    users as user_rules,
 };
 
 /// Payload de `POST /api/v1/users`: habilita el acceso de un empleado.
+/// La contraseña la genera el sistema; Dirección nunca la escribe.
 #[derive(Debug, Deserialize)]
 pub struct CreateUserRequest {
     pub employee_id: Uuid,
     pub username: String,
     pub email: String,
-    pub password: String,
 }
 
 impl CreateUserRequest {
-    /// Aplica la misma normalización y validación de alias, email y
-    /// contraseña que `/auth/bootstrap`.
+    /// Aplica la misma validación de alias y email que `/auth/bootstrap`.
     ///
     /// # Errors
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        user_rules::validate_register_params(&RegisterParams {
-            username: self.username.clone(),
-            email: self.email.clone(),
-            password: self.password.clone(),
-        })
+        user_rules::validate_username_email(&self.username, &self.email)
     }
 }
 
-/// Payload de `POST /api/v1/users/{id}/reset-password`.
-#[derive(Debug, Deserialize)]
-pub struct ResetUserPasswordRequest {
-    pub password: String,
+/// Respuesta de `POST /api/v1/users`: la cuenta más la clave temporal, que
+/// solo se devuelve en esta respuesta (nunca en `GET /users`).
+#[derive(Debug, Serialize)]
+pub struct CreateUserResponse {
+    #[serde(flatten)]
+    pub user: UserResponse,
+    pub temporary_password: String,
 }
 
-impl ResetUserPasswordRequest {
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
-    pub fn validate(&self) -> Result<(), String> {
-        user_rules::validate_password(&self.password)
-    }
+/// Respuesta de `POST /api/v1/users/{id}/reset-password`: misma regla de
+/// exposición única que en el alta.
+#[derive(Debug, Serialize)]
+pub struct ResetUserPasswordResponse {
+    #[serde(flatten)]
+    pub user: UserResponse,
+    pub temporary_password: String,
 }
 
 /// Query string de `GET /api/v1/users`: filtros opcionales por empleado,
@@ -97,6 +95,8 @@ pub struct UserResponse {
     /// Rol RBAC derivado de `employees.employee_type`; `null` sin empleado.
     pub role: Option<String>,
     pub created_at: DateTime<Utc>,
+    /// El usuario debe cambiar su contraseña antes de usar la API.
+    pub must_change_password: bool,
 }
 
 impl UserResponse {
@@ -127,6 +127,7 @@ impl UserResponse {
                 crate::views::directory::employee_type_to_str(employee.employee_type).to_string()
             }),
             created_at: user.created_at.with_timezone(&Utc),
+            must_change_password: user.must_change_password,
         }
     }
 }

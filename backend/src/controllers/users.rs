@@ -10,10 +10,11 @@ use loco_rs::prelude::*;
 use uuid::Uuid;
 
 use crate::{
+    auth::CurrentUser,
     core::authz::{RequirePermission, UserManage, UserRead},
     errors,
     services::identity::users as users_service,
-    views::users::{CreateUserRequest, ListUsersQuery, ResetUserPasswordRequest},
+    views::users::{CreateUserRequest, ListUsersQuery},
 };
 
 #[debug_handler]
@@ -50,11 +51,18 @@ async fn get_user(
 async fn reset_user_password(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<UserManage>,
-    Json(req): Json<ResetUserPasswordRequest>,
 ) -> Result<Response> {
-    req.validate().map_err(errors::validation_error)?;
-    format::json(users_service::reset_password(&ctx, id, &req).await?)
+    // Evita que quien administra se deje sin acceso antes de copiar la clave
+    // temporal: su propia contraseña se cambia desde «Mi cuenta».
+    if user.0.sub == id {
+        return Err(errors::business_rule(
+            "cannot_reset_own_password",
+            "Use the account settings to change your own password",
+        ));
+    }
+    format::json(users_service::reset_password(&ctx, id).await?)
 }
 
 pub fn routes() -> Routes {

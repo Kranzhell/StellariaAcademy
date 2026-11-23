@@ -16,7 +16,8 @@ use crate::{
     views::{
         common::Page,
         users::{
-            CreateUserRequest, ListUsersQuery, ResetUserPasswordRequest, UserResponse, parse_status,
+            CreateUserRequest, CreateUserResponse, ListUsersQuery, ResetUserPasswordResponse,
+            UserResponse, parse_status,
         },
     },
 };
@@ -80,14 +81,15 @@ pub async fn update_username(
 ///
 /// El alias y el email se normalizan y validan con las mismas reglas que
 /// `/auth/bootstrap`; la cuenta queda vinculada por `employee_id` y el rol
-/// efectivo se deriva de `employee_type` al iniciar sesión.
+/// efectivo se deriva de `employee_type` al iniciar sesión. La contraseña
+/// temporal se genera aquí y se devuelve una sola vez al solicitante.
 ///
 /// # Errors
 ///
 /// `404` si el empleado no existe o está borrado; `409
 /// employee_already_has_user`, `username_taken` o `email_taken`; error de
 /// persistencia en otro caso.
-pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<UserResponse> {
+pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<CreateUserResponse> {
     let txn = ctx.db.begin().await?;
 
     let employee = employees::Entity::find_by_id(req.employee_id)
@@ -115,13 +117,23 @@ pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<UserRes
         return Err(errors::email_taken());
     }
 
-    let user =
-        Model::insert_with_password(&txn, &username, &email, &req.password, Some(employee.id))
-            .await
-            .map_err(map_user_insert_violation)?;
+    let temporary_password = users::temporary_password();
+    let user = Model::insert_with_password_flags(
+        &txn,
+        &username,
+        &email,
+        &temporary_password,
+        Some(employee.id),
+        true,
+    )
+    .await
+    .map_err(map_user_insert_violation)?;
     txn.commit().await?;
 
-    Ok(UserResponse::new(&user))
+    Ok(CreateUserResponse {
+        user: UserResponse::new(&user),
+        temporary_password,
+    })
 }
 
 /// Resuelve las personas de los empleados de una página en una sola consulta.
@@ -221,8 +233,7 @@ pub async fn get(ctx: &AppContext, user_id: Uuid) -> Result<UserResponse> {
 pub async fn reset_password(
     ctx: &AppContext,
     user_id: Uuid,
-    req: &ResetUserPasswordRequest,
-) -> Result<UserResponse> {
+) -> Result<ResetUserPasswordResponse> {
     let user = Model::find_by_id(&ctx.db, &user_id.to_string())
         .await
         .map_err(|err| match err {
@@ -230,11 +241,15 @@ pub async fn reset_password(
             other => other.into(),
         })?;
 
+    let temporary_password = users::temporary_password();
     let updated = user
         .into_active_model()
-        .reset_password(&ctx.db, &req.password)
+        .reset_password_flags(&ctx.db, &temporary_password, true)
         .await?;
-    Ok(UserResponse::new(&updated))
+    Ok(ResetUserPasswordResponse {
+        user: UserResponse::new(&updated),
+        temporary_password,
+    })
 }
 
 /// Traduce las violaciones de unicidad de `users` a `409` estables.
