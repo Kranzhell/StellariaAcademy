@@ -44,7 +44,7 @@ pub enum Relation {
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    AssistantTeacher,
+    Employees3,
     #[sea_orm(
         belongs_to = "super::employees::Entity",
         from = "Column::HomeroomTeacherId",
@@ -52,7 +52,7 @@ pub enum Relation {
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    HomeroomTeacher,
+    Employees2,
     #[sea_orm(
         belongs_to = "super::employees::Entity",
         from = "Column::SubstituteTeacherId",
@@ -60,7 +60,7 @@ pub enum Relation {
         on_update = "NoAction",
         on_delete = "Restrict"
     )]
-    SubstituteTeacher,
+    Employees1,
     #[sea_orm(has_many = "super::enrollments::Entity")]
     Enrollments,
     #[sea_orm(has_many = "super::schedule_slots::Entity")]
