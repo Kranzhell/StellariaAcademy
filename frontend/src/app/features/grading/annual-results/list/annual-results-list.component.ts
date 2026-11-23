@@ -40,7 +40,9 @@ export class AnnualResultsListComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  protected readonly canManage = computed(() => this.session.can(Permission.GradeManage));
+  protected readonly canManage = computed(() =>
+    this.session.can(Permission.AnnualResultManage),
+  );
 
   /** Contexto restaurado desde la URL (deep-link). */
   private readonly pendingCourseId: string;

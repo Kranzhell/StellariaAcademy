@@ -55,6 +55,8 @@ export const Permission = {
   EvaluationRead: 'evaluation.read',
   GradeManage: 'grade.manage',
   GradeRead: 'grade.read',
+  TermResultManage: 'term_result.manage',
+  AnnualResultManage: 'annual_result.manage',
   UserManage: 'user.manage',
   UserRead: 'user.read',
   SchoolProfileManage: 'school_profile.manage',

@@ -14,13 +14,15 @@ use uuid::Uuid;
 use crate::{
     auth::CurrentUser,
     core::authz::{
-        EvaluationManage, EvaluationRead, GradeManage, GradeRead, RequirePermission, Role,
+        AnnualResultManage, EvaluationManage, EvaluationRead, GradeManage, GradeRead,
+        RequirePermission, Role,
     },
     errors,
+    models::_entities::sea_orm_active_enums::GradingRegimeType,
     services::{
         grading::{
-            access::GradingAccess, annual, evaluations, gradebook, grades, remediation,
-            report_card, report_pdf, scope, term_results,
+            access::GradingAccess, annual, evaluations, gradebook, grades,
+            load_course_subject_context, remediation, report_card, report_pdf, scope, term_results,
         },
         teaching::teacher_scope::{self, TeacherScope},
     },
@@ -193,9 +195,22 @@ async fn calculate_term_results(
     State(ctx): State<AppContext>,
     Path((course_subject_id, term_id)): Path<(Uuid, Uuid)>,
     user: CurrentUser,
-    _: RequirePermission<GradeManage>,
     Json(req): Json<CalculateTermResultsRequest>,
 ) -> Result<Response> {
+    // Puerta manual: Dirección/Coordinación consolidan (TermResultManage),
+    // Administración solo audita (403) y el docente conserva **únicamente** el
+    // cierre descriptivo de Preescolar de su alcance (`submitDescriptive`).
+    let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
+    match role {
+        Role::Director | Role::Coordinator => {}
+        Role::Administrative => return Err(errors::forbidden()),
+        Role::Teacher => {
+            let context = load_course_subject_context(&ctx.db, course_subject_id).await?;
+            if context.level.grading_regime != GradingRegimeType::Descriptive {
+                return Err(errors::forbidden());
+            }
+        }
+    }
     req.validate().map_err(errors::validation_error)?;
     let access = access_for(&ctx, &user).await?;
     format::json(term_results::calculate(&ctx, course_subject_id, term_id, &req, &access).await?)
@@ -231,7 +246,7 @@ async fn calculate_annual_results(
     State(ctx): State<AppContext>,
     Path(course_subject_id): Path<Uuid>,
     user: CurrentUser,
-    _: RequirePermission<GradeManage>,
+    _: RequirePermission<AnnualResultManage>,
 ) -> Result<Response> {
     let access = access_for(&ctx, &user).await?;
     format::json(annual::calculate(&ctx, course_subject_id, &access).await?)
@@ -265,7 +280,7 @@ async fn apply_remediation(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
     user: CurrentUser,
-    _: RequirePermission<GradeManage>,
+    _: RequirePermission<AnnualResultManage>,
     Json(req): Json<RemediationRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;

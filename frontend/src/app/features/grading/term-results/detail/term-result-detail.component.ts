@@ -35,10 +35,12 @@ export class TermResultDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  /** El supervisor con GradeManage (Director/Coordinator) puede cerrar el
+  /** El supervisor con TermResultManage (Director/Coordinator) puede cerrar el
    *  lapso; la acción vive en el listado. Reservamos la señal para futuras
    *  acciones. */
-  protected readonly canManage = computed(() => this.session.hasPermission(Permission.GradeManage));
+  protected readonly canManage = computed(() =>
+    this.session.hasPermission(Permission.TermResultManage),
+  );
 
   constructor() {
     effect(() => {

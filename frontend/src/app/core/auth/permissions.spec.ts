@@ -67,6 +67,8 @@ describe('roleHasPermission', () => {
         Permission.ScheduleManage,
         Permission.EvaluationManage,
         Permission.GradeManage,
+        Permission.TermResultManage,
+        Permission.AnnualResultManage,
       ];
       for (const permission of deniedManage) {
         expect(roleHasPermission(Role.Administrative, permission)).toBe(false);

@@ -5,10 +5,13 @@
 //! `frontend/src/app/core/auth/permissions.ts`.
 //!
 //! Roles (derivados de `employees.employee_type` en el claim `role`):
-//! - `director` y `coordinator`: todos los permisos.
+//! - `director` y `coordinator`: todos los permisos (salvo la identidad del
+//!   plantel para Coordinación); la consolidación oficial tiene permisos
+//!   propios, separados de la escritura de notas.
 //! - `administrative`: lectura general y gestión de estudiantes, representantes
-//!   e inscripciones.
-//! - `teacher`: lectura general y gestión de evaluaciones/calificaciones.
+//!   e inscripciones; audita notas pero no consolida resultados.
+//! - `teacher`: lectura general, evaluaciones/calificaciones y el cierre
+//!   descriptivo de Preescolar de su alcance.
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
@@ -55,8 +58,8 @@ impl Role {
     pub fn has_permission(&self, perm: Permission) -> bool {
         match self {
             Self::Director => true,
-            // Coordinación conserva todas las competencias salvo la identidad
-            // del plantel: ese permiso es exclusivo de la Dirección (Etapa 12).
+            // Coordinación es "Director 2": conserva todas las competencias
+            // salvo la identidad del plantel, exclusiva de Dirección (Etapa 12).
             Self::Coordinator => !matches!(perm, Permission::SchoolProfileManage),
             Self::Administrative => matches!(
                 perm,
@@ -131,6 +134,8 @@ pub enum Permission {
     EvaluationRead,
     GradeManage,
     GradeRead,
+    TermResultManage,
+    AnnualResultManage,
     UserManage,
     UserRead,
     SchoolProfileManage,
@@ -183,6 +188,8 @@ permission_markers!(
     EvaluationRead,
     GradeManage,
     GradeRead,
+    TermResultManage,
+    AnnualResultManage,
     UserManage,
     UserRead,
     SchoolProfileManage,
@@ -226,7 +233,7 @@ where
 mod tests {
     use super::*;
 
-    const ALL_PERMISSIONS: [Permission; 31] = [
+    const ALL_PERMISSIONS: [Permission; 33] = [
         Permission::AcademicCalendarManage,
         Permission::AcademicCalendarRead,
         Permission::PersonManage,
@@ -255,6 +262,8 @@ mod tests {
         Permission::EvaluationRead,
         Permission::GradeManage,
         Permission::GradeRead,
+        Permission::TermResultManage,
+        Permission::AnnualResultManage,
         Permission::UserManage,
         Permission::UserRead,
         Permission::SchoolProfileManage,
@@ -270,6 +279,8 @@ mod tests {
     #[test]
     fn director_has_all_permissions() {
         assert_eq!(allowed(Role::Director), ALL_PERMISSIONS);
+        assert!(Role::Director.has_permission(Permission::TermResultManage));
+        assert!(Role::Director.has_permission(Permission::AnnualResultManage));
     }
 
     #[test]
