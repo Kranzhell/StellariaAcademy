@@ -32,7 +32,7 @@ import { IconComponent } from '@shared/icon/icon.component';
       (click)="onBackdrop($event)">
       <div class="flex flex-col gap-4 p-6">
         <div class="flex items-start gap-3">
-          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-(--stl-success-bg, var(--stl-info-bg)) text-(--stl-info)">
+          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-(--stl-info-bg) text-(--stl-info)">
             <stl-icon name="key" class="text-xl" />
           </span>
           <div class="flex flex-col gap-1">
