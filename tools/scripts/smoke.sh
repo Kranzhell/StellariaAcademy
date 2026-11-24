@@ -414,6 +414,30 @@ else
     ko "sin año/lapso/materia no se puede verificar la gobernanza de roles"
   fi
 
+  echo "→ Verificando consolidación anual idempotente (sin cerrar el año)…"
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" ]]; then
+    code=$(curl_auth -o "$WORK/annual-1.json" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' -d '{}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/annual-results/calculate")
+    expect_status "POST /school-years/{id}/annual-results/calculate" 200 "$code"
+    expect_contains "consolidación devuelve calculated" '"calculated"' "$WORK/annual-1.json"
+    expect_contains "consolidación devuelve skipped" '"skipped"' "$WORK/annual-1.json"
+
+    code=$(curl_auth -o "$WORK/annual-2.json" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' -d '{}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/annual-results/calculate")
+    expect_status "POST /school-years/{id}/annual-results/calculate (2ª corrida)" 200 "$code"
+    first=$(jq -S '{calculated, skipped}' "$WORK/annual-1.json")
+    second=$(jq -S '{calculated, skipped}' "$WORK/annual-2.json")
+    if [[ "$first" == "$second" ]]; then
+      ok "consolidación anual idempotente en corridas consecutivas"
+    else
+      ko "consolidación anual no idempotente: $first != $second"
+    fi
+  else
+    ko "sin año no se puede verificar la consolidación anual"
+  fi
+
   echo "→ Verificando identidad del plantel (PUT + ETag + 304)…"
   if [[ -n "$TOKEN" ]]; then
     orig_code=$(curl_auth -o "$WORK/logo-original.bin" -D "$WORK/logo-original.headers" \

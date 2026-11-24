@@ -15,9 +15,10 @@ use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
         courses as course_entity,
-        sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
+        sea_orm_active_enums::{AcademicStage, TeacherAssignmentRole, TeacherAssignmentStatus},
         teacher_assignments,
     },
+    academic_levels,
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -131,25 +132,6 @@ async fn level_id(app: &TestApp, token: &str, stage: &str) -> String {
         .find(|level| level["stage"] == stage && level["is_active"] == true)
         .and_then(|level| level["id"].as_str())
         .expect("active level for stage")
-        .to_string()
-}
-
-/// Devuelve el id del primer nivel de una etapa, sin filtrar por `is_active`.
-async fn level_by_stage(app: &TestApp, token: &str, stage: &str) -> String {
-    let (key, value) = header(token);
-    let response = app
-        .server
-        .get("/api/v1/academic-levels")
-        .add_header(key, value)
-        .await;
-    assert_eq!(response.status_code(), 200);
-    let body = body_json(&response.text());
-    let levels = body.as_array().expect("levels should be an array");
-    levels
-        .iter()
-        .find(|level| level["stage"] == stage)
-        .and_then(|level| level["id"].as_str())
-        .expect("level for stage")
         .to_string()
 }
 
@@ -652,7 +634,15 @@ async fn course_creation_is_blocked_on_high_school_levels() {
     let (token, _key, _value) = director_session(&app).await;
     let year = create_year(&app, &token, 2026).await;
     let year_id = id_of(&year);
-    let high_school = level_by_stage(&app, &token, "high_school").await;
+    // Fuera del alcance ya no se lista: se toma el id de la fila sembrada.
+    let high_school = academic_levels::Entity::find()
+        .filter(academic_levels::Column::Stage.eq(AcademicStage::HighSchool))
+        .one(&app.app_context.db)
+        .await
+        .expect("high school level query")
+        .expect("high school level")
+        .id
+        .to_string();
 
     let (key, value) = header(&token);
     let response = app
@@ -666,7 +656,7 @@ async fn course_creation_is_blocked_on_high_school_levels() {
         }))
         .await;
     assert_eq!(response.status_code(), 409);
-    assert_eq!(error_code(&response.text()), "high_school_stage_disabled");
+    assert_eq!(error_code(&response.text()), "academic_level_inactive");
 }
 
 #[tokio::test]
@@ -1582,35 +1572,6 @@ async fn replacing_homeroom_inactivates_previous_primary_and_keeps_specialists()
         music_primary[0].employee_id,
         uuid(&id_of(&specialist)),
         "el especialista queda intacto"
-    );
-}
-
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn high_school_never_auto_assigns_homeroom() {
-    let app = TestApp::spawn().await;
-    let (token, _key, _value) = director_session(&app).await;
-    let year = create_year(&app, &token, 2026).await;
-    let high_school = level_id(&app, &token, "high_school").await;
-    let homeroom = create_employee(&app, &token, "DOC-001", "teacher").await;
-    let course = create_course(
-        &app,
-        &token,
-        &id_of(&year),
-        &high_school,
-        Some(&id_of(&homeroom)),
-        30,
-    )
-    .await;
-    let subject = create_subject(&app, &token, "Física", false).await;
-    let course_subject =
-        add_course_subject(&app, &token, &id_of(&course), &id_of(&subject), None).await;
-
-    assert!(
-        assignments_for_course_subject(&app, &id_of(&course_subject))
-            .await
-            .is_empty(),
-        "Bachillerato exige asignación explícita"
     );
 }
 

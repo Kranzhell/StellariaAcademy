@@ -14,8 +14,9 @@ use crate::common::TestApp;
 
 use super::{
     grading::{
-        add_course_subject, create_course, create_employee, create_enrollment, create_evaluation,
-        create_student, create_subject, level_by_number, publish, terms_of_year,
+        add_course_subject, body_json, create_course, create_employee, create_enrollment,
+        create_evaluation, create_primary_subject, create_student, create_subject, id_of,
+        level_by_number, publish, put_ebra, teacher_session_with_id, terms_of_year,
     },
     prepare_data,
 };
@@ -462,21 +463,19 @@ async fn academic_levels_are_listed_seeded_and_toggleable() {
     let (status, levels) = get_json(&app, "/api/v1/academic-levels", &token).await;
     assert_eq!(status, 200);
     let levels = levels.as_array().expect("levels array");
-    assert_eq!(levels.len(), 15, "los 15 niveles sembrados");
+    assert_eq!(
+        levels.len(),
+        9,
+        "solo Preescolar y Primaria están en el alcance"
+    );
+    assert!(
+        levels.iter().all(|level| level["stage"] != "high_school"),
+        "Bachillerato queda fuera del contrato (ADR-0021)"
+    );
 
     assert_eq!(levels[0]["stage"], "preschool");
     assert_eq!(levels[0]["grading_regime"], "descriptive");
     assert_eq!(levels[0]["is_active"], true);
-
-    let high_school = levels
-        .iter()
-        .find(|level| level["stage"] == "high_school")
-        .expect("high_school level");
-    assert_eq!(high_school["grading_regime"], "quantitative_1_20");
-    assert_eq!(
-        high_school["is_active"], false,
-        "Bachillerato se lista deshabilitado"
-    );
 
     let level_id = levels[0]["id"].as_str().expect("level id");
     let (status, updated) = patch_json(
@@ -494,51 +493,37 @@ async fn academic_levels_are_listed_seeded_and_toggleable() {
 }
 
 #[tokio::test]
-async fn high_school_levels_are_locked_to_inactive() {
+async fn high_school_levels_are_hidden_and_not_editable() {
     let app = TestApp::spawn().await;
     let token = login_token(&app).await;
 
     let (status, levels) = get_json(&app, "/api/v1/academic-levels", &token).await;
     assert_eq!(status, 200);
     let levels = levels.as_array().expect("levels array");
-    let high_school = levels
-        .iter()
-        .find(|level| level["stage"] == "high_school")
-        .expect("high_school level");
-    assert_eq!(
-        high_school["is_active"], false,
-        "Bachillerato se lista siempre deshabilitado"
-    );
-    // El apagado vive en la base desde m0004: no hay normalización en memoria.
+    assert!(levels.iter().all(|level| level["stage"] != "high_school"));
+
+    // Las filas siguen en la base (m0002) pero apagadas (m0004) y fuera del
+    // contrato: ni se listan ni se pueden activar por URL.
     let persisted = academic_levels::Entity::find()
         .filter(academic_levels::Column::Stage.eq(AcademicStage::HighSchool))
-        .filter(academic_levels::Column::IsActive.eq(true))
         .all(&app.app_context.db)
         .await
         .expect("high school levels query");
-    assert!(
-        persisted.is_empty(),
-        "m0004 debe sembrar Bachillerato inactivo en la base"
-    );
-    let level_id = high_school["id"].as_str().expect("level id");
+    assert_eq!(persisted.len(), 6);
+    assert!(persisted.iter().all(|level| !level.is_active));
+    let level_id = persisted[0].id.to_string();
 
-    let (status, body) = patch_json(
+    let (status, _) = patch_json(
         &app,
         &format!("/api/v1/academic-levels/{level_id}"),
         &token,
         json!({ "is_active": true }),
     )
     .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "high_school_stage_disabled");
+    assert_eq!(status, 404);
 
-    let (status, level) =
-        get_json(&app, &format!("/api/v1/academic-levels/{level_id}"), &token).await;
-    assert_eq!(status, 200);
-    assert_eq!(
-        level["is_active"], false,
-        "el detalle también fuerza is_active = false"
-    );
+    let (status, _) = get_json(&app, &format!("/api/v1/academic-levels/{level_id}"), &token).await;
+    assert_eq!(status, 404);
 }
 
 #[tokio::test]
@@ -781,4 +766,123 @@ async fn close_impact_returns_not_found_for_unknown_year_or_term() {
         let (status, body) = get_json(&app, &path, &token).await;
         assert_eq!(status, 404, "{label}: {body}");
     }
+}
+
+#[tokio::test]
+async fn closing_a_school_year_consolidates_open_terms_then_annual_results() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let year = create_year(&app, &token, json!({ "year_start": 2026 })).await;
+    let year_id = year["id"].as_str().expect("year id").to_string();
+    let (status, body) = patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "active" }),
+    )
+    .await;
+    assert_eq!(status, 200, "activar año: {body}");
+
+    let terms = terms_of_year(&app, &token, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        let (status, body) = patch_json(
+            &app,
+            &format!("/api/v1/school-years/{year_id}/terms/{term_id}"),
+            &token,
+            json!({ "is_open": true, "force_open": true }),
+        )
+        .await;
+        assert_eq!(status, 200, "abrir lapso: {body}");
+    }
+
+    let teacher = create_employee(&app, &token, "DOC-YEAR", "teacher").await;
+    let (teacher_token, _) = teacher_session_with_id(&app, &teacher, "doc-year@test.edu").await;
+    let level = level_by_number(&app, &token, "primary", 3).await;
+    create_primary_subject(&app, &token, "Matemática", false).await;
+    let course = create_course(&app, &token, &year_id, &level, Some(&teacher)).await;
+    // La materia se propaga sola al curso de su etapa: se reutiliza el
+    // `course_subject` heredado en vez de darlo de alta dos veces.
+    let (key, value) = prepare_data::auth_header(&token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/subjects?page=1&page_size=100"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let body = body_json(&response.text());
+    let course_subject_id = body["items"][0]["id"]
+        .as_str()
+        .expect("inherited course subject")
+        .to_string();
+    let student = create_student(&app, &token, "EST-YEAR").await;
+    let enrollment = create_enrollment(&app, &token, &student, &course).await;
+
+    for (index, term_id) in term_ids.iter().enumerate() {
+        let evaluation = create_evaluation(
+            &app,
+            &teacher_token,
+            &course_subject_id,
+            term_id,
+            &format!("Indicador {}", index + 1),
+            None,
+        )
+        .await;
+        publish(&app, &teacher_token, &id_of(&evaluation)).await;
+        let (status, body) =
+            put_ebra(&app, &teacher_token, &id_of(&evaluation), &enrollment, "E").await;
+        assert_eq!(status, 200, "nota EBRA: {body}");
+    }
+
+    // El último lapso sigue abierto: el hook debe consolidarlo antes de leer
+    // los tres lapsos para la definitiva anual, dentro de la misma transacción.
+    let (status, body) = patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "closed" }),
+    )
+    .await;
+    assert_eq!(status, 200, "cerrar año: {body}");
+
+    let (_, terms_after) = get_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}/terms"),
+        &token,
+    )
+    .await;
+    for term in terms_after.as_array().expect("terms array") {
+        assert_eq!(term["is_open"], false);
+    }
+
+    let (status, annuals) = get_json(
+        &app,
+        &format!(
+            "/api/v1/course-subjects/{}/annual-results",
+            course_subject_id
+        ),
+        &token,
+    )
+    .await;
+    assert_eq!(status, 200, "resultados anuales: {annuals}");
+    let items = annuals["items"].as_array().expect("annual items");
+    assert_eq!(items.len(), 1, "una fila por materia y estudiante");
+    assert_eq!(items[0]["final_letter"], "A");
+    assert_eq!(items[0]["status"], "passed");
+
+    // El endpoint de oficina es idempotente y funciona con el año cerrado.
+    let path = format!("/api/v1/school-years/{year_id}/annual-results/calculate");
+    let (first_status, first) = post_json(&app, &path, &token, json!({})).await;
+    assert_eq!(first_status, 200, "consolidar: {first}");
+    assert!(first["calculated"].is_number());
+    assert!(first["skipped"].is_number());
+    let (second_status, second) = post_json(&app, &path, &token, json!({})).await;
+    assert_eq!(second_status, 200);
+    assert_eq!(second["calculated"], first["calculated"]);
+    assert_eq!(second["skipped"], first["skipped"]);
 }

@@ -13,10 +13,10 @@ use uuid::Uuid;
 use crate::common::TestApp;
 
 use super::grading::{
-    add_course_subject, annual_results, apply_remediation, body_json, calculate, calculate_annual,
-    create_course, create_employee, create_enrollment, create_evaluation, create_student,
-    create_subject, create_year, header, id_of, level_by_number, open_term, patch_term,
-    patch_year_status, publish, put_ebra, put_quantitative, teacher_session_with_id, terms_of_year,
+    add_course_subject, body_json, create_course, create_employee, create_enrollment,
+    create_evaluation, create_student, create_subject, create_year, header, id_of, level_by_number,
+    open_term, patch_term, patch_year_status, publish, put_ebra, teacher_session_with_id,
+    terms_of_year,
 };
 use super::prepare_data;
 
@@ -232,122 +232,6 @@ async fn homeroom_and_teacher_assignment_changes_are_audited() {
 }
 
 // ── 3. Grading: anulación, cierre anual y reparación ──────────────────────
-
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn grade_void_remediation_and_annual_closure_are_audited() {
-    let app = TestApp::spawn().await;
-    let director = prepare_data::init_user_login(&app).await;
-    let token = director.token.clone();
-    let user_id = director.user.id;
-    let employee_id = director.user.employee_id.expect("director employee");
-
-    let year = create_year(&app, &token, 2026).await;
-    let year_id = id_of(&year);
-    let terms = terms_of_year(&app, &token, &year_id).await;
-    let term_ids: Vec<String> = terms
-        .iter()
-        .map(|term| term["id"].as_str().expect("term id").to_string())
-        .collect();
-    for term_id in &term_ids {
-        open_term(&app, &token, &year_id, term_id).await;
-    }
-
-    let third = level_by_number(&app, &token, "high_school", 3).await;
-    let teacher = create_employee(&app, &token, "DOC-AUDIT-G", "teacher").await;
-    let math = create_subject(&app, &token, "Matemática Auditoría G", false).await;
-    let course_id = create_course(&app, &token, &year_id, &third, Some(&teacher)).await;
-    let course_subject = add_course_subject(&app, &token, &course_id, &math, Some(&teacher)).await;
-
-    let student = create_student(&app, &token, "EST-AUDIT-G").await;
-    let enrollment = create_enrollment(&app, &token, &student, &course_id).await;
-
-    let mut first_evaluation = String::new();
-    for (index, term_id) in term_ids.iter().enumerate() {
-        let evaluation = create_evaluation(
-            &app,
-            &token,
-            &course_subject.id,
-            term_id,
-            &format!("Examen {}", index + 1),
-            Some(100.0),
-        )
-        .await;
-        let evaluation_id = id_of(&evaluation);
-        if index == 0 {
-            first_evaluation = evaluation_id.clone();
-        }
-        publish(&app, &token, &evaluation_id).await;
-        let (status, body) = put_quantitative(&app, &token, &evaluation_id, &enrollment, 8.0).await;
-        assert_eq!(status, 200, "carga de nota falló: {body}");
-        let (status, body) = calculate(&app, &token, &course_subject.id, term_id, json!({})).await;
-        assert_eq!(status, 200, "cierre de lapso falló: {body}");
-    }
-
-    // Anulación con motivo: el resultado ya calculado del lapso se conserva.
-    let (key, value) = header(&token);
-    let response = app
-        .server
-        .post(&format!(
-            "/api/v1/evaluations/{first_evaluation}/grades/{enrollment}/void"
-        ))
-        .add_header(key, value)
-        .json(&json!({ "void_reason": "Error de digitación" }))
-        .await;
-    assert_eq!(
-        response.status_code(),
-        200,
-        "void falló: {}",
-        response.text()
-    );
-
-    let voided = rows_for(&app, "grade.voided").await;
-    assert_eq!(voided.len(), 1);
-    assert_actor(&voided[0], user_id, employee_id);
-    assert_eq!(voided[0].entity_table, "student_evaluation_grades");
-    assert_eq!(voided[0].reason.as_deref(), Some("Error de digitación"));
-    assert!(before(&voided[0])["voided_at"].is_null());
-    assert!(!after(&voided[0])["voided_at"].is_null());
-
-    // Cierre anual: media 8.00 → in_remediation.
-    let (status, body) = calculate_annual(&app, &token, &course_subject.id).await;
-    assert_eq!(status, 200, "cierre anual falló: {body}");
-    assert_eq!(body["calculated"], 1);
-    let annuals = annual_results(&app, &token, &course_subject.id).await;
-    let annual = &annuals["items"][0];
-    let annual_id = annual["id"].as_str().expect("annual id").to_string();
-    assert_eq!(annual["status"], "in_remediation");
-
-    let closures = rows_for(&app, "annual_result.calculated").await;
-    assert_eq!(closures.len(), 1);
-    assert_actor(&closures[0], user_id, employee_id);
-    assert_eq!(closures[0].entity_table, "course_subjects");
-    assert_eq!(closures[0].entity_id.to_string(), course_subject.id);
-    assert_eq!(after(&closures[0])["calculated"], 1);
-
-    // Reparación aprobada con nota y motivo.
-    let (status, body) = apply_remediation(
-        &app,
-        &token,
-        &annual_id,
-        json!({ "remediation_grade": 12.5, "remediation_notes": "Evaluación de revisión" }),
-    )
-    .await;
-    assert_eq!(status, 200, "reparación falló: {body}");
-    assert_eq!(body["status"], "passed_remediation");
-
-    let remediations = rows_for(&app, "annual_result.remediation_applied").await;
-    assert_eq!(remediations.len(), 1);
-    assert_actor(&remediations[0], user_id, employee_id);
-    assert_eq!(remediations[0].entity_table, "annual_subject_results");
-    assert_eq!(remediations[0].entity_id.to_string(), annual_id);
-    assert_eq!(
-        remediations[0].reason.as_deref(),
-        Some("Evaluación de revisión")
-    );
-    assert_eq!(after(&remediations[0])["status"], "passed_remediation");
-    assert_eq!(before(&remediations[0])["status"], "in_remediation");
-}
 
 // ── 4. Grading: corrección con motivo ─────────────────────────────────────
 

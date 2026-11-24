@@ -8,7 +8,6 @@ use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilt
 use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::term_subject_results,
-    courses::{self},
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -507,23 +506,6 @@ async fn put_grade(
     (status, body_json(&response.text()))
 }
 
-pub(super) async fn put_quantitative(
-    app: &TestApp,
-    token: &str,
-    evaluation_id: &str,
-    enrollment_id: &str,
-    grade: f64,
-) -> (u16, Value) {
-    put_grade(
-        app,
-        token,
-        evaluation_id,
-        enrollment_id,
-        &json!({ "quantitative_grade": grade }),
-    )
-    .await
-}
-
 pub(super) async fn put_ebra(
     app: &TestApp,
     token: &str,
@@ -608,150 +590,6 @@ async fn list_evaluations(app: &TestApp, token: &str, course_subject_id: &str) -
 
 // ── 1. Ciclo de vida y tope de pesos en Bachillerato ──────────────────────
 
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn evaluation_lifecycle_and_weight_cap_high_school() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let term = terms_of_year(&app, &director, &year_id).await;
-    let term_id = term[0]["id"].as_str().expect("term id").to_string();
-    open_term(&app, &director, &year_id, &term_id).await;
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let teacher = create_employee(&app, &director, "DOC-EVAL", "teacher").await;
-    let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, None).await;
-    let assigned = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-
-    // Borrador con número autoasignado y peso de 60%.
-    let first = create_evaluation(
-        &app,
-        &director,
-        &assigned.id,
-        &term_id,
-        "Examen",
-        Some(60.0),
-    )
-    .await;
-    assert_eq!(first["status"], "draft");
-    assert_eq!(first["evaluation_number"], 1);
-    assert_eq!(first["weight_percentage"], "60.00");
-    assert!(first["published_at"].is_null());
-
-    // Superar el 100% se rechaza.
-    let (status, body) = post_evaluation(
-        &app,
-        &director,
-        &assigned.id,
-        &json!({
-            "term_id": term_id,
-            "title": "Taller",
-            "weight_percentage": 50.0
-        }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_weight_exceeded");
-
-    let second = create_evaluation(
-        &app,
-        &director,
-        &assigned.id,
-        &term_id,
-        "Taller",
-        Some(40.0),
-    )
-    .await;
-    assert_eq!(second["evaluation_number"], 2);
-
-    let published = set_status(&app, &director, &id_of(&first), "published").await;
-    assert!(!published["published_at"].is_null());
-    publish(&app, &director, &id_of(&second)).await;
-    let closed = set_status(&app, &director, &id_of(&first), "closed").await;
-    assert!(!closed["closed_at"].is_null());
-
-    // Con 60 + 40 no cabe ni un punto más.
-    let (status, body) = post_evaluation(
-        &app,
-        &director,
-        &assigned.id,
-        &json!({
-            "term_id": term_id,
-            "title": "Extra",
-            "weight_percentage": 1.0
-        }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_weight_exceeded");
-
-    // Cancelar libera el peso.
-    let cancelled = set_status(&app, &director, &id_of(&second), "cancelled").await;
-    assert!(!cancelled["closed_at"].is_null());
-    let replacement = create_evaluation(
-        &app,
-        &director,
-        &assigned.id,
-        &term_id,
-        "Proyecto",
-        Some(40.0),
-    )
-    .await;
-
-    // Transición inválida y edición fuera de borrador.
-    let (status, body) = patch_evaluation(
-        &app,
-        &director,
-        &id_of(&replacement),
-        &json!({ "status": "closed" }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_status_invalid");
-
-    let (status, body) =
-        patch_evaluation(&app, &director, &id_of(&first), &json!({ "title": "Otro" })).await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_status_invalid");
-
-    // No se mezcla estado con campos.
-    let (status, body) = patch_evaluation(
-        &app,
-        &director,
-        &id_of(&replacement),
-        &json!({ "status": "published", "title": "Mezcla" }),
-    )
-    .await;
-    assert_eq!(status, 400);
-    assert_eq!(body["error"], "validation_error");
-
-    // Borrado: solo borradores.
-    let (key, value) = header(&director);
-    let not_draft = app
-        .server
-        .delete(&format!("/api/v1/evaluations/{}", id_of(&first)))
-        .add_header(key, value)
-        .await;
-    assert_eq!(not_draft.status_code(), 409);
-    assert_eq!(error_code(&not_draft.text()), "evaluation_status_invalid");
-
-    let (key, value) = header(&director);
-    let deleted = app
-        .server
-        .delete(&format!("/api/v1/evaluations/{}", id_of(&replacement)))
-        .add_header(key, value)
-        .await;
-    assert_eq!(deleted.status_code(), 204);
-    let (key, value) = header(&director);
-    let missing = app
-        .server
-        .get(&format!("/api/v1/evaluations/{}", id_of(&replacement)))
-        .add_header(key, value)
-        .await;
-    assert_eq!(missing.status_code(), 404);
-}
-
 // ── 2. El régimen de cada etapa manda en el tipo de nota ──────────────────
 
 #[tokio::test]
@@ -785,12 +623,25 @@ async fn grade_regime_enforcement_by_stage() {
     let student = create_student(&app, &director, "EST-REG-1").await;
     let primary_enrollment = create_enrollment(&app, &director, &student, &primary_course).await;
 
-    let (status, body) = put_quantitative(
+    // La escala 1–20 ya no existe en el contrato: se rechaza en validación.
+    let (status, body) = put_grade(
         &app,
         &teacher_token,
         &id_of(&primary_eval),
         &primary_enrollment,
-        15.0,
+        &json!({ "quantitative_grade": 15.0 }),
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_eq!(body["error"], "validation_error");
+
+    // El tipo correcto de otra etapa sigue siendo un conflicto de régimen.
+    let (status, body) = put_grade(
+        &app,
+        &teacher_token,
+        &id_of(&primary_eval),
+        &primary_enrollment,
+        &json!({ "descriptive_progress": "consolidated" }),
     )
     .await;
     assert_eq!(status, 409);
@@ -806,7 +657,6 @@ async fn grade_regime_enforcement_by_stage() {
     .await;
     assert_eq!(status, 200, "EBRA en Primaria: {body}");
     assert_eq!(body["qualitative_ebra"], "E");
-    assert!(body["quantitative_grade"].is_null());
 
     let (status, body) = put_ebra(
         &app,
@@ -846,12 +696,23 @@ async fn grade_regime_enforcement_by_stage() {
     let kid = create_student(&app, &director, "EST-REG-2").await;
     let preschool_enrollment = create_enrollment(&app, &director, &kid, &preschool_course).await;
 
-    let (status, body) = put_quantitative(
+    let (status, body) = put_grade(
         &app,
         &preschool_token,
         &id_of(&preschool_eval),
         &preschool_enrollment,
-        15.0,
+        &json!({ "quantitative_grade": 15.0 }),
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_eq!(body["error"], "validation_error");
+
+    let (status, body) = put_grade(
+        &app,
+        &preschool_token,
+        &id_of(&preschool_eval),
+        &preschool_enrollment,
+        &json!({ "qualitative_ebra": "E" }),
     )
     .await;
     assert_eq!(status, 409);
@@ -881,195 +742,9 @@ async fn grade_regime_enforcement_by_stage() {
     assert_eq!(body["error"], "validation_error");
 }
 
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn grade_regime_enforcement_high_school() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let term = terms_of_year(&app, &director, &year_id).await;
-    let term_id = term[0]["id"].as_str().expect("term id").to_string();
-    let second_term = term[1]["id"].as_str().expect("term id").to_string();
-    open_term(&app, &director, &year_id, &term_id).await;
-    open_term(&app, &director, &year_id, &second_term).await;
-
-    let teacher = create_employee(&app, &director, "DOC-REG-HS", "teacher").await;
-
-    // ── Bachillerato: 1.00–20.00 ──────────────────────────────────────────
-    let high_school = level_by_number(&app, &director, "high_school", 3).await;
-    let physics = create_subject(&app, &director, "Física", false).await;
-    let hs_course = create_course(&app, &director, &year_id, &high_school, None).await;
-    let hs_cs = add_course_subject(&app, &director, &hs_course, &physics, Some(&teacher)).await;
-    let hs_eval =
-        create_evaluation(&app, &director, &hs_cs.id, &term_id, "Examen", Some(100.0)).await;
-    publish(&app, &director, &id_of(&hs_eval)).await;
-    let teen = create_student(&app, &director, "EST-REG-3").await;
-    let hs_enrollment = create_enrollment(&app, &director, &teen, &hs_course).await;
-
-    let (status, body) = put_ebra(&app, &director, &id_of(&hs_eval), &hs_enrollment, "E").await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "grade_regime_mismatch");
-
-    for out_of_range in [0.0, 20.5] {
-        let (status, body) = put_quantitative(
-            &app,
-            &director,
-            &id_of(&hs_eval),
-            &hs_enrollment,
-            out_of_range,
-        )
-        .await;
-        assert_eq!(status, 400, "nota {out_of_range}: {body}");
-        assert_eq!(body["error"], "validation_error");
-    }
-
-    let (status, body) =
-        put_quantitative(&app, &director, &id_of(&hs_eval), &hs_enrollment, 15.25).await;
-    assert_eq!(status, 200, "nota numérica: {body}");
-    assert_eq!(body["quantitative_grade"], "15.25");
-
-    // La nota no se puede cargar en una evaluación no publicada.
-    let draft_eval = create_evaluation(
-        &app,
-        &director,
-        &hs_cs.id,
-        &second_term,
-        "Borrador",
-        Some(100.0),
-    )
-    .await;
-    let (status, body) =
-        put_quantitative(&app, &director, &id_of(&draft_eval), &hs_enrollment, 10.0).await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_not_published");
-}
-
 // ── 3. Una nota anulada se excluye del denominador ────────────────────────
 
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn grade_voiding_excludes_from_term_calculation() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let term = terms_of_year(&app, &director, &year_id).await;
-    let term_id = term[0]["id"].as_str().expect("term id").to_string();
-    open_term(&app, &director, &year_id, &term_id).await;
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let teacher = create_employee(&app, &director, "DOC-VOID", "teacher").await;
-    let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, None).await;
-    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-
-    let first = create_evaluation(&app, &director, &cs.id, &term_id, "Examen 1", Some(60.0)).await;
-    let second = create_evaluation(&app, &director, &cs.id, &term_id, "Examen 2", Some(40.0)).await;
-    publish(&app, &director, &id_of(&first)).await;
-    publish(&app, &director, &id_of(&second)).await;
-
-    let student = create_student(&app, &director, "EST-VOID").await;
-    let enrollment = create_enrollment(&app, &director, &student, &course).await;
-    put_quantitative(&app, &director, &id_of(&first), &enrollment, 12.0).await;
-    put_quantitative(&app, &director, &id_of(&second), &enrollment, 16.0).await;
-
-    // Promedio con ambas: 0.6*12 + 0.4*16 = 13.60.
-    let (status, body) = calculate(&app, &director, &cs.id, &term_id, json!({})).await;
-    assert_eq!(status, 200, "cierre con ambas notas: {body}");
-    assert_eq!(body["calculated"], 1);
-    assert_eq!(
-        term_results(&app, &director, &cs.id, &term_id).await["items"][0]["quantitative_final"],
-        "13.60"
-    );
-
-    // Anular la segunda: el denominador pasa a 60% y el resultado es 12.00.
-    let (key, value) = header(&director);
-    let voided = app
-        .server
-        .post(&format!(
-            "/api/v1/evaluations/{}/grades/{enrollment}/void",
-            id_of(&second)
-        ))
-        .add_header(key, value)
-        .json(&json!({ "void_reason": "Inasistencia justificada" }))
-        .await;
-    assert_eq!(voided.status_code(), 200);
-    let voided_body = body_json(&voided.text());
-    assert!(!voided_body["voided_at"].is_null());
-    assert_eq!(voided_body["void_reason"], "Inasistencia justificada");
-
-    let (status, body) = calculate(&app, &director, &cs.id, &term_id, json!({})).await;
-    assert_eq!(status, 200, "cierre tras anular: {body}");
-    let results = term_results(&app, &director, &cs.id, &term_id).await;
-    assert_eq!(results["items"][0]["quantitative_final"], "12.00");
-
-    // Volver a anular la misma nota es un conflicto.
-    let (key, value) = header(&director);
-    let again = app
-        .server
-        .post(&format!(
-            "/api/v1/evaluations/{}/grades/{enrollment}/void",
-            id_of(&second)
-        ))
-        .add_header(key, value)
-        .json(&json!({ "void_reason": "Otra vez" }))
-        .await;
-    assert_eq!(again.status_code(), 409);
-    assert_eq!(error_code(&again.text()), "grade_already_voided");
-}
-
 // ── 4. Cierre de Bachillerato: decimal exacto y pesos completos ───────────
-
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn term_result_high_school_exact_decimal_no_ceil() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let terms = terms_of_year(&app, &director, &year_id).await;
-    let first_term = terms[0]["id"].as_str().expect("term id").to_string();
-    let second_term = terms[1]["id"].as_str().expect("term id").to_string();
-    open_term(&app, &director, &year_id, &first_term).await;
-    open_term(&app, &director, &year_id, &second_term).await;
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let teacher = create_employee(&app, &director, "DOC-CEIL", "teacher").await;
-    let math = create_subject(&app, &director, "Matemática", false).await;
-    let course = create_course(&app, &director, &year_id, &third, None).await;
-    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-    let student = create_student(&app, &director, "EST-CEIL").await;
-    let enrollment = create_enrollment(&app, &director, &student, &course).await;
-
-    // 33.33 + 33.33 + 33.34 = 100.00 con notas 14.00, 14.25 y 14.50.
-    let evaluations = [
-        ("Examen 1", 33.33_f64, 14.00_f64),
-        ("Examen 2", 33.33, 14.25),
-        ("Examen 3", 33.34, 14.50),
-    ];
-    for (title, weight, grade) in evaluations {
-        let evaluation =
-            create_evaluation(&app, &director, &cs.id, &first_term, title, Some(weight)).await;
-        publish(&app, &director, &id_of(&evaluation)).await;
-        put_quantitative(&app, &director, &id_of(&evaluation), &enrollment, grade).await;
-    }
-
-    let (status, body) = calculate(&app, &director, &cs.id, &first_term, json!({})).await;
-    assert_eq!(status, 200, "cierre exacto: {body}");
-    assert_eq!(body["calculated"], 1);
-    let results = term_results(&app, &director, &cs.id, &first_term).await;
-    assert_eq!(
-        results["items"][0]["quantitative_final"], "14.25",
-        "el cierre de lapso conserva decimales, sin CEIL"
-    );
-
-    // Segundo lapso con pesos incompletos: no se puede cerrar.
-    let incomplete =
-        create_evaluation(&app, &director, &cs.id, &second_term, "Único", Some(99.99)).await;
-    publish(&app, &director, &id_of(&incomplete)).await;
-    let (status, body) = calculate(&app, &director, &cs.id, &second_term, json!({})).await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "evaluation_weights_incomplete");
-}
 
 // ── 5. Primaria EBRA y Preescolar descriptivo ─────────────────────────────
 
@@ -1114,7 +789,6 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
     assert_eq!(status, 200, "cierre EBRA: {body}");
     let primary_results = term_results(&app, &director, &primary_cs.id, &term_id).await;
     assert_eq!(primary_results["items"][0]["qualitative_ebra"], "E");
-    assert!(primary_results["items"][0]["quantitative_final"].is_null());
 
     // El resumen descriptivo no cabe en Primaria (CHECK de un solo tipo).
     let (status, body) = calculate(
@@ -1186,7 +860,6 @@ async fn term_result_primary_ebra_consolidation_and_preschool_descriptive() {
         preschool_results["items"][0]["descriptive_summary"],
         "Se integra al grupo y participa en las actividades."
     );
-    assert!(preschool_results["items"][0]["quantitative_final"].is_null());
     assert!(preschool_results["items"][0]["qualitative_ebra"].is_null());
 }
 
@@ -1646,25 +1319,6 @@ pub(super) async fn annual_results(app: &TestApp, token: &str, course_subject_id
     body_json(&response.text())
 }
 
-pub(super) async fn apply_remediation(
-    app: &TestApp,
-    token: &str,
-    annual_result_id: &str,
-    payload: Value,
-) -> (u16, Value) {
-    let (key, value) = header(token);
-    let response = app
-        .server
-        .post(&format!(
-            "/api/v1/annual-results/{annual_result_id}/remediation"
-        ))
-        .add_header(key, value)
-        .json(&payload)
-        .await;
-    let status = response.status_code().as_u16();
-    (status, body_json(&response.text()))
-}
-
 async fn report_card(app: &TestApp, token: &str, enrollment_id: &str) -> (u16, Value) {
     let (key, value) = header(token);
     let response = app
@@ -1725,233 +1379,7 @@ fn scope_item<'a>(scope: &'a Value, course_subject_id: &str) -> &'a Value {
 
 // ── 8. Anual de Bachillerato: media exacta de 3 lapsos y CEIL ─────────────
 
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn annual_result_high_school_three_terms_average_and_ceil() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let terms = terms_of_year(&app, &director, &year_id).await;
-    let term_ids: Vec<String> = terms
-        .iter()
-        .map(|term| term["id"].as_str().expect("term id").to_string())
-        .collect();
-    for term_id in &term_ids {
-        open_term(&app, &director, &year_id, term_id).await;
-    }
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let teacher = create_employee(&app, &director, "DOC-ANUAL-CEIL", "teacher").await;
-    let math = create_subject(&app, &director, "Matemática Anual", false).await;
-    let course = create_course(&app, &director, &year_id, &third, None).await;
-    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-
-    let nine = create_student(&app, &director, "EST-ANUAL-9").await;
-    let ten = create_student(&app, &director, "EST-ANUAL-10").await;
-    let nine_enrollment = create_enrollment(&app, &director, &nine, &course).await;
-    let ten_enrollment = create_enrollment(&app, &director, &ten, &course).await;
-
-    for (index, term_id) in term_ids.iter().enumerate() {
-        let evaluation = create_evaluation(
-            &app,
-            &director,
-            &cs.id,
-            term_id,
-            &format!("Examen {}", index + 1),
-            Some(100.0),
-        )
-        .await;
-        publish(&app, &director, &id_of(&evaluation)).await;
-        put_quantitative(&app, &director, &id_of(&evaluation), &nine_enrollment, 9.0).await;
-        put_quantitative(&app, &director, &id_of(&evaluation), &ten_enrollment, 9.01).await;
-        let (status, body) = calculate(&app, &director, &cs.id, term_id, json!({})).await;
-        assert_eq!(status, 200, "cierre del lapso {index}: {body}");
-    }
-
-    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
-    assert_eq!(status, 200, "cierre anual: {body}");
-    assert_eq!(body["calculated"], 2);
-    assert_eq!(body["skipped"], 0);
-
-    let results = annual_results(&app, &director, &cs.id).await;
-    let nine_result = annual_for(&results, &nine_enrollment);
-    assert_eq!(nine_result["status"], "in_remediation");
-    assert_eq!(nine_result["regular_grade"], "9.00");
-    assert_eq!(nine_result["final_grade"], 9);
-    assert!(nine_result["final_letter"].is_null());
-
-    let ten_result = annual_for(&results, &ten_enrollment);
-    assert_eq!(ten_result["status"], "passed");
-    assert_eq!(ten_result["regular_grade"], "9.01");
-    assert_eq!(
-        ten_result["final_grade"], 10,
-        "CEIL(9.01) redondea a 10 y aprueba"
-    );
-}
-
 // ── 9. Reparación de Bachillerato y rechazo por régimen/estado ────────────
-
-#[tokio::test]
-#[ignore = "TODO: high_school_stage_disabled"]
-async fn annual_result_high_school_remediation_lifecycle() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let year = create_year(&app, &director, 2026).await;
-    let year_id = id_of(&year);
-    let terms = terms_of_year(&app, &director, &year_id).await;
-    let term_ids: Vec<String> = terms
-        .iter()
-        .map(|term| term["id"].as_str().expect("term id").to_string())
-        .collect();
-    for term_id in &term_ids {
-        open_term(&app, &director, &year_id, term_id).await;
-    }
-    let third = level_by_number(&app, &director, "high_school", 3).await;
-    let teacher = create_employee(&app, &director, "DOC-REPA", "teacher").await;
-    let math = create_subject(&app, &director, "Matemática Repa", false).await;
-    let course = create_course(&app, &director, &year_id, &third, None).await;
-    let cs = add_course_subject(&app, &director, &course, &math, Some(&teacher)).await;
-
-    let approves = create_student(&app, &director, "EST-REPA-OK").await;
-    let fails = create_student(&app, &director, "EST-REPA-FAIL").await;
-    let already_passed = create_student(&app, &director, "EST-REPA-PASS").await;
-    let approves_enrollment = create_enrollment(&app, &director, &approves, &course).await;
-    let fails_enrollment = create_enrollment(&app, &director, &fails, &course).await;
-    let passed_enrollment = create_enrollment(&app, &director, &already_passed, &course).await;
-
-    for (index, term_id) in term_ids.iter().enumerate() {
-        let evaluation = create_evaluation(
-            &app,
-            &director,
-            &cs.id,
-            term_id,
-            &format!("Examen {}", index + 1),
-            Some(100.0),
-        )
-        .await;
-        publish(&app, &director, &id_of(&evaluation)).await;
-        put_quantitative(
-            &app,
-            &director,
-            &id_of(&evaluation),
-            &approves_enrollment,
-            8.0,
-        )
-        .await;
-        put_quantitative(
-            &app,
-            &director,
-            &id_of(&evaluation),
-            &fails_enrollment,
-            8.75,
-        )
-        .await;
-        put_quantitative(
-            &app,
-            &director,
-            &id_of(&evaluation),
-            &passed_enrollment,
-            15.0,
-        )
-        .await;
-        calculate(&app, &director, &cs.id, term_id, json!({})).await;
-    }
-    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
-    assert_eq!(status, 200, "cierre anual: {body}");
-
-    let results = annual_results(&app, &director, &cs.id).await;
-    let approves_id = id_of(annual_for(&results, &approves_enrollment));
-    let fails_id = id_of(annual_for(&results, &fails_enrollment));
-    let passed_id = id_of(annual_for(&results, &passed_enrollment));
-
-    // Reparación aprobada: 12.50 → CEIL 13 y passed_remediation.
-    let (status, body) = apply_remediation(
-        &app,
-        &director,
-        &approves_id,
-        json!({ "remediation_grade": 12.5, "remediation_notes": "Evaluación de revisión" }),
-    )
-    .await;
-    assert_eq!(status, 200, "reparación aprobada: {body}");
-    assert_eq!(body["status"], "passed_remediation");
-    assert_eq!(body["remediation_grade"], "12.50");
-    assert_eq!(body["final_grade"], 13);
-
-    let (status, body) = apply_remediation(
-        &app,
-        &director,
-        &approves_id,
-        json!({ "remediation_grade": 14.0 }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "annual_result_not_in_remediation");
-
-    // Reparación reprobada: 7.20 → failed y definitiva CEIL 8.
-    let (status, body) = apply_remediation(
-        &app,
-        &director,
-        &fails_id,
-        json!({ "remediation_grade": 7.2 }),
-    )
-    .await;
-    assert_eq!(status, 200, "reparación reprobada: {body}");
-    assert_eq!(body["status"], "failed");
-    assert_eq!(body["remediation_grade"], "7.20");
-    assert_eq!(body["final_grade"], 8);
-
-    // Un alumno ya aprobado no entra a reparación.
-    let (status, body) = apply_remediation(
-        &app,
-        &director,
-        &passed_id,
-        json!({ "remediation_grade": 15.0 }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "annual_result_not_in_remediation");
-
-    // Primaria: el cierre anual existe, pero la reparación se rechaza por régimen.
-    let primary = level_by_number(&app, &director, "primary", 3).await;
-    let language = create_subject(&app, &director, "Lengua Repa", false).await;
-    let primary_course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
-    let primary_cs = add_course_subject(&app, &director, &primary_course, &language, None).await;
-    let kid = create_student(&app, &director, "EST-REPA-PRIM").await;
-    let kid_enrollment = create_enrollment(&app, &director, &kid, &primary_course).await;
-    for (index, term_id) in term_ids.iter().enumerate() {
-        let evaluation = create_evaluation(
-            &app,
-            &director,
-            &primary_cs.id,
-            term_id,
-            &format!("Indicador {}", index + 1),
-            None,
-        )
-        .await;
-        publish(&app, &director, &id_of(&evaluation)).await;
-        put_ebra(&app, &director, &id_of(&evaluation), &kid_enrollment, "E").await;
-        calculate(&app, &director, &primary_cs.id, term_id, json!({})).await;
-    }
-    let (status, body) = calculate_annual(&app, &director, &primary_cs.id).await;
-    assert_eq!(status, 200, "cierre anual primaria: {body}");
-    let primary_results = annual_results(&app, &director, &primary_cs.id).await;
-    let primary_annual = id_of(annual_for(&primary_results, &kid_enrollment));
-    let (status, body) = apply_remediation(
-        &app,
-        &director,
-        &primary_annual,
-        json!({ "remediation_grade": 12.0 }),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "remediation_regime_invalid");
-
-    // Año cerrado: el cierre anual deja de estar permitido.
-    close_year(&app, &director, &year_id).await;
-    let (status, body) = calculate_annual(&app, &director, &cs.id).await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "school_year_closed");
-}
 
 // ── 10. Primaria: literal integral del grado y boletín incompleto ─────────
 
@@ -2938,10 +2366,10 @@ async fn report_pdf_is_restricted_to_the_homeroom_teacher() {
 }
 
 #[tokio::test]
-async fn report_pdf_third_term_renders_and_high_school_is_rejected() {
+async fn report_pdf_third_term_renders() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
-    let (_first, third, _teacher, course, enrollment_id, _year_id, _writer) =
+    let (_first, third, _teacher, _course, enrollment_id, _year_id, _writer) =
         report_pdf_fixture(&app, &director, "FINAL").await;
 
     let (key, value) = header(&director);
@@ -2954,38 +2382,6 @@ async fn report_pdf_third_term_renders_and_high_school_is_rejected() {
         .await;
     assert_eq!(response.status_code(), 200, "{}", response.text());
     assert!(response.as_bytes().starts_with(b"%PDF-"));
-
-    // El formato de Bachillerato no existe: se rechaza igual que el resto de
-    // endpoints de la Etapa 6, aunque el curso se haya insertado directamente.
-    let levels = levels(&app, &director).await;
-    let high_school = levels
-        .iter()
-        .find(|level| level["stage"] == "high_school")
-        .and_then(|level| level["id"].as_str())
-        .expect("nivel de Bachillerato")
-        .to_string();
-    let course_row = courses::Entity::find_by_id(uuid(&course))
-        .one(&app.app_context.db)
-        .await
-        .expect("curso")
-        .expect("curso");
-    let mut active: courses::ActiveModel = course_row.into();
-    active.academic_level_id = ActiveValue::Set(uuid(&high_school));
-    active
-        .update(&app.app_context.db)
-        .await
-        .expect("cambio de nivel");
-
-    let (key, value) = header(&director);
-    let response = app
-        .server
-        .get(&format!(
-            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={third}"
-        ))
-        .add_header(key, value)
-        .await;
-    assert_eq!(response.status_code(), 409);
-    assert_eq!(error_code(&response.text()), "high_school_stage_disabled");
 }
 
 #[tokio::test]
@@ -3104,6 +2500,8 @@ async fn strict_roles_govern_grade_mutations_and_preschool_observations() {
         let (status, _) = void_grade(&app, token, &evaluation_id, &enrollment).await;
         assert_eq!(status, 403, "anular nota desde oficina");
 
+        // AnnualResultManage firma el anual; la puerta manual del cálculo de
+        // lapso permite a Dirección/Coordinación consolidar sin TermResultManage.
         let (status, _) = calculate_annual(&app, token, &course_subject.id).await;
         let (term_status, _) =
             calculate(&app, token, &course_subject.id, &term_id, json!({})).await;
