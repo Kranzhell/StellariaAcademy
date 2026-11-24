@@ -9,6 +9,7 @@ import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import {
+  AnnualConsolidationResponse,
   AcademicTermResponse,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
@@ -47,6 +48,10 @@ export class SchoolYearDetailComponent {
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.AcademicCalendarManage));
+  /** Solo Dirección y Coordinación firman las definitivas anuales. */
+  protected readonly canConsolidate = computed(() =>
+    this.session.can(Permission.AnnualResultManage),
+  );
 
   protected readonly schoolYear = signal<SchoolYearResponse | null>(null);
   protected readonly terms = signal<AcademicTermResponse[]>([]);
@@ -75,6 +80,13 @@ export class SchoolYearDetailComponent {
   protected readonly impactError = signal<string | null>(null);
   protected readonly termSubmitting = signal(false);
   protected readonly termDialogError = signal<string | null>(null);
+
+  // ── Consolidación anual de oficina (ADR-0021) ────────────────────────────
+
+  protected readonly annualDialogOpen = signal(false);
+  protected readonly annualSubmitting = signal(false);
+  protected readonly annualError = signal<string | null>(null);
+  protected readonly annualResult = signal<AnnualConsolidationResponse | null>(null);
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
@@ -263,6 +275,53 @@ export class SchoolYearDetailComponent {
           this.transitionSubmitting.set(false);
           this.transitionError.set(
             getApiErrorMessage(err, 'No se pudo cambiar el estado del año.'),
+          );
+        },
+      });
+  }
+
+  // ── Consolidación anual ──────────────────────────────────────────────────
+
+  protected openAnnualConsolidation(): void {
+    this.annualError.set(null);
+    this.annualResult.set(null);
+    this.successMessage.set(null);
+    this.annualDialogOpen.set(true);
+  }
+
+  protected closeAnnualConsolidation(): void {
+    if (this.annualSubmitting()) return;
+    this.annualDialogOpen.set(false);
+    this.annualError.set(null);
+  }
+
+  protected onAnnualDialogOpenChange(open: boolean): void {
+    if (!open) this.closeAnnualConsolidation();
+  }
+
+  protected confirmAnnualConsolidation(): void {
+    const year = this.schoolYear();
+    if (!year || this.annualSubmitting()) return;
+    this.annualSubmitting.set(true);
+    this.annualError.set(null);
+    this.academicCalendar
+      .consolidateAnnualResults(year.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (summary) => {
+          this.annualSubmitting.set(false);
+          this.annualDialogOpen.set(false);
+          this.annualResult.set(summary);
+          this.successMessage.set(
+            `Consolidadas ${summary.calculated} definitivas anuales · ${summary.skipped} omitidos.`,
+          );
+        },
+        error: (err) => {
+          this.annualSubmitting.set(false);
+          this.annualError.set(
+            getApiErrorStatus(err) === 0
+              ? 'Sin conexión con la red local del plantel. Revisa el cableado o el Wi-Fi y vuelve a intentar.'
+              : getApiErrorMessage(err, 'No se pudieron consolidar las definitivas anuales.'),
           );
         },
       });

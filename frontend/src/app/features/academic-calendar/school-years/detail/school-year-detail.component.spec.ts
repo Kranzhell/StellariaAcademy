@@ -65,15 +65,15 @@ describe('SchoolYearDetailComponent', () => {
 
   afterEach(() => http.verify());
 
-  function renderWithId(id: string): void {
+  function renderWithId(id: string, role: 'director' | 'administrative' = 'director'): void {
     TestBed.inject(SessionService).start({
       token: 'jwt-test',
       username: 'director',
       expires_at: '2030-01-01T00:00:00Z',
       user_id: '00000000-0000-0000-0000-000000000001',
       employee_id: null,
-      email: 'director@example.com',
-      role: 'director',
+      email: role === 'director' ? 'director@example.com' : 'admin@example.com',
+      role,
     });
     fixture = TestBed.createComponent(SchoolYearDetailComponent);
     fixture.componentRef.setInput('id', id);
@@ -513,5 +513,67 @@ describe('SchoolYearDetailComponent', () => {
       By.css('[data-testid="save-school-year"]'),
     ).nativeElement as HTMLButtonElement;
     expect(saveBtn.disabled).toBe(true);
+  });
+
+  it('muestra «Consolidar cierre anual» solo a AnnualResultManage', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+    expect(fixture.debugElement.query(By.css('[data-testid="consolidate-annual"]'))).not.toBeNull();
+
+    fixture.destroy();
+    renderWithId(schoolYearFixture.id, 'administrative');
+    flushInitialLoad();
+    expect(fixture.debugElement.query(By.css('[data-testid="consolidate-annual"]'))).toBeNull();
+  });
+
+  it('consolida el cierre anual y muestra calculated / skipped', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+    (fixture.debugElement.query(By.css('[data-testid="consolidate-annual"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const confirm = fixture.debugElement.query(
+      By.css('[data-testid="annual-consolidation-dialog"] [data-testid="confirm-neutral"]'),
+    );
+    expect(confirm).not.toBeNull();
+    (confirm.nativeElement as HTMLButtonElement).click();
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/annual-results/calculate`,
+    );
+    expect(req.request.method).toBe('POST');
+    req.flush({ calculated: 3, skipped: 1 });
+    fixture.detectChanges();
+
+    const result = fixture.debugElement.query(
+      By.css('[data-testid="annual-consolidation-result"]'),
+    );
+    expect(result).not.toBeNull();
+    expect(result.nativeElement.textContent).toContain('3');
+    expect(result.nativeElement.textContent).toContain('1');
+  });
+
+  it('informa de red local cuando la consolidación anual falla sin conexión', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+    (fixture.debugElement.query(By.css('[data-testid="consolidate-annual"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const confirm = fixture.debugElement.query(
+      By.css('[data-testid="annual-consolidation-dialog"] [data-testid="confirm-neutral"]'),
+    );
+    (confirm.nativeElement as HTMLButtonElement).click();
+    http
+      .expectOne(
+        `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/annual-results/calculate`,
+      )
+      .flush({}, { status: 0, statusText: 'Unknown Error' });
+    fixture.detectChanges();
+
+    const error = fixture.debugElement.query(
+      By.css('[data-testid="annual-consolidation-dialog"] [data-testid="confirm-error"]'),
+    );
+    expect(error).not.toBeNull();
+    expect(error.nativeElement.textContent).toContain('red local');
   });
 });

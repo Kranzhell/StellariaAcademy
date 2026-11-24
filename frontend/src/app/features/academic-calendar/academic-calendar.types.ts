@@ -89,14 +89,17 @@ export interface TermCloseImpactResponse {
   enrollments_without_result: number;
 }
 
+/** Resultado de la consolidación anual idempotente de un año escolar. */
+export interface AnnualConsolidationResponse {
+  calculated: number;
+  skipped: number;
+}
+
 // ── Academic levels ─────────────────────────────────────────────────────────
 
-export type AcademicStage = 'preschool' | 'primary' | 'high_school';
+export type AcademicStage = 'preschool' | 'primary';
 
-export type GradingRegime =
-  | 'descriptive'
-  | 'qualitative_primary'
-  | 'quantitative_1_20';
+export type GradingRegime = 'descriptive' | 'qualitative_primary';
 
 export interface AcademicLevelResponse {
   id: string;
@@ -118,14 +121,12 @@ export interface UpdateAcademicLevelRequest {
 export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
   preschool: 'Preescolar',
   primary: 'Primaria',
-  high_school: 'Bachillerato',
 };
 
 /** Etiqueta legible en español para un régimen de calificación. */
 export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
   descriptive: 'Descriptivo (preescolar)',
   qualitative_primary: 'Cualitativo E/B/R/A (primaria)',
-  quantitative_1_20: 'Numérico 1–20 (bachillerato)',
 };
 
 /** Etiqueta legible en español para el estado de un año escolar. */

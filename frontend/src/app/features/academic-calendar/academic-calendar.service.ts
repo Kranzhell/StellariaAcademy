@@ -3,6 +3,7 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AnnualConsolidationResponse,
   AcademicLevelResponse,
   AcademicTermResponse,
   CreateSchoolYearRequest,
@@ -69,6 +70,14 @@ export class AcademicCalendarService {
     body: UpdateSchoolYearRequest,
   ): Observable<SchoolYearResponse> {
     return this.http.patch<SchoolYearResponse>(`/school-years/${id}`, body);
+  }
+
+  /** Consolida las definitivas anuales del año. Idempotente, sin cambiar su estado. */
+  consolidateAnnualResults(id: string): Observable<AnnualConsolidationResponse> {
+    return this.http.post<AnnualConsolidationResponse>(
+      `/school-years/${id}/annual-results/calculate`,
+      {},
+    );
   }
 
   // ── Academic terms (nested under school-year) ───────────────────────────

@@ -67,6 +67,16 @@
               Cerrar año
             </button>
           }
+          @if (canConsolidate()) {
+            <button
+              type="button"
+              data-testid="consolidate-annual"
+              (click)="openAnnualConsolidation()"
+              [disabled]="annualSubmitting()"
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
+              Consolidar cierre anual
+            </button>
+          }
           <button
             type="button"
             (click)="saveSchoolYear()"
@@ -225,6 +235,11 @@
     @if (successMessage(); as msg) {
       <p class="text-sm text-(--stl-success) bg-(--stl-card) border border-(--stl-success) rounded-lg px-3 py-2" role="status">
         {{ msg }}
+        @if (annualResult(); as result) {
+          <span data-testid="annual-consolidation-result" class="tabular-nums">
+            (calculated: {{ result.calculated }} · skipped: {{ result.skipped }})
+          </span>
+        }
       </p>
     }
     @if (errorMessage(); as err) {
@@ -244,6 +259,18 @@
       (confirm)="confirmTransition()"
       (cancel)="closeTransition()"
       (openChange)="onTransitionOpenChange($event)" />
+
+    <stl-confirm-dialog
+      data-testid="annual-consolidation-dialog"
+      [open]="annualDialogOpen()"
+      title="Consolidar cierre anual"
+      message="Se recalcularán las definitivas anuales de las materias de Preescolar y Primaria del año. La operación es idempotente y no cambia el estado del año."
+      confirmLabel="Consolidar"
+      [submitting]="annualSubmitting()"
+      [errorMessage]="annualError()"
+      (confirm)="confirmAnnualConsolidation()"
+      (cancel)="closeAnnualConsolidation()"
+      (openChange)="onAnnualDialogOpenChange($event)" />
 
     <div class="term-close-dialog-host">
       <stl-confirm-dialog
