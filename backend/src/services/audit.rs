@@ -50,6 +50,8 @@ impl AuditActor {
 pub mod action {
     /// Transición `planned → active` o `active → closed` de `school_years`.
     pub const SCHOOL_YEAR_STATUS_CHANGED: &str = "school_year.status_changed";
+    /// Consolidación anual de definitivas disparada desde el año escolar.
+    pub const SCHOOL_YEAR_ANNUAL_CONSOLIDATED: &str = "school_year.annual_results_consolidated";
     /// Activación o desactivación de `academic_terms.force_open`.
     pub const TERM_FORCE_OPEN_CHANGED: &str = "academic_term.force_open_changed";
     /// Reemplazo o desvinculación de `courses.homeroom_teacher_id`.

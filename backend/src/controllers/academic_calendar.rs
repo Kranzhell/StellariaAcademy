@@ -11,7 +11,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::CurrentUser,
-    core::authz::{AcademicCalendarManage, AcademicCalendarRead, RequirePermission},
+    core::authz::{
+        AcademicCalendarManage, AcademicCalendarRead, AnnualResultManage, RequirePermission,
+    },
     errors,
     services::{
         academic_calendar::{levels, terms, years},
@@ -65,6 +67,18 @@ async fn update_school_year(
     params.validate().map_err(errors::validation_error)?;
     let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
     format::json(years::update(&ctx, id, &params, &actor).await?)
+}
+
+/// Consolidación anual de oficina: idempotente, sin mutar el estado del año.
+#[debug_handler]
+async fn consolidate_annual_results(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<AnnualResultManage>,
+) -> Result<Response> {
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(years::consolidate_annual_results(&ctx, id, &actor).await?)
 }
 
 // ── Academic terms (nested under school year) ──────────────────────────────
@@ -150,6 +164,10 @@ pub fn routes() -> Routes {
         .add(
             "/school-years/{id}",
             get(get_school_year).patch(update_school_year),
+        )
+        .add(
+            "/school-years/{id}/annual-results/calculate",
+            post(consolidate_annual_results),
         )
         .add("/school-years/{year_id}/terms", get(list_terms))
         .add(

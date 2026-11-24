@@ -25,16 +25,15 @@ use crate::{
         _entities::sea_orm_active_enums::{
             AnnualResultStatus, GradingRegimeType, QualitativeFinalLetter,
         },
-        academic_terms,
+        academic_levels, academic_terms,
         annual_subject_results::{ActiveModel, Model},
         course_subjects, student_evaluation_grades, term_subject_results,
     },
     services::{
-        audit::{self, action},
+        audit::{self, AuditActor, action},
         enrollments::ensure_year_open,
         grading::{
-            access::GradingAccess,
-            begin_txn,
+            CourseSubjectContext, access::GradingAccess, begin_txn,
             calc::{ebra_rank, final_letter_from_score, simple_average},
             load_course_subject_context,
             summaries::GradingIdentityLoader,
@@ -72,11 +71,35 @@ pub async fn calculate(
         .lock_exclusive()
         .one(&txn)
         .await?;
+    let response = calculate_for_course_subject(
+        &txn,
+        &context,
+        access.actor_employee_id(),
+        &access.audit_actor(),
+        now,
+    )
+    .await?;
+    txn.commit().await?;
+    Ok(response)
+}
 
+/// Consolidación anual de una materia dentro de una transacción ya abierta.
+///
+/// La lógica es pura de dominio: no valida permisos ni año abierto, para poder
+/// reutilizarla tanto desde el endpoint de oficina como desde el cierre del año
+/// escolar. El upsert es idempotente.
+async fn calculate_for_course_subject(
+    db: &impl ConnectionTrait,
+    context: &CourseSubjectContext,
+    actor: Option<Uuid>,
+    audit_actor: &AuditActor,
+    now: DateTimeWithTimeZone,
+) -> Result<AnnualCalculationResponse> {
+    let course_subject_id = context.course_subject.id;
     let terms = academic_terms::Entity::find()
         .filter(academic_terms::Column::SchoolYearId.eq(context.course.school_year_id))
         .order_by_asc(academic_terms::Column::TermNumber)
-        .all(&txn)
+        .all(db)
         .await?;
     if terms.len() != 3 {
         return Err(errors::business_conflict(
@@ -86,14 +109,14 @@ pub async fn calculate(
     }
 
     let term_results =
-        term_subject_results::Model::list_for_course_subject(&txn, course_subject_id).await?;
+        term_subject_results::Model::list_for_course_subject(db, course_subject_id).await?;
     let results_by_key: HashMap<(Uuid, Uuid), &term_subject_results::Model> = term_results
         .iter()
         .map(|result| ((result.enrollment_id, result.term_id), result))
         .collect();
 
     let grades =
-        student_evaluation_grades::Model::list_valid_for_course_subject(&txn, course_subject_id)
+        student_evaluation_grades::Model::list_valid_for_course_subject(db, course_subject_id)
             .await?;
     let mut letters_by_enrollment: HashMap<Uuid, Vec<Decimal>> = HashMap::new();
     for (grade, _) in grades {
@@ -107,7 +130,7 @@ pub async fn calculate(
 
     let mut calculated = 0_u64;
     let mut skipped = 0_u64;
-    for enrollment in list_active_enrollments(&txn, context.course.id).await? {
+    for enrollment in list_active_enrollments(db, context.course.id).await? {
         if collect_terms(&terms, &results_by_key, enrollment.id).is_none() {
             skipped += 1;
             continue;
@@ -144,20 +167,12 @@ pub async fn calculate(
                 final_letter: None,
             },
         };
-        upsert_result(
-            &txn,
-            enrollment.id,
-            course_subject_id,
-            values,
-            access.actor_employee_id(),
-            now,
-        )
-        .await?;
+        upsert_result(db, enrollment.id, course_subject_id, values, actor, now).await?;
         calculated += 1;
     }
     audit::record(
-        &txn,
-        &access.audit_actor(),
+        db,
+        audit_actor,
         &audit::AuditEvent::new(
             "course_subjects",
             course_subject_id,
@@ -169,7 +184,70 @@ pub async fn calculate(
         })),
     )
     .await?;
-    txn.commit().await?;
+    Ok(AnnualCalculationResponse {
+        calculated,
+        skipped,
+    })
+}
+
+/// Consolida las definitivas de todas las materias vigentes de un año escolar.
+///
+/// Solo participan los niveles de Preescolar y Primaria; las filas legacy de
+/// Bachillerato quedan fuera del alcance. Devuelve el total de filas escritas y
+/// omitidas para que el llamador pueda informarlas.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta o el cálculo de una materia.
+pub(crate) async fn ensure_annual_results_for_year(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+    actor: Option<Uuid>,
+    audit_actor: &AuditActor,
+    now: DateTimeWithTimeZone,
+) -> Result<AnnualCalculationResponse> {
+    // El cierre automático no bloquea años atípicos: sin los 3 lapsos oficiales
+    // no hay definitiva que consolidar (el endpoint explícito sí lo rechaza).
+    let terms = academic_terms::Entity::find()
+        .filter(academic_terms::Column::SchoolYearId.eq(school_year_id))
+        .all(db)
+        .await?;
+    if terms.len() != 3 {
+        return Ok(AnnualCalculationResponse {
+            calculated: 0,
+            skipped: 0,
+        });
+    }
+
+    let pairs = course_subjects::Model::list_active_for_school_year(db, school_year_id).await?;
+    let mut calculated = 0_u64;
+    let mut skipped = 0_u64;
+    for (course_subject, course) in pairs {
+        let Some(course) = course else {
+            continue;
+        };
+        let Some(level) = academic_levels::Entity::find_by_id(course.academic_level_id)
+            .one(db)
+            .await?
+        else {
+            continue;
+        };
+        if !matches!(
+            level.grading_regime,
+            GradingRegimeType::QualitativePrimary | GradingRegimeType::Descriptive
+        ) {
+            continue;
+        }
+        let context = CourseSubjectContext {
+            course_subject,
+            course,
+            level,
+        };
+        let summary =
+            calculate_for_course_subject(db, &context, actor, audit_actor, now).await?;
+        calculated += summary.calculated;
+        skipped += summary.skipped;
+    }
     Ok(AnnualCalculationResponse {
         calculated,
         skipped,

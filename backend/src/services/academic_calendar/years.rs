@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, TransactionTrait, entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait,
+    entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -16,13 +17,17 @@ use crate::{
         academic_terms::{self, ActiveModel as TermActive},
         school_years::{ActiveModel as SchoolYearActive, Model as SchoolYear},
     },
-    services::audit::{self, AuditActor, action},
+    services::{
+        audit::{self, AuditActor, action},
+        grading,
+    },
     views::{
         academic_calendar::{
             CreateSchoolYearRequest, ListSchoolYearsQuery, SchoolYearResponse,
             UpdateSchoolYearRequest, parse_status, status_to_str,
         },
         common::Page,
+        grading::AnnualCalculationResponse,
     },
 };
 
@@ -290,7 +295,32 @@ pub async fn update(
     let updated = active.update(&txn).await?;
 
     if closing {
-        crate::models::academic_terms::Model::close_open_in_year(&txn, id).await?;
+        // Orden transaccional: primero se consolidan los lapsos que se cierran
+        // (Primaria) y después el cierre anual lee esas definitivas.
+        let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+        let open_terms = academic_terms::Entity::find()
+            .filter(academic_terms::Column::SchoolYearId.eq(id))
+            .filter(academic_terms::Column::IsOpen.eq(true))
+            .all(&txn)
+            .await?;
+        for term in &open_terms {
+            grading::term_results::ensure_primary_results_for_term(
+                &txn,
+                term.id,
+                actor.employee_id,
+                now,
+            )
+            .await?;
+        }
+        academic_terms::Model::close_open_in_year(&txn, id).await?;
+        grading::annual::ensure_annual_results_for_year(
+            &txn,
+            id,
+            actor.employee_id,
+            actor,
+            now,
+        )
+        .await?;
     }
 
     if let Some(target) = status_transition {
@@ -306,6 +336,44 @@ pub async fn update(
 
     txn.commit().await?;
     response_with_counts(&ctx.db, &updated).await
+}
+
+/// Consolida las definitivas anuales de un año escolar sin cambiar su estado.
+///
+/// Es idempotente: cada materia hace upsert por `(enrollment, course_subject)`.
+/// Lo invoca oficina desde el detalle del año, incluso con el año cerrado.
+///
+/// # Errors
+///
+/// `404` si el año no existe; error de BD en la consolidación.
+pub async fn consolidate_annual_results(
+    ctx: &AppContext,
+    id: Uuid,
+    actor: &AuditActor,
+) -> Result<AnnualCalculationResponse> {
+    let _year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let txn = ctx.db.begin().await?;
+    let summary = grading::annual::ensure_annual_results_for_year(
+        &txn,
+        id,
+        actor.employee_id,
+        actor,
+        now,
+    )
+    .await?;
+    audit::record(
+        &txn,
+        actor,
+        &audit::AuditEvent::new("school_years", id, action::SCHOOL_YEAR_ANNUAL_CONSOLIDATED)
+            .after(serde_json::json!({
+                "calculated": summary.calculated,
+                "skipped": summary.skipped,
+            })),
+    )
+    .await?;
+    txn.commit().await?;
+    Ok(summary)
 }
 
 /// Fechas oficiales de los tres lapsos, recortadas al rango del año.
