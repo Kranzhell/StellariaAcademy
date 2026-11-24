@@ -194,23 +194,19 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `teacher_already_assigned_in_year`, `specialty_already_assigned_in_year`,
   `subject_not_specialty`,
   `student_already_enrolled_in_year`, `student_already_enrolled_in_course`,
-  `enrollment_invalid_status_transition`, `high_school_stage_disabled`,
-  `academic_level_inactive` y `course_no_active_enrollments` (boletines PDF).
+  `enrollment_invalid_status_transition`, `academic_level_inactive` y
+  `course_no_active_enrollments` (boletines PDF).
   La administración de cuentas (`/api/v1/users`) añade
   `employee_already_has_user` y `username_taken`, y reutiliza `email_taken`.
-- **Etapa 6 — Bachillerato apagado (TODO a futuro)**: solo Preescolar y
-  Primaria están operativos. `PATCH /academic-levels/{id}` sobre `high_school`
-  y `POST /courses` sobre un nivel `high_school` responden
-  `409 high_school_stage_disabled`; desde `m0004` los niveles de esa etapa
-  quedan `is_active = false` **en la base** (sin normalización en memoria) y un
-  nivel inactivo responde `409 academic_level_inactive`. El seeder siembra solo
-  materias de Preescolar/Primaria y traslada la segunda sección demo a 4.º
-  Grado. La UI muestra «Próximamente (No habilitado)», excluye la etapa del alta
-  de cursos y oculta pesos fuera de `quantitative_1_20`. El motor de cálculo
-  cuantitativo y la reparación **no se borran**: sus tests HTTP quedan con
-  `#[ignore = "TODO: high_school_stage_disabled"]`. Reactivar = retirar los
-  candados de los tres servicios + UI + los flags `applies_to_*` (ver ADR-0008 y
-  ADR-0012).
+- **Alcance cerrado — solo Educación Inicial (Preescolar) y Primaria
+  (ADR-0021)**: Bachillerato, la escala 1–20, los pesos de evaluación y la
+  reparación anual se retiraron de servicios, contratos y UI. `GET
+  /academic-levels` filtra en SQL los niveles `high_school` (siguen sembrados e
+  inactivos en la BD desde `m0002`/`m0004`, sin migración nueva) y su detalle
+  responde `404` por URL; un nivel inactivo responde `409
+  academic_level_inactive`. El esquema conserva columnas y valores de ENUM
+  legacy sin uso; el contrato se cierra en código. No hay tests ignorados de
+  Bachillerato. ADR-0008 y ADR-0012 quedan como histórico del apagado.
 - **Etapa 7 — Modelo SAGAC (materias, pensum y especialistas)**: la UI ya no
   escribe `code`; `POST/PATCH /subjects` recibe `applies_to_preschool` y
   `applies_to_primary` (`primary` por defecto, al menos una obligatoria) y el
@@ -235,8 +231,9 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   y `409 subject_not_specialty`. Ver ADR-0011 y ADR-0012.
 - **Etapa 8 — Saneamiento `m0004` (equipo de aula y etapas en columnas)**: la
   migración `m0004_course_team_and_subject_stages` añade
-  `subjects.applies_to_preschool`/`applies_to_primary`, apaga Bachillerato en la
-  base y agrega `courses.assistant_teacher_id`/`substitute_teacher_id`. El
+  `subjects.applies_to_preschool`/`applies_to_primary`, dejó Bachillerato
+  inactivo en la base (hoy fuera del contrato, ADR-0021) y agrega
+  `courses.assistant_teacher_id`/`substitute_teacher_id`. El
   «equipo de aula» (Guía, Auxiliar, Suplente) es mutuamente excluyente por
   docente y año junto con Especialista; los índices únicos parciales
   `ux_courses_one_{homeroom,assistant,substitute}_per_year` blindan los
@@ -257,8 +254,7 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `/grading/gradebook`). `POST …/evaluations` acepta `auto_publish: true` para
   nacer `published`; una evaluación publicada se edita, y solo se borra sin notas
   (`409 evaluation_has_grades`). La Planilla crea indicadores, los edita/cierra
-  por columna y consolida el lapso sin salir. Anuales ocultan reparación y
-  promedios `1–20` (motor intacto). Ver ADR-0013.
+  por columna y consolida el lapso sin salir. Ver ADR-0013.
 - **Etapa 10 — Pulido de UX docente (ver ADR-0014)**: la Planilla ya **no** muestra
   la columna «Definitiva del Lapso» ni botón de consolidación en Primaria: cada
   alta/reemplazo/anulación de nota EBRA (`services/grading/grades.rs`) recalcula
@@ -287,7 +283,6 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   auxiliares y suplentes). Lote en una sola pasada con `#pagebreak(weak: true)`,
   ordenado por apellidos; sin matrículas activas responde `409
   course_no_active_enrollments` y un fallo individual aborta el lote.
-  Bachillerato responde `409 high_school_stage_disabled` (sin formato numérico).
   El literal del 3.er Momento se calcula al vuelo con el helper compartido con
   el boletín JSON; se descarta el algoritmo del 70 % del legado. UI: botones
   individual/lote en `/grading/report-card` y en el Panel del Docente Guía;
@@ -334,6 +329,15 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   interceptor redirige ante el `403`. Ningún diálogo de administración permite
   escribir la contraseña final; todos muestran la clave con Copiar (fallback
   LAN HTTP) y aviso de un solo uso.
+- **Calificaciones consolidadas (ver ADR-0021)**: el sidebar de oficina solo
+  tiene **Auditoría de notas** (`/grading`) y **Boletines**
+  (`/grading/report-card`). «Planilla», «Resultados por lapso» y «Resultados
+  anuales» salen del menú; las dos últimas URLs redirigen a `/grading` y la
+  Planilla sigue como detalle de auditoría con breadcrumb
+  `Auditoría de notas › Planilla` y botón `← Volver a Auditoría` para roles
+  globales (nunca para `Teacher`). `AnnualResultManage` conserva la firma del
+  cierre anual; `TermResultManage` se eliminó. Las vistas
+  `features/grading/term-results/` y `annual-results/` no existen.
 - **Paginación**: `page` / `page_size` con `PageResponse` de Loco.
 - **Enrollments (Fase 4)**: el régimen de calificación (`grading_regime`) se
   deriva de `academic_level.stage` y **nunca** se elige en formularios. En
@@ -378,19 +382,17 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `services/grading/{access,evaluations,grades,term_results,preschool,calc}.rs`,
   `controllers/grading.rs` fino y DTOs en `views/grading/`. Toda escritura
   exige año abierto (`409 school_year_closed`) y lapso abierto o con
-  `force_open` (`409 academic_term_closed`). Los pesos y promedios se calculan
-  con `rust_decimal` (half-up a 2 decimales), nunca `f64`.
+  `force_open` (`409 academic_term_closed`). Los promedios EBRA se calculan con
+  `rust_decimal` (half-up a 2 decimales), nunca `f64`.
   **Evaluaciones**: `draft → published → closed | cancelled` (terminales, sin
-  reapertura); `evaluation_number` y `created_by` los deriva el servicio; el
-  peso solo existe en Bachillerato y la suma de evaluaciones no canceladas no
-  supera 100% (`409 evaluation_weight_exceeded`). El cierre de lapso considera
-  evaluaciones `published`/`closed`.
+  reapertura); `evaluation_number` y `created_by` los deriva el servicio. No hay
+  pesos: la columna `weight_percentage` es legacy del esquema. El cierre de lapso
+  considera evaluaciones `published`/`closed`.
   **Notas** (`student_evaluation_grades`, append-only): exactamente un tipo por
-  régimen (numérica 1.00–20.00, EBRA `E/B/R/A` o progreso descriptivo); corregir
+  régimen (EBRA `E/B/R/A` o progreso descriptivo); corregir
   anula la vigente y crea otra con `supersedes_grade_id`; anular exige motivo y
   la nota anulada se excluye del denominador del lapso (nunca se usa `0`).
-  **Cierre de lapso**: Bachillerato promedia exacto y exige pesos == 100%
-  (`409 evaluation_weights_incomplete`); Primaria sintetiza EBRA por moda
+  **Cierre de lapso**: Primaria sintetiza EBRA por moda
   (desempate `E > B > R > A`); Preescolar persiste el `descriptive_summary`
   enviado por el docente. **TeacherScope**: escribir exige asignación activa
   (`403 forbidden` fuera de alcance); la guía solo lee con
@@ -400,28 +402,24 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   `evaluation_has_grades` (borrado de una evaluación con notas; solo se puede
   cerrar/cancelar).
 - **Grading (Fase 6b)**: servicios en
-  `services/grading/{annual,remediation,report_card,scope,gradebook}.rs` y DTOs
-  en `views/grading/`; sin migraciones nuevas. **Cierre anual**
+  `services/grading/{annual,report_card,scope,gradebook}.rs` y DTOs en
+  `views/grading/`; sin migraciones nuevas. **Cierre anual**
   (`POST /course-subjects/{id}/annual-result/calculate`): exige año abierto y
   que el estudiante tenga los 3 lapsos calculados (quien no los tenga se omite
-  y se reporta en `skipped`). Bachillerato: media exacta de los 3
-  `quantitative_final` → `regular_grade`, `final_grade = CEIL(regular_grade)`
-  entero `1..=20`; `>= 10` → `passed`, `< 10` → `in_remediation`. Primaria:
-  literal `A`–`E` consolidando las notas válidas de las evaluaciones
-  `published`/`closed` de los 3 lapsos (`E=4, B=3, R=2, A=1`; umbrales
-  `>=3.50 A`, `>=2.75 B`, `>=2.00 C`, `>=1.25 D`, resto `E`); `A..=D` →
-  `passed`, `E` → `failed`; nunca reparación. Preescolar: cierre descriptivo por
-  lote con estado `promoted`. **Reparación**
-  (`POST /annual-results/{id}/remediation`): solo Bachillerato y solo desde
-  `in_remediation` (`409 remediation_regime_invalid` /
-  `409 annual_result_not_in_remediation`); `>= 10` → `passed_remediation`,
-  `< 10` → `failed`, y `final_grade` pasa a `CEIL(remediation_grade)`.
+  y se reporta en `skipped`). Primaria: literal `A`–`E` consolidando las notas
+  válidas de las evaluaciones `published`/`closed` de los 3 lapsos (`E=4, B=3,
+  R=2, A=1`; umbrales `>=3.50 A`, `>=2.75 B`, `>=2.00 C`, `>=1.25 D`, resto
+  `E`); `A..=D` → `passed`, `E` → `failed`. Preescolar: cierre descriptivo por
+  lote con estado `promoted`. El cierre del año escolar consolida primero los
+  lapsos abiertos que se cierran y después las definitivas anuales, en la misma
+  transacción; `POST /school-years/{id}/annual-results/calculate` expone la
+  misma operación de forma idempotente para Dirección/Coordinación.
   **Boletín** (`GET /enrollments/{id}/report-card`): lo leen los roles globales
   y el Docente Guía / Profesor Guía del curso (`via_homeroom_view`); un docente
   con asignación en otra materia recibe `403`. Expone los 3 lapsos, el anual por
-  materia, el promedio general de Bachillerato y el literal integral de
-  Primaria (calculado al vuelo sobre todas las materias × 3 lapsos; si falta un
-  lapso o materia → `409 report_card_incomplete`). **`GET /my-scope` y
+  materia y el literal integral de Primaria (calculado al vuelo sobre todas las
+  materias × 3 lapsos; si falta un lapso o materia → `409
+  report_card_incomplete`). **`GET /my-scope` y
   `GET /gradebook`**: `can_write` solo con asignación activa en la materia; la
   guía y los roles administrativos leen en solo lectura. Directivos sin
   asignación ven el año activo completo con `can_write = false`.

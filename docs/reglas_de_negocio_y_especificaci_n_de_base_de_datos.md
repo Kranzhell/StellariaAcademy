@@ -3,6 +3,7 @@
 * **Sistema:** Gestión Escolar para un único colegio (Sistema Educativo Venezolano).
 * **Stack Backend:** Loco.rs 1.2.0 + SeaORM 2.0 + PostgreSQL estándar (**Cero Extensiones**).
 * **Migraciones Base:** `m0001_baseline_schema` (esquema completo) y `m0002_seed_academic_levels` (catálogo oficial de 15 niveles).
+* **Alcance vigente (ADR-0021):** solo Preescolar y Primaria están operativos. Bachillerato, la escala 1–20 y la reparación anual son **legacy del esquema, fuera del contrato y de la UI**. Las secciones que los describen se conservan como referencia histórica del DDL; no son comportamiento implementado.
 
 ---
 
@@ -92,35 +93,33 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
 
 ### 2.3 Etapas y Niveles Académicos (`academic_levels`)
 
-1. **Etapas oficiales en Venezuela (`academic_stage`):**
-   * Solo existen 3 etapas válidas:
-     * `preschool` (Educación Inicial / Preescolar)
-     * `primary` (Educación Primaria)
-     * `high_school` (Educación Media General / Media Técnica - Bachillerato)
+1. **Etapas en el ENUM (`academic_stage`):**
+   * `preschool` (Educación Inicial / Preescolar) — vigente.
+   * `primary` (Educación Primaria) — vigente.
+   * `high_school` (Educación Media General / Media Técnica - Bachillerato) — **legacy**: el valor sigue en el ENUM por `m0001`, pero la API no lo lista ni lo acepta (ADR-0021).
    * No existen etapas como "educación temprana" o "educación media intermedia".
 2. **Catálogo cerrado de 15 niveles (`m0002_seed_academic_levels`):**
    * Los niveles no se crean ni se nombran manualmente desde formularios. Se siembran los **15 niveles posibles** con UUIDs fijos:
      * **Preescolar (`preschool`):** `1.er Nivel`, `2.do Nivel`, `3.er Nivel` (`level_number` 1 al 3, `is_active = true`).
      * **Primaria (`primary`):** `1.er Grado` a `6.to Grado` (`level_number` 1 al 6, `is_active = true`).
-     * **Bachillerato (`high_school`):** `1.er Año` a `6.to Año` (`level_number` 1 al 6; del 1.er al 5.to año con `is_active = true` por defecto, y **`6.to Año` con `is_active = false` por defecto**).
-   * El colegio únicamente activa o desactiva (`is_active`) los niveles que imparte (por ejemplo, si solo da 2 niveles de preescolar, si da bachillerato hasta 3.er año, o si es escuela técnica y activa 6.to año).
+      * **Bachillerato (`high_school`):** `1.er Año` a `6.to Año` — **legacy**, sembrados por `m0002` y apagados por `m0004`; hoy fuera del contrato (ADR-0021).
+    * El colegio únicamente activa o desactiva (`is_active`) los niveles que imparte, dentro de Preescolar y Primaria.
 3. **Escala atada a la etapa:**
    * El usuario **no elige la escala de calificación** al configurar niveles ni materias; el régimen de evaluación viene determinado obligatoriamente por la etapa (`academic_stage`).
-4. **Etapa 6 — Bachillerato apagado (temporal):**
-   * Hasta nuevo aviso solo se imparten Preescolar y Primaria. La API rechaza activar cualquier nivel `high_school` (`409 high_school_stage_disabled`); desde `m0004` esos niveles quedan `is_active = false` en la base y la respuesta refleja el estado persistido (sin normalización en memoria).
-   * Los niveles sembrados no se borran: la reactivación futura solo retira el candado de servicio y vuelve a habilitarlos (ver ADR-0008).
+4. **Alcance cerrado (ADR-0021):**
+   * Solo se imparten Preescolar y Primaria. `GET /academic-levels` filtra en SQL los niveles `high_school`; su detalle y edición por URL responden `404`. Un nivel vigente inactivo responde `409 academic_level_inactive`.
+   * Los niveles sembrados no se borran y el esquema no se migra: las columnas y valores de ENUM legacy quedan sin uso y el contrato se cierra en código (ver ADR-0008 y ADR-0012 como histórico).
 
 ---
 
 ## 3. Régimen de Evaluación, Calificaciones y Reparación
 
-El sistema implementa tres modelos de evaluación mutuamente excluyentes según la etapa del nivel académico:
+El sistema implementa dos modelos de evaluación mutuamente excluyentes según la etapa del nivel académico (ADR-0021):
 
 | Etapa (`academic_stage`) | Evaluaciones de Lapso | Cierre de Lapso (`term_subject_results`) | Cierre Anual / Boletín Final (`annual_subject_results`) | ¿Puede aplazar? |
 | :--- | :--- | :--- | :--- | :--- |
 | **`preschool`** | Indicadores descriptivos (`descriptive_progress_type`) + observación | Resumen descriptivo por lapso | Informe descriptivo anual (Promovido siempre) | **No** (Promoción automática) |
 | **`primary`** | Escala `qualitative_ebra` (`E, B, R, A`) | Moda / síntesis `qualitative_ebra` (`E, B, R, A`) | Escala literal `qualitative_final_letter` (`A, B, C, D, E`) | **Sí** (Letra `E` aplaza) |
-| **`high_school`** | Numérica `1.00` a `20.00` (`NUMERIC(4,2)`) con peso % (suman $100\%$) | Promedio ponderado exacto con decimales (`NUMERIC(4,2)`) | Promedio anual redondeado hacia arriba (`CEIL`, entero `1..20`) + **Reparación** | **Sí** (Nota $< 10$ va a reparación) |
 
 ### 3.1 Reglas de Preescolar (`preschool`)
 
@@ -139,27 +138,16 @@ El sistema implementa tres modelos de evaluación mutuamente excluyentes según 
      * Se calcula promediando porcentualmente las letras `E, B, R, A` obtenidas en todas las evaluaciones a lo largo de los 3 lapsos (por ejemplo, si el estudiante obtiene `E` en más del $90\%$ de las evaluaciones totales del año, su boletín final refleja la letra `A`).
      * La letra `E` en el boletín final indica que no alcanzó las competencias mínimas (aplazado).
 
-### 3.3 Reglas de Bachillerato (`high_school`) y Proceso de Reparación
+### 3.3 Modelo cuantitativo y reparación — legacy (fuera de alcance)
 
-> **Etapa 6 — TODO a futuro:** la etapa está apagada. No se crean cursos de
-> Bachillerato (`409 high_school_stage_disabled`), sus niveles no se pueden
-> activar y el alcance `BAC*` de materias responde `400 validation_error`. Las
-> reglas de esta sección y el motor `quantitative_1_20` se conservan
-> implementados para cuando la etapa vuelva (ver ADR-0008).
-
-1. **Escala del 1 al 20 (Prohibido el 0):**
-   * Toda calificación cuantitativa debe cumplir `CHECK (quantitative_grade >= 1.00 AND quantitative_grade <= 20.00)`.
-   * El valor `0` no existe como nota en la escala oficial venezolana; las inasistencias o evaluaciones sin presentar se modelan mediante estado/observación o anulación (`voided_at`).
-2. **Pesos porcentuales:**
-   * Las evaluaciones activas de una materia en un lapso tienen un `weight_percentage` que suma $100\%$ en total dentro del lapso.
-3. **Conservación de decimales y redondeo exclusivo al final:**
-   * Tanto las notas de cada evaluación (`student_evaluation_grades.quantitative_grade`) como las definitivas de cada lapso (`term_subject_results.quantitative_final`) y el promedio anual previo (`annual_subject_results.regular_grade`) se almacenan y calculan **manteniendo sus decimales exactos** (`NUMERIC(4,2)`).
-   * El **redondeo hacia arriba (`CEIL`)** se aplica **únicamente en la nota definitiva del boletín/reporte final** (`final_grade smallint CHECK (final_grade BETWEEN 1 AND 20)`).
-4. **Cierre Anual y Reparación (`annual_subject_results`):**
-   * Al cerrar los 3 lapsos de una materia en Bachillerato, se calcula `regular_grade` (promedio de los 3 lapsos con decimales) y su entero redondeado hacia arriba.
-   * Si el resultado redondeado es mayor o igual a $10$, el estado anual de la materia pasa a `passed` (Aprobado) y `final_grade` toma ese valor.
-   * Si el resultado redondeado es menor a $10$ (entre $1$ y $9$), el estudiante pasa a estado `in_remediation` (**En Reparación**).
-   * **Registro de Reparación:** Permite cargar `remediation_grade` (`NUMERIC(4,2)`), `remediation_date` y `remediation_notes` (clases extra / evaluación de revisión). Si alcanza al menos $10$, el estado pasa a `passed_remediation` (`aprobado_reparacion`) y actualiza `final_grade`; en caso contrario, queda en `failed` (`aplazado`).
+> ADR-0021 retiró Bachillerato, la escala 1–20, los pesos porcentuales y la
+> reparación anual del dominio, los contratos HTTP y la UI. El DDL conserva
+> columnas (`quantitative_grade`, `quantitative_final`, `remediation_*`,
+> `weight_percentage`) y valores de ENUM (`quantitative_1_20`,
+> `in_remediation`, `passed_remediation`) sin uso; los CHECKs siguen vigentes
+> para datos históricos. `GET /academic-levels` no devuelve niveles de esa
+> etapa y ningún servicio produce filas cuantitativas. Esta sección se
+> mantiene solo como referencia del esquema `m0001`.
 
 ---
 
@@ -203,12 +191,12 @@ El sistema implementa tres modelos de evaluación mutuamente excluyentes según 
  4. `user_status`: `'active'`, `'inactive'`, `'blocked'`
  5. `guardian_relationship_type`: `'mother'`, `'father'`, `'grandparent'`, `'sibling'`, `'tutor'`, `'other'`
  6. `school_year_status`: `'planned'`, `'active'`, `'closed'`
- 7. `academic_stage`: `'preschool'`, `'primary'`, `'high_school'`
- 8. `grading_regime_type`: `'descriptive'`, `'qualitative_primary'`, `'quantitative_1_20'`
+  7. `academic_stage`: `'preschool'`, `'primary'`, `'high_school'` *(legacy, no expuesto — ADR-0021)*
+  8. `grading_regime_type`: `'descriptive'`, `'qualitative_primary'`, `'quantitative_1_20'` *(legacy, no producido)*
  9. `descriptive_progress_type`: `'initiated'`, `'in_progress'`, `'consolidated'`
 10. `qualitative_ebra`: `'E'`, `'B'`, `'R'`, `'A'` *(exclusivo para evaluaciones y lapsos de Primaria)*
 11. `qualitative_final_letter`: `'A'`, `'B'`, `'C'`, `'D'`, `'E'` *(exclusivo para boletín final anual de Primaria)*
-12. `annual_result_status`: `'in_progress'`, `'promoted'`, `'passed'`, `'in_remediation'`, `'passed_remediation'`, `'failed'`
+ 12. `annual_result_status`: `'in_progress'`, `'promoted'`, `'passed'`, `'in_remediation'`, `'passed_remediation'`, `'failed'` *(los dos estados de reparación son legacy)*
 13. `enrollment_status`: `'active'`, `'withdrawn'`, `'transferred'`, `'promoted'`, `'repeating'`, `'graduated'`, `'cancelled'`
 14. `teacher_assignment_status`: `'active'`, `'inactive'`
 15. `teacher_assignment_role`: `'primary'`, `'co_teacher'`, `'assistant'`, `'substitute'`
@@ -242,7 +230,7 @@ La distinción operativa depende del `academic_stage` del nivel asociado al curs
     1. Pasar a `status = 'inactive'` (y fijar `valid_until = CURRENT_DATE`) todas las `teacher_assignments` activas donde el empleado `A` sea `primary` dentro de ese curso en materias con `is_specialty = false`.
     2. Crear las nuevas `teacher_assignments` con `role = 'primary'`, `status = 'active'` y `valid_from = CURRENT_DATE` para el empleado `B` en esas mismas `course_subjects` (preservando intactas las asignaciones de los especialistas).
 
-#### B. Bachillerato (`high_school`) — Modelo Departamental por Asignatura + Profesor Guía
+#### B. Bachillerato (`high_school`) — legacy, fuera de alcance (ADR-0021)
 
 * **Sin auto-asignación:** En Bachillerato nunca se auto-asignan materias al `homeroom_teacher_id`. Toda `course_subject` requiere asignación explícita de su profesor especialista en `teacher_assignments`.
 * **Profesor Guía (`courses.homeroom_teacher_id`):** Cumple funciones de coordinación y seguimiento estudiantil de la sección. Solo puede dictar y calificar materias en esa sección si además tiene su propio registro activo en `teacher_assignments` para la `course_subject` correspondiente.
@@ -314,11 +302,15 @@ La distinción operativa depende del `academic_stage` del nivel asociado al curs
   estudiante activo (modal en la Planilla); Primaria calcula la moda EBRA; el
   resultado se muestra en la columna «Definitiva del Lapso» al final de la
   grilla.
-* **Separación de vistas:** la navegación y el dashboard son por rol (ADR-0013).
-  Los listados avanzados (`evaluations`, `grades`, `term-results`,
-  `annual-results`) son administrativos: un docente que intenta acceder por URL
-  recibe un toast informativo y es redirigido a `/grading/gradebook`.
-* **Resultados anuales:** aunque el motor de reparación y el régimen
-  cuantitativo `1–20` permanecen implementados (Bachillerato apagado), la UI de
-  cierre anual solo muestra el literal `A`–`E` de Primaria y el informe
-  descriptivo de Preescolar; no expone reparación ni promedios `1–20`.
+* **Calificaciones en dos ítems (ADR-0021):** el menú de oficina contiene solo
+  «Auditoría de notas» (`/grading`) y «Boletines» (`/grading/report-card`).
+  La Planilla es detalle de la auditoría con breadcrumb «Auditoría de notas ›
+  Planilla» y botón «← Volver a Auditoría» exclusivo de roles globales.
+  Las URLs `/grading/term-results*` y `/grading/annual-results*` redirigen a
+  `/grading`; las vistas Angular se eliminaron. Los GET de resultados del
+  backend se conservan como lecturas puras de Preescolar/Primaria.
+* **Cierre anual:** se dispara al cerrar el año escolar (después de consolidar
+  los lapsos abiertos, en la misma transacción) y se expone de forma idempotente
+  en `POST /school-years/{id}/annual-results/calculate` para Dirección y
+  Coordinación. El boletín usa el literal `A`–`E` de Primaria y el informe
+  descriptivo de Preescolar; no hay reparación ni promedios `1–20`.

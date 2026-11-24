@@ -281,3 +281,18 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 | 2026-11-24 | 13 | Gobernanza de roles, auditoría de notas y planilla solo lectura | `481ed2c`, `48ee951`, `7b9f2fe`, `5a25825`, `3f9dda3` y el commit de cierre de este bloque | Penpot `10 · Auditoría de Notas` auditado; `cargo fmt --all -- --check` · `clippy -D warnings` · `cargo test` 260 passed + 8 ignored · `pnpm exec tsc --noEmit` · `pnpm build` sin warnings · `pnpm test` 734/734 ×2 · `smoke.sh` 52/52 ×2 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
 
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
+
+### B14 · Recorte de alcance a Preescolar y Primaria + Calificaciones en 2 ítems — CERRADO
+
+- [x] Decisión registrada en `docs/decisions/0021-alcance-preescolar-primaria-y-calificaciones-consolidadas.md` (Accepted, 2026-11-23) y propagada a `AGENTS.md` y a `docs/reglas_de_negocio_y_especificaci_n_de_base_de_datos.md`
+- [x] Backend: retirados `remediation.rs`, el endpoint `POST /annual-results/{id}/remediation`, el evento de auditoría, la escala 1–20, los pesos, `ceil_grade`, `weighted_average`, la rama cuantitativa de notas/lapso/anual/boletín y el chequeo de PDF; filtrados los niveles `high_school` de `GET /academic-levels` (404 en detalle) y eliminado `high_school_stage_disabled`
+- [x] Sin migraciones nuevas: columnas y valores de ENUM legacy quedan sin uso; el contrato se cierra en código y se documenta en ADR-0021
+- [x] Consolidación anual absorbida por el cierre del año: `ensure_primary_results_for_term` para los lapsos que se cierran y después `ensure_annual_results_for_year` en la misma transacción; endpoint idempotente `POST /school-years/{id}/annual-results/calculate` con `AnnualResultManage`
+- [x] `TermResultManage` eliminado; `calculate_term_results` conserva la puerta manual: Preescolar docente 200 en su `TeacherScope`, Primaria docente 403, Administración 403, Dirección/Coordinación 200 vía `AnnualResultManage` (cubierto en `tests/requests/grading.rs`)
+- [x] Frontend: menú de Calificaciones reducido a «Auditoría de notas» y «Boletines»; features `term-results/` y `annual-results/` eliminadas con redirects limpios a `/grading`; Planilla como detalle con breadcrumb `Auditoría de notas › Planilla` y «← Volver a Auditoría» solo para oficina; botón «Consolidar cierre anual» en el detalle del año con `stl-confirm-dialog`, feedback `calculated`/`skipped`, submit solo por `submitting()` y mensaje LAN en `status === 0`
+- [x] Smoke idempotente: solo invoca el endpoint de consolidación anual (no cierra el año); 2 corridas consecutivas de 57/57
+- [x] Penpot `01 · Layout & Components` y `10 · Auditoría de Notas`: acordeones con solo Auditoría + Boletines, breadcrumb y botón de retorno en `10/02`, `Inter` en ambas secciones, 0 solapes / 0 desbordes / 0 contenedores colapsados, 4 PNG inspeccionados; 6 Token Sets intactos
+
+| Fecha | Bloque | Ítems cerrados | Commits | Notas |
+|---|---|---|---|---|
+| 2026-11-24 | 14 | Recorte a Preescolar+Primaria, Calificaciones en 2 ítems y consolidación anual | `243983a`, `377ac96`, `716748e`, `d166784`, `47e9c14`, `7c5665e`, `5bc44ab`, `63f9469`, `ef538bd`, `e50b889`, `a1701dd` y el commit de cierre documental de este bloque | Penpot `01` y `10` auditados con Inter; `cargo fmt --all -- --check` · `clippy -D warnings` · `cargo test` 261 passed + 0 ignored (suite principal) · `pnpm exec tsc --noEmit` · `pnpm build` sin warnings · `pnpm test` 709/709 ×2 · `smoke.sh` 57/57 ×2 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
