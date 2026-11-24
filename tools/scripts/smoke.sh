@@ -14,6 +14,8 @@
 #     `Content-Type: application/pdf` y `Content-Disposition`.
 #   - El logo del plantel acepta `PUT`, sirve `ETag` y responde `304` ante
 #     `If-None-Match` coincidente. El logo original se restaura al final.
+#   - La auditoría de notas responde 200 para Dirección y la creación de una
+#     evaluación con token de Dirección responde 403 (gobernanza estricta).
 #
 # Dos modos:
 #   1. Local (por defecto): compila el binario, lo arranca con LOCO_ENV=production
@@ -344,6 +346,7 @@ else
   TERM_ID=""
   ENROLLMENT_ID=""
   COURSE_ID=""
+  COURSE_SUBJECT_ID=""
 
   if [[ -n "$TOKEN" ]]; then
     code=$(curl_auth -o "$WORK/years.json" -w '%{http_code}' \
@@ -377,6 +380,14 @@ else
       else
         ko "GET /api/v1/enrollments devolvió $code"
       fi
+
+      code=$(curl_auth -o "$WORK/subjects.json" -w '%{http_code}' \
+        "$BASE/api/v1/courses/$COURSE_ID/subjects?page=1&page_size=10")
+      if [[ "$code" == "200" ]]; then
+        COURSE_SUBJECT_ID=$(jq -r '.items[0].id // empty' "$WORK/subjects.json")
+      else
+        ko "GET /api/v1/courses/{id}/subjects devolvió $code"
+      fi
     fi
   fi
 
@@ -384,6 +395,23 @@ else
     ok "datos sembrados resueltos (año, lapso, matrícula y curso)"
   else
     ko "no se pudieron resolver año/lapso/matrícula; ejecuta el seed antes del smoke"
+  fi
+
+  echo "→ Verificando gobernanza de roles en evaluaciones y notas…"
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" && -n "$TERM_ID" && -n "$COURSE_SUBJECT_ID" ]]; then
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' \
+      "$BASE/api/v1/grading/audit-summary?school_year_id=$YEAR_ID&term_id=$TERM_ID")
+    expect_status "GET /grading/audit-summary (Dirección)" 200 "$code"
+    expect_contains "auditoría devuelve KPIs" '"kpis"' "$WORK/body"
+
+    code=$(curl_auth -o "$WORK/body" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' \
+      -d "{\"term_id\":\"$TERM_ID\",\"title\":\"Smoke gobernanza\"}" \
+      "$BASE/api/v1/course-subjects/$COURSE_SUBJECT_ID/evaluations")
+    expect_status "POST /evaluations con token de Dirección" 403 "$code"
+    expect_contains "mutación rechazada con código estable" 'forbidden' "$WORK/body"
+  else
+    ko "sin año/lapso/materia no se puede verificar la gobernanza de roles"
   fi
 
   echo "→ Verificando identidad del plantel (PUT + ETag + 304)…"

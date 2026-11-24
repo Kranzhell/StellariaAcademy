@@ -268,4 +268,16 @@ Leyenda: `- [ ]` pendiente · `- [x]` cerrado · en curso se anota en la tabla d
 
 | 2026-11-22 | 8 | Experiencia de Dirección: usuarios, navegación unificada, dashboard real y años densos | `0fa761f`, `973ab75`, `835b436`, `773577d`, `849d0e0`, `1bfdd37` | Penpot `09 · Dirección` auditado; `cargo fmt` · `clippy -D warnings` · `cargo test` 257 passed · `pnpm build` sin warnings · `pnpm test` 729/729 ×2 · `smoke.sh` 38/38 · 0 `--color-*`, 0 IBM Plex, 0 píldoras, 0 homes, gate offline limpio |
 
+### B13 · Gobernanza estricta de roles y auditoría de notas — CERRADO
+
+- [x] Penpot `10 · Auditoría de Notas`: 1 tablero raíz, 3 frames (Auditoría claro con sidebar sin «Evaluaciones», Planilla en modo auditoría, Móvil Oscuro Grafito), 0 solapes/desbordes/IBM Plex, 0 colores fuera de `--stl-*`, `00–09` y los 6 Token Sets intactos; 3 PNG + vista general inspeccionados
+- [x] Backend: `TermResultManage` y `AnnualResultManage` separados de `GradeManage`; `EvaluationManage`/`GradeManage` exclusivos de docente; salvaguarda de Preescolar (docente calcula observaciones descriptivas, no Primaria; Administración no consolida)
+- [x] Backend: `GET /grading/audit-summary` agregado (0 N+1) con KPIs, cursos `ready/pending/empty`, desglose por materia y nombres de docentes embebidos
+- [x] Backend: `GET /gradebook` aditivo con `draft_evaluations` visibles en auditoría; tests RBAC 403 y cobertura de cursos listos/pendientes/vacíos
+- [x] Frontend: nueva vista `Auditoría de notas` en `/grading` para los 3 roles de oficina, sidebar simplificado, retiro del feature `evaluations/` y redirects
+- [x] Frontend: Planilla en modo auditoría (barra de contexto, columnas «Borrador», celdas vacías resaltadas, CTA a Boletines) con deep-links que conservan `term_id`
+- [x] ADR `docs/decisions/0020-gobernanza-de-roles-y-auditoria-de-notas.md` y smoke con auditoría 200 + mutación de Dirección 403 (idempotente en 2 corridas)
+
+| 2026-11-24 | 13 | Gobernanza de roles, auditoría de notas y planilla solo lectura | `481ed2c`, `48ee951`, `7b9f2fe`, `5a25825`, `3f9dda3` y el commit de cierre de este bloque | Penpot `10 · Auditoría de Notas` auditado; `cargo fmt --all -- --check` · `clippy -D warnings` · `cargo test` 260 passed + 8 ignored · `pnpm exec tsc --noEmit` · `pnpm build` sin warnings · `pnpm test` 734/734 ×2 · `smoke.sh` 52/52 ×2 · 0 `--color-*`, 0 IBM Plex, gate offline limpio |
+
 > Al cerrar un bloque, añade una fila con los commits y ejecuta la verificación completa: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `pnpm build`, `pnpm test`, `tools/scripts/smoke.sh` y gate offline de `dist/`.
