@@ -1,14 +1,9 @@
 import { Routes } from '@angular/router';
 
-import { Permission, Role } from '@core/auth/permissions';
+import { Permission } from '@core/auth/permissions';
 import { permissionGuard } from '@core/auth/permission.guard';
-import { roleGuard } from '@core/auth/role.guard';
 import { homeroomGuard } from '@core/auth/homeroom.guard';
 import { authGuard } from '@core/auth/auth.guard';
-
-// Listados avanzados: solo Dirección, Coordinación y Administración. El
-// docente redirected por URL a su Planilla de Notas con un toast informativo.
-const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as const;
 
 export default [
   {
@@ -51,37 +46,19 @@ export default [
       },
       { path: 'grades/:id', redirectTo: 'gradebook' },
       {
+        // Listados técnicos retirados en ADR-0021: la consolidación anual vive
+        // en el detalle del año escolar y en el boletín.
         path: 'term-results',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./term-results/list/term-results-list.component').then(
-            (m) => m.TermResultsListComponent,
-          ),
+        redirectTo: '',
+        pathMatch: 'full',
       },
-      {
-        path: 'term-results/:id',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./term-results/detail/term-result-detail.component').then(
-            (m) => m.TermResultDetailComponent,
-          ),
-      },
+      { path: 'term-results/:id', redirectTo: '' },
       {
         path: 'annual-results',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./annual-results/list/annual-results-list.component').then(
-            (m) => m.AnnualResultsListComponent,
-          ),
+        redirectTo: '',
+        pathMatch: 'full',
       },
-      {
-        path: 'annual-results/:id',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./annual-results/detail/annual-result-detail.component').then(
-            (m) => m.AnnualResultDetailComponent,
-          ),
-      },
+      { path: 'annual-results/:id', redirectTo: '' },
       {
         // Boletín integral: los roles globales pasan; entre docentes solo el
         // Docente Guía (el backend ya devuelve 403 al resto del equipo de aula).

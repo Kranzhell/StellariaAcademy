@@ -1,6 +1,12 @@
 <section class="stl-gradebook flex flex-col gap-5">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+    @if (auditMode()) {
+      <p data-testid="audit-breadcrumb" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
+        Auditoría de notas › Planilla
+      </p>
+    } @else {
+      <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+    }
     <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
       <div class="flex flex-col gap-1">
         <h1 class="stl-gradebook-title">Libro de calificaciones</h1>
@@ -12,11 +18,14 @@
           </p>
         }
       </div>
-      <a
-        routerLink="/grading"
-        class="self-start text-sm text-(--stl-ink-muted) hover:text-(--stl-accent-text) underline underline-offset-4">
-        ← Volver al inicio de Calificaciones
-      </a>
+      @if (auditMode()) {
+        <a
+          data-testid="back-to-audit"
+          routerLink="/grading"
+          class="self-start text-sm text-(--stl-ink-muted) hover:text-(--stl-accent-text) underline underline-offset-4">
+          ← Volver a Auditoría
+        </a>
+      }
     </div>
   </header>
 

@@ -279,6 +279,10 @@ describe('GradebookComponent', () => {
     expect(html).toContain('data-testid="draft-column"');
     expect(html).toContain('Borrador · sin publicar');
     expect(html).toContain('Boletines de esta sección');
+    expect(html).toContain('data-testid="audit-breadcrumb"');
+    expect(html).toContain('Auditoría de notas › Planilla');
+    expect(html).toContain('data-testid="back-to-audit"');
+    expect(html).toContain('← Volver a Auditoría');
     expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label^="Editar"]')).toBeNull();
   });
@@ -289,7 +293,11 @@ describe('GradebookComponent', () => {
     fixture.componentRef.setInput('courseSubjectId', 'cs-1');
     fixture.componentRef.setInput('termId', 't-1');
     fixture.detectChanges();
+    const html = fixture.nativeElement.outerHTML as string;
 
+    // El encabezado de auditoría es exclusivo de oficina, nunca del docente.
+    expect(html).not.toContain('data-testid="audit-breadcrumb"');
+    expect(html).not.toContain('data-testid="back-to-audit"');
     expect(
       fixture.nativeElement.querySelector('[data-testid="homeroom-banner"]').textContent,
     ).toContain('solo lectura');

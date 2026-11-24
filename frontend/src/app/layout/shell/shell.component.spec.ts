@@ -95,7 +95,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(navLabels()).toContain('Boletines');
   });
 
-  it('Dirección ve los cinco ítems de Calificaciones y el de Perfil escolar, sin Notas', () => {
+  it('Dirección ve solo Auditoría y Boletines en Calificaciones, sin Notas', () => {
     setup(Role.Director);
     const labels = navLabels();
     for (const expected of [
@@ -104,9 +104,6 @@ describe('ShellComponent — 01 · Layout & Components', () => {
       'Horario',
       'Directorio',
       'Auditoría de notas',
-      'Planilla',
-      'Resultados por lapso',
-      'Resultados anuales',
       'Boletines',
       'Perfil escolar',
       'Usuarios',
@@ -115,6 +112,9 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     }
     expect(labels).not.toContain('Notas');
     expect(labels).not.toContain('Mi Horario');
+    expect(labels).not.toContain('Planilla');
+    expect(labels).not.toContain('Resultados por lapso');
+    expect(labels).not.toContain('Resultados anuales');
     expect(labels).not.toContain('Planilla de Notas');
   });
 
@@ -182,8 +182,8 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     await TestBed.inject(Router).navigateByUrl('/grading/gradebook');
     fixture.detectChanges();
     const breadcrumb = fixture.debugElement.query(By.css('.stl-breadcrumb'));
-    expect(breadcrumb.nativeElement.textContent).toContain('Calificaciones');
-    expect(breadcrumb.nativeElement.textContent).toContain('Planilla de Notas');
+    expect(breadcrumb.nativeElement.textContent).toContain('Auditoría de notas');
+    expect(breadcrumb.nativeElement.textContent).toContain('Planilla');
     expect(
       fixture.debugElement.query(By.css('main.stl-shell-content')).nativeElement.classList,
     ).toContain('stl-shell-content--full');

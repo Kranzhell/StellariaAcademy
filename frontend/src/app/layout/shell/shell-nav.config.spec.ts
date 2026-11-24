@@ -116,9 +116,14 @@ describe('shell-nav.config', () => {
   it('sin rol el breadcrumb mantiene el comportamiento anterior', () => {
     expect(breadcrumbFor('/enrollment/enrollments')).toEqual(['Matrícula', 'Matrículas']);
     expect(breadcrumbFor('/grading/gradebook', Role.Director)).toEqual([
-      'Calificaciones',
-      'Planilla de Notas',
+      'Auditoría de notas',
+      'Planilla',
     ]);
+    expect(breadcrumbFor('/grading/report-card', Role.Coordinator)).toEqual([
+      'Auditoría de notas',
+      'Boletines',
+    ]);
+    expect(breadcrumbFor('/grading', Role.Administrative)).toEqual(['Auditoría de notas']);
   });
 
   it('el breadcrumb de Usuarios dice Sistema / Usuarios', () => {

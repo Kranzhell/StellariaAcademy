@@ -172,24 +172,6 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         exact: true,
       },
       {
-        path: '/grading/gradebook',
-        label: 'Planilla',
-        icon: 'table_rows',
-        required: [Permission.GradeRead],
-      },
-      {
-        path: '/grading/term-results',
-        label: 'Resultados por lapso',
-        icon: 'task_alt',
-        required: [Permission.GradeRead],
-      },
-      {
-        path: '/grading/annual-results',
-        label: 'Resultados anuales',
-        icon: 'workspace_premium',
-        required: [Permission.GradeRead],
-      },
-      {
         path: '/grading/report-card',
         label: 'Boletines',
         icon: 'description',
@@ -305,11 +287,9 @@ const ROUTE_LABELS: Readonly<Record<string, string>> = {
   enrollment: 'Matrícula',
   scheduling: 'Horario',
   grading: 'Calificaciones',
-  gradebook: 'Planilla de Notas',
+  gradebook: 'Planilla',
   'report-card': 'Boletines',
   evaluations: 'Evaluaciones',
-  'term-results': 'Resultados por lapso',
-  'annual-results': 'Resultados anuales',
   'school-profile': 'Perfil escolar',
   identity: 'Mi cuenta',
   account: 'Mi cuenta',
@@ -351,6 +331,18 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
     if (/^\/directory\/students\/[^/]+(?:[/?]|$)/.test(path)) {
       return ['Mi Curso', 'Ficha del estudiante'];
     }
+  }
+
+  // Oficina: la Planilla es detalle de la auditoría, no un destino del menú.
+  // El docente ya tiene su propia rama arriba («Planilla de Notas»).
+  if (role !== Role.Teacher && /^\/grading(?:[/?]|$)/.test(path)) {
+    if (/^\/grading\/gradebook(?:[/?]|$)/.test(path)) {
+      return ['Auditoría de notas', 'Planilla'];
+    }
+    if (/^\/grading\/report-card(?:[/?]|$)/.test(path)) {
+      return ['Auditoría de notas', 'Boletines'];
+    }
+    return ['Auditoría de notas'];
   }
 
   // La administración de cuentas comparte prefijo con «Mi cuenta», pero su
