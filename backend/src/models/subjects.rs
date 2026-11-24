@@ -30,8 +30,8 @@ pub struct StageFlags {
 impl StageFlags {
     /// Indica si la materia se dicta en la etapa dada.
     ///
-    /// Bachillerato está apagado: ninguna materia aplica a esa etapa hasta que
-    /// se reactive el modelo (ver ADR-0008 y ADR-0012).
+    /// La variante `high_school` sigue en el ENUM generado pero está fuera de
+    /// alcance (ADR-0021), así que ninguna materia aplica a esa etapa.
     #[must_use]
     pub fn applies_to(self, stage: AcademicStage) -> bool {
         match stage {

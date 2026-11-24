@@ -2,8 +2,7 @@
 //!
 //! Incluye el modelo pedagógico por etapa: en Preescolar y Primaria fijar (o
 //! reemplazar) el Docente de Aula mantiene sus asignaciones `primary` activas
-//! en las materias regulares del curso. En Bachillerato el
-//! `homeroom_teacher_id` es solo Profesor Guía y no se auto-asigna.
+//! en las materias regulares del curso.
 
 use std::collections::{HashMap, HashSet};
 
@@ -54,9 +53,8 @@ use crate::{
 ///
 /// # Errors
 ///
-/// `404` si el año o el nivel no existen; `409 high_school_stage_disabled`
-/// cuando el nivel pertenece a la etapa Bachillerato (apagada);
-/// `409 academic_level_inactive` cuando el nivel no está habilitado;
+/// `404` si el año o el nivel no existen; `409 academic_level_inactive` cuando
+/// el nivel no está habilitado;
 /// `409 school_year_closed`; `409 employee_not_active` /
 /// `employee_not_eligible_for_teaching`; `409 teacher_already_assigned_in_year`
 /// si algún miembro del equipo de aula ya tiene una dedicación exclusiva en el
@@ -64,11 +62,8 @@ use crate::{
 /// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
-    // La etapa se valida antes de abrir la transacción: Bachillerato está
-    // apagado (Etapa 6) y los niveles inactivos no reciben cursos nuevos.
-    if level.stage == AcademicStage::HighSchool {
-        return Err(errors::high_school_stage_disabled());
-    }
+    // Los niveles fuera de alcance siguen inactivos en la BD, así que la misma
+    // validación de `is_active` los rechaza antes de abrir la transacción.
     if !level.is_active {
         return Err(errors::academic_level_inactive());
     }

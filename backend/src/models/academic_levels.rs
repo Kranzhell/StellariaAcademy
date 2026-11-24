@@ -5,7 +5,9 @@
 
 pub use super::_entities::academic_levels::{ActiveModel, Column, Entity, Model};
 use loco_rs::prelude::*;
-use sea_orm::entity::prelude::*;
+use sea_orm::{ColumnTrait, entity::prelude::*};
+
+use super::_entities::sea_orm_active_enums::AcademicStage;
 
 pub type AcademicLevels = Entity;
 
@@ -26,13 +28,17 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Lista los niveles sembrados en orden de etapa y número.
+    /// Lista los nueve niveles impartidos (Preescolar y Primaria) en orden.
+    ///
+    /// Los niveles de Bachillerato siguen en la BD por `m0002`, pero quedan
+    /// fuera del contrato desde ADR-0021.
     ///
     /// # Errors
     ///
     /// Cuando falla la consulta.
     pub async fn list_all(db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
+            .filter(Column::Stage.ne(AcademicStage::HighSchool))
             .order_by_asc(Column::StageOrder)
             .order_by_asc(Column::LevelNumber)
             .all(db)

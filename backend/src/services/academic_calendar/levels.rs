@@ -13,11 +13,10 @@ use crate::{
     views::academic_calendar::AcademicLevelResponse,
 };
 
-/// Lista los 15 niveles sembrados, ordenados por etapa y número.
+/// Lista los nueve niveles impartidos, ordenados por etapa y número.
 ///
-/// La migración `m0004` apaga Bachillerato en la base (`is_active = false`),
-/// así que la respuesta refleja el estado persistido sin normalizaciones en
-/// memoria.
+/// Los niveles de Bachillerato siguen sembrados en la base (`m0002`, apagados
+/// por `m0004`) pero el filtro de `list_all` los deja fuera del contrato.
 ///
 /// # Errors
 ///
@@ -34,19 +33,21 @@ pub async fn list(ctx: &AppContext) -> Result<Vec<AcademicLevelResponse>> {
 /// Cuando no existe.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<AcademicLevelResponse> {
     let level = AcademicLevel::find_by_uuid(&ctx.db, id).await?;
+    if level.stage == AcademicStage::HighSchool {
+        return Err(errors::not_found_error("Academic level was not found"));
+    }
     Ok(AcademicLevelResponse::from(&level))
 }
 
 /// Habilita o deshabilita un nivel.
 ///
 /// Los niveles se siembran con la migración: no se crean ni se borran, solo se
-/// marca cuáles imparte el colegio. Bachillerato está apagado (Etapa 6): sus
-/// niveles no se pueden activar.
+/// marca cuáles imparte el colegio. Los niveles fuera del alcance (Bachillerato)
+/// no son visibles y responden `404`.
 ///
 /// # Errors
 ///
-/// `404` cuando el nivel no existe; `409 high_school_stage_disabled` cuando el
-/// nivel pertenece a Bachillerato.
+/// `404` cuando el nivel no existe o está fuera del alcance.
 pub async fn update_is_active(
     ctx: &AppContext,
     id: Uuid,
@@ -54,7 +55,7 @@ pub async fn update_is_active(
 ) -> Result<AcademicLevelResponse> {
     let level = AcademicLevel::find_by_uuid(&ctx.db, id).await?;
     if level.stage == AcademicStage::HighSchool {
-        return Err(errors::high_school_stage_disabled());
+        return Err(errors::not_found_error("Academic level was not found"));
     }
     let mut active: LevelActive = level.into();
     active.is_active = ActiveValue::Set(is_active);

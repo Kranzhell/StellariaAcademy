@@ -156,17 +156,6 @@ pub fn evaluation_has_grades() -> Error {
     )
 }
 
-/// `409 high_school_stage_disabled` — la etapa Bachillerato está apagada
-/// (Etapa 6): no se activan sus niveles ni se crean cursos en ellos.
-#[must_use]
-pub fn high_school_stage_disabled() -> Error {
-    custom(
-        StatusCode::CONFLICT,
-        "high_school_stage_disabled",
-        "High school stage is disabled",
-    )
-}
-
 /// `409 academic_level_inactive` — el nivel no está habilitado para matrícula.
 #[must_use]
 pub fn academic_level_inactive() -> Error {

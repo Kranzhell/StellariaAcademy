@@ -2,8 +2,8 @@
 //!
 //! Puebla una base **limpia** usando los servicios de dominio (nunca HTTP), de
 //! modo que la propia seed respete las invariantes pedagógicas y genere trazas
-//! reales de auditoría. **Etapa 6:** el escenario cubre solo Preescolar y
-//! Primaria (Bachillerato está apagado): año activo con tres lapsos abiertos,
+//! reales de auditoría. El escenario cubre únicamente Preescolar y Primaria:
+//! año activo con tres lapsos abiertos,
 //! personal con credenciales de acceso, aulas, bloques horarios, estudiantes
 //! con representantes, matrículas, evaluaciones, notas, cierres de lapso,
 //! cierres anuales y una segunda sección de Primaria con pensum heredado.
@@ -359,8 +359,8 @@ struct Specialties {
 }
 
 /// El `code` de cada materia es un mnemónico limpio; las etapas viven en
-/// `applies_to_preschool` / `applies_to_primary`. Etapa 6: Bachillerato
-/// apagado, así que no se siembran materias `BAC*`. Las especialidades quedan
+/// `applies_to_preschool` / `applies_to_primary`; no se siembran materias para
+/// etapas fuera de alcance. Las especialidades quedan
 /// acotadas a Primaria para que el curso de Preescolar nazca con su pensum demo
 /// (Lengua, Matemática y Ciencias) y el de Primaria con las seis materias.
 async fn create_subjects(ctx: &AppContext) -> Result<Specialties> {

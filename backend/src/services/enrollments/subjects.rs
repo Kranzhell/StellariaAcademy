@@ -103,7 +103,7 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
 /// Lista materias activas paginadas (`page`/`page_size`).
 ///
 /// Con `stage`, el filtro se resuelve en SQL sobre `applies_to_preschool` /
-/// `applies_to_primary`. `high_school` se rechaza porque la etapa está apagada.
+/// `applies_to_primary`. Solo se aceptan `preschool` y `primary`.
 ///
 /// # Errors
 ///
@@ -132,7 +132,6 @@ fn parse_subject_stage(raw: &str) -> Result<SubjectStage, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "preschool" => Ok(SubjectStage::Preschool),
         "primary" => Ok(SubjectStage::Primary),
-        "high_school" => Err("high school stage is disabled".to_string()),
         other => Err(format!("invalid stage '{other}'")),
     }
 }

@@ -1,8 +1,7 @@
-//! Casos de uso de evaluaciones: definición, ciclo de vida y tope de pesos.
+//! Casos de uso de evaluaciones: definición y ciclo de vida.
 //!
 //! Estados: `draft → published → closed | cancelled`. Los estados `closed` y
-//! `cancelled` son terminales. El peso solo existe en Bachillerato y la suma de
-//! pesos no cancelados de un `(course_subject, term)` nunca supera 100%.
+//! `cancelled` son terminales.
 
 use std::collections::{HashMap, HashSet};
 

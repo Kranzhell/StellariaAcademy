@@ -5,7 +5,7 @@
 //! de consultas es constante (no hay N+1 por curso ni por materia) y la regla
 //! de `expected_grades` respeta el régimen real de cada nivel:
 //!
-//! - Primaria/Bachillerato: evaluaciones publicadas/closed × matrículas activas;
+//! - Primaria: evaluaciones publicadas/closed × matrículas activas;
 //!   se descuentan las notas vigentes de esas evaluaciones.
 //! - Preescolar: una observación de lapso por estudiante y materia, persistida
 //!   en `term_subject_results.descriptive_summary` (ver `preschool.rs`).
