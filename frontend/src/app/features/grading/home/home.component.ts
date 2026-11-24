@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Role } from '@core/auth/permissions';
 import { GradingService } from '@features/grading/grading.service';
+import { AuditComponent } from '@features/grading/audit/audit.component';
 import {
   AcademicStage,
   STAGE_LABEL,
@@ -24,7 +25,7 @@ import { IconComponent } from '@shared/icon/icon.component';
  */
 @Component({
   selector: 'stl-grading-home',
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent, AuditComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
 })
@@ -34,6 +35,10 @@ export class HomeComponent {
   private readonly router = inject(Router);
 
   protected readonly showScopeBanner = computed(() => this.session.role() === Role.Teacher);
+  /** Los roles de oficina entran directamente a la auditoría de notas. */
+  protected readonly isOffice = computed(
+    () => this.session.role() !== null && this.session.role() !== Role.Teacher,
+  );
 
   /// `MyScopeResponse` del backend. `null` mientras carga o si falla.
   protected readonly myScope = this.grading.getMyScope();

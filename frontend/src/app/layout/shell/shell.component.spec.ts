@@ -95,7 +95,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(navLabels()).toContain('Boletines');
   });
 
-  it('Dirección ve los seis ítems de Calificaciones y el de Perfil escolar, sin Notas', () => {
+  it('Dirección ve los cinco ítems de Calificaciones y el de Perfil escolar, sin Notas', () => {
     setup(Role.Director);
     const labels = navLabels();
     for (const expected of [
@@ -103,9 +103,8 @@ describe('ShellComponent — 01 · Layout & Components', () => {
       'Matrícula',
       'Horario',
       'Directorio',
-      'Resumen',
+      'Auditoría de notas',
       'Planilla',
-      'Evaluaciones',
       'Resultados por lapso',
       'Resultados anuales',
       'Boletines',

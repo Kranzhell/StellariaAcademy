@@ -368,6 +368,63 @@ export interface MyScopeCourseSubject {
   available_terms: TermEvalSummary[];
 }
 
+// ── Auditoría de notas (roles de oficina) ───────────────────────────────────
+
+export interface AuditTermSummary {
+  id: string;
+  term_number: number;
+  name: string | null;
+  is_open: boolean;
+  force_open: boolean;
+}
+
+export interface AuditKpis {
+  courses_total: number;
+  courses_ready: number;
+  courses_with_pending: number;
+  draft_evaluations: number;
+}
+
+export interface AuditSubjectRow {
+  course_subject_id: string;
+  subject_name: string;
+  teacher_name: string | null;
+  is_specialty: boolean;
+  draft_evaluations: number;
+  published_evaluations: number;
+  loaded_grades: number;
+  expected_grades: number;
+  missing_grades: number;
+  results_consolidated_count: number;
+  status: 'ready' | 'pending' | 'empty' | string;
+}
+
+export interface AuditCourseRow {
+  course_id: string;
+  level_name: string;
+  section: string;
+  stage: string;
+  grading_regime: string;
+  homeroom_teacher_name: string | null;
+  active_enrollments_count: number;
+  subjects_total: number;
+  subjects_ready: number;
+  subjects_with_pending: number;
+  draft_evaluations: number;
+  missing_grades: number;
+  status: 'ready' | 'pending' | 'empty' | string;
+  subjects: AuditSubjectRow[];
+}
+
+export interface AuditSummaryResponse {
+  school_year_id: string;
+  school_year_name: string;
+  term: AuditTermSummary;
+  generated_at: string;
+  kpis: AuditKpis;
+  courses: AuditCourseRow[];
+}
+
 // ── Errores de dominio ──────────────────────────────────────────────────────
 
 export type GradingErrorCode =

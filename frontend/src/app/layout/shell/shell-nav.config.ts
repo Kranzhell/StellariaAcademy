@@ -166,8 +166,8 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
     items: [
       {
         path: '/grading',
-        label: 'Resumen',
-        icon: 'summarize',
+        label: 'Auditoría de notas',
+        icon: 'fact_check',
         required: [Permission.GradeRead],
         exact: true,
       },
@@ -175,12 +175,6 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
         path: '/grading/gradebook',
         label: 'Planilla',
         icon: 'table_rows',
-        required: [Permission.GradeRead],
-      },
-      {
-        path: '/grading/evaluations',
-        label: 'Evaluaciones',
-        icon: 'fact_check',
         required: [Permission.GradeRead],
       },
       {

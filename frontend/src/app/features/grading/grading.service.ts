@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import {
   AnnualCalculationResponse,
   AnnualResultResponse,
+  AuditSummaryResponse,
   CalculateTermResultsRequest,
   CreateEvaluationRequest,
   EvaluationResponse,
@@ -210,6 +211,16 @@ export class GradingService {
 
   getMyScope(): Observable<MyScopeResponse> {
     return this.http.get<MyScopeResponse>('/my-scope');
+  }
+
+  /** Resumen agregado para auditoría (solo roles de oficina; el docente recibe 403). */
+  getAuditSummary(schoolYearId: string, termId: string): Observable<AuditSummaryResponse> {
+    return this.http.get<AuditSummaryResponse>('/grading/audit-summary', {
+      params: this.buildParams({
+        school_year_id: schoolYearId,
+        term_id: termId,
+      }),
+    });
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

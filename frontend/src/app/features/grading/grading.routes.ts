@@ -33,20 +33,15 @@ export default [
           import('./gradebook/gradebook.component').then((m) => m.GradebookComponent),
       },
       {
+        // Nadie en oficina gestiona indicadores: el docente lo hace dentro de
+        // la Planilla. Las URLs viejas vuelven a la auditoría.
         path: 'evaluations',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./evaluations/list/evaluations-list.component').then(
-            (m) => m.EvaluationsListComponent,
-          ),
+        redirectTo: '',
+        pathMatch: 'full',
       },
       {
         path: 'evaluations/:id',
-        canActivate: [roleGuard(ADMIN_ONLY)],
-        loadComponent: () =>
-          import('./evaluations/detail/evaluation-detail.component').then(
-            (m) => m.EvaluationDetailComponent,
-          ),
+        redirectTo: '',
       },
       {
         // El antiguo detalle/listado de Notas quedó absorbido por la Planilla.

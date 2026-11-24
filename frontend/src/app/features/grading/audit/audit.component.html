@@ -1,0 +1,206 @@
+<section class="flex flex-col gap-5 p-4 md:p-6" data-testid="grading-audit">
+  <header class="flex flex-col gap-1">
+    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Calificaciones</p>
+    <h1 class="text-2xl md:text-3xl font-semibold text-(--stl-ink)">Auditoría de notas</h1>
+    <p class="text-sm text-(--stl-ink-muted)">
+      Estado de cargas y borradores por sección. Solo lectura: las notas las gestiona el docente asignado.
+    </p>
+  </header>
+
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="audit-filters">
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--stl-ink-muted)">Año escolar</span>
+      <select
+        class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
+        data-testid="audit-year"
+        [value]="yearId()"
+        (change)="changeYear($any($event.target).value)">
+        @for (year of years(); track year.id) {
+          <option [value]="year.id">{{ year.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--stl-ink-muted)">Lapso</span>
+      <select
+        class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
+        data-testid="audit-term"
+        [value]="termId()"
+        (change)="changeTerm($any($event.target).value)">
+        @for (term of terms(); track term.id) {
+          <option [value]="term.id">
+            Lapso {{ term.term_number }}{{ term.name ? ' · ' + term.name : '' }}{{ term.is_open ? ' · Abierto' : '' }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--stl-ink-muted)">Estado</span>
+      <select
+        class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
+        data-testid="audit-status"
+        [value]="status()"
+        (change)="changeStatus($any($event.target).value)">
+        <option value="all">Todos</option>
+        <option value="pending">Con pendientes</option>
+        <option value="ready">Listos para boletín</option>
+      </select>
+    </label>
+    <label class="flex flex-col gap-1 text-sm">
+      <span class="text-(--stl-ink-muted)">Curso o docente</span>
+      <input
+        type="search"
+        class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-lg px-3 py-2"
+        data-testid="audit-query"
+        placeholder="Buscar…"
+        [value]="query()"
+        (input)="changeQuery($any($event.target).value)" />
+    </label>
+  </div>
+
+  @if (error(); as err) {
+    <p class="text-sm text-(--stl-danger)" role="alert" data-testid="audit-error">{{ err }}</p>
+  }
+  @if (loading()) {
+    <p class="text-sm text-(--stl-ink-muted)" data-testid="audit-loading">Cargando auditoría…</p>
+  }
+
+  @if (summary(); as data) {
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="audit-kpis">
+      <div class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+        <p class="text-2xl font-semibold tabular-nums text-(--stl-accent-text)">{{ data.kpis.courses_total }}</p>
+        <p class="text-xs text-(--stl-ink-muted)">Cursos del lapso</p>
+      </div>
+      <div class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+        <p class="text-2xl font-semibold tabular-nums text-(--stl-success)">{{ data.kpis.courses_ready }}</p>
+        <p class="text-xs text-(--stl-ink-muted)">Listos para boletín</p>
+      </div>
+      <div class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+        <p class="text-2xl font-semibold tabular-nums text-(--stl-warning)">{{ data.kpis.courses_with_pending }}</p>
+        <p class="text-xs text-(--stl-ink-muted)">Con pendientes</p>
+      </div>
+      <div class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+        <p class="text-2xl font-semibold tabular-nums text-(--stl-danger)">{{ data.kpis.draft_evaluations }}</p>
+        <p class="text-xs text-(--stl-ink-muted)">Evaluaciones en borrador</p>
+      </div>
+    </div>
+
+    <div class="hidden md:block overflow-x-auto border border-(--stl-border-subtle) rounded-xl bg-(--stl-card)" data-testid="audit-table">
+      <table class="w-full text-sm">
+        <thead class="bg-(--stl-sunken) text-(--stl-ink-muted)">
+          <tr>
+            <th class="text-left px-3 py-2 font-medium">Curso / sección</th>
+            <th class="text-left px-3 py-2 font-medium">Docente guía</th>
+            <th class="text-right px-3 py-2 font-medium">Matrículas</th>
+            <th class="text-right px-3 py-2 font-medium">Materias</th>
+            <th class="text-right px-3 py-2 font-medium">Faltan</th>
+            <th class="text-right px-3 py-2 font-medium">Borradores</th>
+            <th class="text-left px-3 py-2 font-medium">Estado</th>
+            <th class="text-left px-3 py-2 font-medium">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (course of filteredCourses(); track trackCourse($index, course)) {
+            <tr class="border-t border-(--stl-border-subtle)" [attr.data-testid]="'audit-course-' + course.course_id">
+              <td class="px-3 py-2">
+                <button
+                  type="button"
+                  class="text-left font-medium text-(--stl-accent-text) hover:underline"
+                  [attr.aria-expanded]="isExpanded(course.course_id)"
+                  (click)="toggle(course.course_id)">
+                  {{ course.level_name }} «{{ course.section }}» · {{ course.grading_regime }}
+                </button>
+              </td>
+              <td class="px-3 py-2 text-(--stl-ink)">{{ course.homeroom_teacher_name ?? '—' }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ course.active_enrollments_count }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ course.subjects_ready }}/{{ course.subjects_total }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ course.missing_grades }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ course.draft_evaluations }}</td>
+              <td class="px-3 py-2">
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  [class]="course.status === 'ready'
+                    ? 'bg-(--stl-success) text-(--stl-card)'
+                    : course.status === 'pending'
+                      ? 'bg-(--stl-warning) text-(--stl-card)'
+                      : 'bg-(--stl-sunken) text-(--stl-ink-muted)'">
+                  {{ course.status === 'ready' ? 'Listo' : course.status === 'pending' ? 'Pendiente' : 'Vacío' }}
+                </span>
+              </td>
+              <td class="px-3 py-2">
+                <div class="flex flex-wrap gap-2">
+                  <a
+                    class="text-(--stl-accent-text) hover:underline"
+                    [routerLink]="['/grading/gradebook']"
+                    [queryParams]="{ course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
+                    Revisar planilla
+                  </a>
+                  <a
+                    class="text-(--stl-accent-text) hover:underline"
+                    [routerLink]="['/grading/report-card']"
+                    [queryParams]="{ course_id: course.course_id, term_id: termId() }">
+                    Boletines
+                  </a>
+                </div>
+              </td>
+            </tr>
+            @if (isExpanded(course.course_id)) {
+              <tr class="border-t border-(--stl-border-subtle) bg-(--stl-sunken)">
+                <td colspan="8" class="px-3 py-3">
+                  <table class="w-full text-xs" [attr.data-testid]="'audit-subjects-' + course.course_id">
+                    <thead class="text-(--stl-ink-muted)">
+                      <tr>
+                        <th class="text-left px-2 py-1">Materia</th>
+                        <th class="text-left px-2 py-1">Docente responsable</th>
+                        <th class="text-right px-2 py-1">Cargas</th>
+                        <th class="text-right px-2 py-1">Faltan</th>
+                        <th class="text-right px-2 py-1">Publicadas</th>
+                        <th class="text-right px-2 py-1">Borrador</th>
+                        <th class="text-left px-2 py-1">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (subject of course.subjects; track subject.course_subject_id) {
+                        <tr class="border-t border-(--stl-border-subtle)">
+                          <td class="px-2 py-1 text-(--stl-ink)">{{ subject.subject_name }}</td>
+                          <td class="px-2 py-1">{{ subject.teacher_name ?? 'Sin asignar' }}</td>
+                          <td class="px-2 py-1 text-right tabular-nums">{{ subject.loaded_grades }}/{{ subject.expected_grades }}</td>
+                          <td class="px-2 py-1 text-right tabular-nums">{{ subject.missing_grades }}</td>
+                          <td class="px-2 py-1 text-right tabular-nums">{{ subject.published_evaluations }}</td>
+                          <td class="px-2 py-1 text-right tabular-nums">{{ subject.draft_evaluations }}</td>
+                          <td class="px-2 py-1">{{ subject.status }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid gap-3 md:hidden" data-testid="audit-cards">
+      @for (course of filteredCourses(); track trackCourse($index, course)) {
+        <article class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
+          <h2 class="font-medium text-(--stl-ink)">{{ course.level_name }} «{{ course.section }}»</h2>
+          <p class="text-xs text-(--stl-ink-muted)">{{ course.homeroom_teacher_name ?? 'Sin docente guía' }}</p>
+          <p class="mt-2 text-sm tabular-nums">
+            {{ course.subjects_ready }}/{{ course.subjects_total }} materias listas · {{ course.missing_grades }} cargas faltantes
+          </p>
+          <div class="flex gap-3 mt-2 text-sm">
+            <a class="text-(--stl-accent-text)" [routerLink]="['/grading/gradebook']"
+              [queryParams]="{ course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
+              Revisar planilla
+            </a>
+            <a class="text-(--stl-accent-text)" [routerLink]="['/grading/report-card']"
+              [queryParams]="{ course_id: course.course_id, term_id: termId() }">
+              Boletines
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
