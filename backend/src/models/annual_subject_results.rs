@@ -1,9 +1,7 @@
 //! Queries de resultados anuales: consolidado por estudiante y materia.
 //!
-//! El cálculo por régimen (promedio + `CEIL`, literal `A`–`E` o promoción
-//! descriptiva) y la reparación viven en
-//! `services/grading/{annual,remediation}.rs`; aquí solo se leen y filtran
-//! filas.
+//! El cálculo por régimen (literal `A`–`E` o promoción descriptiva) vive en
+//! `services/grading/annual.rs`; aquí solo se leen y filtran filas.
 
 pub use super::_entities::annual_subject_results::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};

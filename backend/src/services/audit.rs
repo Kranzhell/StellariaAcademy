@@ -68,8 +68,6 @@ pub mod action {
     pub const GRADE_REPLACED: &str = "grade.replaced";
     /// Anulación de una nota con motivo.
     pub const GRADE_VOIDED: &str = "grade.voided";
-    /// Registro de una reparación anual de Bachillerato.
-    pub const ANNUAL_REMEDIATION_APPLIED: &str = "annual_result.remediation_applied";
     /// Cierre anual de una materia de curso.
     pub const ANNUAL_RESULT_CALCULATED: &str = "annual_result.calculated";
     /// Edición del membrete de la identidad del plantel.

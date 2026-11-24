@@ -306,6 +306,7 @@ async fn upsert_result(
             regular_grade: ActiveValue::Set(None),
             final_grade: ActiveValue::Set(None),
             final_letter: ActiveValue::Set(None),
+            // Columnas legacy del esquema: nunca se vuelven a poblar (ADR-0021).
             remediation_grade: ActiveValue::Set(None),
             remediation_date: ActiveValue::Set(None),
             remediation_notes: ActiveValue::Set(None),
@@ -314,15 +315,11 @@ async fn upsert_result(
             closed_by_employee_id: ActiveValue::Set(None),
         },
     };
-    // Un recálculo reemplaza la consolidación; la reparación se vuelve a cargar
-    // si el nuevo cierre deja al estudiante en `in_remediation`.
+    // Un recálculo reemplaza por completo la consolidación anterior.
     active.status = ActiveValue::Set(values.status);
     active.regular_grade = ActiveValue::Set(values.regular_grade);
     active.final_grade = ActiveValue::Set(values.final_grade);
     active.final_letter = ActiveValue::Set(values.final_letter);
-    active.remediation_grade = ActiveValue::Set(None);
-    active.remediation_date = ActiveValue::Set(None);
-    active.remediation_notes = ActiveValue::Set(None);
     active.calculated_at = ActiveValue::Set(now);
     active.closed_at = ActiveValue::Set(Some(now));
     active.closed_by_employee_id = ActiveValue::Set(actor);

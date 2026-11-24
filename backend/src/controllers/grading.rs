@@ -22,14 +22,14 @@ use crate::{
     services::{
         grading::{
             access::GradingAccess, annual, audit_summary, evaluations, gradebook, grades,
-            load_course_subject_context, remediation, report_card, report_pdf, scope, term_results,
+            load_course_subject_context, report_card, report_pdf, scope, term_results,
         },
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
         AuditSummaryQuery, CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest,
         GradebookQuery, ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery,
-        ListTermResultsQuery, RemediationRequest, ReportCardPdfQuery, UpdateEvaluationRequest,
+        ListTermResultsQuery, ReportCardPdfQuery, UpdateEvaluationRequest,
         VoidGradeRequest,
     },
 };
@@ -276,19 +276,6 @@ async fn get_annual_result(
     format::json(annual::get(&ctx, id, &access).await?)
 }
 
-#[debug_handler]
-async fn apply_remediation(
-    State(ctx): State<AppContext>,
-    Path(id): Path<Uuid>,
-    user: CurrentUser,
-    _: RequirePermission<AnnualResultManage>,
-    Json(req): Json<RemediationRequest>,
-) -> Result<Response> {
-    req.validate().map_err(errors::validation_error)?;
-    let access = access_for(&ctx, &user).await?;
-    format::json(remediation::apply(&ctx, id, &req, &access).await?)
-}
-
 // ── Boletín, gradebook y alcance ───────────────────────────────────────────
 
 #[debug_handler]
@@ -422,7 +409,6 @@ pub fn routes() -> Routes {
             get(list_annual_results),
         )
         .add("/annual-results/{id}", get(get_annual_result))
-        .add("/annual-results/{id}/remediation", post(apply_remediation))
         .add(
             "/enrollments/{enrollment_id}/report-card",
             get(get_report_card),

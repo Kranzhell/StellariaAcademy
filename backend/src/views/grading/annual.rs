@@ -1,10 +1,8 @@
-//! Contratos del cierre anual por materia y de la reparación.
+//! Contratos del cierre anual por materia.
 //!
-//! El cálculo por régimen y la máquina de estados de la reparación viven en
-//! `services/grading/{annual,remediation}.rs`. Los decimales viajan como texto
-//! con 2 decimales; `final_grade` es el entero `CEIL` de la definitiva anual.
+//! El cálculo por régimen vive en `services/grading/annual.rs`. Los decimales
+//! viajan como texto con 2 decimales.
 
-use chrono::NaiveDate;
 use loco_rs::model::query::PaginationQuery;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
@@ -26,9 +24,6 @@ pub struct AnnualResultSummary {
     pub regular_grade: Option<String>,
     pub final_grade: Option<i16>,
     pub final_letter: Option<String>,
-    pub remediation_grade: Option<String>,
-    pub remediation_date: Option<NaiveDate>,
-    pub remediation_notes: Option<String>,
     pub calculated_at: DateTimeWithTimeZone,
     pub closed_at: Option<DateTimeWithTimeZone>,
     pub closed_by_employee_id: Option<Uuid>,
@@ -55,9 +50,6 @@ impl From<&annual_subject_results::Model> for AnnualResultSummary {
                 .final_letter
                 .map(final_letter_to_str)
                 .map(str::to_string),
-            remediation_grade: model.remediation_grade.map(decimal_string),
-            remediation_date: model.remediation_date,
-            remediation_notes: model.remediation_notes.clone(),
             calculated_at: model.calculated_at,
             closed_at: model.closed_at,
             closed_by_employee_id: model.closed_by_employee_id,

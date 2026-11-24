@@ -10,7 +10,6 @@ pub mod audit_summary;
 pub mod evaluations;
 pub mod gradebook;
 pub mod grades;
-pub mod remediation;
 pub mod report_card;
 pub mod scope;
 pub mod term_results;
@@ -20,7 +19,6 @@ pub use audit_summary::*;
 pub use evaluations::*;
 pub use gradebook::*;
 pub use grades::*;
-pub use remediation::*;
 pub use report_card::*;
 pub use scope::*;
 pub use term_results::*;
@@ -131,9 +129,10 @@ pub fn annual_status_to_str(status: AnnualResultStatus) -> &'static str {
         AnnualResultStatus::InProgress => "in_progress",
         AnnualResultStatus::Promoted => "promoted",
         AnnualResultStatus::Passed => "passed",
+        AnnualResultStatus::Failed => "failed",
+        // Variantes legacy del ENUM de BD: no se producen desde ADR-0021.
         AnnualResultStatus::InRemediation => "in_remediation",
         AnnualResultStatus::PassedRemediation => "passed_remediation",
-        AnnualResultStatus::Failed => "failed",
     }
 }
 

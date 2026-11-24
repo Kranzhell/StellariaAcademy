@@ -13,7 +13,6 @@ pub mod evaluations;
 pub mod gradebook;
 pub mod grades;
 pub mod preschool;
-pub mod remediation;
 pub mod report_card;
 pub mod report_pdf;
 pub mod scope;
