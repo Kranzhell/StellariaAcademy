@@ -20,13 +20,13 @@ const levelFixture: AcademicLevelResponse = {
   is_active: true,
 };
 
-const highSchoolFixture: AcademicLevelResponse = {
+const inactivePrimaryFixture: AcademicLevelResponse = {
   id: '00000000-0000-0000-0000-000000000021',
-  level_number: 1,
-  name: '1.er Año',
-  stage: 'high_school',
-  grading_regime: 'quantitative_1_20',
-  stage_order: 3,
+  level_number: 5,
+  name: '5.to Grado',
+  stage: 'primary',
+  grading_regime: 'qualitative_primary',
+  stage_order: 2,
   is_active: false,
 };
 
@@ -102,14 +102,14 @@ describe('AcademicLevelDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Deshabilitado');
   });
 
-  it('shows the upcoming badge and no toggle for high school levels', () => {
-    renderWithId(highSchoolFixture.id);
+  it('shows the disabled badge and keeps the toggle for inactive levels', () => {
+    renderWithId(inactivePrimaryFixture.id);
     http
-      .expectOne(`${environment.apiBaseUrl}/academic-levels/${highSchoolFixture.id}`)
-      .flush(highSchoolFixture);
+      .expectOne(`${environment.apiBaseUrl}/academic-levels/${inactivePrimaryFixture.id}`)
+      .flush(inactivePrimaryFixture);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Próximamente (No habilitado)');
-    expect(fixture.debugElement.query(By.css('[data-testid="toggle-level"]'))).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Deshabilitado');
+    expect(fixture.debugElement.query(By.css('[data-testid="toggle-level"]'))).not.toBeNull();
   });
 });

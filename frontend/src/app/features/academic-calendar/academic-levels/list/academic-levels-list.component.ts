@@ -46,10 +46,10 @@ export class AcademicLevelsListComponent {
     () => this.items().length === 0 && !this.loading() && !this.loadError(),
   );
 
-  /** Agrupa los niveles por etapa, en el orden pedagógico (Preescolar → Primaria → Bachillerato). */
+  /** Agrupa los niveles por etapa, en el orden pedagógico (Preescolar → Primaria). */
   protected readonly groups = computed<readonly StageGroup[]>(() => {
     const items = this.items();
-    const order: readonly AcademicStage[] = ['preschool', 'primary', 'high_school'];
+    const order: readonly AcademicStage[] = ['preschool', 'primary'];
     return order
       .map((stage) => ({
         stage,

@@ -29,13 +29,13 @@ const primaryLevel: AcademicLevelResponse = {
   is_active: true,
 };
 
-const highSchoolLevel: AcademicLevelResponse = {
+const inactivePrimaryLevel: AcademicLevelResponse = {
   id: '11111111-0000-0000-0000-000000000003',
-  level_number: 1,
-  name: '1.er Año',
-  stage: 'high_school',
-  grading_regime: 'quantitative_1_20',
-  stage_order: 3,
+  level_number: 5,
+  name: '5.to Grado',
+  stage: 'primary',
+  grading_regime: 'qualitative_primary',
+  stage_order: 2,
   is_active: false,
 };
 
@@ -76,28 +76,27 @@ describe('AcademicLevelsListComponent', () => {
     expect(empty).not.toBeNull();
   });
 
-  it('groups levels by stage in pedagogical order (Preschool → Primaria → Bachillerato)', async () => {
+  it('groups levels by stage in pedagogical order (Preescolar → Primaria)', async () => {
     await createComponent();
-    initialRequest.flush([highSchoolLevel, preschoolLevel, primaryLevel]);
+    initialRequest.flush([inactivePrimaryLevel, preschoolLevel, primaryLevel]);
     fixture.detectChanges();
 
     const headers = fixture.debugElement.queryAll(By.css('section h2'));
-    expect(headers.length).toBe(3);
+    expect(headers.length).toBe(2);
     expect(headers[0].nativeElement.textContent).toContain('Preescolar');
     expect(headers[1].nativeElement.textContent).toContain('Primaria');
-    expect(headers[2].nativeElement.textContent).toContain('Bachillerato');
   });
 
   it('shows a friendly grading-regime label instead of the raw enum', async () => {
     await createComponent();
-    initialRequest.flush([highSchoolLevel, preschoolLevel]);
+    initialRequest.flush([primaryLevel, preschoolLevel]);
     fixture.detectChanges();
 
     const html = fixture.nativeElement.textContent as string;
-    expect(html).toContain('Numérico 1–20');
+    expect(html).toContain('Cualitativo E/B/R/A');
     expect(html).toContain('Descriptivo');
     expect(html).not.toContain('quantitative_1_20');
-    expect(html).not.toContain('descriptive (');
+    expect(html).not.toContain('Bachillerato');
   });
 
   it('does not render a creation form', async () => {
@@ -130,15 +129,15 @@ describe('AcademicLevelsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Inactivo');
   });
 
-  it('marks high school as upcoming and hides its toggle', async () => {
+  it('marks inactive levels and keeps their toggle available', async () => {
     await createComponent();
-    initialRequest.flush([highSchoolLevel, preschoolLevel]);
+    initialRequest.flush([inactivePrimaryLevel, preschoolLevel]);
     fixture.detectChanges();
 
     const html = fixture.nativeElement.textContent as string;
-    expect(html).toContain('Próximamente (No habilitado)');
-    // Solo el nivel de Preescolar conserva su botón de activación.
+    expect(html).toContain('Inactivo');
+    expect(html).not.toContain('Próximamente (No habilitado)');
     const toggles = fixture.debugElement.queryAll(By.css('[data-testid="toggle-level"]'));
-    expect(toggles.length).toBe(1);
+    expect(toggles.length).toBe(2);
   });
 });

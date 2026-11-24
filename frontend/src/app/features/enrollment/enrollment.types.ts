@@ -19,25 +19,22 @@ export interface Page<T> {
 
 // ── Etapas y régimen derivado ─────────────────────────────────────────────
 
-export type AcademicStage = 'preschool' | 'primary' | 'high_school';
-export type GradingRegime = 'descriptive' | 'qualitative_primary' | 'quantitative_1_20';
+export type AcademicStage = 'preschool' | 'primary';
+export type GradingRegime = 'descriptive' | 'qualitative_primary';
 
 export const STAGE_LABEL: Readonly<Record<AcademicStage, string>> = {
   preschool: 'Preescolar',
   primary: 'Primaria',
-  high_school: 'Bachillerato',
 };
 
 export const STAGE_TONE: Readonly<Record<AcademicStage, string>> = {
   preschool: 'bg-(--stl-info-bg) text-(--stl-info)',
   primary: 'bg-(--stl-info-bg) text-(--stl-info)',
-  high_school: 'bg-(--stl-accent-solid) text-(--stl-accent-on)',
 };
 
 export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
   descriptive: 'Descriptiva (Preescolar)',
   qualitative_primary: 'Cualitativa E/B/R/A (Primaria)',
-  quantitative_1_20: 'Cuantitativa 1–20 (Bachillerato)',
 };
 
 // ── Subjects ──────────────────────────────────────────────────────────────
@@ -362,16 +359,4 @@ export interface ListEnrollmentsParams {
   status?: EnrollmentStatus;
 }
 
-// ── Legacy (Fases 4–6) ────────────────────────────────────────────────────
-// El feature `grading` todavía consume estos tipos del contrato anterior. Se
-// retirarán cuando Grading se adapte a su fase; Enrollment ya no los usa.
-export type GradingScale =
-  | 'quantitative_1_20'
-  | 'qualitative_letters_a_e'
-  | 'qualitative_descriptive_ebra';
 
-export const GRADING_SCALE_LABEL: Readonly<Record<GradingScale, string>> = {
-  quantitative_1_20: 'Cuantitativa 1–20',
-  qualitative_letters_a_e: 'Cualitativa A–E',
-  qualitative_descriptive_ebra: 'Cualitativa E/B/R/A',
-};

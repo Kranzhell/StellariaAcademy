@@ -463,12 +463,7 @@ export class GradebookComponent implements OnInit {
   protected gradeValue(enrollmentId: string, evaluationId: string): string {
     const grade = this.gradeFor(enrollmentId, evaluationId);
     if (!grade) return '';
-    return (
-      grade.quantitative_grade ??
-      grade.qualitative_ebra ??
-      grade.descriptive_progress ??
-      ''
-    );
+    return grade.qualitative_ebra ?? grade.descriptive_progress ?? '';
   }
 
   protected cellControl(enrollmentId: string, evaluationId: string): FormControl<string> {
@@ -655,10 +650,7 @@ export class GradebookComponent implements OnInit {
             grade,
           ]);
           this.cellControl(enrollmentId, evaluation.id).setValue(
-            grade.quantitative_grade ??
-              grade.qualitative_ebra ??
-              grade.descriptive_progress ??
-              '',
+            grade.qualitative_ebra ?? grade.descriptive_progress ?? '',
             { emitEvent: false },
           );
           this.savingKeys.update((current) => {
@@ -697,12 +689,7 @@ export class GradebookComponent implements OnInit {
         map.set(
           key,
           new FormControl(
-            grade
-              ? (grade.quantitative_grade ??
-                grade.qualitative_ebra ??
-                grade.descriptive_progress ??
-                '')
-              : '',
+            grade ? (grade.qualitative_ebra ?? grade.descriptive_progress ?? '') : '',
             { nonNullable: true },
           ),
         );
@@ -720,11 +707,6 @@ export class GradebookComponent implements OnInit {
 
   private buildRequest(value: string): GradeRequest | null {
     switch (this.regime()) {
-      case 'quantitative_1_20': {
-        const grade = Number(value);
-        if (Number.isNaN(grade) || grade < 1 || grade > 20) return null;
-        return { quantitative_grade: grade };
-      }
       case 'qualitative_primary':
         if (!this.ebraOptions.some((option) => option.value === value)) return null;
         return { qualitative_ebra: value as QualitativeEbra };
@@ -871,9 +853,8 @@ export class GradebookComponent implements OnInit {
   // ── Observaciones del lapso (solo Preescolar) ────────────────────────────
 
   /**
-   * Primaria consolida en el backend al escribir notas y al cerrar el lapso;
-   * Bachillerato también se calcula en servidor. Solo Preescolar requiere
-   * que la docente redacte un resumen por estudiante.
+   * Primaria consolida en el backend al escribir notas y al cerrar el lapso.
+   * Solo Preescolar requiere que la docente redacte un resumen por estudiante.
    */
   protected consolidate(): void {
     const csId = this.selectedCourseSubjectId();

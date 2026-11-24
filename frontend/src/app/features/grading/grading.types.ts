@@ -1,10 +1,9 @@
 // =============================================================================
 // Grading DTOs — contrato Fase 6b (`backend`)
 // =============================================================================
-// Evaluaciones, notas, resultados de lapso y anuales, reparación, boletín,
-// gradebook y alcance. Paginación plana `page/page_size` (`Page` de Loco) y
-// decimales como string con 2 decimales (`"14.25"`). `final_grade` es el
-// entero `CEIL` de la definitiva anual de Bachillerato.
+// Evaluaciones, notas, resultados de lapso y anuales, boletín, gradebook y
+// alcance. Paginación plana `page/page_size` (`Page` de Loco) y decimales como
+// string con 2 decimales (`"14.25"`). Alcance: Preescolar y Primaria.
 // =============================================================================
 
 import type {
@@ -36,13 +35,7 @@ export type QualitativeEbra = 'E' | 'B' | 'R' | 'A';
 export type DescriptiveProgress = 'initiated' | 'in_progress' | 'consolidated';
 
 /** Estados del resultado anual por materia. */
-export type AnnualResultStatus =
-  | 'in_progress'
-  | 'promoted'
-  | 'passed'
-  | 'in_remediation'
-  | 'passed_remediation'
-  | 'failed';
+export type AnnualResultStatus = 'in_progress' | 'promoted' | 'passed' | 'failed';
 
 /** Literal final anual de Primaria. */
 export type FinalLetter = 'A' | 'B' | 'C' | 'D' | 'E';
@@ -73,7 +66,6 @@ export interface EvaluationResponse {
   title: string;
   description: string | null;
   status: EvaluationStatus;
-  weight_percentage: string | null;
   due_on: string | null;
   published_at: string | null;
   closed_at: string | null;
@@ -88,7 +80,6 @@ export interface CreateEvaluationRequest {
   teacher_assignment_id?: string;
   title: string;
   description?: string;
-  weight_percentage?: number;
   /// Crea la evaluación ya publicada, lista para calificar en un solo paso.
   auto_publish?: boolean;
 }
@@ -96,7 +87,6 @@ export interface CreateEvaluationRequest {
 export interface UpdateEvaluationRequest {
   title?: string;
   description?: string | null;
-  weight_percentage?: number;
   teacher_assignment_id?: string | null;
   status?: EvaluationStatus;
 }
@@ -124,7 +114,6 @@ export interface GradeResponse {
   course_subject_id: string;
   evaluation_id: string;
   graded_by_employee_id: string | null;
-  quantitative_grade: string | null;
   qualitative_ebra: QualitativeEbra | null;
   descriptive_progress: DescriptiveProgress | null;
   observation: string | null;
@@ -149,7 +138,6 @@ export interface GradeResponse {
 
 /** Payload de `PUT /evaluations/{id}/grades/{enrollment_id}`. Exactamente uno. */
 export interface GradeRequest {
-  quantitative_grade?: number;
   qualitative_ebra?: QualitativeEbra;
   descriptive_progress?: DescriptiveProgress;
   observation?: string;
@@ -177,7 +165,6 @@ export interface TermResultResponse {
   enrollment_id: string;
   course_subject_id: string;
   term_id: string;
-  quantitative_final: string | null;
   qualitative_ebra: QualitativeEbra | null;
   descriptive_summary: string | null;
   calculated_at: string;
@@ -216,7 +203,7 @@ export interface TermCalculationResponse {
   skipped: number;
 }
 
-// ── Annual subject results + remediation ────────────────────────────────────
+// ── Resultados anuales ──────────────────────────────────────────────────────
 
 export interface AnnualResultSummary {
   id: string;
@@ -224,11 +211,7 @@ export interface AnnualResultSummary {
   course_subject_id: string;
   status: AnnualResultStatus;
   regular_grade: string | null;
-  final_grade: number | null;
   final_letter: FinalLetter | null;
-  remediation_grade: string | null;
-  remediation_date: string | null;
-  remediation_notes: string | null;
   calculated_at: string;
   closed_at: string | null;
   closed_by_employee_id: string | null;
@@ -257,12 +240,6 @@ export interface AnnualCalculationResponse {
   skipped: number;
 }
 
-export interface RemediationRequest {
-  remediation_grade: number;
-  remediation_date?: string;
-  remediation_notes?: string;
-}
-
 // ── Report card ─────────────────────────────────────────────────────────────
 
 export interface ReportCardStudent {
@@ -285,7 +262,6 @@ export interface ReportCardCourse {
 export interface ReportCardTermResult {
   term_id: string;
   term_number: number;
-  quantitative_final: string | null;
   qualitative_ebra: QualitativeEbra | null;
   descriptive_summary: string | null;
 }
@@ -306,7 +282,6 @@ export interface ReportCardResponse {
   terms: TermEvalSummary[];
   subjects: ReportCardSubject[];
   integral_letter: FinalLetter | null;
-  general_average: string | null;
   via_homeroom_view: boolean;
 }
 
@@ -440,8 +415,6 @@ export type GradingErrorCode =
   | 'grade_already_voided'
   | 'enrollment_not_active'
   | 'annual_result_terms_incomplete'
-  | 'remediation_regime_invalid'
-  | 'annual_result_not_in_remediation'
   | 'report_card_incomplete'
   | 'forbidden'
   | 'validation_error';

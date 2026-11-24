@@ -19,14 +19,14 @@ const course = (id: string, homeroomTeacherId: string | null): CourseResponse =>
   section: 'A',
   homeroom_teacher_id: homeroomTeacherId,
   max_capacity: 30,
-  grading_regime: 'quantitative_1_20',
+  grading_regime: 'qualitative_primary',
   school_year: { id: '00000000-0000-0000-0000-0000000000a1', code: '2026', name: 'Año 2026' },
   academic_level: {
     id: '00000000-0000-0000-0000-0000000000a2',
     level_number: 1,
     name: '1er nivel',
-    stage: 'high_school',
-    grading_regime: 'quantitative_1_20',
+    stage: 'primary',
+    grading_regime: 'qualitative_primary',
   },
   homeroom_teacher: null,
   assistant_teacher_id: null,
@@ -230,7 +230,7 @@ describe('CoursesListComponent', () => {
       http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
         { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
         { id: 'level-inactive', level_number: 5, name: '5.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: false },
-        { id: 'level-high-school', level_number: 1, name: '1.er Año', stage: 'high_school', grading_regime: 'quantitative_1_20', stage_order: 3, is_active: true },
+        { id: 'level-inactive-two', level_number: 6, name: '6.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: false },
       ]);
       const available = [
         {

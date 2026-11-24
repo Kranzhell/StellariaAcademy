@@ -5,7 +5,6 @@ import {
   evaluationStatusTone,
   finalLetterTone,
   qualitativeGradeTone,
-  quantitativeGradeTone,
 } from './grading-presentation';
 
 describe('grading-presentation — badges del DS', () => {
@@ -27,15 +26,9 @@ describe('grading-presentation — badges del DS', () => {
     expect(finalLetterTone('E')).toContain('final-e');
   });
 
-  it('clasifica la nota cuantitativa con quant.pass / attention / fail', () => {
-    expect(quantitativeGradeTone('18.00')).toContain('quant-pass');
-    expect(quantitativeGradeTone('12.00')).toContain('quant-attention');
-    expect(quantitativeGradeTone('08.00')).toContain('quant-fail');
-  });
-
   it('reutiliza badges académicos para estados anuales', () => {
+    expect(annualStatusTone('promoted')).toContain('quant-pass');
     expect(annualStatusTone('passed')).toContain('quant-pass');
-    expect(annualStatusTone('in_remediation')).toContain('quant-attention');
     expect(annualStatusTone('failed')).toContain('quant-fail');
   });
 });

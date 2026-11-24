@@ -194,7 +194,7 @@ describe('CourseDetailComponent', () => {
           subject_id: 'subject-1',
           weekly_hours: 4,
           report_card_order: null,
-          grading_regime: 'quantitative_1_20',
+          grading_regime: 'qualitative_primary',
           subject: { id: 'subject-1', code: 'MAT', name: 'Matemática', is_specialty: true },
         },
       ],

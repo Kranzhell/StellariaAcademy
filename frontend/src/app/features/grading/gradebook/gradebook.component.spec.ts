@@ -6,7 +6,12 @@ import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 import { SessionService } from '@core/session/session.service';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
-import { GradebookResponse, GradeResponse, EvaluationResponse } from '@features/grading/grading.types';
+import {
+  GradebookResponse,
+  GradeResponse,
+  EvaluationResponse,
+  QualitativeEbra,
+} from '@features/grading/grading.types';
 import { GradebookComponent } from './gradebook.component';
 
 const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse => ({
@@ -16,8 +21,8 @@ const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse 
     subject_id: 's-1',
     course_section: 'A',
     subject_name: 'Matemática',
-    course_stage: 'high_school',
-    grading_regime: 'quantitative_1_20',
+    course_stage: 'primary',
+    grading_regime: 'qualitative_primary',
   },
   term: { id: 't-1', term_number: 1, name: 'Primer lapso' },
   evaluations: [
@@ -30,7 +35,6 @@ const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse 
       title: 'Examen 1',
       description: null,
       status: 'published',
-      weight_percentage: '100.00',
       due_on: null,
       published_at: '2026-08-12T00:00:00Z',
       closed_at: null,
@@ -58,14 +62,13 @@ const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse 
   ...overrides,
 });
 
-const grade = (quantitative_grade: string): GradeResponse => ({
+const grade = (qualitative_ebra: QualitativeEbra | null): GradeResponse => ({
   id: 'grade-1',
   enrollment_id: 'enr-1',
   course_subject_id: 'cs-1',
   evaluation_id: 'eval-1',
   graded_by_employee_id: null,
-  quantitative_grade,
-  qualitative_ebra: null,
+  qualitative_ebra,
   descriptive_progress: null,
   observation: null,
   graded_at: '2026-08-12T00:00:00Z',
@@ -138,7 +141,7 @@ describe('GradebookComponent', () => {
             id: 'cs-1',
             subject_id: 's-1',
             label: 'Matemática',
-            regime: 'quantitative_1_20',
+            regime: 'qualitative_primary',
             can_write: true,
             via_homeroom_view: false,
             terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
@@ -173,7 +176,7 @@ describe('GradebookComponent', () => {
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
     expect(html).toContain('data-testid="gradebook-matrix"');
     expect(html).toContain('Matemática');
-    expect(html).toContain('Cuantitativa 1–20');
+    expect(html).toContain('Cualitativa E/B/R/A (Primaria)');
     expect(html).toContain('Pérez, Ana');
     expect(html).toContain('Examen 1');
     expect(html).toContain('N.º');
@@ -226,27 +229,6 @@ describe('GradebookComponent', () => {
     expect(rows[2].querySelector('td')?.textContent?.trim()).toBe('3');
     expect(rows[0].textContent).toContain('Pérez, Ana');
     expect(rows[0].textContent).not.toContain('EST-1');
-  });
-
-  it('edits a cell with the quantitative regime and stores the response', () => {
-    grading.getGradebook.mockReturnValue(of(payload()));
-    grading.upsertGrade.mockReturnValue(of(grade('15.50')));
-    const fixture = TestBed.createComponent(GradebookComponent);
-    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
-    fixture.componentRef.setInput('termId', 't-1');
-    fixture.detectChanges();
-
-    const cell = fixture.nativeElement.querySelector(
-      '[data-testid="cell-enr-1-eval-1"]',
-    ) as HTMLInputElement;
-    cell.value = '15.50';
-    cell.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(grading.upsertGrade).toHaveBeenCalledWith('eval-1', 'enr-1', {
-      quantitative_grade: 15.5,
-    });
-    expect(cell.value).toBe('15.50');
   });
 
   it('muestra la planilla en modo auditoría con columnas en borrador', () => {
@@ -347,7 +329,7 @@ describe('GradebookComponent', () => {
   });
 
   it('reverts the cell to the server value when the PUT fails', () => {
-    grading.getGradebook.mockReturnValue(of(payload({ grades: [grade('15.50')] })));
+    grading.getGradebook.mockReturnValue(of(payload({ grades: [grade('E')] })));
     grading.upsertGrade.mockReturnValue(
       throwError(() => ({ status: 500, error: { description: 'boom' } })),
     );
@@ -358,16 +340,17 @@ describe('GradebookComponent', () => {
 
     const cell = fixture.nativeElement.querySelector(
       '[data-testid="cell-enr-1-eval-1"]',
-    ) as HTMLInputElement;
-    expect(cell.value).toBe('15.50');
+    ) as HTMLButtonElement;
+    expect(cell.textContent).toContain('E');
 
-    cell.value = '18.00';
-    cell.dispatchEvent(new Event('change'));
+    cell.click();
+    fixture.detectChanges();
+    (document.querySelectorAll('[role="option"]')[1] as HTMLElement).click();
     fixture.detectChanges();
 
     expect(grading.upsertGrade).toHaveBeenCalled();
-    expect(cell.value).toBe('15.50');
-    expect(fixture.nativeElement.querySelector('[data-testid="save-error"]')).not.toBeNull();
+    expect(cell.textContent).toContain('E');
+    expect(fixture.nativeElement.querySelector('.stl-cell-error')).not.toBeNull();
   });
 
   it('marks closed evaluation columns as read-only', () => {
@@ -375,7 +358,7 @@ describe('GradebookComponent', () => {
       of(
         payload({
           evaluations: [{ ...payload().evaluations[0], status: 'closed' }],
-          grades: [grade('15.50')],
+          grades: [grade('E')],
         }),
       ),
     );
@@ -429,8 +412,8 @@ describe('GradebookComponent', () => {
     expect(grading.getGradebook).toHaveBeenCalledTimes(2);
   });
 
-  it('no ofrece consolidación manual en Primaria ni en Bachillerato', () => {
-    for (const regime of ['qualitative_primary', 'quantitative_1_20']) {
+  it('no ofrece consolidación manual en Primaria', () => {
+    for (const regime of ['qualitative_primary']) {
       grading.getGradebook.mockReturnValue(
         of(
           payload({
@@ -602,7 +585,7 @@ describe('GradebookComponent', () => {
 
   it('usa el selector inline EBRA con opciones E → B → R → A y guarda la nota', () => {
     grading.getGradebook.mockReturnValue(of(primaryPayload()));
-    grading.upsertGrade.mockReturnValue(of({ ...grade(''), qualitative_ebra: 'B' }));
+    grading.upsertGrade.mockReturnValue(of({ ...grade(null), qualitative_ebra: 'B' }));
     const fixture = TestBed.createComponent(GradebookComponent);
     fixture.componentRef.setInput('courseSubjectId', 'cs-1');
     fixture.componentRef.setInput('termId', 't-1');
@@ -626,7 +609,7 @@ describe('GradebookComponent', () => {
 
   it('navega el menú EBRA con flechas y Escape devuelve el foco a la celda', async () => {
     grading.getGradebook.mockReturnValue(of(primaryPayload()));
-    grading.upsertGrade.mockReturnValue(of({ ...grade(''), qualitative_ebra: 'E' }));
+    grading.upsertGrade.mockReturnValue(of({ ...grade(null), qualitative_ebra: 'E' }));
     const fixture = TestBed.createComponent(GradebookComponent);
     fixture.componentRef.setInput('courseSubjectId', 'cs-1');
     fixture.componentRef.setInput('termId', 't-1');
@@ -654,7 +637,7 @@ describe('GradebookComponent', () => {
     grading.getGradebook.mockReturnValue(of(primaryPayload()));
     grading.upsertGrade
       .mockReturnValueOnce(throwError(() => ({ status: 500, error: { description: 'boom' } })))
-      .mockReturnValueOnce(of({ ...grade(''), qualitative_ebra: 'A' }));
+      .mockReturnValueOnce(of({ ...grade(null), qualitative_ebra: 'A' }));
     const fixture = TestBed.createComponent(GradebookComponent);
     fixture.componentRef.setInput('courseSubjectId', 'cs-1');
     fixture.componentRef.setInput('termId', 't-1');
@@ -805,7 +788,7 @@ describe('GradebookComponent', () => {
           id: 'cs-1',
           subject_id: 's-1',
           label: 'Matemática',
-          regime: 'quantitative_1_20',
+          regime: 'qualitative_primary',
           can_write: true,
           via_homeroom_view: false,
           terms: [
@@ -855,8 +838,18 @@ describe('GradebookComponent', () => {
     return fixture;
   }
 
-  function voidButton(fixture: ComponentFixture<GradebookComponent>): HTMLButtonElement | null {
-    return fixture.nativeElement.querySelector('[data-testid="void-enr-1-eval-1"]');
+  function voidButton(fixture: ComponentFixture<GradebookComponent>): HTMLElement | null {
+    const cell = fixture.nativeElement.querySelector(
+      '[data-testid="cell-enr-1-eval-1"]',
+    ) as HTMLButtonElement | null;
+    if (!cell) return null;
+    cell.click();
+    fixture.detectChanges();
+    return (
+      (Array.from(document.querySelectorAll('[role="option"]')) as HTMLElement[]).find((option) =>
+        option.textContent?.includes('Anular nota'),
+      ) ?? null
+    );
   }
 
   function openVoidDialog(fixture: ComponentFixture<GradebookComponent>): void {
@@ -879,12 +872,10 @@ describe('GradebookComponent', () => {
   }
 
   it('ofrece «Anular nota» solo con nota vigente, permiso, publicada y lapso abierto', () => {
-    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    const fixture = openGradebook(payload({ grades: [grade('E')] }));
     const button = voidButton(fixture);
     expect(button).not.toBeNull();
-    expect(button?.getAttribute('aria-label')).toBe(
-      'Anular nota de Pérez, Ana en Examen 1',
-    );
+    expect(button?.textContent).toContain('Anular nota');
   });
 
   it('oculta la anulación si la nota está anulada, vacía, borrador, sin permiso o en lectura', () => {
@@ -895,7 +886,7 @@ describe('GradebookComponent', () => {
     }> = [
       {
         label: 'anulada',
-        data: payload({ grades: [{ ...grade('15.50'), voided_at: '2026-08-13T00:00:00Z' }] }),
+        data: payload({ grades: [{ ...grade('E'), voided_at: '2026-08-13T00:00:00Z' }] }),
         can: true,
       },
       { label: 'vacía', data: payload(), can: true },
@@ -903,25 +894,25 @@ describe('GradebookComponent', () => {
         label: 'borrador',
         data: payload({
           evaluations: [{ ...payload().evaluations[0], status: 'draft' }],
-          grades: [grade('15.50')],
+          grades: [grade('E')],
         }),
         can: true,
       },
-      { label: 'sin permiso', data: payload({ grades: [grade('15.50')] }), can: false },
+      { label: 'sin permiso', data: payload({ grades: [grade('E')] }), can: false },
       {
         label: 'solo lectura',
-        data: payload({ grades: [grade('15.50')], can_write: false }),
+        data: payload({ grades: [grade('E')], can_write: false }),
         can: true,
       },
       {
         label: 'vista de guía',
-        data: payload({ grades: [grade('15.50')], via_homeroom_view: true }),
+        data: payload({ grades: [grade('E')], via_homeroom_view: true }),
         can: true,
       },
       {
         label: 'lapso cerrado',
         data: payload({
-          grades: [grade('15.50')],
+          grades: [grade('E')],
           term: { ...payload().term, is_open: false },
         }),
         can: true,
@@ -938,9 +929,9 @@ describe('GradebookComponent', () => {
 
   it('anula la nota: quita la celda, cierra el diálogo y avisa de que se puede recargar', () => {
     grading.voidGrade.mockReturnValue(
-      of({ ...grade('15.50'), voided_at: '2026-08-13T00:00:00Z' }),
+      of({ ...grade('E'), voided_at: '2026-08-13T00:00:00Z' }),
     );
-    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    const fixture = openGradebook(payload({ grades: [grade('E')] }));
     openVoidDialog(fixture);
 
     expect(fixture.nativeElement.querySelector('[data-testid="void-summary"]')?.textContent).toContain(
@@ -957,8 +948,8 @@ describe('GradebookComponent', () => {
     });
     const cell = fixture.nativeElement.querySelector(
       '[data-testid="cell-enr-1-eval-1"]',
-    ) as HTMLInputElement;
-    expect(cell.value).toBe('');
+    ) as HTMLElement;
+    expect(cell.textContent).not.toContain('E');
     expect(voidButton(fixture)).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="void-notice"]')?.textContent).toContain(
       'Puedes registrar una nueva nota',
@@ -971,7 +962,7 @@ describe('GradebookComponent', () => {
 
   it('muestra un mensaje accionable de LAN cuando falla la conexión (status 0)', () => {
     grading.voidGrade.mockReturnValue(throwError(() => ({ status: 0 })));
-    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    const fixture = openGradebook(payload({ grades: [grade('E')] }));
     openVoidDialog(fixture);
     fillReason(fixture, 'Nota duplicada');
     submitVoid(fixture);
@@ -983,12 +974,12 @@ describe('GradebookComponent', () => {
     ) as HTMLButtonElement;
     expect(confirm.closest('dialog')?.hasAttribute('open')).toBe(true);
     expect(
-      fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]').value,
-    ).toBe('15.50');
+      fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]').textContent,
+    ).toContain('E');
   });
 
   it('focaliza el motivo y no envía cuando el motivo está vacío', async () => {
-    const fixture = openGradebook(payload({ grades: [grade('15.50')] }));
+    const fixture = openGradebook(payload({ grades: [grade('E')] }));
     openVoidDialog(fixture);
     submitVoid(fixture);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1003,7 +994,7 @@ describe('GradebookComponent', () => {
   it('ofrece «Anular nota» desde el menú de celdas EBRA de Primaria', () => {
     const data = payload({
       course_subject: { ...payload().course_subject, grading_regime: 'qualitative_primary' },
-      grades: [{ ...grade(''), qualitative_ebra: 'E' }],
+      grades: [{ ...grade(null), qualitative_ebra: 'E' }],
     });
     const fixture = openGradebook(data);
     (fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]') as HTMLButtonElement).click();

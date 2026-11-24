@@ -44,7 +44,7 @@ describe('HomeComponent', () => {
   it('renders the gradebook picker with one option per course_subject', () => {
     grading.getMyScope.mockReturnValue(
       of({
-        stages: ['high_school'],
+        stages: ['primary'],
         course_subjects: [
           {
             id: 'cs-1',
@@ -52,8 +52,8 @@ describe('HomeComponent', () => {
             course_section: 'A',
             subject_id: 's-1',
             subject_name: 'Matemática',
-            grading_regime: 'quantitative_1_20',
-            course_stage: 'high_school',
+            grading_regime: 'qualitative_primary',
+            course_stage: 'primary',
             can_write: true,
             available_terms: [
               { id: 't-1', term_number: 1, name: 'Primer lapso' },
@@ -123,8 +123,8 @@ describe('HomeComponent', () => {
             course_section: 'A',
             subject_id: 's-1',
             subject_name: 'Matemática',
-            grading_regime: 'quantitative_1_20',
-            course_stage: 'high_school',
+            grading_regime: 'qualitative_primary',
+            course_stage: 'primary',
             can_write: true,
             available_terms: [{ id: 't-1', term_number: 1, name: 'Primer lapso' }],
           },

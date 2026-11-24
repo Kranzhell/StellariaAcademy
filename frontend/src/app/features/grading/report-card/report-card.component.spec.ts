@@ -106,7 +106,6 @@ const report: ReportCardResponse = {
         {
           term_id: 'term-1',
           term_number: 1,
-          quantitative_final: null,
           qualitative_ebra: 'E',
           descriptive_summary: null,
         },
@@ -117,11 +116,7 @@ const report: ReportCardResponse = {
         course_subject_id: 'cs-1',
         status: 'passed',
         regular_grade: '3.67',
-        final_grade: null,
         final_letter: 'A',
-        remediation_grade: null,
-        remediation_date: null,
-        remediation_notes: null,
         calculated_at: '2026-11-15T00:00:00Z',
         closed_at: '2026-11-15T00:00:00Z',
         closed_by_employee_id: null,
@@ -129,7 +124,6 @@ const report: ReportCardResponse = {
     },
   ],
   integral_letter: 'A',
-  general_average: null,
   via_homeroom_view: true,
 };
 
@@ -339,15 +333,13 @@ describe('ReportCardComponent', () => {
     ).toContain('3 lapsos cerrados');
   });
 
-  it('muestra EBRA y el literal integral sin filtrar promedios numéricos', async () => {
+  it('muestra EBRA y el literal integral del grado', async () => {
     await createComponent();
-    await selectCourseAndEnrollment({ ...report, general_average: '15.50' });
+    await selectCourseAndEnrollment(report);
 
     expect(root().querySelector('.stl-badge--grade-excelente')?.textContent).toContain('E');
     expect(root().querySelector('.stl-badge--final-a')?.textContent).toContain('A');
     expect(root().querySelector('[data-testid="integral-letter"]')).not.toBeNull();
-    expect(root().querySelector('[data-testid="general-average"]')).toBeNull();
-    expect(root().textContent).not.toContain('15.50');
   });
 
   it('muestra el progreso descriptivo y la observación sin números', async () => {
@@ -361,7 +353,6 @@ describe('ReportCardComponent', () => {
             {
               term_id: 'term-1',
               term_number: 1,
-              quantitative_final: null,
               qualitative_ebra: null,
               descriptive_summary: 'consolidated',
             },
@@ -370,7 +361,6 @@ describe('ReportCardComponent', () => {
         },
       ],
       integral_letter: null,
-      general_average: '18.00',
     };
     await createComponent();
     await selectCourseAndEnrollment(descriptive);
@@ -380,44 +370,6 @@ describe('ReportCardComponent', () => {
     );
     expect(root().textContent).toContain('consolidated');
     expect(root().textContent).toContain('Promovido');
-    expect(root().querySelector('[data-testid="general-average"]')).toBeNull();
-    expect(root().textContent).not.toContain('18.00');
-  });
-
-  it('muestra notas tabulares y el promedio general solo en el régimen cuantitativo', async () => {
-    const quantitative: ReportCardResponse = {
-      ...report,
-      course: { ...report.course, grading_regime: 'quantitative_1_20', stage: 'high_school' },
-      subjects: [
-        {
-          ...report.subjects[0],
-          term_results: [
-            {
-              term_id: 'term-1',
-              term_number: 1,
-              quantitative_final: '16.50',
-              qualitative_ebra: null,
-              descriptive_summary: null,
-            },
-          ],
-          annual_result: {
-            ...report.subjects[0].annual_result!,
-            status: 'passed',
-            final_grade: 17,
-            final_letter: null,
-          },
-        },
-      ],
-      integral_letter: null,
-      general_average: '15.75',
-    };
-    await createComponent();
-    await selectCourseAndEnrollment(quantitative);
-
-    expect(root().querySelector('[data-testid="general-average"]')?.textContent).toContain('15.75');
-    expect(root().textContent).toContain('16.50');
-    expect(root().textContent).toContain('17');
-    expect(root().querySelector('.stl-badge--grade-excelente')).toBeNull();
   });
 
   it('filtra los cursos por el año escolar activo', async () => {

@@ -226,9 +226,6 @@
               @for (evaluation of p.evaluations; track evaluation.id) {
                 <th scope="col" class="stl-col-eval">
                   <span class="block">#{{ evaluation.evaluation_number }} · {{ evaluation.title }}</span>
-                  @if (evaluation.weight_percentage) {
-                    <span class="text-xs text-(--stl-ink-muted)">{{ evaluation.weight_percentage }}%</span>
-                  }
                   @if (evaluation.status === 'closed') {
                     <span data-testid="closed-badge" class="stl-badge stl-badge--status-closed mt-1">
                       <stl-icon name="lock" class="text-xs" />
@@ -299,52 +296,17 @@
                 @for (evaluation of p.evaluations; track evaluation.id) {
                   <td class="px-3 py-2">
                     @if (canEdit(evaluation)) {
-                      @if (regime() === 'quantitative_1_20') {
-                        <div class="stl-voidable-cell">
-                          <input
-                            type="number"
-                            min="1"
-                            max="20"
-                            step="0.01"
-                            class="stl-field-input w-24"
-                            [attr.data-testid]="'cell-' + enrollment.id + '-' + evaluation.id"
-                            [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                            [formControl]="cellControl(enrollment.id, evaluation.id)"
-                            [disabled]="isSaving(enrollment.id, evaluation.id)"
-                            (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
-                          @if (canVoid(enrollment.id, evaluation)) {
-                            <button
-                              type="button"
-                              class="stl-void-cell-button"
-                              [attr.data-testid]="'void-' + enrollment.id + '-' + evaluation.id"
-                              [attr.aria-label]="'Anular nota de ' + studentName(enrollment.id) + ' en ' + evaluation.title"
-                              (click)="openVoid(enrollment.id, evaluation)">
-                              <stl-icon name="delete" class="text-sm" />
-                            </button>
-                          }
-                        </div>
-                        @if (cellError(enrollment.id, evaluation.id); as error) {
-                          <span class="stl-cell-error" role="alert">
-                            {{ error }}
-                            <button
-                              type="button"
-                              class="stl-cell-retry"
-                              (click)="retryCell(enrollment.id, evaluation.id)">Reintentar</button>
-                          </span>
-                        }
-                      } @else {
-                        <stl-grade-cell-menu
-                          [options]="menuOptions"
-                          [value]="gradeValue(enrollment.id, evaluation.id)"
-                          [saving]="isSaving(enrollment.id, evaluation.id)"
-                          [error]="cellError(enrollment.id, evaluation.id)"
-                          [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
-                          [dataTestId]="'cell-' + enrollment.id + '-' + evaluation.id"
-                          [canVoid]="canVoid(enrollment.id, evaluation)"
-                          (selected)="onCellSelected(enrollment.id, evaluation, $event)"
-                          (retry)="retryCell(enrollment.id, evaluation.id)"
-                          (voidGrade)="openVoid(enrollment.id, evaluation)" />
-                      }
+                      <stl-grade-cell-menu
+                        [options]="menuOptions"
+                        [value]="gradeValue(enrollment.id, evaluation.id)"
+                        [saving]="isSaving(enrollment.id, evaluation.id)"
+                        [error]="cellError(enrollment.id, evaluation.id)"
+                        [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
+                        [dataTestId]="'cell-' + enrollment.id + '-' + evaluation.id"
+                        [canVoid]="canVoid(enrollment.id, evaluation)"
+                        (selected)="onCellSelected(enrollment.id, evaluation, $event)"
+                        (retry)="retryCell(enrollment.id, evaluation.id)"
+                        (voidGrade)="openVoid(enrollment.id, evaluation)" />
                     } @else {
                       <span class="text-(--stl-ink)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
                     }
@@ -383,40 +345,16 @@
               <div class="stl-grade-card-row">
                 <span class="text-xs text-(--stl-ink-muted)">{{ evaluation.title }}</span>
                 @if (canEdit(evaluation)) {
-                  @if (regime() === 'quantitative_1_20') {
-                    <div class="stl-voidable-cell">
-                      <input
-                        type="number"
-                        min="1"
-                        max="20"
-                        step="0.01"
-                        class="stl-field-input w-28"
-                        [attr.aria-label]="cellAriaLabel(enrollment.id, evaluation)"
-                        [formControl]="cellControl(enrollment.id, evaluation.id)"
-                        [disabled]="isSaving(enrollment.id, evaluation.id)"
-                        (change)="saveCell(enrollment.id, evaluation, $any($event.target).value)" />
-                      @if (canVoid(enrollment.id, evaluation)) {
-                        <button
-                          type="button"
-                          class="stl-void-cell-button"
-                          [attr.aria-label]="'Anular nota de ' + studentName(enrollment.id) + ' en ' + evaluation.title"
-                          (click)="openVoid(enrollment.id, evaluation)">
-                          <stl-icon name="delete" class="text-sm" />
-                        </button>
-                      }
-                    </div>
-                  } @else {
-                    <stl-grade-cell-menu
-                      [options]="menuOptions"
-                      [value]="gradeValue(enrollment.id, evaluation.id)"
-                      [saving]="isSaving(enrollment.id, evaluation.id)"
-                      [error]="cellError(enrollment.id, evaluation.id)"
-                      [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
-                      [canVoid]="canVoid(enrollment.id, evaluation)"
-                      (selected)="onCellSelected(enrollment.id, evaluation, $event)"
-                      (retry)="retryCell(enrollment.id, evaluation.id)"
-                      (voidGrade)="openVoid(enrollment.id, evaluation)" />
-                  }
+                  <stl-grade-cell-menu
+                    [options]="menuOptions"
+                    [value]="gradeValue(enrollment.id, evaluation.id)"
+                    [saving]="isSaving(enrollment.id, evaluation.id)"
+                    [error]="cellError(enrollment.id, evaluation.id)"
+                    [ariaLabel]="cellAriaLabel(enrollment.id, evaluation)"
+                    [canVoid]="canVoid(enrollment.id, evaluation)"
+                    (selected)="onCellSelected(enrollment.id, evaluation, $event)"
+                    (retry)="retryCell(enrollment.id, evaluation.id)"
+                    (voidGrade)="openVoid(enrollment.id, evaluation)" />
                 } @else {
                   <span class="font-medium text-(--stl-ink) tabular-nums">
                     {{ gradeValue(enrollment.id, evaluation.id) || '—' }}

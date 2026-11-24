@@ -22,9 +22,7 @@
       <div>
         <dt class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Disponibilidad</dt>
         <dd class="mt-1">
-          @if (l.stage === 'high_school') {
-            <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">Próximamente (No habilitado)</span>
-          } @else if (l.is_active) {
+          @if (l.is_active) {
             <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-info-bg) text-(--stl-info)">Habilitado</span>
           } @else {
             <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">Deshabilitado</span>
@@ -34,7 +32,7 @@
     </dl>
 
     <div class="flex justify-end">
-      @if (canManage() && l.stage !== 'high_school') {
+      @if (canManage()) {
       <button
         type="button"
         data-testid="toggle-level"

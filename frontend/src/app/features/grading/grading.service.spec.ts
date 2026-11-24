@@ -39,27 +39,22 @@ describe('GradingService', () => {
   });
 
   it('createEvaluation hace POST con el course_subject en la ruta', () => {
-    service
-      .createEvaluation('cs-1', { term_id: 't-1', title: 'Examen', weight_percentage: 40 })
-      .subscribe();
+    service.createEvaluation('cs-1', { term_id: 't-1', title: 'Examen' }).subscribe();
     const req = http.expectOne(
       (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/evaluations`,
     );
     expect(req.request.method).toBe('POST');
     expect(req.request.body.title).toBe('Examen');
-    expect(req.request.body.weight_percentage).toBe(40);
     req.flush({});
   });
 
   it('upsertGrade hace PUT /evaluations/{id}/grades/{enrollment}', () => {
-    service
-      .upsertGrade('eval-1', 'enr-1', { quantitative_grade: 15.25 })
-      .subscribe();
+    service.upsertGrade('eval-1', 'enr-1', { qualitative_ebra: 'E' }).subscribe();
     const req = http.expectOne(
       (r) => r.url === `${environment.apiBaseUrl}/evaluations/eval-1/grades/enr-1`,
     );
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body.quantitative_grade).toBe(15.25);
+    expect(req.request.body.qualitative_ebra).toBe('E');
     req.flush({});
   });
 
@@ -104,38 +99,6 @@ describe('GradingService', () => {
     );
     expect(req.request.method).toBe('POST');
     req.flush({ calculated: 0, skipped: 0 });
-  });
-
-  it('calculateAnnualResults hace POST al cierre anual', () => {
-    service.calculateAnnualResults('cs-1').subscribe();
-    const req = http.expectOne(
-      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/annual-result/calculate`,
-    );
-    expect(req.request.method).toBe('POST');
-    req.flush({ calculated: 1, skipped: 0 });
-  });
-
-  it('listAnnualResults hace GET /course-subjects/{id}/annual-results', () => {
-    service.listAnnualResults('cs-1', { page: 2, page_size: 20 }).subscribe();
-    const req = http.expectOne(
-      (r) => r.url === `${environment.apiBaseUrl}/course-subjects/cs-1/annual-results`,
-    );
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('page')).toBe('2');
-    expect(req.request.params.get('page_size')).toBe('20');
-    req.flush({});
-  });
-
-  it('applyRemediation hace POST /annual-results/{id}/remediation', () => {
-    service
-      .applyRemediation('annual-1', { remediation_grade: 12.5, remediation_notes: 'Extra' })
-      .subscribe();
-    const req = http.expectOne(
-      (r) => r.url === `${environment.apiBaseUrl}/annual-results/annual-1/remediation`,
-    );
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body.remediation_grade).toBe(12.5);
-    req.flush({});
   });
 
   it('getReportCard hace GET /enrollments/{id}/report-card', () => {

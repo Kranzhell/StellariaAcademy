@@ -36,7 +36,6 @@ import {
   finalLetterTone,
   qualitativeGradeLabel,
   qualitativeGradeTone,
-  quantitativeGradeTone,
 } from '@features/grading/utils/grading-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -52,14 +51,13 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 
 const REGIME_QUALITATIVE = 'qualitative_primary';
 const REGIME_DESCRIPTIVE = 'descriptive';
-const REGIME_QUANTITATIVE = 'quantitative_1_20';
 
 /**
  * Celda presentacional ya resuelta. El template solo decide qué dibujar según
  * `kind`, sin volver a calcular tonos ni inventar valores.
  */
 interface ReportCell {
-  readonly kind: 'empty' | 'ebra' | 'progress' | 'quant' | 'letter' | 'grade' | 'status';
+  readonly kind: 'empty' | 'ebra' | 'progress' | 'letter' | 'status';
   /** Texto visible (letra, número, etiqueta o `—`). */
   readonly value: string;
   /** Clases del badge del DS, o `null` cuando no aplica badge. */
@@ -355,14 +353,6 @@ export class ReportCardComponent {
     return report.course.grading_regime === REGIME_DESCRIPTIVE;
   }
 
-  protected isQuantitative(report: ReportCardResponse): boolean {
-    return report.course.grading_regime === REGIME_QUANTITATIVE;
-  }
-
-  protected showGeneralAverage(report: ReportCardResponse): boolean {
-    return this.isQuantitative(report) && !!report.general_average;
-  }
-
   protected rows(report: ReportCardResponse): ReportRow[] {
     return this.sortedSubjects(report).map((subject) => ({
       subject,
@@ -423,8 +413,7 @@ export class ReportCardComponent {
       };
     }
 
-    const value = result.quantitative_final?.trim() ?? '';
-    return value ? { kind: 'quant', value, tone: null, observation: null } : this.emptyCell();
+    return this.emptyCell();
   }
 
   private annualCell(
@@ -444,17 +433,7 @@ export class ReportCardComponent {
         : this.statusCell(annual);
     }
 
-    if (this.isDescriptive(report)) {
-      return this.statusCell(annual);
-    }
-
-    const value = (annual.final_grade !== null
-      ? String(annual.final_grade)
-      : annual.regular_grade ?? ''
-    ).trim();
-    return value
-      ? { kind: 'grade', value, tone: quantitativeGradeTone(value), observation: null }
-      : this.statusCell(annual);
+    return this.statusCell(annual);
   }
 
   private statusCell(annual: AnnualResultSummary | null): ReportCell {

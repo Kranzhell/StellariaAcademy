@@ -3,8 +3,6 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
-  AnnualCalculationResponse,
-  AnnualResultResponse,
   AuditSummaryResponse,
   CalculateTermResultsRequest,
   CreateEvaluationRequest,
@@ -13,12 +11,10 @@ import {
   GradeResponse,
   GradebookResponse,
   GradingPage,
-  ListAnnualResultsParams,
   ListEvaluationsParams,
   ListGradesParams,
   ListTermResultsParams,
   MyScopeResponse,
-  RemediationRequest,
   ReportCardResponse,
   TermCalculationResponse,
   TermResultResponse,
@@ -147,33 +143,6 @@ export class GradingService {
       `/course-subjects/${courseSubjectId}/terms/${termId}/results/calculate`,
       input,
     );
-  }
-
-  // ── Annual subject results + remediation ───────────────────────────────────
-
-  calculateAnnualResults(courseSubjectId: string): Observable<AnnualCalculationResponse> {
-    return this.http.post<AnnualCalculationResponse>(
-      `/course-subjects/${courseSubjectId}/annual-result/calculate`,
-      {},
-    );
-  }
-
-  listAnnualResults(
-    courseSubjectId: string,
-    params?: ListAnnualResultsParams,
-  ): Observable<GradingPage<AnnualResultResponse>> {
-    return this.http.get<GradingPage<AnnualResultResponse>>(
-      `/course-subjects/${courseSubjectId}/annual-results`,
-      { params: this.buildParams(params) },
-    );
-  }
-
-  getAnnualResult(id: string): Observable<AnnualResultResponse> {
-    return this.http.get<AnnualResultResponse>(`/annual-results/${id}`);
-  }
-
-  applyRemediation(id: string, input: RemediationRequest): Observable<AnnualResultResponse> {
-    return this.http.post<AnnualResultResponse>(`/annual-results/${id}/remediation`, input);
   }
 
   // ── Report card, gradebook y alcance ───────────────────────────────────────

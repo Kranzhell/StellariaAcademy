@@ -39,11 +39,6 @@
           <header class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-medium text-(--stl-ink)">{{ group.label }}</h2>
             <span class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
-              @if (group.stage === 'high_school') {
-                <span class="px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">
-                  Próximamente (No habilitado)
-                </span>
-              }
               {{ group.items.length }} {{ group.items.length === 1 ? 'nivel' : 'niveles' }}
             </span>
           </header>
@@ -58,11 +53,7 @@
                       <h3 class="font-medium text-(--stl-ink)">{{ level.name }}</h3>
                       <p class="text-sm text-(--stl-ink-muted)">Nivel {{ level.level_number }}</p>
                     </div>
-                    @if (level.stage === 'high_school') {
-                      <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">
-                        Próximamente (No habilitado)
-                      </span>
-                    } @else if (!level.is_active) {
+                    @if (!level.is_active) {
                       <span class="text-xs px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink-muted)">
                         Inactivo
                       </span>
@@ -72,16 +63,14 @@
                     Régimen: {{ gradingRegimeLabel[level.grading_regime] }}
                   </p>
                 </a>
-                @if (level.stage !== 'high_school') {
-                  <button
-                    type="button"
-                    data-testid="toggle-level"
-                    (click)="toggleActive(level)"
-                    [disabled]="saving()"
-                    class="self-start px-2 py-1 rounded-md border border-(--stl-border-subtle) text-xs text-(--stl-ink-muted) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
-                    {{ level.is_active ? 'Deshabilitar' : 'Habilitar' }}
-                  </button>
-                }
+                <button
+                  type="button"
+                  data-testid="toggle-level"
+                  (click)="toggleActive(level)"
+                  [disabled]="saving()"
+                  class="self-start px-2 py-1 rounded-md border border-(--stl-border-subtle) text-xs text-(--stl-ink-muted) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
+                  {{ level.is_active ? 'Deshabilitar' : 'Habilitar' }}
+                </button>
               </li>
             }
           </ul>

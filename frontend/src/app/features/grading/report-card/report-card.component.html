@@ -6,7 +6,7 @@
     <h1 class="stl-report-title">Boletín final</h1>
     <p class="stl-report-lead">
       Consulta el boletín integral por matrícula: los 3 lapsos, la definitiva anual de cada
-      materia, el promedio general de Bachillerato y el literal integral de Primaria.
+      materia y el literal integral de Primaria.
     </p>
   </header>
 
@@ -83,14 +83,8 @@
           <span class="stl-observation">«{{ cell.observation }}»</span>
         }
       }
-      @case ('quant') {
-        <span class="tabular-nums">{{ cell.value }}</span>
-      }
       @case ('letter') {
         <span [class]="cell.tone" [attr.title]="cell.observation">{{ cell.value }}</span>
-      }
-      @case ('grade') {
-        <span [class]="cell.tone + ' tabular-nums'">{{ cell.value }}</span>
       }
       @case ('status') {
         <span [class]="cell.tone">{{ cell.value }}</span>
@@ -154,12 +148,6 @@
           }
         </div>
         <div class="stl-document-summary">
-          @if (showGeneralAverage(card)) {
-            <span data-testid="general-average" class="stl-summary-chip">
-              <span class="stl-summary-label">Promedio general</span>
-              <span class="stl-summary-value tabular-nums">{{ card.general_average }}</span>
-            </span>
-          }
           @if (card.integral_letter) {
             <span data-testid="integral-letter" class="stl-summary-chip">
               <span class="stl-summary-label">Literal integral</span>
