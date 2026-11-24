@@ -3176,3 +3176,165 @@ async fn strict_roles_govern_grade_mutations_and_preschool_observations() {
         "Participa y comparte"
     );
 }
+
+#[tokio::test]
+async fn audit_summary_reports_ready_pending_and_empty_courses_without_n_plus_one() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &director, 2026).await);
+    let term_id = id_of(&terms_of_year(&app, &director, &year_id).await[0]);
+    open_term(&app, &director, &year_id, &term_id).await;
+
+    let primary = level_by_number(&app, &director, "primary", 4).await;
+    let teacher = create_employee(&app, &director, "DOC-AUDIT", "teacher").await;
+    let teacher_token = teacher_session(&app, &teacher, "doc-audit@test.edu").await;
+    let teacher_empty = create_employee(&app, &director, "DOC-AUDIT-E", "teacher").await;
+    let teacher_preschool = create_employee(&app, &director, "DOC-AUDIT-P", "teacher").await;
+    let preschool_token = teacher_session(&app, &teacher_preschool, "doc-audit-p@test.edu").await;
+    let administrative = create_employee(&app, &director, "ADMIN-AUDIT", "administrative").await;
+    let administrative_token = teacher_session(&app, &administrative, "admin-audit@test.edu").await;
+
+    let math = create_subject(&app, &director, "Matemática Auditoría", false).await;
+    let art = create_subject(&app, &director, "Arte Auditoría", false).await;
+    let primary_course = create_course(&app, &director, &year_id, &primary, Some(&teacher)).await;
+    let math_cs = add_course_subject(&app, &director, &primary_course, &math, None).await;
+    let art_cs = add_course_subject(&app, &director, &primary_course, &art, None).await;
+
+    let first = create_student(&app, &director, "EST-AUDIT-1").await;
+    let second = create_student(&app, &director, "EST-AUDIT-2").await;
+    let first_enrollment = create_enrollment(&app, &director, &first, &primary_course).await;
+    let second_enrollment = create_enrollment(&app, &director, &second, &primary_course).await;
+
+    let published = create_evaluation(
+        &app,
+        &teacher_token,
+        &math_cs.id,
+        &term_id,
+        "Indicador",
+        None,
+    )
+    .await;
+    publish(&app, &teacher_token, &id_of(&published)).await;
+    put_ebra(
+        &app,
+        &teacher_token,
+        &id_of(&published),
+        &first_enrollment,
+        "E",
+    )
+    .await;
+    put_ebra(
+        &app,
+        &teacher_token,
+        &id_of(&published),
+        &second_enrollment,
+        "B",
+    )
+    .await;
+    create_evaluation(&app, &teacher_token, &art_cs.id, &term_id, "Borrador", None).await;
+
+    // Segunda sección: materias sin evaluaciones → estado `empty`.
+    let empty_course =
+        create_course(&app, &director, &year_id, &primary, Some(&teacher_empty)).await;
+    let empty_subject = create_subject(&app, &director, "Música Auditoría", false).await;
+    add_course_subject(&app, &director, &empty_course, &empty_subject, None).await;
+
+    // Preescolar: una observación de lapso por matrícula activa.
+    let preschool = level_by_number(&app, &director, "preschool", 2).await;
+    let play = create_primary_subject(&app, &director, "Juego Auditoría", false).await;
+    let preschool_course = create_course(
+        &app,
+        &director,
+        &year_id,
+        &preschool,
+        Some(&teacher_preschool),
+    )
+    .await;
+    let preschool_cs = add_course_subject(&app, &director, &preschool_course, &play, None).await;
+    let kid = create_student(&app, &director, "EST-AUDIT-PRE").await;
+    let kid_enrollment = create_enrollment(&app, &director, &kid, &preschool_course).await;
+    let evaluation = create_evaluation(
+        &app,
+        &preschool_token,
+        &preschool_cs.id,
+        &term_id,
+        "Observación",
+        None,
+    )
+    .await;
+    publish(&app, &preschool_token, &id_of(&evaluation)).await;
+    put_grade(
+        &app,
+        &preschool_token,
+        &id_of(&evaluation),
+        &kid_enrollment,
+        &json!({ "descriptive_progress": "consolidated" }),
+    )
+    .await;
+    calculate(
+        &app,
+        &director,
+        &preschool_cs.id,
+        &term_id,
+        json!({ "results": [{ "enrollment_id": kid_enrollment, "descriptive_summary": "Comparte" }] }),
+    )
+    .await;
+
+    let path = format!("/api/v1/grading/audit-summary?school_year_id={year_id}&term_id={term_id}");
+    let (status, body) = get_json(&app, &teacher_token, &path).await;
+    assert_eq!(status, 403, "un docente no audita: {body}");
+    assert_eq!(body["error"], "forbidden");
+
+    let (status, body) = get_json(&app, &administrative_token, &path).await;
+    assert_eq!(status, 200, "Administración audita: {body}");
+    assert_eq!(body["kpis"]["draft_evaluations"], 1);
+    assert_eq!(body["kpis"]["courses_total"], 3);
+
+    let (status, body) = get_json(&app, &director, &path).await;
+    assert_eq!(status, 200, "auditoría: {body}");
+    let courses = body["courses"].as_array().expect("courses");
+    assert_eq!(courses.len(), 3);
+
+    let find_subject = |course: &Value, name: &str| {
+        course["subjects"]
+            .as_array()
+            .expect("subjects")
+            .iter()
+            .find(|subject| subject["subject_name"] == name)
+            .cloned()
+            .expect("subject")
+    };
+    let first_course = courses
+        .iter()
+        .find(|row| row["course_id"] == primary_course)
+        .cloned()
+        .unwrap_or_else(|| courses[0].clone());
+    let math_row = find_subject(&first_course, "Matemática Auditoría");
+    assert_eq!(math_row["expected_grades"], 2, "2 matrículas × 1 publicada");
+    assert_eq!(math_row["loaded_grades"], 2);
+    assert_eq!(math_row["missing_grades"], 0);
+    assert_eq!(math_row["status"], "ready");
+    assert!(math_row["teacher_name"].as_str().is_some());
+
+    let art_row = find_subject(&first_course, "Arte Auditoría");
+    assert_eq!(art_row["draft_evaluations"], 1);
+    assert_eq!(art_row["status"], "pending");
+
+    let preschool_course = courses
+        .iter()
+        .find(|row| row["course_id"] == preschool_course)
+        .expect("curso de Preescolar");
+    let play_row = find_subject(preschool_course, "Juego Auditoría");
+    assert_eq!(
+        play_row["expected_grades"], 1,
+        "una observación por matrícula"
+    );
+    assert_eq!(play_row["loaded_grades"], 1);
+    assert_eq!(play_row["missing_grades"], 0);
+    assert_eq!(play_row["status"], "ready");
+
+    assert!(
+        courses.iter().any(|course| course["status"] == "empty"),
+        "el curso sin evaluaciones debe aparecer como vacío"
+    );
+}

@@ -7,6 +7,7 @@
 
 pub mod access;
 pub mod annual;
+pub mod audit_summary;
 pub mod calc;
 pub mod evaluations;
 pub mod gradebook;

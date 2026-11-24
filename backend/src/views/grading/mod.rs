@@ -6,6 +6,7 @@
 //! precisión de `NUMERIC(4,2)` y lo que consume el frontend.
 
 pub mod annual;
+pub mod audit_summary;
 pub mod evaluations;
 pub mod gradebook;
 pub mod grades;
@@ -15,6 +16,7 @@ pub mod scope;
 pub mod term_results;
 
 pub use annual::*;
+pub use audit_summary::*;
 pub use evaluations::*;
 pub use gradebook::*;
 pub use grades::*;

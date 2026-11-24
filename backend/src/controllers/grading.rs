@@ -21,15 +21,16 @@ use crate::{
     models::_entities::sea_orm_active_enums::GradingRegimeType,
     services::{
         grading::{
-            access::GradingAccess, annual, evaluations, gradebook, grades,
+            access::GradingAccess, annual, audit_summary, evaluations, gradebook, grades,
             load_course_subject_context, remediation, report_card, report_pdf, scope, term_results,
         },
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::grading::{
-        CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, GradebookQuery,
-        ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery, ListTermResultsQuery,
-        RemediationRequest, ReportCardPdfQuery, UpdateEvaluationRequest, VoidGradeRequest,
+        AuditSummaryQuery, CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest,
+        GradebookQuery, ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery,
+        ListTermResultsQuery, RemediationRequest, ReportCardPdfQuery, UpdateEvaluationRequest,
+        VoidGradeRequest,
     },
 };
 
@@ -360,9 +361,25 @@ async fn get_my_scope(
     format::json(scope::my_scope(&ctx, &access, &scope, user.0.employee_id).await?)
 }
 
+/// Resumen agregado para auditoría de notas: solo roles de oficina.
+#[debug_handler]
+async fn get_audit_summary(
+    State(ctx): State<AppContext>,
+    Query(query): Query<AuditSummaryQuery>,
+    user: CurrentUser,
+    _: RequirePermission<GradeRead>,
+) -> Result<Response> {
+    let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
+    if matches!(role, Role::Teacher) {
+        return Err(errors::forbidden());
+    }
+    format::json(audit_summary::get(&ctx, &query).await?)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
+        .add("/grading/audit-summary", get(get_audit_summary))
         .add(
             "/course-subjects/{course_subject_id}/evaluations",
             get(list_evaluations).post(create_evaluation),
