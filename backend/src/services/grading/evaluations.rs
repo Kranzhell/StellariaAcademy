@@ -15,9 +15,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{
-            EvaluationStatus, TeacherAssignmentStatus,
-        },
+        _entities::sea_orm_active_enums::{EvaluationStatus, TeacherAssignmentStatus},
         academic_terms, course_subjects,
         evaluations::{ActiveModel, EvaluationFilters, Model},
         student_evaluation_grades, teacher_assignments,

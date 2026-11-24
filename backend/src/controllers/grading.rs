@@ -29,8 +29,7 @@ use crate::{
     views::grading::{
         AuditSummaryQuery, CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest,
         GradebookQuery, ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery,
-        ListTermResultsQuery, ReportCardPdfQuery, UpdateEvaluationRequest,
-        VoidGradeRequest,
+        ListTermResultsQuery, ReportCardPdfQuery, UpdateEvaluationRequest, VoidGradeRequest,
     },
 };
 

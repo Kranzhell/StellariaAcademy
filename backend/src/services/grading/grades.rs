@@ -27,9 +27,7 @@ use crate::{
         enrollments::ensure_year_open,
         grading::{
             access::GradingAccess,
-            begin_txn,
-
-            ensure_grading_window, load_course_subject_context,
+            begin_txn, ensure_grading_window, load_course_subject_context,
             summaries::{GradingIdentityLoader, load_terms},
             term_results,
         },

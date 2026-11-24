@@ -313,14 +313,8 @@ pub async fn update(
             .await?;
         }
         academic_terms::Model::close_open_in_year(&txn, id).await?;
-        grading::annual::ensure_annual_results_for_year(
-            &txn,
-            id,
-            actor.employee_id,
-            actor,
-            now,
-        )
-        .await?;
+        grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
+            .await?;
     }
 
     if let Some(target) = status_transition {
@@ -354,22 +348,18 @@ pub async fn consolidate_annual_results(
     let _year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
-    let summary = grading::annual::ensure_annual_results_for_year(
-        &txn,
-        id,
-        actor.employee_id,
-        actor,
-        now,
-    )
-    .await?;
+    let summary =
+        grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
+            .await?;
     audit::record(
         &txn,
         actor,
-        &audit::AuditEvent::new("school_years", id, action::SCHOOL_YEAR_ANNUAL_CONSOLIDATED)
-            .after(serde_json::json!({
+        &audit::AuditEvent::new("school_years", id, action::SCHOOL_YEAR_ANNUAL_CONSOLIDATED).after(
+            serde_json::json!({
                 "calculated": summary.calculated,
                 "skipped": summary.skipped,
-            })),
+            }),
+        ),
     )
     .await?;
     txn.commit().await?;

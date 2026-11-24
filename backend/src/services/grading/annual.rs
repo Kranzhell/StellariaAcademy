@@ -33,7 +33,9 @@ use crate::{
         audit::{self, AuditActor, action},
         enrollments::ensure_year_open,
         grading::{
-            CourseSubjectContext, access::GradingAccess, begin_txn,
+            CourseSubjectContext,
+            access::GradingAccess,
+            begin_txn,
             calc::{ebra_rank, final_letter_from_score, simple_average},
             load_course_subject_context,
             summaries::GradingIdentityLoader,
@@ -243,8 +245,7 @@ pub(crate) async fn ensure_annual_results_for_year(
             course,
             level,
         };
-        let summary =
-            calculate_for_course_subject(db, &context, actor, audit_actor, now).await?;
+        let summary = calculate_for_course_subject(db, &context, actor, audit_actor, now).await?;
         calculated += summary.calculated;
         skipped += summary.skipped;
     }

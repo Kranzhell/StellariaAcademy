@@ -20,8 +20,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{EnrollmentStatus, GradingRegimeType, QualitativeEbra},
-        academic_levels, academic_terms, course_subjects, enrollments,
-        student_evaluation_grades,
+        academic_levels, academic_terms, course_subjects, enrollments, student_evaluation_grades,
         term_subject_results::{ActiveModel, Model},
     },
     services::{
