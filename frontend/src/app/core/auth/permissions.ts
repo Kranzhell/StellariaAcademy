@@ -65,11 +65,19 @@ export type Permission = (typeof Permission)[keyof typeof Permission];
 
 const ALL_PERMISSIONS: readonly Permission[] = Object.values(Permission);
 
-// Dirección: todos los permisos. Coordinación: todos salvo la identidad del
-// plantel, que es exclusiva de la Dirección (Etapa 12).
-const SUPERUSER_PERMISSIONS: ReadonlySet<Permission> = new Set(ALL_PERMISSIONS);
+// Dirección delega la escritura de evaluaciones/notas en el docente asignado y
+// conserva la consolidación oficial. Coordinación es «Director 2»: además sin
+// la identidad del plantel, exclusiva de Dirección (Etapa 12).
+const SUPERUSER_PERMISSIONS: ReadonlySet<Permission> = new Set(
+  ALL_PERMISSIONS.filter(
+    (permission) =>
+      permission !== Permission.EvaluationManage && permission !== Permission.GradeManage,
+  ),
+);
 const COORDINATOR_PERMISSIONS: ReadonlySet<Permission> = new Set(
-  ALL_PERMISSIONS.filter((permission) => permission !== Permission.SchoolProfileManage),
+  [...SUPERUSER_PERMISSIONS].filter(
+    (permission) => permission !== Permission.SchoolProfileManage,
+  ),
 );
 
 // Administrative: read-all, manage sobre Students/Guardians/Enrollments.

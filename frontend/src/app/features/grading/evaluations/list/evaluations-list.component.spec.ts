@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
+import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
@@ -90,7 +91,8 @@ describe('EvaluationsListComponent', () => {
         provideRouter([]),
       ],
     }).compileComponents();
-    TestBed.inject(SessionService).start({
+    const session = TestBed.inject(SessionService);
+    session.start({
       token: 'jwt-test',
       username: 'director',
       expires_at: '2030-01-01T00:00:00Z',
@@ -99,6 +101,12 @@ describe('EvaluationsListComponent', () => {
       email: 'director@example.com',
       role: 'director',
     });
+    // Listado legacy: se retira en el siguiente bloque. Mientras tanto se
+    // fuerza el permiso de alta para cubrir el diálogo con permisos de oficina.
+    vi.spyOn(session, 'can').mockImplementation(
+      (permission) =>
+        permission === Permission.EvaluationManage || session.hasPermission(permission),
+    );
     fixture = TestBed.createComponent(EvaluationsListComponent);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();

@@ -16,7 +16,7 @@ use super::grading::{
     add_course_subject, annual_results, apply_remediation, body_json, calculate, calculate_annual,
     create_course, create_employee, create_enrollment, create_evaluation, create_student,
     create_subject, create_year, header, id_of, level_by_number, open_term, patch_term,
-    patch_year_status, publish, put_ebra, put_quantitative, terms_of_year,
+    patch_year_status, publish, put_ebra, put_quantitative, teacher_session_with_id, terms_of_year,
 };
 use super::prepare_data;
 
@@ -356,8 +356,7 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
     let app = TestApp::spawn().await;
     let director = prepare_data::init_user_login(&app).await;
     let token = director.token.clone();
-    let user_id = director.user.id;
-    let employee_id = director.user.employee_id.expect("director employee");
+    let _director_actor = (director.user.id, director.user.employee_id);
 
     let year = create_year(&app, &token, 2026).await;
     let year_id = id_of(&year);
@@ -367,6 +366,8 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
 
     let third = level_by_number(&app, &token, "primary", 3).await;
     let teacher = create_employee(&app, &token, "DOC-AUDIT-R", "teacher").await;
+    let (writer, writer_user_id) =
+        teacher_session_with_id(&app, &teacher, "doc-audit-r@test.edu").await;
     let math = create_subject(&app, &token, "Matemática Auditoría R", false).await;
     let course_id = create_course(&app, &token, &year_id, &third, Some(&teacher)).await;
     let course_subject = add_course_subject(&app, &token, &course_id, &math, Some(&teacher)).await;
@@ -374,15 +375,15 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
     let enrollment = create_enrollment(&app, &token, &student, &course_id).await;
 
     let evaluation =
-        create_evaluation(&app, &token, &course_subject.id, &term_id, "Examen", None).await;
+        create_evaluation(&app, &writer, &course_subject.id, &term_id, "Examen", None).await;
     let evaluation_id = id_of(&evaluation);
-    publish(&app, &token, &evaluation_id).await;
+    publish(&app, &writer, &evaluation_id).await;
 
-    let (status, body) = put_ebra(&app, &token, &evaluation_id, &enrollment, "E").await;
+    let (status, body) = put_ebra(&app, &writer, &evaluation_id, &enrollment, "E").await;
     assert_eq!(status, 200, "carga inicial falló: {body}");
 
     let reason = "Corrección solicitada por el docente";
-    let (key, value) = header(&token);
+    let (key, value) = header(&writer);
     let response = app
         .server
         .put(&format!(
@@ -400,13 +401,21 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
 
     let created = rows_for(&app, "grade.created").await;
     assert_eq!(created.len(), 1);
-    assert_actor(&created[0], user_id, employee_id);
+    assert_actor(
+        &created[0],
+        writer_user_id,
+        Uuid::parse_str(&teacher).expect("teacher uuid"),
+    );
     assert_eq!(created[0].entity_table, "student_evaluation_grades");
     assert_eq!(created[0].reason, None);
 
     let replaced = rows_for(&app, "grade.replaced").await;
     assert_eq!(replaced.len(), 1);
-    assert_actor(&replaced[0], user_id, employee_id);
+    assert_actor(
+        &replaced[0],
+        writer_user_id,
+        Uuid::parse_str(&teacher).expect("teacher uuid"),
+    );
     assert_eq!(replaced[0].entity_table, "student_evaluation_grades");
     assert_eq!(replaced[0].reason.as_deref(), Some(reason));
     let superseded_id = after(&replaced[0])["supersedes_grade_id"]

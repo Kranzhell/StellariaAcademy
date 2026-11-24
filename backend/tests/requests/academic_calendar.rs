@@ -576,7 +576,7 @@ async fn academic_calendar_requires_authentication() {
 // ── Close impact (Bloque 5) ─────────────────────────────────────────────────
 
 /// Año + lapso abierto + curso de Primaria con una sola materia.
-async fn primary_fixture(app: &TestApp, token: &str) -> (String, String, String, String) {
+async fn primary_fixture(app: &TestApp, token: &str) -> (String, String, String, String, String) {
     let year = create_year(app, token, json!({ "year_start": 2026 })).await;
     let year_id = year["id"].as_str().expect("year id").to_string();
     let term_id = terms_of_year(app, token, &year_id).await[0]["id"]
@@ -596,7 +596,7 @@ async fn primary_fixture(app: &TestApp, token: &str) -> (String, String, String,
     )
     .await;
     assert_eq!(status, 200, "open term failed");
-    (year_id, term_id, course_subject.id, course)
+    (year_id, term_id, course_subject.id, course, teacher)
 }
 
 /// Usuario vinculado a un empleado de un rol concreto, con sesión HTTP.
@@ -632,14 +632,15 @@ async fn session_for(app: &TestApp, employee_id: &str, email: &str) -> String {
 async fn close_impact_counts_only_draft_evaluations_of_the_term() {
     let app = TestApp::spawn().await;
     let token = login_token(&app).await;
-    let (year_id, term_id, course_subject_id, _) = primary_fixture(&app, &token).await;
+    let (year_id, term_id, course_subject_id, _, teacher) = primary_fixture(&app, &token).await;
+    let writer = session_for(&app, &teacher, "doc-impact@test.edu").await;
 
     for title in ["Borrador 1", "Borrador 2"] {
-        create_evaluation(&app, &token, &course_subject_id, &term_id, title, None).await;
+        create_evaluation(&app, &writer, &course_subject_id, &term_id, title, None).await;
     }
     let published = create_evaluation(
         &app,
-        &token,
+        &writer,
         &course_subject_id,
         &term_id,
         "Publicada",
@@ -648,7 +649,7 @@ async fn close_impact_counts_only_draft_evaluations_of_the_term() {
     .await;
     publish(
         &app,
-        &token,
+        &writer,
         published["id"].as_str().expect("evaluation id"),
     )
     .await;
@@ -667,7 +668,7 @@ async fn close_impact_counts_only_draft_evaluations_of_the_term() {
 async fn close_impact_reports_primary_scope_and_missing_enrollment_results() {
     let app = TestApp::spawn().await;
     let token = login_token(&app).await;
-    let (year_id, term_id, course_subject_id, course_id) = primary_fixture(&app, &token).await;
+    let (year_id, term_id, course_subject_id, course_id, _) = primary_fixture(&app, &token).await;
 
     let with_result = create_student(&app, &token, "EST-CI-1").await;
     let without_result = create_student(&app, &token, "EST-CI-2").await;

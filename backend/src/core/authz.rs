@@ -5,9 +5,9 @@
 //! `frontend/src/app/core/auth/permissions.ts`.
 //!
 //! Roles (derivados de `employees.employee_type` en el claim `role`):
-//! - `director` y `coordinator`: todos los permisos (salvo la identidad del
-//!   plantel para Coordinación); la consolidación oficial tiene permisos
-//!   propios, separados de la escritura de notas.
+//! - `director` y `coordinator`: todo salvo la identidad del plantel y la
+//!   escritura de evaluaciones/notas (exclusiva de docentes); conservan la
+//!   consolidación oficial de resultados.
 //! - `administrative`: lectura general y gestión de estudiantes, representantes
 //!   e inscripciones; audita notas pero no consolida resultados.
 //! - `teacher`: lectura general, evaluaciones/calificaciones y el cierre
@@ -57,10 +57,19 @@ impl Role {
     #[must_use]
     pub fn has_permission(&self, perm: Permission) -> bool {
         match self {
-            Self::Director => true,
-            // Coordinación es "Director 2": conserva todas las competencias
-            // salvo la identidad del plantel, exclusiva de Dirección (Etapa 12).
-            Self::Coordinator => !matches!(perm, Permission::SchoolProfileManage),
+            // Dirección delega la escritura de evaluaciones/notas en el docente
+            // asignado, pero conserva la consolidación oficial.
+            Self::Director => {
+                !matches!(perm, Permission::EvaluationManage | Permission::GradeManage)
+            }
+            // Coordinación es "Director 2": misma matriz salvo la identidad
+            // del plantel, exclusiva de Dirección (Etapa 12).
+            Self::Coordinator => !matches!(
+                perm,
+                Permission::SchoolProfileManage
+                    | Permission::EvaluationManage
+                    | Permission::GradeManage
+            ),
             Self::Administrative => matches!(
                 perm,
                 Permission::AcademicCalendarRead
@@ -277,20 +286,34 @@ mod tests {
     }
 
     #[test]
-    fn director_has_all_permissions() {
-        assert_eq!(allowed(Role::Director), ALL_PERMISSIONS);
+    fn director_delegates_only_evaluation_and_grade_writing() {
+        let expected: Vec<Permission> = ALL_PERMISSIONS
+            .into_iter()
+            .filter(|perm| !matches!(perm, Permission::EvaluationManage | Permission::GradeManage))
+            .collect();
+        assert_eq!(allowed(Role::Director), expected);
+        assert!(!Role::Director.has_permission(Permission::EvaluationManage));
+        assert!(!Role::Director.has_permission(Permission::GradeManage));
         assert!(Role::Director.has_permission(Permission::TermResultManage));
         assert!(Role::Director.has_permission(Permission::AnnualResultManage));
     }
 
     #[test]
-    fn coordinator_lacks_only_school_profile_manage() {
+    fn coordinator_is_director_without_school_profile_manage() {
         let expected: Vec<Permission> = ALL_PERMISSIONS
             .into_iter()
-            .filter(|perm| *perm != Permission::SchoolProfileManage)
+            .filter(|perm| {
+                !matches!(
+                    perm,
+                    Permission::SchoolProfileManage
+                        | Permission::EvaluationManage
+                        | Permission::GradeManage
+                )
+            })
             .collect();
         assert_eq!(allowed(Role::Coordinator), expected);
         assert!(!Role::Coordinator.has_permission(Permission::SchoolProfileManage));
+        assert!(!Role::Coordinator.has_permission(Permission::GradeManage));
         assert!(Role::Director.has_permission(Permission::SchoolProfileManage));
     }
 

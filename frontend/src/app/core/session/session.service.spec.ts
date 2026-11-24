@@ -105,10 +105,12 @@ describe('SessionService', () => {
       expect(service.hasPermission(Permission.EmployeeRead)).toBe(false);
     });
 
-    it('should give all permissions to Director', () => {
+    it('should delegate grade writing and keep consolidation for Director', () => {
       service.start(makeLogin(Role.Director));
       for (const permission of Object.values(Permission)) {
-        expect(service.hasPermission(permission)).toBe(true);
+        const delegated =
+          permission === Permission.EvaluationManage || permission === Permission.GradeManage;
+        expect(service.hasPermission(permission)).toBe(!delegated);
       }
     });
   });

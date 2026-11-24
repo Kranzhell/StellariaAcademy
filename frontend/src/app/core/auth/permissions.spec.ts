@@ -2,19 +2,24 @@ import { Permission, Role, roleHasPermission } from './permissions';
 
 describe('roleHasPermission', () => {
   describe('Director', () => {
-    it('should have all permissions', () => {
+    it('should delegate evaluation and grade writing but keep consolidation', () => {
       for (const permission of Object.values(Permission)) {
-        expect(roleHasPermission(Role.Director, permission)).toBe(true);
+        const delegated =
+          permission === Permission.EvaluationManage || permission === Permission.GradeManage;
+        expect(roleHasPermission(Role.Director, permission)).toBe(!delegated);
       }
     });
   });
 
   describe('Coordinator', () => {
-    it('should have every permission except school profile management', () => {
+    it('should mirror Director minus school profile management', () => {
+      const excluded: Permission[] = [
+        Permission.SchoolProfileManage,
+        Permission.EvaluationManage,
+        Permission.GradeManage,
+      ];
       for (const permission of Object.values(Permission)) {
-        expect(roleHasPermission(Role.Coordinator, permission)).toBe(
-          permission !== Permission.SchoolProfileManage,
-        );
+        expect(roleHasPermission(Role.Coordinator, permission)).toBe(!excluded.includes(permission));
       }
     });
   });
