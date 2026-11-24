@@ -335,6 +335,8 @@ export interface GradebookResponse {
   course_subject: GradebookCourseSubject;
   term: TermEvalSummary;
   evaluations: EvaluationResponse[];
+  /** Borradores del lapso: se muestran en auditoría, nunca son calificables. */
+  draft_evaluations: EvaluationResponse[];
   enrollments: GradebookEnrollment[];
   grades: GradeResponse[];
   term_results: TermResultResponse[];

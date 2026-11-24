@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { Permission } from '@core/auth/permissions';
+import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { GradingService } from '@features/grading/grading.service';
@@ -109,7 +109,24 @@ export class GradebookComponent implements OnInit {
   protected readonly selectedCourseSubjectId = signal('');
   protected readonly selectedTermId = signal('');
   protected readonly showReadOnlySubjects = signal(false);
-  protected readonly canWrite = computed(() => this.payload()?.can_write === true);
+  /** Dirección, Coordinación y Administración solo auditan la Planilla. */
+  protected readonly auditMode = computed(() => {
+    const role = this.session.role();
+    return role !== null && role !== undefined && role !== Role.Teacher;
+  });
+  protected readonly canWrite = computed(
+    () => !this.auditMode() && this.payload()?.can_write === true,
+  );
+  /** Cargas completas y borradores para la barra de contexto de auditoría. */
+  protected readonly auditLoad = computed(() => {
+    const payload = this.payload();
+    if (!payload) return { loaded: 0, expected: 0, drafts: 0 };
+    return {
+      loaded: payload.grades.length,
+      expected: payload.evaluations.length * payload.enrollments.length,
+      drafts: payload.draft_evaluations?.length ?? 0,
+    };
+  });
 
   /** Un lapso ausente en contratos antiguos se considera abierto. */
   protected readonly termOpen = computed(() => {
@@ -480,8 +497,8 @@ export class GradebookComponent implements OnInit {
     const grade = this.gradeFor(enrollmentId, evaluation.id);
     return (
       this.session.can(Permission.GradeManage) &&
-      payload?.can_write === true &&
-      payload.via_homeroom_view !== true &&
+      this.canWrite() &&
+      payload?.via_homeroom_view !== true &&
       this.termOpen() &&
       evaluation.status === 'published' &&
       !!grade &&

@@ -33,6 +33,9 @@ pub struct GradebookResponse {
     pub course_subject: GradebookCourseSubject,
     pub term: TermEvaluationSummary,
     pub evaluations: Vec<EvaluationResponse>,
+    /// Evaluaciones en borrador del lapso: no son calificables, pero se
+    /// muestran como columnas en modo auditoría para ver qué falta publicar.
+    pub draft_evaluations: Vec<EvaluationResponse>,
     pub enrollments: Vec<GradebookEnrollment>,
     pub grades: Vec<GradeResponse>,
     pub term_results: Vec<TermResultResponse>,

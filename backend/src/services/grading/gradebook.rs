@@ -14,8 +14,8 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        academic_terms, evaluations, people, student_evaluation_grades, students, subjects,
-        term_subject_results,
+        _entities::sea_orm_active_enums::EvaluationStatus, academic_terms, evaluations, people,
+        student_evaluation_grades, students, subjects, term_subject_results,
     },
     services::{
         grading::{
@@ -71,6 +71,21 @@ pub async fn get(
         evaluations::Model::list_gradable_for_term(&ctx.db, context.course_subject.id, term.id)
             .await?;
     let evaluations_response: Vec<EvaluationResponse> = evaluation_models
+        .iter()
+        .map(|evaluation| {
+            EvaluationResponse::from_parts(evaluation, Some(&context.course_subject), Some(&term))
+        })
+        .collect();
+    // Los borradores no son calificables, pero la auditoría debe verlos como
+    // columnas etiquetadas: una consulta adicional, nunca una por evaluación.
+    let draft_models = evaluations::Entity::find()
+        .filter(evaluations::Column::CourseSubjectId.eq(context.course_subject.id))
+        .filter(evaluations::Column::TermId.eq(term.id))
+        .filter(evaluations::Column::Status.eq(EvaluationStatus::Draft))
+        .filter(evaluations::Column::DeletedAt.is_null())
+        .all(&ctx.db)
+        .await?;
+    let draft_response: Vec<EvaluationResponse> = draft_models
         .iter()
         .map(|evaluation| {
             EvaluationResponse::from_parts(evaluation, Some(&context.course_subject), Some(&term))
@@ -200,6 +215,7 @@ pub async fn get(
         },
         term: TermEvaluationSummary::from(&term),
         evaluations: evaluations_response,
+        draft_evaluations: draft_response,
         enrollments: enrollments_response,
         grades: grades_response,
         term_results: term_results_response,

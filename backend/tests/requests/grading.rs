@@ -3280,6 +3280,11 @@ async fn audit_summary_reports_ready_pending_and_empty_courses_without_n_plus_on
     )
     .await;
 
+    let (status, book) = gradebook(&app, &director, &art_cs.id, &term_id).await;
+    assert_eq!(status, 200, "gradebook de auditoría: {book}");
+    assert_eq!(book["evaluations"].as_array().map_or(0, Vec::len), 0);
+    assert_eq!(book["draft_evaluations"].as_array().map_or(0, Vec::len), 1);
+
     let path = format!("/api/v1/grading/audit-summary?school_year_id={year_id}&term_id={term_id}");
     let (status, body) = get_json(&app, &teacher_token, &path).await;
     assert_eq!(status, 403, "un docente no audita: {body}");

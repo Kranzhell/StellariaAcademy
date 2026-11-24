@@ -84,6 +84,26 @@
     </label>
   </div>
 
+  @if (auditMode()) {
+  @if (payload(); as p) {
+    <div
+      data-testid="audit-mode-bar"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-4 py-3">
+      <p class="text-sm text-(--stl-info)" data-testid="audit-mode-copy">
+        Modo auditoría (solo lectura) · {{ auditLoad().loaded }}/{{ auditLoad().expected }} cargas completas ·
+        {{ auditLoad().drafts }} {{ auditLoad().drafts === 1 ? 'evaluación en borrador' : 'evaluaciones en borrador' }}
+      </p>
+      <a
+        class="text-sm font-medium text-(--stl-accent-text) hover:underline"
+        data-testid="audit-report-cards"
+        routerLink="/grading/report-card"
+        [queryParams]="{ course_id: p.course_subject.course_id, term_id: selectedTermId() }">
+        Boletines de esta sección
+      </a>
+    </div>
+  }
+  }
+
   @if (payload()) {
     <label class="flex items-center gap-2 text-sm text-(--stl-ink-muted)">
       <input
@@ -237,6 +257,12 @@
                   }
                 </th>
               }
+              @for (evaluation of p.draft_evaluations ?? []; track evaluation.id) {
+                <th scope="col" class="stl-col-eval" data-testid="draft-column">
+                  <span class="block">#{{ evaluation.evaluation_number }} · {{ evaluation.title }}</span>
+                  <span class="stl-badge stl-badge--status-draft mt-1">Borrador · sin publicar</span>
+                </th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -313,6 +339,11 @@
                     } @else {
                       <span class="text-(--stl-ink)">{{ gradeValue(enrollment.id, evaluation.id) || '—' }}</span>
                     }
+                  </td>
+                }
+                @for (evaluation of p.draft_evaluations ?? []; track evaluation.id) {
+                  <td class="stl-col-eval" data-testid="draft-cell">
+                    <span class="text-(--stl-ink-muted)">—</span>
                   </td>
                 }
               </tr>

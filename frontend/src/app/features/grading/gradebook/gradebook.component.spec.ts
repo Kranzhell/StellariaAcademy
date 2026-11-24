@@ -50,6 +50,7 @@ const payload = (overrides: Partial<GradebookResponse> = {}): GradebookResponse 
       status: 'active',
     },
   ],
+  draft_evaluations: [],
   grades: [],
   term_results: [],
   via_homeroom_view: false,
@@ -89,6 +90,7 @@ describe('GradebookComponent', () => {
   };
   /** Bandera del permiso GradeManage para probar la visibilidad de «Anular nota». */
   let sessionCan = true;
+  let sessionRole: string = 'teacher';
   let scope: {
     isTeacher: () => boolean;
     isHomeroom: () => boolean;
@@ -113,6 +115,7 @@ describe('GradebookComponent', () => {
 
   beforeEach(() => {
     sessionCan = true;
+    sessionRole = 'teacher';
     grading = {
       getGradebook: vi.fn(),
       upsertGrade: vi.fn(),
@@ -154,7 +157,7 @@ describe('GradebookComponent', () => {
         provideRouter([]),
         { provide: GradingService, useValue: grading },
         { provide: GradingScopeService, useValue: scope },
-        { provide: SessionService, useValue: { can: () => sessionCan } },
+        { provide: SessionService, useValue: { can: () => sessionCan, role: () => sessionRole } },
       ],
     });
   });
@@ -244,6 +247,40 @@ describe('GradebookComponent', () => {
       quantitative_grade: 15.5,
     });
     expect(cell.value).toBe('15.50');
+  });
+
+  it('muestra la planilla en modo auditoría con columnas en borrador', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          can_write: true,
+          draft_evaluations: [
+            {
+              ...payload().evaluations[0],
+              id: 'eval-draft',
+              evaluation_number: 2,
+              title: 'Indicador pendiente',
+              status: 'draft',
+            },
+          ],
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const html = fixture.nativeElement.outerHTML as string;
+
+    expect(html).toContain('data-testid="audit-mode-bar"');
+    expect(html).toContain('Modo auditoría (solo lectura)');
+    expect(html).toContain('data-testid="draft-column"');
+    expect(html).toContain('Borrador · sin publicar');
+    expect(html).toContain('Boletines de esta sección');
+    expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label^="Editar"]')).toBeNull();
   });
 
   it('shows the read-only banner when can_write is false', () => {
@@ -714,7 +751,7 @@ describe('GradebookComponent', () => {
         provideRouter([]),
         { provide: GradingService, useValue: grading },
         { provide: GradingScopeService, useValue: { ...scope, isHomeroom: () => false, isTeacher: () => true } },
-        { provide: SessionService, useValue: { can: () => sessionCan } },
+        { provide: SessionService, useValue: { can: () => sessionCan, role: () => sessionRole } },
       ],
     });
     fixture = TestBed.createComponent(GradebookComponent);
