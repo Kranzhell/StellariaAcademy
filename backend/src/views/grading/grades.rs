@@ -8,18 +8,17 @@ use uuid::Uuid;
 use crate::models::{evaluations, student_evaluation_grades};
 use crate::views::enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary};
 use crate::views::grading::{
-    GradingContextIdentity, TermEvaluationSummary, decimal_string, descriptive_progress_to_str,
+    GradingContextIdentity, TermEvaluationSummary, descriptive_progress_to_str,
     evaluation_status_to_str, parse_descriptive_progress, parse_qualitative_ebra,
     qualitative_ebra_to_str,
 };
 
 /// Payload de `PUT /api/v1/evaluations/{id}/grades/{enrollment_id}`.
 ///
-/// Exactamente uno de los tres tipos de calificación debe venir, según el
-/// régimen de la etapa.
+/// Exactamente uno de los dos tipos de calificación vigentes debe venir, según
+/// el régimen de la etapa.
 #[derive(Debug, Deserialize)]
 pub struct GradeRequest {
-    pub quantitative_grade: Option<f64>,
     pub qualitative_ebra: Option<String>,
     pub descriptive_progress: Option<String>,
     pub observation: Option<String>,
@@ -36,19 +35,12 @@ impl GradeRequest {
     ///
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
-        let count = usize::from(self.quantitative_grade.is_some())
-            + usize::from(self.qualitative_ebra.is_some())
+        let count = usize::from(self.qualitative_ebra.is_some())
             + usize::from(self.descriptive_progress.is_some());
         if count != 1 {
             return Err(
-                "exactly one of quantitative_grade, qualitative_ebra or descriptive_progress is required"
-                    .to_string(),
+                "exactly one of qualitative_ebra or descriptive_progress is required".to_string(),
             );
-        }
-        if let Some(grade) = self.quantitative_grade
-            && !(1.0..=20.0).contains(&grade)
-        {
-            return Err("quantitative_grade must be between 1.00 and 20.00".to_string());
         }
         if let Some(letter) = self.qualitative_ebra.as_deref() {
             parse_qualitative_ebra(letter)?;
@@ -120,7 +112,6 @@ pub struct GradeResponse {
     pub course_subject_id: Uuid,
     pub evaluation_id: Uuid,
     pub graded_by_employee_id: Option<Uuid>,
-    pub quantitative_grade: Option<String>,
     pub qualitative_ebra: Option<String>,
     pub descriptive_progress: Option<String>,
     pub observation: Option<String>,
@@ -156,7 +147,6 @@ impl GradeResponse {
             course_subject_id: model.course_subject_id,
             evaluation_id: model.evaluation_id,
             graded_by_employee_id: model.graded_by_employee_id,
-            quantitative_grade: model.quantitative_grade.map(decimal_string),
             qualitative_ebra: model
                 .qualitative_ebra
                 .map(qualitative_ebra_to_str)

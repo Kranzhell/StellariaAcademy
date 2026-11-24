@@ -28,7 +28,7 @@ use crate::{
         grading::{
             access::GradingAccess,
             begin_txn,
-            calc::decimal_from_f64,
+
             ensure_grading_window, load_course_subject_context,
             summaries::{GradingIdentityLoader, load_terms},
             term_results,
@@ -45,7 +45,6 @@ use crate::{
 
 /// Valores tipados de una nota, ya validados contra el régimen.
 struct GradeValues {
-    quantitative: Option<rust_decimal::Decimal>,
     ebra: Option<QualitativeEbra>,
     progress: Option<DescriptiveProgressType>,
 }
@@ -106,7 +105,8 @@ pub async fn upsert(
         course_subject_id: ActiveValue::Set(evaluation.course_subject_id),
         evaluation_id: ActiveValue::Set(evaluation_id),
         graded_by_employee_id: ActiveValue::Set(access.actor_employee_id()),
-        quantitative_grade: ActiveValue::Set(values.quantitative),
+        // Columna legacy del esquema: nunca se vuelve a poblar (ADR-0021).
+        quantitative_grade: ActiveValue::Set(None),
         qualitative_ebra: ActiveValue::Set(values.ebra),
         descriptive_progress: ActiveValue::Set(values.progress),
         observation: ActiveValue::Set(observation),
@@ -139,7 +139,6 @@ pub async fn upsert(
             "evaluation_id": model.evaluation_id,
             "enrollment_id": model.enrollment_id,
             "course_subject_id": model.course_subject_id,
-            "quantitative_grade": &model.quantitative_grade,
             "qualitative_ebra": &model.qualitative_ebra,
             "descriptive_progress": &model.descriptive_progress,
             "supersedes_grade_id": &model.supersedes_grade_id,
@@ -430,39 +429,26 @@ fn grade_values(regime: GradingRegimeType, req: &GradeRequest) -> Result<GradeVa
         )
     };
     match regime {
-        GradingRegimeType::Quantitative120 => {
-            if req.qualitative_ebra.is_some() || req.descriptive_progress.is_some() {
-                return Err(mismatch());
-            }
-            let raw = req.quantitative_grade.ok_or_else(mismatch)?;
-            let value =
-                decimal_from_f64(raw).ok_or_else(|| errors::validation_error("Invalid grade"))?;
-            Ok(GradeValues {
-                quantitative: Some(value),
-                ebra: None,
-                progress: None,
-            })
-        }
+        // Variante legacy del ENUM: ningún tipo de nota es válido en ella.
+        GradingRegimeType::Quantitative120 => Err(mismatch()),
         GradingRegimeType::QualitativePrimary => {
-            if req.quantitative_grade.is_some() || req.descriptive_progress.is_some() {
+            if req.descriptive_progress.is_some() {
                 return Err(mismatch());
             }
             let raw = req.qualitative_ebra.as_deref().ok_or_else(mismatch)?;
             let letter = parse_qualitative_ebra(raw).map_err(errors::validation_error)?;
             Ok(GradeValues {
-                quantitative: None,
                 ebra: Some(letter),
                 progress: None,
             })
         }
         GradingRegimeType::Descriptive => {
-            if req.quantitative_grade.is_some() || req.qualitative_ebra.is_some() {
+            if req.qualitative_ebra.is_some() {
                 return Err(mismatch());
             }
             let raw = req.descriptive_progress.as_deref().ok_or_else(mismatch)?;
             let progress = parse_descriptive_progress(raw).map_err(errors::validation_error)?;
             Ok(GradeValues {
-                quantitative: None,
                 ebra: None,
                 progress: Some(progress),
             })

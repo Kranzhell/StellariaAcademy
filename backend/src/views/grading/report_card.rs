@@ -1,17 +1,15 @@
 //! Contrato del boletín final integral por matrícula.
 //!
-//! El boletín reúne los 3 lapsos, el resultado anual de cada materia, el
-//! promedio general de Bachillerato y el literal integral del grado de
-//! Primaria. El literal integral se calcula al vuelo: no se persiste.
+//! El boletín reúne los 3 lapsos, el resultado anual de cada materia y el
+//! literal integral del grado de Primaria. El literal integral se calcula al
+//! vuelo: no se persiste.
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{academic_levels, courses, people, students};
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
-use crate::views::grading::{
-    AnnualResultSummary, TermEvaluationSummary, decimal_string, qualitative_ebra_to_str,
-};
+use crate::views::grading::{AnnualResultSummary, TermEvaluationSummary, qualitative_ebra_to_str};
 
 /// Parámetros compartidos por los endpoints PDF del boletín.
 #[derive(Debug, Deserialize)]
@@ -70,7 +68,6 @@ impl ReportCardCourseSummary {
 pub struct ReportCardTermResult {
     pub term_id: Uuid,
     pub term_number: i16,
-    pub quantitative_final: Option<String>,
     pub qualitative_ebra: Option<String>,
     pub descriptive_summary: Option<String>,
 }
@@ -95,8 +92,6 @@ pub struct ReportCardResponse {
     pub subjects: Vec<ReportCardSubject>,
     /// Literal integral del grado (`A`–`E`), solo Primaria.
     pub integral_letter: Option<String>,
-    /// Promedio general de las definitivas anuales, solo Bachillerato.
-    pub general_average: Option<String>,
     pub via_homeroom_view: bool,
 }
 
@@ -108,7 +103,6 @@ pub fn term_result_summary(
     ReportCardTermResult {
         term_id: term.id,
         term_number: term.term_number,
-        quantitative_final: result.quantitative_final.map(decimal_string),
         qualitative_ebra: result
             .qualitative_ebra
             .map(qualitative_ebra_to_str)

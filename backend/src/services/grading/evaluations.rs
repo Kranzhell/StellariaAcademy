@@ -17,7 +17,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{
-            EvaluationStatus, GradingRegimeType, TeacherAssignmentStatus,
+            EvaluationStatus, TeacherAssignmentStatus,
         },
         academic_terms, course_subjects,
         evaluations::{ActiveModel, EvaluationFilters, Model},
@@ -27,8 +27,7 @@ use crate::{
         directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
-            access::GradingAccess, begin_txn, calc::decimal_from_f64, ensure_grading_window,
-            load_course_subject_context,
+            access::GradingAccess, begin_txn, ensure_grading_window, load_course_subject_context,
         },
     },
     views::{
@@ -46,8 +45,8 @@ use crate::{
 /// # Errors
 ///
 /// `403` fuera de alcance; `404` si la materia de curso o el lapso no existen;
-/// `409 school_year_closed`, `409 academic_term_closed`,
-/// `409 teacher_assignment_not_active` o `409 evaluation_weight_exceeded`.
+/// `409 school_year_closed`, `409 academic_term_closed` o
+/// `409 teacher_assignment_not_active`.
 pub async fn create(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -58,7 +57,6 @@ pub async fn create(
     access.ensure_write(&context.course_subject)?;
     ensure_year_open(&ctx.db, context.course.school_year_id).await?;
     ensure_grading_window(&ctx.db, context.course.school_year_id, req.term_id).await?;
-    let weight = normalize_weight(context.level.grading_regime, req.weight_percentage)?;
     if let Some(assignment_id) = req.teacher_assignment_id {
         ensure_assignment_active(&ctx.db, assignment_id, course_subject_id).await?;
     }
@@ -68,9 +66,6 @@ pub async fn create(
     ensure_year_open(&txn, context.course.school_year_id).await?;
     ensure_grading_window(&txn, context.course.school_year_id, req.term_id).await?;
     lock_course_subject(&txn, course_subject_id).await?;
-    if let Some(weight) = weight {
-        ensure_weight_cap(&txn, course_subject_id, req.term_id, weight, None).await?;
-    }
     let evaluation_number = Model::next_number(&txn, course_subject_id, req.term_id).await?;
     let (status, published_at) = if req.auto_publish {
         (EvaluationStatus::Published, Some(now))
@@ -86,7 +81,8 @@ pub async fn create(
         title: ActiveValue::Set(req.title.trim().to_string()),
         description: ActiveValue::Set(trimmed_opt(&req.description)),
         status: ActiveValue::Set(status),
-        weight_percentage: ActiveValue::Set(weight),
+        // Columna legacy del esquema: nunca se vuelve a poblar (ADR-0021).
+        weight_percentage: ActiveValue::Set(None),
         due_on: ActiveValue::Set(req.due_on),
         created_by_employee_id: ActiveValue::Set(access.actor_employee_id()),
         published_at: ActiveValue::Set(published_at),
@@ -186,31 +182,17 @@ pub async fn update(
     if let Some(assignment_id) = req.teacher_assignment_id.flatten() {
         ensure_assignment_active(&ctx.db, assignment_id, model.course_subject_id).await?;
     }
-    let weight = normalize_weight(context.level.grading_regime, req.weight_percentage)?;
 
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, context.course.school_year_id).await?;
     ensure_grading_window(&txn, context.course.school_year_id, model.term_id).await?;
     lock_course_subject(&txn, model.course_subject_id).await?;
-    if let Some(weight) = weight {
-        ensure_weight_cap(
-            &txn,
-            model.course_subject_id,
-            model.term_id,
-            weight,
-            Some(model.id),
-        )
-        .await?;
-    }
     let mut active: ActiveModel = model.into();
     if let Some(title) = req.title.as_deref() {
         active.title = ActiveValue::Set(title.trim().to_string());
     }
     if let Some(description) = req.description.as_ref() {
         active.description = ActiveValue::Set(trimmed_opt(description));
-    }
-    if let Some(weight) = weight {
-        active.weight_percentage = ActiveValue::Set(Some(weight));
     }
     if let Some(due_on) = req.due_on.as_ref() {
         active.due_on = ActiveValue::Set(*due_on);
@@ -307,66 +289,9 @@ async fn transition(
     response(&ctx.db, &updated).await
 }
 
-// ── Reglas de peso y referencias ───────────────────────────────────────────
+// ── Referencias ────────────────────────────────────────────────────────────
 
-/// Normaliza el peso según el régimen: obligatorio en Bachillerato, prohibido
-/// en Preescolar/Primaria.
-fn normalize_weight(
-    regime: GradingRegimeType,
-    weight: Option<f64>,
-) -> Result<Option<rust_decimal::Decimal>> {
-    match regime {
-        GradingRegimeType::Quantitative120 => {
-            let raw = weight.ok_or_else(|| {
-                errors::validation_error(
-                    "weight_percentage is required for high_school evaluations",
-                )
-            })?;
-            let value = decimal_from_f64(raw).ok_or_else(|| {
-                errors::validation_error("weight_percentage is not a valid decimal")
-            })?;
-            if value <= rust_decimal::Decimal::ZERO {
-                return Err(errors::validation_error(
-                    "weight_percentage must be greater than zero",
-                ));
-            }
-            Ok(Some(value))
-        }
-        GradingRegimeType::QualitativePrimary | GradingRegimeType::Descriptive => {
-            if weight.is_some() {
-                return Err(errors::validation_error(
-                    "weight_percentage is only allowed for high_school evaluations",
-                ));
-            }
-            Ok(None)
-        }
-    }
-}
-
-/// Exige que la suma de pesos no cancelados del lapso no supere 100%.
-async fn ensure_weight_cap(
-    db: &impl ConnectionTrait,
-    course_subject_id: Uuid,
-    term_id: Uuid,
-    weight: rust_decimal::Decimal,
-    excluded: Option<Uuid>,
-) -> Result<()> {
-    let evaluations = Model::list_weight_counting(db, course_subject_id, term_id).await?;
-    let used: rust_decimal::Decimal = evaluations
-        .iter()
-        .filter(|evaluation| Some(evaluation.id) != excluded)
-        .filter_map(|evaluation| evaluation.weight_percentage)
-        .sum();
-    if used + weight > rust_decimal::Decimal::ONE_HUNDRED {
-        return Err(errors::business_conflict(
-            "evaluation_weight_exceeded",
-            "The evaluations' weight for this term cannot exceed 100%",
-        ));
-    }
-    Ok(())
-}
-
-/// Bloquea la materia de curso para serializar mutaciones de peso y número.
+/// Bloquea la materia de curso para serializar la numeración de evaluaciones.
 async fn lock_course_subject(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<()> {
     course_subjects::Entity::find_by_id(course_subject_id)
         .lock_exclusive()

@@ -700,7 +700,6 @@ async fn seed_preescolar_grading(
                 *course_subject_id,
                 *term_id,
                 &format!("Experiencia de aprendizaje {}", term_index + 1),
-                None,
                 access,
             )
             .await?;
@@ -710,7 +709,6 @@ async fn seed_preescolar_grading(
                     evaluation,
                     *enrollment_id,
                     &GradeRequest {
-                        quantitative_grade: None,
                         qualitative_ebra: None,
                         descriptive_progress: Some(progress[student_index].to_string()),
                         observation: None,
@@ -761,7 +759,6 @@ async fn seed_primary_grading(
                 *course_subject_id,
                 *term_id,
                 &format!("Indicador de logro {}", term_index + 1),
-                None,
                 access,
             )
             .await?;
@@ -771,7 +768,6 @@ async fn seed_primary_grading(
                     evaluation,
                     *enrollment_id,
                     &GradeRequest {
-                        quantitative_grade: None,
                         qualitative_ebra: Some(letters[student_index].to_string()),
                         descriptive_progress: None,
                         observation: None,
@@ -800,7 +796,6 @@ async fn create_evaluation(
     course_subject_id: Uuid,
     term_id: Uuid,
     title: &str,
-    weight: Option<f64>,
     access: &GradingAccess,
 ) -> Result<Uuid> {
     let evaluation = evaluations::create(
@@ -811,7 +806,6 @@ async fn create_evaluation(
             teacher_assignment_id: None,
             title: title.to_string(),
             description: None,
-            weight_percentage: weight,
             due_on: None,
             auto_publish: false,
         },

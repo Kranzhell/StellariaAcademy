@@ -1,7 +1,5 @@
 //! Boletín final integral por matrícula.
 //!
-//! - **Bachillerato:** una fila por materia con sus 3 lapsos y su definitiva
-//!   anual (`CEIL` o reparación), más el promedio general de las definitivas.
 //! - **Primaria:** además de las filas, el literal integral del grado (`A`–`E`)
 //!   consolidando las notas válidas de todas las materias activas del curso a lo
 //!   largo de los 3 lapsos. Exige que todas las materias tengan sus 3 lapsos
@@ -157,7 +155,6 @@ pub async fn get(
     }
 
     let mut integral_letter = None;
-    let mut general_average = None;
     match level.grading_regime {
         GradingRegimeType::QualitativePrimary => {
             let course_subject_models: Vec<course_subjects::Model> = course_subjects_list
@@ -174,14 +171,8 @@ pub async fn get(
             }
             integral_letter = integral_letter_from_ebra_scores(&primary_scores);
         }
-        GradingRegimeType::Quantitative120 => {
-            let finals: Vec<Decimal> = annuals
-                .iter()
-                .filter_map(|annual| annual.final_grade.map(Decimal::from))
-                .collect();
-            general_average = simple_average(&finals).map(crate::views::grading::decimal_string);
-        }
-        GradingRegimeType::Descriptive => {}
+        // Variante legacy del ENUM: no se produce desde ADR-0021.
+        GradingRegimeType::Quantitative120 | GradingRegimeType::Descriptive => {}
     }
 
     Ok(ReportCardResponse {
@@ -191,7 +182,6 @@ pub async fn get(
         terms: terms.iter().map(TermEvaluationSummary::from).collect(),
         subjects,
         integral_letter,
-        general_average,
         via_homeroom_view,
     })
 }

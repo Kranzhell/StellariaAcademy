@@ -11,20 +11,18 @@ use crate::models::_entities::{
 };
 use crate::models::evaluations;
 use crate::views::grading::{
-    TermEvaluationSummary, decimal_string, evaluation_status_to_str, parse_evaluation_status,
+    TermEvaluationSummary, evaluation_status_to_str, parse_evaluation_status,
 };
 
 /// Payload de `POST /api/v1/course-subjects/{id}/evaluations`.
 ///
-/// `evaluation_number` y `created_by_employee_id` los deriva el servicio; el
-/// peso solo aplica a Bachillerato.
+/// `evaluation_number` y `created_by_employee_id` los deriva el servicio.
 #[derive(Debug, Deserialize)]
 pub struct CreateEvaluationRequest {
     pub term_id: Uuid,
     pub teacher_assignment_id: Option<Uuid>,
     pub title: String,
     pub description: Option<String>,
-    pub weight_percentage: Option<f64>,
     pub due_on: Option<NaiveDate>,
     /// Crea la evaluación ya `published` (calificable de inmediato). Ausente =
     /// `draft`, comportamiento heredado para clientes y tests antiguos.
@@ -40,8 +38,7 @@ impl CreateEvaluationRequest {
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_title(&self.title)?;
-        validate_description(self.description.as_deref())?;
-        validate_weight(self.weight_percentage)
+        validate_description(self.description.as_deref())
     }
 }
 
@@ -54,7 +51,6 @@ pub struct UpdateEvaluationRequest {
     pub title: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_string")]
     pub description: Option<Option<String>>,
-    pub weight_percentage: Option<f64>,
     #[serde(default, deserialize_with = "deserialize_optional_date")]
     pub due_on: Option<Option<NaiveDate>>,
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
@@ -72,7 +68,6 @@ impl UpdateEvaluationRequest {
     pub fn validate(&self) -> Result<(), String> {
         let has_field = self.title.is_some()
             || self.description.is_some()
-            || self.weight_percentage.is_some()
             || self.due_on.is_some()
             || self.teacher_assignment_id.is_some();
         if !has_field && self.status.is_none() {
@@ -90,7 +85,7 @@ impl UpdateEvaluationRequest {
         if let Some(status) = self.status.as_deref() {
             parse_evaluation_status(status)?;
         }
-        validate_weight(self.weight_percentage)
+        Ok(())
     }
 }
 
@@ -144,7 +139,6 @@ pub struct EvaluationResponse {
     pub title: String,
     pub description: Option<String>,
     pub status: String,
-    pub weight_percentage: Option<String>,
     pub due_on: Option<NaiveDate>,
     pub published_at: Option<DateTimeWithTimeZone>,
     pub closed_at: Option<DateTimeWithTimeZone>,
@@ -170,7 +164,6 @@ impl EvaluationResponse {
             title: model.title.clone(),
             description: model.description.clone(),
             status: evaluation_status_to_str(model.status).to_string(),
-            weight_percentage: model.weight_percentage.map(decimal_string),
             due_on: model.due_on,
             published_at: model.published_at,
             closed_at: model.closed_at,
@@ -199,15 +192,6 @@ fn validate_description(description: Option<&str>) -> Result<(), String> {
         && description.chars().count() > 2000
     {
         return Err("description must be at most 2000 characters".to_string());
-    }
-    Ok(())
-}
-
-fn validate_weight(weight: Option<f64>) -> Result<(), String> {
-    if let Some(weight) = weight
-        && !(0.01..=100.0).contains(&weight)
-    {
-        return Err("weight_percentage must be between 0.01 and 100.00".to_string());
     }
     Ok(())
 }

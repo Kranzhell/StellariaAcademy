@@ -9,7 +9,7 @@ use crate::models::academic_terms;
 use crate::models::term_subject_results;
 use crate::views::enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary};
 use crate::views::grading::{
-    GradingContextIdentity, TermEvaluationSummary, decimal_string, qualitative_ebra_to_str,
+    GradingContextIdentity, TermEvaluationSummary, qualitative_ebra_to_str,
 };
 
 /// Entrada del cierre de lapso de Preescolar: resumen descriptivo por
@@ -23,8 +23,8 @@ pub struct TermResultEntry {
 /// Payload de `POST /api/v1/course-subjects/{id}/terms/{term_id}/results/calculate`.
 ///
 /// En Preescolar es obligatorio enviar al menos un resumen descriptivo; en
-/// Primaria y Bachillerato el cierre se calcula automáticamente y no admite
-/// `results` (la base solo guarda un tipo de valor por fila).
+/// Primaria el cierre se calcula automáticamente y no admite `results` (la base
+/// solo guarda un tipo de valor por fila).
 #[derive(Debug, Default, Deserialize)]
 pub struct CalculateTermResultsRequest {
     #[serde(default)]
@@ -58,7 +58,6 @@ pub struct TermResultResponse {
     pub enrollment_id: Uuid,
     pub course_subject_id: Uuid,
     pub term_id: Uuid,
-    pub quantitative_final: Option<String>,
     pub qualitative_ebra: Option<String>,
     pub descriptive_summary: Option<String>,
     pub calculated_at: DateTimeWithTimeZone,
@@ -88,7 +87,6 @@ impl TermResultResponse {
             enrollment_id: model.enrollment_id,
             course_subject_id: model.course_subject_id,
             term_id: model.term_id,
-            quantitative_final: model.quantitative_final.map(decimal_string),
             qualitative_ebra: model
                 .qualitative_ebra
                 .map(qualitative_ebra_to_str)

@@ -1,8 +1,6 @@
 //! Cierre anual por materia y lectura de resultados anuales.
 //!
 //! Reglas por régimen:
-//! - **Bachillerato:** media exacta de los 3 `quantitative_final`; `final_grade`
-//!   es el `CEIL` entero (`1..=20`); `>= 10` aprueba y `< 10` va a reparación.
 //! - **Primaria:** literal `A`–`E` consolidando las notas válidas de las
 //!   evaluaciones `published`/`closed` de los 3 lapsos (`E=4, B=3, R=2, A=1`);
 //!   `A..=D` aprueba y `E` aplaza. Nunca pasa por reparación.
@@ -37,7 +35,7 @@ use crate::{
         grading::{
             access::GradingAccess,
             begin_txn,
-            calc::{ceil_grade, ebra_rank, final_letter_from_score, simple_average},
+            calc::{ebra_rank, final_letter_from_score, simple_average},
             load_course_subject_context,
             summaries::GradingIdentityLoader,
             term_results::list_active_enrollments,
@@ -110,37 +108,11 @@ pub async fn calculate(
     let mut calculated = 0_u64;
     let mut skipped = 0_u64;
     for enrollment in list_active_enrollments(&txn, context.course.id).await? {
-        let Some(term_rows) = collect_terms(&terms, &results_by_key, enrollment.id) else {
+        if collect_terms(&terms, &results_by_key, enrollment.id).is_none() {
             skipped += 1;
             continue;
-        };
+        }
         let values = match context.level.grading_regime {
-            GradingRegimeType::Quantitative120 => {
-                let Some(quantitatives) = term_rows
-                    .iter()
-                    .map(|result| result.quantitative_final)
-                    .collect::<Option<Vec<Decimal>>>()
-                else {
-                    skipped += 1;
-                    continue;
-                };
-                let Some(regular_grade) = simple_average(&quantitatives) else {
-                    skipped += 1;
-                    continue;
-                };
-                let final_grade = ceil_grade(regular_grade);
-                let status = if final_grade >= 10 {
-                    AnnualResultStatus::Passed
-                } else {
-                    AnnualResultStatus::InRemediation
-                };
-                AnnualValues {
-                    status,
-                    regular_grade: Some(regular_grade),
-                    final_grade: Some(final_grade),
-                    final_letter: None,
-                }
-            }
             GradingRegimeType::QualitativePrimary => {
                 let Some(scores) = letters_by_enrollment.get(&enrollment.id) else {
                     skipped += 1;
@@ -163,7 +135,9 @@ pub async fn calculate(
                     final_letter: Some(letter),
                 }
             }
-            GradingRegimeType::Descriptive => AnnualValues {
+            // La variante cuantitativa es legacy del ENUM: no se produce desde
+            // ADR-0021, pero el match debe ser exhaustivo.
+            GradingRegimeType::Quantitative120 | GradingRegimeType::Descriptive => AnnualValues {
                 status: AnnualResultStatus::Promoted,
                 regular_grade: None,
                 final_grade: None,

@@ -31,7 +31,7 @@ pub struct PdfFile {
 /// # Errors
 ///
 /// `403` si el docente no es guía del curso; `404` si no existen la matrícula,
-/// el curso o el lapso; `409 high_school_stage_disabled` para Bachillerato.
+/// el curso o el lapso.
 pub async fn enrollment_pdf(
     ctx: &AppContext,
     enrollment_id: Uuid,

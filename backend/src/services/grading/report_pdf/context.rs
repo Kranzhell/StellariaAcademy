@@ -131,8 +131,8 @@ struct ReportBase {
 ///
 /// # Errors
 ///
-/// `409 high_school_stage_disabled` para Bachillerato; `404` si no existen la
-/// matrícula, el curso o el lapso; error de BD en cualquier consulta.
+/// `404` si no existen la matrícula, el curso o el lapso; error de BD en
+/// cualquier consulta.
 pub async fn for_enrollment(
     ctx: &AppContext,
     enrollment_id: Uuid,
@@ -198,11 +198,6 @@ async fn build_base(
     term_id: Uuid,
 ) -> Result<ReportBase> {
     let (course, level) = courses::Model::find_active_with_level(db, course_id).await?;
-    // Etapa 6: el boleta de Bachillerato tiene un formato distinto y la etapa
-    // sigue apagada. No se genera ni siquiera de forma best-effort.
-    if level.grading_regime == GradingRegimeType::Quantitative120 {
-        return Err(errors::high_school_stage_disabled());
-    }
     let school_year = school_years::Model::find_by_uuid(db, course.school_year_id).await?;
     let term = academic_terms::Model::find_in_year(db, course.school_year_id, term_id).await?;
 

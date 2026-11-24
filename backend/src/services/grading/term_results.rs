@@ -1,8 +1,5 @@
 //! Cierre de lapso por régimen.
 //!
-//! - **Bachillerato:** promedio ponderado exacto (2 decimales, sin `CEIL`) sobre
-//!   las notas válidas; exige que los pesos de las evaluaciones del lapso sumen
-//!   exactamente 100%.
 //! - **Primaria:** síntesis EBRA por moda de los indicadores válidos.
 //! - **Preescolar:** resumen descriptivo aportado por el docente (ver
 //!   `preschool.rs`).
@@ -13,7 +10,6 @@
 use std::collections::HashMap;
 
 use loco_rs::prelude::*;
-use rust_decimal::Decimal;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
     QuerySelect, entity::prelude::DateTimeWithTimeZone,
@@ -24,7 +20,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{EnrollmentStatus, GradingRegimeType, QualitativeEbra},
-        academic_levels, academic_terms, course_subjects, enrollments, evaluations,
+        academic_levels, academic_terms, course_subjects, enrollments,
         student_evaluation_grades,
         term_subject_results::{ActiveModel, Model},
     },
@@ -33,7 +29,7 @@ use crate::{
         grading::{
             access::GradingAccess,
             begin_txn,
-            calc::{ebra_mode, weighted_average},
+            calc::ebra_mode,
             ensure_grading_window, load_course_subject_context,
             preschool::calculate_descriptive,
             summaries::{GradingIdentityLoader, load_terms},
@@ -83,18 +79,8 @@ pub async fn calculate(
         .await?;
 
     let summary = match context.level.grading_regime {
-        GradingRegimeType::Quantitative120 => {
-            calculate_quantitative(
-                &txn,
-                context.course.id,
-                course_subject_id,
-                term_id,
-                access.actor_employee_id(),
-                now,
-            )
-            .await?
-        }
-        GradingRegimeType::QualitativePrimary => {
+        // Variante legacy del ENUM: no se produce desde ADR-0021.
+        GradingRegimeType::Quantitative120 | GradingRegimeType::QualitativePrimary => {
             calculate_primary(
                 &txn,
                 context.course.id,
@@ -193,71 +179,6 @@ pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<T
 
 // ── Cálculo por régimen ────────────────────────────────────────────────────
 
-async fn calculate_quantitative(
-    db: &impl ConnectionTrait,
-    course_id: Uuid,
-    course_subject_id: Uuid,
-    term_id: Uuid,
-    actor: Option<Uuid>,
-    now: DateTimeWithTimeZone,
-) -> Result<TermCalculationResponse> {
-    let evaluations =
-        evaluations::Model::list_gradable_for_term(db, course_subject_id, term_id).await?;
-    let total_weight: Decimal = evaluations
-        .iter()
-        .filter_map(|evaluation| evaluation.weight_percentage)
-        .sum();
-    if total_weight != Decimal::ONE_HUNDRED {
-        return Err(errors::business_conflict(
-            "evaluation_weights_incomplete",
-            "The published evaluations' weights must total 100% before closing the term",
-        ));
-    }
-
-    let grades =
-        student_evaluation_grades::Model::list_valid_for_term(db, course_subject_id, term_id)
-            .await?;
-    let mut pairs_by_enrollment: HashMap<Uuid, Vec<(Decimal, Decimal)>> = HashMap::new();
-    for (grade, evaluation) in grades {
-        if let (Some(quantitative), Some(weight)) =
-            (grade.quantitative_grade, evaluation.weight_percentage)
-        {
-            pairs_by_enrollment
-                .entry(grade.enrollment_id)
-                .or_default()
-                .push((quantitative, weight));
-        }
-    }
-
-    let mut calculated = 0_u64;
-    let mut skipped = 0_u64;
-    for enrollment in list_active_enrollments(db, course_id).await? {
-        match pairs_by_enrollment
-            .get(&enrollment.id)
-            .and_then(|pairs| weighted_average(pairs))
-        {
-            Some(average) => {
-                upsert_result(
-                    db,
-                    enrollment.id,
-                    course_subject_id,
-                    term_id,
-                    TermValues::Quantitative(average),
-                    actor,
-                    now,
-                )
-                .await?;
-                calculated += 1;
-            }
-            None => skipped += 1,
-        }
-    }
-    Ok(TermCalculationResponse {
-        calculated,
-        skipped,
-    })
-}
-
 async fn calculate_primary(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -354,7 +275,6 @@ pub(crate) async fn ensure_primary_results_for_term(
 
 /// Valores consolidados de una fila de resultado de lapso.
 pub(crate) enum TermValues {
-    Quantitative(Decimal),
     Ebra(QualitativeEbra),
     Descriptive(String),
 }
@@ -478,13 +398,10 @@ async fn persist_result(
         },
     };
     // El CHECK de la tabla exige exactamente un tipo de valor por fila.
-    active.quantitative_final = ActiveValue::Set(None);
+    // `quantitative_final` es columna legacy (ADR-0021): siempre se deja vacía.
     active.qualitative_ebra = ActiveValue::Set(None);
     active.descriptive_summary = ActiveValue::Set(None);
     match values {
-        TermValues::Quantitative(value) => {
-            active.quantitative_final = ActiveValue::Set(Some(value));
-        }
         TermValues::Ebra(letter) => {
             active.qualitative_ebra = ActiveValue::Set(Some(letter));
         }

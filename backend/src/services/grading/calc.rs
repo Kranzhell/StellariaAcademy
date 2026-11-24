@@ -1,10 +1,8 @@
 //! Cálculos puros de calificación.
 //!
-//! Todo el cálculo monetario-escala se hace con [`Decimal`] (nunca `f64`):
-//! pesos y promedios ponderados se redondean half-up a 2 decimales, que es la
-//! precisión de `NUMERIC(4,2)`/`NUMERIC(5,2)` en la base.
+//! Todo el cálculo se hace con [`Decimal`] (nunca `f64`) y se redondea half-up
+//! a 2 decimales, la precisión de `NUMERIC(4,2)` en la base.
 
-use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
 
 use crate::models::_entities::sea_orm_active_enums::{QualitativeEbra, QualitativeFinalLetter};
@@ -23,25 +21,6 @@ pub fn decimal_from_f64(value: f64) -> Option<Decimal> {
 #[must_use]
 pub fn round_2dp(value: Decimal) -> Decimal {
     value.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
-}
-
-/// Promedio ponderado exacto sobre los pares disponibles.
-///
-/// El denominador es la suma de los pesos de las evaluaciones **con nota
-/// válida**, de modo que una nota anulada se excluye del denominador y no se
-/// cuenta como cero. Devuelve `None` si no hay peso acumulado.
-#[must_use]
-pub fn weighted_average(pairs: &[(Decimal, Decimal)]) -> Option<Decimal> {
-    let mut weighted = Decimal::ZERO;
-    let mut weight = Decimal::ZERO;
-    for (grade, percentage) in pairs {
-        weighted += *grade * *percentage;
-        weight += *percentage;
-    }
-    if weight.is_zero() {
-        return None;
-    }
-    Some(round_2dp(weighted / weight))
 }
 
 /// Valor numérico de la escala EBRA para consolidar y desempatar.
@@ -99,16 +78,6 @@ pub fn simple_average(values: &[Decimal]) -> Option<Decimal> {
     Some(round_2dp(sum / count))
 }
 
-/// Techo entero de la definitiva anual, acotado a `1..=20`.
-///
-/// Es el único punto de la escala numérica donde se redondea hacia arriba: el
-/// promedio anual (`regular_grade`) conserva sus decimales.
-#[must_use]
-pub fn ceil_grade(value: Decimal) -> i16 {
-    let ceiled = round_2dp(value).ceil().to_i16().unwrap_or(1);
-    ceiled.clamp(1, 20)
-}
-
 /// Literal integral `A`–`E` a partir del consolidado numérico (`E=4, B=3,
 /// R=2, A=1`) de Primaria.
 ///
@@ -155,33 +124,6 @@ mod tests {
     }
 
     #[test]
-    fn weighted_average_keeps_two_decimals_without_ceil() {
-        let average = weighted_average(&[(dec(14.0), dec(60.0)), (dec(14.625), dec(40.0))])
-            .expect("weighted average");
-        assert_eq!(average, dec(14.25));
-    }
-
-    #[test]
-    fn weighted_average_excludes_voided_evaluations_from_denominator() {
-        // Solo queda la evaluación de 60%: el promedio es la nota, no el 60% de
-        // ella.
-        let average = weighted_average(&[(dec(12.0), dec(60.0))]).expect("weighted average");
-        assert_eq!(average, dec(12.0));
-    }
-
-    #[test]
-    fn weighted_average_rounds_half_up() {
-        let average = weighted_average(&[(dec(14.125), dec(100.0))]).expect("weighted average");
-        assert_eq!(average, dec(14.13));
-    }
-
-    #[test]
-    fn weighted_average_without_weight_is_none() {
-        assert!(weighted_average(&[]).is_none());
-        assert!(weighted_average(&[(dec(15.0), dec(0.0))]).is_none());
-    }
-
-    #[test]
     fn ebra_mode_picks_the_most_frequent_letter() {
         assert_eq!(
             ebra_mode(&[QualitativeEbra::E, QualitativeEbra::B, QualitativeEbra::E,]),
@@ -219,15 +161,6 @@ mod tests {
     #[test]
     fn simple_average_without_values_is_none() {
         assert!(simple_average(&[]).is_none());
-    }
-
-    #[test]
-    fn ceil_grade_rounds_up_and_clamps_between_one_and_twenty() {
-        assert_eq!(ceil_grade(dec(9.0)), 9);
-        assert_eq!(ceil_grade(dec(9.01)), 10);
-        assert_eq!(ceil_grade(dec(14.25)), 15);
-        assert_eq!(ceil_grade(dec(20.0)), 20);
-        assert_eq!(ceil_grade(dec(0.5)), 1);
     }
 
     #[test]
