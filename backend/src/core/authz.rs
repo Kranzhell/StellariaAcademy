@@ -143,7 +143,6 @@ pub enum Permission {
     EvaluationRead,
     GradeManage,
     GradeRead,
-    TermResultManage,
     AnnualResultManage,
     UserManage,
     UserRead,
@@ -197,7 +196,6 @@ permission_markers!(
     EvaluationRead,
     GradeManage,
     GradeRead,
-    TermResultManage,
     AnnualResultManage,
     UserManage,
     UserRead,
@@ -242,7 +240,7 @@ where
 mod tests {
     use super::*;
 
-    const ALL_PERMISSIONS: [Permission; 33] = [
+    const ALL_PERMISSIONS: [Permission; 32] = [
         Permission::AcademicCalendarManage,
         Permission::AcademicCalendarRead,
         Permission::PersonManage,
@@ -271,7 +269,6 @@ mod tests {
         Permission::EvaluationRead,
         Permission::GradeManage,
         Permission::GradeRead,
-        Permission::TermResultManage,
         Permission::AnnualResultManage,
         Permission::UserManage,
         Permission::UserRead,
@@ -294,7 +291,6 @@ mod tests {
         assert_eq!(allowed(Role::Director), expected);
         assert!(!Role::Director.has_permission(Permission::EvaluationManage));
         assert!(!Role::Director.has_permission(Permission::GradeManage));
-        assert!(Role::Director.has_permission(Permission::TermResultManage));
         assert!(Role::Director.has_permission(Permission::AnnualResultManage));
     }
 

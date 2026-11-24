@@ -198,9 +198,10 @@ async fn calculate_term_results(
     user: CurrentUser,
     Json(req): Json<CalculateTermResultsRequest>,
 ) -> Result<Response> {
-    // Puerta manual: Dirección/Coordinación consolidan (TermResultManage),
-    // Administración solo audita (403) y el docente conserva **únicamente** el
-    // cierre descriptivo de Preescolar de su alcance (`submitDescriptive`).
+    // Puerta manual: Dirección/Coordinación firman la consolidación
+    // (`AnnualResultManage`), Administración solo audita (403) y el docente
+    // conserva **únicamente** el cierre descriptivo de Preescolar de su alcance
+    // (`submitDescriptive`). En Primaria el docente recibe 403.
     let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
     match role {
         Role::Director | Role::Coordinator => {}
