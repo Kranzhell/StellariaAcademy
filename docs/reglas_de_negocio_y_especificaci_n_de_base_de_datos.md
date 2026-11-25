@@ -168,9 +168,12 @@ El sistema implementa dos modelos de evaluación mutuamente excluyentes según l
 * **Alias y nombre de persona independientes:**
   * `users.username` es la credencial pública de acceso (login/UI); `people.first_names` y `people.last_names` son la identidad de la persona. No se reutiliza el alias como nombre legal ni se agrega un `display_name` ambiguo (ver ADR-0001).
 
-### 4.2 Aulas y Horarios (`classrooms`, `schedule_slots`) sin `btree_gist`
+### 4.2 Horarios (`schedule_slots`) sin `btree_gist`
 
-* **`classrooms.capacity`:** `INTEGER NOT NULL DEFAULT 30 CHECK (capacity > 0)`.
+* **Retiro de Aulas (ADR-0022):** la tabla `classrooms`, la columna
+  `schedule_slots.classroom_id` y el índice `idx_schedule_slots_classroom_time`
+  permanecen en `m0001` como esquema legado. `classroom_id` ya era nullable; no
+  hay `m0007` y el contrato, los permisos y la UI no exponen aulas.
 * **Estructura limpia en `schedule_slots`:**
   * Se elimina la columna generada `time_minutes int4range` y se conservan `starts_at` y `ends_at` (`TIME` o minutos `SMALLINT` del día) con `CHECK (ends_at > starts_at)` y `CHECK (day_of_week BETWEEN 1 AND 7)`.
   * Se mantienen las 3 claves foráneas compuestas para integridad referencial:
@@ -180,8 +183,8 @@ El sistema implementa dos modelos de evaluación mutuamente excluyentes según l
 * **Índices B-Tree parciales para validación rápida de choques (`WHERE deleted_at IS NULL`):**
   1. **Por Curso:** `idx_schedule_slots_course_time ON schedule_slots (school_year_id, course_id, day_of_week, starts_at, ends_at) WHERE deleted_at IS NULL`
   2. **Por Docente:** `idx_schedule_slots_teacher_time ON schedule_slots (school_year_id, teacher_employee_id, day_of_week, starts_at, ends_at) WHERE deleted_at IS NULL`
-  3. **Por Aula:** `idx_schedule_slots_classroom_time ON schedule_slots (school_year_id, classroom_id, day_of_week, starts_at, ends_at) WHERE deleted_at IS NULL AND classroom_id IS NOT NULL`
-* **Validación transaccional en servicio:** Antes de insertar o actualizar un bloque horario, el servicio verifica con los 3 índices (`starts_at < new_ends_at AND ends_at > new_starts_at`) que no exista solapamiento en el mismo `school_year_id` y `day_of_week` (considerando `term_id` si aplica), devolviendo el código de negocio específico (`course_schedule_conflict`, `teacher_schedule_conflict` o `classroom_schedule_conflict`).
+* **Validación transaccional en servicio:** Antes de insertar o actualizar un bloque horario, el servicio verifica con los 2 índices vigentes (`starts_at < new_ends_at AND ends_at > new_starts_at`) que no exista solapamiento en el mismo `school_year_id` y `day_of_week` (considerando `term_id` si aplica), devolviendo `course_schedule_conflict` o `teacher_schedule_conflict`. Se bloquean con `FOR UPDATE` curso y empleado en orden fijo.
+* **Docente deducido:** `POST /schedule-slots` no necesita `teacher_assignment_id`: el servicio resuelve la asignación `primary` activa del `course_subject_id` (garantizada por `ux_teacher_assignments_one_primary_active`) y deriva de ella `teacher_employee_id`. Sin asignación activa: `409 teacher_assignment_not_active`. En Preescolar y Primaria el bloque es anual (`term_id = null`).
 
 ### 4.3 Catálogo Consolidado de Enums en PostgreSQL
 
@@ -248,14 +251,15 @@ La distinción operativa depende del `academic_stage` del nivel asociado al curs
 
 * **Desacoplamiento entre Horarios y Evaluación:**
   * La carga de evaluaciones y notas depende únicamente de `course_subjects` y `teacher_assignments`, nunca de la existencia previa de `schedule_slots`.
-* **Uso de Horarios según Etapa:**
-  * En **Bachillerato**, `schedule_slots` modela todos los bloques horarios de todas las asignaturas de la sección.
-  * En **Preescolar y Primaria**, dado que el Docente de Aula trabaja por jornada continua con su grupo, el registro de `schedule_slots` para materias regulares (`is_specialty = false`) es opcional; el colegio puede cargar solo los bloques horarios donde intervienen **Especialistas** (`is_specialty = true`) o el horario completo si así lo desea.
+* **Uso de Horarios según Etapa (ADR-0021 y ADR-0022):**
+  * Bachillerato está fuera del contrato; no se cargan bloques para esa etapa.
+  * En **Preescolar y Primaria**, dado que el Docente de Aula trabaja por jornada continua con su grupo, el registro de `schedule_slots` para materias regulares (`is_specialty = false`) es opcional; el colegio puede cargar solo los bloques horarios donde intervienen **Especialistas** (`is_specialty = true`) o el horario completo si así lo desea. El bloque es anual (`term_id = null`).
 * **Validación Transaccional Anti-Solapamiento (`existing.starts_at < new.ends_at AND existing.ends_at > new.starts_at`):**
   * Se ejecuta en el servicio antes de insertar o actualizar un `schedule_slot` activo (`deleted_at IS NULL`) para el mismo `school_year_id`, `day_of_week` (y `term_id` si ambos tienen lapso o al menos uno es anual `term_id IS NULL`):
     1. **`course_schedule_conflict`:** El mismo `course_id` no puede tener dos bloques solapados.
     2. **`teacher_schedule_conflict`:** El mismo `teacher_employee_id` no puede estar asignado a dos bloques solapados en ningún curso del colegio. En Primaria/Preescolar, durante el bloque de un especialista (`is_specialty = true`), el `teacher_employee_id` del slot es el especialista, por lo que el Docente de Aula queda libre en esa franja sin generar falso conflicto.
-    3. **`classroom_schedule_conflict`:** Si `classroom_id IS NOT NULL`, la misma aula física no puede ocuparse en dos bloques solapados.
+  * El solapamiento por aula se retiró: `classroom_id` queda como dato legado sin efecto en la validación.
+
 ### 5.4 Secciones Automáticas y Pensum por Nivel (Fase 5)
 
 * **La sección no se elige en formularios.** `courses.section` se deriva dentro de la transacción del alta a partir de los cursos hermanos del mismo `(school_year_id, academic_level_id)`:
