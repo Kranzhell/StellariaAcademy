@@ -181,6 +181,26 @@ pub fn validate_document_pair(
     }
 }
 
+/// Valida el documento obligatorio del alta completa de empleado: ambos campos
+/// presentes, no vacíos y con el formato ya normalizado por
+/// `validate_document_pair`. Los estudiantes siguen usando el par opcional.
+///
+/// # Errors
+///
+/// Mensaje listo para `400 validation_error`.
+pub fn validate_required_document_pair(
+    document_type: Option<&str>,
+    document_number: Option<&str>,
+) -> Result<(), String> {
+    let document_type = document_type
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| "document_type is required".to_string())?;
+    let document_number = document_number
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| "document_number is required".to_string())?;
+    validate_document_pair(Some(document_type), Some(document_number))
+}
+
 /// Deserializa una fecha opcional con semántica tri-state en los `PATCH`:
 ///
 /// * campo ausente → `None` (no tocar),
@@ -1022,6 +1042,16 @@ impl CreateEmployeeFullRequest {
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         self.employee.validate()?;
+        // El alta de empleado exige cédula; reutilizar persona existente no
+        // vuelve a enviarla (ya quedó validada al crear esa persona).
+        if self.employee.person_id.is_none()
+            && let Some(person) = self.employee.person.as_ref()
+        {
+            validate_required_document_pair(
+                person.document_type.as_deref(),
+                person.document_number.as_deref(),
+            )?;
+        }
         if let Some(account) = self.account.as_ref() {
             account.validate()?;
         }

@@ -132,6 +132,7 @@ describe('EmployeeDetailComponent', () => {
 
       const positionInput = fixture.debugElement.query(By.css('#edit-emp-position'));
       expect((positionInput.nativeElement as HTMLInputElement).value).toBe('Docente de Matemáticas');
+      expect(fixture.debugElement.query(By.css('#edit-emp-specialty'))).toBeNull();
     });
 
     it('sends ended_on null when the field is emptied (reactivar al empleado)', () => {
@@ -196,7 +197,7 @@ describe('EmployeeDetailComponent', () => {
       fixture.detectChanges();
 
       const component = fixture.componentInstance;
-      component['editForm'].patchValue({ position: 'Docente titular', specialty: 'Cálculo' });
+      component['editForm'].patchValue({ position: 'Docente titular' });
 
       const submitBtn = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
         .nativeElement;
@@ -209,7 +210,6 @@ describe('EmployeeDetailComponent', () => {
         employee_code: 'EMP-001',
         employee_type: 'teacher',
         position: 'Docente titular',
-        specialty: 'Cálculo',
         hired_on: '2026-01-15',
         ended_on: null,
       });

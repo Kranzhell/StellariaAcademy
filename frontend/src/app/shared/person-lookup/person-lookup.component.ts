@@ -31,8 +31,10 @@ import { SpinnerComponent } from '@shared/spinner/spinner.component';
 // Buscador de personas por cédula (V/E/P) reutilizable en las altas del
 // directorio. Cuatro estados reales: Buscando en LAN, Persona encontrada
 // reutilizable, No registrada aún y Error de conexión LAN (07 · sección 04 de
-// `01 · Layout & Components`). El documento es OPCIONAL: sin él el componente
-// queda en `idle` y el alta nueva continúa sin bloqueos (niños sin cédula).
+// `01 · Layout & Components`). El documento es OPCIONAL por defecto: sin él el
+// componente queda en `idle` y el alta nueva continúa sin bloqueos (niños sin
+// cédula). `documentRequired` solo cambia la presentación; quien exige el par
+// tipo+número es el formulario padre (alta de empleado).
 // =============================================================================
 
 export type PersonLookupContext = 'student' | 'guardian' | 'employee';
@@ -68,11 +70,17 @@ function stripDocument(raw: string): string {
           [inputId]="documentTypeId()"
           label="Tipo"
           [options]="documentOptions"
+          [hideEmptyOption]="true"
           [formControl]="form.controls.documentType"
-          class="w-20 shrink-0" />
+          class="min-w-[84px] shrink-0" />
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
           <label [for]="documentNumberId()" class="text-[13px] font-medium text-(--stl-ink)">
-            Documento de identidad <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+            Documento de identidad
+            @if (documentRequired()) {
+              <span aria-hidden="true" class="text-(--stl-danger)">*</span>
+            } @else {
+              <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+            }
           </label>
           <input
             [id]="documentNumberId()"
@@ -179,6 +187,8 @@ export class PersonLookupComponent {
   readonly documentType = input<DocumentType>('V');
   readonly documentNumber = input('');
   readonly disabled = input(false);
+  /** Muestra el documento como obligatorio (la validación la hace el padre). */
+  readonly documentRequired = input(false);
   readonly excludePersonIds = input<readonly string[]>([]);
   /**
    * Opt-in del alta de representantes: si la persona ya tiene perfil de

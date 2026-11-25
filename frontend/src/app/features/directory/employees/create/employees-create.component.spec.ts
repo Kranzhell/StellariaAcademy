@@ -65,7 +65,12 @@ describe('EmployeesCreateComponent — alta atómica', () => {
   }
 
   function fillPerson(): void {
-    component().personForm.patchValue({ first_names: 'Luisa', last_names: 'Gómez' });
+    component().personForm.patchValue({
+      first_names: 'Luisa',
+      last_names: 'Gómez',
+      document_number: '14820310',
+      email: 'luisa@escuela.local',
+    });
   }
 
   it('muestra el switch de acceso solo con UserManage', () => {
@@ -76,14 +81,67 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Crear cuenta de acceso ahora');
   });
 
-  it('la especialidad aparece solo para docentes', () => {
-    expect(fixture.nativeElement.textContent).toContain('Especialidad');
+  it('no ofrece el campo libre de Especialidad', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Especialidad');
+    expect(component().personForm.controls.specialty).toBeUndefined();
     component().personForm.controls.employee_type.setValue('administrative');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Especialidad');
   });
 
-  it('el switch de acceso propone usuario y correo desde los datos personales', () => {
+  it('muestra un único Correo, obligatorio solo con la cuenta activa', () => {
+    expect(fixture.nativeElement.querySelectorAll('#new-employee-email')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('#new-employee-account-email')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Correo de acceso');
+
+    component().personForm.controls.email.setValue('');
+    expect(component().personForm.controls.email.hasError('required')).toBe(false);
+    component().toggleAccount();
+    expect(component().personForm.controls.email.hasError('required')).toBe(true);
+    component().toggleAccount();
+    expect(component().personForm.controls.email.hasError('required')).toBe(false);
+  });
+
+  it('el tipo de documento nace en V sin opción vacía y la cédula bloquea el envío', () => {
+    expect(component().personForm.controls.document_type.value).toBe('V');
+    const select = fixture.debugElement.query(By.css('#lookup-document-type-employee'))
+      .nativeElement as HTMLSelectElement;
+    expect(select.value).toBe('V');
+    expect([...select.options].some((option) => option.value === '')).toBe(false);
+
+    component().personForm.patchValue({ first_names: 'Luisa', last_names: 'Gómez', document_number: '' });
+    component().submit();
+    expect(component().personForm.controls.document_number.hasError('required')).toBe(true);
+    expect(createEmployeeFull).not.toHaveBeenCalled();
+  });
+
+  it('no bloquea el alta cuando se reutiliza una persona sin cédula', () => {
+    component().reusePerson({
+      id: 'person-existing',
+      first_names: 'Luisa',
+      last_names: 'Gómez',
+      document_type: null,
+      document_number: null,
+      birth_date: null,
+      gender: 'unspecified',
+      address: null,
+      phone: null,
+      email: null,
+    });
+    expect(component().personId()).toBe('person-existing');
+    expect(component().personForm.controls.document_number.valid).toBe(true);
+
+    component().submit();
+    expect(createEmployeeFull).toHaveBeenCalledWith(
+      expect.objectContaining({
+        employee: expect.objectContaining({ person_id: 'person-existing' }),
+      }),
+    );
+    const payload = createEmployeeFull.mock.calls[0][0] as any;
+    expect(payload.employee.person).toBeUndefined();
+  });
+
+  it('el switch de acceso propone usuario y toma el correo de los datos personales', () => {
     component().personForm.patchValue({
       first_names: 'Luisa',
       last_names: 'Gómez',
@@ -92,34 +150,50 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     component().toggleAccount();
     fixture.detectChanges();
     expect(component().accountForm.controls.username.value).toBe('luisa.gomez');
-    expect(component().accountForm.controls.email.value).toBe('luisa@escuela.local');
+    expect(component().personForm.controls.email.value).toBe('luisa@escuela.local');
   });
 
   it('no envía si el alias de la cuenta es inválido', () => {
     fillPerson();
     component().toggleAccount();
-    component().accountForm.patchValue({
-      username: '1-invalido',
-      email: 'luisa@escuela.local',
-    });
+    component().accountForm.controls.username.setValue('1-invalido');
     component().submit();
     expect(createEmployeeFull).not.toHaveBeenCalled();
   });
 
-  it('envía el payload atómico con la cuenta y ofrece el CTA de asignación', () => {
+  it('no envía si la cuenta está activa y el Correo está vacío', () => {
+    component().personForm.patchValue({
+      first_names: 'Luisa',
+      last_names: 'Gómez',
+      document_number: '14820310',
+      email: '',
+    });
+    component().toggleAccount();
+    component().accountForm.controls.username.setValue('luisa.gomez');
+    component().submit();
+    expect(createEmployeeFull).not.toHaveBeenCalled();
+  });
+
+  it('envía el payload atómico con el correo personal como cuenta y ofrece el CTA de asignación', () => {
     fillPerson();
     component().toggleAccount();
-    component().accountForm.patchValue({
-      username: 'luisa.gomez',
-      email: 'luisa@escuela.local',
-    });
+    component().accountForm.controls.username.setValue('luisa.gomez');
     component().submit();
     expect(createEmployeeFull).toHaveBeenCalledWith(
       expect.objectContaining({
         account: { username: 'luisa.gomez', email: 'luisa@escuela.local' },
-        employee: expect.objectContaining({ employee_type: 'teacher' }),
+        employee: expect.objectContaining({
+          employee_type: 'teacher',
+          person: expect.objectContaining({
+            document_type: 'V',
+            document_number: '14820310',
+            email: 'luisa@escuela.local',
+          }),
+        }),
       }),
     );
+    const payload = createEmployeeFull.mock.calls[0][0] as any;
+    expect(payload.employee).not.toHaveProperty('specialty');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Empleado registrado');
     const cta = fixture.debugElement.query(By.css('[data-testid="assign-courses"]'));
@@ -130,10 +204,7 @@ describe('EmployeesCreateComponent — alta atómica', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fillPerson();
     component().toggleAccount();
-    component().accountForm.patchValue({
-      username: 'luisa.gomez',
-      email: 'luisa@escuela.local',
-    });
+    component().accountForm.controls.username.setValue('luisa.gomez');
     component().submit();
     fixture.detectChanges();
 

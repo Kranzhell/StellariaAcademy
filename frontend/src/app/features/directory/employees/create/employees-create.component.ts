@@ -1,6 +1,5 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -104,14 +103,11 @@ export class EmployeesCreateComponent {
 
   /** RBAC condicional: la ruta solo exige EmployeeManage. */
   protected readonly canCreateAccount = computed(() => this.session.can(Permission.UserManage));
-  private readonly employeeType = signal<EmployeeType>('teacher');
-  protected readonly isTeacher = computed(() => this.employeeType() === 'teacher');
 
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly personId = signal<string | null>(null);
   protected readonly accountEnabled = signal(false);
-  protected readonly emailEdited = signal(false);
   protected readonly created = signal<CreateEmployeeFullResponse | null>(null);
   protected readonly tempDialogOpen = signal(false);
 
@@ -119,7 +115,10 @@ export class EmployeesCreateComponent {
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
-    document_number: new FormControl('', { nonNullable: true }),
+    document_number: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     birth_date: new FormControl('', { nonNullable: true }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
@@ -128,7 +127,6 @@ export class EmployeesCreateComponent {
     employee_type: new FormControl<EmployeeType>('teacher', { nonNullable: true }),
     employee_code: new FormControl('', { nonNullable: true }),
     position: new FormControl('', { nonNullable: true }),
-    specialty: new FormControl('', { nonNullable: true }),
     hired_on: new FormControl('', { nonNullable: true }),
   });
 
@@ -137,23 +135,10 @@ export class EmployeesCreateComponent {
       nonNullable: true,
       validators: [Validators.required, usernameValidator],
     }),
-    email: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.email],
-    }),
   });
 
   /** Clave temporal devuelta por el backend: se muestra sin navegar. */
   protected readonly temporaryPassword = computed(() => this.created()?.temporary_password ?? null);
-
-  constructor() {
-    this.personForm.controls.employee_type.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((value) => {
-        this.employeeType.set(value);
-        if (value !== 'teacher') this.personForm.controls.specialty.setValue('');
-      });
-  }
 
   /** Reutiliza una persona ya registrada sin duplicarla. */
   protected reusePerson(person: PersonSearchHit): void {
@@ -169,23 +154,33 @@ export class EmployeesCreateComponent {
       phone: person.phone ?? '',
       email: person.email ?? '',
     });
+    this.updateDocumentRequirement();
     this.syncAccountDefaults();
   }
 
   protected editPerson(): void {
     this.personId.set(null);
-  }
-
-  protected onPersonalEmailChange(): void {
-    this.syncAccountDefaults();
+    this.updateDocumentRequirement();
   }
 
   protected toggleAccount(): void {
     const next = !this.accountEnabled();
     this.accountEnabled.set(next);
+    // El único correo es el de Datos personales: con cuenta activa pasa a ser
+    // obligatorio y se reutiliza como `account.email`.
+    const email = this.personForm.controls.email;
+    email.setValidators(next ? [Validators.required, Validators.email] : [Validators.email]);
+    email.updateValueAndValidity({ emitEvent: false });
     if (next) {
       this.syncAccountDefaults();
     }
+  }
+
+  /** Con `person_id` reutilizado no se exige rellenar la persona nueva. */
+  private updateDocumentRequirement(): void {
+    const documentNumber = this.personForm.controls.document_number;
+    documentNumber.setValidators(this.personId() ? [] : [Validators.required]);
+    documentNumber.updateValueAndValidity({ emitEvent: false });
   }
 
   protected submit(): void {
@@ -225,7 +220,7 @@ export class EmployeesCreateComponent {
         employee_code: raw.employee_code.trim() || undefined,
         employee_type: raw.employee_type,
         position: raw.position.trim() || undefined,
-        specialty: raw.employee_type === 'teacher' ? raw.specialty.trim() || undefined : undefined,
+        // La especialidad se gobierna en Matrícula › Asignaciones, no aquí.
         hired_on: raw.hired_on || undefined,
       },
       account,
@@ -269,10 +264,9 @@ export class EmployeesCreateComponent {
   }
 
   private accountPayload(): AccountInput {
-    const raw = this.accountForm.getRawValue();
     return {
-      username: raw.username.trim().toLowerCase(),
-      email: raw.email.trim(),
+      username: this.accountForm.controls.username.value.trim().toLowerCase(),
+      email: this.personForm.controls.email.value.trim(),
     };
   }
 
@@ -286,9 +280,6 @@ export class EmployeesCreateComponent {
           this.personForm.controls.last_names.value,
         ),
       );
-    }
-    if (!this.emailEdited()) {
-      this.accountForm.controls.email.setValue(this.personForm.controls.email.value.trim());
     }
     if (employeeType === 'teacher') {
       this.accountForm.controls.username.markAsPristine();

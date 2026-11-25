@@ -42,6 +42,8 @@ export class SelectComponent implements ControlValueAccessor {
   @Input() label = '';
   @Input() helperText = '';
   @Input() placeholder = '';
+  /** Oculta el placeholder vacío cuando el control ya trae un valor inicial. */
+  @Input() hideEmptyOption = false;
   @Input() required = false;
   @Input() options: readonly SelectOption[] = [];
   @Input() invalid = false;

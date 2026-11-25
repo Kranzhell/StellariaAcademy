@@ -60,6 +60,7 @@
           context="employee"
           [documentType]="personForm.controls.document_type.value"
           [documentNumber]="personForm.controls.document_number.value"
+          [documentRequired]="!personId()"
           (documentChange)="personForm.patchValue($event)"
           (reuse)="reusePerson($event)" />
 
@@ -102,14 +103,14 @@
             [formControl]="personForm.controls.phone" />
           <stl-text-input
             inputId="new-employee-email"
-            label="Correo de contacto"
+            label="Correo"
             type="email"
             autocomplete="email"
-            helperText="Se usa para proponer el correo de la cuenta de acceso."
+            [required]="accountEnabled()"
+            helperText="Si creas la cuenta de acceso, será el correo de esa cuenta."
             [invalid]="personForm.controls.email.invalid && personForm.controls.email.touched"
             [touched]="personForm.controls.email.touched"
-            [formControl]="personForm.controls.email"
-            (input)="onPersonalEmailChange()" />
+            [formControl]="personForm.controls.email" />
           <stl-text-input
             inputId="new-employee-address"
             label="Dirección"
@@ -138,20 +139,12 @@
             [formControl]="personForm.controls.employee_code" />
           <stl-text-input
             inputId="new-employee-position"
-            label="Cargo"
+            label="Cargo (opcional)"
             [formControl]="personForm.controls.position" />
           <stl-date-input
             inputId="new-employee-hired"
             label="Fecha de ingreso"
             [formControl]="personForm.controls.hired_on" />
-          @if (isTeacher()) {
-            <stl-text-input
-              inputId="new-employee-specialty"
-              label="Especialidad"
-              helperText="Solo para docentes: define la materia de especialidad."
-              class="sm:col-span-2"
-              [formControl]="personForm.controls.specialty" />
-          }
         </div>
       </section>
 
@@ -187,18 +180,8 @@
                 [invalid]="accountForm.controls.username.invalid && accountForm.controls.username.touched"
                 [touched]="accountForm.controls.username.touched"
                 [formControl]="accountForm.controls.username" />
-              <stl-text-input
-                inputId="new-employee-account-email"
-                label="Correo de acceso"
-                type="email"
-                autocomplete="email"
-                [required]="true"
-                [invalid]="accountForm.controls.email.invalid && accountForm.controls.email.touched"
-                [touched]="accountForm.controls.email.touched"
-                [formControl]="accountForm.controls.email"
-                (input)="emailEdited.set(true)" />
               <p class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2.5 text-[13px] leading-relaxed text-(--stl-info) sm:col-span-2">
-                El sistema generará una clave temporal. No escribas una contraseña: el usuario la cambiará al entrar y te mostraremos la clave una sola vez.
+                El correo de acceso es el campo «Correo» de Datos personales. El sistema generará una clave temporal: el usuario la cambiará al entrar y te mostraremos la clave una sola vez.
               </p>
             </div>
           }

@@ -222,16 +222,10 @@
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-text-input
           inputId="edit-emp-position"
-          label="Cargo"
+          label="Cargo (opcional)"
           [invalid]="editForm.controls.position.invalid && editForm.controls.position.touched"
           [touched]="editForm.controls.position.touched"
           [formControl]="editForm.controls.position" />
-        <stl-text-input
-          inputId="edit-emp-specialty"
-          label="Especialidad"
-          [invalid]="editForm.controls.specialty.invalid && editForm.controls.specialty.touched"
-          [touched]="editForm.controls.specialty.touched"
-          [formControl]="editForm.controls.specialty" />
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-date-input
@@ -335,6 +329,7 @@
   <stl-person-edit-dialog
     [person]="e.person"
     [open]="personEditOpen()"
+    [documentRequired]="true"
     (saved)="onPersonSaved($event)"
     (openChange)="personEditOpen.set($event)" />
 }

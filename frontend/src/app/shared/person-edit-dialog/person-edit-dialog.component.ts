@@ -33,8 +33,9 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 // PersonEditDialogComponent
 // =============================================================================
 // Edición de los datos personales (persona vinculada) reutilizable desde las
-// fichas de estudiante, empleado y representante. El documento es opcional:
-// las personas sin cédula pueden guardar el resto de campos. Un conflicto
+// fichas de estudiante, empleado y representante. El documento es opcional
+// salvo que el padre active `documentRequired` (ficha de empleado): las personas
+// sin cédula pueden guardar el resto de campos. Un conflicto
 // `409 person_document_taken` se muestra como alerta inline bajo el documento
 // SIN cerrar el diálogo, para que el usuario pueda corregirlo.
 // =============================================================================
@@ -69,6 +70,8 @@ const DOCUMENT_TYPE_OPTIONS: readonly SelectOption[] = [
 export class PersonEditDialogComponent {
   readonly person = input.required<PersonResponse>();
   readonly open = input(false);
+  /** Exige el par tipo+número (empleados); los estudiantes lo dejan opcional. */
+  readonly documentRequired = input(false);
 
   readonly saved = output<PersonResponse>();
   readonly openChange = output<boolean>();
@@ -105,10 +108,22 @@ export class PersonEditDialogComponent {
     // guardado anterior o un cambio de ruta con el mismo componente).
     effect(() => {
       const person = this.person();
+      const required = this.documentRequired();
       if (this.open()) {
+        this.applyDocumentRequirement(required);
         this.resetFrom(person);
       }
     });
+  }
+
+  private applyDocumentRequirement(required: boolean): void {
+    const control = this.form.controls.document_number;
+    control.setValidators(
+      required
+        ? [Validators.required, documentNumberValidator()]
+        : [documentNumberValidator()],
+    );
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   private resetFrom(person: PersonResponse): void {

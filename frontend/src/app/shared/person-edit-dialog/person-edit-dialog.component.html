@@ -42,13 +42,19 @@
           inputId="person-edit-document-type"
           label="Tipo"
           [options]="documentTypeOptions"
+          [hideEmptyOption]="true"
+          class="min-w-[84px]"
           [formControl]="form.controls.document_type" />
         <div class="flex min-w-0 flex-col gap-1.5">
           <label
             for="person-edit-document-number"
             class="text-[13px] font-medium text-(--stl-ink)">
             Documento de identidad
-            <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+            @if (documentRequired()) {
+              <span aria-hidden="true" class="text-(--stl-danger)">*</span>
+            } @else {
+              <span class="font-normal text-(--stl-ink-muted)">(opcional)</span>
+            }
           </label>
           <input
             id="person-edit-document-number"
@@ -65,6 +71,11 @@
               <stl-icon name="error" class="mt-0.5 shrink-0 text-(--stl-danger)" />
               <p role="alert" class="text-xs leading-relaxed text-(--stl-danger)">{{ error }}</p>
             </div>
+          } @else if (
+            form.controls.document_number.hasError('required') &&
+            form.controls.document_number.touched
+          ) {
+            <p class="text-xs text-(--stl-danger)">El documento de identidad es obligatorio.</p>
           } @else if (
             form.controls.document_number.invalid &&
             form.controls.document_number.touched

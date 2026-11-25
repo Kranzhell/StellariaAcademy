@@ -132,7 +132,6 @@ export class EmployeeDetailComponent {
     employee_code: new FormControl('', { nonNullable: true }),
     employee_type: new FormControl('teacher', { nonNullable: true, validators: [Validators.required] }),
     position: new FormControl('', { nonNullable: true }),
-    specialty: new FormControl('', { nonNullable: true }),
     hired_on: new FormControl('', { nonNullable: true }),
     ended_on: new FormControl('', { nonNullable: true }),
   });
@@ -221,7 +220,6 @@ export class EmployeeDetailComponent {
       employee_code: e.employee_code ?? '',
       employee_type: e.employee_type,
       position: e.position ?? '',
-      specialty: e.specialty ?? '',
       hired_on: e.hired_on ?? '',
       ended_on: e.ended_on ?? '',
     });
@@ -275,7 +273,6 @@ export class EmployeeDetailComponent {
       employee_code: raw.employee_code.trim() || undefined,
       employee_type: raw.employee_type as EmployeeType,
       position: raw.position.trim() || undefined,
-      specialty: raw.specialty.trim() || undefined,
       hired_on: raw.hired_on || undefined,
       ended_on: raw.ended_on || null,
     };

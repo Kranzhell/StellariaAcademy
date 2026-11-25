@@ -19,7 +19,7 @@
     class="stl-field-input">
     @if (placeholder) {
       <option value="" disabled selected hidden>{{ placeholder }}</option>
-    } @else if (!hasEmptyOption()) {
+    } @else if (!hasEmptyOption() && !hideEmptyOption) {
       <option value="" disabled selected hidden>Selecciona una opción…</option>
     }
     @for (option of options; track option.value) {

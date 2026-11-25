@@ -2362,6 +2362,64 @@ async fn employees_full_creates_with_and_without_account() {
 }
 
 #[tokio::test]
+async fn employees_full_requires_the_document_pair_but_keeps_other_flows_optional() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    // Alta nueva de empleado: tipo y número siempre juntos y no vacíos.
+    for person in [
+        json!({ "first_names": "Ana", "last_names": "SinTipo", "document_number": "14820310" }),
+        json!({ "first_names": "Ana", "last_names": "SinNumero", "document_type": "V" }),
+        json!({
+            "first_names": "Ana",
+            "last_names": "Vacio",
+            "document_type": "V",
+            "document_number": "   "
+        }),
+    ] {
+        let payload = json!({
+            "employee": {
+                "person_id": null,
+                "person": person,
+                "employee_type": "teacher",
+                "specialty": null,
+                "hired_on": null
+            },
+            "account": null
+        });
+        let (status, body) = post_json(&app, &token, "/api/v1/employees/full", payload).await;
+        assert_eq!(status, 400, "{body}");
+        assert_eq!(error_code(&body.to_string()), "validation_error");
+    }
+
+    // Reutilizar persona existente no reenvía el documento y sigue funcionando.
+    let person = create_person(&app, &token, person_payload("Reutilizada", "SinCedula")).await;
+    let payload = json!({
+        "employee": {
+            "person_id": id_of(&person),
+            "person": null,
+            "employee_type": "teacher",
+            "specialty": null,
+            "hired_on": null
+        },
+        "account": null
+    });
+    let (status, body) = post_json(&app, &token, "/api/v1/employees/full", payload).await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(body["employee"]["person"]["first_names"], "Reutilizada");
+
+    // La cédula sigue siendo opcional en estudiantes (Preescolar/Primaria).
+    let (status, body) = post_json(
+        &app,
+        &token,
+        "/api/v1/students/full",
+        full_student_payload(person_payload("Niña", "SinCedula"), json!([]), json!(null)),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+}
+
+#[tokio::test]
 async fn employees_full_rolls_back_on_username_and_email_collisions() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
@@ -2491,7 +2549,7 @@ async fn full_endpoints_enforce_their_base_permissions() {
         .json(&json!({
             "employee": {
                 "person_id": null,
-                "person": { "first_names": "Sin", "last_names": "Permiso" },
+                "person": document_person("Sin", "Permiso", "V-6.66.698"),
                 "employee_code": "EMP-DENIED",
                 "employee_type": "teacher",
                 "position": null,
