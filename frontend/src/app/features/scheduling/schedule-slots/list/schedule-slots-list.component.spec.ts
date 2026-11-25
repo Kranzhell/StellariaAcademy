@@ -170,7 +170,6 @@ describe('ScheduleSlotsListComponent', () => {
         ? { ...emptyList, items: [activeSchoolYear], total_pages: 1, total_items: 1 }
         : emptyList,
     );
-    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
     http
       .expectOne(api('/employees?employee_type=teacher&page=1&page_size=25'))
       .flush(emptyList);
@@ -188,7 +187,6 @@ describe('ScheduleSlotsListComponent', () => {
 
   function expectCreateDependencies(): void {
     http.expectOne(api('/school-years?page=1&page_size=25')).flush(emptyList);
-    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
   }
 
   afterEach(() => http.verify());
@@ -234,7 +232,6 @@ describe('ScheduleSlotsListComponent', () => {
     expect(form.controls.school_year_id.value).toBe(ACTIVE_YEAR_ID);
     expect(form.controls.course_id.value).toBe('');
     expect(form.controls.term_id.value).toBe('');
-    expect(form.controls.classroom_id.value).toBe('');
 
     http.expectOne(api(`/school-years/${ACTIVE_YEAR_ID}/terms`)).flush([]);
     http
@@ -273,7 +270,6 @@ describe('ScheduleSlotsListComponent', () => {
     expect(text).toContain('Matemática');
     expect(text).toContain('3.er Año · Sección A');
     expect(text).toContain('Lovelace, Ada');
-    expect(text).toContain('AULA-1');
     expect(text).toContain('Lunes');
     expect(text).toContain('08:00–09:00');
   });
@@ -328,12 +324,12 @@ describe('ScheduleSlotsListComponent', () => {
     searched.flush(emptyPage);
   });
 
-  it('preselects the classroom from ?classroom_id and opens the grid', async () => {
+  it('restores the course filter from ?course_id', async () => {
     await createComponent({
-      queryParams: { classroom_id: '00000000-0000-0000-0000-0000000000c4' },
+      queryParams: { course_id: '00000000-0000-0000-0000-0000000000c1' },
     });
-    expect(initialRequest.request.params.get('classroom_id')).toBe(
-      '00000000-0000-0000-0000-0000000000c4',
+    expect(initialRequest.request.params.get('course_id')).toBe(
+      '00000000-0000-0000-0000-0000000000c1',
     );
     expect(initialRequest.request.params.get('page_size')).toBe('25');
     initialRequest.flush(emptyPage);
@@ -362,7 +358,7 @@ describe('ScheduleSlotsListComponent', () => {
       expectCreateDependencies();
     });
 
-    it('loads school_years, courses and classrooms on create dialog open', async () => {
+    it('loads school_years and courses on create dialog open', async () => {
       await createComponent();
       initialRequest.flush(emptyPage);
       fixture.detectChanges();
@@ -372,7 +368,7 @@ describe('ScheduleSlotsListComponent', () => {
       expectCreateDependencies();
     });
 
-    it('renders the nine payload fields without a wizard', async () => {
+    it('renders the eight payload fields without a wizard', async () => {
       await createComponent();
       initialRequest.flush(emptyPage);
       fixture.detectChanges();
@@ -387,7 +383,6 @@ describe('ScheduleSlotsListComponent', () => {
         'slot-course',
         'slot-course-subject',
         'slot-teacher-assignment',
-        'slot-classroom',
         'slot-day-of-week',
         'slot-starts-at',
         'slot-ends-at',
@@ -464,7 +459,6 @@ describe('ScheduleSlotsListComponent', () => {
           course_id: 'course-1',
           course_subject_id: 'cs-1',
           teacher_assignment_id: 'ta-1',
-          classroom_id: '',
           day_of_week: '1',
           starts_at: '08:00',
           ends_at: '09:30',
@@ -482,7 +476,6 @@ describe('ScheduleSlotsListComponent', () => {
         course_id: 'course-1',
         course_subject_id: 'cs-1',
         teacher_assignment_id: 'ta-1',
-        classroom_id: undefined,
         day_of_week: 1,
         starts_at: '08:00:00',
         ends_at: '09:30:00',

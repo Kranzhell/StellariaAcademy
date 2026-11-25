@@ -46,7 +46,7 @@ describe('shell-nav.config', () => {
     }
   });
 
-  it('Directorio, Calendario y Horario son acordeones con permisos reales', () => {
+  it('Directorio y Calendario son acordeones; Horarios es enlace directo', () => {
     const directory = navItem(Role.Director, 'personas', '/directory');
     expect(directory?.expandable).toBe(true);
     expect(directory?.children?.map((child) => child.path)).toEqual([
@@ -68,23 +68,20 @@ describe('shell-nav.config', () => {
     ]);
     expect(calendar?.children?.every((child) => child.required?.[0] === Permission.AcademicCalendarRead)).toBe(true);
 
-    const schedule = navItem(Role.Director, 'academia', '/scheduling');
-    expect(schedule?.expandable).toBe(true);
-    expect(schedule?.children?.map((child) => child.path)).toEqual([
-      '/scheduling/schedule-slots',
-      '/scheduling/classrooms',
-    ]);
-    expect(schedule?.children?.map((child) => child.required?.[0])).toEqual([
-      Permission.ScheduleRead,
-      Permission.ClassroomRead,
-    ]);
+    const schedule = navItem(Role.Director, 'academia', '/scheduling/schedule-slots');
+    expect(schedule?.label).toBe('Horarios');
+    expect(schedule?.expandable).toBeUndefined();
+    expect(schedule?.required).toEqual([Permission.ScheduleRead]);
+    expect(navItem(Role.Director, 'academia', '/scheduling')).toBeUndefined();
   });
 
-  it('los tres acordeones conservan sus hijos en todos los roles globales', () => {
+  it('los dos acordeones conservan sus hijos en todos los roles globales', () => {
     for (const role of [Role.Director, Role.Coordinator, Role.Administrative]) {
       expect(navItem(role, 'personas', '/directory')?.children).toHaveLength(3);
       expect(navItem(role, 'academia', '/academic-calendar')?.children).toHaveLength(2);
-      expect(navItem(role, 'academia', '/scheduling')?.children).toHaveLength(2);
+      expect(navItem(role, 'academia', '/scheduling/schedule-slots')?.required).toEqual([
+        Permission.ScheduleRead,
+      ]);
     }
   });
 

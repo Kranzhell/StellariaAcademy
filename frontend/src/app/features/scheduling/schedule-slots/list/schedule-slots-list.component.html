@@ -70,11 +70,6 @@
           [options]="filterTeacherOptions()"
           [formControl]="filterForm.controls.teacher_employee_id" />
       }
-      <stl-select
-        inputId="filter-classroom"
-        label="Aula"
-        [options]="filterClassroomOptions()"
-        [formControl]="filterForm.controls.classroom_id" />
     </div>
     <div>
       <button
@@ -92,7 +87,7 @@
     inputId="slots-search"
     label="Buscar"
     type="search"
-    placeholder="Día, aula, curso, materia o docente"
+    placeholder="Día, curso, materia o docente"
     helperText="Busca en el servidor del colegio; los resultados se actualizan al escribir."
     [formControl]="searchControl" />
 
@@ -112,13 +107,13 @@
     <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="schedule" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--stl-ink)">No hay bloques horarios registrados todavía</p>
-      <p class="text-sm mt-1">Los bloques se crean al vincular un curso, una materia, un docente y un aula en una franja semanal.</p>
+      <p class="text-sm mt-1">Los bloques se crean al vincular una materia del curso con un día y una franja semanal.</p>
     </div>
   } @else if (viewMode() === 'grid') {
     @if (gridRows().length === 0) {
       <div data-testid="grid-empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <p class="font-medium text-(--stl-ink)">No hay bloques de lunes a viernes con estos filtros</p>
-        <p class="text-sm mt-1">Ajusta el año, el curso, el docente o el aula.</p>
+        <p class="text-sm mt-1">Ajusta el año, el curso o el docente.</p>
       </div>
     } @else {
       <div class="overflow-x-auto">
@@ -145,7 +140,7 @@
                         <span class="font-medium text-(--stl-ink)">{{ subjectLabel(s) }}</span>
                         <span class="text-xs text-(--stl-ink)">{{ courseLabel(s) }}</span>
                         <span class="text-xs text-(--stl-ink-muted)">{{ teacherLabel(s) }}</span>
-                        <span class="text-xs text-(--stl-ink-muted) tabular-nums">{{ classroomLabel(s) }} · {{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
+                        <span class="text-xs text-(--stl-ink-muted) tabular-nums">{{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
                       </a>
                     }
                   </td>
@@ -164,7 +159,7 @@
             [routerLink]="['/scheduling/schedule-slots', s.id]"
             class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
             <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink-muted) font-mono text-xs" aria-hidden="true">
-              {{ classroomLabel(s) }}
+              {{ dayOfWeekLabelInline(s) }}
             </span>
             <span class="flex flex-col gap-0.5 min-w-0 flex-1">
               <span class="font-medium text-(--stl-ink) truncate">{{ subjectLabel(s) }}</span>
@@ -260,15 +255,8 @@
     </fieldset>
 
     <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Aula y horario</legend>
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Horario</legend>
       <div class="grid gap-3 sm:grid-cols-2">
-        <stl-select
-          inputId="slot-classroom"
-          label="Aula (opcional)"
-          [options]="classroomOptions()"
-          [invalid]="createForm.controls.classroom_id.invalid && createForm.controls.classroom_id.touched"
-          [touched]="createForm.controls.classroom_id.touched"
-          [formControl]="createForm.controls.classroom_id" />
         <stl-select
           inputId="slot-day-of-week"
           label="Día de la semana"

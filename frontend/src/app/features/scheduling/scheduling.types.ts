@@ -1,9 +1,9 @@
 // =============================================================================
 // Scheduling DTOs
 // =============================================================================
-// Contrato nuevo del backend Loco: paginación `page`/`page_size`, aulas con
-// capacidad obligatoria, y bloques donde `school_year_id` y
-// `teacher_employee_id` se derivan del curso y de la asignación docente.
+// Contrato del backend Loco: paginación `page`/`page_size` y bloques donde
+// `school_year_id` y `teacher_employee_id` se derivan del curso y de la
+// asignación docente. Aulas retiradas en ADR-0022.
 // Mantener sincronizado con `backend/src/views/scheduling.rs`.
 // =============================================================================
 
@@ -13,36 +13,6 @@ export interface Page<T> {
   page_size: number;
   total_pages: number;
   total_items: number;
-}
-
-// ── Classrooms ───────────────────────────────────────────────────────────
-
-export interface ClassroomResponse {
-  id: string;
-  code: string;
-  name: string | null;
-  capacity: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreateClassroomInput {
-  code: string;
-  name?: string;
-  capacity?: number;
-}
-
-export interface UpdateClassroomInput {
-  code?: string;
-  name?: string | null;
-  capacity?: number;
-}
-
-export interface ListClassroomsParams {
-  page?: number;
-  page_size?: number;
-  /** Búsqueda server-side por código o nombre. */
-  q?: string;
 }
 
 // ── Schedule slots ──────────────────────────────────────────────────────

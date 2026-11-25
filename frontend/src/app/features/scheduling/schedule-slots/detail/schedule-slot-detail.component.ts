@@ -15,7 +15,6 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
-  ClassroomResponse,
   DAY_OF_WEEK_LABEL,
   ScheduleSlotResponse,
   UpdateScheduleSlotInput,
@@ -87,11 +86,9 @@ export class ScheduleSlotDetailComponent {
   protected readonly editFormId = 'edit-schedule-slot-form';
   protected readonly dayOfWeekOptions = DAY_OF_WEEK_OPTIONS;
   protected readonly termOptions = signal<SelectOption[]>([]);
-  protected readonly classroomOptions = signal<SelectOption[]>([]);
 
   protected readonly editForm = new FormGroup({
     term_id: new FormControl(''),
-    classroom_id: new FormControl(''),
     day_of_week: new FormControl<string>('1', { nonNullable: true, validators: [Validators.required] }),
     starts_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     ends_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -161,12 +158,6 @@ export class ScheduleSlotDetailComponent {
     )[role ?? ''] ?? (role ?? '—');
   }
 
-  protected classroomLabel(): string {
-    const c = this.slot()?.classroom;
-    if (!c) return 'Sin aula';
-    return c.name ? `${c.code} · ${c.name}` : c.code;
-  }
-
   protected createdAtLabel(): string {
     const s = this.slot();
     return s ? formatDateTime(s.created_at) : '—';
@@ -186,7 +177,6 @@ export class ScheduleSlotDetailComponent {
     this.editTimeError.set(null);
     this.editForm.reset({
       term_id: s.term_id ?? '',
-      classroom_id: s.classroom_id ?? '',
       day_of_week: String(s.day_of_week),
       starts_at: timeLabel(s.starts_at),
       ends_at: timeLabel(s.ends_at),
@@ -216,7 +206,6 @@ export class ScheduleSlotDetailComponent {
     this.editError.set(null);
     const input: UpdateScheduleSlotInput = {
       term_id: raw.term_id || null,
-      classroom_id: raw.classroom_id || null,
       day_of_week: Number(raw.day_of_week),
       starts_at: toApiTime(raw.starts_at),
       ends_at: toApiTime(raw.ends_at),
@@ -294,17 +283,6 @@ export class ScheduleSlotDetailComponent {
           },
         });
     }
-    fetchAllPages<ClassroomResponse>(
-      (page) => this.scheduling.listClassrooms({ page, page_size: 25 }),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (classrooms) => {
-          this.classroomOptions.set(
-            classrooms.map((cl) => ({ value: cl.id, label: cl.code })),
-          );
-        },
-      });
   }
 
   private load(id: string): void {

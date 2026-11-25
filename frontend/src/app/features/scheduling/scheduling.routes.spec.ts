@@ -56,12 +56,15 @@ describe('scheduling.routes — redirección de la raíz', () => {
     expect(router.url).toBe('/scheduling/schedule-slots');
   });
 
-  it('el guard del padre sigue sacando al docente de Aulas con toast', async () => {
-    startSession(Role.Teacher);
-    const router = TestBed.inject(Router);
+  it('las antiguas rutas de Aulas redirigen a Horarios para todos los roles', async () => {
+    for (const role of [Role.Director, Role.Teacher]) {
+      startSession(role);
+      const router = TestBed.inject(Router);
 
-    await router.navigateByUrl('/scheduling/classrooms');
+      await router.navigateByUrl('/scheduling/classrooms');
 
-    expect(router.url).toBe('/grading/gradebook');
+      expect(router.url).toBe('/scheduling/schedule-slots');
+      sessionStorage.clear();
+    }
   });
 });

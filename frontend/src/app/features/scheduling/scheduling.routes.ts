@@ -14,6 +14,17 @@ const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
+    // El módulo de Aulas se retiró (ADR-0022): las URLs históricas redirigen
+    // a la vista única de horarios, sin guardedamientos intermedios.
+    path: 'classrooms',
+    pathMatch: 'full',
+    redirectTo: '/scheduling/schedule-slots',
+  },
+  {
+    path: 'classrooms/:id',
+    redirectTo: '/scheduling/schedule-slots',
+  },
+  {
     // «Mi Horario» es la vista de lectura del docente. Va en un padre propio
     // ANTES del bloque administrativo: un canActivate de padre no puede ser
     // relevado por un guard de hijo.
@@ -40,20 +51,6 @@ export default [
         path: '',
         pathMatch: 'full',
         redirectTo: '/scheduling/schedule-slots',
-      },
-      {
-        path: 'classrooms',
-        loadComponent: () =>
-          import('./classrooms/list/classrooms-list.component').then(
-            (m) => m.ClassroomsListComponent,
-          ),
-      },
-      {
-        path: 'classrooms/:id',
-        loadComponent: () =>
-          import('./classrooms/detail/classroom-detail.component').then(
-            (m) => m.ClassroomDetailComponent,
-          ),
       },
       {
         path: 'schedule-slots/:id',

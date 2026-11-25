@@ -6,9 +6,7 @@ import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { environment } from '@env/environment';
 
 import {
-  CreateClassroomInput,
   CreateScheduleSlotInput,
-  UpdateClassroomInput,
   UpdateScheduleSlotInput,
 } from './scheduling.types';
 import { SchedulingService } from './scheduling.service';
@@ -31,35 +29,6 @@ describe('SchedulingService', () => {
 
   afterEach(() => http.verify());
 
-  // ── Classrooms ─────────────────────────────────────────────────────────────
-
-  it('POSTs /classrooms on createClassroom', () => {
-    const input: CreateClassroomInput = { code: 'A-101', capacity: 30 };
-    service.createClassroom(input).subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/classrooms`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(input);
-    req.flush({ id: 'c1' });
-  });
-
-  it('PATCHes /classrooms/{id} on updateClassroom', () => {
-    const input: UpdateClassroomInput = { capacity: 40 };
-    service.updateClassroom('c1', input).subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/classrooms/c1`);
-    expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual(input);
-    req.flush({ id: 'c1' });
-  });
-
-  it('DELETEs /classrooms/{id} on deleteClassroom', () => {
-    service.deleteClassroom('c1').subscribe();
-    const req = http.expectOne(`${environment.apiBaseUrl}/classrooms/c1`);
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null);
-  });
-
-  // ── Schedule slots ────────────────────────────────────────────────────────
-
   it('POSTs /schedule-slots on createScheduleSlot without derived fields', () => {
     const input: CreateScheduleSlotInput = {
       course_id: 'c1',
@@ -77,20 +46,9 @@ describe('SchedulingService', () => {
     req.flush({ id: 'ss1' });
   });
 
-  it('listClassrooms forwards page and page_size as query params', () => {
-    service.listClassrooms({ page: 2, page_size: 10 }).subscribe();
-    const req = http.expectOne(
-      (r) =>
-        r.url === `${environment.apiBaseUrl}/classrooms` &&
-        r.params.get('page') === '2' &&
-        r.params.get('page_size') === '10',
-    );
-    req.flush({ items: [], page: 2, page_size: 10, total_pages: 1, total_items: 0 });
-  });
-
   it('listScheduleSlots forwards the filters as query params', () => {
     service
-      .listScheduleSlots({ page: 1, page_size: 25, day_of_week: 3, classroom_id: 'cl1' })
+      .listScheduleSlots({ page: 1, page_size: 25, day_of_week: 3, course_id: 'c1' })
       .subscribe();
     const req = http.expectOne(
       (r) =>
@@ -98,7 +56,7 @@ describe('SchedulingService', () => {
         r.params.get('page') === '1' &&
         r.params.get('page_size') === '25' &&
         r.params.get('day_of_week') === '3' &&
-        r.params.get('classroom_id') === 'cl1',
+        r.params.get('course_id') === 'c1',
     );
     req.flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
   });

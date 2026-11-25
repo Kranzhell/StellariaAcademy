@@ -159,10 +159,6 @@
           <dd class="text-(--stl-ink) truncate">{{ teacherName(slot) }}</dd>
         </div>
         <div class="min-w-0">
-          <dt class="sr-only">Aula</dt>
-          <dd class="text-(--stl-ink) truncate">{{ slot.classroom?.code ?? 'Sin aula' }}</dd>
-        </div>
-        <div class="min-w-0">
           <dt class="sr-only">Franja</dt>
           <dd class="text-(--stl-ink) tabular-nums">{{ time(slot.starts_at) }}–{{ time(slot.ends_at) }}</dd>
         </div>

@@ -108,14 +108,13 @@ describe('ScheduleSlotDetailComponent', () => {
     req.flush(slot);
   });
 
-  it('renders day, time range, and classroom when loaded', async () => {
+  it('renders day and time range when loaded', async () => {
     await createComponent();
     http.expectOne(`${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}`).flush(slot);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Martes');
     expect(fixture.nativeElement.textContent).toContain('08:00');
     expect(fixture.nativeElement.textContent).toContain('09:00');
-    expect(fixture.nativeElement.textContent).toContain('AULA-1');
   });
 
   it('shows a not-found state when GET returns 404', async () => {
@@ -148,8 +147,6 @@ describe('ScheduleSlotDetailComponent', () => {
       fixture.detectChanges();
       http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
         .flush([]);
-      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=25`)
-        .flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
       fixture.detectChanges();
 
       const component = fixture.componentInstance as ScheduleSlotDetailComponent;
@@ -167,8 +164,6 @@ describe('ScheduleSlotDetailComponent', () => {
       fixture.detectChanges();
       http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
         .flush([]);
-      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=25`)
-        .flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
       fixture.detectChanges();
 
       const component = fixture.componentInstance as ScheduleSlotDetailComponent;
@@ -193,8 +188,6 @@ describe('ScheduleSlotDetailComponent', () => {
       fixture.detectChanges();
       http.expectOne(`${environment.apiBaseUrl}/school-years/${slot.school_year_id}/terms`)
         .flush([]);
-      http.expectOne(`${environment.apiBaseUrl}/classrooms?page=1&page_size=25`)
-        .flush({ items: [], page: 1, page_size: 25, total_pages: 0, total_items: 0 });
       fixture.detectChanges();
 
       const submit = fixture.debugElement.query(By.css('dialog [type="submit"]')).nativeElement as HTMLButtonElement;
@@ -205,7 +198,6 @@ describe('ScheduleSlotDetailComponent', () => {
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({
         term_id: null,
-        classroom_id: slot.classroom_id,
         day_of_week: 2,
         starts_at: '08:00:00',
         ends_at: '09:00:00',

@@ -104,25 +104,10 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
       },
       ENROLLMENT_NAV_ITEM,
       {
-        path: '/scheduling',
-        label: 'Horario',
+        path: '/scheduling/schedule-slots',
+        label: 'Horarios',
         icon: 'schedule',
         required: [Permission.ScheduleRead],
-        expandable: true,
-        children: [
-          {
-            path: '/scheduling/schedule-slots',
-            label: 'Bloques horarios',
-            icon: 'calendar_month',
-            required: [Permission.ScheduleRead],
-          },
-          {
-            path: '/scheduling/classrooms',
-            label: 'Aulas',
-            icon: 'meeting_room',
-            required: [Permission.ClassroomRead],
-          },
-        ],
       },
     ],
   },

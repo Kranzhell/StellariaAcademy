@@ -26,7 +26,6 @@ import {
 import { MiHorarioComponent } from '../teacher/mi-horario.component';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
-  ClassroomResponse,
   CreateScheduleSlotInput,
   DAY_OF_WEEK_LABEL,
   ListScheduleSlotsParams,
@@ -114,7 +113,6 @@ export class ScheduleSlotsListComponent {
     school_year_id: new FormControl('', { nonNullable: true }),
     course_id: new FormControl('', { nonNullable: true }),
     teacher_employee_id: new FormControl('', { nonNullable: true }),
-    classroom_id: new FormControl('', { nonNullable: true }),
     term_id: new FormControl('', { nonNullable: true }),
   });
   /** Catálogo completo: base del año por defecto y de su restauración. */
@@ -122,7 +120,6 @@ export class ScheduleSlotsListComponent {
   protected readonly filterSchoolYearOptions = signal<SelectOption[]>([]);
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
   protected readonly filterTeacherOptions = signal<SelectOption[]>([]);
-  protected readonly filterClassroomOptions = signal<SelectOption[]>([]);
   protected readonly filterTermOptions = signal<SelectOption[]>([]);
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -156,7 +153,6 @@ export class ScheduleSlotsListComponent {
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
   protected readonly teacherAssignmentOptions = signal<SelectOption[]>([]);
-  protected readonly classroomOptions = signal<SelectOption[]>([]);
 
   protected readonly createForm = new FormGroup({
     school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -164,21 +160,14 @@ export class ScheduleSlotsListComponent {
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     course_subject_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     teacher_assignment_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    classroom_id: new FormControl(''),
     day_of_week: new FormControl<string>('1', { nonNullable: true, validators: [Validators.required] }),
     starts_at: new FormControl('08:00', { nonNullable: true, validators: [Validators.required] }),
     ends_at: new FormControl('09:00', { nonNullable: true, validators: [Validators.required] }),
   });
 
   constructor() {
-    // Los filtros viajan en la URL. Se leen antes de cualquier carga inicial
-    // para no perder el enlace ?classroom_id= del detalle de aula.
+    // Los filtros viajan en la URL y se leen antes de la carga inicial.
     const params = this.route.snapshot.queryParamMap;
-    const classroomFromQuery = params.get('classroom_id') ?? '';
-    if (classroomFromQuery) {
-      this.filterForm.controls.classroom_id.setValue(classroomFromQuery, { emitEvent: false });
-      this.viewMode.set('grid');
-    }
     for (const name of ['school_year_id', 'course_id', 'teacher_employee_id', 'term_id'] as const) {
       const value = params.get(name);
       if (value) {
@@ -227,7 +216,6 @@ export class ScheduleSlotsListComponent {
     for (const control of [
       this.filterForm.controls.course_id,
       this.filterForm.controls.teacher_employee_id,
-      this.filterForm.controls.classroom_id,
       this.filterForm.controls.term_id,
     ]) {
       control.valueChanges
@@ -345,7 +333,6 @@ export class ScheduleSlotsListComponent {
       school_year_id: raw.school_year_id || undefined,
       course_id: raw.course_id || undefined,
       teacher_employee_id: raw.teacher_employee_id || undefined,
-      classroom_id: raw.classroom_id || undefined,
       term_id: raw.term_id || undefined,
       ...(q ? { q } : {}),
     };
@@ -360,7 +347,6 @@ export class ScheduleSlotsListComponent {
         school_year_id: raw.school_year_id || null,
         course_id: raw.course_id || null,
         teacher_employee_id: raw.teacher_employee_id || null,
-        classroom_id: raw.classroom_id || null,
         term_id: raw.term_id || null,
         view: this.viewMode(),
         q: this.searchTerm().trim() || null,
@@ -387,7 +373,6 @@ export class ScheduleSlotsListComponent {
         school_year_id: yearId,
         course_id: '',
         teacher_employee_id: '',
-        classroom_id: '',
         term_id: '',
       },
       { emitEvent: false },
@@ -419,17 +404,6 @@ export class ScheduleSlotsListComponent {
           if (!this.filterForm.controls.school_year_id.value) {
             this.applyDefaultYear();
           }
-        },
-      });
-    fetchAllPages<ClassroomResponse>(
-      (page) => this.scheduling.listClassrooms({ page, page_size: PAGE_SIZE }),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (classrooms) => {
-          this.filterClassroomOptions.set(
-            classrooms.map((classroom) => ({ value: classroom.id, label: classroom.code })),
-          );
         },
       });
     if (this.canFilterTeachers()) {
@@ -539,8 +513,8 @@ export class ScheduleSlotsListComponent {
     return formatTime(value);
   }
 
-  protected classroomLabel(s: ScheduleSlotResponse): string {
-    return s.classroom?.code ?? 'Sin aula';
+  protected dayOfWeekLabelInline(s: ScheduleSlotResponse): string {
+    return DAY_OF_WEEK_LABEL[s.day_of_week] ?? String(s.day_of_week);
   }
 
   protected courseLabel(s: ScheduleSlotResponse): string {
@@ -566,7 +540,6 @@ export class ScheduleSlotsListComponent {
       course_id: '',
       course_subject_id: '',
       teacher_assignment_id: '',
-      classroom_id: '',
       day_of_week: '1',
       starts_at: '08:00',
       ends_at: '09:00',
@@ -612,7 +585,6 @@ export class ScheduleSlotsListComponent {
       course_id: raw.course_id,
       course_subject_id: raw.course_subject_id,
       teacher_assignment_id: raw.teacher_assignment_id,
-      classroom_id: raw.classroom_id || undefined,
       day_of_week: Number(raw.day_of_week),
       starts_at: toApiTime(raw.starts_at),
       ends_at: toApiTime(raw.ends_at),
@@ -643,17 +615,6 @@ export class ScheduleSlotsListComponent {
       .subscribe({
         next: (years) => {
           this.schoolYearOptions.set(years.map((sy) => ({ value: sy.id, label: sy.name })));
-        },
-      });
-    fetchAllPages<ClassroomResponse>(
-      (page) => this.scheduling.listClassrooms({ page, page_size: PAGE_SIZE }),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (classrooms) => {
-          this.classroomOptions.set(
-            classrooms.map((cl) => ({ value: cl.id, label: cl.code })),
-          );
         },
       });
   }

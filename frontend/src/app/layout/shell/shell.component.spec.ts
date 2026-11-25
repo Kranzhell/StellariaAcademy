@@ -117,7 +117,7 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     for (const expected of [
       'Calendario',
       'Matrícula',
-      'Horario',
+      'Horarios',
       'Directorio',
       'Auditoría de notas',
       'Boletines',
@@ -219,12 +219,11 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('Directorio, Calendario y Horario despliegan sus sub-ítems bajo demanda', () => {
+  it('Directorio y Calendario despliegan sus sub-ítems bajo demanda', () => {
     setup(Role.Director);
     const accordions: ReadonlyArray<readonly [string, readonly string[]]> = [
       ['Directorio', ['Estudiantes', 'Empleados', 'Representantes']],
       ['Calendario', ['Años escolares', 'Niveles académicos']],
-      ['Horario', ['Bloques horarios', 'Aulas']],
     ];
     for (const [parent, children] of accordions) {
       expect(navLabels()).not.toContain(children[0]);
@@ -346,14 +345,14 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     await router.navigateByUrl('/dashboard');
     fixture.detectChanges();
     const url = router.url;
-    const button = accordion('Horario');
+    const button = accordion('Calendario');
 
     button.click();
     fixture.detectChanges();
     const sidebar = fixture.debugElement.query(By.css('aside.stl-sidebar'));
     expect(sidebar.nativeElement.classList).not.toContain('stl-sidebar--rail');
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(navLabels()).toContain('Aulas');
+    expect(navLabels()).toContain('Niveles académicos');
     expect(router.url).toBe(url);
   });
 
