@@ -267,13 +267,13 @@
       </section>
     }
 
-    <!-- Paso 3: matrícula y resumen atómico -->
+    <!-- Paso 3: matrícula y resumen de inscripción -->
     @else {
       <section class="flex flex-col gap-5">
         <div>
           <h1 class="text-2xl font-semibold text-(--stl-ink)">Matrícula y resumen</h1>
           <p class="mt-1 text-[13px] text-(--stl-ink-muted)">
-            Revisa lo que se guardará. Todo se crea en una sola operación: si algo falla, no queda ningún registro a medias.
+            Revisa los datos antes de guardar. El estudiante, sus representantes y la matrícula se registrarán en una sola operación; si algo falla, no quedará ningún registro a medias.
           </p>
         </div>
 
@@ -331,24 +331,56 @@
             message="No tienes permiso para matricular. El estudiante quedará registrado y podrás inscribirlo desde Matrículas." />
         }
 
-        <div class="flex flex-col gap-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4">
-          <p class="text-xs font-semibold uppercase tracking-wide text-(--stl-accent-text)">Resumen atómico</p>
-          <p class="text-[13px] text-(--stl-ink)">
-            <strong>{{ studentForm.controls.first_names.value }} {{ studentForm.controls.last_names.value }}</strong>
-            @if (personId()) { · persona existente reutilizada }
-          </p>
-          <p class="text-[13px] text-(--stl-ink-muted)">
-            {{ guardians().length }} representante(s) ·
-            {{ enrollEnabled() && selectedCourseId() ? 'Con matrícula' : 'Sin matrícula' }}
-          </p>
-          @for (draft of guardians(); track draft.key) {
-            <p class="text-xs text-(--stl-ink-muted)">
-              · {{ draft.form.controls.first_names.value }} {{ draft.form.controls.last_names.value }}
-              @if (draft.form.get('is_primary')?.value) {
-                <span class="stl-badge stl-badge--status-published">Principal</span>
-              }
+        <div class="flex flex-col gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-(--stl-accent-text)">Resumen de inscripción</p>
+
+          <div class="flex flex-col gap-0.5">
+            <p class="text-[11px] uppercase tracking-wide text-(--stl-ink-muted)">Estudiante</p>
+            <p class="text-[13px] text-(--stl-ink)">
+              <strong>{{ studentForm.controls.first_names.value }} {{ studentForm.controls.last_names.value }}</strong>
             </p>
-          }
+            <p class="text-xs text-(--stl-ink-muted)">
+              @if (studentForm.controls.document_number.value) {
+                {{ studentForm.controls.document_type.value }} · {{ studentForm.controls.document_number.value }}
+              } @else {
+                Sin cédula registrada
+              }
+              @if (personId()) { · persona ya registrada en el plantel }
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <p class="text-[11px] uppercase tracking-wide text-(--stl-ink-muted)">
+              Representantes ({{ guardians().length }})
+            </p>
+            @for (draft of guardians(); track draft.key) {
+              <div class="flex flex-wrap items-center gap-2 text-[13px] text-(--stl-ink)">
+                <span>{{ draft.form.controls.first_names.value }} {{ draft.form.controls.last_names.value }}</span>
+                <span class="text-xs text-(--stl-ink-muted)">
+                  {{ relationshipLabel(draft.form.controls.relationship.value) }}
+                </span>
+                @if (draft.form.get('is_primary')?.value) {
+                  <span class="stl-badge stl-badge--status-published">Principal</span>
+                }
+              </div>
+            } @empty {
+              <p class="text-xs text-(--stl-ink-muted)">Sin representantes en esta inscripción.</p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-0.5">
+            <p class="text-[11px] uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
+            @if (enrollEnabled() && selectedCourse(); as course) {
+              <p class="text-[13px] text-(--stl-ink)">{{ courseLabel(course) }}</p>
+              <p class="text-xs text-(--stl-ink-muted)">
+                @if (activeYear(); as year) { {{ year.name }} }
+              </p>
+            } @else {
+              <p class="text-[13px] text-(--stl-ink-muted)">
+                Sin matrícula: el estudiante quedará inscrito solo en el directorio.
+              </p>
+            }
+          </div>
         </div>
       </section>
     }

@@ -239,6 +239,30 @@ describe('StudentsCreateComponent — alta atómica', () => {
     });
   });
 
+  it('muestra un resumen de inscripción con representantes y curso elegido', () => {
+    fillStudent();
+    component().addGuardian();
+    component().guardians()[0].form.patchValue({
+      first_names: 'Juan',
+      last_names: 'Pérez',
+      document_number: '12345678',
+      relationship: 'father',
+    });
+    component().setEnrollEnabled(true);
+    component().selectedCourseId.set('course-1');
+    component().goTo(2);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Resumen de inscripción');
+    expect(text).not.toContain('Resumen atómico');
+    expect(text).toContain('El estudiante, sus representantes y la matrícula');
+    expect(text).toContain('Juan Pérez');
+    expect(text).toContain('Padre');
+    expect(text).toContain('4.º Grado «U» · 24/30 cupos');
+    expect(text).toContain('2026-2027');
+  });
+
   it('marca como touched y avisa si el representante nuevo no tiene cédula', () => {
     component().goTo(1);
     component().addGuardian();

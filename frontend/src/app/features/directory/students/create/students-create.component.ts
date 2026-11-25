@@ -336,6 +336,18 @@ export class StudentsCreateComponent {
     return `${level} «${course.section}» · ${capacity} cupos`;
   }
 
+  /** Curso elegido en el Paso 3, para mostrarlo en el resumen. */
+  protected readonly selectedCourse = computed(
+    () => this.courses().find((course) => course.id === this.selectedCourseId()) ?? null,
+  );
+
+  /** Parentesco legible para el resumen (la tarjeta usa el valor técnico). */
+  protected relationshipLabel(relationship: GuardianRelationship): string {
+    return (
+      RELATIONSHIP_OPTIONS.find((option) => option.value === relationship)?.label ?? relationship
+    );
+  }
+
   protected submit(): void {
     if (this.submitting()) return;
     if (!this.validateStep(0) || !this.validateStep(1)) return;
