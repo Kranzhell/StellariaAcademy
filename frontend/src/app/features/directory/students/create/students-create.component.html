@@ -126,51 +126,93 @@
               <p class="mb-2 text-[13px] font-medium text-(--stl-ink)">Buscar un representante existente</p>
               <stl-person-lookup
                 context="guardian"
-                (reuse)="reuseGuardian($event)" />
+                [documentType]="guardianLookupDocument().document_type"
+                [documentNumber]="guardianLookupDocument().document_number"
+                (documentChange)="guardianLookupDocument.set($event)"
+                (reuse)="reuseGuardian($event)"
+                (createNew)="openNewGuardian()" />
             </div>
           }
 
           @for (draft of guardians(); track draft.key) {
-            <fieldset class="flex flex-col gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4">
+            <fieldset
+              class="flex flex-col gap-3 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-4"
+              [formGroup]="draft.form">
               <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-(--stl-accent-text)">
                 Representante {{ $index + 1 }}
+                @if (draft.kind === 'existing') {
+                  <span class="ml-1 font-normal normal-case tracking-normal text-(--stl-ink-muted)">· ya registrado</span>
+                }
               </legend>
-              <div class="grid gap-3 sm:grid-cols-2" [formGroup]="draft.form">
-                <stl-text-input
-                  [inputId]="'guardian-first-' + draft.key"
-                  label="Nombres"
-                  [required]="true"
-                  [invalid]="draft.form.controls.first_names.invalid && draft.form.controls.first_names.touched"
-                  [touched]="draft.form.controls.first_names.touched"
-                  [formControl]="draft.form.controls.first_names" />
-                <stl-text-input
-                  [inputId]="'guardian-last-' + draft.key"
-                  label="Apellidos"
-                  [required]="true"
-                  [invalid]="draft.form.controls.last_names.invalid && draft.form.controls.last_names.touched"
-                  [touched]="draft.form.controls.last_names.touched"
-                  [formControl]="draft.form.controls.last_names" />
-                <stl-select
-                  [inputId]="'guardian-doc-type-' + draft.key"
-                  label="Tipo de documento"
-                  [options]="documentOptions"
-                  [formControl]="draft.form.controls.document_type" />
-                <stl-text-input
-                  [inputId]="'guardian-doc-' + draft.key"
-                  label="Documento (opcional)"
-                  class="tabular-nums"
-                  inputmode="numeric"
-                  [formControl]="draft.form.controls.document_number" />
-                <stl-select
-                  [inputId]="'guardian-relationship-' + draft.key"
-                  label="Parentesco"
-                  [options]="relationshipOptions"
-                  [formControl]="draft.form.controls.relationship" />
-                <stl-text-input
-                  [inputId]="'guardian-occupation-' + draft.key"
-                  label="Ocupación (opcional)"
-                  [formControl]="draft.form.controls.occupation" />
-              </div>
+
+              @if (draft.kind === 'existing') {
+                <div class="flex flex-col gap-0.5 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px]">
+                  <span class="font-medium text-(--stl-ink)">
+                    {{ draft.form.controls.first_names.value }} {{ draft.form.controls.last_names.value }}
+                  </span>
+                  @if (draft.form.controls.document_number.value) {
+                    <span class="text-xs tabular-nums text-(--stl-info)">
+                      {{ draft.form.controls.document_type.value }} · {{ draft.form.controls.document_number.value }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <stl-text-input
+                    [inputId]="'guardian-first-' + draft.key"
+                    label="Nombres"
+                    [required]="true"
+                    [invalid]="draft.form.controls.first_names.invalid && draft.form.controls.first_names.touched"
+                    [touched]="draft.form.controls.first_names.touched"
+                    [formControl]="draft.form.controls.first_names" />
+                  <stl-text-input
+                    [inputId]="'guardian-last-' + draft.key"
+                    label="Apellidos"
+                    [required]="true"
+                    [invalid]="draft.form.controls.last_names.invalid && draft.form.controls.last_names.touched"
+                    [touched]="draft.form.controls.last_names.touched"
+                    [formControl]="draft.form.controls.last_names" />
+                  <stl-select
+                    [inputId]="'guardian-doc-type-' + draft.key"
+                    label="Tipo de documento"
+                    [options]="documentOptions"
+                    [hideEmptyOption]="true"
+                    [required]="true"
+                    [formControl]="draft.form.controls.document_type" />
+                  <stl-text-input
+                    [inputId]="'guardian-doc-' + draft.key"
+                    label="Documento de identidad"
+                    [required]="true"
+                    helperText="Tipo y número, siempre juntos."
+                    class="tabular-nums"
+                    [invalid]="draft.form.controls.document_number.invalid && draft.form.controls.document_number.touched"
+                    [touched]="draft.form.controls.document_number.touched"
+                    [formControl]="draft.form.controls.document_number" />
+                  <stl-text-input
+                    [inputId]="'guardian-phone-' + draft.key"
+                    label="Teléfono"
+                    type="tel"
+                    autocomplete="tel"
+                    [formControl]="draft.form.controls.phone" />
+                  <stl-text-input
+                    [inputId]="'guardian-email-' + draft.key"
+                    label="Correo"
+                    type="email"
+                    autocomplete="email"
+                    [invalid]="draft.form.controls.email.invalid && draft.form.controls.email.touched"
+                    [touched]="draft.form.controls.email.touched"
+                    [formControl]="draft.form.controls.email" />
+                  <stl-select
+                    [inputId]="'guardian-relationship-' + draft.key"
+                    label="Parentesco"
+                    [options]="relationshipOptions"
+                    [formControl]="draft.form.controls.relationship" />
+                  <stl-text-input
+                    [inputId]="'guardian-occupation-' + draft.key"
+                    label="Ocupación (opcional)"
+                    [formControl]="draft.form.controls.occupation" />
+                </div>
+              }
               <div class="flex flex-wrap gap-4">
                 <button
                   type="button"
@@ -217,9 +259,9 @@
           <button
             type="button"
             class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-3 text-[13px] font-medium text-(--stl-ink) transition-colors hover:bg-(--stl-sunken)"
-            (click)="addGuardian()">
+            (click)="openNewGuardian()">
             <stl-icon name="person_add" class="text-base" />
-            Registrar representante nuevo
+            Nuevo representante
           </button>
         }
       </section>

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -128,7 +129,11 @@ describe('StudentsCreateComponent — alta atómica', () => {
   it('un 409 de cédula de representante vuelve al Paso 2 sin perder los datos', () => {
     fillStudent();
     component().addGuardian();
-    component().guardians()[0].form.patchValue({ first_names: 'Juan', last_names: 'Pérez' });
+    component().guardians()[0].form.patchValue({
+      first_names: 'Juan',
+      last_names: 'Pérez',
+      document_number: '12345678',
+    });
     createStudentFull.mockReturnValueOnce(
       throwError(() => ({ status: 409, error: 'guardian_document_taken', message: 'Cédula duplicada' })),
     );
@@ -155,5 +160,99 @@ describe('StudentsCreateComponent — alta atómica', () => {
     component().goTo(2);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('24/30 cupos');
+  });
+
+  it('abre el alta nueva desde el buscador con la cédula precargada', () => {
+    component().goTo(1);
+    component().guardianLookupDocument.set({ document_type: 'V', document_number: '12345678' });
+    fixture.detectChanges();
+
+    const lookup = fixture.debugElement.query(By.css('stl-person-lookup'));
+    lookup.componentInstance.createNew.emit();
+    fixture.detectChanges();
+
+    const draft = component().guardians()[0];
+    expect(component().guardians().length).toBe(1);
+    expect(draft.kind).toBe('new');
+    expect(draft.form.controls.document_type.value).toBe('V');
+    expect(draft.form.controls.document_number.value).toBe('12345678');
+  });
+
+  it('vincula una persona existente en un clic sin campos de identidad editables', () => {
+    component().goTo(1);
+    fixture.detectChanges();
+    component().reuseGuardian({
+      id: 'person-42',
+      first_names: 'Rosa',
+      last_names: 'Nueva',
+      document_type: 'V',
+      document_number: '14820310',
+      birth_date: null,
+      gender: 'female',
+      address: null,
+      phone: null,
+      email: null,
+      profiles: { employee: null, student: null, guardian: null },
+      linked_students_count: 0,
+    });
+    fixture.detectChanges();
+
+    expect(component().guardians()[0].kind).toBe('existing');
+    expect(fixture.nativeElement.textContent).toContain('ya registrado');
+    expect(fixture.debugElement.query(By.css('[id^="guardian-first-"]'))).toBeNull();
+
+    fillStudent();
+    component().submit();
+    const payload = createStudentFull.mock.calls[0][0] as any;
+    expect(payload.guardians).toEqual([
+      {
+        person_id: 'person-42',
+        occupation: undefined,
+        relationship: 'tutor',
+        is_primary: true,
+        can_pick_up: false,
+        receives_notifications: true,
+      },
+    ]);
+  });
+
+  it('envía teléfono y correo del representante nuevo dentro de person', () => {
+    fillStudent();
+    component().addGuardian();
+    component().guardians()[0].form.patchValue({
+      first_names: 'Juan',
+      last_names: 'Pérez',
+      document_number: '12345678',
+      phone: '0424-1234567',
+      email: 'juan@example.com',
+    });
+    component().submit();
+
+    const payload = createStudentFull.mock.calls[0][0] as any;
+    expect(payload.guardians[0].person).toMatchObject({
+      first_names: 'Juan',
+      last_names: 'Pérez',
+      document_type: 'V',
+      document_number: '12345678',
+      phone: '0424-1234567',
+      email: 'juan@example.com',
+    });
+  });
+
+  it('marca como touched y avisa si el representante nuevo no tiene cédula', () => {
+    component().goTo(1);
+    component().addGuardian();
+    fixture.detectChanges();
+
+    component().next();
+    fixture.detectChanges();
+
+    expect(component().currentStep()).toBe(1);
+    expect(component().guardians()[0].form.controls.document_number.touched).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Completa nombres, apellidos y cédula');
+
+    fillStudent();
+    component().submit();
+    expect(createStudentFull).not.toHaveBeenCalled();
   });
 });

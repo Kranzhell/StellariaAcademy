@@ -19,7 +19,10 @@ import {
   GuardianRelationship,
   PersonSearchHit,
 } from '@features/directory/directory.types';
-import { optionalDocumentPayload } from '@features/directory/utils/optional-document';
+import {
+  documentNumberValidator,
+  optionalDocumentPayload,
+} from '@features/directory/utils/optional-document';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
@@ -47,6 +50,8 @@ interface GuardianFormControls {
   document_number: FormControl<string>;
   relationship: FormControl<GuardianRelationship>;
   occupation: FormControl<string>;
+  phone: FormControl<string>;
+  email: FormControl<string>;
   is_primary: FormControl<boolean>;
   can_pick_up: FormControl<boolean>;
   receives_notifications: FormControl<boolean>;
@@ -57,8 +62,15 @@ type GuardianForm = FormGroup<GuardianFormControls>;
 interface GuardianDraft {
   readonly key: string;
   readonly form: GuardianForm;
+  /** «existing» muestra solo parentesco/switches; «new» exige cédula. */
+  readonly kind: 'existing' | 'new';
   guardian_id?: string;
   person_id?: string;
+}
+
+interface GuardianDocument {
+  readonly document_type: DocumentType;
+  readonly document_number: string;
 }
 
 const STEPS: ReadonlyArray<WizardStep> = [
@@ -102,14 +114,21 @@ const STEP_BY_CODE: Readonly<Record<string, number>> = {
   school_year_closed: 2,
 };
 
-function guardianForm(isPrimary: boolean): GuardianForm {
+function guardianForm(isPrimary: boolean, document?: GuardianDocument): GuardianForm {
   return new FormGroup({
     first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
-    document_number: new FormControl('', { nonNullable: true }),
+    document_type: new FormControl<DocumentType>(document?.document_type ?? 'V', {
+      nonNullable: true,
+    }),
+    document_number: new FormControl(document?.document_number ?? '', {
+      nonNullable: true,
+      validators: [Validators.required, documentNumberValidator()],
+    }),
     relationship: new FormControl<GuardianRelationship>('tutor', { nonNullable: true }),
     occupation: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     is_primary: new FormControl(isPrimary, { nonNullable: true }),
     can_pick_up: new FormControl(false, { nonNullable: true }),
     receives_notifications: new FormControl(true, { nonNullable: true }),
@@ -188,6 +207,11 @@ export class StudentsCreateComponent {
   });
 
   protected readonly guardians = signal<GuardianDraft[]>([]);
+  /** Documento escrito en el buscador del Paso 2; precarga el alta nueva. */
+  protected readonly guardianLookupDocument = signal<GuardianDocument>({
+    document_type: 'V',
+    document_number: '',
+  });
   protected readonly enrollEnabled = signal(false);
   protected readonly activeYear = signal<SchoolYearResponse | null>(null);
   protected readonly courses = signal<CourseResponse[]>([]);
@@ -235,28 +259,51 @@ export class StudentsCreateComponent {
     this.personId.set(null);
   }
 
-  protected addGuardian(): void {
+  /** Abre directamente el formulario nuevo, con la cédula del buscador. */
+  protected addGuardian(document?: GuardianDocument): void {
+    const source = document ?? this.guardianLookupDocument();
     this.guardians.update((current) => [
       ...current,
-      { key: this.nextGuardianKey(), form: guardianForm(current.length === 0) },
+      {
+        key: this.nextGuardianKey(),
+        kind: 'new',
+        form: guardianForm(current.length === 0, source),
+      },
     ]);
+  }
+
+  /** «Continuar con datos nuevos» y «+ Nuevo representante» comparten entrada. */
+  protected openNewGuardian(): void {
+    this.addGuardian();
   }
 
   protected reuseGuardian(person: PersonSearchHit): void {
     const profile = person.profiles.guardian;
+    if (
+      this.guardians().some(
+        (draft) => draft.person_id === person.id || (profile && draft.guardian_id === profile.id),
+      )
+    ) {
+      this.errorMessage.set('Esta persona ya está en la lista de representantes.');
+      this.errorStep.set(1);
+      this.goTo(1);
+      return;
+    }
     this.guardians.update((current) => {
-      const form = guardianForm(current.length === 0);
+      const form = guardianForm(current.length === 0, {
+        document_type: person.document_type ?? 'V',
+        document_number: person.document_number ?? '',
+      });
       form.patchValue({
         first_names: person.first_names,
         last_names: person.last_names,
-        document_type: person.document_type ?? 'V',
-        document_number: person.document_number ?? '',
         relationship: 'tutor',
       });
       return [
         ...current,
         {
           key: this.nextGuardianKey(),
+          kind: 'existing',
           form,
           guardian_id: profile?.id,
           person_id: profile ? undefined : person.id,
@@ -369,6 +416,8 @@ export class StudentsCreateComponent {
               last_names: raw.last_names.trim(),
               document_type: document.document_type,
               document_number: document.document_number,
+              phone: raw.phone.trim() || undefined,
+              email: raw.email.trim() || undefined,
             },
           };
     return {
@@ -394,12 +443,29 @@ export class StudentsCreateComponent {
       return true;
     }
     if (step === 1) {
-      const invalid = this.guardians().some((draft) =>
-        ['first_names', 'last_names'].some((name) => draft.form.get(name)?.invalid),
-      );
-      if (invalid) {
-        for (const draft of this.guardians()) draft.form.markAllAsTouched();
+      // Los representantes vinculados ya tienen identidad en el servidor: solo
+      // se valida el formulario de los nuevos. Si falta algo se marcan los
+      // controles como touched para que el error inline aparezca en la tarjeta.
+      const incomplete = this.guardians().filter((draft) => {
+        if (draft.kind !== 'new') return false;
+        const controls = draft.form.controls;
+        return (
+          controls.first_names.invalid ||
+          controls.last_names.invalid ||
+          controls.document_type.invalid ||
+          controls.document_number.invalid ||
+          controls.email.invalid ||
+          !controls.first_names.value.trim() ||
+          !controls.document_number.value.trim()
+        );
+      });
+      if (incomplete.length > 0) {
+        for (const draft of incomplete) draft.form.markAllAsTouched();
         this.currentStep.set(1);
+        this.errorStep.set(1);
+        this.errorMessage.set(
+          'Completa nombres, apellidos y cédula de los representantes nuevos marcados.',
+        );
         return false;
       }
       return true;
