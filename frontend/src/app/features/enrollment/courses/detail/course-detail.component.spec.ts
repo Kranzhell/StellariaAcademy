@@ -55,6 +55,48 @@ const activeEnrollments = {
   total_items: 0,
 };
 
+const courseSubjectsPage = (items: unknown[]) => ({
+  items,
+  page: 1,
+  page_size: 25,
+  total_pages: 1,
+  total_items: items.length,
+});
+
+const assignmentsPage = (items: unknown[]) => ({
+  items,
+  page: 1,
+  page_size: 20,
+  total_pages: 1,
+  total_items: items.length,
+});
+
+const regularSubject = {
+  id: 'cs-regular',
+  course_id: COURSE_ID,
+  subject_id: 'subject-regular',
+  weekly_hours: 4,
+  report_card_order: null,
+  grading_regime: 'qualitative_primary',
+  subject: { id: 'subject-regular', code: 'MAT', name: 'Matemática', is_specialty: false },
+};
+
+const specialtySubject = {
+  id: 'cs-specialty',
+  course_id: COURSE_ID,
+  subject_id: 'subject-specialty',
+  weekly_hours: 2,
+  report_card_order: null,
+  grading_regime: 'qualitative_primary',
+  subject: { id: 'subject-specialty', code: 'MUS', name: 'Música', is_specialty: true },
+};
+
+const assignmentsUrl = (courseSubjectId: string) =>
+  `${environment.apiBaseUrl}/teacher-assignments?course_subject_id=${courseSubjectId}&page=1&page_size=20`;
+
+const availableTeachersUrl = (role: string) =>
+  `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=${course.school_year_id}&for=${role}&exclude_course_id=${COURSE_ID}`;
+
 const homeroomCourse: CourseResponse = {
   ...course,
   homeroom_teacher_id: '00000000-0000-0000-0000-0000000000c1',
@@ -365,5 +407,119 @@ describe('CourseDetailComponent', () => {
     expect(enrollLink.nativeElement.getAttribute('href')).toContain(
       `/enrollment/enrollments?course_id=${COURSE_ID}`,
     );
+  });
+
+  it('offers the homeroom action, not the specialist link, for a pending regular subject', async () => {
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
+    http.expectOne(courseSubjectsUrl).flush(courseSubjectsPage([regularSubject]));
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(assignmentsUrl(regularSubject.id)).flush(assignmentsPage([]));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Sin docente guía asignado.');
+    expect(text).not.toContain('Asignar en especialistas del año');
+
+    const button = fixture.debugElement.query(
+      By.css('[data-testid="assign-homeroom-from-subject"]'),
+    );
+    expect(button).not.toBeNull();
+    expect(button.nativeElement.textContent).toContain('Asignar docente guía');
+
+    button.nativeElement.click();
+    fixture.detectChanges();
+    for (const role of ['homeroom', 'assistant', 'substitute']) {
+      http.expectOne(availableTeachersUrl(role)).flush([]);
+    }
+    fixture.detectChanges();
+
+    const dialog = fixture.debugElement.query(By.css('stl-form-dialog'));
+    expect(dialog.nativeElement.getAttribute('title')).toBeNull();
+    expect(dialog.query(By.css('h2')).nativeElement.textContent).toContain('Asignar docente guía');
+  });
+
+  it('shows the homeroom teacher on a regular subject with no explicit assignment', async () => {
+    await createComponent();
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
+    http.expectOne(courseSubjectsUrl).flush(courseSubjectsPage([regularSubject]));
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(assignmentsUrl(regularSubject.id)).flush(assignmentsPage([]));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Docente guía:');
+    expect(text).toContain('Lovelace, Ada (DOC-1)');
+    expect(text).not.toContain('Sin docente asignado.');
+    expect(text).not.toContain('Sin docente guía asignado.');
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="assign-homeroom-from-subject"]')),
+    ).toBeNull();
+  });
+
+  it('keeps the specialist link for a specialty subject with no teacher', async () => {
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(course);
+    http.expectOne(courseSubjectsUrl).flush(courseSubjectsPage([specialtySubject]));
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    http.expectOne(assignmentsUrl(specialtySubject.id)).flush(assignmentsPage([]));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Sin docente asignado.');
+    expect(text).not.toContain('Sin docente guía asignado.');
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="assign-homeroom-from-subject"]')),
+    ).toBeNull();
+    const link = fixture.debugElement.query(
+      By.css('[data-testid="assign-specialist-from-subject"]'),
+    );
+    expect(link).not.toBeNull();
+    expect(link.nativeElement.textContent).toContain('Asignar en especialistas del año');
+  });
+
+  it('blocks saving the course when one teacher fills two classroom roles', async () => {
+    await createComponent(Role.Director);
+    http.expectOne(`${environment.apiBaseUrl}/courses/${COURSE_ID}`).flush(homeroomCourse);
+    http.expectOne(courseSubjectsUrl).flush(emptyCourseSubjects);
+    http.expectOne(enrollmentCountUrl).flush(activeEnrollments);
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('[data-testid="open-edit-course"]'))
+      .nativeElement.click();
+    fixture.detectChanges();
+
+    const repeated = {
+      id: '00000000-0000-0000-0000-0000000000c9',
+      employee_code: 'DOC-9',
+      employee_type: 'teacher',
+      first_names: 'Pedro',
+      last_names: 'Rivas',
+    };
+    for (const role of ['homeroom', 'assistant', 'substitute']) {
+      http.expectOne(availableTeachersUrl(role)).flush([repeated]);
+    }
+    fixture.detectChanges();
+
+    const form = fixture.componentInstance['editForm'];
+    form.patchValue({
+      homeroom_teacher_id: repeated.id,
+      assistant_teacher_id: repeated.id,
+    });
+    fixture.detectChanges();
+
+    expect(form.hasError('duplicateTeacher')).toBe(true);
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="duplicate-team-error"]')),
+    ).not.toBeNull();
+
+    const htmlForm = fixture.debugElement.query(By.css('form#edit-course-form'))
+      .nativeElement as HTMLFormElement;
+    htmlForm.requestSubmit();
+    fixture.detectChanges();
+
+    expect(form.touched).toBe(true);
+    http.expectNone(`${environment.apiBaseUrl}/courses/${COURSE_ID}`);
   });
 });

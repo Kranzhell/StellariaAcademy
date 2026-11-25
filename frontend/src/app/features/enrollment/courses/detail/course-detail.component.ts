@@ -1,4 +1,14 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormControl,
@@ -23,6 +33,11 @@ import {
   TeacherAssignmentResponse,
   UpdateCourseInput,
 } from '@features/enrollment/enrollment.types';
+import {
+  DUPLICATE_TEAM_ERROR,
+  DUPLICATE_TEAM_MESSAGE,
+  distinctCourseTeamValidator,
+} from '@features/enrollment/courses/course-team.validator';
 import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
 import { sectionLabel } from '@features/enrollment/utils/section-planning';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -38,6 +53,8 @@ const ROLE_LABEL: Readonly<Record<string, string>> = {
   assistant: 'Asistente',
   substitute: 'Suplente',
 };
+
+const HOMEROOM_SELECT_ID = 'course-edit-homeroom';
 
 interface CourseSubjectSummary {
   id: string;
@@ -73,6 +90,7 @@ export class CourseDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   private readonly session = inject(SessionService);
+  private readonly injector = inject(Injector);
 
   protected readonly canManageCourse = computed(() => this.session.can(Permission.CourseManage));
   protected readonly canReadEmployees = computed(() => this.session.can(Permission.EmployeeRead));
@@ -127,16 +145,31 @@ export class CourseDetailComponent {
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-course-form';
+  /** El botón «Asignar docente guía» abre el modal con contexto propio. */
+  protected readonly editFocusHomeroom = signal(false);
+  protected readonly editDialogTitle = computed(() =>
+    this.editFocusHomeroom() ? 'Asignar docente guía' : 'Editar curso',
+  );
   protected readonly teacherOptionsForEdit = signal<SelectOption[]>([]);
   protected readonly assistantOptionsForEdit = signal<SelectOption[]>([]);
   protected readonly substituteOptionsForEdit = signal<SelectOption[]>([]);
 
-  protected readonly editForm = new FormGroup({
-    max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
-    homeroom_teacher_id: new FormControl('', { nonNullable: true }),
-    assistant_teacher_id: new FormControl('', { nonNullable: true }),
-    substitute_teacher_id: new FormControl('', { nonNullable: true }),
-  });
+  protected readonly editForm = new FormGroup(
+    {
+      max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
+      homeroom_teacher_id: new FormControl('', { nonNullable: true }),
+      assistant_teacher_id: new FormControl('', { nonNullable: true }),
+      substitute_teacher_id: new FormControl('', { nonNullable: true }),
+    },
+    { validators: [distinctCourseTeamValidator()] },
+  );
+
+  protected readonly duplicateTeamError = DUPLICATE_TEAM_ERROR;
+  protected readonly duplicateTeamMessage = DUPLICATE_TEAM_MESSAGE;
+
+  protected hasDuplicateTeacher(): boolean {
+    return this.editForm.hasError(DUPLICATE_TEAM_ERROR);
+  }
 
   // ── Estado del confirm delete ────────────────────────────
 
@@ -215,10 +248,11 @@ export class CourseDetailComponent {
     return sectionLabel(section);
   }
 
-  protected openEditCourseDialog(): void {
+  protected openEditCourseDialog(focusHomeroom = false): void {
     const c = this.course();
     if (!c) return;
     this.editError.set(null);
+    this.editFocusHomeroom.set(focusHomeroom);
     this.editForm.reset({
       max_capacity: c.max_capacity,
       homeroom_teacher_id: c.homeroom_teacher_id ?? '',
@@ -227,6 +261,20 @@ export class CourseDetailComponent {
     });
     this.loadTeamOptionsForEdit();
     this.editOpen.set(true);
+    if (focusHomeroom && this.canReadEmployees()) {
+      // El foco se aplica tras renderizar el diálogo. En entornos sin DOM
+      // (SSR/tests) el título contextual ya deja claro el propósito del modal.
+      afterNextRender(
+        () => {
+          try {
+            document.getElementById(HOMEROOM_SELECT_ID)?.focus();
+          } catch {
+            // Sin documento disponible: no hay campo que enfocar.
+          }
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
   /** Abre el alta de curso prefijada con este año y nivel (siguiente sección). */

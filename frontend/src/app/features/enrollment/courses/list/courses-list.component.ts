@@ -15,6 +15,11 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import {
+  DUPLICATE_TEAM_ERROR,
+  DUPLICATE_TEAM_MESSAGE,
+  distinctCourseTeamValidator,
+} from '@features/enrollment/courses/course-team.validator';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse, CreateCourseInput, EmployeeSummary, Page } from '@features/enrollment/enrollment.types';
 import {
@@ -100,14 +105,24 @@ export class CoursesListComponent {
   protected readonly sectionPreview = signal<SectionPreview | null>(null);
   private previewRequestId = 0;
 
-  protected readonly createForm = new FormGroup({
-    school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
-    homeroom_teacher_id: new FormControl('', { nonNullable: true }),
-    assistant_teacher_id: new FormControl('', { nonNullable: true }),
-    substitute_teacher_id: new FormControl('', { nonNullable: true }),
-  });
+  protected readonly createForm = new FormGroup(
+    {
+      school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+      max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
+      homeroom_teacher_id: new FormControl('', { nonNullable: true }),
+      assistant_teacher_id: new FormControl('', { nonNullable: true }),
+      substitute_teacher_id: new FormControl('', { nonNullable: true }),
+    },
+    { validators: [distinctCourseTeamValidator()] },
+  );
+
+  protected readonly duplicateTeamError = DUPLICATE_TEAM_ERROR;
+  protected readonly duplicateTeamMessage = DUPLICATE_TEAM_MESSAGE;
+
+  protected hasDuplicateTeacher(): boolean {
+    return this.createForm.hasError(DUPLICATE_TEAM_ERROR);
+  }
 
   constructor() {
     this.searchControl.valueChanges

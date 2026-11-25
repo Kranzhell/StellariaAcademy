@@ -347,5 +347,112 @@ describe('CoursesListComponent', () => {
       expect(preview.nativeElement.textContent).toContain('«U» pasará automáticamente a «A»');
       expect(preview.nativeElement.textContent).toContain('se creará como «B»');
     });
+
+    it('lays out the team in a primary block and an optional support block without a ghost tooltip', async () => {
+      await createComponent(Role.Director);
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/school-years?page=1`).flush({
+        items: [
+          { id: 'year-active', code: '2026-2027', name: 'Año Escolar 2026-2027', start_date: '2026-09-01', end_date: '2027-07-31', status: 'active' },
+        ],
+        page: 1,
+        page_size: 50,
+        total_pages: 1,
+        total_items: 1,
+      });
+      http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
+        { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+      ]);
+      for (const role of ['homeroom', 'assistant', 'substitute']) {
+        http
+          .expectOne(
+            `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=${role}`,
+          )
+          .flush([]);
+      }
+      fixture.detectChanges();
+
+      const primary = fixture.debugElement.query(By.css('[data-testid="course-team-primary"]'));
+      const support = primary.query(By.css('[data-testid="course-team-support"]'));
+      expect(primary.query(By.css('#course-homeroom-teacher'))).not.toBeNull();
+      expect(support.query(By.css('#course-homeroom-teacher'))).toBeNull();
+      expect(support.query(By.css('#course-assistant-teacher'))).not.toBeNull();
+      expect(support.query(By.css('#course-substitute-teacher'))).not.toBeNull();
+      expect(support.nativeElement.textContent).toContain('Equipo de apoyo (opcional)');
+
+      const dialog = fixture.debugElement.query(By.css('stl-form-dialog'));
+      expect(dialog.nativeElement.getAttribute('title')).toBeNull();
+      expect(dialog.query(By.css('h2')).nativeElement.textContent).toContain('Crear curso');
+    });
+
+    it('rejects a duplicated teacher in two roles without sending the POST', async () => {
+      await createComponent(Role.Director);
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/school-years?page=1`).flush({
+        items: [
+          { id: 'year-active', code: '2026-2027', name: 'Año Escolar 2026-2027', start_date: '2026-09-01', end_date: '2027-07-31', status: 'active' },
+        ],
+        page: 1,
+        page_size: 50,
+        total_pages: 1,
+        total_items: 1,
+      });
+      http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
+        { id: 'level-active', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+      ]);
+      const available = [
+        {
+          id: TEACHER_ID,
+          employee_code: 'DOC-001',
+          employee_type: 'teacher',
+          first_names: 'Ada',
+          last_names: 'Lovelace',
+        },
+      ];
+      for (const role of ['homeroom', 'assistant', 'substitute']) {
+        http
+          .expectOne(
+            `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=year-active&for=${role}`,
+          )
+          .flush(available);
+      }
+      fixture.detectChanges();
+
+      const form = fixture.componentInstance['createForm'];
+      form.patchValue({
+        academic_level_id: 'level-active',
+        homeroom_teacher_id: TEACHER_ID,
+        assistant_teacher_id: TEACHER_ID,
+      });
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/courses?school_year_id=year-active&academic_level_id=level-active&page=1`,
+        )
+        .flush(emptyPage);
+      fixture.detectChanges();
+
+      expect(form.hasError('duplicateTeacher')).toBe(true);
+      expect(
+        fixture.debugElement.query(By.css('[data-testid="duplicate-team-error"]')),
+      ).not.toBeNull();
+
+      const htmlForm = fixture.debugElement.query(By.css('form#create-course-form'))
+        .nativeElement as HTMLFormElement;
+      htmlForm.requestSubmit();
+      fixture.detectChanges();
+
+      expect(form.touched).toBe(true);
+      http.expectNone(`${environment.apiBaseUrl}/courses`);
+    });
   });
 });

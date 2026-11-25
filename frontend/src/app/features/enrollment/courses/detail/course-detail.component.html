@@ -134,7 +134,7 @@
           <button
             type="button"
             data-testid="config-assign-homeroom"
-            (click)="openEditCourseDialog()"
+            (click)="openEditCourseDialog(true)"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
             <stl-icon name="person_add" class="text-base" />
             Asignar docente guía
@@ -196,20 +196,37 @@
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                @if (activeTeachers(cs).length === 0) {
-                  <span class="text-(--stl-ink-muted)">Sin docente asignado.</span>
-                  <a
-                    routerLink="/enrollment/teacher-assignments"
-                    class="font-medium text-(--stl-accent-solid) hover:underline">
-                    Asignar en especialistas del año
-                  </a>
-                } @else {
+                @if (activeTeachers(cs).length > 0) {
                   @for (teacher of activeTeachers(cs); track teacher.id) {
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink)">
                       <span class="text-(--stl-ink-muted)">{{ assignmentRoleLabel(teacher.role) }}:</span>
                       {{ teacherName(teacher) }}
                     </span>
                   }
+                } @else if (!cs.is_specialty && c.homeroom_teacher) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-(--stl-sunken) text-(--stl-ink)">
+                    <span class="text-(--stl-ink-muted)">Docente guía:</span>
+                    {{ homeroomTeacherLabel() }}
+                  </span>
+                } @else if (!cs.is_specialty) {
+                  <span class="text-(--stl-ink-muted)">Sin docente guía asignado.</span>
+                  @if (canManageCourse()) {
+                    <button
+                      type="button"
+                      data-testid="assign-homeroom-from-subject"
+                      (click)="openEditCourseDialog(true)"
+                      class="font-medium text-(--stl-accent-solid) hover:underline">
+                      Asignar docente guía
+                    </button>
+                  }
+                } @else {
+                  <span class="text-(--stl-ink-muted)">Sin docente asignado.</span>
+                  <a
+                    data-testid="assign-specialist-from-subject"
+                    routerLink="/enrollment/teacher-assignments"
+                    class="font-medium text-(--stl-accent-solid) hover:underline">
+                    Asignar en especialistas del año
+                  </a>
                 }
               </div>
             </li>
@@ -222,7 +239,7 @@
 
 <stl-form-dialog
   [open]="editOpen()"
-  title="Editar curso"
+  [title]="editDialogTitle()"
   [submitting]="editSubmitting()"
   [errorMessage]="editError()"
   [formId]="editFormId"
@@ -239,25 +256,48 @@
       [touched]="editForm.controls.max_capacity.touched"
       [formControl]="editForm.controls.max_capacity" />
     @if (canReadEmployees()) {
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div
+        data-testid="course-team-primary"
+        role="group"
+        aria-labelledby="course-edit-team-title"
+        class="flex flex-col gap-3 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+        <p id="course-edit-team-title" class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+          Equipo de aula
+        </p>
         <stl-select
           inputId="course-edit-homeroom"
           label="Docente-guía"
           [options]="teacherOptionsForEdit()"
-          helperText="Opcional. 'Sin asignar' para desasignar."
+          helperText="Opcional. Se asigna a las materias regulares; 'Sin asignar' para desasignar."
+          [invalid]="editForm.controls.homeroom_teacher_id.hasError(duplicateTeamError)"
+          [touched]="editForm.controls.homeroom_teacher_id.touched"
           [formControl]="editForm.controls.homeroom_teacher_id" />
-        <stl-select
-          inputId="course-edit-assistant"
-          label="Docente auxiliar"
-          [options]="assistantOptionsForEdit()"
-          helperText="Sin acceso a notas."
-          [formControl]="editForm.controls.assistant_teacher_id" />
-        <stl-select
-          inputId="course-edit-substitute"
-          label="Docente suplente"
-          [options]="substituteOptionsForEdit()"
-          helperText="Sin acceso a notas."
-          [formControl]="editForm.controls.substitute_teacher_id" />
+        <div data-testid="course-team-support" class="flex flex-col gap-2">
+          <p class="text-xs font-medium text-(--stl-ink-muted)">Equipo de apoyo (opcional)</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <stl-select
+              inputId="course-edit-assistant"
+              label="Docente auxiliar"
+              [options]="assistantOptionsForEdit()"
+              helperText="Sin acceso a notas."
+              [invalid]="editForm.controls.assistant_teacher_id.hasError(duplicateTeamError)"
+              [touched]="editForm.controls.assistant_teacher_id.touched"
+              [formControl]="editForm.controls.assistant_teacher_id" />
+            <stl-select
+              inputId="course-edit-substitute"
+              label="Docente suplente"
+              [options]="substituteOptionsForEdit()"
+              helperText="Sin acceso a notas."
+              [invalid]="editForm.controls.substitute_teacher_id.hasError(duplicateTeamError)"
+              [touched]="editForm.controls.substitute_teacher_id.touched"
+              [formControl]="editForm.controls.substitute_teacher_id" />
+          </div>
+        </div>
+        @if (hasDuplicateTeacher()) {
+          <p data-testid="duplicate-team-error" role="alert" class="text-xs text-(--stl-danger)">
+            {{ duplicateTeamMessage }}
+          </p>
+        }
       </div>
     }
   </form>
@@ -268,7 +308,7 @@
   [errorMessage]="deleteError()"
   [open]="deleteOpen()"
   confirmTone="danger"
-  title="Eliminar curso"
+  [title]="'Eliminar curso'"
   message="¿Eliminar este curso? La acción es reversible solo mediante reinserción manual desde base de datos."
   confirmLabel="Eliminar"
   (openChange)="deleteOpen.set($event)"

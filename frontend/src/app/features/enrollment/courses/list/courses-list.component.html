@@ -113,7 +113,7 @@
 
 <stl-form-dialog
   [open]="createOpen()"
-  title="Crear curso"
+  [title]="'Crear curso'"
   [submitting]="createSubmitting()"
   [errorMessage]="createError()"
   [formId]="createFormId"
@@ -184,25 +184,51 @@
         [formControl]="createForm.controls.max_capacity" />
     </div>
     @if (canPickTeam()) {
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div
+        data-testid="course-team-primary"
+        role="group"
+        aria-labelledby="course-create-team-title"
+        class="flex flex-col gap-3 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+        <p id="course-create-team-title" class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+          Equipo de aula
+        </p>
+        <p class="text-xs text-(--stl-ink-muted)">
+          Al cambiar el año escolar se limpia el equipo de aula.
+        </p>
         <stl-select
           inputId="course-homeroom-teacher"
-          label="Docente Guía (opcional)"
+          label="Docente-guía"
           [options]="teacherOptions()"
-          helperText="En Preescolar y Primaria se autoasigna a las materias regulares."
+          helperText="Opcional. En Preescolar y Primaria se asigna a las materias regulares del curso."
+          [invalid]="createForm.controls.homeroom_teacher_id.hasError(duplicateTeamError)"
+          [touched]="createForm.controls.homeroom_teacher_id.touched"
           [formControl]="createForm.controls.homeroom_teacher_id" />
-        <stl-select
-          inputId="course-assistant-teacher"
-          label="Docente Auxiliar (opcional)"
-          [options]="assistantOptions()"
-          helperText="Acompaña el aula sin acceso a notas."
-          [formControl]="createForm.controls.assistant_teacher_id" />
-        <stl-select
-          inputId="course-substitute-teacher"
-          label="Docente Suplente (opcional)"
-          [options]="substituteOptions()"
-          helperText="Cubre ausencias sin acceso a notas."
-          [formControl]="createForm.controls.substitute_teacher_id" />
+        <div data-testid="course-team-support" class="flex flex-col gap-2">
+          <p class="text-xs font-medium text-(--stl-ink-muted)">Equipo de apoyo (opcional)</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <stl-select
+              inputId="course-assistant-teacher"
+              label="Docente auxiliar"
+              [options]="assistantOptions()"
+              helperText="Acompaña el aula sin acceso a notas."
+              [invalid]="createForm.controls.assistant_teacher_id.hasError(duplicateTeamError)"
+              [touched]="createForm.controls.assistant_teacher_id.touched"
+              [formControl]="createForm.controls.assistant_teacher_id" />
+            <stl-select
+              inputId="course-substitute-teacher"
+              label="Docente suplente"
+              [options]="substituteOptions()"
+              helperText="Cubre ausencias sin acceso a notas."
+              [invalid]="createForm.controls.substitute_teacher_id.hasError(duplicateTeamError)"
+              [touched]="createForm.controls.substitute_teacher_id.touched"
+              [formControl]="createForm.controls.substitute_teacher_id" />
+          </div>
+        </div>
+        @if (hasDuplicateTeacher()) {
+          <p data-testid="duplicate-team-error" role="alert" class="text-xs text-(--stl-danger)">
+            {{ duplicateTeamMessage }}
+          </p>
+        }
       </div>
     }
   </form>
