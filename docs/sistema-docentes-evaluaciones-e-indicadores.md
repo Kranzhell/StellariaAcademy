@@ -49,7 +49,7 @@ solo sirve para filtrar navegación y pre-redirigir; **nunca** decide autorizaci
 | Materias del curso | `course_subject.read` / `.manage` | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ / ❌ |
 | Asignaciones | `teacher_assignment.read` / `.manage` | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ (solo lectura) |
 | Matrículas | `enrollment.read` / `.manage` | ✅ ✏️ | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ |
-| Aulas / Horarios | `classroom.read` / `schedule.read` (+ `.manage`) | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ / ❌ |
+| Horarios | `schedule.read` (+ `.manage`) | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ / ❌ |
 | **Evaluaciones** | `evaluation.read` / `.manage` | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ / ✏️ |
 | **Notas** | `grade.read` / `.manage` | ✅ ✏️ | ✅ ✏️ | ✅ / ❌ | ✅ / ✏️ |
 

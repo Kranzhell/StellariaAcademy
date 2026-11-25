@@ -362,21 +362,23 @@ Desarrollo local: `docker compose up` (PostgreSQL 18) + copiar
   etapa. El alcance de `subjects` vive en `applies_to_preschool` /
   `applies_to_primary`; la API expone ambos flags y `GET /subjects` filtra en
   SQL por `stage`. Ver ADR-0006, ADR-0007 y ADR-0012.
-- **Scheduling (Fase 5)**: `classrooms` exige `capacity > 0` (default 30) y
-  `code` único —también frente a aulas borradas lógicamente—. Los
-  `schedule_slots` **derivan** `school_year_id` del curso y
-  `teacher_employee_id` de la asignación; exigen asignación activa, aula viva y
-  lapso del mismo año. El anti-solape es **transaccional** (`FOR UPDATE` sobre
-  curso → empleado → aula, en orden fijo) con la intersección
+- **Scheduling (ADR-0022)**: el módulo de Aulas se retiró de la operación: no
+  hay endpoints `/classrooms`, permisos `ClassroomRead`/`ClassroomManage` ni UI;
+  la tabla, la columna `schedule_slots.classroom_id` y su índice son esquema
+  legado de `m0001` (no hay `m0007` porque `classroom_id` ya era nullable).
+  Los `schedule_slots` **derivan** `school_year_id` del curso y
+  `teacher_employee_id` de la asignación `primary` activa de la materia; el
+  payload no necesita `teacher_assignment_id` (se acepta opcional por
+  compatibilidad). En Preescolar y Primaria el bloque es anual
+  (`term_id = null`). El anti-solape es **transaccional** (`FOR UPDATE` sobre
+  curso → empleado, en orden fijo) con la intersección
   `existing.starts_at < new.ends_at AND existing.ends_at > new.starts_at`; un
   bloque anual (`term_id IS NULL`) solapa con cualquier lapso y dos lapsos
-  distintos no solapan entre sí. Códigos 409: `classroom_code_taken`,
-  `classroom_not_active`, `teacher_assignment_not_active`,
-  `course_schedule_conflict`, `teacher_schedule_conflict` y
-  `classroom_schedule_conflict` (además de `school_year_closed`). El
-  `TeacherScope` base son las asignaciones activas; la guía
-  (`courses.homeroom_teacher_id`) solo habilita lectura del horario de su
-  sección. Borrar un curso soft-deletea en cascada materias, asignaciones y
+  distintos no solapan entre sí. Códigos 409: `teacher_assignment_not_active`,
+  `course_schedule_conflict`, `teacher_schedule_conflict` (además de
+  `school_year_closed`). El `TeacherScope` base son las asignaciones activas;
+  la guía (`courses.homeroom_teacher_id`) solo habilita lectura del horario de
+  su sección. Borrar un curso soft-deletea en cascada materias, asignaciones y
   bloques.
 - **Grading (Fase 6a)**: servicios en
   `services/grading/{access,evaluations,grades,term_results,preschool,calc}.rs`,

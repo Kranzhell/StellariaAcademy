@@ -10,6 +10,8 @@
 #     el index.html de la SPA.
 #   - `POST /api/v1/auth/login` autentica al director sembrado por
 #     `cargo loco task seed`.
+#   - `/api/v1/classrooms` responde 404 JSON (módulo retirado) y un bloque se
+#     crea sin `teacher_assignment_id`, con el docente deducido y borrado después.
 #   - Boletín individual y lote se generan de verdad con Typst (`%PDF-`), con
 #     `Content-Type: application/pdf` y `Content-Disposition`.
 #   - El logo del plantel acepta `PUT`, sirve `ETag` y responde `304` ante
@@ -253,6 +255,11 @@ for method in GET POST PUT PATCH DELETE; do
   expect_contains "$method /api/v1/does-not-exist devuelve JSON" 'not_found' "$WORK/body"
 done
 
+echo "→ Verificando retiro de Aulas…"
+code=$(request GET /api/v1/classrooms)
+expect_status "GET /api/v1/classrooms (módulo retirado)" 404 "$code"
+expect_contains "Aulas responden 404 JSON" 'not_found' "$WORK/body"
+
 echo "→ Verificando login del director sembrado…"
 code=$(curl -sS -o "$WORK/login.json" -w '%{http_code}' -X POST \
   -H 'Content-Type: application/json' \
@@ -412,6 +419,48 @@ else
     expect_contains "mutación rechazada con código estable" 'forbidden' "$WORK/body"
   else
     ko "sin año/lapso/materia no se puede verificar la gobernanza de roles"
+  fi
+
+  echo "→ Verificando creación de bloque con docente deducido…"
+  if [[ -n "$TOKEN" && -n "$COURSE_ID" && -n "$COURSE_SUBJECT_ID" ]]; then
+    # Franja deliberadamente libre y anual (día 6, 17:00–17:45): el seed solo
+    # siembra los días 2 y 3 a primera hora. Se limpia antes y después para
+    # que dos corridas consecutivas sean idempotentes.
+    code=$(curl_auth -o "$WORK/slots-before.json" -w '%{http_code}' \
+      "$BASE/api/v1/schedule-slots?course_id=$COURSE_ID&day_of_week=6&page=1&page_size=50")
+    expect_status "GET /schedule-slots para limpiar franja de prueba" 200 "$code"
+    while IFS= read -r existing_id; do
+      [[ -n "$existing_id" ]] || continue
+      curl_auth -o /dev/null -X DELETE \
+        "$BASE/api/v1/schedule-slots/$existing_id" || true
+    done < <(jq -r '.items[]? | select(.starts_at == "17:00:00" and .ends_at == "17:45:00") | .id' \
+      "$WORK/slots-before.json")
+
+    code=$(curl_auth -o "$WORK/slot-created.json" -w '%{http_code}' -X POST \
+      -H 'Content-Type: application/json' \
+      -d "{\"course_id\":\"$COURSE_ID\",\"course_subject_id\":\"$COURSE_SUBJECT_ID\",\"day_of_week\":6,\"starts_at\":\"17:00:00\",\"ends_at\":\"17:45:00\"}" \
+      "$BASE/api/v1/schedule-slots")
+    expect_status "POST /schedule-slots sin teacher_assignment_id" 201 "$code"
+    SLOT_ID=$(jq -r '.id // empty' "$WORK/slot-created.json")
+    if [[ -n "$SLOT_ID" ]]; then
+      if [[ -n "$(jq -r '.teacher_assignment_id // empty' "$WORK/slot-created.json")" ]]; then
+        ok "el backend dedujo la asignación docente activa"
+      else
+        ko "la respuesta no trae teacher_assignment_id deducido"
+      fi
+      if [[ -n "$(jq -r '.teacher_employee_id // empty' "$WORK/slot-created.json")" ]]; then
+        ok "el backend derivó el docente de la asignación"
+      else
+        ko "la respuesta no trae teacher_employee_id derivado"
+      fi
+      code=$(curl_auth -o /dev/null -w '%{http_code}' -X DELETE \
+        "$BASE/api/v1/schedule-slots/$SLOT_ID")
+      expect_status "DELETE /schedule-slots/{id} limpia la franja de prueba" 204 "$code"
+    else
+      ko "la creación del bloque no devolvió id"
+    fi
+  else
+    ko "sin curso/materia no se puede verificar la deducción del docente"
   fi
 
   echo "→ Verificando consolidación anual idempotente (sin cerrar el año)…"

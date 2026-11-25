@@ -97,9 +97,7 @@ Convenciones:
     │   └── /enrollments[/:id]     Matrículas (+ cambio de estado)
     │
     ├── /scheduling
-    │   ├── /                      Home (2 tarjetas)
-    │   ├── /classrooms[/:id]      Aulas
-    │   └── /schedule-slots[/:id]  Bloques horarios
+    │   └── /schedule-slots[/:id]  Horarios (grilla por curso + detalle)
     │
     └── /grading
         ├── /                      Home (picker materia+lapso + 5 tarjetas)
@@ -185,8 +183,6 @@ Fuente: `core/auth/permissions.ts:29-118`. `director` y `coordinator` reciben
 | Asignaciones | `teacher_assignment.manage` | ✏️ | ✏️ | ❌ | ❌ |
 | Matrículas | `enrollment.read` | ✅ | ✅ | ✅ | ✅ |
 | Matrículas | `enrollment.manage` | ✏️ | ✏️ | ✏️ | ❌ |
-| Aulas | `classroom.read` | ✅ | ✅ | ✅ | ✅ |
-| Aulas | `classroom.manage` | ✏️ | ✏️ | ❌ | ❌ |
 | Horarios | `schedule.read` | ✅ | ✅ | ✅ | ✅ |
 | Horarios | `schedule.manage` | ✏️ | ✏️ | ❌ | ❌ |
 | Evaluaciones | `evaluation.read` | ✅ | ✅ | ✅ | ✅ |
@@ -914,6 +910,11 @@ flowchart TD
 
 ## 10. Horarios
 
+> **Estado vigente (ADR-0022):** el módulo de Aulas se retiró y la creación de
+> bloques se simplificó. Las secciones 10.2–10.4 describen el diagnóstico
+> previo y se conservan como histórico; la descripción vigente es la de
+> «Estado actual» al final de esta sección.
+
 Feature `/scheduling` — 5 pantallas. Modelo: **aula** + **bloque horario** (curso,
 materia, docente, día, franja, lapso opcional).
 
@@ -923,7 +924,7 @@ materia, docente, día, franja, lapso opcional).
 |---|---|
 | Componente | `scheduling/home/home.component.ts:7` |
 | Rol | Todos (`schedule.read`); banner solo para `teacher` |
-| Sale hacia | `/classrooms`, `/schedule-slots` |
+| Sale hacia | `/scheduling/schedule-slots` |
 | API | Ninguna |
 
 Copy del banner para docente incluye jerga interna: “(per **TeacherScope**)”.
@@ -1010,6 +1011,27 @@ flowchart TD
 | Escritura visible para `teacher`/`administrative` | `classrooms-list.html:8-15`; `schedule-slots-list.html:8-15` | 403 |
 | Borrado en silencio y `editError` reutilizado | `classroom-detail.ts:158-160`; `schedule-slot-detail.ts:218-225` | El usuario cree que borró |
 | Cerrar con backdrop/ESC descarta el wizard de 3 pasos sin confirmar | `form-dialog.ts:99-104` | Pérdida de datos |
+
+### 10.5 Estado actual tras ADR-0022
+
+- **Navegación:** un único enlace «Horarios» (`/scheduling/schedule-slots`).
+  Las antiguas URLs `/scheduling/classrooms[/:id]` redirigen a Horarios.
+- **Filtros:** Año escolar (activo por defecto) y Curso. La grilla semanal es
+  la vista por defecto; la lista sigue disponible como vista secundaria.
+- **Alta:** si hay curso seleccionado, el modal toma ese curso y solo pide
+  **Materia del curso, Día, Hora inicio y Hora fin** (4 campos). Si el filtro
+  está en «Todos», el modal muestra además el selector de Curso. El docente se
+  muestra como texto de solo lectura, deducido de la asignación `primary`
+  activa; si no hay, un aviso inline indica que se asigne en
+  Matrícula › Asignaciones y el envío se bloquea sin deshabilitar el botón.
+- **Bloque anual:** en Preescolar y Primaria no se ofrece «Lapso»; `term_id`
+  queda `null`.
+- **Persistencia:** `POST /schedule-slots` no envía `teacher_assignment_id`;
+  el backend resuelve el docente y deriva el año del curso. El payload de aulas
+  no existe y el contrato ya no expone `classroom_id` ni los códigos de error
+  de aula.
+- **Docente:** «Mi Horario» conserva su alcance por `TeacherScope` y ya no
+  muestra columna ni badge de aula.
 
 ---
 
@@ -1430,11 +1452,11 @@ frontend (`xxx.read` / `xxx.manage`).
 
 | Método | Path | Permiso |
 |---|---|---|
-| GET/POST | `/classrooms` · GET/PATCH/DELETE `/{id}` | `classroom.read` / `.manage` |
 | GET/POST | `/schedule-slots` · GET/PATCH/DELETE `/{id}` | `schedule.read` / `.manage` |
 
-Filtros de `/schedule-slots` soportados y no usados por la UI: `school_year_id`,
-`term_id`, `course_id`, `teacher_employee_id`, `classroom_id`, `day_of_week`.
+Filtros vigentes de `/schedule-slots`: `school_year_id`, `course_id`, `q` (día,
+curso, materia o docente) y `day_of_week`. El docente se deduce en el backend
+de la asignación `primary` activa de la materia.
 
 ### Calificaciones
 
