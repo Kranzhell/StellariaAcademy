@@ -39,9 +39,9 @@ const PAGE_SIZE = 25;
 // =============================================================================
 
 const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: 'V', label: 'Venezolano (V)' },
-  { value: 'E', label: 'Extranjero (E)' },
-  { value: 'P', label: 'Pasaporte (P)' },
+  { value: 'V', label: 'V' },
+  { value: 'E', label: 'E' },
+  { value: 'P', label: 'P' },
 ];
 
 @Component({
@@ -105,9 +105,11 @@ export class GuardiansListComponent {
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
-      validators: [documentNumberValidator()],
+      validators: [Validators.required, documentNumberValidator()],
     }),
     occupation: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
   });
 
   constructor() {
@@ -189,6 +191,8 @@ export class GuardiansListComponent {
       document_type: 'V',
       document_number: '',
       occupation: '',
+      phone: '',
+      email: '',
     });
     this.createOpen.set(true);
   }
@@ -203,6 +207,13 @@ export class GuardiansListComponent {
     if (registerNew) {
       this.selectedPerson.set(null);
     }
+  }
+
+  /** «No registrada aún» abre directo el alta nueva con la cédula escrita. */
+  protected startNewFromLookup(): void {
+    const { document_type, document_number } = this.createForm.getRawValue();
+    this.setRegisterNew(true);
+    this.createForm.patchValue({ document_type, document_number });
   }
 
   /** El lookup ya bloquea a quien tiene perfil; aquí solo guardamos la id. */
@@ -234,9 +245,13 @@ export class GuardiansListComponent {
         this.createError.set('Completa nombres y apellidos de la persona nueva.');
         return;
       }
-      if (this.createForm.controls.document_number.invalid) {
+      if (
+        this.createForm.controls.document_number.invalid ||
+        this.createForm.controls.email.invalid
+      ) {
         this.createForm.controls.document_number.markAsTouched();
-        this.createError.set('Revisa el número de documento.');
+        this.createForm.controls.email.markAsTouched();
+        this.createError.set('Revisa el documento y el correo del representante.');
         return;
       }
     } else if (!this.selectedPerson()) {
@@ -253,6 +268,8 @@ export class GuardiansListComponent {
               last_names: raw.last_names.trim(),
               document_type: document.document_type,
               document_number: document.document_number,
+              phone: raw.phone.trim() || undefined,
+              email: raw.email.trim() || undefined,
             },
           }
         : { person_id: this.selectedPerson()!.id }),

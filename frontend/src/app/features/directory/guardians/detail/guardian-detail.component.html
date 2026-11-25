@@ -33,7 +33,7 @@
           (click)="personEditOpen.set(true)"
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:border-(--stl-accent-solid) hover:text-(--stl-accent-solid) transition-colors">
           <stl-icon name="assignment_ind" class="text-lg" />
-          Editar datos personales
+          Editar cédula y contacto
         </button>
         }
         @if (canManage()) {
@@ -150,6 +150,7 @@
   <stl-person-edit-dialog
     [person]="g.person"
     [open]="personEditOpen()"
+    [documentRequired]="true"
     (saved)="onPersonSaved($event)"
     (openChange)="personEditOpen.set($event)" />
 }

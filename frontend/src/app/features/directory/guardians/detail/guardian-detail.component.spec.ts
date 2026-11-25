@@ -20,8 +20,8 @@ const guardian: GuardianResponse = {
     id: '00000000-0000-0000-0000-000000000010',
     first_names: 'Ana',
     last_names: 'Lovelace',
-    document_type: null,
-    document_number: null,
+    document_type: 'V',
+    document_number: '12345678',
     birth_date: null,
     gender: 'female',
     address: null,
@@ -179,6 +179,7 @@ describe('GuardianDetailComponent', () => {
 
       const dialog = fixture.debugElement.query(By.css('stl-person-edit-dialog'));
       expect(dialog).not.toBeNull();
+      expect(dialog.componentInstance.documentRequired()).toBe(true);
       const address = dialog.query(By.css('#person-edit-address')).nativeElement as HTMLInputElement;
       expect(address.value).toBe('');
       address.value = 'Avenida Bolívar';

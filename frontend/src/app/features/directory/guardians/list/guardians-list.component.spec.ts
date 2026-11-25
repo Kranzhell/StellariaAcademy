@@ -114,6 +114,21 @@ describe('GuardiansListComponent', () => {
     fixture.detectChanges();
   }
 
+  /** El buscador no encontró a la persona: deja el lookup en `notFound`. */
+  function lookupNotFound(): void {
+    vi.useFakeTimers();
+    const input = fixture.debugElement.query(By.css('stl-person-lookup input'))
+      .nativeElement as HTMLInputElement;
+    input.value = '14820310';
+    input.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === `${environment.apiBaseUrl}/people/search`)
+      .flush({ items: [] });
+    vi.useRealTimers();
+    fixture.detectChanges();
+  }
+
   function submit(): void {
     const button = fixture.debugElement.query(By.css('stl-form-dialog button[type="submit"]'))
       .nativeElement as HTMLButtonElement;
@@ -218,7 +233,7 @@ describe('GuardiansListComponent', () => {
       http.expectNone(`${environment.apiBaseUrl}/guardians`);
     });
 
-    it('registers a brand new person with inline document + occupation', async () => {
+    it('registers a brand new person with required document, contact and occupation', async () => {
       await createComponent();
       openDialog();
       fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
@@ -229,8 +244,10 @@ describe('GuardiansListComponent', () => {
         first_names: 'Rosa',
         last_names: 'Nueva',
         document_type: 'V',
-        document_number: '',
+        document_number: '14820310',
         occupation: 'Madre',
+        phone: '0424-1234567',
+        email: 'rosa@example.com',
       });
       fixture.detectChanges();
       submit();
@@ -239,12 +256,48 @@ describe('GuardiansListComponent', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body.person.first_names).toBe('Rosa');
       expect(req.request.body.person.last_names).toBe('Nueva');
-      expect(req.request.body.person.document_type).toBeUndefined();
-      expect(req.request.body.person.document_number).toBeUndefined();
+      expect(req.request.body.person.document_type).toBe('V');
+      expect(req.request.body.person.document_number).toBe('14820310');
+      expect(req.request.body.person.phone).toBe('0424-1234567');
+      expect(req.request.body.person.email).toBe('rosa@example.com');
       expect(req.request.body.occupation).toBe('Madre');
       req.flush(guardian('00000000-0000-0000-0000-000000000556', 'Madre'));
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
+    });
+
+    it('abre el alta nueva desde «No registrada aún» con la cédula precargada', async () => {
+      await createComponent();
+      openDialog();
+      lookupNotFound();
+
+      const continuar = fixture.debugElement.queryAll(By.css('button')).find((b) =>
+        b.nativeElement.textContent.includes('Continuar con datos nuevos'),
+      );
+      expect(continuar).toBeTruthy();
+      continuar!.nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      expect(component['registerNew']()).toBe(true);
+      expect(component['createForm'].controls.document_number.value).toBe('14820310');
+      expect(fixture.debugElement.query(By.css('#gua-document-number'))).not.toBeNull();
+    });
+
+    it('no envía el alta sin cédula y deja el error visible en el diálogo', async () => {
+      await createComponent();
+      openDialog();
+      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      component['createForm'].patchValue({ first_names: 'Rosa', last_names: 'Nueva' });
+      fixture.detectChanges();
+      submit();
+
+      http.expectNone(`${environment.apiBaseUrl}/guardians`);
+      expect(fixture.nativeElement.textContent).toContain('Revisa el documento y el correo');
+      expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
     });
 
     it('surfaces the server error inside the dialog when the POST fails', async () => {
@@ -253,7 +306,11 @@ describe('GuardiansListComponent', () => {
       fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
       fixture.detectChanges();
       const component = fixture.componentInstance;
-      component['createForm'].patchValue({ first_names: 'Ana', last_names: 'Lovelace' });
+      component['createForm'].patchValue({
+        first_names: 'Ana',
+        last_names: 'Lovelace',
+        document_number: '14820310',
+      });
       fixture.detectChanges();
 
       submit();
