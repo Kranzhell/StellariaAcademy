@@ -2,7 +2,15 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime } from 'rxjs';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  startWith,
+  switchMap,
+} from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -22,7 +30,6 @@ import {
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
-import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -32,10 +39,9 @@ const PAGE_SIZE = 25;
 // GuardiansListComponent
 // =============================================================================
 // Listado paginado de representantes con búsqueda en servidor. El alta es un
-// `stl-form-dialog` directo (sin wizard): primero se busca la persona por
-// documento; si ya es representante el lookup muestra su ficha (bloquea el
-// duplicado), si no lo es se usa esta persona. También se puede registrar una
-// persona nueva con campos inline.
+// `stl-form-dialog` con TODOS los campos visibles desde el primer momento: al
+// escribir la cédula se comprueba en segundo plano si ya existe como persona
+// (aviso pasivo con enlace a su ficha o botón «Usar sus datos»).
 // =============================================================================
 
 const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
@@ -51,7 +57,6 @@ const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
     RouterLink,
     FormDialogComponent,
     IconComponent,
-    PersonLookupComponent,
     SelectComponent,
     TextInputComponent,
   ],
@@ -94,10 +99,10 @@ export class GuardiansListComponent {
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
-  /** Persona ya existente elegida con «Usar esta persona». */
+  /** Persona ya existente elegida con «Usar sus datos». */
   protected readonly selectedPerson = signal<PersonSearchHit | null>(null);
-  /** Alterna entre reutilizar una persona y registrar una nueva inline. */
-  protected readonly registerNew = signal(false);
+  /** Coincidencia pasiva de la cédula escrita en el formulario. */
+  protected readonly documentMatch = signal<PersonSearchHit | null>(null);
 
   protected readonly createForm = new FormGroup({
     first_names: new FormControl('', { nonNullable: true }),
@@ -119,6 +124,33 @@ export class GuardiansListComponent {
         this.searchTerm.set(value.trim());
         this.reload();
       });
+
+    // Chequeo pasivo: al escribir la cédula se consulta `/people/search` en
+    // segundo plano para avisar de duplicados sin añadir ningún paso al alta.
+    this.createForm.valueChanges
+      .pipe(
+        startWith(null),
+        debounceTime(350),
+        map(() => this.createForm.getRawValue()),
+        map(({ document_type, document_number }) => ({
+          document_type,
+          document_number: document_number.replace(/[\s.\-_]/g, '').trim(),
+        })),
+        distinctUntilChanged(
+          (a, b) =>
+            a.document_type === b.document_type && a.document_number === b.document_number,
+        ),
+        switchMap((document) => {
+          if (this.selectedPerson() || document.document_number.length < 4) {
+            return of<{ items: PersonSearchHit[] }>({ items: [] });
+          }
+          return this.directory
+            .searchPeople(document)
+            .pipe(catchError(() => of({ items: [] })));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((response) => this.documentMatch.set(response.items[0] ?? null));
 
     this.loadPage(1);
   }
@@ -183,8 +215,8 @@ export class GuardiansListComponent {
 
   protected openCreateDialog(): void {
     this.createError.set(null);
+    this.documentMatch.set(null);
     this.selectedPerson.set(null);
-    this.registerNew.set(false);
     this.createForm.reset({
       first_names: '',
       last_names: '',
@@ -199,46 +231,47 @@ export class GuardiansListComponent {
 
   protected closeCreateDialog(): void {
     this.createOpen.set(false);
-  }
-
-  protected setRegisterNew(registerNew: boolean): void {
     this.createError.set(null);
-    this.registerNew.set(registerNew);
-    if (registerNew) {
-      this.selectedPerson.set(null);
-    }
+    this.documentMatch.set(null);
+    this.selectedPerson.set(null);
   }
 
-  /** «No registrada aún» abre directo el alta nueva con la cédula escrita. */
-  protected startNewFromLookup(): void {
-    const { document_type, document_number } = this.createForm.getRawValue();
-    this.setRegisterNew(true);
-    this.createForm.patchValue({ document_type, document_number });
-  }
-
-  /** El lookup ya bloquea a quien tiene perfil; aquí solo guardamos la id. */
-  protected onPersonSelected(person: PersonSearchHit): void {
+  /** Reutiliza la persona detectada: oculta su identidad y deja solo Ocupación. */
+  protected useExistingPerson(): void {
+    const match = this.documentMatch();
+    if (!match) return;
     this.createError.set(null);
-    this.selectedPerson.set(person);
-  }
-
-  /** Sincroniza el documento escrito en el lookup con el alta nueva inline. */
-  protected onDocumentChange(document: {
-    document_type: DocumentType;
-    document_number: string;
-  }): void {
+    this.selectedPerson.set(match);
     this.createForm.patchValue({
-      document_type: document.document_type,
-      document_number: document.document_number,
+      first_names: match.first_names,
+      last_names: match.last_names,
+      document_type: match.document_type ?? 'V',
+      document_number: match.document_number ?? '',
+      phone: match.phone ?? '',
+      email: match.email ?? '',
     });
+    this.documentMatch.set(null);
+  }
+
+  protected undoUseExistingPerson(): void {
+    this.createError.set(null);
+    this.selectedPerson.set(null);
   }
 
   protected submitCreate(): void {
     if (this.createSubmitting()) return;
     this.createError.set(null);
 
+    if (this.documentMatch()?.profiles.guardian) {
+      this.createError.set(
+        'Esta cédula ya pertenece a un representante. Abre su ficha o cancela el alta.',
+      );
+      return;
+    }
+
     const raw = this.createForm.getRawValue();
-    if (this.registerNew()) {
+    const existing = this.selectedPerson();
+    if (!existing) {
       if (!raw.first_names.trim() || !raw.last_names.trim()) {
         this.createForm.controls.first_names.markAsTouched();
         this.createForm.controls.last_names.markAsTouched();
@@ -254,15 +287,13 @@ export class GuardiansListComponent {
         this.createError.set('Revisa el documento y el correo del representante.');
         return;
       }
-    } else if (!this.selectedPerson()) {
-      this.createError.set('Busca una persona y pulsa «Usar esta persona» para continuar.');
-      return;
     }
 
     const document = optionalDocumentPayload(raw);
     const request: CreateGuardianRequest = {
-      ...(this.registerNew()
-        ? {
+      ...(existing
+        ? { person_id: existing.id }
+        : {
             person: {
               first_names: raw.first_names.trim(),
               last_names: raw.last_names.trim(),
@@ -271,8 +302,7 @@ export class GuardiansListComponent {
               phone: raw.phone.trim() || undefined,
               email: raw.email.trim() || undefined,
             },
-          }
-        : { person_id: this.selectedPerson()!.id }),
+          }),
       occupation: raw.occupation.trim() || undefined,
     };
 

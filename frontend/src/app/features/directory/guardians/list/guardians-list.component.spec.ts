@@ -97,35 +97,13 @@ describe('GuardiansListComponent', () => {
     fixture.detectChanges();
   }
 
-  /** Escribe un documento en el lookup y resuelve la búsqueda en servidor. */
-  function findPerson(hit: PersonSearchHit): void {
-    vi.useFakeTimers();
-    const input = fixture.debugElement.query(By.css('stl-person-lookup input'))
-      .nativeElement as HTMLInputElement;
-    input.value = '14820310';
-    input.dispatchEvent(new Event('input'));
-    vi.advanceTimersByTime(500);
-    fixture.detectChanges();
-    const req = http.expectOne(
-      (r) => r.url === `${environment.apiBaseUrl}/people/search`,
-    );
-    req.flush({ items: [hit] });
-    vi.useRealTimers();
-    fixture.detectChanges();
-  }
-
-  /** El buscador no encontró a la persona: deja el lookup en `notFound`. */
-  function lookupNotFound(): void {
-    vi.useFakeTimers();
-    const input = fixture.debugElement.query(By.css('stl-person-lookup input'))
-      .nativeElement as HTMLInputElement;
-    input.value = '14820310';
-    input.dispatchEvent(new Event('input'));
-    vi.advanceTimersByTime(500);
+  /** Escribe la cédula y resuelve el chequeo pasivo de `/people/search`. */
+  async function passiveLookup(hit: PersonSearchHit | null): Promise<void> {
+    fixture.componentInstance['createForm'].controls.document_number.setValue('14820310');
+    await new Promise((resolve) => setTimeout(resolve, 400));
     fixture.detectChanges();
     http.expectOne((r) => r.url === `${environment.apiBaseUrl}/people/search`)
-      .flush({ items: [] });
-    vi.useRealTimers();
+      .flush({ items: hit ? [hit] : [] });
     fixture.detectChanges();
   }
 
@@ -177,28 +155,31 @@ describe('GuardiansListComponent', () => {
   });
 
   describe('create guardian dialog', () => {
-    it('opens the direct form dialog (no wizard)', async () => {
+    it('muestra todos los campos de una vez, con el documento antes que los nombres', async () => {
       await createComponent();
       openDialog();
       expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('stl-person-lookup'))).not.toBeNull();
-      expect(fixture.debugElement.query(By.css('[data-testid="wizard-next"]'))).toBeNull();
-      expect(fixture.debugElement.query(By.css('[data-testid="wizard-submit"]'))).toBeNull();
+      expect(fixture.debugElement.query(By.css('stl-person-lookup'))).toBeNull();
+      for (const id of ['gua-document-type', 'gua-document-number', 'gua-first-names', 'gua-last-names', 'gua-phone', 'gua-email', 'gua-occupation']) {
+        expect(fixture.debugElement.query(By.css(`#${id}`)), id).not.toBeNull();
+      }
+      const html = fixture.nativeElement.innerHTML as string;
+      expect(html.indexOf('gua-document-number')).toBeLessThan(html.indexOf('gua-first-names'));
+      expect(fixture.nativeElement.textContent).not.toContain('Documento de identidad (opcional)');
+      expect(fixture.debugElement.query(By.css('[data-testid="register-new"]'))).toBeNull();
     });
 
-    it('uses a found person without guardian profile and POSTs only person_id + occupation', async () => {
+    it('ofrece «Usar sus datos» si la cédula ya es persona y POSTea solo person_id', async () => {
       await createComponent();
       openDialog();
-      findPerson(personHit(false));
+      await passiveLookup(personHit(false));
 
-      const useButton = fixture.debugElement.queryAll(By.css('button')).find((b) =>
-        b.nativeElement.textContent.includes('Usar esta persona'),
-      );
-      expect(useButton).toBeTruthy();
-      useButton!.nativeElement.click();
-      fixture.detectChanges();
-      expect(fixture.debugElement.query(By.css('[data-testid="selected-person"]')).nativeElement.textContent)
+      expect(fixture.debugElement.query(By.css('[data-testid="existing-person"]')).nativeElement.textContent)
         .toContain('Rosa Nueva');
+      fixture.debugElement.query(By.css('[data-testid="use-existing-person"]')).nativeElement.click();
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('[data-testid="selected-person"]'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('#gua-first-names'))).toBeNull();
 
       const component = fixture.componentInstance;
       component['createForm'].controls.occupation.setValue('Abuela');
@@ -217,27 +198,40 @@ describe('GuardiansListComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('Rosa Nueva');
     });
 
-    it('blocks a person already registered as guardian with badge and profile link', async () => {
+    it('«Deshacer» devuelve los campos de identidad tras usar una persona', async () => {
       await createComponent();
       openDialog();
-      findPerson(personHit(true));
+      await passiveLookup(personHit(false));
+      fixture.debugElement.query(By.css('[data-testid="use-existing-person"]')).nativeElement.click();
+      fixture.detectChanges();
 
-      const badge = fixture.debugElement.query(By.css('[data-testid="lookup-already"]'));
-      expect(badge.nativeElement.textContent).toContain('Ya es representante');
+      fixture.debugElement.query(By.css('[data-testid="undo-existing-person"]')).nativeElement.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance['selectedPerson']()).toBeNull();
+      expect(fixture.debugElement.query(By.css('#gua-first-names'))).not.toBeNull();
+      expect(fixture.debugElement.query(By.css('#gua-document-number'))).not.toBeNull();
+    });
+
+    it('bloquea el alta si la cédula ya pertenece a un representante', async () => {
+      await createComponent();
+      openDialog();
+      await passiveLookup(personHit(true));
+
+      const banner = fixture.debugElement.query(By.css('[data-testid="already-guardian"]'));
+      expect(banner.nativeElement.textContent).toContain('Ya es representante');
       expect(fixture.debugElement.query(By.css('a[href="/directory/guardians/gua-99"]'))).not.toBeNull();
-      expect(fixture.nativeElement.textContent).not.toContain('Usar esta persona');
 
       submit();
       expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
-      expect(fixture.nativeElement.textContent).toContain('Usar esta persona');
+      expect(fixture.nativeElement.textContent).toContain('ya pertenece a un representante');
       http.expectNone(`${environment.apiBaseUrl}/guardians`);
     });
 
     it('registers a brand new person with required document, contact and occupation', async () => {
       await createComponent();
       openDialog();
-      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
-      fixture.detectChanges();
+      await passiveLookup(null);
 
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
@@ -266,29 +260,29 @@ describe('GuardiansListComponent', () => {
       expect(fixture.debugElement.query(By.css('dialog[open]'))).toBeNull();
     });
 
-    it('abre el alta nueva desde «No registrada aún» con la cédula precargada', async () => {
+    it('limpia el aviso pasivo y la persona elegida al cerrar y reabrir el modal', async () => {
       await createComponent();
       openDialog();
-      lookupNotFound();
-
-      const continuar = fixture.debugElement.queryAll(By.css('button')).find((b) =>
-        b.nativeElement.textContent.includes('Continuar con datos nuevos'),
-      );
-      expect(continuar).toBeTruthy();
-      continuar!.nativeElement.click();
+      await passiveLookup(personHit(false));
+      fixture.debugElement.query(By.css('[data-testid="use-existing-person"]')).nativeElement.click();
       fixture.detectChanges();
+      expect(fixture.componentInstance['selectedPerson']()).not.toBeNull();
 
-      const component = fixture.componentInstance;
-      expect(component['registerNew']()).toBe(true);
-      expect(component['createForm'].controls.document_number.value).toBe('14820310');
-      expect(fixture.debugElement.query(By.css('#gua-document-number'))).not.toBeNull();
+      fixture.componentInstance['closeCreateDialog']();
+      fixture.detectChanges();
+      expect(fixture.componentInstance['documentMatch']()).toBeNull();
+      expect(fixture.componentInstance['selectedPerson']()).toBeNull();
+
+      fixture.componentInstance['openCreateDialog']();
+      fixture.detectChanges();
+      expect(fixture.componentInstance['documentMatch']()).toBeNull();
+      expect(fixture.componentInstance['selectedPerson']()).toBeNull();
+      expect(fixture.debugElement.query(By.css('#gua-first-names'))).not.toBeNull();
     });
 
     it('no envía el alta sin cédula y deja el error visible en el diálogo', async () => {
       await createComponent();
       openDialog();
-      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
-      fixture.detectChanges();
 
       const component = fixture.componentInstance;
       component['createForm'].patchValue({ first_names: 'Rosa', last_names: 'Nueva' });
@@ -303,8 +297,6 @@ describe('GuardiansListComponent', () => {
     it('surfaces the server error inside the dialog when the POST fails', async () => {
       await createComponent();
       openDialog();
-      fixture.debugElement.query(By.css('[data-testid="register-new"]')).nativeElement.click();
-      fixture.detectChanges();
       const component = fixture.componentInstance;
       component['createForm'].patchValue({
         first_names: 'Ana',

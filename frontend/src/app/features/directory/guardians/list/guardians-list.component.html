@@ -114,64 +114,61 @@
     (ngSubmit)="submitCreate()"
     class="flex flex-col gap-4"
     novalidate>
-    @if (!registerNew()) {
-      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
-          Buscar persona
-        </legend>
-        <p class="text-xs leading-relaxed text-(--stl-ink-muted)">
-          Busca por documento. Si la persona ya es representante verás su ficha; si no, podrás usar sus datos.
-        </p>
-        <stl-person-lookup
-          context="guardian"
-          [blockExistingGuardian]="true"
-          [documentType]="createForm.controls.document_type.value"
-          [documentNumber]="createForm.controls.document_number.value"
-          (reuse)="onPersonSelected($event)"
-          (documentChange)="onDocumentChange($event)"
-          (createNew)="startNewFromLookup()" />
+    @if (documentMatch(); as match) {
+      @if (match.profiles.guardian; as guardian) {
+        <div
+          data-testid="already-guardian"
+          class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-[13px] text-(--stl-danger)">
+          <stl-icon name="error" class="text-base" />
+          Ya es representante:
+          <span class="font-medium">{{ match.first_names }} {{ match.last_names }}</span>
+          <a
+            [routerLink]="['/directory/guardians', guardian.id]"
+            class="font-semibold underline underline-offset-2">
+            Ver ficha
+          </a>
+        </div>
+      } @else {
+        <div
+          data-testid="existing-person"
+          class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px] text-(--stl-info)">
+          <stl-icon name="how_to_reg" class="text-base" />
+          Ya está registrada como persona:
+          <span class="font-medium text-(--stl-ink)">{{ match.first_names }} {{ match.last_names }}</span>
+          <button
+            type="button"
+            data-testid="use-existing-person"
+            (click)="useExistingPerson()"
+            class="font-semibold underline underline-offset-2">
+            Usar sus datos
+          </button>
+        </div>
+      }
+    }
 
-        @if (selectedPerson(); as person) {
-          <p data-testid="selected-person" class="rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-sm text-(--stl-info)">
-            Usando a
-            <span class="font-medium text-(--stl-ink)">{{ person.first_names }} {{ person.last_names }}</span>
-            <span class="tabular-nums">· {{ person.document_type }} {{ person.document_number }}</span>
-          </p>
-        }
-
+    @if (selectedPerson(); as person) {
+      <div
+        data-testid="selected-person"
+        class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px] text-(--stl-info)">
+        Usando los datos de
+        <span class="font-medium text-(--stl-ink)">{{ person.first_names }} {{ person.last_names }}</span>
+        <span class="tabular-nums">· {{ person.document_type }} {{ person.document_number }}</span>
         <button
           type="button"
-          data-testid="register-new"
-          (click)="setRegisterNew(true)"
-          class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-3 text-[13px] font-medium text-(--stl-ink) transition-colors hover:bg-(--stl-sunken)">
-          <stl-icon name="person_add" class="text-base" />
-          Nuevo representante
+          data-testid="undo-existing-person"
+          (click)="undoUseExistingPerson()"
+          class="font-semibold underline underline-offset-2">
+          Deshacer
         </button>
-      </fieldset>
-    } @else {
-      <fieldset class="flex flex-col gap-3 border border-(--stl-border-subtle) rounded-xl p-4">
-        <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
-          Persona nueva
-        </legend>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <stl-text-input
-            inputId="gua-first-names"
-            label="Nombres"
-            [required]="true"
-            autocomplete="given-name"
-            [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
-            [touched]="createForm.controls.first_names.touched"
-            [formControl]="createForm.controls.first_names" />
-          <stl-text-input
-            inputId="gua-last-names"
-            label="Apellidos"
-            [required]="true"
-            autocomplete="family-name"
-            [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
-            [touched]="createForm.controls.last_names.touched"
-            [formControl]="createForm.controls.last_names" />
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2">
+      </div>
+    }
+
+    <fieldset class="flex flex-col gap-3 rounded-xl border border-(--stl-border-subtle) p-4">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+        Datos del representante
+      </legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        @if (!selectedPerson()) {
           <stl-select
             inputId="gua-document-type"
             label="Tipo de documento"
@@ -189,6 +186,22 @@
             [touched]="createForm.controls.document_number.touched"
             [formControl]="createForm.controls.document_number" />
           <stl-text-input
+            inputId="gua-first-names"
+            label="Nombres"
+            [required]="true"
+            autocomplete="given-name"
+            [invalid]="createForm.controls.first_names.invalid && createForm.controls.first_names.touched"
+            [touched]="createForm.controls.first_names.touched"
+            [formControl]="createForm.controls.first_names" />
+          <stl-text-input
+            inputId="gua-last-names"
+            label="Apellidos"
+            [required]="true"
+            autocomplete="family-name"
+            [invalid]="createForm.controls.last_names.invalid && createForm.controls.last_names.touched"
+            [touched]="createForm.controls.last_names.touched"
+            [formControl]="createForm.controls.last_names" />
+          <stl-text-input
             inputId="gua-phone"
             label="Teléfono"
             type="tel"
@@ -202,22 +215,13 @@
             [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
             [touched]="createForm.controls.email.touched"
             [formControl]="createForm.controls.email" />
-        </div>
-        <button
-          type="button"
-          data-testid="search-existing"
-          (click)="setRegisterNew(false)"
-          class="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-(--stl-accent-text) hover:underline">
-          <stl-icon name="arrow_back" class="text-sm" />
-          Buscar una persona registrada
-        </button>
-      </fieldset>
-    }
-
-    <stl-text-input
-      inputId="gua-occupation"
-      label="Ocupación"
-      helperText="Opcional. Profesión u oficio del representante."
-      [formControl]="createForm.controls.occupation" />
+        }
+        <stl-text-input
+          inputId="gua-occupation"
+          label="Ocupación"
+          helperText="Opcional. Profesión u oficio del representante."
+          [formControl]="createForm.controls.occupation" />
+      </div>
+    </fieldset>
   </form>
 </stl-form-dialog>
