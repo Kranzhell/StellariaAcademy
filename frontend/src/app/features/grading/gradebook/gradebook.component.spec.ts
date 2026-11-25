@@ -805,6 +805,53 @@ describe('GradebookComponent', () => {
     expect(grading.getGradebook).not.toHaveBeenCalledWith('cs-2', 't-2');
   });
 
+  it('en auditoría deja solo Curso y Lapso, un banner y sin checkbox de docente', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockReturnValue(
+      of(payload({ can_write: false, term: { ...payload().term, is_open: false } })),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const query = (testId: string) => host.querySelector(`[data-testid="${testId}"]`);
+
+    expect(query('subject-select')).toBeNull();
+    expect(query('course-select')).not.toBeNull();
+    expect(query('term-select')).not.toBeNull();
+    expect(query('readonly-toggle')).toBeNull();
+    expect(host.querySelectorAll('[data-testid="audit-mode-bar"]').length).toBe(1);
+    expect(query('homeroom-banner')).toBeNull();
+    expect(query('audit-subtitle')?.textContent).toContain('3.er Grado — Sección A');
+    expect(query('audit-subtitle')?.textContent).toContain('Cualitativa E/B/R/A (Primaria)');
+    expect(query('audit-subtitle')?.textContent).not.toContain('Matemática');
+    const reportCards = query('audit-report-cards') as HTMLAnchorElement;
+    expect(reportCards.getAttribute('href')).toContain('course_id=c-1');
+    expect(reportCards.getAttribute('href')).toContain('term_id=t-1');
+  });
+
+  it('muestra el checkbox de especialidades únicamente al Docente Guía', () => {
+    scope.isTeacher = () => true;
+    scope.isHomeroom = () => true;
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const guide = TestBed.createComponent(GradebookComponent);
+    guide.componentRef.setInput('courseSubjectId', 'cs-1');
+    guide.componentRef.setInput('termId', 't-1');
+    guide.detectChanges();
+    expect(guide.nativeElement.querySelector('[data-testid="readonly-toggle"]')).not.toBeNull();
+    guide.destroy();
+
+    scope.isHomeroom = () => false;
+    const specialist = TestBed.createComponent(GradebookComponent);
+    specialist.componentRef.setInput('courseSubjectId', 'cs-1');
+    specialist.componentRef.setInput('termId', 't-1');
+    specialist.detectChanges();
+    expect(specialist.nativeElement.querySelector('[data-testid="readonly-toggle"]')).toBeNull();
+  });
+
   function primaryPayload(): GradebookResponse {
     return payload({
       course_subject: { ...payload().course_subject, grading_regime: 'qualitative_primary' },

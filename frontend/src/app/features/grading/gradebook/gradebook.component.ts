@@ -178,6 +178,19 @@ export class GradebookComponent implements OnInit {
       '',
   );
 
+  /** Lapso legible del selector, sin depender de la planilla ya cargada. */
+  protected readonly selectedTermLabel = computed(() => {
+    const fromOptions = this.termOptions().find((term) => term.value === this.selectedTermId());
+    if (fromOptions) return fromOptions.label;
+    const term = this.payload()?.term;
+    return term ? `Lapso ${term.term_number}` : '';
+  });
+
+  /** «Ver materias de especialidad…» es exclusivo del Docente Guía. */
+  protected readonly showReadOnlyToggle = computed(
+    () => !this.auditMode() && this.scope.isHomeroom(),
+  );
+
   protected readonly fixedSubjectLabel = computed(
     () => this.payload()?.course_subject.subject_name ?? '',
   );
