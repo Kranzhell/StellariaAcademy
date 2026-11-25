@@ -67,12 +67,6 @@ export interface TeacherAssignmentSlotSummary {
   last_names: string | null;
 }
 
-export interface ClassroomSlotSummary {
-  id: string;
-  code: string;
-  name: string | null;
-}
-
 export interface ScheduleSlotResponse {
   id: string;
   school_year_id: string;
@@ -82,7 +76,6 @@ export interface ScheduleSlotResponse {
   teacher_assignment_id: string;
   /** Derivado de la asignación docente en el backend. */
   teacher_employee_id: string;
-  classroom_id: string | null;
   day_of_week: number;
   starts_at: string;
   ends_at: string;
@@ -93,19 +86,15 @@ export interface ScheduleSlotResponse {
   course: CourseSlotSummary | null;
   course_subject: CourseSubjectSlotSummary | null;
   teacher_assignment: TeacherAssignmentSlotSummary | null;
-  classroom: ClassroomSlotSummary | null;
 }
 
 /**
- * `school_year_id` y `teacher_employee_id` no se envían: el backend los deriva
- * del curso y de la asignación.
+ * El bloque es anual (`term_id = null`). El año, el docente y el empleado se
+ * derivan en el backend; el usuario solo elige curso, materia, día y franja.
  */
 export interface CreateScheduleSlotInput {
-  term_id?: string;
   course_id: string;
   course_subject_id: string;
-  teacher_assignment_id: string;
-  classroom_id?: string;
   day_of_week: number;
   starts_at: string;
   ends_at: string;
@@ -113,7 +102,6 @@ export interface CreateScheduleSlotInput {
 
 export interface UpdateScheduleSlotInput {
   term_id?: string | null;
-  classroom_id?: string | null;
   day_of_week?: number;
   starts_at?: string;
   ends_at?: string;
@@ -122,13 +110,12 @@ export interface UpdateScheduleSlotInput {
 export interface ListScheduleSlotsParams {
   page?: number;
   page_size?: number;
-  /** Búsqueda server-side por día, aula, curso, materia o docente. */
+  /** Búsqueda server-side por día, curso, materia o docente. */
   q?: string;
   school_year_id?: string;
   term_id?: string;
   course_id?: string;
   teacher_employee_id?: string;
-  classroom_id?: string;
   day_of_week?: number;
 }
 
@@ -139,10 +126,7 @@ export const SCHEDULE_ERROR_COPY: Readonly<Record<string, string>> = {
   course_schedule_conflict:
     'Ya hay un bloque horario que se solapa con este para el mismo curso.',
   teacher_schedule_conflict: 'El docente ya tiene un bloque horario que se solapa con este.',
-  classroom_schedule_conflict: 'El aula ya está reservada para un bloque que se solapa con este.',
-  classroom_code_taken: 'Ya existe un aula con ese código.',
-  classroom_not_active: 'El aula seleccionada ya no está activa.',
-  teacher_assignment_not_active: 'La asignación docente seleccionada ya no está activa.',
+  teacher_assignment_not_active: 'La materia no tiene un docente asignado activo.',
   school_year_closed: 'El año escolar está cerrado; no se permiten cambios.',
   validation_error: 'Los datos del bloque horario no son válidos.',
 };

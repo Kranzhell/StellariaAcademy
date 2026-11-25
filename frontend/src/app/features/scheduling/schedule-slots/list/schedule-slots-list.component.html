@@ -6,7 +6,7 @@
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
         <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Horarios</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Bloques horarios</h1>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Horarios</h1>
       </div>
       @if (canManage()) {
       <button
@@ -26,7 +26,7 @@
     class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-strong) rounded-xl p-4"
     aria-label="Filtros de horarios">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Filtros</h2>
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Ver horario de</h2>
       <div class="inline-flex rounded-lg border border-(--stl-border-subtle) overflow-hidden text-sm" role="group" aria-label="Vista de horarios">
         <button
           type="button"
@@ -46,30 +46,17 @@
         </button>
       </div>
     </div>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="grid gap-3 sm:grid-cols-2">
       <stl-select
         inputId="filter-school-year"
         label="Año escolar"
         [options]="filterSchoolYearOptions()"
         [formControl]="filterForm.controls.school_year_id" />
       <stl-select
-        inputId="filter-term"
-        label="Lapso"
-        [options]="filterTermOptions()"
-        helperText="Requiere elegir un año escolar."
-        [formControl]="filterForm.controls.term_id" />
-      <stl-select
         inputId="filter-course"
         label="Curso"
         [options]="filterCourseOptions()"
         [formControl]="filterForm.controls.course_id" />
-      @if (canFilterTeachers()) {
-        <stl-select
-          inputId="filter-teacher"
-          label="Docente"
-          [options]="filterTeacherOptions()"
-          [formControl]="filterForm.controls.teacher_employee_id" />
-      }
     </div>
     <div>
       <button
@@ -98,7 +85,7 @@
       <button
         type="button"
         (click)="retryLoad()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity">
+        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm hover:opacity-90 transition-opacity">
         <stl-icon name="refresh" class="text-base" />
         Reintentar
       </button>
@@ -107,13 +94,13 @@
     <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
       <stl-icon name="schedule" class="text-3xl block mb-2 opacity-60" />
       <p class="font-medium text-(--stl-ink)">No hay bloques horarios registrados todavía</p>
-      <p class="text-sm mt-1">Los bloques se crean al vincular una materia del curso con un día y una franja semanal.</p>
+      <p class="text-sm mt-1">Elige un curso y crea sus bloques con materia, día y franja.</p>
     </div>
   } @else if (viewMode() === 'grid') {
     @if (gridRows().length === 0) {
       <div data-testid="grid-empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <p class="font-medium text-(--stl-ink)">No hay bloques de lunes a viernes con estos filtros</p>
-        <p class="text-sm mt-1">Ajusta el año, el curso o el docente.</p>
+        <p class="text-sm mt-1">Ajusta el año o el curso.</p>
       </div>
     } @else {
       <div class="overflow-x-auto">
@@ -138,7 +125,6 @@
                         [routerLink]="['/scheduling/schedule-slots', s.id]"
                         class="flex flex-col gap-0.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) p-2 mb-1 last:mb-0 hover:border-(--stl-accent-solid) transition-colors">
                         <span class="font-medium text-(--stl-ink)">{{ subjectLabel(s) }}</span>
-                        <span class="text-xs text-(--stl-ink)">{{ courseLabel(s) }}</span>
                         <span class="text-xs text-(--stl-ink-muted)">{{ teacherLabel(s) }}</span>
                         <span class="text-xs text-(--stl-ink-muted) tabular-nums">{{ timeLabel(s.starts_at) }}–{{ timeLabel(s.ends_at) }}</span>
                       </a>
@@ -202,60 +188,32 @@
   (cancel)="closeCreateDialog()">
   <form [id]="createFormId" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4" novalidate>
     <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Año y curso</legend>
-      <div class="grid gap-3 sm:grid-cols-2">
+      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Nuevo bloque</legend>
+      @if (!createCourseFromFilter()) {
         <stl-select
-          inputId="slot-school-year"
-          label="Año escolar"
+          inputId="slot-course"
+          label="Curso"
           [required]="true"
-          [options]="schoolYearOptions()"
-          [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
-          [touched]="createForm.controls.school_year_id.touched"
-          [formControl]="createForm.controls.school_year_id" />
-        <stl-select
-          inputId="slot-term"
-          label="Lapso (opcional)"
-          helperText="Vacío para usar el año escolar completo."
-          [options]="termOptions()"
-          [invalid]="createForm.controls.term_id.invalid && createForm.controls.term_id.touched"
-          [touched]="createForm.controls.term_id.touched"
-          [formControl]="createForm.controls.term_id" />
-      </div>
-      <stl-select
-        inputId="slot-course"
-        label="Curso"
-        [required]="true"
-        helperText="Solo cursos del año escolar elegido."
-        [options]="courseOptions()"
-        [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
-        [touched]="createForm.controls.course_id.touched"
-        [formControl]="createForm.controls.course_id" />
-    </fieldset>
-
-    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Materia y docente</legend>
+          helperText="Solo cursos del año escolar elegido."
+          [options]="courseOptions()"
+          [invalid]="createForm.controls.course_id.invalid && createForm.controls.course_id.touched"
+          [touched]="createForm.controls.course_id.touched"
+          [formControl]="createForm.controls.course_id" />
+      }
       <stl-select
         inputId="slot-course-subject"
         label="Materia del curso"
         [required]="true"
-        helperText="Selecciona primero un curso para cargar las materias."
+        helperText="Selecciona primero un curso para cargar sus materias."
         [options]="courseSubjectOptions()"
         [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
         [touched]="createForm.controls.course_subject_id.touched"
         [formControl]="createForm.controls.course_subject_id" />
-      <stl-select
-        inputId="slot-teacher-assignment"
-        label="Asignación de docente"
-        [required]="true"
-        helperText="Selecciona primero una materia para cargar las asignaciones activas."
-        [options]="teacherAssignmentOptions()"
-        [invalid]="createForm.controls.teacher_assignment_id.invalid && createForm.controls.teacher_assignment_id.touched"
-        [touched]="createForm.controls.teacher_assignment_id.touched"
-        [formControl]="createForm.controls.teacher_assignment_id" />
-    </fieldset>
-
-    <fieldset class="flex flex-col gap-3 border border-(--stl-border-strong) rounded-xl p-4">
-      <legend class="px-2 text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Horario</legend>
+      @if (assignedTeacherLabel(); as teacherLabelText) {
+        <p data-testid="assigned-teacher" class="text-sm text-(--stl-ink-muted)">{{ teacherLabelText }}</p>
+      } @else if (noTeacherWarning(); as warning) {
+        <p data-testid="no-teacher-warning" role="status" class="text-sm text-(--stl-danger)">{{ warning }}</p>
+      }
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-select
           inputId="slot-day-of-week"
@@ -265,26 +223,26 @@
           [invalid]="createForm.controls.day_of_week.invalid && createForm.controls.day_of_week.touched"
           [touched]="createForm.controls.day_of_week.touched"
           [formControl]="createForm.controls.day_of_week" />
-      </div>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <stl-text-input
-          inputId="slot-starts-at"
-          label="Hora de inicio"
-          type="time"
-          [required]="true"
-          helperText="Formato HH:MM."
-          [invalid]="createForm.controls.starts_at.invalid && createForm.controls.starts_at.touched"
-          [touched]="createForm.controls.starts_at.touched"
-          [formControl]="createForm.controls.starts_at" />
-        <stl-text-input
-          inputId="slot-ends-at"
-          label="Hora de fin"
-          type="time"
-          [required]="true"
-          helperText="Debe ser estrictamente posterior a la hora de inicio."
-          [invalid]="createForm.controls.ends_at.invalid && createForm.controls.ends_at.touched"
-          [touched]="createForm.controls.ends_at.touched"
-          [formControl]="createForm.controls.ends_at" />
+        <div class="grid gap-3 sm:grid-cols-2">
+          <stl-text-input
+            inputId="slot-starts-at"
+            label="Hora de inicio"
+            type="time"
+            [required]="true"
+            helperText="Formato HH:MM."
+            [invalid]="createForm.controls.starts_at.invalid && createForm.controls.starts_at.touched"
+            [touched]="createForm.controls.starts_at.touched"
+            [formControl]="createForm.controls.starts_at" />
+          <stl-text-input
+            inputId="slot-ends-at"
+            label="Hora de fin"
+            type="time"
+            [required]="true"
+            helperText="Debe ser posterior a la hora de inicio."
+            [invalid]="createForm.controls.ends_at.invalid && createForm.controls.ends_at.touched"
+            [touched]="createForm.controls.ends_at.touched"
+            [formControl]="createForm.controls.ends_at" />
+        </div>
       </div>
       @if (timeRangeError(); as timeError) {
         <p data-testid="time-range-error" role="alert" class="text-sm text-(--stl-danger)">

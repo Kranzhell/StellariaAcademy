@@ -44,7 +44,6 @@ function slot(overrides: Partial<ScheduleSlotResponse> = {}): ScheduleSlotRespon
     course_subject_id: 'cs-1',
     teacher_assignment_id: 'ta-1',
     teacher_employee_id: 'teacher-1',
-    classroom_id: 'classroom-1',
     day_of_week: 1,
     starts_at: '09:00:00',
     ends_at: '10:00:00',
@@ -79,7 +78,6 @@ function slot(overrides: Partial<ScheduleSlotResponse> = {}): ScheduleSlotRespon
       first_names: 'Ana',
       last_names: 'Docente',
     },
-    classroom: { id: 'classroom-1', code: 'A-101', name: null },
     ...overrides,
   };
 }

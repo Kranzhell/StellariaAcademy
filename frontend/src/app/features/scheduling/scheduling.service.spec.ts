@@ -33,7 +33,6 @@ describe('SchedulingService', () => {
     const input: CreateScheduleSlotInput = {
       course_id: 'c1',
       course_subject_id: 'cs1',
-      teacher_assignment_id: 'ta1',
       day_of_week: 1,
       starts_at: '08:00:00',
       ends_at: '09:00:00',

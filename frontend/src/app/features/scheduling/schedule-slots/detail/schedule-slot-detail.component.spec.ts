@@ -20,7 +20,6 @@ const slot: ScheduleSlotResponse = {
   course_subject_id: '00000000-0000-0000-0000-0000000000c2',
   teacher_assignment_id: '00000000-0000-0000-0000-0000000000c3',
   teacher_employee_id: '00000000-0000-0000-0000-0000000000c7',
-  classroom_id: '00000000-0000-0000-0000-0000000000c4',
   day_of_week: 2,
   starts_at: '08:00:00',
   ends_at: '09:00:00',
@@ -51,7 +50,6 @@ const slot: ScheduleSlotResponse = {
     first_names: 'Ada',
     last_names: 'Lovelace',
   },
-  classroom: { id: '00000000-0000-0000-0000-0000000000c4', code: 'AULA-1', name: 'Aula 101' },
 };
 
 describe('ScheduleSlotDetailComponent', () => {
