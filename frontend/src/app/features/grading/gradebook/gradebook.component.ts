@@ -160,12 +160,13 @@ export class GradebookComponent implements OnInit {
    */
   protected readonly termOpen = computed(() => {
     const termId = this.selectedTermId();
+    if (!termId) return false;
     const term = this.payload()?.term;
-    if (term?.id === termId && termId) {
+    if (term?.id === termId) {
       return (term.is_open ?? true) || (term.force_open ?? false);
     }
     const option = this.termOptions().find((item) => item.value === termId);
-    return option ? (option.is_open ?? true) : true;
+    return option ? (option.is_open ?? true) : false;
   });
 
   protected readonly visibleSubjects = computed(() =>

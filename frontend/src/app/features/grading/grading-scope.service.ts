@@ -9,6 +9,7 @@ import {
   shareReplay,
   startWith,
   switchMap,
+  take,
 } from 'rxjs';
 
 import { Role } from '@core/auth/permissions';
@@ -126,7 +127,11 @@ export class GradingScopeService {
   /** Cursos disponibles para el rol actual. */
   courseOptions(): Observable<ScopeCourse[]> {
     if (this.isTeacher()) {
+      // `myScope$` se mantiene vivo para la sesión (shareReplay sobre un
+      // Subject): estos consumidores puntuales deben completar con el primer
+      // valor, o un forkJoin se queda esperando para siempre.
       return this.myScope$.pipe(
+        take(1),
         map((scope) => {
           const seen = new Set<string>();
           const courses: ScopeCourse[] = [];
@@ -180,6 +185,7 @@ export class GradingScopeService {
   courseSubjects(courseId: string): Observable<ScopeSubject[]> {
     if (this.isTeacher()) {
       return this.myScope$.pipe(
+        take(1),
         map((scope) =>
           scope.course_subjects
             .filter((cs) => cs.course_id === courseId)
@@ -219,6 +225,7 @@ export class GradingScopeService {
   terms(courseId: string): Observable<Array<SelectOption & { is_open?: boolean }>> {
     if (this.isTeacher()) {
       return this.myScope$.pipe(
+        take(1),
         map((scope) => {
           const first = scope.course_subjects.find((cs) => cs.course_id === courseId);
           return (first?.available_terms ?? []).map((term) => ({
@@ -267,6 +274,7 @@ export class GradingScopeService {
       return of(null);
     }
     return this.myScope$.pipe(
+      take(1),
       map((scope) => {
         const subject = scope.course_subjects.find((cs) => cs.can_write);
         if (!subject) {

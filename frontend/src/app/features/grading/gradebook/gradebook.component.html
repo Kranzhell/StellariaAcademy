@@ -53,7 +53,9 @@
           [value]="selectedCourseId()"
           (change)="onCourseChange($any($event.target).value)">
           @for (option of courseOptions(); track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
+            <option [value]="option.value" [selected]="option.value === selectedCourseId()">
+              {{ option.label }}
+            </option>
           }
         </select>
       </label>
@@ -74,7 +76,9 @@
             [value]="selectedCourseSubjectId()"
             (change)="onSubjectChange($any($event.target).value)">
             @for (option of subjectOptions(); track option.value) {
-              <option [value]="option.value">{{ option.label }}</option>
+              <option [value]="option.value" [selected]="option.value === selectedCourseSubjectId()">
+                {{ option.label }}
+              </option>
             }
           </select>
         </label>
@@ -97,7 +101,9 @@
         [value]="selectedTermId()"
         (change)="onTermChange($any($event.target).value)">
         @for (option of termOptions(); track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
+          <option [value]="option.value" [selected]="option.value === selectedTermId()">
+            {{ option.label }}
+          </option>
         }
       </select>
     </label>

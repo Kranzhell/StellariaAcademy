@@ -1,9 +1,14 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 
+import { Role } from '@core/auth/permissions';
+import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { SessionService } from '@core/session/session.service';
+import { environment } from '@env/environment';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
 import {
@@ -1583,5 +1588,83 @@ describe('GradebookComponent', () => {
     voidOption?.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="void-reason"]')).not.toBeNull();
+  });
+
+  it('carga la planilla editable del docente con GradingScopeService real y HTTP', () => {
+    // Sin los `take(1)` del servicio, `myScope$` (shareReplay sobre un Subject)
+    // nunca completa y el forkJoin deja la planilla colgada.
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [GradebookComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        {
+          provide: SessionService,
+          useValue: {
+            can: () => true,
+            role: () => Role.Teacher,
+            user: () => ({ id: 'user-1', employee_id: 'emp-1' }),
+          },
+        },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.detectChanges();
+
+    http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush({
+      stages: ['primary'],
+      course_subjects: [
+        {
+          id: 'cs-1',
+          course_id: 'c-1',
+          course_section: 'A',
+          level_name: '4.to Grado',
+          subject_id: 's-1',
+          subject_name: 'Matemática',
+          course_stage: 'primary',
+          grading_regime: 'qualitative_primary',
+          can_write: true,
+          available_terms: [
+            { id: 't-1', term_number: 1, name: 'Primer lapso', is_open: true },
+          ],
+        },
+        {
+          id: 'cs-2',
+          course_id: 'c-1',
+          course_section: 'A',
+          level_name: '4.to Grado',
+          subject_id: 's-2',
+          subject_name: 'Lengua',
+          course_stage: 'primary',
+          grading_regime: 'qualitative_primary',
+          can_write: true,
+          available_terms: [
+            { id: 't-1', term_number: 1, name: 'Primer lapso', is_open: true },
+          ],
+        },
+      ],
+      is_homeroom: false,
+    });
+
+    const gradebookRequest = http.expectOne(
+      (request) => request.url === `${environment.apiBaseUrl}/gradebook`,
+    );
+    expect(gradebookRequest.request.params.get('course_subject_id')).toBe('cs-1');
+    expect(gradebookRequest.request.params.get('term_id')).toBe('t-1');
+    gradebookRequest.flush(payload());
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const subjectSelect = host.querySelector('[data-testid="subject-select"]') as HTMLSelectElement;
+    const termSelect = host.querySelector('[data-testid="term-select"]') as HTMLSelectElement;
+    expect(subjectSelect.value).toBe('cs-1');
+    expect(termSelect.value).toBe('t-1');
+    expect(host.querySelector('[data-testid="gradebook-matrix"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="cell-enr-1-eval-1"]')).not.toBeNull();
+    expect(host.innerHTML).toContain('Abierto');
+    http.verify();
   });
 });
