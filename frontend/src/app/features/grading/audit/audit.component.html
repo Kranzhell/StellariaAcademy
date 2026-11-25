@@ -132,7 +132,7 @@
                   <a
                     class="text-(--stl-accent-text) hover:underline"
                     [routerLink]="['/grading/gradebook']"
-                    [queryParams]="{ course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
+                    [queryParams]="{ course_id: course.course_id, course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
                     Revisar planilla
                   </a>
                   <a
@@ -146,7 +146,7 @@
             </tr>
             @if (isExpanded(course.course_id)) {
               <tr class="border-t border-(--stl-border-subtle) bg-(--stl-sunken)">
-                <td colspan="8" class="px-3 py-3">
+                <td colspan="9" class="px-3 py-3">
                   <table class="w-full text-xs" [attr.data-testid]="'audit-subjects-' + course.course_id">
                     <thead class="text-(--stl-ink-muted)">
                       <tr>
@@ -157,6 +157,7 @@
                         <th class="text-right px-2 py-1">Publicadas</th>
                         <th class="text-right px-2 py-1">Borrador</th>
                         <th class="text-left px-2 py-1">Estado</th>
+                        <th class="text-left px-2 py-1">Planilla</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -169,6 +170,15 @@
                           <td class="px-2 py-1 text-right tabular-nums">{{ subject.published_evaluations }}</td>
                           <td class="px-2 py-1 text-right tabular-nums">{{ subject.draft_evaluations }}</td>
                           <td class="px-2 py-1">{{ subject.status }}</td>
+                          <td class="px-2 py-1">
+                            <a
+                              class="text-(--stl-accent-text) hover:underline"
+                              [routerLink]="['/grading/gradebook']"
+                              [queryParams]="{ course_id: course.course_id, course_subject_id: subject.course_subject_id, term_id: termId() }"
+                              [attr.data-testid]="'audit-review-' + subject.course_subject_id">
+                              Ver planilla
+                            </a>
+                          </td>
                         </tr>
                       }
                     </tbody>
@@ -191,13 +201,24 @@
           </p>
           <div class="flex gap-3 mt-2 text-sm">
             <a class="text-(--stl-accent-text)" [routerLink]="['/grading/gradebook']"
-              [queryParams]="{ course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
+              [queryParams]="{ course_id: course.course_id, course_subject_id: course.subjects[0]?.course_subject_id ?? '', term_id: termId() }">
               Revisar planilla
             </a>
             <a class="text-(--stl-accent-text)" [routerLink]="['/grading/report-card']"
               [queryParams]="{ course_id: course.course_id, term_id: termId() }">
               Boletines
             </a>
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs">
+            @for (subject of course.subjects; track subject.course_subject_id) {
+              <a
+                class="text-(--stl-accent-text) hover:underline"
+                [routerLink]="['/grading/gradebook']"
+                [queryParams]="{ course_id: course.course_id, course_subject_id: subject.course_subject_id, term_id: termId() }"
+                [attr.data-testid]="'audit-review-mobile-' + subject.course_subject_id">
+                {{ subject.subject_name }}
+              </a>
+            }
           </div>
         </article>
       }

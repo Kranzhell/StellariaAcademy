@@ -129,16 +129,25 @@ describe('AuditComponent', () => {
     expect(grading.getAuditSummary).toHaveBeenCalledWith('year-1', 'term-1');
   });
 
-  it('los deep-links conservan el lapso auditado, aunque esté cerrado', () => {
+  it('los deep-links conservan el lapso auditado y apuntan a la materia fila', () => {
     const fixture = TestBed.createComponent(AuditComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="audit-course-course-1"] button')
+      ?.click();
     fixture.detectChanges();
     const links = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href]'),
     );
     const gradebook = links.find((link) => link.textContent?.includes('Revisar planilla'));
+    const subjectLink = links.find((link) => link.textContent?.includes('Ver planilla'));
     const reportCard = links.find((link) => link.textContent?.includes('Boletines'));
+    expect(gradebook?.getAttribute('href')).toContain('course_id=course-1');
     expect(gradebook?.getAttribute('href')).toContain('course_subject_id=cs-1');
     expect(gradebook?.getAttribute('href')).toContain('term_id=term-1');
+    expect(subjectLink?.getAttribute('href')).toContain('course_id=course-1');
+    expect(subjectLink?.getAttribute('href')).toContain('course_subject_id=cs-1');
+    expect(subjectLink?.getAttribute('href')).toContain('term_id=term-1');
     expect(reportCard?.getAttribute('href')).toContain('course_id=course-1');
     expect(reportCard?.getAttribute('href')).toContain('term_id=term-1');
   });
