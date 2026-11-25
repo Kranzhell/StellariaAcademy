@@ -22,6 +22,18 @@ export default [
     canActivate: AUTH,
     children: [
       {
+        // La ruta estática vive en este padre (que se evalúa primero): sin
+        // ella, `students/:id` captura el literal «new» antes de que se
+        // evalúe el bloque ADMIN_ONLY. El guard de hijo sigue exigiendo
+        // StudentManage, igual que en el bloque administrativo.
+        path: 'students/new',
+        canActivate: [permissionGuard([Permission.StudentManage])],
+        loadComponent: () =>
+          import('./students/create/students-create.component').then(
+            (m) => m.StudentsCreateComponent,
+          ),
+      },
+      {
         path: 'students/:id',
         canActivate: [roleGuard([...ADMIN_ONLY, Role.Teacher], '/grading/gradebook', ADMIN_MESSAGE)],
         loadComponent: () =>
@@ -66,14 +78,6 @@ export default [
         path: 'students',
         loadComponent: () =>
           import('./students/list/students-list.component').then((m) => m.StudentsListComponent),
-      },
-      {
-        path: 'students/new',
-        canActivate: [permissionGuard([Permission.StudentManage])],
-        loadComponent: () =>
-          import('./students/create/students-create.component').then(
-            (m) => m.StudentsCreateComponent,
-          ),
       },
       {
         path: 'guardians',
