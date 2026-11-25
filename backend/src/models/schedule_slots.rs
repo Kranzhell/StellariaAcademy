@@ -20,7 +20,6 @@ pub struct SlotFilters {
     pub term_id: Option<Uuid>,
     pub course_id: Option<Uuid>,
     pub teacher_employee_id: Option<Uuid>,
-    pub classroom_id: Option<Uuid>,
     pub day_of_week: Option<i16>,
 }
 
@@ -67,9 +66,8 @@ impl Model {
 
     /// Lista bloques activos paginados, con filtros y visibilidad opcional.
     ///
-    /// `q` busca por materia, nivel/sección del curso, aula o docente. Todos
-    /// los joins son `LEFT JOIN`: `classroom_id` es opcional, así que un bloque
-    /// sin aula debe seguir apareciendo al buscar por materia o docente.
+    /// `q` busca por materia, nivel/sección del curso o docente. Todos los
+    /// joins son `LEFT JOIN` para no descartar bloques con relaciones ausentes.
     ///
     /// # Errors
     ///
@@ -97,8 +95,6 @@ impl Model {
                     JoinType::LeftJoin,
                     super::_entities::courses::Relation::AcademicLevels.def(),
                 )
-                // Aula: classroom_id es opcional → LEFT JOIN obligatorio.
-                .join(JoinType::LeftJoin, Relation::Classrooms.def())
                 // Docente: schedule_slots → teacher_assignments → employees → people.
                 .join(JoinType::LeftJoin, Relation::TeacherAssignments.def())
                 .join(
@@ -114,8 +110,6 @@ impl Model {
                         .add(super::_entities::subjects::Column::Name.ilike(pattern.clone()))
                         .add(super::_entities::academic_levels::Column::Name.ilike(pattern.clone()))
                         .add(super::_entities::courses::Column::Section.ilike(pattern.clone()))
-                        .add(super::_entities::classrooms::Column::Code.ilike(pattern.clone()))
-                        .add(super::_entities::classrooms::Column::Name.ilike(pattern.clone()))
                         .add(super::_entities::people::Column::FirstNames.ilike(pattern.clone()))
                         .add(super::_entities::people::Column::LastNames.ilike(pattern.clone()))
                         .add(super::_entities::employees::Column::EmployeeCode.ilike(pattern)),
@@ -132,9 +126,6 @@ impl Model {
         }
         if let Some(teacher_employee_id) = filters.teacher_employee_id {
             select = select.filter(Column::TeacherEmployeeId.eq(teacher_employee_id));
-        }
-        if let Some(classroom_id) = filters.classroom_id {
-            select = select.filter(Column::ClassroomId.eq(classroom_id));
         }
         if let Some(day_of_week) = filters.day_of_week {
             select = select.filter(Column::DayOfWeek.eq(day_of_week));
@@ -164,7 +155,7 @@ impl Model {
     }
 
     /// Lista los bloques activos de un año y día que podrían solaparse con un
-    /// bloque nuevo o editado (mismo curso, docente o aula).
+    /// bloque nuevo o editado (mismo curso o docente).
     ///
     /// La semántica de `term_id` (un bloque anual solapa con cualquier lapso)
     /// se resuelve en el servicio, que además aplica la intersección de
@@ -179,15 +170,11 @@ impl Model {
         day_of_week: i16,
         course_id: Uuid,
         teacher_employee_id: Uuid,
-        classroom_id: Option<Uuid>,
         exclude_id: Option<Uuid>,
     ) -> ModelResult<Vec<Self>> {
-        let mut condition = Condition::any()
+        let condition = Condition::any()
             .add(Column::CourseId.eq(course_id))
             .add(Column::TeacherEmployeeId.eq(teacher_employee_id));
-        if let Some(classroom_id) = classroom_id {
-            condition = condition.add(Column::ClassroomId.eq(classroom_id));
-        }
         let mut select = Entity::find()
             .filter(Column::DeletedAt.is_null())
             .filter(Column::SchoolYearId.eq(school_year_id))

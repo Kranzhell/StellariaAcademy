@@ -1,9 +1,10 @@
-//! Contratos de horarios: aulas y bloques semanales.
+//! Contratos de horarios: bloques semanales.
 //!
 //! `school_year_id` y `teacher_employee_id` **no** se reciben en el payload:
 //! se derivan del curso y de la asignación docente, igual que las matrículas
 //! derivan su año desde el curso. La validación de forma vive aquí; la
 //! anti-solape transaccional vive en `services/scheduling/slots.rs`.
+//! Aulas retiradas en ADR-0022: `classroom_id` no existe en el contrato.
 
 use chrono::NaiveTime;
 use loco_rs::model::query::PaginationQuery;
@@ -12,112 +13,12 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_terms, classrooms, course_subjects, people, schedule_slots, school_years, subjects,
+    academic_terms, course_subjects, people, schedule_slots, school_years, subjects,
     teacher_assignments,
 };
 use crate::views::enrollments::{
     EnrollmentCourseSummary, SchoolYearSummary, teacher_role_to_str, teacher_status_to_str,
 };
-
-/// Capacidad por defecto de un aula cuando el payload no la envía.
-pub const DEFAULT_CLASSROOM_CAPACITY: i32 = 30;
-
-// =============================================================================
-// Aulas
-// =============================================================================
-
-/// Payload de `POST /api/v1/classrooms`.
-#[derive(Debug, Deserialize)]
-pub struct CreateClassroomRequest {
-    pub code: String,
-    pub name: Option<String>,
-    pub capacity: Option<i32>,
-}
-
-impl CreateClassroomRequest {
-    /// Valida la forma del payload de aula.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
-    pub fn validate(&self) -> Result<(), String> {
-        validate_classroom_code(&self.code)?;
-        if let Some(name) = self.name.as_deref() {
-            validate_classroom_name(name)?;
-        }
-        validate_capacity(self.capacity)
-    }
-}
-
-/// Payload de `PATCH /api/v1/classrooms/{id}`.
-///
-/// `name` es tri-estado: ausente conserva, `null` limpia y un texto fija el
-/// nombre.
-#[derive(Debug, Default, Deserialize)]
-pub struct UpdateClassroomRequest {
-    pub code: Option<String>,
-    #[serde(default, deserialize_with = "deserialize_optional_string")]
-    pub name: Option<Option<String>>,
-    pub capacity: Option<i32>,
-}
-
-impl UpdateClassroomRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
-    pub fn validate(&self) -> Result<(), String> {
-        if self.code.is_none() && self.name.is_none() && self.capacity.is_none() {
-            return Err("at least one field must be provided".to_string());
-        }
-        if let Some(code) = self.code.as_deref() {
-            validate_classroom_code(code)?;
-        }
-        if let Some(Some(name)) = self.name.as_ref() {
-            validate_classroom_name(name)?;
-        }
-        validate_capacity(self.capacity)
-    }
-}
-
-#[derive(Debug, Serialize)]
-pub struct ClassroomResponse {
-    pub id: Uuid,
-    pub code: String,
-    pub name: Option<String>,
-    pub capacity: i32,
-    pub created_at: DateTimeWithTimeZone,
-    pub updated_at: DateTimeWithTimeZone,
-}
-
-impl From<&classrooms::Model> for ClassroomResponse {
-    fn from(model: &classrooms::Model) -> Self {
-        Self {
-            id: model.id,
-            code: model.code.clone(),
-            name: model.name.clone(),
-            capacity: model.capacity,
-            created_at: model.created_at,
-            updated_at: model.updated_at,
-        }
-    }
-}
-
-impl From<classrooms::Model> for ClassroomResponse {
-    fn from(model: classrooms::Model) -> Self {
-        Self::from(&model)
-    }
-}
-
-/// Query string de `GET /api/v1/classrooms`.
-#[derive(Debug, Deserialize)]
-pub struct ListClassroomsQuery {
-    /// Búsqueda parcial por código o nombre del aula.
-    pub q: Option<String>,
-    #[serde(flatten)]
-    pub pagination: PaginationQuery,
-}
 
 // =============================================================================
 // Bloques horarios
@@ -133,7 +34,6 @@ pub struct CreateScheduleSlotRequest {
     pub course_id: Uuid,
     pub course_subject_id: Uuid,
     pub teacher_assignment_id: Uuid,
-    pub classroom_id: Option<Uuid>,
     pub day_of_week: i16,
     pub starts_at: NaiveTime,
     pub ends_at: NaiveTime,
@@ -153,14 +53,12 @@ impl CreateScheduleSlotRequest {
 
 /// Payload de `PATCH /api/v1/schedule-slots/{id}`.
 ///
-/// Solo se editan la franja, el día, el lapso y el aula. Cambiar de curso,
-/// materia o asignación docente exige borrar y crear otro bloque.
+/// Solo se editan la franja, el día y el lapso. Cambiar de curso, materia o
+/// asignación docente exige borrar y crear otro bloque.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateScheduleSlotRequest {
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
     pub term_id: Option<Option<Uuid>>,
-    #[serde(default, deserialize_with = "deserialize_optional_uuid")]
-    pub classroom_id: Option<Option<Uuid>>,
     pub day_of_week: Option<i16>,
     pub starts_at: Option<NaiveTime>,
     pub ends_at: Option<NaiveTime>,
@@ -178,7 +76,6 @@ impl UpdateScheduleSlotRequest {
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.term_id.is_none()
-            && self.classroom_id.is_none()
             && self.day_of_week.is_none()
             && self.starts_at.is_none()
             && self.ends_at.is_none()
@@ -255,23 +152,6 @@ impl TeacherAssignmentSlotSummary {
     }
 }
 
-#[derive(Debug, Serialize)]
-pub struct ClassroomSummary {
-    pub id: Uuid,
-    pub code: String,
-    pub name: Option<String>,
-}
-
-impl From<&classrooms::Model> for ClassroomSummary {
-    fn from(model: &classrooms::Model) -> Self {
-        Self {
-            id: model.id,
-            code: model.code.clone(),
-            name: model.name.clone(),
-        }
-    }
-}
-
 /// Relaciones cargadas para armar la respuesta de un bloque.
 #[derive(Debug, Default)]
 pub struct SlotRelations<'a> {
@@ -283,7 +163,6 @@ pub struct SlotRelations<'a> {
     pub subject: Option<&'a subjects::Model>,
     pub teacher_assignment: Option<&'a teacher_assignments::Model>,
     pub employee_person: Option<&'a people::Model>,
-    pub classroom: Option<&'a classrooms::Model>,
 }
 
 #[derive(Debug, Serialize)]
@@ -296,7 +175,6 @@ pub struct ScheduleSlotResponse {
     pub teacher_assignment_id: Uuid,
     /// Derivado de la asignación docente; nunca se recibe en el payload.
     pub teacher_employee_id: Uuid,
-    pub classroom_id: Option<Uuid>,
     pub day_of_week: i16,
     pub starts_at: NaiveTime,
     pub ends_at: NaiveTime,
@@ -307,7 +185,6 @@ pub struct ScheduleSlotResponse {
     pub course: Option<EnrollmentCourseSummary>,
     pub course_subject: Option<CourseSubjectSlotSummary>,
     pub teacher_assignment: Option<TeacherAssignmentSlotSummary>,
-    pub classroom: Option<ClassroomSummary>,
 }
 
 impl ScheduleSlotResponse {
@@ -321,7 +198,6 @@ impl ScheduleSlotResponse {
             course_subject_id: slot.course_subject_id,
             teacher_assignment_id: slot.teacher_assignment_id,
             teacher_employee_id: slot.teacher_employee_id,
-            classroom_id: slot.classroom_id,
             day_of_week: slot.day_of_week,
             starts_at: slot.starts_at,
             ends_at: slot.ends_at,
@@ -336,7 +212,6 @@ impl ScheduleSlotResponse {
             teacher_assignment: relations.teacher_assignment.map(|assignment| {
                 TeacherAssignmentSlotSummary::from_parts(assignment, relations.employee_person)
             }),
-            classroom: relations.classroom.map(ClassroomSummary::from),
         }
     }
 }
@@ -348,9 +223,8 @@ pub struct ListScheduleSlotsQuery {
     pub term_id: Option<Uuid>,
     pub course_id: Option<Uuid>,
     pub teacher_employee_id: Option<Uuid>,
-    pub classroom_id: Option<Uuid>,
     pub day_of_week: Option<i16>,
-    /// Búsqueda parcial por materia, nivel/sección, aula o docente.
+    /// Búsqueda parcial por materia, nivel/sección o docente.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
@@ -359,30 +233,6 @@ pub struct ListScheduleSlotsQuery {
 // =============================================================================
 // Validación de forma y helpers de deserialización
 // =============================================================================
-
-fn validate_classroom_code(code: &str) -> Result<(), String> {
-    let trimmed = code.trim();
-    if trimmed.is_empty() || trimmed.chars().count() > 30 {
-        return Err("code must be between 1 and 30 characters".to_string());
-    }
-    Ok(())
-}
-
-fn validate_classroom_name(name: &str) -> Result<(), String> {
-    if name.trim().chars().count() > 100 {
-        return Err("name must be at most 100 characters".to_string());
-    }
-    Ok(())
-}
-
-fn validate_capacity(capacity: Option<i32>) -> Result<(), String> {
-    if let Some(capacity) = capacity
-        && capacity <= 0
-    {
-        return Err("capacity must be greater than zero".to_string());
-    }
-    Ok(())
-}
 
 fn validate_day_of_week(day_of_week: i16) -> Result<(), String> {
     if !(1..=7).contains(&day_of_week) {
@@ -404,13 +254,4 @@ where
     D: serde::Deserializer<'de>,
 {
     Option::<Uuid>::deserialize(deserializer).map(Some)
-}
-
-/// Distingue `null` (borrar) de ausente (conservar) en un campo de texto
-/// opcional.
-fn deserialize_optional_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Option::<String>::deserialize(deserializer).map(Some)
 }

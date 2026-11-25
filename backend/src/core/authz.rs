@@ -85,7 +85,6 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentManage
                     | Permission::EnrollmentRead
-                    | Permission::ClassroomRead
                     | Permission::ScheduleRead
                     | Permission::EvaluationRead
                     | Permission::GradeRead
@@ -102,7 +101,6 @@ impl Role {
                     | Permission::TeacherAssignmentRead
                     | Permission::EnrollmentRead
                     | Permission::ScheduleRead
-                    | Permission::ClassroomRead
                     | Permission::EvaluationRead
                     | Permission::EvaluationManage
                     | Permission::GradeRead
@@ -135,8 +133,6 @@ pub enum Permission {
     TeacherAssignmentRead,
     EnrollmentManage,
     EnrollmentRead,
-    ClassroomManage,
-    ClassroomRead,
     ScheduleManage,
     ScheduleRead,
     EvaluationManage,
@@ -188,8 +184,6 @@ permission_markers!(
     TeacherAssignmentRead,
     EnrollmentManage,
     EnrollmentRead,
-    ClassroomManage,
-    ClassroomRead,
     ScheduleManage,
     ScheduleRead,
     EvaluationManage,
@@ -240,7 +234,7 @@ where
 mod tests {
     use super::*;
 
-    const ALL_PERMISSIONS: [Permission; 32] = [
+    const ALL_PERMISSIONS: [Permission; 30] = [
         Permission::AcademicCalendarManage,
         Permission::AcademicCalendarRead,
         Permission::PersonManage,
@@ -261,8 +255,6 @@ mod tests {
         Permission::TeacherAssignmentRead,
         Permission::EnrollmentManage,
         Permission::EnrollmentRead,
-        Permission::ClassroomManage,
-        Permission::ClassroomRead,
         Permission::ScheduleManage,
         Permission::ScheduleRead,
         Permission::EvaluationManage,
@@ -331,7 +323,6 @@ mod tests {
                 Permission::TeacherAssignmentRead,
                 Permission::EnrollmentManage,
                 Permission::EnrollmentRead,
-                Permission::ClassroomRead,
                 Permission::ScheduleRead,
                 Permission::EvaluationRead,
                 Permission::GradeRead,
@@ -353,7 +344,6 @@ mod tests {
                 Permission::CourseSubjectRead,
                 Permission::TeacherAssignmentRead,
                 Permission::EnrollmentRead,
-                Permission::ClassroomRead,
                 Permission::ScheduleRead,
                 Permission::EvaluationManage,
                 Permission::EvaluationRead,

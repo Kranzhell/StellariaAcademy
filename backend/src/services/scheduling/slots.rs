@@ -1,9 +1,9 @@
 //! Casos de uso de horarios: bloques semanales.
 //!
 //! La anti-solape se valida dentro de una transacción. Antes de leer los
-//! candidatos se bloquean con `FOR UPDATE` las filas padre (curso, empleado y
-//! aula) en un orden fijo; así dos peticiones concurrentes con el mismo curso,
-//! docente o aula se serializan sin necesidad de `EXCLUDE USING gist`.
+//! candidatos se bloquean con `FOR UPDATE` las filas padre (curso y empleado)
+//! en un orden fijo; así dos peticiones concurrentes con el mismo curso o
+//! docente se serializan sin necesidad de `EXCLUDE USING gist`.
 //!
 //! Semántica de lapso: un bloque anual (`term_id IS NULL`) ocupa la franja
 //! durante todo el año y por eso solapa con cualquier lapso; dos bloques de
@@ -23,7 +23,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::TeacherAssignmentStatus,
-        academic_levels, academic_terms, classrooms, course_subjects, courses, employees, people,
+        academic_levels, academic_terms, course_subjects, courses, employees, people,
         schedule_slots::{ActiveModel, Model, SlotFilters, SlotVisibility},
         school_years, subjects, teacher_assignments,
     },
@@ -44,10 +44,10 @@ use crate::{
 ///
 /// # Errors
 ///
-/// `404` si el curso, la materia, la asignación, el lapso o el aula no
-/// existen; `400` si alguna referencia es inconsistente; `409
-/// school_year_closed`, `409 teacher_assignment_not_active`, `409
-/// classroom_not_active` o uno de los tres conflictos de solape.
+/// `404` si el curso, la materia, la asignación o el lapso no existen; `400`
+/// si alguna referencia es inconsistente; `409 school_year_closed`, `409
+/// teacher_assignment_not_active`, `409 course_schedule_conflict` o `409
+/// teacher_schedule_conflict`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateScheduleSlotRequest,
@@ -60,14 +60,11 @@ pub async fn create(
     let assignment =
         load_active_assignment(&ctx.db, req.teacher_assignment_id, course_subject.id).await?;
     ensure_term_in_year(&ctx.db, req.term_id, course.school_year_id).await?;
-    if let Some(classroom_id) = req.classroom_id {
-        ensure_classroom_active(&ctx.db, classroom_id).await?;
-    }
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
-    lock_parents(&txn, course.id, assignment.employee_id, req.classroom_id).await?;
+    lock_parents(&txn, course.id, assignment.employee_id).await?;
 
     let candidates = Model::list_overlap_candidates(
         &txn,
@@ -75,7 +72,6 @@ pub async fn create(
         req.day_of_week,
         course.id,
         assignment.employee_id,
-        req.classroom_id,
         None,
     )
     .await?;
@@ -86,7 +82,6 @@ pub async fn create(
         req.ends_at,
         course.id,
         assignment.employee_id,
-        req.classroom_id,
     )?;
 
     let model = ActiveModel {
@@ -97,7 +92,7 @@ pub async fn create(
         course_subject_id: ActiveValue::Set(course_subject.id),
         teacher_assignment_id: ActiveValue::Set(assignment.id),
         teacher_employee_id: ActiveValue::Set(assignment.employee_id),
-        classroom_id: ActiveValue::Set(req.classroom_id),
+        classroom_id: ActiveValue::Set(None),
         day_of_week: ActiveValue::Set(req.day_of_week),
         starts_at: ActiveValue::Set(req.starts_at),
         ends_at: ActiveValue::Set(req.ends_at),
@@ -134,7 +129,6 @@ pub async fn list(
         } else {
             query.teacher_employee_id
         },
-        classroom_id: query.classroom_id,
         day_of_week: query.day_of_week,
     };
     let page = Model::paginate_active(
@@ -170,13 +164,12 @@ pub async fn get(
     Ok(relations.response(&slot))
 }
 
-/// Edita la franja, el día, el lapso y el aula de un bloque activo.
+/// Edita la franja, el día y el lapso de un bloque activo.
 ///
 /// # Errors
 ///
 /// `404` si no existe o está borrado; `400` si el resultado es inconsistente;
-/// `409 school_year_closed`, `409 classroom_not_active` o un conflicto de
-/// solape.
+/// `409 school_year_closed` o un conflicto de solape.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -186,7 +179,6 @@ pub async fn update(
     ensure_year_open(&ctx.db, slot.school_year_id).await?;
 
     let term_id = req.term_id.unwrap_or(slot.term_id);
-    let classroom_id = req.classroom_id.unwrap_or(slot.classroom_id);
     let day_of_week = req.day_of_week.unwrap_or(slot.day_of_week);
     let starts_at = req.starts_at.unwrap_or(slot.starts_at);
     let ends_at = req.ends_at.unwrap_or(slot.ends_at);
@@ -196,14 +188,11 @@ pub async fn update(
         ));
     }
     ensure_term_in_year(&ctx.db, term_id, slot.school_year_id).await?;
-    if let Some(classroom_id) = classroom_id {
-        ensure_classroom_active(&ctx.db, classroom_id).await?;
-    }
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, slot.school_year_id).await?;
-    lock_parents(&txn, slot.course_id, slot.teacher_employee_id, classroom_id).await?;
+    lock_parents(&txn, slot.course_id, slot.teacher_employee_id).await?;
 
     let candidates = Model::list_overlap_candidates(
         &txn,
@@ -211,7 +200,6 @@ pub async fn update(
         day_of_week,
         slot.course_id,
         slot.teacher_employee_id,
-        classroom_id,
         Some(slot.id),
     )
     .await?;
@@ -222,12 +210,10 @@ pub async fn update(
         ends_at,
         slot.course_id,
         slot.teacher_employee_id,
-        classroom_id,
     )?;
 
     let mut active: ActiveModel = slot.into();
     active.term_id = ActiveValue::Set(term_id);
-    active.classroom_id = ActiveValue::Set(classroom_id);
     active.day_of_week = ActiveValue::Set(day_of_week);
     active.starts_at = ActiveValue::Set(starts_at);
     active.ends_at = ActiveValue::Set(ends_at);
@@ -301,32 +287,9 @@ async fn ensure_term_in_year(
     Ok(())
 }
 
-/// Exige que el aula exista y no esté borrada.
-async fn ensure_classroom_active(
-    db: &impl ConnectionTrait,
-    classroom_id: Uuid,
-) -> Result<classrooms::Model> {
-    let classroom = classrooms::Entity::find_by_id(classroom_id)
-        .one(db)
-        .await?
-        .ok_or_else(|| errors::not_found_error("Classroom was not found"))?;
-    if classroom.deleted_at.is_some() {
-        return Err(errors::business_conflict(
-            "classroom_not_active",
-            "The classroom is not active",
-        ));
-    }
-    Ok(classroom)
-}
-
-/// Bloquea las filas padre en orden fijo (curso → empleado → aula) para
-/// serializar escrituras concurrentes que compartan alguno de esos recursos.
-async fn lock_parents(
-    db: &impl ConnectionTrait,
-    course_id: Uuid,
-    employee_id: Uuid,
-    classroom_id: Option<Uuid>,
-) -> Result<()> {
+/// Bloquea las filas padre en orden fijo (curso → empleado) para serializar
+/// escrituras concurrentes que compartan curso o docente.
+async fn lock_parents(db: &impl ConnectionTrait, course_id: Uuid, employee_id: Uuid) -> Result<()> {
     courses::Entity::find_by_id(course_id)
         .lock_exclusive()
         .one(db)
@@ -335,17 +298,10 @@ async fn lock_parents(
         .lock_exclusive()
         .one(db)
         .await?;
-    if let Some(classroom_id) = classroom_id {
-        classrooms::Entity::find_by_id(classroom_id)
-            .lock_exclusive()
-            .one(db)
-            .await?;
-    }
     Ok(())
 }
 
 /// Comprueba la intersección de franjas y lapso contra los candidatos.
-#[allow(clippy::too_many_arguments)]
 fn ensure_no_overlap(
     candidates: &[Model],
     new_term_id: Option<Uuid>,
@@ -353,7 +309,6 @@ fn ensure_no_overlap(
     new_end: NaiveTime,
     course_id: Uuid,
     teacher_employee_id: Uuid,
-    classroom_id: Option<Uuid>,
 ) -> Result<()> {
     for slot in candidates {
         if slot.starts_at >= new_end || slot.ends_at <= new_start {
@@ -376,14 +331,6 @@ fn ensure_no_overlap(
                 "The teacher already has a class in this time slot",
             ));
         }
-        if let (Some(existing_classroom), Some(classroom_id)) = (slot.classroom_id, classroom_id)
-            && existing_classroom == classroom_id
-        {
-            return Err(errors::business_conflict(
-                "classroom_schedule_conflict",
-                "The classroom is already booked in this time slot",
-            ));
-        }
     }
     Ok(())
 }
@@ -401,7 +348,6 @@ struct Relations {
     teacher_assignments: HashMap<Uuid, teacher_assignments::Model>,
     employees: HashMap<Uuid, employees::Model>,
     people: HashMap<Uuid, people::Model>,
-    classrooms: HashMap<Uuid, classrooms::Model>,
 }
 
 impl Relations {
@@ -411,7 +357,6 @@ impl Relations {
         let course_ids = unique_ids(slots.iter().map(|slot| slot.course_id));
         let course_subject_ids = unique_ids(slots.iter().map(|slot| slot.course_subject_id));
         let assignment_ids = unique_ids(slots.iter().map(|slot| slot.teacher_assignment_id));
-        let classroom_ids = unique_ids(slots.iter().filter_map(|slot| slot.classroom_id));
 
         let mut relations = Self::default();
         if !year_ids.is_empty() {
@@ -481,13 +426,6 @@ impl Relations {
             }
             relations.teacher_assignments = rows.into_iter().map(|row| (row.id, row)).collect();
         }
-        if !classroom_ids.is_empty() {
-            let rows = classrooms::Entity::find()
-                .filter(classrooms::Column::Id.is_in(classroom_ids))
-                .all(db)
-                .await?;
-            relations.classrooms = rows.into_iter().map(|row| (row.id, row)).collect();
-        }
         Ok(relations)
     }
 
@@ -516,7 +454,6 @@ impl Relations {
                 subject: course_subject.and_then(|row| self.subjects.get(&row.subject_id)),
                 teacher_assignment,
                 employee_person: employee.and_then(|row| self.people.get(&row.person_id)),
-                classroom: slot.classroom_id.and_then(|id| self.classrooms.get(&id)),
             },
         )
     }

@@ -3,6 +3,7 @@
 //! Extracción, validación de forma, invocación al servicio de dominio y mapeo
 //! de respuesta. Permisos: `*Read` para lectura y `*Manage` para escritura.
 //! Los docentes solo leen; su alcance se resuelve con `TeacherScope`.
+//! El módulo de aulas se retiró en ADR-0022.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -11,17 +12,14 @@ use uuid::Uuid;
 
 use crate::{
     auth::CurrentUser,
-    core::authz::{
-        ClassroomManage, ClassroomRead, RequirePermission, Role, ScheduleManage, ScheduleRead,
-    },
+    core::authz::{RequirePermission, Role, ScheduleManage, ScheduleRead},
     errors,
     services::{
-        scheduling::{classrooms, slots},
+        scheduling::slots,
         teaching::teacher_scope::{self, TeacherScope},
     },
     views::scheduling::{
-        CreateClassroomRequest, CreateScheduleSlotRequest, ListClassroomsQuery,
-        ListScheduleSlotsQuery, UpdateClassroomRequest, UpdateScheduleSlotRequest,
+        CreateScheduleSlotRequest, ListScheduleSlotsQuery, UpdateScheduleSlotRequest,
     },
 };
 
@@ -36,61 +34,6 @@ async fn scope_for(ctx: &AppContext, user: &CurrentUser) -> Result<Option<Teache
         None => Ok(Some(TeacherScope::empty())),
     }
 }
-
-// ── Classrooms ─────────────────────────────────────────────────────────────
-
-#[debug_handler]
-async fn create_classroom(
-    State(ctx): State<AppContext>,
-    _: RequirePermission<ClassroomManage>,
-    Json(req): Json<CreateClassroomRequest>,
-) -> Result<Response> {
-    req.validate().map_err(errors::validation_error)?;
-    format::render()
-        .status(StatusCode::CREATED)
-        .json(classrooms::create(&ctx, &req).await?)
-}
-
-#[debug_handler]
-async fn list_classrooms(
-    State(ctx): State<AppContext>,
-    Query(query): Query<ListClassroomsQuery>,
-    _: RequirePermission<ClassroomRead>,
-) -> Result<Response> {
-    format::json(classrooms::list(&ctx, &query).await?)
-}
-
-#[debug_handler]
-async fn get_classroom(
-    State(ctx): State<AppContext>,
-    Path(id): Path<Uuid>,
-    _: RequirePermission<ClassroomRead>,
-) -> Result<Response> {
-    format::json(classrooms::get(&ctx, id).await?)
-}
-
-#[debug_handler]
-async fn update_classroom(
-    State(ctx): State<AppContext>,
-    Path(id): Path<Uuid>,
-    _: RequirePermission<ClassroomManage>,
-    Json(req): Json<UpdateClassroomRequest>,
-) -> Result<Response> {
-    req.validate().map_err(errors::validation_error)?;
-    format::json(classrooms::update(&ctx, id, &req).await?)
-}
-
-#[debug_handler]
-async fn delete_classroom(
-    State(ctx): State<AppContext>,
-    Path(id): Path<Uuid>,
-    _: RequirePermission<ClassroomManage>,
-) -> Result<Response> {
-    classrooms::delete(&ctx, id).await?;
-    format::render().status(StatusCode::NO_CONTENT).empty()
-}
-
-// ── Schedule slots ─────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_schedule_slot(
@@ -150,13 +93,6 @@ async fn delete_schedule_slot(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1")
-        .add("/classrooms", get(list_classrooms).post(create_classroom))
-        .add(
-            "/classrooms/{id}",
-            get(get_classroom)
-                .patch(update_classroom)
-                .delete(delete_classroom),
-        )
         .add(
             "/schedule-slots",
             get(list_schedule_slots).post(create_schedule_slot),

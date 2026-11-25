@@ -244,26 +244,6 @@ async fn create_employee(app: &TestApp, token: &str, code: &str, employee_type: 
     id_of(&body_json(&body))
 }
 
-async fn create_classroom(
-    app: &TestApp,
-    token: &str,
-    code: &str,
-    name: Option<&str>,
-    capacity: Option<i32>,
-) -> Value {
-    let (key, value) = header(token);
-    let response = app
-        .server
-        .post("/api/v1/classrooms")
-        .add_header(key, value)
-        .json(&json!({ "code": code, "name": name, "capacity": capacity }))
-        .await;
-    let status = response.status_code();
-    let body = response.text();
-    assert_eq!(status, 201, "create classroom failed ({status}): {body}");
-    body_json(&body)
-}
-
 async fn active_assignment_id(app: &TestApp, token: &str, course_subject_id: &str) -> String {
     let (key, value) = header(token);
     let response = app
@@ -750,8 +730,6 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
     let other = create_employee(&app, &director, "DOC-AJENO", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let physics = create_subject(&app, &director, "Física", false).await;
-    let classroom = create_classroom(&app, &director, "A-101", None, None).await;
-    let classroom_id = id_of(&classroom);
 
     let my_course = create_course(&app, &director, &year_id, &third, None).await;
     let mine = add_assigned_subject(&app, &director, &my_course, &math, Some(&teacher)).await;
@@ -763,7 +741,7 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
             &my_course,
             &mine.course_subject_id,
             &mine.teacher_assignment_id,
-            Some(&classroom_id),
+            None,
             1,
             "08:00",
             "09:00",
@@ -815,13 +793,8 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
         .await;
     assert_eq!(foreign_get.status_code(), 404);
 
-    // Mutaciones: aulas y horarios son solo para director/coordinator.
+    // Mutaciones de horario: solo director/coordinator.
     let cases = [
-        app.server
-            .post("/api/v1/classrooms")
-            .add_header(header(&token).0, header(&token).1)
-            .json(&json!({ "code": "T-101" }))
-            .await,
         app.server
             .post("/api/v1/schedule-slots")
             .add_header(header(&token).0, header(&token).1)
@@ -843,15 +816,6 @@ async fn teacher_cannot_bypass_scope_with_query_params_nor_mutate() {
             .await,
         app.server
             .delete(&format!("/api/v1/schedule-slots/{}", id_of(&my_slot)))
-            .add_header(header(&token).0, header(&token).1)
-            .await,
-        app.server
-            .patch(&format!("/api/v1/classrooms/{classroom_id}"))
-            .add_header(header(&token).0, header(&token).1)
-            .json(&json!({ "capacity": 40 }))
-            .await,
-        app.server
-            .delete(&format!("/api/v1/classrooms/{classroom_id}"))
             .add_header(header(&token).0, header(&token).1)
             .await,
     ];
@@ -977,41 +941,29 @@ async fn slot_conflict_same_course_different_subjects() {
     assert_eq!(body["error"], "course_schedule_conflict");
 }
 
-// ── 8. Choque de aula y aula nula permitida ────────────────────────────────
+// ── 8. El aula legada no participa en el solapamiento ──────────────────────
 
 #[tokio::test]
-async fn slot_conflict_same_classroom_and_null_classroom_allowed() {
+async fn slot_conflict_ignores_legacy_classroom_id() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
     let year_id = id_of(&year);
     let third = level_by_number(&app, &director, "primary", 3).await;
-    let classroom = create_classroom(&app, &director, "A-101", None, None).await;
-    let classroom_id = id_of(&classroom);
-
-    let mut fixtures = Vec::new();
-    for code in ["DOC-1", "DOC-2", "DOC-3", "DOC-4"] {
-        let teacher = create_employee(&app, &director, code, "teacher").await;
-        let subject = create_subject(&app, &director, &format!("Materia {code}"), false).await;
-        let course = create_course(&app, &director, &year_id, &third, None).await;
-        let assigned =
-            add_assigned_subject(&app, &director, &course, &subject, Some(&teacher)).await;
-        fixtures.push((course, assigned));
-    }
-    let (course_a, subject_a) = &fixtures[0];
-    let (course_b, subject_b) = &fixtures[1];
-    let (course_c, subject_c) = &fixtures[2];
-    let (course_d, subject_d) = &fixtures[3];
+    let teacher = create_employee(&app, &director, "DOC-AULA", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática", false).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
+    let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
     create_slot_ok(
         &app,
         &director,
         &slot_payload(
             None,
-            course_a,
-            &subject_a.course_subject_id,
-            &subject_a.teacher_assignment_id,
-            Some(&classroom_id),
+            &course,
+            &assigned.course_subject_id,
+            &assigned.teacher_assignment_id,
+            Some("00000000-0000-0000-0000-0000000000a1"),
             1,
             "08:00",
             "09:00",
@@ -1019,55 +971,24 @@ async fn slot_conflict_same_classroom_and_null_classroom_allowed() {
     )
     .await;
 
+    // Distinto aula legado, mismo curso y franja: sigue chocando por curso.
     let (status, body) = post_slot(
         &app,
         &director,
         &slot_payload(
             None,
-            course_b,
-            &subject_b.course_subject_id,
-            &subject_b.teacher_assignment_id,
-            Some(&classroom_id),
+            &course,
+            &assigned.course_subject_id,
+            &assigned.teacher_assignment_id,
+            Some("00000000-0000-0000-0000-0000000000a2"),
             1,
             "08:30",
             "09:30",
         ),
     )
     .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["error"], "classroom_schedule_conflict");
-
-    // Dos bloques sin aula a la misma hora no compiten por un recurso físico.
-    create_slot_ok(
-        &app,
-        &director,
-        &slot_payload(
-            None,
-            course_c,
-            &subject_c.course_subject_id,
-            &subject_c.teacher_assignment_id,
-            None,
-            1,
-            "10:00",
-            "11:00",
-        ),
-    )
-    .await;
-    create_slot_ok(
-        &app,
-        &director,
-        &slot_payload(
-            None,
-            course_d,
-            &subject_d.course_subject_id,
-            &subject_d.teacher_assignment_id,
-            None,
-            1,
-            "10:00",
-            "11:00",
-        ),
-    )
-    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(body["error"], "course_schedule_conflict");
 }
 
 // ── 9. Semántica anual vs lapso ────────────────────────────────────────────
@@ -1159,8 +1080,6 @@ async fn slot_update_triggers_overlap_and_allows_self() {
     let second = create_employee(&app, &director, "DOC-U2", "teacher").await;
     let castellano = create_subject(&app, &director, "Castellano", false).await;
     let biologia = create_subject(&app, &director, "Biología", false).await;
-    let classroom = create_classroom(&app, &director, "B-201", None, None).await;
-    let classroom_id = id_of(&classroom);
     let course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs = add_assigned_subject(&app, &director, &course, &castellano, Some(&first)).await;
     let second_cs = add_assigned_subject(&app, &director, &course, &biologia, Some(&second)).await;
@@ -1216,51 +1135,6 @@ async fn slot_update_triggers_overlap_and_allows_self() {
         .await;
     assert_eq!(overlap.status_code(), 409);
     assert_eq!(error_code(&overlap.text()), "course_schedule_conflict");
-
-    // Mover ambos a un aula y día ya ocupados por otro curso: choque de aula.
-    let third_teacher = create_employee(&app, &director, "DOC-U3", "teacher").await;
-    let quimica = create_subject(&app, &director, "Química", false).await;
-    let other_course = create_course(&app, &director, &year_id, &third, None).await;
-    let other_cs = add_assigned_subject(
-        &app,
-        &director,
-        &other_course,
-        &quimica,
-        Some(&third_teacher),
-    )
-    .await;
-    create_slot_ok(
-        &app,
-        &director,
-        &slot_payload(
-            None,
-            &other_course,
-            &other_cs.course_subject_id,
-            &other_cs.teacher_assignment_id,
-            Some(&classroom_id),
-            3,
-            "10:00",
-            "11:00",
-        ),
-    )
-    .await;
-    let (key, value) = header(&director);
-    let classroom_overlap = app
-        .server
-        .patch(&format!("/api/v1/schedule-slots/{}", id_of(&first_slot)))
-        .add_header(key, value)
-        .json(&json!({
-            "classroom_id": classroom_id,
-            "day_of_week": 3,
-            "starts_at": "10:30",
-            "ends_at": "11:30",
-        }))
-        .await;
-    assert_eq!(classroom_overlap.status_code(), 409);
-    assert_eq!(
-        error_code(&classroom_overlap.text()),
-        "classroom_schedule_conflict"
-    );
 }
 
 // ── 11. Derivación y validación de FKs ─────────────────────────────────────
@@ -1276,8 +1150,6 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     let other_teacher = create_employee(&app, &director, "DOC-FK2", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let physics = create_subject(&app, &director, "Física", false).await;
-    let classroom = create_classroom(&app, &director, "A-101", None, None).await;
-    let classroom_id = id_of(&classroom);
     let first_course = create_course(&app, &director, &year_id, &third, None).await;
     let second_course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs =
@@ -1303,7 +1175,7 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
             &first_course,
             &first_cs.course_subject_id,
             &first_cs.teacher_assignment_id,
-            Some(&classroom_id),
+            None,
             1,
             "08:00",
             "09:00",
@@ -1313,7 +1185,6 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     assert_eq!(slot["school_year_id"], year_id);
     assert_eq!(slot["teacher_employee_id"], teacher);
     assert_eq!(slot["school_year"]["id"], year_id);
-    assert_eq!(slot["classroom"]["code"], "A-101");
     // Materia, curso y docente viajan con nombres legibles para la grilla.
     assert_eq!(slot["course_subject"]["subject_name"], "Matemática");
     assert_eq!(slot["course"]["section"], "A");
@@ -1407,24 +1278,6 @@ async fn slot_derives_school_year_and_teacher_and_validates_fks() {
     .await;
     assert_eq!(status, 409);
     assert_eq!(body["error"], "teacher_assignment_not_active");
-
-    // Aula inexistente.
-    let (status, body) = post_slot(
-        &app,
-        &director,
-        &slot_payload(
-            None,
-            &second_course,
-            &second_cs.course_subject_id,
-            &second_cs.teacher_assignment_id,
-            Some("00000000-0000-0000-0000-00000000dead"),
-            2,
-            "08:00",
-            "09:00",
-        ),
-    )
-    .await;
-    assert_eq!(status, 404, "aula inexistente: {body}");
 }
 
 // ── 12. Forma inválida y año cerrado ───────────────────────────────────────
@@ -1520,8 +1373,6 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
     let teacher = create_employee(&app, &director, "DOC-CAS", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
     let physics = create_subject(&app, &director, "Física", false).await;
-    let classroom = create_classroom(&app, &director, "A-101", None, None).await;
-    let classroom_id = id_of(&classroom);
     let first_course = create_course(&app, &director, &year_id, &third, None).await;
     let first_cs =
         add_assigned_subject(&app, &director, &first_course, &math, Some(&teacher)).await;
@@ -1533,7 +1384,7 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
             &first_course,
             &first_cs.course_subject_id,
             &first_cs.teacher_assignment_id,
-            Some(&classroom_id),
+            None,
             1,
             "08:00",
             "09:00",
@@ -1566,7 +1417,7 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
         .await;
     assert_eq!(body_json(&list.text())["total_items"], 0);
 
-    // El docente y el aula quedan libres en esa franja para otro curso.
+    // El docente queda libre en esa franja para otro curso.
     let second_course = create_course(&app, &director, &year_id, &third, None).await;
     let second_cs =
         add_assigned_subject(&app, &director, &second_course, &physics, Some(&teacher)).await;
@@ -1578,118 +1429,13 @@ async fn course_soft_delete_cascades_to_schedule_slots_freeing_resources() {
             &second_course,
             &second_cs.course_subject_id,
             &second_cs.teacher_assignment_id,
-            Some(&classroom_id),
+            None,
             1,
             "08:00",
             "09:00",
         ),
     )
     .await;
-}
-
-// ── 14. CRUD de aulas: capacidad, unicidad y soft-delete ───────────────────
-
-#[tokio::test]
-async fn classrooms_crud_unique_code_and_soft_delete() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-
-    // Capacidad por defecto 30 y capacidad explícita.
-    let default_capacity = create_classroom(&app, &director, "A-101", None, None).await;
-    assert_eq!(default_capacity["capacity"], 30);
-    assert!(default_capacity["name"].is_null());
-    let custom = create_classroom(&app, &director, "A-102", Some("Laboratorio"), Some(25)).await;
-    assert_eq!(custom["capacity"], 25);
-
-    // Capacidad inválida y código vacío.
-    for payload in [
-        json!({ "code": "A-103", "capacity": 0 }),
-        json!({ "code": "A-103", "capacity": -1 }),
-        json!({ "code": "" }),
-    ] {
-        let (key, value) = header(&director);
-        let response = app
-            .server
-            .post("/api/v1/classrooms")
-            .add_header(key, value)
-            .json(&payload)
-            .await;
-        assert_eq!(response.status_code(), 400, "payload: {payload}");
-        assert_eq!(error_code(&response.text()), "validation_error");
-    }
-
-    // Código duplicado.
-    let (key, value) = header(&director);
-    let duplicate = app
-        .server
-        .post("/api/v1/classrooms")
-        .add_header(key, value)
-        .json(&json!({ "code": "A-101" }))
-        .await;
-    assert_eq!(duplicate.status_code(), 409);
-    assert_eq!(error_code(&duplicate.text()), "classroom_code_taken");
-
-    // Listado paginado.
-    let (key, value) = header(&director);
-    let page = app
-        .server
-        .get("/api/v1/classrooms?page=1&page_size=1")
-        .add_header(key, value)
-        .await;
-    let body = body_json(&page.text());
-    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
-    assert_eq!(body["total_items"], 2);
-    assert_eq!(body["total_pages"], 2);
-
-    // Edición: código, nombre nulo y capacidad.
-    let first_id = id_of(&default_capacity);
-    let (key, value) = header(&director);
-    let updated = app
-        .server
-        .patch(&format!("/api/v1/classrooms/{first_id}"))
-        .add_header(key, value)
-        .json(&json!({ "code": "A-201", "name": null, "capacity": 40 }))
-        .await;
-    assert_eq!(updated.status_code(), 200);
-    let body = body_json(&updated.text());
-    assert_eq!(body["code"], "A-201");
-    assert!(body["name"].is_null());
-    assert_eq!(body["capacity"], 40);
-
-    // Soft-delete: desaparece, pero el código sigue reservado por el UNIQUE.
-    let (key, value) = header(&director);
-    let deleted = app
-        .server
-        .delete(&format!("/api/v1/classrooms/{first_id}"))
-        .add_header(key, value)
-        .await;
-    assert_eq!(deleted.status_code(), 204);
-
-    let (key, value) = header(&director);
-    let get = app
-        .server
-        .get(&format!("/api/v1/classrooms/{first_id}"))
-        .add_header(key, value)
-        .await;
-    assert_eq!(get.status_code(), 404);
-
-    let (key, value) = header(&director);
-    let list = app
-        .server
-        .get("/api/v1/classrooms")
-        .add_header(key, value)
-        .await;
-    assert_eq!(body_json(&list.text())["total_items"], 1);
-
-    let (key, value) = header(&director);
-    let reuse = app
-        .server
-        .post("/api/v1/classrooms")
-        .add_header(key, value)
-        .json(&json!({ "code": "A-201" }))
-        .await;
-    assert_eq!(reuse.status_code(), 409);
-    assert_eq!(error_code(&reuse.text()), "classroom_code_taken");
 }
 
 // ── Extras: filtros/paginación y docente sin alcance ──────────────────────
@@ -1703,8 +1449,6 @@ async fn list_schedule_slots_filters_and_paginates() {
     let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "DOC-LIST", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let classroom = create_classroom(&app, &director, "A-101", None, None).await;
-    let classroom_id = id_of(&classroom);
     let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
 
@@ -1721,7 +1465,7 @@ async fn list_schedule_slots_filters_and_paginates() {
                 &course,
                 &assigned.course_subject_id,
                 &assigned.teacher_assignment_id,
-                Some(&classroom_id),
+                None,
                 day,
                 start,
                 end,
@@ -1745,16 +1489,6 @@ async fn list_schedule_slots_filters_and_paginates() {
     assert_eq!(body["total_pages"], 2);
     assert_eq!(body["page"], 1);
     assert_eq!(body["page_size"], 1);
-
-    let (key, value) = header(&director);
-    let by_classroom = app
-        .server
-        .get(&format!(
-            "/api/v1/schedule-slots?classroom_id={classroom_id}&page=1&page_size=10"
-        ))
-        .add_header(key, value)
-        .await;
-    assert_eq!(body_json(&by_classroom.text())["total_items"], 3);
 }
 
 #[tokio::test]
@@ -1800,41 +1534,7 @@ async fn get_json(app: &TestApp, token: &str, path: &str) -> (u16, Value) {
 }
 
 #[tokio::test]
-async fn list_classrooms_q_matches_code_and_name_case_insensitively() {
-    let app = TestApp::spawn().await;
-    let director = director_session(&app).await;
-    let lab = create_classroom(&app, &director, "A-101", Some("Laboratorio"), None).await;
-    create_classroom(&app, &director, "B-202", None, None).await;
-
-    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=a-101").await;
-    assert_eq!(status, 200);
-    assert_eq!(body["total_items"], 1, "{body}");
-    assert_eq!(body["items"][0]["id"], lab["id"]);
-
-    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=LAB").await;
-    assert_eq!(status, 200);
-    assert_eq!(body["total_items"], 1, "{body}");
-    assert_eq!(body["items"][0]["code"], "A-101");
-
-    let (status, body) = get_json(&app, &director, "/api/v1/classrooms?q=zzz-no-existe").await;
-    assert_eq!(status, 200);
-    assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
-    assert_eq!(body["total_items"], 0);
-
-    let (status, body) = get_json(
-        &app,
-        &director,
-        "/api/v1/classrooms?q=a-101&page=1&page_size=1",
-    )
-    .await;
-    assert_eq!(status, 200);
-    assert_eq!(body["items"].as_array().map(Vec::len), Some(1));
-    assert_eq!(body["total_items"], 1);
-    assert_eq!(body["total_pages"], 1);
-}
-
-#[tokio::test]
-async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
+async fn list_schedule_slots_q_matches_subject_level_and_teacher() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
@@ -1842,8 +1542,6 @@ async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
     let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "MARIA", "teacher").await;
     let math = create_subject(&app, &director, "Matemática", false).await;
-    let classroom = create_classroom(&app, &director, "A-101", Some("Laboratorio"), None).await;
-    let classroom_id = id_of(&classroom);
 
     let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
@@ -1855,7 +1553,7 @@ async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
             &course,
             &assigned.course_subject_id,
             &assigned.teacher_assignment_id,
-            Some(&classroom_id),
+            None,
             1,
             "08:00",
             "09:00",
@@ -1864,9 +1562,9 @@ async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
     .await;
     let slot_id = id_of(&slot);
 
-    // Materia (nombre y código autogenerado "MAT"), nivel, aula (código y
-    // nombre) y docente: todos coinciden y son case-insensitive.
-    for q in ["MAT", "mat", "grado", "a-101", "laboratorio", "mar"] {
+    // Materia (nombre y código autogenerado "MAT"), nivel y docente: todos
+    // coinciden y son case-insensitive.
+    for q in ["MAT", "mat", "grado", "mar"] {
         let (status, body) = get_json(
             &app,
             &director,
@@ -1896,7 +1594,7 @@ async fn list_schedule_slots_q_matches_subject_level_classroom_and_teacher() {
 }
 
 #[tokio::test]
-async fn list_schedule_slots_q_includes_slot_without_classroom() {
+async fn list_schedule_slots_q_includes_slot_without_term() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;
     let year = create_year(&app, &director, 2026).await;
@@ -1904,8 +1602,6 @@ async fn list_schedule_slots_q_includes_slot_without_classroom() {
     let third = level_by_number(&app, &director, "primary", 3).await;
     let teacher = create_employee(&app, &director, "PEDRO", "teacher").await;
     let biology = create_subject(&app, &director, "Biología", false).await;
-    // Existe un aula en la base, pero el bloque NO la usa: classroom_id = null.
-    create_classroom(&app, &director, "Z-999", None, None).await;
 
     let course = create_course(&app, &director, &year_id, &third, None).await;
     let assigned = add_assigned_subject(&app, &director, &course, &biology, Some(&teacher)).await;
@@ -1917,7 +1613,7 @@ async fn list_schedule_slots_q_includes_slot_without_classroom() {
             &course,
             &assigned.course_subject_id,
             &assigned.teacher_assignment_id,
-            None, // sin aula
+            None,
             1,
             "08:00",
             "09:00",
@@ -1926,7 +1622,7 @@ async fn list_schedule_slots_q_includes_slot_without_classroom() {
     .await;
     let slot_id = id_of(&slot);
 
-    //Si el join a classrooms fuera INNER, este bloque desaparecería al buscar.
+    // El bloque es anual (term_id = null) y debe aparecer al buscar.
     let (status, body) = get_json(&app, &director, "/api/v1/schedule-slots?q=bio").await;
     assert_eq!(status, 200);
     assert_eq!(body["total_items"], 1, "{body}");

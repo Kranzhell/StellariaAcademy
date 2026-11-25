@@ -1,10 +1,9 @@
 //! Servicios de horarios.
 //!
-//! Cada submódulo cubre un caso de uso (`classrooms`, `slots`) y recibe
-//! `AppContext`; no conocen extractores HTTP ni `StatusCode`. La anti-solape
-//! transaccional y el alcance docente viven aquí, no en los controladores.
+//! El caso de uso `slots` recibe `AppContext`; no conoce extractores HTTP ni
+//! `StatusCode`. La anti-solape transaccional y el alcance docente viven aquí,
+//! no en los controladores. Aulas retiradas en ADR-0022.
 
-pub mod classrooms;
 pub mod slots;
 
 use loco_rs::prelude::*;

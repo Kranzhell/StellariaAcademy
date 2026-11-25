@@ -1,10 +1,10 @@
-//! Queries de horarios: aulas.
+//! Soporte mínimo del entity `classrooms` generado desde `m0001`.
 //!
-//! Solo consultas y scopes tipados. El CRUD y la traducción de índices únicos
-//! viven en `services/scheduling/classrooms.rs`.
+//! La tabla y la columna `schedule_slots.classroom_id` son esquema legado
+//! (ADR-0022): no hay consultas de dominio ni endpoints. Este único `impl`
+//! mantiene satisfecho el contrato `ActiveModelBehavior` que exige SeaORM.
 
 pub use super::_entities::classrooms::{ActiveModel, Column, Entity, Model};
-use loco_rs::model::query::{PageResponse, PaginationQuery, paginate as paginate_query};
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;
 
@@ -23,46 +23,5 @@ impl ActiveModelBehavior for ActiveModel {
         } else {
             Ok(self)
         }
-    }
-}
-
-impl Model {
-    /// Busca un aula activa (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
-    pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
-        Entity::find_by_id(id)
-            .filter(Column::DeletedAt.is_null())
-            .one(db)
-            .await?
-            .ok_or(ModelError::EntityNotFound)
-    }
-
-    /// Lista aulas activas paginadas (`page`/`page_size`), con búsqueda
-    /// parcial por código o nombre (`q`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
-    pub async fn paginate_active(
-        db: &DatabaseConnection,
-        query: &PaginationQuery,
-        q: Option<&str>,
-    ) -> Result<PageResponse<Self>> {
-        let mut select = Entity::find().filter(Column::DeletedAt.is_null());
-        if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
-            let pattern = format!("%{}%", term.to_lowercase());
-            select = select.filter(
-                sea_orm::Condition::any()
-                    .add(Column::Code.ilike(pattern.clone()))
-                    .add(Column::Name.ilike(pattern)),
-            );
-        }
-        let select = select
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
-        paginate_query(db, select, None, query).await
     }
 }

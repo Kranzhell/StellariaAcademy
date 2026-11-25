@@ -36,7 +36,7 @@ use crate::{
         enrollments::{courses, enrollments, specialists, subjects},
         grading::{access::GradingAccess, annual, evaluations, grades, report_card, term_results},
         identity::auth,
-        scheduling::{classrooms, slots},
+        scheduling::slots,
     },
     views::{
         academic_calendar::{CreateSchoolYearRequest, UpdateSchoolYearRequest, UpdateTermRequest},
@@ -53,7 +53,7 @@ use crate::{
             CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest, TermResultEntry,
             UpdateEvaluationRequest,
         },
-        scheduling::{CreateClassroomRequest, CreateScheduleSlotRequest},
+        scheduling::CreateScheduleSlotRequest,
     },
 };
 
@@ -116,7 +116,6 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     let staff = create_staff(ctx).await?;
     let specialties = create_subjects(ctx).await?;
 
-    let classrooms = create_classrooms(ctx).await?;
     let preescolar = build_preescolar(ctx, &demo, &staff).await?;
     let primary = build_primary(ctx, &demo, &staff).await?;
     assign_specialists(ctx, &demo, &staff, &specialties).await?;
@@ -124,7 +123,7 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     seed_preescolar_grading(ctx, &demo, &preescolar, &access).await?;
     seed_primary_grading(ctx, &demo, &primary, &access).await?;
     close_annual_results(ctx, &[&preescolar, &primary], &access).await?;
-    create_schedule_slots(ctx, &demo, &preescolar, &primary, &classrooms).await?;
+    create_schedule_slots(ctx, &preescolar, &primary).await?;
     verify_report_cards(ctx, &primary, &access).await?;
 
     tracing::info!(
@@ -401,39 +400,6 @@ async fn create_subject(
     )
     .await?;
     Ok(subject.id)
-}
-
-// ── Aulas ──────────────────────────────────────────────────────────────────
-
-struct Classrooms {
-    preescolar: Uuid,
-    primaria: Uuid,
-}
-
-async fn create_classrooms(ctx: &AppContext) -> Result<Classrooms> {
-    let preescolar = classrooms::create(
-        ctx,
-        &CreateClassroomRequest {
-            code: "PRE-A1".to_string(),
-            name: Some("Aula Preescolar A".to_string()),
-            capacity: Some(25),
-        },
-    )
-    .await?;
-    let primaria = classrooms::create(
-        ctx,
-        &CreateClassroomRequest {
-            code: "PRI-B2".to_string(),
-            name: Some("Aula 4.º Grado B".to_string()),
-            capacity: Some(30),
-        },
-    )
-    .await?;
-    tracing::info!("seed: aulas creadas");
-    Ok(Classrooms {
-        preescolar: preescolar.id,
-        primaria: primaria.id,
-    })
 }
 
 // ── Cursos, materias y matrículas ──────────────────────────────────────────
@@ -845,25 +811,15 @@ async fn close_annual_results(
 
 async fn create_schedule_slots(
     ctx: &AppContext,
-    demo: &Demo,
     preescolar: &CourseSeed,
     primary: &CourseSeed,
-    classrooms: &Classrooms,
 ) -> Result<()> {
-    let term_id = demo
-        .term_ids
-        .first()
-        .copied()
-        .ok_or_else(|| Error::Message("seed: missing term".to_string()))?;
-
     let primary_assignment = active_assignment(ctx, primary.course_subjects[0]).await?;
     create_slot(
         ctx,
-        term_id,
         primary.course_id,
         primary.course_subjects[0],
         primary_assignment,
-        classrooms.primaria,
         2,
         (7, 0),
         (8, 0),
@@ -873,11 +829,9 @@ async fn create_schedule_slots(
     let preescolar_assignment = active_assignment(ctx, preescolar.course_subjects[0]).await?;
     create_slot(
         ctx,
-        term_id,
         preescolar.course_id,
         preescolar.course_subjects[0],
         preescolar_assignment,
-        classrooms.preescolar,
         3,
         (7, 30),
         (8, 30),
@@ -903,14 +857,13 @@ async fn active_assignment(ctx: &AppContext, course_subject_id: Uuid) -> Result<
         })
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Los bloques sembrados son anuales: en Preescolar y Primaria el horario se
+/// gestiona por curso y materia, sin vincularlo a un lapso (ADR-0022).
 async fn create_slot(
     ctx: &AppContext,
-    term_id: Uuid,
     course_id: Uuid,
     course_subject_id: Uuid,
     teacher_assignment_id: Uuid,
-    classroom_id: Uuid,
     day_of_week: i16,
     starts_at: (u32, u32),
     ends_at: (u32, u32),
@@ -918,11 +871,10 @@ async fn create_slot(
     slots::create(
         ctx,
         &CreateScheduleSlotRequest {
-            term_id: Some(term_id),
+            term_id: None,
             course_id,
             course_subject_id,
             teacher_assignment_id,
-            classroom_id: Some(classroom_id),
             day_of_week,
             starts_at: time(starts_at),
             ends_at: time(ends_at),
