@@ -105,7 +105,6 @@ export class GradebookComponent implements OnInit {
   /** Todas las materias del curso cargadas para el lapso elegido (auditoría). */
   protected readonly auditSections = signal<AuditSection[]>([]);
   protected readonly auditLoading = signal(false);
-  protected readonly highlightedCourseSubjectId = signal<string | null>(null);
   /** Deep-link original: conservado hasta que el usuario cambia curso o lapso. */
   private readonly deepLinkCourseSubjectId = signal<string | null>(null);
   private readonly courseYearById = signal<ReadonlyMap<string, string>>(new Map());
@@ -395,13 +394,11 @@ export class GradebookComponent implements OnInit {
   /** Quita el anclaje del deep-link cuando el usuario elige otro curso o lapso. */
   private clearDeepLink(): void {
     this.deepLinkCourseSubjectId.set(null);
-    this.highlightedCourseSubjectId.set(null);
     this.auditSections.set([]);
   }
 
-  /** Resalta y desplaza la vista hacia la materia solicitada por la URL. */
+  /** Desplaza la vista hacia la materia solicitada por la URL. */
   private revealSubject(courseSubjectId: string): void {
-    this.highlightedCourseSubjectId.set(courseSubjectId);
     setTimeout(() => {
       this.document
         .getElementById(`audit-subject-${courseSubjectId}`)
@@ -417,7 +414,7 @@ export class GradebookComponent implements OnInit {
   private loadAuditView(
     courseId: string,
     termId: string,
-    highlightCsId: string | null,
+    focusCsId: string | null,
     seed?: GradebookResponse,
   ): void {
     const generation = ++this.auditGeneration;
@@ -428,7 +425,7 @@ export class GradebookComponent implements OnInit {
 
     const gradebooks$ = forkJoin(
       subjects.map((subject) => {
-        if (subject.id === highlightCsId && seed) {
+        if (subject.id === focusCsId && seed) {
           return of({ data: seed, error: null });
         }
         return this.grading.getGradebook(subject.id, termId).pipe(
@@ -474,7 +471,7 @@ export class GradebookComponent implements OnInit {
 
         // La planilla singular sigue alimentando la cabecera y los diálogos,
         // pero en auditoría se elige la materia del deep-link si existe.
-        const focus = sections.find((section) => section.courseSubjectId === highlightCsId)?.data;
+        const focus = sections.find((section) => section.courseSubjectId === focusCsId)?.data;
         const primary = focus ?? sections.find((section) => section.data)?.data ?? null;
         if (primary) {
           this.payload.set(primary);
@@ -483,8 +480,8 @@ export class GradebookComponent implements OnInit {
         } else {
           this.errorMessage.set('No se pudo cargar ninguna materia del curso.');
         }
-        if (highlightCsId && sections.some((section) => section.courseSubjectId === highlightCsId)) {
-          this.revealSubject(highlightCsId);
+        if (focusCsId && sections.some((section) => section.courseSubjectId === focusCsId)) {
+          this.revealSubject(focusCsId);
         }
       });
   }
@@ -592,7 +589,7 @@ export class GradebookComponent implements OnInit {
 
   private syncQueryParams(): void {
     // En auditoría solo el deep-link original conserva `course_subject_id`:
-    // al cambiar de curso o lapso se elimina para no resaltar una materia vieja.
+    // al cambiar de curso o lapso se elimina para no enfocar una materia vieja.
     const csId = this.auditMode()
       ? this.deepLinkCourseSubjectId()
       : this.selectedCourseSubjectId();

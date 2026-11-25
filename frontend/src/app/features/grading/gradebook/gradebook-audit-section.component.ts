@@ -23,7 +23,6 @@ export interface AuditSection {
 })
 export class GradebookAuditSectionComponent {
   readonly section = input.required<AuditSection>();
-  readonly highlighted = input(false);
 
   protected trackEnrollment(_: number, row: GradebookResponse['enrollments'][number]): string {
     return row.id;

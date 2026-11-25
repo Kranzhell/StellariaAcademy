@@ -197,9 +197,7 @@
       </p>
     }
     @for (section of auditSections(); track section.courseSubjectId) {
-      <stl-gradebook-audit-section
-        [section]="section"
-        [highlighted]="highlightedCourseSubjectId() === section.courseSubjectId" />
+      <stl-gradebook-audit-section [section]="section" />
     }
   } @else {
     @if (payload(); as p) {

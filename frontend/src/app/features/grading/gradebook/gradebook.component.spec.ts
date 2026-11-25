@@ -982,7 +982,7 @@ describe('GradebookComponent', () => {
     );
   });
 
-  it('el deep-link con course_id resalta su materia y hace scroll sin perder las demás', async () => {
+  it('el deep-link con course_id hace scroll a su materia sin perder las demás', async () => {
     sessionRole = 'director';
     sessionCan = false;
     TestBed.overrideProvider(ActivatedRoute, {
@@ -1018,11 +1018,6 @@ describe('GradebookComponent', () => {
     expect(grading.getGradebook).toHaveBeenCalledWith('cs-1', 't-1');
     expect(grading.getGradebook).toHaveBeenCalledWith('cs-2', 't-1');
     expect(host.querySelectorAll('section[data-testid^="audit-section-"]').length).toBe(2);
-    expect(
-      host
-        .querySelector('[data-testid="audit-section-cs-2"]')
-        ?.classList.contains('stl-audit-section--highlight'),
-    ).toBe(true);
     expect(scrollSpy).toHaveBeenCalled();
 
     if (originalScroll) {
@@ -1058,7 +1053,7 @@ describe('GradebookComponent', () => {
     expect(host.querySelector('[data-testid="audit-section-cs-2"]')).not.toBeNull();
   });
 
-  it('al cambiar el lapso en auditoría limpia el resalte y el course_subject_id', () => {
+  it('al cambiar el lapso en auditoría limpia el course_subject_id', () => {
     sessionRole = 'director';
     sessionCan = false;
     TestBed.overrideProvider(ActivatedRoute, {
@@ -1088,9 +1083,7 @@ describe('GradebookComponent', () => {
     fixture.detectChanges();
 
     expect(termSelect.value).toBe('t-2');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.stl-audit-section--highlight'),
-    ).toBeNull();
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-1', 't-2');
     expect(navigate.mock.calls.at(-1)?.[1]?.queryParams?.['course_subject_id']).toBeNull();
   });
 
