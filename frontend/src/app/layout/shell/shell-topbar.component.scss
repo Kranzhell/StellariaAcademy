@@ -1,4 +1,4 @@
-/* ── Cuerpo + topbar de 56 px ─────────────────────────────────────────── */
+/* ── Cuerpo + topbar alineado con el encabezado del sidebar ────────────── */
 
 .stl-shell-body {
   display: flex;
@@ -14,8 +14,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-block-size: 56px;
-  padding: 0 16px;
+  height: var(--stl-topbar-height);
+  min-height: var(--stl-topbar-height);
+  box-sizing: border-box;
+  padding-inline: 16px;
   background: var(--stl-raised);
   border-block-end: 1px solid var(--stl-border-subtle);
 }
