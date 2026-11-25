@@ -42,6 +42,9 @@ export interface ScopeSubject {
   readonly can_write: boolean;
   readonly via_homeroom_view: boolean;
   readonly terms: readonly TermEvalSummary[];
+  /** Opcionales: la vista de auditoría los completa con el resumen de notas. */
+  readonly is_specialty?: boolean;
+  readonly teacher_name?: string | null;
 }
 
 export interface ScopeCourse {
@@ -206,6 +209,7 @@ export class GradingScopeService {
           can_write: true,
           via_homeroom_view: false,
           terms: [] as readonly TermEvalSummary[],
+          is_specialty: cs.subject.is_specialty,
         })),
       ),
     );

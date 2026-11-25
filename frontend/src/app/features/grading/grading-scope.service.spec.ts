@@ -154,6 +154,41 @@ describe('GradingScopeService', () => {
     expect(courses.length).toBe(2);
   });
 
+  it('director expone la especialidad de las materias del catálogo', () => {
+    configure(Role.Director);
+    let subjects: ScopeSubject[] = [];
+    service.courseSubjects('course-1').subscribe((value) => (subjects = value));
+    http.expectOne(`${environment.apiBaseUrl}/courses/course-1/subjects?page=1`).flush({
+      items: [
+        {
+          id: 'cs-1',
+          course_id: 'course-1',
+          subject_id: 's1',
+          weekly_hours: 4,
+          report_card_order: null,
+          grading_regime: 'qualitative_primary',
+          subject: { id: 's1', code: 'MAT', name: 'Matemática', is_specialty: false },
+        },
+        {
+          id: 'cs-2',
+          course_id: 'course-1',
+          subject_id: 's2',
+          weekly_hours: 2,
+          report_card_order: 1,
+          grading_regime: 'qualitative_primary',
+          subject: { id: 's2', code: 'MUS', name: 'Música', is_specialty: true },
+        },
+      ],
+      page: 1,
+      page_size: 100,
+      total_pages: 1,
+      total_items: 2,
+    });
+
+    expect(subjects.map((subject) => subject.is_specialty)).toEqual([false, true]);
+    expect(subjects[0].terms).toEqual([]);
+  });
+
   it('teacher solo ve en boletines el curso donde es guía', () => {
     configure(Role.Teacher);
     let courses: ScopeCourse[] = [];
