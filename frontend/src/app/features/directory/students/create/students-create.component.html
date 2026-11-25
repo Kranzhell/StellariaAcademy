@@ -208,8 +208,55 @@
                       {{ draft.form.controls.document_type.value }} · {{ draft.form.controls.document_number.value }}
                     </span>
                   }
+                  @if (draft.person_id) {
+                    <button
+                      type="button"
+                      data-testid="undo-draft-person"
+                      (click)="undoUsePersonForDraft(draft.key)"
+                      class="w-fit text-xs font-semibold text-(--stl-accent-text) hover:underline">
+                      Deshacer
+                    </button>
+                  }
                 </div>
               } @else {
+                @if (documentMatches()[draft.key]; as match) {
+                  @if (match.profiles.guardian; as guardian) {
+                    <div
+                      data-testid="guardian-document-conflict"
+                      class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-[13px] text-(--stl-danger)">
+                      <stl-icon name="error" class="text-base" />
+                      Ya es representante:
+                      <span class="font-medium">{{ match.first_names }} {{ match.last_names }}</span>
+                      <button
+                        type="button"
+                        data-testid="link-matched-guardian"
+                        (click)="linkGuardianFromMatch(draft.key)"
+                        class="font-semibold underline underline-offset-2">
+                        Vincular este representante
+                      </button>
+                      <a
+                        [routerLink]="['/directory/guardians', guardian.id]"
+                        class="font-semibold underline underline-offset-2">
+                        Ver ficha
+                      </a>
+                    </div>
+                  } @else {
+                    <div
+                      data-testid="person-document-hit"
+                      class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-info-border) bg-(--stl-info-bg) px-3 py-2 text-[13px] text-(--stl-info)">
+                      <stl-icon name="how_to_reg" class="text-base" />
+                      Ya está registrada como persona:
+                      <span class="font-medium text-(--stl-ink)">{{ match.first_names }} {{ match.last_names }}</span>
+                      <button
+                        type="button"
+                        data-testid="use-person-for-draft"
+                        (click)="usePersonForDraft(draft.key)"
+                        class="font-semibold underline underline-offset-2">
+                        Usar sus datos
+                      </button>
+                    </div>
+                  }
+                }
                 <div class="grid gap-3 sm:grid-cols-2">
                   <stl-text-input
                     [inputId]="'guardian-first-' + draft.key"

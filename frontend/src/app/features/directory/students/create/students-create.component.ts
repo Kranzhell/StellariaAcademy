@@ -2,7 +2,17 @@ import { Location } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import {
+  Subscription,
+  catchError,
+  combineLatest,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  startWith,
+  switchMap,
+} from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
@@ -65,7 +75,7 @@ interface GuardianDraft {
   readonly key: string;
   readonly form: GuardianForm;
   /** «existing» muestra solo parentesco/switches; «new» exige cédula. */
-  readonly kind: 'existing' | 'new';
+  kind: 'existing' | 'new';
   guardian_id?: string;
   person_id?: string;
 }
@@ -214,6 +224,9 @@ export class StudentsCreateComponent {
   protected readonly guardianHits = signal<GuardianResponse[]>([]);
   protected readonly guardianSearching = signal(false);
   protected readonly guardianSearchError = signal<string | null>(null);
+  /** Coincidencia pasiva por cédula, indexada por tarjeta. */
+  protected readonly documentMatches = signal<Record<string, PersonSearchHit | null>>({});
+  private readonly passiveSubscriptions = new Map<string, Subscription>();
   protected readonly enrollEnabled = signal(false);
   protected readonly activeYear = signal<SchoolYearResponse | null>(null);
   protected readonly courses = signal<CourseResponse[]>([]);
@@ -306,14 +319,50 @@ export class StudentsCreateComponent {
   /** Abre directamente el formulario nuevo, con la cédula del buscador. */
   protected addGuardian(document?: GuardianDocument): void {
     const source = document ?? this.documentFromQuery();
-    this.guardians.update((current) => [
-      ...current,
-      {
-        key: this.nextGuardianKey(),
-        kind: 'new',
-        form: guardianForm(current.length === 0, source),
-      },
-    ]);
+    const draft: GuardianDraft = {
+      key: this.nextGuardianKey(),
+      kind: 'new',
+      form: guardianForm(this.guardians().length === 0, source),
+    };
+    this.guardians.update((current) => [...current, draft]);
+    this.watchDraftDocument(draft);
+  }
+
+  /** Chequeo pasivo de la cédula de una tarjeta nueva, sin bloquear el alta. */
+  private watchDraftDocument(draft: GuardianDraft): void {
+    const typeControl = draft.form.controls.document_type;
+    const numberControl = draft.form.controls.document_number;
+    const subscription = combineLatest([
+      typeControl.valueChanges.pipe(startWith(typeControl.value)),
+      numberControl.valueChanges.pipe(startWith(numberControl.value)),
+    ])
+      .pipe(
+        debounceTime(350),
+        map(([type, number]) => ({
+          document_type: type,
+          document_number: number.replace(/[\s.\-_]/g, '').trim(),
+        })),
+        distinctUntilChanged(
+          (a, b) =>
+            a.document_type === b.document_type && a.document_number === b.document_number,
+        ),
+        switchMap((document) => {
+          if (draft.kind !== 'new' || document.document_number.length < 4) {
+            return of<{ items: PersonSearchHit[] }>({ items: [] });
+          }
+          return this.directory
+            .searchPeople(document)
+            .pipe(catchError(() => of({ items: [] })));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((response) =>
+        this.documentMatches.update((current) => ({
+          ...current,
+          [draft.key]: response.items[0] ?? null,
+        })),
+      );
+    this.passiveSubscriptions.set(draft.key, subscription);
   }
 
   /** «+ Nuevo representante» abre la tarjeta con la cédula precargada. */
@@ -355,7 +404,86 @@ export class StudentsCreateComponent {
     this.guardianQuery.setValue('');
   }
 
+  /** La cédula ya es un representante: convierte la tarjeta en vinculada. */
+  protected linkGuardianFromMatch(key: string): void {
+    const match = this.documentMatches()[key];
+    const guardian = match?.profiles.guardian;
+    if (!guardian) return;
+    if (this.guardians().some((draft) => draft.key !== key && draft.guardian_id === guardian.id)) {
+      this.errorMessage.set('Este representante ya está vinculado en otra tarjeta.');
+      this.errorStep.set(1);
+      this.goTo(1);
+      return;
+    }
+    this.guardians.update((current) =>
+      current.map((draft) =>
+        draft.key !== key
+          ? draft
+          : {
+              ...draft,
+              kind: 'existing' as const,
+              guardian_id: guardian.id,
+              person_id: undefined,
+              form: this.prefillDraftForm(draft, match!),
+            },
+      ),
+    );
+    this.clearDocumentMatch(key);
+  }
+
+  /** La cédula es persona sin perfil: reutiliza su id y oculta la identidad. */
+  protected usePersonForDraft(key: string): void {
+    const match = this.documentMatches()[key];
+    if (!match || match.profiles.guardian) return;
+    this.guardians.update((current) =>
+      current.map((draft) =>
+        draft.key !== key
+          ? draft
+          : {
+              ...draft,
+              kind: 'existing' as const,
+              person_id: match.id,
+              guardian_id: undefined,
+              form: this.prefillDraftForm(draft, match),
+            },
+      ),
+    );
+    this.clearDocumentMatch(key);
+  }
+
+  protected undoUsePersonForDraft(key: string): void {
+    this.guardians.update((current) =>
+      current.map((draft) =>
+        draft.key !== key
+          ? draft
+          : { ...draft, kind: 'new' as const, person_id: undefined, guardian_id: undefined },
+      ),
+    );
+  }
+
+  private prefillDraftForm(draft: GuardianDraft, person: PersonSearchHit): GuardianForm {
+    draft.form.patchValue({
+      first_names: person.first_names,
+      last_names: person.last_names,
+      phone: person.phone ?? '',
+      email: person.email ?? '',
+    });
+    return draft.form;
+  }
+
+  private clearDocumentMatch(key: string): void {
+    this.documentMatches.update((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
   protected removeGuardian(key: string): void {
+    // Cancela la búsqueda pasiva y suelta el resultado antes de borrar la tarjeta.
+    this.passiveSubscriptions.get(key)?.unsubscribe();
+    this.passiveSubscriptions.delete(key);
+    this.clearDocumentMatch(key);
     this.guardians.update((current) => current.filter((item) => item.key !== key));
   }
 
@@ -514,12 +642,17 @@ export class StudentsCreateComponent {
           !controls.document_number.value.trim()
         );
       });
-      if (incomplete.length > 0) {
+      const duplicated = this.guardians().filter(
+        (draft) => draft.kind === 'new' && this.documentMatches()[draft.key]?.profiles.guardian,
+      );
+      if (incomplete.length > 0 || duplicated.length > 0) {
         for (const draft of incomplete) draft.form.markAllAsTouched();
         this.currentStep.set(1);
         this.errorStep.set(1);
         this.errorMessage.set(
-          'Completa nombres, apellidos y cédula de los representantes nuevos marcados.',
+          duplicated.length > 0
+            ? 'Una cédula ya pertenece a un representante: vincúlalo desde su tarjeta.'
+            : 'Completa nombres, apellidos y cédula de los representantes nuevos marcados.',
         );
         return false;
       }

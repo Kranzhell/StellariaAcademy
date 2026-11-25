@@ -9,7 +9,7 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { DirectoryService } from '@features/directory/directory.service';
-import { GuardianResponse } from '@features/directory/directory.types';
+import { GuardianResponse, PersonSearchHit } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { ToastService } from '@shared/toast/toast.service';
 import { StudentsCreateComponent } from './students-create.component';
@@ -46,10 +46,30 @@ const emptyGuardianPage = {
   total_items: 0,
 };
 
+const personSearchHit = (withGuardian: boolean): PersonSearchHit => ({
+  id: 'person-1',
+  first_names: 'Rosa',
+  last_names: 'Nueva',
+  document_type: 'V',
+  document_number: '14820310',
+  birth_date: null,
+  gender: 'female',
+  address: null,
+  phone: '0424-1112233',
+  email: 'rosa@example.com',
+  profiles: {
+    employee: null,
+    student: null,
+    guardian: withGuardian ? { id: 'gua-99', occupation: 'Madre' } : null,
+  },
+  linked_students_count: 0,
+});
+
 describe('StudentsCreateComponent — alta atómica', () => {
   let fixture: ComponentFixture<StudentsCreateComponent>;
   let createStudentFull: ReturnType<typeof vi.fn<(input: unknown) => unknown>>;
   let listGuardians: ReturnType<typeof vi.fn<(params: unknown) => unknown>>;
+  let searchPeople: ReturnType<typeof vi.fn<(params: unknown) => unknown>>;
   let granted: ReadonlySet<Permission>;
 
   beforeEach(async () => {
@@ -62,6 +82,7 @@ describe('StudentsCreateComponent — alta atómica', () => {
     ]);
     createStudentFull = vi.fn(() => of(CREATED));
     listGuardians = vi.fn(() => of({ ...emptyGuardianPage, items: [GUARDIAN_HIT] }));
+    searchPeople = vi.fn(() => of({ items: [] }));
     await TestBed.configureTestingModule({
       imports: [StudentsCreateComponent],
       providers: [
@@ -69,7 +90,7 @@ describe('StudentsCreateComponent — alta atómica', () => {
         {
           provide: DirectoryService,
           useValue: {
-            searchPeople: () => of({ items: [] }),
+            searchPeople: (params: unknown) => searchPeople(params),
             listGuardians: (params: unknown) => listGuardians(params),
             createStudentFull: (input: unknown) => createStudentFull(input),
           },
@@ -311,5 +332,73 @@ describe('StudentsCreateComponent — alta atómica', () => {
     fillStudent();
     component().submit();
     expect(createStudentFull).not.toHaveBeenCalled();
+  });
+
+  it('avisa si la cédula ya es representante y permite vincularlo desde la tarjeta', async () => {
+    component().goTo(1);
+    component().addGuardian();
+    const key = component().guardians()[0].key;
+    component().guardians()[0].form.patchValue({
+      first_names: 'Rosa',
+      last_names: 'Nueva',
+      document_number: '14820310',
+    });
+    searchPeople.mockReturnValueOnce(of({ items: [personSearchHit(true)] }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="guardian-document-conflict"]'))).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Vincular este representante');
+
+    fillStudent();
+    component().submit();
+    expect(createStudentFull).not.toHaveBeenCalled();
+
+    fixture.debugElement.query(By.css('[data-testid="link-matched-guardian"]')).nativeElement.click();
+    fixture.detectChanges();
+    expect(component().guardians()[0].kind).toBe('existing');
+    expect(component().guardians()[0].guardian_id).toBe('gua-99');
+    expect(component().documentMatches()[key]).toBeUndefined();
+
+    component().submit();
+    expect(createStudentFull).toHaveBeenCalledTimes(1);
+  });
+
+  it('ofrece reutilizar una persona ya registrada y permite deshacer', async () => {
+    component().goTo(1);
+    component().addGuardian();
+    const key = component().guardians()[0].key;
+    component().guardians()[0].form.patchValue({ document_number: '14820310' });
+    searchPeople.mockReturnValueOnce(of({ items: [personSearchHit(false)] }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    fixture.detectChanges();
+
+    fixture.debugElement.query(By.css('[data-testid="use-person-for-draft"]')).nativeElement.click();
+    fixture.detectChanges();
+    expect(component().guardians()[0].kind).toBe('existing');
+    expect(component().guardians()[0].person_id).toBe('person-1');
+    expect(component().documentMatches()[key]).toBeUndefined();
+
+    fixture.debugElement.query(By.css('[data-testid="undo-draft-person"]')).nativeElement.click();
+    fixture.detectChanges();
+    expect(component().guardians()[0].kind).toBe('new');
+    expect(component().guardians()[0].person_id).toBeUndefined();
+  });
+
+  it('cancela el chequeo pasivo al quitar una tarjeta', async () => {
+    component().goTo(1);
+    component().addGuardian();
+    const draft = component().guardians()[0];
+    expect(component()['passiveSubscriptions'].has(draft.key)).toBe(true);
+
+    component().removeGuardian(draft.key);
+    expect(component()['passiveSubscriptions'].has(draft.key)).toBe(false);
+    expect(component().documentMatches()[draft.key]).toBeUndefined();
+
+    const before = searchPeople.mock.calls.length;
+    draft.form.controls.document_number.setValue('12345678');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    fixture.detectChanges();
+    expect(searchPeople).toHaveBeenCalledTimes(before);
   });
 });
