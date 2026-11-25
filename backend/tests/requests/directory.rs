@@ -1091,6 +1091,66 @@ async fn create_guardian_returns_201_and_rejects_a_person_already_a_guardian() {
 }
 
 #[tokio::test]
+async fn create_guardian_requires_the_document_pair_for_a_new_person() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+
+    let missing = app
+        .server
+        .post("/api/v1/guardians")
+        .add_header(key, value)
+        .json(&json!({
+            "person": { "first_names": "Rosa", "last_names": "SinCedula" },
+            "occupation": "Madre"
+        }))
+        .await;
+    assert_eq!(missing.status_code(), 400, "{}", missing.text());
+    assert_eq!(error_code(&missing.text()), "validation_error");
+
+    let (key, value) = header(&token);
+    let half = app
+        .server
+        .post("/api/v1/guardians")
+        .add_header(key, value)
+        .json(&json!({
+            "person": {
+                "first_names": "Rosa",
+                "last_names": "SoloTipo",
+                "document_type": "V"
+            }
+        }))
+        .await;
+    assert_eq!(half.status_code(), 400, "{}", half.text());
+    assert_eq!(error_code(&half.text()), "validation_error");
+}
+
+#[tokio::test]
+async fn create_guardian_persists_phone_and_email_of_a_new_person() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let guardian = create_guardian(
+        &app,
+        &token,
+        json!({
+            "person": {
+                "first_names": "Rosa",
+                "last_names": "Contacto",
+                "document_type": "V",
+                "document_number": "12345681",
+                "phone": "0424-1234567",
+                "email": "Rosa@Example.COM"
+            },
+            "occupation": "Madre"
+        }),
+    )
+    .await;
+
+    assert_eq!(guardian["person"]["phone"], "0424-1234567");
+    assert_eq!(guardian["person"]["email"], "rosa@example.com");
+}
+
+#[tokio::test]
 async fn update_guardian_updates_and_clears_the_occupation() {
     let app = TestApp::spawn().await;
     let (token, key, value) = director_session(&app).await;
@@ -1099,7 +1159,7 @@ async fn update_guardian_updates_and_clears_the_occupation() {
         &app,
         &token,
         json!({
-            "person": { "first_names": "Rosa", "last_names": "Madre" },
+            "person": { "first_names": "Rosa", "last_names": "Madre", "document_type": "V", "document_number": "12345678" },
             "occupation": "Ingeniera"
         }),
     )
@@ -1123,7 +1183,7 @@ async fn delete_guardian_soft_deletes_the_row() {
     let guardian = create_guardian(
         &app,
         &token,
-        json!({ "person": { "first_names": "Rosa", "last_names": "Madre" } }),
+        json!({ "person": { "first_names": "Rosa", "last_names": "Madre", "document_type": "V", "document_number": "12345678" } }),
     )
     .await;
     let id = id_of(&guardian);
@@ -1155,7 +1215,7 @@ async fn student_and_guardian(app: &TestApp, token: &str) -> (String, String) {
     let guardian = create_guardian(
         app,
         token,
-        json!({ "person": { "first_names": "Rosa", "last_names": "Madre" } }),
+        json!({ "person": { "first_names": "Rosa", "last_names": "Madre", "document_type": "V", "document_number": "12345678" } }),
     )
     .await;
     (id_of(&student), id_of(&guardian))
@@ -1216,7 +1276,7 @@ async fn link_guardian_rejects_a_second_primary() {
     let second_guardian = create_guardian(
         &app,
         &token,
-        json!({ "person": { "first_names": "Pedro", "last_names": "Padre" } }),
+        json!({ "person": { "first_names": "Pedro", "last_names": "Padre", "document_type": "V", "document_number": "12345679" } }),
     )
     .await;
 
@@ -2037,6 +2097,36 @@ async fn school_years_list_filters_by_status_and_validates_it() {
 // =============================================================================
 
 #[tokio::test]
+async fn students_full_requires_the_document_pair_for_a_new_guardian() {
+    let app = TestApp::spawn().await;
+    let (_token, key, value) = director_session(&app).await;
+
+    let guardians = json!([{
+        "guardian_id": null,
+        "person_id": null,
+        "person": { "first_names": "Madre", "last_names": "SinCedula" },
+        "occupation": null,
+        "relationship": "mother",
+        "is_primary": true,
+        "can_pick_up": false,
+        "receives_notifications": true
+    }]);
+    let response = app
+        .server
+        .post("/api/v1/students/full")
+        .add_header(key, value)
+        .json(&full_student_payload(
+            document_person("Niña", "SinCedulaMadre", "V-8.88.888"),
+            guardians,
+            json!(null),
+        ))
+        .await;
+
+    assert_eq!(response.status_code(), 400, "{}", response.text());
+    assert_eq!(error_code(&response.text()), "validation_error");
+}
+
+#[tokio::test]
 async fn students_full_creates_person_guardians_and_enrollment() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;
@@ -2528,7 +2618,12 @@ async fn full_endpoints_enforce_their_base_permissions() {
             json!([{
                 "guardian_id": null,
                 "person_id": null,
-                "person": { "first_names": "Madre", "last_names": "Permiso" },
+                "person": {
+                  "first_names": "Madre",
+                  "last_names": "Permiso",
+                  "document_type": "V",
+                  "document_number": "12345680"
+                },
                 "occupation": null,
                 "relationship": "mother",
                 "is_primary": true,

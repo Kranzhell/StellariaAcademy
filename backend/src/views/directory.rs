@@ -700,6 +700,16 @@ impl CreateGuardianRequest {
     /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_person_source(self.person_id, self.person.as_ref())?;
+        // Igual que en el alta de empleado: quien se da de alta nueva debe
+        // traer cédula. Reutilizar una persona existente no la reenvía.
+        if self.person_id.is_none()
+            && let Some(person) = self.person.as_ref()
+        {
+            validate_required_document_pair(
+                person.document_type.as_deref(),
+                person.document_number.as_deref(),
+            )?;
+        }
         if let Some(occupation) = self.occupation.as_deref()
             && occupation.trim().chars().count() > 150
         {
@@ -952,7 +962,15 @@ impl FullGuardianInput {
     pub fn validate(&self) -> Result<(), String> {
         match (self.guardian_id, self.person_id, self.person.as_ref()) {
             (Some(_), None, None) | (None, Some(_), None) => {}
-            (None, None, Some(person)) => person.validate()?,
+            (None, None, Some(person)) => {
+                person.validate()?;
+                // El representante nuevo exige el par tipo + número, como el
+                // empleado nuevo. Los vinculados por id ya lo tienen en BD.
+                validate_required_document_pair(
+                    person.document_type.as_deref(),
+                    person.document_number.as_deref(),
+                )?;
+            }
             _ => {
                 return Err("provide exactly one of guardian_id, person_id or person".to_string());
             }
