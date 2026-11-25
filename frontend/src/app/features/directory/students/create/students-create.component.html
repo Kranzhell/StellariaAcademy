@@ -258,6 +258,25 @@
                   }
                 }
                 <div class="grid gap-3 sm:grid-cols-2">
+                  <div class="flex items-start gap-2 sm:col-span-2">
+                    <stl-select
+                      [inputId]="'guardian-doc-type-' + draft.key"
+                      label="Tipo"
+                      [options]="documentOptions"
+                      [hideEmptyOption]="true"
+                      [required]="true"
+                      class="w-24 shrink-0"
+                      [formControl]="draft.form.controls.document_type" />
+                    <stl-text-input
+                      [inputId]="'guardian-doc-' + draft.key"
+                      label="Documento de identidad"
+                      [required]="true"
+                      placeholder="Ej. 14.820.310"
+                      class="min-w-0 flex-1 tabular-nums"
+                      [invalid]="draft.form.controls.document_number.invalid && draft.form.controls.document_number.touched"
+                      [touched]="draft.form.controls.document_number.touched"
+                      [formControl]="draft.form.controls.document_number" />
+                  </div>
                   <stl-text-input
                     [inputId]="'guardian-first-' + draft.key"
                     label="Nombres"
@@ -272,22 +291,6 @@
                     [invalid]="draft.form.controls.last_names.invalid && draft.form.controls.last_names.touched"
                     [touched]="draft.form.controls.last_names.touched"
                     [formControl]="draft.form.controls.last_names" />
-                  <stl-select
-                    [inputId]="'guardian-doc-type-' + draft.key"
-                    label="Tipo de documento"
-                    [options]="documentOptions"
-                    [hideEmptyOption]="true"
-                    [required]="true"
-                    [formControl]="draft.form.controls.document_type" />
-                  <stl-text-input
-                    [inputId]="'guardian-doc-' + draft.key"
-                    label="Documento de identidad"
-                    [required]="true"
-                    helperText="Tipo y número, siempre juntos."
-                    class="tabular-nums"
-                    [invalid]="draft.form.controls.document_number.invalid && draft.form.controls.document_number.touched"
-                    [touched]="draft.form.controls.document_number.touched"
-                    [formControl]="draft.form.controls.document_number" />
                   <stl-text-input
                     [inputId]="'guardian-phone-' + draft.key"
                     label="Teléfono"

@@ -37,15 +37,15 @@
           [formControl]="form.controls.last_names" />
       </div>
 
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div class="flex items-start gap-2">
         <stl-select
           inputId="person-edit-document-type"
           label="Tipo"
           [options]="documentTypeOptions"
           [hideEmptyOption]="true"
-          class="min-w-[84px]"
+          class="w-24 shrink-0"
           [formControl]="form.controls.document_type" />
-        <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
           <label
             for="person-edit-document-number"
             class="text-[13px] font-medium text-(--stl-ink)">

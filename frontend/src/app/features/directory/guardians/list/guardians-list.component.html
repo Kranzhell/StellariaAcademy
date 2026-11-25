@@ -169,22 +169,25 @@
       </legend>
       <div class="grid gap-3 sm:grid-cols-2">
         @if (!selectedPerson()) {
-          <stl-select
-            inputId="gua-document-type"
-            label="Tipo de documento"
-            [options]="documentTypeOptions"
-            [hideEmptyOption]="true"
-            [required]="true"
-            [formControl]="createForm.controls.document_type" />
-          <stl-text-input
-            inputId="gua-document-number"
-            label="Documento de identidad"
-            [required]="true"
-            helperText="Tipo y número, siempre juntos."
-            class="tabular-nums"
-            [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
-            [touched]="createForm.controls.document_number.touched"
-            [formControl]="createForm.controls.document_number" />
+          <div class="flex items-start gap-2 sm:col-span-2">
+            <stl-select
+              inputId="gua-document-type"
+              label="Tipo"
+              [options]="documentTypeOptions"
+              [hideEmptyOption]="true"
+              [required]="true"
+              class="w-24 shrink-0"
+              [formControl]="createForm.controls.document_type" />
+            <stl-text-input
+              inputId="gua-document-number"
+              label="Documento de identidad"
+              [required]="true"
+              placeholder="Ej. 14.820.310"
+              class="min-w-0 flex-1 tabular-nums"
+              [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
+              [touched]="createForm.controls.document_number.touched"
+              [formControl]="createForm.controls.document_number" />
+          </div>
           <stl-text-input
             inputId="gua-first-names"
             label="Nombres"
