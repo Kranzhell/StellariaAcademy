@@ -27,7 +27,7 @@
     </div>
 
     <nav class="stl-nav" aria-label="Navegación principal">
-      <ng-container *ngTemplateOutlet="navList"></ng-container>
+      <ng-container *ngTemplateOutlet="navList; context: { navScope: 'sidebar' }"></ng-container>
     </nav>
 
     <button
@@ -136,68 +136,81 @@
         </button>
       </header>
       <nav class="stl-nav" aria-label="Secciones del drawer">
-        <ng-container *ngTemplateOutlet="navList"></ng-container>
+        <ng-container *ngTemplateOutlet="navList; context: { navScope: 'drawer' }"></ng-container>
       </nav>
     </aside>
   }
 
-  <ng-template #navList>
+  <ng-template #navList let-navScope="navScope">
     @for (group of navGroups(); track trackGroup($index, group)) {
       <div class="stl-nav-group">
         @if (group.label) {
-          @if (group.expandable && !collapsed()) {
+          @if (group.expandable && groupHeaderExpandable(navScope)) {
             <button
               type="button"
               class="stl-nav-group-label"
-              [attr.aria-expanded]="groupExpanded(group)"
+              [attr.aria-expanded]="isGroupExpanded(navScope, group)"
               (click)="toggleGroup(group.id)">
               <span>{{ group.label }}</span>
               <stl-icon
-                [name]="groupExpanded(group) ? 'expand_more' : 'chevron_right'"
-                class="text-sm" />
+                name="chevron_right"
+                class="stl-nav-chevron text-sm"
+                [class.stl-nav-chevron--open]="isGroupExpanded(navScope, group)" />
             </button>
           } @else {
             <p class="stl-nav-group-label stl-nav-group-label--static">{{ group.label }}</p>
           }
         }
 
-        @if (groupExpanded(group)) {
+        @if (isGroupExpanded(navScope, group)) {
           @for (item of group.items; track trackItem($index, item)) {
             <div class="relative flex flex-col">
-              <a
-                class="stl-nav-link pr-9"
-                [routerLink]="item.path"
-                routerLinkActive="stl-nav-active"
-                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                [attr.data-tooltip]="item.label"
-                [attr.title]="collapsed() ? item.label : null">
-                <stl-icon [name]="item.icon" class="stl-nav-icon" />
-                <span class="stl-nav-text">{{ item.label }}</span>
-              </a>
-              @if (item.expandable && item.children?.length && !collapsed()) {
+              @if (item.expandable && item.children?.length) {
                 <button
                   type="button"
-                  class="absolute right-1 top-0 grid h-11 w-8 place-items-center text-(--stl-ink-muted) hover:text-(--stl-accent-text) focus-visible:outline-2 focus-visible:outline-(--stl-focus-ring)"
+                  class="stl-nav-link stl-nav-accordion"
+                  [class.stl-nav-ancestor-active]="itemHasActiveChild(item)"
+                  [attr.aria-label]="item.label"
                   [attr.aria-expanded]="itemExpanded(item)"
-                  [attr.aria-label]="(itemExpanded(item) ? 'Ocultar ' : 'Mostrar ') + item.label"
-                  (click)="toggleItem(item)">
-                  <stl-icon [name]="itemExpanded(item) ? 'expand_more' : 'chevron_right'" class="text-sm" />
+                  [attr.aria-controls]="itemChildrenId(navScope, item)"
+                  [attr.data-tooltip]="item.label"
+                  [attr.title]="collapsed() ? item.label : null"
+                  (click)="onAccordionClick(item)">
+                  <stl-icon [name]="item.icon" class="stl-nav-icon" />
+                  <span class="stl-nav-text">{{ item.label }}</span>
+                  <stl-icon
+                    name="chevron_right"
+                    class="stl-nav-chevron text-sm"
+                    [class.stl-nav-chevron--open]="itemExpanded(item)" />
                 </button>
-                @if (itemExpanded(item)) {
-                  <div class="ml-5 flex flex-col gap-0.5 border-l border-(--stl-border-subtle) pl-3">
-                    @for (child of item.children; track trackItem($index, child)) {
-                      <a
-                        class="stl-nav-link min-h-9 text-sm"
-                        [routerLink]="child.path"
-                        routerLinkActive="stl-nav-active"
-                        [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
-                        [attr.data-tooltip]="child.label">
-                        <stl-icon [name]="child.icon" class="stl-nav-icon" />
-                        <span class="stl-nav-text">{{ child.label }}</span>
-                      </a>
-                    }
-                  </div>
-                }
+              } @else {
+                <a
+                  class="stl-nav-link pr-9"
+                  [routerLink]="item.path"
+                  routerLinkActive="stl-nav-active"
+                  [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                  [attr.data-tooltip]="item.label"
+                  [attr.title]="collapsed() ? item.label : null">
+                  <stl-icon [name]="item.icon" class="stl-nav-icon" />
+                  <span class="stl-nav-text">{{ item.label }}</span>
+                </a>
+              }
+              @if (item.expandable && item.children?.length && itemChildrenVisible(navScope, item)) {
+                <div
+                  class="ml-5 flex flex-col gap-0.5 border-l border-(--stl-border-subtle) pl-3"
+                  [attr.id]="itemChildrenId(navScope, item)">
+                  @for (child of item.children; track trackItem($index, child)) {
+                    <a
+                      class="stl-nav-link min-h-9 text-sm"
+                      [routerLink]="child.path"
+                      routerLinkActive="stl-nav-active"
+                      [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
+                      [attr.data-tooltip]="child.label">
+                      <stl-icon [name]="child.icon" class="stl-nav-icon" />
+                      <span class="stl-nav-text">{{ child.label }}</span>
+                    </a>
+                  }
+                </div>
               }
             </div>
           }

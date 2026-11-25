@@ -84,6 +84,9 @@ export class ShellComponent {
   });
 
   constructor() {
+    // Al entrar (y solo cuando cambia la ruta) se abre el acordeón que contiene
+    // la ruta activa; el plegado manual posterior nunca se fuerza.
+    this.expandActiveItems(this.router.url);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -91,6 +94,7 @@ export class ShellComponent {
       )
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
+        this.expandActiveItems(event.urlAfterRedirects);
         // Cierre automático del drawer al navegar (higiene móvil).
         this.drawerOpen.set(false);
       });
@@ -129,9 +133,40 @@ export class ShellComponent {
     return this.collapsed() || !group.expandable || this.expandedGroups().has(group.id);
   }
 
+  /**
+   * El drawer es independiente del rail: aunque el sidebar esté colapsado en
+   * `localStorage`, sus acordeones conservan su propio estado de expansión.
+   */
+  protected isGroupExpanded(scope: string, group: NavGroup): boolean {
+    return scope === 'drawer'
+      ? !group.expandable || this.expandedGroups().has(group.id)
+      : this.groupExpanded(group);
+  }
+
+  protected groupHeaderExpandable(scope: string): boolean {
+    return scope === 'drawer' || !this.collapsed();
+  }
+
   /** El estado del acordeón comparte el conjunto de grupos, con prefijo de ítem. */
   protected itemExpanded(item: NavLeaf): boolean {
-    return this.collapsed() || !item.expandable || this.expandedGroups().has(`item:${item.path}`);
+    return this.expandedGroups().has(`item:${item.path}`);
+  }
+
+  /** En el rail se ocultan los hijos; en el drawer dependen solo del acordeón. */
+  protected itemChildrenVisible(scope: string, item: NavLeaf): boolean {
+    return this.itemExpanded(item) && (scope === 'drawer' || !this.collapsed());
+  }
+
+  protected itemHasActiveChild(item: NavLeaf): boolean {
+    if (!item.children?.length) return false;
+    const url = this.currentUrl();
+    return item.children.some((child) => this.pathMatches(url, child.path));
+  }
+
+  /** IDs únicos por ámbito: la misma plantilla se monta en sidebar y drawer. */
+  protected itemChildrenId(scope: string, item: NavLeaf): string {
+    const slug = item.path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `stl-nav-${scope}-item-${slug}`;
   }
 
   protected toggleItem(item: NavLeaf): void {
@@ -147,6 +182,19 @@ export class ShellComponent {
     });
   }
 
+  /**
+   * El encabezado nunca navega. En el rail despliega el sidebar y abre el
+   * grupo; con el sidebar abierto alterna el acordeón con normalidad.
+   */
+  protected onAccordionClick(item: NavLeaf): void {
+    if (this.collapsed()) {
+      this.setCollapsed(false);
+      this.expandItem(item);
+      return;
+    }
+    this.toggleItem(item);
+  }
+
   protected toggleGroup(id: string): void {
     this.expandedGroups.update((current) => {
       const next = new Set(current);
@@ -160,13 +208,7 @@ export class ShellComponent {
   }
 
   protected toggleCollapsed(): void {
-    const next = !this.collapsed();
-    this.collapsed.set(next);
-    try {
-      this.document.defaultView?.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
-    } catch {
-      // Almacenamiento bloqueado: la preferencia vive solo en esta sesión.
-    }
+    this.setCollapsed(!this.collapsed());
   }
 
   protected openMobileNav(): void {
@@ -183,6 +225,54 @@ export class ShellComponent {
   logout(): void {
     this.session.clear();
     void this.router.navigate(['/identity/login']);
+  }
+
+  private setCollapsed(next: boolean): void {
+    this.collapsed.set(next);
+    try {
+      this.document.defaultView?.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // Almacenamiento bloqueado: la preferencia vive solo en esta sesión.
+    }
+  }
+
+  private expandItem(item: NavLeaf): void {
+    const key = `item:${item.path}`;
+    this.expandedGroups.update((current) => {
+      if (current.has(key)) return current;
+      const next = new Set(current);
+      next.add(key);
+      return next;
+    });
+  }
+
+  /** Abre (sin plegar nunca) los acordeones que contienen la ruta activa. */
+  private expandActiveItems(url: string): void {
+    const keys: string[] = [];
+    for (const group of this.navGroups()) {
+      if (group.expandable && group.items.some((item) => this.pathMatches(url, item.path))) {
+        keys.push(group.id);
+      }
+      for (const item of group.items) {
+        if (!item.expandable || !item.children?.length) continue;
+        const active =
+          this.pathMatches(url, item.path) ||
+          item.children.some((child) => this.pathMatches(url, child.path));
+        if (active) keys.push(`item:${item.path}`);
+      }
+    }
+    if (keys.length === 0) return;
+    this.expandedGroups.update((current) => {
+      if (keys.every((key) => current.has(key))) return current;
+      const next = new Set(current);
+      for (const key of keys) next.add(key);
+      return next;
+    });
+  }
+
+  private pathMatches(url: string, path: string): boolean {
+    const clean = url.split(/[?#]/)[0] ?? '';
+    return clean === path || clean.startsWith(`${path}/`);
   }
 
   private readCollapsed(): boolean {

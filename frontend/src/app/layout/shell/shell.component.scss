@@ -151,6 +151,26 @@
   }
 }
 
+/* Padre con un hijo activo: tono acento sin competir con la píldora del hijo. */
+.stl-nav-ancestor-active {
+  color: var(--stl-accent-text);
+  font-weight: 650;
+
+  &:hover {
+    color: var(--stl-accent-text);
+  }
+}
+
+/* Un solo icono rotado: transición suave compartida por ítems y grupos. */
+.stl-nav-chevron {
+  margin-inline-start: auto;
+  transition: transform var(--duration-fast) var(--ease-out);
+
+  &--open {
+    transform: rotate(90deg);
+  }
+}
+
 .stl-nav-icon {
   flex: none;
   font-size: 20px;
@@ -180,6 +200,7 @@
 
 .stl-sidebar--rail {
   .stl-nav-text,
+  .stl-nav-chevron,
   .stl-nav-group-label span,
   .stl-collapse span,
   .stl-brand-text {

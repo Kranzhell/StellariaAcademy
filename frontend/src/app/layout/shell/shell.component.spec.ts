@@ -27,9 +27,10 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     });
   });
 
-  function setup(role: Role, homeroom = false): void {
+  function setup(role: Role, homeroom = false, collapsed = false): void {
     sessionStorage.clear();
     localStorage.clear();
+    localStorage.setItem('stl-sidebar-collapsed', collapsed ? '1' : '0');
     TestBed.resetTestingModule();
     isHomeroom = signal(homeroom);
     TestBed.configureTestingModule({
@@ -38,7 +39,10 @@ describe('ShellComponent — 01 · Layout & Components', () => {
         provideRouter([
           { path: 'dashboard', children: [] },
           { path: 'grading/gradebook', children: [] },
+          { path: 'enrollment/courses', children: [] },
           { path: 'enrollment/enrollments', children: [] },
+          { path: 'academic-calendar/academic-levels', children: [] },
+          { path: 'directory/students', children: [] },
           { path: 'directory/students/:id', children: [] },
         ]),
         provideHttpClient(),
@@ -63,14 +67,26 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     fixture.detectChanges();
   }
 
-  function navLabels(): string[] {
+  function navLabels(scope: 'sidebar' | 'drawer' = 'sidebar'): string[] {
+    const root = scope === 'drawer' ? 'aside.stl-drawer' : 'aside.stl-sidebar';
     return fixture.debugElement
-      .queryAll(By.css('aside.stl-sidebar nav[aria-label="Navegación principal"] a'))
+      .queryAll(By.css(`${root} nav[aria-label] a, ${root} nav[aria-label] button.stl-nav-accordion`))
       .map(
-        (link) =>
-          (link.nativeElement as HTMLElement).querySelector('.stl-nav-text')?.textContent?.trim() ??
+        (node) =>
+          (node.nativeElement as HTMLElement).querySelector('.stl-nav-text')?.textContent?.trim() ??
           '',
       );
+  }
+
+  function accordion(label: string, scope: 'sidebar' | 'drawer' = 'sidebar'): HTMLButtonElement {
+    const root = scope === 'drawer' ? 'aside.stl-drawer' : 'aside.stl-sidebar';
+    const node = fixture.debugElement
+      .queryAll(By.css(`${root} button.stl-nav-accordion`))
+      .find(
+        (candidate) => (candidate.nativeElement as HTMLElement).getAttribute('aria-label') === label,
+      );
+    expect(node).toBeTruthy();
+    return node!.nativeElement as HTMLButtonElement;
   }
 
   it('docente guía ve Mi Curso y Boletines, pero no Resumen ni Calendario', () => {
@@ -191,20 +207,16 @@ describe('ShellComponent — 01 · Layout & Components', () => {
 
   it('el acordeón de Matrícula despliega sus sub-ítems bajo demanda', () => {
     setup(Role.Director);
-    const toggle = fixture.debugElement.query(
-      By.css('button[aria-label="Mostrar Matrícula"]'),
-    );
-    expect(toggle).not.toBeNull();
+    const button = accordion('Matrícula');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(navLabels()).not.toContain('Cursos');
-    (toggle.nativeElement as HTMLButtonElement).click();
+    button.click();
     fixture.detectChanges();
     const labels = navLabels();
     for (const expected of ['Cursos', 'Materias', 'Asignaciones', 'Matrículas']) {
       expect(labels).toContain(expected);
     }
-    expect(
-      fixture.debugElement.query(By.css('button[aria-label="Ocultar Matrícula"]')),
-    ).not.toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('Directorio, Calendario y Horario despliegan sus sub-ítems bajo demanda', () => {
@@ -216,15 +228,13 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     ];
     for (const [parent, children] of accordions) {
       expect(navLabels()).not.toContain(children[0]);
-      const toggle = fixture.debugElement.query(
-        By.css(`button[aria-label="Mostrar ${parent}"]`),
-      );
-      expect(toggle).not.toBeNull();
-      (toggle.nativeElement as HTMLButtonElement).click();
+      const button = accordion(parent);
+      button.click();
       fixture.detectChanges();
       for (const child of children) {
         expect(navLabels()).toContain(child);
       }
+      expect(button.getAttribute('aria-expanded')).toBe('true');
     }
   });
 
@@ -238,5 +248,122 @@ describe('ShellComponent — 01 · Layout & Components', () => {
     expect(
       fixture.debugElement.query(By.css('main.stl-shell-content')).nativeElement.classList,
     ).toContain('stl-shell-content--full');
+  });
+
+  it('el encabezado del acordeón abre y cierra sin navegar', async () => {
+    setup(Role.Director);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    const url = router.url;
+    const button = accordion('Matrícula');
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.hasAttribute('href')).toBe(false);
+    expect(button.getAttribute('aria-controls')).toBeTruthy();
+
+    button.click();
+    fixture.detectChanges();
+    expect(navLabels()).toContain('Cursos');
+    expect(button.querySelector('.stl-nav-chevron')?.classList).toContain(
+      'stl-nav-chevron--open',
+    );
+    expect(router.url).toBe(url);
+
+    button.click();
+    fixture.detectChanges();
+    expect(navLabels()).not.toContain('Cursos');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(router.url).toBe(url);
+  });
+
+  it('permite plegar el acordeón aunque un hijo suyo esté activo', async () => {
+    setup(Role.Director);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/enrollment/courses');
+    fixture.detectChanges();
+    const button = accordion('Matrícula');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(navLabels()).toContain('Cursos');
+
+    button.click();
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(navLabels()).not.toContain('Cursos');
+    expect(router.url).toBe('/enrollment/courses');
+  });
+
+  it('NavigationEnd expande el acordeón que contiene la ruta activa', async () => {
+    setup(Role.Director);
+    await TestBed.inject(Router).navigateByUrl('/academic-calendar/academic-levels');
+    fixture.detectChanges();
+    expect(accordion('Calendario').getAttribute('aria-expanded')).toBe('true');
+    expect(navLabels()).toContain('Niveles académicos');
+  });
+
+  it('móvil: alternar un acordeón no cierra el drawer, pulsar una hoja sí', async () => {
+    setup(Role.Director);
+    (fixture.debugElement.query(By.css('.stl-menu-button')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const button = accordion('Directorio', 'drawer');
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeTruthy();
+    expect(navLabels('drawer')).toContain('Estudiantes');
+
+    const child = fixture.debugElement
+      .queryAll(By.css('aside.stl-drawer a.stl-nav-link'))
+      .find(
+        (node) =>
+          (node.nativeElement as HTMLElement).querySelector('.stl-nav-text')?.textContent?.trim() ===
+          'Estudiantes',
+      );
+    expect(child).toBeTruthy();
+    (child!.nativeElement as HTMLAnchorElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeFalsy();
+  });
+
+  it('móvil con el rail persistido muestra los hijos del acordeón', () => {
+    setup(Role.Director, false, true);
+    expect(
+      fixture.debugElement.query(By.css('aside.stl-sidebar')).nativeElement.classList,
+    ).toContain('stl-sidebar--rail');
+    (fixture.debugElement.query(By.css('.stl-menu-button')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer button.stl-nav-group-label'))).toBeTruthy();
+    const button = accordion('Directorio', 'drawer');
+    button.click();
+    fixture.detectChanges();
+    expect(navLabels('drawer')).toContain('Estudiantes');
+    expect(fixture.debugElement.query(By.css('aside.stl-drawer'))).toBeTruthy();
+  });
+
+  it('en modo rail, pulsar un acordeón despliega el sidebar y abre el grupo sin navegar', async () => {
+    setup(Role.Director, false, true);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    const url = router.url;
+    const button = accordion('Horario');
+
+    button.click();
+    fixture.detectChanges();
+    const sidebar = fixture.debugElement.query(By.css('aside.stl-sidebar'));
+    expect(sidebar.nativeElement.classList).not.toContain('stl-sidebar--rail');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(navLabels()).toContain('Aulas');
+    expect(router.url).toBe(url);
+  });
+
+  it('el chevron del grupo Calificaciones comparte la rotación suave', () => {
+    setup(Role.Director);
+    const label = fixture.debugElement.query(By.css('button.stl-nav-group-label'));
+    const chevron = (label.nativeElement as HTMLElement).querySelector('.stl-nav-chevron');
+    expect(chevron?.classList).toContain('stl-nav-chevron--open');
+    (label.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(chevron?.classList).not.toContain('stl-nav-chevron--open');
   });
 });
