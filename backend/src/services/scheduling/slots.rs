@@ -40,12 +40,13 @@ use crate::{
 };
 
 /// Crea un bloque horario derivando el año del curso y el docente de la
-/// asignación.
+/// asignación. Si el payload no trae `teacher_assignment_id`, se resuelve la
+/// asignación `primary` activa de la materia.
 ///
 /// # Errors
 ///
-/// `404` si el curso, la materia, la asignación o el lapso no existen; `400`
-/// si alguna referencia es inconsistente; `409 school_year_closed`, `409
+/// `404` si el curso, la materia o el lapso no existen; `400` si alguna
+/// referencia es inconsistente; `409 school_year_closed`, `409
 /// teacher_assignment_not_active`, `409 course_schedule_conflict` o `409
 /// teacher_schedule_conflict`.
 pub async fn create(
@@ -57,8 +58,28 @@ pub async fn create(
     let course_subject =
         course_subjects::Model::find_active_in_course(&ctx.db, course.id, req.course_subject_id)
             .await?;
-    let assignment =
-        load_active_assignment(&ctx.db, req.teacher_assignment_id, course_subject.id).await?;
+    let assignment = match req.teacher_assignment_id {
+        Some(assignment_id) => {
+            load_active_assignment(&ctx.db, assignment_id, course_subject.id).await?
+        }
+        None => {
+            match teacher_assignments::Model::find_active_primary_for_course_subject(
+                &ctx.db,
+                course_subject.id,
+            )
+            .await
+            {
+                Ok(assignment) => assignment,
+                Err(ModelError::EntityNotFound) => {
+                    return Err(errors::business_conflict(
+                        "teacher_assignment_not_active",
+                        "The teacher assignment is not active",
+                    ));
+                }
+                Err(err) => return Err(err.into()),
+            }
+        }
+    };
     ensure_term_in_year(&ctx.db, req.term_id, course.school_year_id).await?;
 
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();

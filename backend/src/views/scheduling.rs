@@ -27,13 +27,15 @@ use crate::views::enrollments::{
 /// Payload de `POST /api/v1/schedule-slots`.
 ///
 /// `school_year_id` y `teacher_employee_id` se derivan del curso y de la
-/// asignación docente.
+/// asignación docente. `teacher_assignment_id` es opcional por compatibilidad:
+/// si no viene, el servicio resuelve la asignación `primary` activa de la
+/// materia. En Preescolar y Primaria el bloque es anual (`term_id = null`).
 #[derive(Debug, Deserialize)]
 pub struct CreateScheduleSlotRequest {
     pub term_id: Option<Uuid>,
     pub course_id: Uuid,
     pub course_subject_id: Uuid,
-    pub teacher_assignment_id: Uuid,
+    pub teacher_assignment_id: Option<Uuid>,
     pub day_of_week: i16,
     pub starts_at: NaiveTime,
     pub ends_at: NaiveTime,

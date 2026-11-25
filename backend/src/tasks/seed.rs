@@ -874,7 +874,7 @@ async fn create_slot(
             term_id: None,
             course_id,
             course_subject_id,
-            teacher_assignment_id,
+            teacher_assignment_id: Some(teacher_assignment_id),
             day_of_week,
             starts_at: time(starts_at),
             ends_at: time(ends_at),

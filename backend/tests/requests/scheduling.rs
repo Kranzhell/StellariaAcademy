@@ -1706,3 +1706,79 @@ async fn list_schedule_slots_with_q_respects_teacher_scope() {
         assert_eq!(body["items"][0]["id"], id_of(&my_slot), "q={q}");
     }
 }
+
+// ── 19. Deducción del docente activo al crear bloques (ADR-0022) ───────────
+
+#[tokio::test]
+async fn create_slot_without_assignment_id_resolves_active_primary_teacher() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let third = level_by_number(&app, &director, "primary", 4).await;
+    let teacher = create_employee(&app, &director, "DOC-DED", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática", false).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
+    let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
+
+    let (status, body) = post_slot(
+        &app,
+        &director,
+        &json!({
+            "course_id": course,
+            "course_subject_id": assigned.course_subject_id,
+            "day_of_week": 4,
+            "starts_at": "08:00",
+            "ends_at": "09:00",
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(
+        body["teacher_assignment_id"],
+        assigned.teacher_assignment_id
+    );
+    assert_eq!(body["teacher_employee_id"], teacher);
+    assert_eq!(body["school_year_id"], year_id);
+    assert!(body["term_id"].is_null(), "el bloque es anual");
+}
+
+#[tokio::test]
+async fn create_slot_without_assignment_id_requires_an_active_primary_teacher() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2026).await;
+    let year_id = id_of(&year);
+    let third = level_by_number(&app, &director, "primary", 4).await;
+    let teacher = create_employee(&app, &director, "DOC-INACT", "teacher").await;
+    let math = create_subject(&app, &director, "Matemática", false).await;
+    let course = create_course(&app, &director, &year_id, &third, None).await;
+    let assigned = add_assigned_subject(&app, &director, &course, &math, Some(&teacher)).await;
+
+    let (key, value) = header(&director);
+    let patched = app
+        .server
+        .patch(&format!(
+            "/api/v1/teacher-assignments/{}",
+            assigned.teacher_assignment_id
+        ))
+        .add_header(key, value)
+        .json(&json!({ "status": "inactive" }))
+        .await;
+    assert_eq!(patched.status_code(), 200);
+
+    let (status, body) = post_slot(
+        &app,
+        &director,
+        &json!({
+            "course_id": course,
+            "course_subject_id": assigned.course_subject_id,
+            "day_of_week": 5,
+            "starts_at": "08:00",
+            "ends_at": "09:00",
+        }),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(body["error"], "teacher_assignment_not_active");
+}

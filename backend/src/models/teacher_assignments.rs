@@ -81,6 +81,28 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
+    /// Resuelve la asignación `primary` activa de una materia de curso.
+    ///
+    /// `ux_teacher_assignments_one_primary_active` garantiza como máximo una
+    /// fila viva con ese rol, así que la resolución es determinista.
+    ///
+    /// # Errors
+    ///
+    /// Cuando la materia no tiene docente titular activo.
+    pub async fn find_active_primary_for_course_subject(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+    ) -> ModelResult<Self> {
+        Entity::find()
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::Status.eq(TeacherAssignmentStatus::Active))
+            .filter(Column::Role.eq(TeacherAssignmentRole::Primary))
+            .filter(Column::DeletedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)
+    }
+
     /// Lista asignaciones vivas paginadas, con filtros por materia de curso,
     /// empleado y búsqueda parcial por docente (nombre, apellido o código) o
     /// materia (`q`).
