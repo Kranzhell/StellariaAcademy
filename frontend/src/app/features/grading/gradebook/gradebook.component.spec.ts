@@ -577,6 +577,234 @@ describe('GradebookComponent', () => {
     ).not.toBeNull();
   });
 
+  it('conserva el lapso al cambiar de materia aunque ScopeSubject no traiga terms', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    scope.terms.mockReturnValue(
+      of([
+        { value: 't-1', label: 'Lapso 1' },
+        { value: 't-2', label: 'Lapso 2', is_open: true },
+      ]),
+    );
+    scope.courseSubjects.mockReturnValue(
+      of([
+        {
+          id: 'cs-1',
+          subject_id: 's-1',
+          label: 'Matemática',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [],
+        },
+        {
+          id: 'cs-2',
+          subject_id: 's-2',
+          label: 'Lengua',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [],
+        },
+      ]),
+    );
+    grading.getGradebook.mockImplementation((csId: string) =>
+      of(
+        payload({
+          course_subject: {
+            ...payload().course_subject,
+            id: csId,
+            subject_name: csId === 'cs-1' ? 'Matemática' : 'Lengua',
+          },
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const termSelect = fixture.nativeElement.querySelector(
+      '[data-testid="term-select"]',
+    ) as HTMLSelectElement;
+    termSelect.value = 't-2';
+    termSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    (fixture.componentInstance as unknown as { onSubjectChange(id: string): void }).onSubjectChange(
+      'cs-2',
+    );
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-2', 't-2');
+    expect(grading.getGradebook).not.toHaveBeenCalledWith('cs-2', '');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="term-select"]') as HTMLSelectElement)
+        .value,
+    ).toBe('t-2');
+  });
+
+  it('conserva el lapso al cambiar de curso del mismo año', () => {
+    scope.courseOptions.mockReturnValue(
+      of([
+        { id: 'c-1', label: '3.er Grado «A»', school_year_id: 'y-1' },
+        { id: 'c-2', label: '3.er Grado «B»', school_year_id: 'y-1' },
+      ]),
+    );
+    scope.courseSubjects.mockImplementation((courseId: string) =>
+      of(
+        courseId === 'c-1'
+          ? [
+              {
+                id: 'cs-1',
+                subject_id: 's-1',
+                label: 'Matemática',
+                regime: 'qualitative_primary',
+                can_write: true,
+                via_homeroom_view: false,
+                terms: [],
+              },
+            ]
+          : [
+              {
+                id: 'cs-3',
+                subject_id: 's-3',
+                label: 'Ciencias',
+                regime: 'qualitative_primary',
+                can_write: true,
+                via_homeroom_view: false,
+                terms: [],
+              },
+            ],
+      ),
+    );
+    scope.terms.mockReturnValue(
+      of([
+        { value: 't-1', label: 'Lapso 1' },
+        { value: 't-2', label: 'Lapso 2' },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const termSelect = fixture.nativeElement.querySelector(
+      '[data-testid="term-select"]',
+    ) as HTMLSelectElement;
+    termSelect.value = 't-2';
+    termSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const courseSelect = fixture.nativeElement.querySelector(
+      '[data-testid="course-select"]',
+    ) as HTMLSelectElement;
+    courseSelect.value = 'c-2';
+    courseSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-3', 't-2');
+    expect(grading.getGradebook).not.toHaveBeenCalledWith('cs-3', 't-1');
+  });
+
+  it('cae al lapso abierto del curso nuevo cuando el seleccionado no existe', () => {
+    scope.courseOptions.mockReturnValue(
+      of([
+        { id: 'c-1', label: '3.er Grado «A»', school_year_id: 'y-1' },
+        { id: 'c-2', label: '4.to Grado «A»', school_year_id: 'y-1' },
+      ]),
+    );
+    scope.courseSubjects.mockImplementation((courseId: string) =>
+      of([
+        {
+          id: courseId === 'c-1' ? 'cs-1' : 'cs-3',
+          subject_id: 's-1',
+          label: 'Matemática',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [],
+        },
+      ]),
+    );
+    scope.terms.mockImplementation((courseId: string) =>
+      of(
+        courseId === 'c-1'
+          ? [
+              { value: 't-1', label: 'Lapso 1' },
+              { value: 't-2', label: 'Lapso 2' },
+            ]
+          : [{ value: 't-9', label: 'Lapso 9', is_open: true }],
+      ),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-2');
+    fixture.detectChanges();
+
+    const courseSelect = fixture.nativeElement.querySelector(
+      '[data-testid="course-select"]',
+    ) as HTMLSelectElement;
+    courseSelect.value = 'c-2';
+    courseSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-3', 't-9');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="term-select"]') as HTMLSelectElement)
+        .value,
+    ).toBe('t-9');
+  });
+
+  it('el docente conserva el lapso al cambiar de materia con terms distintos', () => {
+    scope.isTeacher = () => true;
+    scope.courseSubjects.mockReturnValue(
+      of([
+        {
+          id: 'cs-1',
+          subject_id: 's-1',
+          label: 'Matemática',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+        },
+        {
+          id: 'cs-2',
+          subject_id: 's-2',
+          label: 'Lengua',
+          regime: 'qualitative_primary',
+          can_write: true,
+          via_homeroom_view: false,
+          terms: [{ id: 't-2', term_number: 2, name: 'Lapso 2' }],
+        },
+      ]),
+    );
+    scope.terms.mockReturnValue(
+      of([
+        { value: 't-1', label: 'Lapso 1' },
+        { value: 't-2', label: 'Lapso 2' },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    const subjectSelect = fixture.nativeElement.querySelector(
+      '[data-testid="subject-select"]',
+    ) as HTMLSelectElement;
+    subjectSelect.value = 'cs-2';
+    subjectSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-2', 't-1');
+    expect(grading.getGradebook).not.toHaveBeenCalledWith('cs-2', 't-2');
+  });
+
   function primaryPayload(): GradebookResponse {
     return payload({
       course_subject: { ...payload().course_subject, grading_regime: 'qualitative_primary' },

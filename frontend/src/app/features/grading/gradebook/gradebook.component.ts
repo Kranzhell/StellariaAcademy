@@ -3,6 +3,7 @@ import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
@@ -80,6 +81,8 @@ export class GradebookComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  /** Descarta respuestas de contexto de un curso ya abandonado. */
+  private loadGeneration = 0;
 
   /** Input alternativo cuando la ruta no se carga con query params. */
   readonly courseSubjectId = input<string | null>(null);
@@ -104,7 +107,7 @@ export class GradebookComponent implements OnInit {
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly allSubjectOptions = signal<ScopeSubject[]>([]);
   protected readonly subjectOptions = signal<SelectOption[]>([]);
-  protected readonly termOptions = signal<SelectOption[]>([]);
+  protected readonly termOptions = signal<Array<SelectOption & { is_open?: boolean }>>([]);
   protected readonly selectedCourseId = signal('');
   protected readonly selectedCourseSubjectId = signal('');
   protected readonly selectedTermId = signal('');
@@ -128,11 +131,20 @@ export class GradebookComponent implements OnInit {
     };
   });
 
-  /** Un lapso ausente en contratos antiguos se considera abierto. */
+  /**
+   * Estado del lapso seleccionado. Se resuelve contra las opciones del select
+   * para que el badge nunca contradiga al selector mientras carga la planilla;
+   * el payload solo manda cuando corresponde al lapso ya seleccionado (tiene
+   * `force_open`, que el calendario no expone).
+   */
   protected readonly termOpen = computed(() => {
+    const termId = this.selectedTermId();
     const term = this.payload()?.term;
-    if (!term) return true;
-    return (term.is_open ?? true) || (term.force_open ?? false);
+    if (term?.id === termId && termId) {
+      return (term.is_open ?? true) || (term.force_open ?? false);
+    }
+    const option = this.termOptions().find((item) => item.value === termId);
+    return option ? (option.is_open ?? true) : true;
   });
 
   protected readonly visibleSubjects = computed(() =>
@@ -313,26 +325,59 @@ export class GradebookComponent implements OnInit {
     this.loadGradebook(() => {
       const courseId = this.payload()?.course_subject.course_id;
       if (courseId) {
-        this.selectedCourseId.set(courseId);
-        this.loadScopeForCourse(courseId);
+        this.loadCourseOptions(courseId, termId, csId, () => this.syncQueryParams());
       }
     });
   }
 
-  private loadScopeForCourse(courseId: string): void {
-    this.scope
-      .courseSubjects(courseId)
+  /**
+   * Resuelve el lapso contra la misma lista que renderiza el `<select>`:
+   * conserva el preferido si sigue existiendo y solo cae al abierto/primero
+   * cuando el curso no lo ofrece. Nunca devuelve `''` si hay opciones.
+   */
+  private pickTerm(
+    preferred: string | null | undefined,
+    terms: readonly { value: string; is_open?: boolean }[],
+  ): string {
+    if (preferred && terms.some((term) => term.value === preferred)) {
+      return preferred;
+    }
+    return terms.find((term) => term.is_open)?.value ?? terms[0]?.value ?? '';
+  }
+
+  /**
+   * Carga materias y lapsos del curso en una sola pasada. Las opciones quedan
+   * listas antes de resolver la selección, de modo que el lapso nunca se pierde
+   * al cambiar de materia o de curso.
+   */
+  private loadCourseOptions(
+    courseId: string,
+    preferredTermId: string | null,
+    csId?: string,
+    onReady?: () => void,
+  ): void {
+    const generation = ++this.loadGeneration;
+    this.selectedCourseId.set(courseId);
+    forkJoin({
+      subjects: this.scope.courseSubjects(courseId),
+      terms: this.scope.terms(courseId),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((subjects) => {
+      .subscribe(({ subjects, terms }) => {
+        if (generation !== this.loadGeneration) return;
         this.allSubjectOptions.set(subjects);
-        this.subjectOptions.set(
-          this.visibleSubjects().map((subject) => ({ value: subject.id, label: subject.label })),
-        );
+        this.termOptions.set(terms);
+        this.syncSubjectOptions();
+        const candidate =
+          subjects.find((subject) => subject.id === csId) ??
+          subjects.find((subject) => subject.can_write) ??
+          subjects[0];
+        if (candidate) {
+          this.selectedCourseSubjectId.set(candidate.id);
+        }
+        this.selectedTermId.set(this.pickTerm(preferredTermId, terms));
+        onReady?.();
       });
-    this.scope
-      .terms(courseId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((terms) => this.termOptions.set(terms));
   }
 
   private syncSubjectOptions(): void {
@@ -347,29 +392,14 @@ export class GradebookComponent implements OnInit {
   }
 
   protected onCourseChange(courseId: string): void {
-    this.selectedCourseId.set(courseId);
-    this.loadScopeForCourse(courseId);
-    // Las opciones llegan de forma asíncrona: se eligen en la suscripción.
-    this.scope
-      .courseSubjects(courseId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((subjects) => {
-        const candidate = subjects.find((subject) => subject.can_write) ?? subjects[0];
-        if (!candidate) return;
-        this.selectedCourseSubjectId.set(candidate.id);
-        this.selectedTermId.set(candidate.terms[0]?.id ?? this.selectedTermId());
-        this.syncQueryParams();
-        this.loadGradebook();
-      });
+    this.selectCourse(courseId);
   }
 
   protected onSubjectChange(courseSubjectId: string): void {
     this.selectedCourseSubjectId.set(courseSubjectId);
-    const subject = this.allSubjectOptions().find((item) => item.id === courseSubjectId);
-    const current = this.selectedTermId();
-    if (subject && current && !subject.terms.some((term) => term.id === current)) {
-      this.selectedTermId.set(subject.terms[0]?.id ?? '');
-    }
+    // Los lapsos son del curso, no de la materia: se validan contra las opciones
+    // visibles (los roles de oficina no reciben `terms` por materia).
+    this.selectedTermId.set(this.pickTerm(this.selectedTermId(), this.termOptions()));
     this.syncQueryParams();
     this.loadGradebook();
   }
@@ -381,24 +411,11 @@ export class GradebookComponent implements OnInit {
   }
 
   private selectCourse(courseId: string, csId?: string, termId?: string | null): void {
-    this.selectedCourseId.set(courseId);
-    this.loadScopeForCourse(courseId);
-    this.scope
-      .courseSubjects(courseId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((subjects) => {
-        const candidate =
-          subjects.find((subject) => subject.id === csId) ??
-          subjects.find((subject) => subject.can_write) ??
-          subjects[0];
-        if (!candidate) return;
-        this.selectedCourseSubjectId.set(candidate.id);
-        this.selectedTermId.set(
-          termId ?? this.scope.openTermId(candidate.id) ?? candidate.terms[0]?.id ?? '',
-        );
-        this.syncQueryParams();
-        this.loadGradebook();
-      });
+    this.loadCourseOptions(courseId, termId ?? this.selectedTermId(), csId, () => {
+      if (!this.selectedCourseSubjectId()) return;
+      this.syncQueryParams();
+      this.loadGradebook();
+    });
   }
 
   private syncQueryParams(): void {
