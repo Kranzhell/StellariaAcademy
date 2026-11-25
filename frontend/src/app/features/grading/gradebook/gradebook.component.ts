@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
@@ -27,6 +27,7 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { GradeCellMenuComponent, GradeMenuOption } from './grade-cell-menu.component';
+import { AuditSection, GradebookAuditSectionComponent } from './gradebook-audit-section.component';
 
 /** Orden canónico EBRA: E → B → R → A (docs/design-system.md). */
 const EBRA_OPTIONS: readonly GradeMenuOption[] = [
@@ -69,6 +70,7 @@ interface ConfirmDialog {
     GradeCellMenuComponent,
     FormDialogComponent,
     ConfirmDialogComponent,
+    GradebookAuditSectionComponent,
   ],
   templateUrl: './gradebook.component.html',
   styleUrls: ['./gradebook.component.scss', './gradebook-dialogs.component.scss'],
@@ -84,9 +86,10 @@ export class GradebookComponent implements OnInit {
   /** Descarta respuestas de contexto de un curso ya abandonado. */
   private loadGeneration = 0;
 
-  /** Input alternativo cuando la ruta no se carga con query params. */
+  /** Inputs alternativos cuando la ruta no se carga con query params. */
   readonly courseSubjectId = input<string | null>(null);
   readonly termId = input<string | null>(null);
+  readonly courseId = input<string | null>(null);
 
   protected readonly payload = signal<GradebookResponse | null>(null);
   protected readonly grades = signal<GradeResponse[]>([]);
@@ -99,6 +102,14 @@ export class GradebookComponent implements OnInit {
   protected readonly savingKeys = signal<ReadonlySet<string>>(new Set());
   protected readonly cellErrors = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly cellControls = signal<Map<string, FormControl<string>>>(new Map());
+  /** Todas las materias del curso cargadas para el lapso elegido (auditoría). */
+  protected readonly auditSections = signal<AuditSection[]>([]);
+  protected readonly auditLoading = signal(false);
+  protected readonly highlightedCourseSubjectId = signal<string | null>(null);
+  /** Deep-link original: conservado hasta que el usuario cambia curso o lapso. */
+  private readonly deepLinkCourseSubjectId = signal<string | null>(null);
+  private readonly courseYearById = signal<ReadonlyMap<string, string>>(new Map());
+  private auditGeneration = 0;
 
   protected readonly ebraOptions = EBRA_OPTIONS;
   protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
@@ -120,8 +131,19 @@ export class GradebookComponent implements OnInit {
   protected readonly canWrite = computed(
     () => !this.auditMode() && this.payload()?.can_write === true,
   );
-  /** Cargas completas y borradores para la barra de contexto de auditoría. */
+  /** Cargas completas y borradores agregados de todas las materias del curso. */
   protected readonly auditLoad = computed(() => {
+    const sections = this.auditSections();
+    if (sections.length) {
+      return sections.reduce(
+        (total, section) => ({
+          loaded: total.loaded + section.loaded,
+          expected: total.expected + section.expected,
+          drafts: total.drafts + section.drafts,
+        }),
+        { loaded: 0, expected: 0, drafts: 0 },
+      );
+    }
     const payload = this.payload();
     if (!payload) return { loaded: 0, expected: 0, drafts: 0 };
     return {
@@ -278,16 +300,25 @@ export class GradebookComponent implements OnInit {
     const params = this.route.snapshot.queryParamMap;
     const csId = this.courseSubjectId() ?? params.get('course_subject_id');
     const termId = this.termId() ?? params.get('term_id');
+    const courseId = this.courseId() ?? params.get('course_id');
 
     this.scope
       .courseOptions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courses) => {
         this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+        this.courseYearById.set(
+          new Map(
+            courses
+              .filter((course) => course.school_year_id)
+              .map((course) => [course.id, course.school_year_id as string]),
+          ),
+        );
       });
 
     if (csId && termId) {
-      this.openWith(csId, termId);
+      this.deepLinkCourseSubjectId.set(csId);
+      this.openWith(csId, termId, courseId);
       return;
     }
 
@@ -296,7 +327,8 @@ export class GradebookComponent implements OnInit {
       // abierto desde el alcance en vez de descartar el `course_subject_id`.
       const openTermId = this.scope.openTermId(csId);
       if (openTermId) {
-        this.openWith(csId, openTermId);
+        this.deepLinkCourseSubjectId.set(csId);
+        this.openWith(csId, openTermId, courseId);
       } else {
         this.selectedCourseSubjectId.set(csId);
         this.selectedTermId.set('');
@@ -331,16 +363,130 @@ export class GradebookComponent implements OnInit {
   }
 
   /** Abre la planilla con materia y lapso ya resueltos (deep-link o selector). */
-  private openWith(csId: string, termId: string): void {
+  private openWith(csId: string, termId: string, courseId?: string | null): void {
     this.noTermsMessage.set(null);
     this.selectedCourseSubjectId.set(csId);
     this.selectedTermId.set(termId);
+
+    // Con `course_id` en la URL no hace falta una primera planilla singular:
+    // se cargan directamente todas las materias del curso.
+    if (this.auditMode() && courseId) {
+      this.loadCourseOptions(courseId, termId, csId, () =>
+        this.loadAuditView(courseId, this.selectedTermId(), csId),
+      );
+      return;
+    }
+
     this.loadGradebook(() => {
-      const courseId = this.payload()?.course_subject.course_id;
-      if (courseId) {
-        this.loadCourseOptions(courseId, termId, csId, () => this.syncQueryParams());
+      const resolved = courseId ?? this.payload()?.course_subject.course_id;
+      if (!resolved) return;
+      // Sin `course_id` el gradebook singular solo se usa para resolver el
+      // curso; su respuesta se reutiliza como semilla y no se pide dos veces.
+      if (this.auditMode()) {
+        this.loadCourseOptions(resolved, termId, csId, () =>
+          this.loadAuditView(resolved, this.selectedTermId(), csId, this.payload() ?? undefined),
+        );
+      } else {
+        this.loadCourseOptions(resolved, termId, csId, () => this.syncQueryParams());
       }
     });
+  }
+
+  /** Quita el anclaje del deep-link cuando el usuario elige otro curso o lapso. */
+  private clearDeepLink(): void {
+    this.deepLinkCourseSubjectId.set(null);
+    this.highlightedCourseSubjectId.set(null);
+    this.auditSections.set([]);
+  }
+
+  /** Resalta y desplaza la vista hacia la materia solicitada por la URL. */
+  private revealSubject(courseSubjectId: string): void {
+    this.highlightedCourseSubjectId.set(courseSubjectId);
+    setTimeout(() => {
+      this.document
+        .getElementById(`audit-subject-${courseSubjectId}`)
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  /**
+   * Carga todas las planillas del curso en paralelo con el endpoint actual y,
+   * en una sola petición adicional, el resumen de auditoría para docente,
+   * especialidad y contadores. Un fallo por materia no tumba el resto.
+   */
+  private loadAuditView(
+    courseId: string,
+    termId: string,
+    highlightCsId: string | null,
+    seed?: GradebookResponse,
+  ): void {
+    const generation = ++this.auditGeneration;
+    this.auditLoading.set(true);
+    this.errorMessage.set(null);
+    const subjects = this.allSubjectOptions();
+    const schoolYearId = this.courseYearById().get(courseId) ?? null;
+
+    const gradebooks$ = forkJoin(
+      subjects.map((subject) => {
+        if (subject.id === highlightCsId && seed) {
+          return of({ data: seed, error: null });
+        }
+        return this.grading.getGradebook(subject.id, termId).pipe(
+          map((data) => ({ data, error: null })),
+          catchError((err: { error?: { description?: string }; status?: number }) =>
+            of({ data: null, error: getApiErrorMessage(err, 'No se pudo cargar la materia.') }),
+          ),
+        );
+      }),
+    );
+    const summary$ = schoolYearId
+      ? this.grading.getAuditSummary(schoolYearId, termId).pipe(catchError(() => of(null)))
+      : of(null);
+
+    forkJoin({ gradebooks: gradebooks$, summary: summary$ })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ gradebooks, summary }) => {
+        if (generation !== this.auditGeneration) return;
+        const metaRow = summary?.courses.find((course) => course.course_id === courseId);
+        const metaByCs = new Map(
+          (metaRow?.subjects ?? []).map((row) => [row.course_subject_id, row]),
+        );
+        const sections: AuditSection[] = subjects.map((subject, index) => {
+          const result = gradebooks[index];
+          const data = result?.data ?? null;
+          const row = metaByCs.get(subject.id);
+          return {
+            courseSubjectId: subject.id,
+            label: row?.subject_name ?? subject.label,
+            isSpecialty: row?.is_specialty ?? subject.is_specialty ?? false,
+            teacherName: row?.teacher_name ?? subject.teacher_name ?? null,
+            loaded: row?.loaded_grades ?? data?.grades.length ?? 0,
+            expected:
+              row?.expected_grades ??
+              (data ? data.evaluations.length * data.enrollments.length : 0),
+            drafts: row?.draft_evaluations ?? data?.draft_evaluations.length ?? 0,
+            data,
+            error: result?.error ?? null,
+          };
+        });
+        this.auditSections.set(sections);
+        this.auditLoading.set(false);
+
+        // La planilla singular sigue alimentando la cabecera y los diálogos,
+        // pero en auditoría se elige la materia del deep-link si existe.
+        const focus = sections.find((section) => section.courseSubjectId === highlightCsId)?.data;
+        const primary = focus ?? sections.find((section) => section.data)?.data ?? null;
+        if (primary) {
+          this.payload.set(primary);
+          this.grades.set(primary.grades);
+          this.cellControls.set(this.buildCellControls(primary));
+        } else {
+          this.errorMessage.set('No se pudo cargar ninguna materia del curso.');
+        }
+        if (highlightCsId && sections.some((section) => section.courseSubjectId === highlightCsId)) {
+          this.revealSubject(highlightCsId);
+        }
+      });
   }
 
   /**
@@ -405,6 +551,9 @@ export class GradebookComponent implements OnInit {
   }
 
   protected onCourseChange(courseId: string): void {
+    if (this.auditMode()) {
+      this.clearDeepLink();
+    }
     this.selectCourse(courseId);
   }
 
@@ -419,12 +568,22 @@ export class GradebookComponent implements OnInit {
 
   protected onTermChange(termId: string): void {
     this.selectedTermId.set(termId);
+    if (this.auditMode()) {
+      this.clearDeepLink();
+      this.syncQueryParams();
+      this.loadAuditView(this.selectedCourseId(), termId, null);
+      return;
+    }
     this.syncQueryParams();
     this.loadGradebook();
   }
 
   private selectCourse(courseId: string, csId?: string, termId?: string | null): void {
     this.loadCourseOptions(courseId, termId ?? this.selectedTermId(), csId, () => {
+      if (this.auditMode()) {
+        this.loadAuditView(courseId, this.selectedTermId(), csId ?? null);
+        return;
+      }
       if (!this.selectedCourseSubjectId()) return;
       this.syncQueryParams();
       this.loadGradebook();
@@ -432,9 +591,13 @@ export class GradebookComponent implements OnInit {
   }
 
   private syncQueryParams(): void {
-    const csId = this.selectedCourseSubjectId();
+    // En auditoría solo el deep-link original conserva `course_subject_id`:
+    // al cambiar de curso o lapso se elimina para no resaltar una materia vieja.
+    const csId = this.auditMode()
+      ? this.deepLinkCourseSubjectId()
+      : this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
-    if (!csId || !termId) return;
+    if (!termId) return;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { course_subject_id: csId, term_id: termId },

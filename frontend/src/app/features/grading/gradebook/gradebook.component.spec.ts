@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, beforeAll, beforeEach, vi } from 'vitest';
 
@@ -80,6 +80,17 @@ const grade = (qualitative_ebra: QualitativeEbra | null): GradeResponse => ({
   via_homeroom_view: false,
 });
 
+const scopeSubject = (id: string, label: string, isSpecialty = false) => ({
+  id,
+  subject_id: `s-${id}`,
+  label,
+  regime: 'qualitative_primary',
+  can_write: true,
+  via_homeroom_view: false,
+  terms: [{ id: 't-1', term_number: 1, name: 'Lapso 1' }],
+  is_specialty: isSpecialty,
+});
+
 describe('GradebookComponent', () => {
   let grading: {
     getGradebook: ReturnType<typeof vi.fn>;
@@ -90,6 +101,7 @@ describe('GradebookComponent', () => {
     deleteEvaluation: ReturnType<typeof vi.fn>;
     calculateTermResults: ReturnType<typeof vi.fn>;
     listTermResults: ReturnType<typeof vi.fn>;
+    getAuditSummary: ReturnType<typeof vi.fn>;
   };
   /** Bandera del permiso GradeManage para probar la visibilidad de «Anular nota». */
   let sessionCan = true;
@@ -128,6 +140,7 @@ describe('GradebookComponent', () => {
       deleteEvaluation: vi.fn(),
       calculateTermResults: vi.fn(),
       listTermResults: vi.fn(),
+      getAuditSummary: vi.fn().mockReturnValue(of(null)),
     };
     scope = {
       isTeacher: () => false,
@@ -258,13 +271,14 @@ describe('GradebookComponent', () => {
 
     expect(html).toContain('data-testid="audit-mode-bar"');
     expect(html).toContain('Modo auditoría (solo lectura)');
-    expect(html).toContain('data-testid="draft-column"');
-    expect(html).toContain('Borrador · sin publicar');
     expect(html).toContain('Boletines de esta sección');
     expect(html).toContain('data-testid="audit-breadcrumb"');
     expect(html).toContain('Auditoría de notas › Planilla');
     expect(html).toContain('data-testid="back-to-audit"');
     expect(html).toContain('← Volver a Auditoría');
+    expect(html).toContain('data-testid="audit-section-cs-1"');
+    expect(html).toContain('data-testid="draft-column"');
+    expect(html).toContain('Borrador · sin publicar');
     expect(fixture.nativeElement.querySelector('[data-testid="cell-enr-1-eval-1"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label^="Editar"]')).toBeNull();
   });
@@ -850,6 +864,301 @@ describe('GradebookComponent', () => {
     specialist.componentRef.setInput('termId', 't-1');
     specialist.detectChanges();
     expect(specialist.nativeElement.querySelector('[data-testid="readonly-toggle"]')).toBeNull();
+  });
+
+  it('apila todas las materias con docente, especialidad y contadores de auditoría', () => {
+    sessionRole = 'coordinator';
+    sessionCan = false;
+    scope.courseSubjects.mockReturnValue(
+      of([
+        scopeSubject('cs-1', 'Matemática'),
+        scopeSubject('cs-2', 'Música', true),
+        scopeSubject('cs-3', 'Ciencias'),
+      ]),
+    );
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockImplementation((csId: string) =>
+      of(
+        payload({
+          course_subject: { ...payload().course_subject, id: csId, subject_name: csId },
+          grades: csId === 'cs-1' ? [grade('E')] : [],
+          evaluations: csId === 'cs-3' ? [] : payload().evaluations,
+        }),
+      ),
+    );
+    grading.getAuditSummary.mockReturnValue(
+      of({
+        school_year_id: 'y-1',
+        school_year_name: '2026',
+        term: { id: 't-1', term_number: 1, name: null, is_open: true, force_open: false },
+        generated_at: '2026-11-25T00:00:00Z',
+        kpis: {
+          courses_total: 1,
+          courses_ready: 0,
+          courses_with_pending: 1,
+          draft_evaluations: 2,
+        },
+        courses: [
+          {
+            course_id: 'c-1',
+            level_name: '3.er Grado',
+            section: 'A',
+            stage: 'primary',
+            grading_regime: 'qualitative_primary',
+            homeroom_teacher_name: 'Ana Guía',
+            active_enrollments_count: 1,
+            subjects_total: 3,
+            subjects_ready: 1,
+            subjects_with_pending: 1,
+            draft_evaluations: 2,
+            missing_grades: 0,
+            status: 'pending',
+            subjects: [
+              {
+                course_subject_id: 'cs-1',
+                subject_name: 'Matemáticas',
+                teacher_name: 'Luis Rojas',
+                is_specialty: false,
+                draft_evaluations: 0,
+                published_evaluations: 1,
+                loaded_grades: 1,
+                expected_grades: 1,
+                missing_grades: 0,
+                results_consolidated_count: 1,
+                status: 'ready',
+              },
+              {
+                course_subject_id: 'cs-2',
+                subject_name: 'Música',
+                teacher_name: 'María Ríos',
+                is_specialty: true,
+                draft_evaluations: 2,
+                published_evaluations: 0,
+                loaded_grades: 0,
+                expected_grades: 1,
+                missing_grades: 1,
+                results_consolidated_count: 0,
+                status: 'pending',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(grading.getGradebook).toHaveBeenCalledTimes(3);
+    expect(grading.getAuditSummary).toHaveBeenCalledWith('y-1', 't-1');
+    expect(host.querySelectorAll('section[data-testid^="audit-section-"]').length).toBe(3);
+    const math = host.querySelector('[data-testid="audit-section-cs-1"]') as HTMLElement;
+    expect(math.querySelector('[data-testid="audit-section-title"]')?.textContent).toContain(
+      'Matemáticas',
+    );
+    expect(math.querySelector('[data-testid="audit-section-badge"]')?.textContent).toContain(
+      'Regular',
+    );
+    expect(math.querySelector('[data-testid="audit-section-teacher"]')?.textContent).toContain(
+      'Luis Rojas',
+    );
+    expect(math.querySelector('[data-testid="audit-section-counts"]')?.textContent).toContain(
+      '1/1 cargas · 0 borradores',
+    );
+    const music = host.querySelector('[data-testid="audit-section-cs-2"]') as HTMLElement;
+    expect(music.querySelector('[data-testid="audit-section-badge"]')?.textContent).toContain(
+      'Especialidad',
+    );
+    expect(music.querySelector('[data-testid="audit-section-teacher"]')?.textContent).toContain(
+      'María Ríos',
+    );
+    expect(
+      host.querySelector('[data-testid="audit-section-cs-3"] [data-testid="audit-section-empty"]'),
+    ).not.toBeNull();
+    expect(host.querySelector('[data-testid="audit-mode-copy"]')?.textContent).toContain(
+      '1/2 cargas completas · 2 evaluaciones en borrador',
+    );
+  });
+
+  it('el deep-link con course_id resalta su materia y hace scroll sin perder las demás', async () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          queryParamMap: convertToParamMap({
+            course_id: 'c-1',
+            course_subject_id: 'cs-2',
+            term_id: 't-1',
+          }),
+        },
+      },
+    });
+    scope.courseSubjects.mockReturnValue(
+      of([scopeSubject('cs-1', 'Matemática'), scopeSubject('cs-2', 'Lengua')]),
+    );
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockImplementation((csId: string) =>
+      of(payload({ course_subject: { ...payload().course_subject, id: csId, subject_name: csId } })),
+    );
+    const originalScroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scrollSpy = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: scrollSpy,
+      configurable: true,
+    });
+
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-1', 't-1');
+    expect(grading.getGradebook).toHaveBeenCalledWith('cs-2', 't-1');
+    expect(host.querySelectorAll('section[data-testid^="audit-section-"]').length).toBe(2);
+    expect(
+      host
+        .querySelector('[data-testid="audit-section-cs-2"]')
+        ?.classList.contains('stl-audit-section--highlight'),
+    ).toBe(true);
+    expect(scrollSpy).toHaveBeenCalled();
+
+    if (originalScroll) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll);
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('sin course_id resuelve el curso desde la planilla y carga la vista apilada', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          queryParamMap: convertToParamMap({ course_subject_id: 'cs-2', term_id: 't-1' }),
+        },
+      },
+    });
+    scope.courseSubjects.mockReturnValue(
+      of([scopeSubject('cs-1', 'Matemática'), scopeSubject('cs-2', 'Lengua')]),
+    );
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockImplementation((csId: string) =>
+      of(payload({ course_subject: { ...payload().course_subject, id: csId, subject_name: csId } })),
+    );
+
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelectorAll('section[data-testid^="audit-section-"]').length).toBe(2);
+    expect(host.querySelector('[data-testid="audit-section-cs-2"]')).not.toBeNull();
+  });
+
+  it('al cambiar el lapso en auditoría limpia el resalte y el course_subject_id', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          queryParamMap: convertToParamMap({ course_subject_id: 'cs-2', term_id: 't-1' }),
+        },
+      },
+    });
+    scope.courseSubjects.mockReturnValue(of([scopeSubject('cs-1', 'Matemática')]));
+    scope.terms.mockReturnValue(
+      of([
+        { value: 't-1', label: 'Lapso 1' },
+        { value: 't-2', label: 'Lapso 2' },
+      ]),
+    );
+    grading.getGradebook.mockReturnValue(of(payload()));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.detectChanges();
+
+    const termSelect = fixture.nativeElement.querySelector(
+      '[data-testid="term-select"]',
+    ) as HTMLSelectElement;
+    termSelect.value = 't-2';
+    termSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(termSelect.value).toBe('t-2');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stl-audit-section--highlight'),
+    ).toBeNull();
+    expect(navigate.mock.calls.at(-1)?.[1]?.queryParams?.['course_subject_id']).toBeNull();
+  });
+
+  it('muestra el resumen descriptivo en la sección de Preescolar', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    scope.courseSubjects.mockReturnValue(of([scopeSubject('cs-1', 'Juego')]));
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockReturnValue(
+      of(
+        payload({
+          course_subject: {
+            ...payload().course_subject,
+            grading_regime: 'descriptive',
+            course_stage: 'preschool',
+          },
+          evaluations: [{ ...payload().evaluations[0], status: 'closed' }],
+          term_results: [
+            {
+              id: 'tr-1',
+              enrollment_id: 'enr-1',
+              course_subject_id: 'cs-1',
+              term_id: 't-1',
+              qualitative_ebra: null,
+              descriptive_summary: 'Avanza con apoyo visual',
+              calculated_at: '2026-11-25T00:00:00Z',
+              closed_at: null,
+              closed_by_employee_id: null,
+              term: null,
+              via_homeroom_view: false,
+            },
+          ],
+        }),
+      ),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const html = fixture.nativeElement.innerHTML as string;
+
+    expect(html).toContain('Resumen del lapso');
+    expect(html).toContain('Avanza con apoyo visual');
+    expect(html).not.toContain('E · Excelente');
+  });
+
+  it('un fallo en una materia no impide revisar las demás', () => {
+    sessionRole = 'director';
+    sessionCan = false;
+    scope.courseSubjects.mockReturnValue(
+      of([scopeSubject('cs-1', 'Matemática'), scopeSubject('cs-2', 'Lengua')]),
+    );
+    scope.terms.mockReturnValue(of([{ value: 't-1', label: 'Lapso 1', is_open: true }]));
+    grading.getGradebook.mockImplementation((csId: string) =>
+      csId === 'cs-2'
+        ? throwError(() => ({ status: 500, error: { description: 'boom' } }))
+        : of(payload({ course_subject: { ...payload().course_subject, id: csId } })),
+    );
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('[data-testid="audit-section-cs-2"] [data-testid="audit-section-error"]')).not.toBeNull();
+    expect(
+      host.querySelector('[data-testid="audit-section-cs-1"] [data-testid="audit-section-matrix"]'),
+    ).not.toBeNull();
   });
 
   function primaryPayload(): GradebookResponse {

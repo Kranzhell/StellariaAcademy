@@ -1,0 +1,108 @@
+<section
+  class="stl-audit-section"
+  [class.stl-audit-section--highlight]="highlighted()"
+  [attr.id]="'audit-subject-' + section().courseSubjectId"
+  [attr.data-testid]="'audit-section-' + section().courseSubjectId">
+  <header class="stl-audit-section-header">
+    <div class="flex flex-col gap-1">
+      <h2 data-testid="audit-section-title" class="text-base font-semibold text-(--stl-ink)">
+        {{ section().label }}
+      </h2>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-(--stl-ink-muted)">
+        <span
+          data-testid="audit-section-badge"
+          class="stl-badge"
+          [class]="section().isSpecialty ? 'stl-badge--status-draft' : 'stl-badge--status-published'">
+          {{ section().isSpecialty ? 'Especialidad' : 'Regular' }}
+        </span>
+        <span data-testid="audit-section-teacher">
+          Docente: {{ section().teacherName ?? 'Sin asignar' }}
+        </span>
+      </div>
+    </div>
+    <p data-testid="audit-section-counts" class="text-xs tabular-nums text-(--stl-ink-muted)">
+      {{ section().loaded }}/{{ section().expected }} cargas · {{ section().drafts }} borradores
+    </p>
+  </header>
+
+  @if (section().error; as error) {
+    <p class="text-sm text-(--stl-danger)" role="alert" data-testid="audit-section-error">
+      {{ error }}
+    </p>
+  } @else {
+    @if (section().data; as data) {
+      @if (data.evaluations.length === 0 && (data.draft_evaluations ?? []).length === 0) {
+        <p data-testid="audit-section-empty" class="text-sm text-(--stl-ink-muted) py-3">
+          Sin evaluaciones en este lapso
+        </p>
+      } @else if (data.enrollments.length === 0) {
+        <p data-testid="audit-section-empty" class="text-sm text-(--stl-ink-muted) py-3">
+          No hay matrículas activas en el curso
+        </p>
+      } @else if (data.course_subject.grading_regime === 'descriptive') {
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" data-testid="audit-section-matrix">
+            <thead class="bg-(--stl-sunken) text-(--stl-ink-muted)">
+              <tr>
+                <th scope="col" class="text-left px-3 py-2 font-medium">N.º</th>
+                <th scope="col" class="text-left px-3 py-2 font-medium">Estudiante</th>
+                <th scope="col" class="text-left px-3 py-2 font-medium">Resumen del lapso</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (enrollment of data.enrollments; track trackEnrollment($index, enrollment); let i = $index) {
+                <tr class="border-t border-(--stl-border-subtle)">
+                  <td class="px-3 py-2 tabular-nums text-(--stl-ink-muted)">{{ i + 1 }}</td>
+                  <td class="px-3 py-2">{{ studentName(data, enrollment.id) }}</td>
+                  <td class="px-3 py-2">{{ observation(data, enrollment.id) || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" data-testid="audit-section-matrix">
+            <thead class="bg-(--stl-sunken) text-(--stl-ink-muted)">
+              <tr>
+                <th scope="col" class="text-left px-3 py-2 font-medium">N.º</th>
+                <th scope="col" class="text-left px-3 py-2 font-medium">Estudiante</th>
+                @for (evaluation of data.evaluations; track evaluation.id) {
+                  <th scope="col" class="text-left px-3 py-2 font-medium">
+                    #{{ evaluation.evaluation_number }} · {{ evaluation.title }}
+                  </th>
+                }
+                @for (evaluation of data.draft_evaluations ?? []; track evaluation.id) {
+                  <th scope="col" data-testid="draft-column" class="text-left px-3 py-2 font-medium">
+                    #{{ evaluation.evaluation_number }} · {{ evaluation.title }}
+                    <span class="stl-badge stl-badge--status-draft">Borrador · sin publicar</span>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (enrollment of data.enrollments; track trackEnrollment($index, enrollment); let i = $index) {
+                <tr class="border-t border-(--stl-border-subtle)">
+                  <td class="px-3 py-2 tabular-nums text-(--stl-ink-muted)">{{ i + 1 }}</td>
+                  <td class="px-3 py-2 font-medium text-(--stl-ink)">{{ studentName(data, enrollment.id) }}</td>
+                  @for (evaluation of data.evaluations; track evaluation.id) {
+                    <td class="px-3 py-2 tabular-nums">
+                      {{ gradeValue(data, enrollment.id, evaluation.id) || '—' }}
+                    </td>
+                  }
+                  @for (evaluation of data.draft_evaluations ?? []; track evaluation.id) {
+                    <td class="px-3 py-2 text-(--stl-ink-muted)" data-testid="draft-cell">—</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <p data-testid="audit-section-empty" class="text-sm text-(--stl-ink-muted) py-3">
+        Sin evaluaciones en este lapso
+      </p>
+    }
+  }
+</section>

@@ -190,8 +190,20 @@
     </p>
   }
 
-  @if (payload(); as p) {
-    @if (!auditMode() && (p.via_homeroom_view || !p.can_write || !termOpen())) {
+  @if (auditMode()) {
+    @if (auditLoading()) {
+      <p data-testid="audit-loading" class="text-sm text-(--stl-ink-muted)" role="status" aria-busy="true">
+        Cargando planillas del curso…
+      </p>
+    }
+    @for (section of auditSections(); track section.courseSubjectId) {
+      <stl-gradebook-audit-section
+        [section]="section"
+        [highlighted]="highlightedCourseSubjectId() === section.courseSubjectId" />
+    }
+  } @else {
+    @if (payload(); as p) {
+      @if (p.via_homeroom_view || !p.can_write || !termOpen()) {
       <div
         data-testid="homeroom-banner"
         class="stl-info-banner">
@@ -375,6 +387,7 @@
           </article>
         }
       </div>
+    }
     }
   }
 
