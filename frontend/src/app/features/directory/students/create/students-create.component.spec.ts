@@ -9,6 +9,7 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { DirectoryService } from '@features/directory/directory.service';
+import { GuardianResponse } from '@features/directory/directory.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { ToastService } from '@shared/toast/toast.service';
 import { StudentsCreateComponent } from './students-create.component';
@@ -19,9 +20,36 @@ const CREATED = {
   enrollment: null,
 };
 
+const GUARDIAN_HIT: GuardianResponse = {
+  id: 'gua-1',
+  person_id: 'person-1',
+  occupation: 'Madre',
+  person: {
+    id: 'person-1',
+    first_names: 'Rosa',
+    last_names: 'Nueva',
+    document_type: 'V',
+    document_number: '14820310',
+    birth_date: null,
+    gender: 'female',
+    address: null,
+    phone: '0424-1112233',
+    email: 'rosa@example.com',
+  },
+};
+
+const emptyGuardianPage = {
+  items: [],
+  page: 1,
+  page_size: 5,
+  total_pages: 1,
+  total_items: 0,
+};
+
 describe('StudentsCreateComponent — alta atómica', () => {
   let fixture: ComponentFixture<StudentsCreateComponent>;
   let createStudentFull: ReturnType<typeof vi.fn<(input: unknown) => unknown>>;
+  let listGuardians: ReturnType<typeof vi.fn<(params: unknown) => unknown>>;
   let granted: ReadonlySet<Permission>;
 
   beforeEach(async () => {
@@ -33,6 +61,7 @@ describe('StudentsCreateComponent — alta atómica', () => {
       Permission.EnrollmentRead,
     ]);
     createStudentFull = vi.fn(() => of(CREATED));
+    listGuardians = vi.fn(() => of({ ...emptyGuardianPage, items: [GUARDIAN_HIT] }));
     await TestBed.configureTestingModule({
       imports: [StudentsCreateComponent],
       providers: [
@@ -41,6 +70,7 @@ describe('StudentsCreateComponent — alta atómica', () => {
           provide: DirectoryService,
           useValue: {
             searchPeople: () => of({ items: [] }),
+            listGuardians: (params: unknown) => listGuardians(params),
             createStudentFull: (input: unknown) => createStudentFull(input),
           },
         },
@@ -162,58 +192,61 @@ describe('StudentsCreateComponent — alta atómica', () => {
     expect(fixture.nativeElement.textContent).toContain('24/30 cupos');
   });
 
-  it('abre el alta nueva desde el buscador con la cédula precargada', () => {
-    component().goTo(1);
-    component().guardianLookupDocument.set({ document_type: 'V', document_number: '12345678' });
-    fixture.detectChanges();
-
-    const lookup = fixture.debugElement.query(By.css('stl-person-lookup'));
-    lookup.componentInstance.createNew.emit();
-    fixture.detectChanges();
-
-    const draft = component().guardians()[0];
-    expect(component().guardians().length).toBe(1);
-    expect(draft.kind).toBe('new');
-    expect(draft.form.controls.document_type.value).toBe('V');
-    expect(draft.form.controls.document_number.value).toBe('12345678');
-  });
-
-  it('vincula una persona existente en un clic sin campos de identidad editables', () => {
+  it('busca por nombre con page_size 5 y vincula un representante en un clic', async () => {
     component().goTo(1);
     fixture.detectChanges();
-    component().reuseGuardian({
-      id: 'person-42',
-      first_names: 'Rosa',
-      last_names: 'Nueva',
-      document_type: 'V',
-      document_number: '14820310',
-      birth_date: null,
-      gender: 'female',
-      address: null,
-      phone: null,
-      email: null,
-      profiles: { employee: null, student: null, guardian: null },
-      linked_students_count: 0,
-    });
+
+    component().guardianQuery.setValue('Rosa');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    expect(listGuardians).toHaveBeenCalledWith({ q: 'Rosa', page: 1, page_size: 5 });
+    expect(fixture.nativeElement.textContent).toContain('Vincular');
+    expect(fixture.nativeElement.textContent).toContain('0424-1112233');
+
+    fixture.debugElement.query(By.css('[data-testid="link-guardian"]')).nativeElement.click();
     fixture.detectChanges();
 
     expect(component().guardians()[0].kind).toBe('existing');
+    expect(component().guardians()[0].guardian_id).toBe('gua-1');
     expect(fixture.nativeElement.textContent).toContain('ya registrado');
     expect(fixture.debugElement.query(By.css('[id^="guardian-first-"]'))).toBeNull();
 
     fillStudent();
     component().submit();
     const payload = createStudentFull.mock.calls[0][0] as any;
-    expect(payload.guardians).toEqual([
-      {
-        person_id: 'person-42',
-        occupation: undefined,
-        relationship: 'tutor',
-        is_primary: true,
-        can_pick_up: false,
-        receives_notifications: true,
-      },
-    ]);
+    expect(payload.guardians[0]).toMatchObject({
+      guardian_id: 'gua-1',
+      relationship: 'tutor',
+    });
+  });
+
+  it('precarga la cédula del buscador al pulsar «Nuevo representante»', async () => {
+    component().goTo(1);
+    fixture.detectChanges();
+    listGuardians.mockReturnValueOnce(of(emptyGuardianPage));
+
+    component().guardianQuery.setValue('14820310');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Sin coincidencias');
+
+    fixture.debugElement.query(By.css('[data-testid="add-new-guardian"]')).nativeElement.click();
+    fixture.detectChanges();
+
+    const draft = component().guardians()[0];
+    expect(draft.kind).toBe('new');
+    expect(draft.form.controls.document_type.value).toBe('V');
+    expect(draft.form.controls.document_number.value).toBe('14820310');
+  });
+
+  it('no consulta el servidor con menos de dos caracteres', async () => {
+    component().goTo(1);
+    fixture.detectChanges();
+    component().guardianQuery.setValue('A');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+    expect(listGuardians).not.toHaveBeenCalled();
   });
 
   it('envía teléfono y correo del representante nuevo dentro de person', () => {

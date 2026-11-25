@@ -122,15 +122,68 @@
             message="No tienes permiso para vincular representantes. Puedes continuar: un administrador los vinculará después desde la ficha del estudiante." />
         } @else {
           @if (canReadGuardians()) {
-            <div class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) p-3">
-              <p class="mb-2 text-[13px] font-medium text-(--stl-ink)">Buscar un representante existente</p>
-              <stl-person-lookup
-                context="guardian"
-                [documentType]="guardianLookupDocument().document_type"
-                [documentNumber]="guardianLookupDocument().document_number"
-                (documentChange)="guardianLookupDocument.set($event)"
-                (reuse)="reuseGuardian($event)"
-                (createNew)="openNewGuardian()" />
+            <div class="flex flex-col gap-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) p-3">
+              <label for="guardian-search" class="text-[13px] font-medium text-(--stl-ink)">
+                Buscar representante existente
+              </label>
+              <input
+                id="guardian-search"
+                type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="guardian-search-results"
+                autocomplete="off"
+                placeholder="Nombre, apellido o cédula"
+                class="stl-field-input"
+                [formControl]="guardianQuery" />
+
+              @if (guardianSearching()) {
+                <p class="flex items-center gap-2 text-xs text-(--stl-ink-muted)" role="status" aria-busy="true">
+                  <stl-spinner [size]="14" />
+                  Buscando en la red local…
+                </p>
+              }
+              @if (guardianSearchError(); as searchError) {
+                <p class="text-xs text-(--stl-danger)" role="alert">{{ searchError }}</p>
+              }
+              @if (guardianQuery.value.trim().length >= 2 && !guardianSearching() && guardianHits().length === 0 && !guardianSearchError()) {
+                <p class="text-xs text-(--stl-ink-muted)">Sin coincidencias. Puedes registrar uno nuevo.</p>
+              }
+              @if (guardianHits().length > 0) {
+                <ul id="guardian-search-results" class="flex flex-col gap-1.5" role="listbox">
+                  @for (hit of guardianHits(); track hit.id) {
+                    <li class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-2 text-[13px]">
+                      <span class="font-medium text-(--stl-ink)">
+                        {{ hit.person.first_names }} {{ hit.person.last_names }}
+                      </span>
+                      @if (hit.person.document_number) {
+                        <span class="text-xs tabular-nums text-(--stl-ink-muted)">
+                          {{ hit.person.document_type }} · {{ hit.person.document_number }}
+                        </span>
+                      }
+                      @if (hit.person.phone) {
+                        <span class="text-xs text-(--stl-ink-muted)">{{ hit.person.phone }}</span>
+                      }
+                      <button
+                        type="button"
+                        data-testid="link-guardian"
+                        class="ml-auto rounded-md border border-(--stl-border-strong) px-2.5 py-1 text-xs font-semibold text-(--stl-accent-text) hover:bg-(--stl-sunken)"
+                        (click)="linkGuardian(hit)">
+                        Vincular
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+
+              <button
+                type="button"
+                data-testid="add-new-guardian"
+                (click)="openNewGuardian()"
+                class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) px-3 text-[13px] font-medium text-(--stl-ink) transition-colors hover:bg-(--stl-sunken)">
+                <stl-icon name="person_add" class="text-base" />
+                Nuevo representante
+              </button>
             </div>
           }
 

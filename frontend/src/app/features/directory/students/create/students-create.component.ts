@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
@@ -17,6 +18,7 @@ import {
   FullGuardianInput,
   GenderType,
   GuardianRelationship,
+  GuardianResponse,
   PersonSearchHit,
 } from '@features/directory/directory.types';
 import {
@@ -207,11 +209,11 @@ export class StudentsCreateComponent {
   });
 
   protected readonly guardians = signal<GuardianDraft[]>([]);
-  /** Documento escrito en el buscador del Paso 2; precarga el alta nueva. */
-  protected readonly guardianLookupDocument = signal<GuardianDocument>({
-    document_type: 'V',
-    document_number: '',
-  });
+  /** Buscador único de representantes existentes (nombre, apellido o cédula). */
+  protected readonly guardianQuery = new FormControl('', { nonNullable: true });
+  protected readonly guardianHits = signal<GuardianResponse[]>([]);
+  protected readonly guardianSearching = signal(false);
+  protected readonly guardianSearchError = signal<string | null>(null);
   protected readonly enrollEnabled = signal(false);
   protected readonly activeYear = signal<SchoolYearResponse | null>(null);
   protected readonly courses = signal<CourseResponse[]>([]);
@@ -222,6 +224,35 @@ export class StudentsCreateComponent {
     if (this.canReadEnrollment()) {
       this.loadActiveYear();
     }
+
+    this.guardianQuery.valueChanges
+      .pipe(
+        debounceTime(300),
+        map((query) => query.trim()),
+        distinctUntilChanged(),
+        switchMap((query) => {
+          if (query.length < 2) {
+            this.guardianSearching.set(false);
+            return of<GuardianResponse[]>([]);
+          }
+          this.guardianSearching.set(true);
+          this.guardianSearchError.set(null);
+          return this.directory
+            .listGuardians({ q: query, page: 1, page_size: 5 })
+            .pipe(
+              map((page) => page.items),
+              catchError(() => {
+                this.guardianSearchError.set('No se pudo buscar en la red local.');
+                return of<GuardianResponse[]>([]);
+              }),
+            );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((items) => {
+        this.guardianHits.set(items);
+        this.guardianSearching.set(false);
+      });
   }
 
   protected goTo(step: number): void {
@@ -259,9 +290,22 @@ export class StudentsCreateComponent {
     this.personId.set(null);
   }
 
+  /** Si lo escrito en el buscador parece una cédula, la precarga en el alta. */
+  private documentFromQuery(): GuardianDocument {
+    const raw = (this.guardianQuery.value ?? '').trim();
+    const compact = raw.replace(/[\s.\-_]/g, '');
+    const upper = compact.toUpperCase();
+    const type: DocumentType = upper.startsWith('E') ? 'E' : upper.startsWith('P') ? 'P' : 'V';
+    const number = compact.replace(/^[VEP]/i, '');
+    if (number.length < 6 || !/\d/.test(number)) {
+      return { document_type: 'V', document_number: '' };
+    }
+    return { document_type: type, document_number: raw };
+  }
+
   /** Abre directamente el formulario nuevo, con la cédula del buscador. */
   protected addGuardian(document?: GuardianDocument): void {
-    const source = document ?? this.guardianLookupDocument();
+    const source = document ?? this.documentFromQuery();
     this.guardians.update((current) => [
       ...current,
       {
@@ -272,23 +316,20 @@ export class StudentsCreateComponent {
     ]);
   }
 
-  /** «Continuar con datos nuevos» y «+ Nuevo representante» comparten entrada. */
+  /** «+ Nuevo representante» abre la tarjeta con la cédula precargada. */
   protected openNewGuardian(): void {
     this.addGuardian();
   }
 
-  protected reuseGuardian(person: PersonSearchHit): void {
-    const profile = person.profiles.guardian;
-    if (
-      this.guardians().some(
-        (draft) => draft.person_id === person.id || (profile && draft.guardian_id === profile.id),
-      )
-    ) {
-      this.errorMessage.set('Esta persona ya está en la lista de representantes.');
+  /** Vincula en un clic un representante encontrado por nombre/cédula. */
+  protected linkGuardian(guardian: GuardianResponse): void {
+    if (this.guardians().some((draft) => draft.guardian_id === guardian.id)) {
+      this.errorMessage.set('Este representante ya está en la lista.');
       this.errorStep.set(1);
       this.goTo(1);
       return;
     }
+    const person = guardian.person;
     this.guardians.update((current) => {
       const form = guardianForm(current.length === 0, {
         document_type: person.document_type ?? 'V',
@@ -297,6 +338,8 @@ export class StudentsCreateComponent {
       form.patchValue({
         first_names: person.first_names,
         last_names: person.last_names,
+        phone: person.phone ?? '',
+        email: person.email ?? '',
         relationship: 'tutor',
       });
       return [
@@ -305,11 +348,11 @@ export class StudentsCreateComponent {
           key: this.nextGuardianKey(),
           kind: 'existing',
           form,
-          guardian_id: profile?.id,
-          person_id: profile ? undefined : person.id,
+          guardian_id: guardian.id,
         },
       ];
     });
+    this.guardianQuery.setValue('');
   }
 
   protected removeGuardian(key: string): void {
