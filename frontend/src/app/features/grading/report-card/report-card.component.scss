@@ -59,7 +59,7 @@
   display: grid;
   gap: 0.9rem;
   padding: 1rem;
-  align-items: end;
+  align-items: start;
 
   @media (min-width: 768px) {
     grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr);
@@ -96,6 +96,12 @@
 .stl-picker-action {
   display: flex;
   min-width: 0;
+  // Label (20 px) + gap (4 px): alinea el botón con la caja del control.
+  padding-top: 1.5rem;
+
+  .stl-btn {
+    min-height: 3rem; // misma caja de 48 px que .stl-field-input
+  }
 }
 
 /* ── Botones ────────────────────────────────────────────────────────────── */
@@ -581,6 +587,10 @@
 @media (max-width: 767px) {
   .stl-picker-card {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stl-picker-action {
+    padding-top: 0;
   }
 
   .stl-picker-action .stl-btn {

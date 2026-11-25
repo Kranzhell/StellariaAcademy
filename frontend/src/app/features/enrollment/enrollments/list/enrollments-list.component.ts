@@ -14,8 +14,6 @@ import {
   debounceTime,
   distinctUntilChanged,
   expand,
-  map,
-  of,
   reduce,
   switchMap,
   takeUntil,
@@ -111,6 +109,8 @@ export class EnrollmentsListComponent {
     course_id: new FormControl('', { nonNullable: true }),
     status: new FormControl('active', { nonNullable: true }),
   });
+  /** Catálogo completo: sirve para derivar el año por defecto y restaurarlo. */
+  private readonly filterYears = signal<SchoolYearResponse[]>([]);
   protected readonly filterYearOptions = signal<SelectOption[]>([]);
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
   protected readonly statusOptions: readonly SelectOption[] = [
@@ -204,8 +204,6 @@ export class EnrollmentsListComponent {
     if (yearFromQuery) {
       this.loadFilterCourses(yearFromQuery);
       this.loadPage(1);
-    } else {
-      this.resolveActiveYear();
     }
   }
 
@@ -214,32 +212,41 @@ export class EnrollmentsListComponent {
     fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (years: SchoolYearResponse[]) =>
+        next: (years: SchoolYearResponse[]) => {
+          this.filterYears.set(years);
           this.filterYearOptions.set(
             years.map((year) => ({ value: year.id, label: year.name })),
-          ),
+          );
+          // Sin año en la URL se aplica el default una sola vez: el propio
+          // valueChanges del control ya recarga la tabla y sincroniza la URL.
+          if (!this.filterForm.controls.school_year_id.value) {
+            this.applyDefaultYear();
+          }
+        },
         error: () => this.filterYearOptions.set([]),
       });
   }
 
-  /** Año activo por defecto en la primera carga; sin él se listan todos. */
-  private resolveActiveYear(): void {
-    this.academicCalendar
-      .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
-      .pipe(
-        map((page) => page.items.find((year) => year.status === 'active') ?? page.items[0] ?? null),
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((year) => {
-        if (year) {
-          // La suscripción del control ya sincroniza la URL y recarga.
-          this.filterForm.controls.school_year_id.setValue(year.id);
-        } else {
-          this.loadPage(1);
-          this.syncQueryParams();
-        }
-      });
+  /** Activo o, en su defecto, el más reciente del catálogo ya cargado. */
+  private defaultYearId(): string {
+    const years = this.filterYears();
+    const preferred =
+      years.find((year) => year.status === 'active') ??
+      [...years].sort(
+        (a, b) => b.start_date.localeCompare(a.start_date) || b.code.localeCompare(a.code),
+      )[0];
+    return preferred?.id ?? '';
+  }
+
+  private applyDefaultYear(): void {
+    const yearId = this.defaultYearId();
+    if (yearId) {
+      // La suscripción del control ya sincroniza la URL y recarga (una sola vez).
+      this.filterForm.controls.school_year_id.setValue(yearId);
+    } else {
+      this.loadPage(1);
+      this.syncQueryParams();
+    }
   }
 
   /** Cursos del año para el filtro en cascada (sin page_size fijo). */
@@ -331,12 +338,19 @@ export class EnrollmentsListComponent {
   }
 
   protected clearFilters(): void {
-    this.filterForm.controls.school_year_id.setValue('', { emitEvent: false });
+    // El año NO se limpia: vuelve al default (activo o más reciente) y con él
+    // se repuebla el selector dependiente de cursos.
+    const yearId = this.defaultYearId();
+    this.filterForm.controls.school_year_id.setValue(yearId, { emitEvent: false });
     this.filterForm.controls.course_id.setValue('', { emitEvent: false });
     this.filterForm.controls.status.setValue('', { emitEvent: false });
     this.searchControl.setValue('', { emitEvent: false });
     this.searchTerm.set('');
-    this.filterCourseOptions.set([]);
+    if (yearId) {
+      this.loadFilterCourses(yearId);
+    } else {
+      this.filterCourseOptions.set([]);
+    }
     this.syncQueryParams();
     this.reload();
   }

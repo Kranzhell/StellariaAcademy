@@ -15,6 +15,7 @@ import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import { DirectoryService } from '@features/directory/directory.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import {
@@ -116,6 +117,8 @@ export class ScheduleSlotsListComponent {
     classroom_id: new FormControl('', { nonNullable: true }),
     term_id: new FormControl('', { nonNullable: true }),
   });
+  /** Catálogo completo: base del año por defecto y de su restauración. */
+  private readonly filterYears = signal<SchoolYearResponse[]>([]);
   protected readonly filterSchoolYearOptions = signal<SelectOption[]>([]);
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
   protected readonly filterTeacherOptions = signal<SelectOption[]>([]);
@@ -377,9 +380,11 @@ export class ScheduleSlotsListComponent {
   }
 
   protected clearFilters(): void {
+    // El año vuelve al default y con él se repueblan curso y lapso.
+    const yearId = this.defaultYearId();
     this.filterForm.reset(
       {
-        school_year_id: '',
+        school_year_id: yearId,
         course_id: '',
         teacher_employee_id: '',
         classroom_id: '',
@@ -387,8 +392,13 @@ export class ScheduleSlotsListComponent {
       },
       { emitEvent: false },
     );
-    this.filterCourseOptions.set([]);
-    this.filterTermOptions.set([]);
+    if (yearId) {
+      this.loadCoursesForFilter(yearId);
+      this.loadTermsForFilter(yearId);
+    } else {
+      this.filterCourseOptions.set([]);
+      this.filterTermOptions.set([]);
+    }
     this.viewMode.set('list');
     this.syncQueryParams();
     this.reload();
@@ -399,10 +409,16 @@ export class ScheduleSlotsListComponent {
     fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page, page_size: PAGE_SIZE }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (years) => {
+        next: (years: SchoolYearResponse[]) => {
+          this.filterYears.set(years);
           this.filterSchoolYearOptions.set(
             years.map((year) => ({ value: year.id, label: year.name })),
           );
+          // Sin año en la URL se aplica el default una sola vez: el propio
+          // valueChanges del control ya recarga la tabla y sincroniza la URL.
+          if (!this.filterForm.controls.school_year_id.value) {
+            this.applyDefaultYear();
+          }
         },
       });
     fetchAllPages<ClassroomResponse>(
@@ -435,29 +451,33 @@ export class ScheduleSlotsListComponent {
         });
     }
 
-    // Un año escolar elegido en la URL manda; si no hay, se preselecciona el
-    // año activo con una petición filtrada (y sin recorrer todo el catálogo).
+    // Un año elegido en la URL manda y carga una sola vez; si no hay, la
+    // suscripción del catálogo aplica el default (que dispara su valueChanges).
     if (this.filterForm.controls.school_year_id.value) {
       this.loadPage(1);
-      return;
     }
-    this.academicCalendar
-      .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          const active = page.items.find((year) => year.status === 'active') ?? page.items[0];
-          if (active) {
-            // Dispara el valueChanges del año y, con él, la primera carga.
-            this.filterForm.controls.school_year_id.setValue(active.id);
-            this.syncQueryParams();
-          } else {
-            // Fallback documentado: sin año activo se carga sin ese filtro.
-            this.loadPage(1);
-          }
-        },
-        error: () => this.loadPage(1),
-      });
+  }
+
+  /** Activo o, en su defecto, el más reciente del catálogo ya cargado. */
+  private defaultYearId(): string {
+    const years = this.filterYears();
+    const preferred =
+      years.find((year) => year.status === 'active') ??
+      [...years].sort(
+        (a, b) => b.start_date.localeCompare(a.start_date) || b.code.localeCompare(a.code),
+      )[0];
+    return preferred?.id ?? '';
+  }
+
+  private applyDefaultYear(): void {
+    const yearId = this.defaultYearId();
+    if (yearId) {
+      // La suscripción del control ya recarga y sincroniza la URL (una sola vez).
+      this.filterForm.controls.school_year_id.setValue(yearId);
+      this.syncQueryParams();
+    } else {
+      this.loadPage(1);
+    }
   }
 
   private loadCoursesForFilter(schoolYearId: string): void {

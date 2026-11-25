@@ -29,6 +29,7 @@ const MY_COURSE_ID = '00000000-0000-0000-0000-0000000000e1';
 const OTHER_COURSE_ID = '00000000-0000-0000-0000-0000000000e2';
 const ACTIVE_YEAR_ID = '00000000-0000-0000-0000-0000000000d2';
 const OTHER_YEAR_ID = '00000000-0000-0000-0000-000000000099';
+const RECENT_YEAR_ID = '00000000-0000-0000-0000-0000000000d3';
 
 const enrollment = (id: string, courseId: string): EnrollmentResponse => ({
   id,
@@ -101,6 +102,18 @@ const otherYear: SchoolYearResponse = {
   open_terms: 1,
 };
 
+/** Sin años activos: el más reciente del catálogo manda. */
+const recentClosedYear: SchoolYearResponse = {
+  id: RECENT_YEAR_ID,
+  code: '2027-2028',
+  name: 'Año 2027',
+  start_date: '2027-09-01',
+  end_date: '2028-07-31',
+  status: 'closed',
+  term_count: 3,
+  open_terms: 1,
+};
+
 const coursesUrl = (yearId = ACTIVE_YEAR_ID) =>
   `${BASE}/courses?school_year_id=${yearId}&page=1`;
 const modalCoursesUrl = (yearId = ACTIVE_YEAR_ID) =>
@@ -150,13 +163,13 @@ describe('EnrollmentsListComponent', () => {
     fixture = TestBed.createComponent(EnrollmentsListComponent);
   }
 
-  /** Admin: resuelve año activo, catálogo de años, cursos y primera página. */
+  /** Admin: aplica el año por defecto desde el catálogo, cursos y primera página. */
   function startAdmin(queryParams: Record<string, string> = {}): void {
     create(Role.Director, queryParams);
     fixture.detectChanges();
     if (!queryParams['school_year_id']) {
       http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear, otherYear]));
-      http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
+      http.expectNone(ACTIVE_YEAR_URL);
       http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
     } else {
       http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear, otherYear]));
@@ -272,7 +285,6 @@ describe('EnrollmentsListComponent', () => {
     create(Role.Director, { course_id: MY_COURSE_ID });
     fixture.detectChanges();
     http.expectOne(ALL_YEARS_URL).flush(pageOf([activeYear]));
-    http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
     http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
     http
       .expectOne((request) => request.url === `${BASE}/enrollments`)
@@ -296,6 +308,115 @@ describe('EnrollmentsListComponent', () => {
     expect(options).toHaveLength(3);
     expect(options.find((option) => option.value === OTHER_COURSE_ID)?.disabled).toBe(true);
     expect(query('stl-student-picker')).not.toBeNull();
+  });
+
+  it('Limpiar filtros restaura el año activo y mantiene el selector de cursos poblado', () => {
+    startAdmin();
+    const form = fixture.componentInstance['filterForm'];
+    form.controls.course_id.setValue(MY_COURSE_ID);
+    fixture.detectChanges();
+    http
+      .expectOne(
+        (r) => r.url === `${BASE}/enrollments` && r.params.get('course_id') === MY_COURSE_ID,
+      )
+      .flush(emptyEnrollments);
+    fixture.detectChanges();
+
+    (query('[data-testid="clear-filters"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(form.controls.school_year_id.value).toBe(ACTIVE_YEAR_ID);
+    expect(form.controls.course_id.value).toBe('');
+    expect(form.controls.status.value).toBe('');
+    expect(fixture.componentInstance['searchTerm']()).toBe('');
+
+    http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    fixture.detectChanges();
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>(
+        '#filter-enrollment-course option',
+      ),
+    ).map((option) => option.value);
+    expect(options).toContain(MY_COURSE_ID);
+
+    const reloaded = http.expectOne(
+      (r) => r.url === `${BASE}/enrollments` && !r.params.has('course_id') && !r.params.has('status'),
+    );
+    expect(reloaded.request.params.get('school_year_id')).toBe(ACTIVE_YEAR_ID);
+    expect(reloaded.request.params.get('page')).toBe('1');
+    reloaded.flush(pageOf([enrollment('e1', MY_COURSE_ID)]));
+    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({
+          school_year_id: ACTIVE_YEAR_ID,
+          course_id: null,
+          q: null,
+        }),
+      }),
+    );
+  });
+
+  it('el selector de cursos sigue funcionando después de Limpiar filtros', () => {
+    startAdmin();
+    (query('[data-testid="clear-filters"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    http
+      .expectOne((r) => r.url === `${BASE}/enrollments` && !r.params.has('course_id'))
+      .flush(emptyEnrollments);
+    fixture.detectChanges();
+
+    const select = query('#filter-enrollment-course') as HTMLSelectElement;
+    select.value = MY_COURSE_ID;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const filtered = http.expectOne(
+      (r) =>
+        r.url === `${BASE}/enrollments` &&
+        r.params.get('school_year_id') === ACTIVE_YEAR_ID &&
+        r.params.get('course_id') === MY_COURSE_ID,
+    );
+    filtered.flush(emptyEnrollments);
+    fixture.detectChanges();
+    expect(fixture.componentInstance['filterForm'].controls.course_id.value).toBe(MY_COURSE_ID);
+  });
+
+  it('sin año activo preselecciona el más reciente y lo restaura al limpiar (sin doble carga)', () => {
+    create(Role.Director);
+    fixture.detectChanges();
+    http.expectOne(ALL_YEARS_URL).flush(pageOf([otherYear, recentClosedYear]));
+    http.expectNone(ACTIVE_YEAR_URL);
+    http.expectOne(coursesUrl(RECENT_YEAR_ID)).flush(pageOf([course(MY_COURSE_ID)]));
+    const first = http.expectOne(
+      (r) => r.url === `${BASE}/enrollments` && r.params.get('school_year_id') === RECENT_YEAR_ID,
+    );
+    first.flush(emptyEnrollments);
+    http.expectNone((r) => r.url === `${BASE}/enrollments`);
+    fixture.detectChanges();
+    expect(fixture.componentInstance['filterForm'].controls.school_year_id.value).toBe(
+      RECENT_YEAR_ID,
+    );
+
+    (query('[data-testid="clear-filters"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['filterForm'].controls.school_year_id.value).toBe(
+      RECENT_YEAR_ID,
+    );
+    http.expectOne(coursesUrl(RECENT_YEAR_ID)).flush(pageOf([course(MY_COURSE_ID)]));
+    const second = http.expectOne(
+      (r) => r.url === `${BASE}/enrollments` && r.params.get('school_year_id') === RECENT_YEAR_ID,
+    );
+    second.flush(emptyEnrollments);
+    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: expect.objectContaining({ school_year_id: RECENT_YEAR_ID }),
+      }),
+    );
   });
 });
 

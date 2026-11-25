@@ -165,19 +165,16 @@ describe('ScheduleSlotsListComponent', () => {
     }
 
     // Catálogos de la barra de filtros (todos con fetchAllPages).
-    http.expectOne(api('/school-years?page=1&page_size=25')).flush(emptyList);
-    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
-    http
-      .expectOne(api('/employees?employee_type=teacher&page=1&page_size=25'))
-      .flush(emptyList);
-    const activeRequest = http.expectOne(
-      api('/school-years?status=active&page=1&page_size=10'),
-    );
-    activeRequest.flush(
+    http.expectOne(api('/school-years?page=1&page_size=25')).flush(
       activeSchoolYear
         ? { ...emptyList, items: [activeSchoolYear], total_pages: 1, total_items: 1 }
         : emptyList,
     );
+    http.expectOne(api('/classrooms?page=1&page_size=25')).flush(emptyList);
+    http
+      .expectOne(api('/employees?employee_type=teacher&page=1&page_size=25'))
+      .flush(emptyList);
+    http.expectNone(api('/school-years?status=active&page=1&page_size=10'));
     if (activeSchoolYear) {
       http.expectOne(api(`/school-years/${ACTIVE_YEAR_ID}/terms`)).flush([]);
       http.expectOne(
@@ -204,7 +201,7 @@ describe('ScheduleSlotsListComponent', () => {
     initialRequest.flush(emptyPage);
   });
 
-  it('preselects the active school year through the filtered request', async () => {
+  it('preselecciona el año activo desde el catálogo sin petición filtrada extra', async () => {
     await createComponent({ activeSchoolYear: activeYear });
     expect(initialRequest.request.params.get('school_year_id')).toBe(ACTIVE_YEAR_ID);
     expect(router.navigate).toHaveBeenCalledWith(
@@ -212,6 +209,49 @@ describe('ScheduleSlotsListComponent', () => {
       expect.objectContaining({ queryParamsHandling: 'merge', replaceUrl: true }),
     );
     initialRequest.flush(emptyPage);
+  });
+
+  it('Limpiar filtros restaura el año activo y repuebla curso y lapso', async () => {
+    await createComponent({ activeSchoolYear: activeYear });
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    const form = fixture.componentInstance['filterForm'];
+
+    form.controls.course_id.setValue('00000000-0000-0000-0000-0000000000c1');
+    fixture.detectChanges();
+    http
+      .expectOne(
+        (r) =>
+          r.url === api('/schedule-slots') &&
+          r.params.get('course_id') === '00000000-0000-0000-0000-0000000000c1',
+      )
+      .flush(emptyPage);
+    fixture.detectChanges();
+
+    (fixture.debugElement.query(By.css('[data-testid="clear-filters"]')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(form.controls.school_year_id.value).toBe(ACTIVE_YEAR_ID);
+    expect(form.controls.course_id.value).toBe('');
+    expect(form.controls.term_id.value).toBe('');
+    expect(form.controls.classroom_id.value).toBe('');
+
+    http.expectOne(api(`/school-years/${ACTIVE_YEAR_ID}/terms`)).flush([]);
+    http
+      .expectOne(
+        (r) => r.url === api('/courses') && r.params.get('school_year_id') === ACTIVE_YEAR_ID,
+      )
+      .flush(emptyList);
+    const reloaded = http.expectOne(
+      (r) =>
+        r.url === api('/schedule-slots') &&
+        r.params.get('school_year_id') === ACTIVE_YEAR_ID &&
+        !r.params.has('course_id'),
+    );
+    expect(reloaded.request.params.get('page')).toBe('1');
+    reloaded.flush(emptyPage);
+    fixture.detectChanges();
+    expect(fixture.componentInstance['viewMode']()).toBe('list');
   });
 
   it('shows an empty state when no slots are returned', async () => {
