@@ -101,7 +101,7 @@ El backend Loco actual ya expone el boletín integral como JSON
 - Risk: nombres de archivo con caracteres no ASCII. Mitigation: `safe_name` y
   `Content-Disposition` ASCII.
 - Risk: un PDF de lote grande consuma memoria. Mitigation: una sola compilación
-  y `spawn_blocking`; se monitoriza el tamaño del curso.
+  y `spawn_blocking`; ADR-0023 acota el lote a 500 boletines con paginación.
 
 ## Implementation notes
 
