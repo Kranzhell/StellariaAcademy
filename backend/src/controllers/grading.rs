@@ -310,7 +310,16 @@ async fn get_course_report_cards_pdf(
     _: RequirePermission<GradeRead>,
 ) -> Result<Response> {
     let access = access_for(&ctx, &user).await?;
-    pdf_response(report_pdf::course_pdf(&ctx, course_id, query.term_id, &access).await?)
+    pdf_response(
+        report_pdf::course_pdf(
+            &ctx,
+            course_id,
+            query.term_id,
+            &access,
+            &report_pdf::BatchRange::default(),
+        )
+        .await?,
+    )
 }
 
 fn pdf_response(file: report_pdf::PdfFile) -> Result<Response> {

@@ -26,6 +26,13 @@ pub struct PdfFile {
     pub filename: String,
 }
 
+/// Rango opcional de matrículas incluidas en un lote de boletines.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BatchRange {
+    pub offset: Option<u64>,
+    pub limit: Option<u64>,
+}
+
 /// Boletín individual de una matrícula.
 ///
 /// # Errors
@@ -69,6 +76,7 @@ pub async fn course_pdf(
     course_id: Uuid,
     term_id: Uuid,
     access: &GradingAccess,
+    range: &BatchRange,
 ) -> Result<PdfFile> {
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, course_id).await?;
     ensure_course_access(&course, access)?;
@@ -76,7 +84,7 @@ pub async fn course_pdf(
     let profile = cache::cached(ctx).await?;
     let institution = context::InstitutionContext::from(profile.as_ref());
     let today = Utc::now().date_naive();
-    let data = context::for_course(ctx, course_id, term_id, today, &institution).await?;
+    let data = context::for_course(ctx, course_id, term_id, today, &institution, range).await?;
     let term_number = data
         .reports
         .first()

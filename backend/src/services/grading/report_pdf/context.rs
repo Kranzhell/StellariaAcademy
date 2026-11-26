@@ -4,10 +4,11 @@
 //! individual como para el lote de una sección. Los textos institucionales y
 //! la escala viven en la plantilla; aquí solo se resuelven datos del dominio.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{Datelike, NaiveDate};
 use loco_rs::prelude::*;
+use rust_decimal::Decimal;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use uuid::Uuid;
@@ -16,13 +17,15 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{
-            AnnualResultStatus, DescriptiveProgressType, GradingRegimeType, QualitativeEbra,
+            AnnualResultStatus, DescriptiveProgressType, EvaluationStatus, GradingRegimeType,
+            QualitativeEbra,
         },
         academic_terms, annual_subject_results, course_subjects, courses, employees, enrollments,
-        people, school_years, student_evaluation_grades, students, term_subject_results,
+        evaluations, people, school_years, student_evaluation_grades, students,
+        term_subject_results,
     },
     services::{
-        grading::report_card::{collect_primary_ebra_scores, integral_letter_from_ebra_scores},
+        grading::{calc::ebra_rank, report_card::integral_letter_from_ebra_scores},
         school_profile::CachedSchoolProfile,
     },
 };
@@ -107,7 +110,7 @@ pub struct SubjectContext {
 }
 
 /// Fila de la tabla "Competencias / Proceso".
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct IndicatorContext {
     pub label: String,
     pub value: String,
@@ -125,6 +128,177 @@ struct ReportBase {
     director_document: String,
     course_subjects: Vec<course_subjects::Model>,
     subjects: Vec<crate::models::_entities::subjects::Model>,
+}
+
+/// Matrícula con el estudiante y la persona ya resueltos por el join.
+type Member<'a> = (
+    &'a enrollments::Model,
+    &'a students::Model,
+    &'a people::Model,
+);
+
+/// Datos del bloque precargados en un número fijo de consultas. El armado de
+/// cada boletín es solo búsqueda en memoria: no hay consultas dentro del bucle.
+/// El boletín individual usa exactamente el mismo camino con un solo miembro.
+struct BatchData {
+    indicators: HashMap<(Uuid, Uuid), Vec<(i32, IndicatorContext)>>,
+    observations: HashMap<(Uuid, Uuid), String>,
+    /// Notas EBRA válidas de los 3 lapsos, solo para el literal integral.
+    scores: HashMap<(Uuid, Uuid), Vec<Decimal>>,
+    final_values: HashMap<Uuid, String>,
+}
+
+impl BatchData {
+    /// Precarga notas, observaciones y definitivas **solo** de las matrículas
+    /// del bloque (≤ `MAX_BATCH_REPORT_CARDS`), nunca del curso completo.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla alguna de las consultas de precarga.
+    async fn load(
+        db: &impl ConnectionTrait,
+        base: &ReportBase,
+        members: &[Member<'_>],
+    ) -> Result<Self> {
+        let mut data = Self {
+            indicators: HashMap::new(),
+            observations: HashMap::new(),
+            scores: HashMap::new(),
+            final_values: HashMap::new(),
+        };
+        if members.is_empty() {
+            return Ok(data);
+        }
+        let enrollment_ids: Vec<Uuid> = members
+            .iter()
+            .map(|(enrollment, _, _)| enrollment.id)
+            .collect();
+        let course_subject_ids: Vec<Uuid> =
+            base.course_subjects.iter().map(|item| item.id).collect();
+        let primary = base.level.grading_regime == GradingRegimeType::QualitativePrimary;
+        let is_final = base.term.term_number == 3;
+
+        let rows = student_evaluation_grades::Entity::find()
+            .filter(student_evaluation_grades::Column::EnrollmentId.is_in(enrollment_ids.clone()))
+            .filter(
+                student_evaluation_grades::Column::CourseSubjectId
+                    .is_in(course_subject_ids.clone()),
+            )
+            .filter(student_evaluation_grades::Column::VoidedAt.is_null())
+            .find_also_related(evaluations::Entity)
+            .filter(evaluations::Column::DeletedAt.is_null())
+            .filter(
+                evaluations::Column::Status
+                    .is_in([EvaluationStatus::Published, EvaluationStatus::Closed]),
+            )
+            .all(db)
+            .await?;
+        for (grade, related) in rows {
+            let Some(evaluation) = related else { continue };
+            if is_final
+                && primary
+                && let Some(letter) = grade.qualitative_ebra
+            {
+                data.scores
+                    .entry((grade.enrollment_id, grade.course_subject_id))
+                    .or_default()
+                    .push(Decimal::from(ebra_rank(letter)));
+            }
+            if evaluation.term_id != base.term.id {
+                continue;
+            }
+            let label = evaluation
+                .description
+                .clone()
+                .unwrap_or_else(|| evaluation.title.clone());
+            let value = if primary {
+                grade
+                    .qualitative_ebra
+                    .map(ebra_word)
+                    .unwrap_or_else(|| "—".to_owned())
+            } else {
+                grade
+                    .descriptive_progress
+                    .map(progress_word)
+                    .unwrap_or_else(|| "—".to_owned())
+            };
+            data.indicators
+                .entry((grade.enrollment_id, grade.course_subject_id))
+                .or_default()
+                .push((
+                    evaluation.evaluation_number,
+                    IndicatorContext { label, value },
+                ));
+        }
+        for indicators in data.indicators.values_mut() {
+            indicators.sort_by_key(|(number, _)| *number);
+        }
+
+        let results = term_subject_results::Entity::find()
+            .filter(term_subject_results::Column::EnrollmentId.is_in(enrollment_ids.clone()))
+            .filter(term_subject_results::Column::CourseSubjectId.is_in(course_subject_ids.clone()))
+            .filter(term_subject_results::Column::TermId.eq(base.term.id))
+            .all(db)
+            .await?;
+        for result in results {
+            if let Some(summary) = result.descriptive_summary {
+                data.observations
+                    .insert((result.enrollment_id, result.course_subject_id), summary);
+            }
+        }
+
+        if is_final {
+            if primary {
+                for (enrollment, _, _) in members {
+                    let scores: Vec<Decimal> = base
+                        .course_subjects
+                        .iter()
+                        .flat_map(|item| {
+                            data.scores
+                                .get(&(enrollment.id, item.id))
+                                .cloned()
+                                .unwrap_or_default()
+                        })
+                        .collect();
+                    let value =
+                        integral_letter_from_ebra_scores(&scores).unwrap_or_else(|| "—".to_owned());
+                    data.final_values.insert(enrollment.id, value);
+                }
+            } else {
+                let annuals = annual_subject_results::Entity::find()
+                    .filter(
+                        annual_subject_results::Column::EnrollmentId.is_in(enrollment_ids.clone()),
+                    )
+                    .filter(
+                        annual_subject_results::Column::CourseSubjectId
+                            .is_in(course_subject_ids.clone()),
+                    )
+                    .all(db)
+                    .await?;
+                let promoted: HashSet<(Uuid, Uuid)> = annuals
+                    .into_iter()
+                    .filter(|annual| annual.status == AnnualResultStatus::Promoted)
+                    .map(|annual| (annual.enrollment_id, annual.course_subject_id))
+                    .collect();
+                for (enrollment, _, _) in members {
+                    let approved = !base.course_subjects.is_empty()
+                        && base
+                            .course_subjects
+                            .iter()
+                            .all(|item| promoted.contains(&(enrollment.id, item.id)));
+                    data.final_values.insert(
+                        enrollment.id,
+                        if approved {
+                            "Promovido(a)".to_owned()
+                        } else {
+                            "—".to_owned()
+                        },
+                    );
+                }
+            }
+        }
+        Ok(data)
+    }
 }
 
 /// Construye el boletín de una matrícula.
@@ -153,7 +327,9 @@ pub async fn for_enrollment(
         .ok_or_else(|| errors::not_found_error("Person was not found"))?;
 
     let base = build_base(&ctx.db, enrollment.course_id, term_id).await?;
-    let report = build_report(&ctx.db, &base, &enrollment, &person).await?;
+    let members = [(&enrollment, &student, &person)];
+    let batch = BatchData::load(&ctx.db, &base, &members).await?;
+    let report = assemble_report(&base, &enrollment, &student, &person, &batch);
     Ok(PdfData {
         date: date_string(today),
         institution: institution.clone(),
@@ -161,7 +337,7 @@ pub async fn for_enrollment(
     })
 }
 
-/// Construye el lote completo de una sección, ordenado por apellidos y nombres.
+/// Construye el lote de una sección, ordenado por apellidos, nombres y `id`.
 ///
 /// # Errors
 ///
@@ -174,17 +350,31 @@ pub async fn for_course(
     term_id: Uuid,
     today: NaiveDate,
     institution: &InstitutionContext,
+    range: &super::BatchRange,
 ) -> Result<PdfData> {
     let base = build_base(&ctx.db, course_id, term_id).await?;
-    let members =
-        enrollments::Model::list_active_for_course_with_student(&ctx.db, course_id, None, None)
-            .await?;
+    let members = enrollments::Model::list_active_for_course_with_student(
+        &ctx.db,
+        course_id,
+        range.offset,
+        range.limit,
+    )
+    .await?;
     if members.is_empty() {
         return Err(errors::course_no_active_enrollments());
     }
+    let batch = BatchData::load(
+        &ctx.db,
+        &base,
+        &members
+            .iter()
+            .map(|(enrollment, student, person)| (enrollment, student, person))
+            .collect::<Vec<_>>(),
+    )
+    .await?;
     let mut reports = Vec::with_capacity(members.len());
-    for (enrollment, _student, person) in &members {
-        reports.push(build_report(&ctx.db, &base, enrollment, person).await?);
+    for (enrollment, student, person) in &members {
+        reports.push(assemble_report(&base, enrollment, student, person, &batch));
     }
     Ok(PdfData {
         date: date_string(today),
@@ -272,72 +462,39 @@ async fn build_base(
     })
 }
 
-async fn build_report(
-    db: &impl ConnectionTrait,
+/// Ensambla un `ReportContext` a partir de los datos precargados. Sin acceso a
+/// BD: el boletín individual y el lote comparten esta función, por lo que el
+/// resultado es idéntico por construcción.
+fn assemble_report(
     base: &ReportBase,
     enrollment: &enrollments::Model,
+    student: &students::Model,
     person: &people::Model,
-) -> Result<ReportContext> {
+    batch: &BatchData,
+) -> ReportContext {
     let is_final = base.term.term_number == 3;
     let primary = base.level.grading_regime == GradingRegimeType::QualitativePrimary;
 
-    let term_results = term_subject_results::Model::list_for_enrollment(db, enrollment.id).await?;
-    let observations: HashMap<Uuid, String> = term_results
-        .into_iter()
-        .filter(|result| result.term_id == base.term.id)
-        .filter_map(|result| {
-            result
-                .descriptive_summary
-                .map(|summary| (result.course_subject_id, summary))
-        })
-        .collect();
-
     let mut subject_contexts = Vec::with_capacity(base.course_subjects.len());
     for (course_subject, subject) in base.course_subjects.iter().zip(base.subjects.iter()) {
-        let grades = student_evaluation_grades::Model::list_valid_for_term(
-            db,
-            course_subject.id,
-            base.term.id,
-        )
-        .await?;
-        let mut indicators: Vec<(i32, IndicatorContext)> = grades
+        let key = (enrollment.id, course_subject.id);
+        let indicators = batch
+            .indicators
+            .get(&key)
             .into_iter()
-            .filter(|(grade, _)| grade.enrollment_id == enrollment.id)
-            .map(|(grade, evaluation)| {
-                let label = evaluation
-                    .description
-                    .clone()
-                    .unwrap_or_else(|| evaluation.title.clone());
-                let value = if primary {
-                    grade
-                        .qualitative_ebra
-                        .map(ebra_word)
-                        .unwrap_or_else(|| "—".to_owned())
-                } else {
-                    grade
-                        .descriptive_progress
-                        .map(progress_word)
-                        .unwrap_or_else(|| "—".to_owned())
-                };
-                (
-                    evaluation.evaluation_number,
-                    IndicatorContext { label, value },
-                )
-            })
+            .flatten()
+            .map(|(_, indicator)| indicator.clone())
             .collect();
-        indicators.sort_by_key(|(number, _)| *number);
         subject_contexts.push(SubjectContext {
             name: subject.name.clone(),
-            indicators: indicators
-                .into_iter()
-                .map(|(_, indicator)| indicator)
-                .collect(),
+            indicators,
             observation: if primary {
                 None
             } else {
                 Some(
-                    observations
-                        .get(&course_subject.id)
+                    batch
+                        .observations
+                        .get(&key)
                         .cloned()
                         .unwrap_or_else(|| "—".to_owned()),
                 )
@@ -346,20 +503,18 @@ async fn build_report(
     }
 
     let final_value = if is_final {
-        if primary {
-            let course_subject_models = base.course_subjects.clone();
-            let scores =
-                collect_primary_ebra_scores(db, enrollment.id, &course_subject_models).await?;
-            integral_letter_from_ebra_scores(&scores).unwrap_or_else(|| "—".to_owned())
-        } else {
-            preschool_promotion(db, enrollment.id, &base.course_subjects).await?
-        }
+        batch
+            .final_values
+            .get(&enrollment.id)
+            .cloned()
+            .unwrap_or_else(|| "—".to_owned())
     } else {
         String::new()
     };
 
-    let student_code = enrollment_student_code(db, enrollment)
-        .await
+    let student_code = student
+        .student_code
+        .clone()
         .unwrap_or_else(|| "N/A".to_owned());
     let student_document = document(person).unwrap_or_else(|| student_code.clone());
 
@@ -372,7 +527,7 @@ async fn build_report(
         ""
     };
 
-    Ok(ReportContext {
+    ReportContext {
         kind: if is_final { "final" } else { "parcial" },
         student_name: full_name(person),
         student_document,
@@ -391,39 +546,7 @@ async fn build_report(
         term_number: base.term.term_number,
         compact,
         subjects: subject_contexts,
-    })
-}
-
-/// CE/CI del estudiante: documento de identidad y, si no lo hay, código escolar.
-async fn enrollment_student_code(
-    db: &impl ConnectionTrait,
-    enrollment: &enrollments::Model,
-) -> Option<String> {
-    students::Entity::find_by_id(enrollment.student_id)
-        .one(db)
-        .await
-        .ok()
-        .flatten()
-        .and_then(|student| student.student_code)
-}
-
-async fn preschool_promotion(
-    db: &impl ConnectionTrait,
-    enrollment_id: Uuid,
-    course_subjects: &[course_subjects::Model],
-) -> Result<String> {
-    let annuals = annual_subject_results::Model::list_for_enrollment(db, enrollment_id).await?;
-    let promoted = course_subjects.iter().all(|course_subject| {
-        annuals.iter().any(|annual| {
-            annual.course_subject_id == course_subject.id
-                && annual.status == AnnualResultStatus::Promoted
-        })
-    });
-    Ok(if promoted && !course_subjects.is_empty() {
-        "Promovido(a)".to_owned()
-    } else {
-        "—".to_owned()
-    })
+    }
 }
 
 fn full_name(person: &people::Model) -> String {
