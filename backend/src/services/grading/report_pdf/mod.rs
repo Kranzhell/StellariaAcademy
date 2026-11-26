@@ -18,6 +18,7 @@ use crate::{
         grading::access::GradingAccess,
         school_profile::{LogoAsset, cache},
     },
+    views::grading::report_card::MAX_BATCH_REPORT_CARDS,
 };
 
 /// PDF listo para responder, con el nombre de archivo sugerido.
@@ -80,6 +81,15 @@ pub async fn course_pdf(
 ) -> Result<PdfFile> {
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, course_id).await?;
     ensure_course_access(&course, access)?;
+
+    // Rechazo temprano: sin `limit` se descargaría el curso completo y el
+    // contexto crecería sin cota. El COUNT es indexado y no carga filas.
+    if range.limit.is_none() {
+        let total = enrollments::Model::count_active_in_course(&ctx.db, course_id).await?;
+        if total > MAX_BATCH_REPORT_CARDS {
+            return Err(errors::too_many_enrollments(MAX_BATCH_REPORT_CARDS));
+        }
+    }
 
     let profile = cache::cached(ctx).await?;
     let institution = context::InstitutionContext::from(profile.as_ref());

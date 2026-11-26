@@ -25,6 +25,18 @@ pub fn validation_error(message: impl Into<String>) -> Error {
     custom(StatusCode::BAD_REQUEST, "validation_error", message)
 }
 
+/// `400 too_many_enrollments` — el curso supera el máximo de boletines por PDF.
+#[must_use]
+pub fn too_many_enrollments(max: u64) -> Error {
+    custom(
+        StatusCode::BAD_REQUEST,
+        "too_many_enrollments",
+        format!(
+            "Este curso supera el máximo de {max} boletines por descarga. Usa los parámetros limit y offset para descargarlo por bloques."
+        ),
+    )
+}
+
 /// `401 invalid_credentials` — login con credenciales incorrectas.
 #[must_use]
 pub fn invalid_credentials() -> Error {

@@ -17,6 +17,40 @@ pub struct ReportCardPdfQuery {
     pub term_id: Uuid,
 }
 
+/// Máximo de boletines admitidos en una sola descarga por lote.
+pub const MAX_BATCH_REPORT_CARDS: u64 = 500;
+
+/// Parámetros del lote de boletines: `offset` exige `limit` y ambos acotan
+/// cuántas matrículas se precargan. Sin `limit` se intenta el curso completo,
+/// sujeto a [`MAX_BATCH_REPORT_CARDS`].
+#[derive(Debug, Deserialize)]
+pub struct ReportCardBatchPdfQuery {
+    pub term_id: Uuid,
+    pub offset: Option<u64>,
+    pub limit: Option<u64>,
+}
+
+impl ReportCardBatchPdfQuery {
+    /// Valida los límites del lote antes de consultar las matrículas.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        match self.limit {
+            Some(0) => return Err("limit must be greater than zero".to_string()),
+            Some(limit) if limit > MAX_BATCH_REPORT_CARDS => {
+                return Err(format!("limit must not exceed {MAX_BATCH_REPORT_CARDS}"));
+            }
+            _ => {}
+        }
+        if self.offset.is_some() && self.limit.is_none() {
+            return Err("offset requires limit".to_string());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct ReportCardStudentSummary {
     pub id: Uuid,

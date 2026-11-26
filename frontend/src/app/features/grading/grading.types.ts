@@ -416,6 +416,7 @@ export type GradingErrorCode =
   | 'enrollment_not_active'
   | 'annual_result_terms_incomplete'
   | 'report_card_incomplete'
+  | 'too_many_enrollments'
   | 'forbidden'
   | 'validation_error';
 

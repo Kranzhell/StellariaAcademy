@@ -29,7 +29,8 @@ use crate::{
     views::grading::{
         AuditSummaryQuery, CalculateTermResultsRequest, CreateEvaluationRequest, GradeRequest,
         GradebookQuery, ListAnnualResultsQuery, ListEvaluationsQuery, ListGradesQuery,
-        ListTermResultsQuery, ReportCardPdfQuery, UpdateEvaluationRequest, VoidGradeRequest,
+        ListTermResultsQuery, ReportCardBatchPdfQuery, ReportCardPdfQuery, UpdateEvaluationRequest,
+        VoidGradeRequest,
     },
 };
 
@@ -305,10 +306,11 @@ async fn get_report_card_pdf(
 async fn get_course_report_cards_pdf(
     State(ctx): State<AppContext>,
     Path(course_id): Path<Uuid>,
-    Query(query): Query<ReportCardPdfQuery>,
+    Query(query): Query<ReportCardBatchPdfQuery>,
     user: CurrentUser,
     _: RequirePermission<GradeRead>,
 ) -> Result<Response> {
+    query.validate().map_err(errors::validation_error)?;
     let access = access_for(&ctx, &user).await?;
     pdf_response(
         report_pdf::course_pdf(
@@ -316,7 +318,10 @@ async fn get_course_report_cards_pdf(
             course_id,
             query.term_id,
             &access,
-            &report_pdf::BatchRange::default(),
+            &report_pdf::BatchRange {
+                offset: query.offset,
+                limit: query.limit,
+            },
         )
         .await?,
     )
