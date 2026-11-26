@@ -403,7 +403,7 @@
     [errorMessage]="createError()"
     [customFooter]="createFooter"
     (openChange)="createOpen.set($event)">
-    <form id="create-indicator-form" [formGroup]="createForm" (ngSubmit)="submitCreate()">
+    <form id="create-indicator-form" [formGroup]="createForm" (ngSubmit)="submitCreate()" class="flex flex-col gap-4">
       <p class="text-sm text-(--stl-ink-muted)">Se crea publicado: podrás cargar notas de inmediato.</p>
       <label class="stl-form-field">
         <span>Título</span>
@@ -434,7 +434,7 @@
     [errorMessage]="editError()"
     [formId]="'edit-indicator-form'"
     (openChange)="editOpen.set($event)">
-    <form id="edit-indicator-form" [formGroup]="editForm" (ngSubmit)="submitEdit()">
+    <form id="edit-indicator-form" [formGroup]="editForm" (ngSubmit)="submitEdit()" class="flex flex-col gap-4">
       <label class="stl-form-field">
         <span>Título</span>
         <input formControlName="title" data-testid="edit-indicator-title" class="stl-field-input" />

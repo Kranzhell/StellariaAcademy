@@ -8,13 +8,9 @@
 }
 
 .stl-form-field textarea.stl-field-input {
+  height: auto;
   min-height: 88px;
   padding-block: 10px;
-}
-
-:is(button, a, select, input, textarea):focus-visible {
-  outline: 2px solid var(--stl-focus-ring);
-  outline-offset: 2px;
 }
 
 /* Penpot: el diálogo de anulación mide 560 px en escritorio. */
