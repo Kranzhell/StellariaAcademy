@@ -4,8 +4,6 @@
 //! unicidad de matrícula vigente y máquina de estados) viven en
 //! `services/enrollments/enrollments.rs`.
 
-use std::collections::HashMap;
-
 pub use super::_entities::enrollments::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
@@ -153,47 +151,45 @@ impl Model {
     }
 
     /// Matrículas activas de un curso con su estudiante y persona, ordenadas
-    /// alfabéticamente por apellidos y nombres. Base del boletín por lote.
+    /// alfabéticamente por apellidos y nombres, con `id` como desempate.
+    /// Base del boletín por lote.
+    ///
+    /// `offset`/`limit` se aplican en SQL para que la paginación no cargue
+    /// matrículas fuera de la página. El join de tres tablas evita el
+    /// `is_in` con un parámetro por estudiante (límite de 65.535 de Postgres).
     ///
     /// # Errors
     ///
-    /// Cuando falla alguna de las dos consultas.
+    /// Cuando falla la consulta.
     pub async fn list_active_for_course_with_student(
         db: &impl ConnectionTrait,
         course_id: Uuid,
+        offset: Option<u64>,
+        limit: Option<u64>,
     ) -> ModelResult<Vec<(Self, super::students::Model, super::people::Model)>> {
-        let rows = Entity::find()
+        // `and_also_related` encadena desde el segundo entity (students →
+        // people); `find_also_related` intentaría relacionar people con
+        // enrollments directamente y no compila.
+        let mut select = Entity::find()
             .filter(Column::CourseId.eq(course_id))
             .filter(Column::DeletedAt.is_null())
             .filter(Column::Status.eq(EnrollmentStatus::Active))
             .find_also_related(super::students::Entity)
-            .all(db)
-            .await?;
-        let person_ids: Vec<Uuid> = rows
-            .iter()
-            .filter_map(|(_, student)| student.as_ref().map(|student| student.person_id))
-            .collect();
-        let people: HashMap<Uuid, super::people::Model> = super::people::Entity::find()
-            .filter(super::people::Column::Id.is_in(person_ids))
-            .all(db)
-            .await?
+            .and_also_related(super::people::Entity)
+            .order_by_asc(super::people::Column::LastNames)
+            .order_by_asc(super::people::Column::FirstNames)
+            .order_by_asc(Column::Id);
+        if let Some(offset) = offset {
+            select = select.offset(offset);
+        }
+        if let Some(limit) = limit {
+            select = select.limit(limit);
+        }
+        let rows = select.all(db).await?;
+        Ok(rows
             .into_iter()
-            .map(|person| (person.id, person))
-            .collect();
-        let mut result: Vec<(Self, super::students::Model, super::people::Model)> = rows
-            .into_iter()
-            .filter_map(|(enrollment, student)| {
-                let student = student?;
-                let person = people.get(&student.person_id)?.clone();
-                Some((enrollment, student, person))
-            })
-            .collect();
-        result.sort_by(|(_, _, left), (_, _, right)| {
-            left.last_names
-                .cmp(&right.last_names)
-                .then_with(|| left.first_names.cmp(&right.first_names))
-        });
-        Ok(result)
+            .filter_map(|(enrollment, student, person)| Some((enrollment, student?, person?)))
+            .collect())
     }
 
     /// Busca la matrícula activa de un estudiante en un curso concreto.

@@ -177,7 +177,8 @@ pub async fn for_course(
 ) -> Result<PdfData> {
     let base = build_base(&ctx.db, course_id, term_id).await?;
     let members =
-        enrollments::Model::list_active_for_course_with_student(&ctx.db, course_id).await?;
+        enrollments::Model::list_active_for_course_with_student(&ctx.db, course_id, None, None)
+            .await?;
     if members.is_empty() {
         return Err(errors::course_no_active_enrollments());
     }
