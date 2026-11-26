@@ -4,20 +4,21 @@
 # variable, el arranque falla (mejor que arrancar con un default inseguro).
 #
 # Variables requeridas:
-#   DATABASE_URL, JWT_SECRET, HOST, MAILER_HOST, MAILER_PORT, MAILER_USER,
-#   MAILER_PASSWORD
+#   DATABASE_URL, JWT_SECRET (base64 estándar, >= 32 bytes decodificados), HOST,
+#   MAILER_HOST, MAILER_PORT, MAILER_USER, MAILER_PASSWORD
 #
 # Variables opcionales:
 #   STATIC_DIR / STATIC_INDEX — ubicación del bundle de Angular. Los defaults
 #   sirven para ejecutar desde `backend/`; el contenedor usa rutas absolutas.
 #   PORT (3000), BINDING (0.0.0.0), LOG_LEVEL, JWT_EXPIRATION_SECONDS, DB_*.
-#   BOOTSTRAP_ENABLED — `true` por defecto; fijar `false` tras el alta inicial.
+#   BOOTSTRAP_ENABLED — `false` por defecto; fijar `true` solo para el alta
+#   inicial del Director y volver a `false` en cuanto exista.
 
 # Ajustes propios de la aplicación (leídos en src/app_settings.rs).
 # Cerrar el alta cuando ya existe el Director: no se pueden crear más usuarios
 # fundadores por el endpoint público.
 settings:
-  bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="true") %>
+  bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="false") %>
   # Intentos fallidos de login permitidos en 15 min (0 desactiva el contador).
   login_attempt_limit: <%= get_env(name="LOGIN_ATTEMPT_LIMIT", default="10") %>
   login_ip_attempt_limit: <%= get_env(name="LOGIN_IP_ATTEMPT_LIMIT", default="100") %>

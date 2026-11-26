@@ -13,11 +13,34 @@
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use loco_rs::{model::ModelError, prelude::*};
 use serde::{Deserialize, Serialize};
 
 use crate::models::users;
 use uuid::Uuid;
+/// Verifica en arranque que el secreto JWT sea utilizable: base64 estándar
+/// (el mismo motor que usa Loco) y al menos 32 bytes ya decodificados.
+///
+/// Sin esta comprobación un secreto mal copiado solo falla en el primer
+/// `login`, con un `500` que no explica la causa.
+///
+/// # Errors
+///
+/// `loco_rs::Error::Message` cuando el valor no es base64 o es demasiado corto.
+pub fn validate_jwt_secret(secret: &str) -> Result<()> {
+    let decoded = STANDARD
+        .decode(secret)
+        .map_err(|_| Error::Message("JWT_SECRET no es base64 estándar válido".to_owned()))?;
+    if decoded.len() < 32 {
+        return Err(Error::Message(format!(
+            "JWT_SECRET debe decodificar a al menos 32 bytes (tiene {})",
+            decoded.len()
+        )));
+    }
+    Ok(())
+}
+
 /// Claims tipados de una request autenticada.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthClaims {
@@ -135,6 +158,18 @@ mod tests {
             .expect("request");
         let (parts, _) = request.into_parts();
         parts
+    }
+
+    #[test]
+    fn jwt_secret_validation_accepts_a_32_byte_base64_secret() {
+        let secret = STANDARD.encode([7_u8; 32]);
+        assert!(validate_jwt_secret(&secret).is_ok());
+    }
+
+    #[test]
+    fn jwt_secret_validation_rejects_invalid_or_short_secrets() {
+        assert!(validate_jwt_secret("no-es-base64!").is_err());
+        assert!(validate_jwt_secret(&STANDARD.encode([7_u8; 16])).is_err());
     }
 
     #[test]

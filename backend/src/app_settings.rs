@@ -41,16 +41,15 @@ impl Default for LoginLimitConfig {
 /// Indica si el alta inicial (`POST /api/v1/auth/bootstrap`) está habilitada
 /// en este despliegue.
 ///
-/// Un bloque `settings:` ausente, un valor no booleano o una deserialización
-/// fallida caen al default `true`: el primer arranque de una red LAN y los
-/// tests siguen funcionando sin configuración adicional.
+/// El default es `false`: solo un YAML que lo diga explícitamente (o un test
+/// que sobreescriba `settings`) puede abrir el registro fundador.
 #[must_use]
 pub fn bootstrap_enabled(ctx: &AppContext) -> bool {
     ctx.config
         .settings::<AppSettings>()
         .ok()
         .and_then(|settings| settings.bootstrap_enabled)
-        .unwrap_or(true)
+        .unwrap_or(false)
 }
 
 /// Topes del limitador de intentos fallidos de login.

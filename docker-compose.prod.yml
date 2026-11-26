@@ -40,7 +40,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       RUN_SEED: ${RUN_SEED:-false}
-      BOOTSTRAP_ENABLED: ${BOOTSTRAP_ENABLED:-true}
+      BOOTSTRAP_ENABLED: ${BOOTSTRAP_ENABLED:-false}
       TZ: ${TZ:-America/Caracas}
       MAILER_HOST: ${MAILER_HOST:-localhost}
       MAILER_PORT: ${MAILER_PORT:-1025}

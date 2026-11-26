@@ -48,6 +48,13 @@ impl Hooks for App {
     /// Cada instancia de la app (incluido cada `TestApp`) recibe su propia
     /// caché de identidad del plantel: nunca se comparte entre tests paralelos.
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Fallo rápido: un JWT_SECRET ausente ya revienta al renderizar la YAML,
+        // pero un secreto presente e inválido solo se descubriría al firmar el
+        // primer token. En producción preferimos no arrancar.
+        if ctx.environment == Environment::Production {
+            let jwt = ctx.config.get_jwt_config()?;
+            crate::auth::validate_jwt_secret(&jwt.secret)?;
+        }
         ctx.shared_store.insert(SchoolProfileCache::default());
         ctx.shared_store
             .insert(crate::core::login_limit::LoginLimiter::default());
