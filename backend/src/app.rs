@@ -49,6 +49,8 @@ impl Hooks for App {
     /// caché de identidad del plantel: nunca se comparte entre tests paralelos.
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         ctx.shared_store.insert(SchoolProfileCache::default());
+        ctx.shared_store
+            .insert(crate::core::login_limit::LoginLimiter::default());
         Ok(ctx)
     }
 

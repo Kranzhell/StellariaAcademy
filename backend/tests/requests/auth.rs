@@ -460,7 +460,11 @@ async fn current_exposes_the_real_legal_and_job_profile() {
         .expect("temporary password")
         .to_string();
     assert!(
-        temporary.starts_with("Stellaria") && temporary[9..].chars().all(|c| c.is_ascii_digit())
+        temporary.len() == 12
+            && temporary
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() && !matches!(c, '0' | 'O' | '1' | 'I' | 'l')),
+        "formato inválido de clave temporal: {temporary}"
     );
 
     let teacher = prepare_data::login(&app, "esp.current@test.edu", &temporary).await;
@@ -531,4 +535,66 @@ async fn password_change_required_allows_only_whitelisted_routes() {
 
     let protected = app.server.get("/api/v1/users").add_header(key, value).await;
     assert_eq!(protected.status_code(), 200, "{}", protected.text());
+}
+
+#[tokio::test]
+async fn login_rate_limits_failures_and_recovers_after_the_window() {
+    use std::time::Duration;
+
+    let app = TestApp::spawn_with_settings(json!({
+        "bootstrap_enabled": true,
+        "login_attempt_limit": 2,
+        "login_ip_attempt_limit": 0,
+        "login_window_secs": 1
+    }))
+    .await;
+    prepare_data::bootstrap(
+        &app,
+        prepare_data::USER_USERNAME,
+        prepare_data::USER_EMAIL,
+        prepare_data::USER_PASSWORD,
+    )
+    .await;
+
+    async fn attempt(app: &TestApp, password: &str) -> (u16, Value) {
+        let response = app
+            .server
+            .post("/api/v1/auth/login")
+            .json(&json!({
+                "identifier": prepare_data::USER_EMAIL,
+                "password": password
+            }))
+            .await;
+        let status = response.status_code().as_u16();
+        (
+            status,
+            serde_json::from_str(&response.text()).expect("JSON de error"),
+        )
+    }
+
+    for _ in 0..2 {
+        let (status, _) = attempt(&app, "clave-erronea").await;
+        assert_eq!(status, 401);
+    }
+
+    let (status, body) = attempt(&app, "clave-erronea").await;
+    assert_eq!(status, 429, "{body}");
+    assert_eq!(body["error"], "too_many_requests");
+
+    // Ni siquiera la credencial correcta atraviesa la ventana activa.
+    let (status, _) = attempt(&app, prepare_data::USER_PASSWORD).await;
+    assert_eq!(status, 429);
+
+    tokio::time::sleep(Duration::from_millis(1_200)).await;
+    let (status, _) = attempt(&app, prepare_data::USER_PASSWORD).await;
+    assert_eq!(status, 200, "la ventana expiró y el login debe recuperarse");
+
+    // El éxito limpió el contador: un fallo suelto ya no basta para bloquear.
+    let (status, _) = attempt(&app, "clave-erronea").await;
+    assert_eq!(status, 401);
+    let (status, _) = attempt(&app, prepare_data::USER_PASSWORD).await;
+    assert_eq!(
+        status, 200,
+        "un login correcto reinicia el contador de la cuenta"
+    );
 }

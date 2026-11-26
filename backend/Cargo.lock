@@ -4732,6 +4732,7 @@ dependencies = [
  "include_dir",
  "loco-rs",
  "migration",
+ "rand 0.9.5",
  "regex",
  "rust_decimal",
  "sea-orm",

@@ -4,12 +4,19 @@
 //! dominio y mapea la respuesta. La lógica de negocio vive en
 //! `services/identity/`.
 
-use axum::http::{HeaderMap, StatusCode};
+use std::net::SocketAddr;
+
+use axum::{
+    extract::ConnectInfo,
+    http::{HeaderMap, StatusCode},
+};
 use loco_rs::prelude::*;
 
 use crate::{
+    app_settings,
     auth::CurrentUser,
     controllers::logo::render_logo,
+    core::login_limit,
     errors,
     services::{identity::auth as auth_service, school_profile::cache},
     views::auth::{
@@ -41,8 +48,45 @@ async fn bootstrap(
 ///
 /// `identifier` acepta el email o el alias de acceso (`username`).
 #[debug_handler]
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    format::json(auth_service::login(&ctx, &params).await?)
+async fn login(
+    State(ctx): State<AppContext>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
+    let limits = app_settings::login_limit(&ctx);
+    let limiter = login_limit::handle(&ctx);
+    if limiter.is_blocked(peer.ip(), &params.identifier, limits) {
+        return Err(errors::too_many_requests());
+    }
+
+    match auth_service::login(&ctx, &params).await {
+        Ok(response) => {
+            limiter.clear_account(peer.ip(), &params.identifier);
+            format::json(response)
+        }
+        Err(error) => {
+            if is_failed_credential(&error) {
+                limiter.register_failure(peer.ip(), &params.identifier, limits);
+            }
+            Err(error)
+        }
+    }
+}
+
+/// Solo se contabilizan los fallos de credenciales: un error de BD o de firma
+/// del JWT no debe consumir el presupuesto de intentos del usuario.
+fn is_failed_credential(error: &Error) -> bool {
+    match error {
+        Error::Unauthorized(_) => true,
+        Error::CustomError(status, detail) => {
+            (*status == StatusCode::UNAUTHORIZED || *status == StatusCode::FORBIDDEN)
+                && matches!(
+                    detail.error.as_deref(),
+                    Some("invalid_credentials" | "inactive_user")
+                )
+        }
+        _ => false,
+    }
 }
 
 /// Genera un token de recuperación y envía el email (mailer stub en dev/test).

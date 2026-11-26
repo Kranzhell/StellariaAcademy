@@ -115,9 +115,10 @@ fn temporary_password(body: &Value) -> String {
         .expect("temporary_password in response")
         .to_string();
     assert!(
-        password.len() == 13
-            && password.starts_with("Stellaria")
-            && password[9..].chars().all(|c| c.is_ascii_digit()),
+        password.len() == 12
+            && password
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() && !matches!(c, '0' | 'O' | '1' | 'I' | 'l')),
         "formato inválido de clave temporal: {password}"
     );
     password

@@ -5,6 +5,7 @@ use loco_rs::{
     model::query::{PageResponse, PaginationQuery, fetch_page},
     prelude::*,
 };
+use rand::{TryRngCore, rngs::OsRng};
 use sea_orm::QueryTrait;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -195,14 +196,33 @@ pub fn validate_username_email(username: &str, email: &str) -> std::result::Resu
     validator::Validate::validate(&validator).map_err(|err| err.to_string())
 }
 
-/// Genera la contraseña temporal legible entregada una sola vez al administrador.
+/// Genera la contraseña temporal entregada una sola vez al administrador.
 ///
-/// `Stellaria` + cuatro dígitos derivados de la entropía de un UUID v4 (el
-/// crate `uuid` ya está en el proyecto, así que no se añade ninguna
-/// dependencia).
+/// 12 caracteres alfanuméricos elegidos con `OsRng` (CSPRNG) de un alfabeto
+/// sin `0/O/1/I/l`. Cumple la política mínima de 8 caracteres y eleva el
+/// espacio de claves muy por encima de los 10.000 valores anteriores.
+const TEMPORARY_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const TEMPORARY_PASSWORD_LEN: usize = 12;
+
 #[must_use]
 pub fn temporary_password() -> String {
-    format!("Stellaria{:04}", Uuid::new_v4().as_u128() % 10_000)
+    // Rechazo de los bytes sobrantes para evitar sesgo del módulo.
+    let limit = (256 / TEMPORARY_ALPHABET.len()) * TEMPORARY_ALPHABET.len();
+    let mut rng = OsRng;
+    let mut bytes = [0_u8; TEMPORARY_PASSWORD_LEN];
+    rng.try_fill_bytes(&mut bytes)
+        .expect("el CSPRNG del sistema debe estar disponible");
+
+    bytes
+        .into_iter()
+        .map(|mut byte| {
+            while usize::from(byte) >= limit {
+                rng.try_fill_bytes(std::slice::from_mut(&mut byte))
+                    .expect("el CSPRNG del sistema debe estar disponible");
+            }
+            char::from(TEMPORARY_ALPHABET[usize::from(byte) % TEMPORARY_ALPHABET.len()])
+        })
+        .collect()
 }
 
 /// Ejecuta una verificación Argon2 de relleno cuando el email no existe.

@@ -18,6 +18,10 @@
 # fundadores por el endpoint público.
 settings:
   bootstrap_enabled: <%= get_env(name="BOOTSTRAP_ENABLED", default="true") %>
+  # Intentos fallidos de login permitidos en 15 min (0 desactiva el contador).
+  login_attempt_limit: <%= get_env(name="LOGIN_ATTEMPT_LIMIT", default="10") %>
+  login_ip_attempt_limit: <%= get_env(name="LOGIN_IP_ATTEMPT_LIMIT", default="100") %>
+  login_window_secs: <%= get_env(name="LOGIN_WINDOW_SECS", default="900") %>
 
 logger:
   enable: true

@@ -57,6 +57,16 @@ pub fn invalid_token() -> Error {
     )
 }
 
+/// `429 too_many_requests` — demasiados intentos fallidos de login.
+#[must_use]
+pub fn too_many_requests() -> Error {
+    custom(
+        StatusCode::TOO_MANY_REQUESTS,
+        "too_many_requests",
+        "Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.",
+    )
+}
+
 /// `403 inactive_user` — la cuenta no está activa.
 #[must_use]
 pub fn inactive_user() -> Error {
