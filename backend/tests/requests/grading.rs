@@ -7,9 +7,13 @@ use axum::http::{HeaderName, HeaderValue};
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use stellaria_core::models::{
-    _entities::term_subject_results,
+    _entities::{
+        enrollments as enrollment_entity, people as people_entity,
+        sea_orm_active_enums::EnrollmentStatus, students as student_entity, term_subject_results,
+    },
     users::{self, RegisterParams},
 };
+use stellaria_core::views::grading::report_card::MAX_BATCH_REPORT_CARDS;
 use uuid::Uuid;
 
 use crate::common::TestApp;
@@ -2435,6 +2439,163 @@ async fn report_pdf_uses_the_configured_school_identity() {
         .await;
     assert_eq!(pdf.status_code(), 200, "{}", pdf.text());
     assert!(pdf.as_bytes().starts_with(b"%PDF-"));
+}
+
+#[tokio::test]
+async fn report_pdf_batch_matches_individual_and_respects_offset_limit() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, course, enrollment_id, _year_id, writer) =
+        report_pdf_fixture(&app, &director, "EQ").await;
+
+    // Segunda materia del curso, con su indicador y nota, para que el lote
+    // ejercite la precarga de varias materias y alumnos.
+    let subject = create_subject(&app, &director, "Materia EQ2", false).await;
+    let course_subject = add_course_subject(&app, &director, &course, &subject, None).await;
+    let evaluation = create_evaluation(
+        &app,
+        &writer,
+        &course_subject.id,
+        &term_id,
+        "Indicador EQ2",
+        None,
+    )
+    .await;
+    publish(&app, &writer, &id_of(&evaluation)).await;
+    put_ebra(&app, &writer, &id_of(&evaluation), &enrollment_id, "B").await;
+
+    let other = create_named_student(&app, &director, "EST-PDF-EQ-2", "Zoe", "Zzz").await;
+    let other_enrollment = create_enrollment(&app, &director, &other, &course).await;
+    put_ebra(&app, &writer, &id_of(&evaluation), &other_enrollment, "R").await;
+
+    let (key, value) = header(&director);
+    let individual = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{enrollment_id}/report-card/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(individual.status_code(), 200, "{}", individual.text());
+    let individual_bytes = individual.as_bytes().to_vec();
+
+    // "Prueba" ordena antes que "Zzz": offset=0 es el alumno individual.
+    let (key, value) = header(&director);
+    let first = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}&limit=1&offset=0"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(first.status_code(), 200, "{}", first.text());
+    assert_eq!(
+        first.as_bytes(),
+        individual_bytes.as_slice(),
+        "el lote debe producir el mismo boletín que la descarga individual"
+    );
+
+    let (key, value) = header(&director);
+    let second = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}&limit=1&offset=1"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(second.status_code(), 200, "{}", second.text());
+    assert_ne!(
+        second.as_bytes(),
+        individual_bytes.as_slice(),
+        "offset=1 debe entregar un alumno distinto"
+    );
+}
+
+#[tokio::test]
+async fn report_pdf_batch_rejects_invalid_ranges() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, course, _enrollment_id, _year_id, _writer) =
+        report_pdf_fixture(&app, &director, "RANG").await;
+
+    for query in [
+        "limit=0".to_owned(),
+        format!("limit={}", MAX_BATCH_REPORT_CARDS + 1),
+        "offset=1".to_owned(),
+    ] {
+        let (key, value) = header(&director);
+        let response = app
+            .server
+            .get(&format!(
+                "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}&{query}"
+            ))
+            .add_header(key, value)
+            .await;
+        assert_eq!(
+            response.status_code(),
+            400,
+            "{}: {}",
+            query,
+            response.text()
+        );
+        assert_eq!(error_code(&response.text()), "validation_error");
+    }
+}
+
+#[tokio::test]
+async fn report_pdf_batch_rejects_course_over_limit() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, course, _enrollment_id, year_id, _writer) =
+        report_pdf_fixture(&app, &director, "TOPE").await;
+
+    // El fixture ya tiene un alumno: basta con superar el máximo para probar
+    // que el rechazo ocurre antes de cargar las notas del curso.
+    let db = app.app_context.db.clone();
+    for index in 0..MAX_BATCH_REPORT_CARDS {
+        let person = people_entity::ActiveModel {
+            first_names: ActiveValue::Set(format!("Carga {index}")),
+            last_names: ActiveValue::Set("Lote".to_owned()),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("persona de carga válida");
+        let student = student_entity::ActiveModel {
+            person_id: ActiveValue::Set(person.id),
+            student_code: ActiveValue::Set(Some(format!("EST-LOTE-{index:04}"))),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("estudiante de carga válido");
+        enrollment_entity::ActiveModel {
+            student_id: ActiveValue::Set(student.id),
+            school_year_id: ActiveValue::Set(uuid(&year_id)),
+            course_id: ActiveValue::Set(uuid(&course)),
+            status: ActiveValue::Set(EnrollmentStatus::Active),
+            ..Default::default()
+        }
+        .insert(&db)
+        .await
+        .expect("matrícula de carga válida");
+    }
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    let body = response.text();
+    assert_eq!(response.status_code(), 400, "{body}");
+    assert_eq!(error_code(&body), "too_many_enrollments");
+    assert!(
+        body.contains("500"),
+        "la descripción debe indicar el máximo permitido: {body}"
+    );
 }
 
 #[tokio::test]
