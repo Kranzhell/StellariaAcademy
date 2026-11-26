@@ -1,7 +1,13 @@
 use axum::body::Bytes;
-use sea_orm::{ActiveModelTrait, ActiveValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::{Value, json};
-use stellaria_core::models::users;
+use stellaria_core::models::{
+    _entities::{
+        employees as employee_entity,
+        sea_orm_active_enums::{EmployeeType, UserStatus},
+    },
+    users::{self, RegisterParams},
+};
 
 use crate::common::TestApp;
 
@@ -597,4 +603,91 @@ async fn login_rate_limits_failures_and_recovers_after_the_window() {
         status, 200,
         "un login correcto reinicia el contador de la cuenta"
     );
+}
+
+#[tokio::test]
+async fn a_role_downgrade_is_honoured_by_an_existing_token() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+    let employee_id = login
+        .user
+        .employee_id
+        .expect("bootstrap vincula el empleado");
+    let employee = employee_entity::Entity::find_by_id(employee_id)
+        .one(&app.app_context.db)
+        .await
+        .expect("empleado del director")
+        .expect("empleado existe");
+    let mut active: employee_entity::ActiveModel = employee.into();
+    active.employee_type = ActiveValue::Set(EmployeeType::Teacher);
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("cambio de rol");
+
+    let (key, value) = prepare_data::auth_header(&login.token);
+    let forbidden = app
+        .server
+        .get("/api/v1/users")
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(forbidden.status_code(), 403, "{}", forbidden.text());
+
+    let current = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key, value)
+        .await;
+    assert_eq!(current.status_code(), 200, "{}", current.text());
+    let body: Value = serde_json::from_str(&current.text()).expect("JSON válido");
+    assert_eq!(body["role"], "teacher", "el rol se resuelve vivo desde BD");
+}
+
+#[tokio::test]
+async fn a_blocked_account_cannot_keep_using_its_token() {
+    let app = TestApp::spawn().await;
+    let login = prepare_data::init_user_login(&app).await;
+    let mut active: users::ActiveModel = login.user.into();
+    active.status = ActiveValue::Set(UserStatus::Blocked);
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("bloqueo de la cuenta");
+
+    let (key, value) = prepare_data::auth_header(&login.token);
+    let response = app
+        .server
+        .get("/api/v1/auth/current")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 403, "{}", response.text());
+    let body: Value = serde_json::from_str(&response.text()).expect("JSON válido");
+    assert_eq!(body["error"], "inactive_user");
+}
+
+#[tokio::test]
+async fn a_user_without_employee_cannot_login() {
+    let app = TestApp::spawn().await;
+    users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: "huerfano".to_owned(),
+            email: "huerfano@test.edu".to_owned(),
+            password: prepare_data::USER_PASSWORD.to_owned(),
+        },
+    )
+    .await
+    .expect("cuenta sin empleado");
+
+    let response = app
+        .server
+        .post("/api/v1/auth/login")
+        .json(&json!({
+            "identifier": "huerfano@test.edu",
+            "password": prepare_data::USER_PASSWORD
+        }))
+        .await;
+    assert_eq!(response.status_code(), 401, "{}", response.text());
+    let body: Value = serde_json::from_str(&response.text()).expect("JSON válido");
+    assert_eq!(body["error"], "invalid_token", "fail-closed sin empleado");
 }

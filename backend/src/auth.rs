@@ -14,10 +14,10 @@
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use loco_rs::{model::ModelError, prelude::*};
+use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users;
+use crate::services::identity::auth as auth_service;
 use uuid::Uuid;
 /// Verifica en arranque que el secreto JWT sea utilizable: base64 estándar
 /// (el mismo motor que usa Loco) y al menos 32 bytes ya decodificados.
@@ -118,20 +118,18 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let jwt = auth::JWT::from_request_parts(parts, state).await?;
-        let claims = AuthClaims::from_user_claims(&jwt.claims)?;
+        let mut claims = AuthClaims::from_user_claims(&jwt.claims)?;
 
-        // Blindaje real: se consulta la BD en cada request autenticado. Solo
-        // se exceptúan el propio cambio de contraseña y la lectura del perfil,
-        // necesarios para llegar a la pantalla y completar el flujo.
+        // Blindaje real: se consulta la BD en cada request autenticado. El rol
+        // y el empleado se re-resuelven desde la fila viva, no se creen al claim
+        // del JWT: un cambio de rol o una baja surten efecto de inmediato.
         let ctx = AppContext::from_ref(state);
-        let must_change = match users::Model::must_change_password(&ctx.db, claims.sub).await {
-            Ok(flag) => flag,
-            Err(ModelError::EntityNotFound) => return Err(crate::errors::invalid_token()),
-            Err(err) => return Err(err.into()),
-        };
-        if must_change && !is_password_change_exempt(parts) {
+        let identity = auth_service::live_identity(&ctx.db, claims.sub).await?;
+        if identity.must_change_password && !is_password_change_exempt(parts) {
             return Err(crate::errors::password_change_required());
         }
+        claims.role = identity.role.to_string();
+        claims.employee_id = identity.employee_id;
 
         Ok(Self(claims))
     }

@@ -15,7 +15,7 @@ use crate::{
     models::{
         _entities::{
             employees,
-            sea_orm_active_enums::{EmployeeType, GenderType},
+            sea_orm_active_enums::{EmployeeType, GenderType, UserStatus},
         },
         people,
         users::{self, Model},
@@ -322,31 +322,82 @@ pub async fn current(ctx: &AppContext, user_id: Uuid, role: &str) -> Result<Curr
 
 /// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.
 ///
-/// Sin empleado vinculado (`employee_id = null`) se conserva el fallback de
-/// Director: el bootstrap actual siempre vincula, pero el claim sigue siendo
-/// nullable por compatibilidad del contrato.
+/// Sin empleado vinculado (`employee_id = null`) **falla cerrado**: ningún
+/// flujo de producción crea cuentas huérfanas, y conceder Dirección por
+/// defecto sería una escalada de privilegios.
 ///
 /// # Errors
 ///
-/// Cuando el empleado vinculado no existe o falla la consulta.
+/// `401 invalid_token` cuando no hay empleado vinculado o no existe.
 pub async fn resolve_role(
     db: &DatabaseConnection,
     employee_id: Option<Uuid>,
-) -> ModelResult<&'static str> {
+) -> Result<&'static str> {
     let Some(employee_id) = employee_id else {
-        return Ok("director");
+        return Err(errors::invalid_token());
     };
 
     let employee = employees::Entity::find_by_id(employee_id)
         .one(db)
         .await?
-        .ok_or(ModelError::EntityNotFound)?;
+        .ok_or_else(errors::invalid_token)?;
 
-    Ok(match employee.employee_type {
+    Ok(role_from_employee(&employee))
+}
+
+fn role_from_employee(employee: &employees::Model) -> &'static str {
+    match employee.employee_type {
         EmployeeType::Director => "director",
         EmployeeType::Coordinator => "coordinator",
         EmployeeType::Teacher => "teacher",
         EmployeeType::Administrative => "administrative",
+    }
+}
+
+/// Identidad viva resuelta en base de datos en cada petición autenticada.
+#[derive(Debug, Clone, Copy)]
+pub struct LiveIdentity {
+    pub must_change_password: bool,
+    pub role: &'static str,
+    pub employee_id: Option<Uuid>,
+}
+
+/// Resuelve el estado y el rol **actuales** del usuario, sin fiarse del claim
+/// `role` del JWT: una degradación, baja o bloqueo debe surtir efecto de
+/// inmediato aunque el token siga vigente.
+///
+/// # Errors
+///
+/// `401 invalid_token` si el usuario/empleado ya no existe; `403 inactive_user`
+/// si la cuenta está bloqueada o el empleado fue dado de baja.
+pub async fn live_identity(db: &DatabaseConnection, user_id: Uuid) -> Result<LiveIdentity> {
+    let user = match Model::find_by_id(db, &user_id.to_string()).await {
+        Ok(user) => user,
+        Err(ModelError::EntityNotFound) => return Err(errors::invalid_token()),
+        Err(err) => return Err(err.into()),
+    };
+    if user.status != UserStatus::Active {
+        return Err(errors::inactive_user());
+    }
+    let Some(employee_id) = user.employee_id else {
+        return Err(errors::invalid_token());
+    };
+    let employee = employees::Entity::find_by_id(employee_id)
+        .filter(employees::Column::DeletedAt.is_null())
+        .one(db)
+        .await?
+        .ok_or_else(errors::invalid_token)?;
+    if employee
+        .ended_on
+        .is_some_and(|ended| ended < chrono::Local::now().date_naive())
+    {
+        return Err(errors::inactive_user());
+    }
+
+    Ok(LiveIdentity {
+        must_change_password: user.must_change_password,
+        role: role_from_employee(&employee),
+        employee_id: Some(employee.id),
     })
 }
 
