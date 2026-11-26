@@ -26,7 +26,7 @@ const TEMPLATE: &str = include_str!(concat!(
     "/assets/templates/boletin.typ"
 ));
 
-const FONTS: [&[u8]; 4] = [
+const FONT_BYTES: [&[u8]; 4] = [
     include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/assets/fonts/Carlito-Regular.ttf"
@@ -53,6 +53,20 @@ fn virtual_file(path: &str) -> FileId {
 static MAIN_FILE: LazyLock<FileId> = LazyLock::new(|| virtual_file("/boletin.typ"));
 static DATA_FILE: LazyLock<FileId> = LazyLock::new(|| virtual_file("/data.json"));
 
+/// Recursos inmutables compartidos por todas las compilaciones. Se construyen
+/// una sola vez: la plantilla no se reparsea ni las fuentes se reindexan en
+/// cada boletín. Los datos del lote siguen siendo específicos de cada request.
+static LIBRARY: LazyLock<LazyHash<Library>> = LazyLock::new(|| LazyHash::new(Library::default()));
+static FONTS: LazyLock<Vec<Font>> = LazyLock::new(|| {
+    FONT_BYTES
+        .iter()
+        .map(|bytes| Font::new(Bytes::new(bytes), 0).expect("fuente Carlito válida"))
+        .collect()
+});
+static FONT_BOOK: LazyLock<LazyHash<FontBook>> =
+    LazyLock::new(|| LazyHash::new(FontBook::from_fonts(FONTS.iter())));
+static MAIN_SOURCE: LazyLock<Source> = LazyLock::new(|| Source::detached(TEMPLATE));
+
 /// Mundo determinista con los únicos tres archivos que la plantilla consume.
 struct EmbeddedWorld {
     library: LazyHash<Library>,
@@ -67,11 +81,6 @@ struct EmbeddedWorld {
 
 impl EmbeddedWorld {
     fn new(data_json: String, today: chrono::NaiveDate, logo: Option<LogoAsset>) -> Self {
-        let fonts: Vec<Font> = FONTS
-            .iter()
-            .map(|bytes| Font::new(Bytes::new(*bytes), 0).expect("fuente Carlito válida"))
-            .collect();
-        let book = FontBook::from_fonts(&fonts);
         let logo = logo.map(|asset| (virtual_file(asset.path), Bytes::new(asset.bytes)));
         let today = Datetime::from_ymd(
             today.year(),
@@ -80,10 +89,10 @@ impl EmbeddedWorld {
         )
         .unwrap_or_else(|| Datetime::from_ymd(2026, 1, 1).expect("fecha válida"));
         Self {
-            library: LazyHash::new(Library::default()),
-            book: LazyHash::new(book),
-            fonts,
-            main: Source::detached(TEMPLATE),
+            library: LIBRARY.clone(),
+            book: FONT_BOOK.clone(),
+            fonts: FONTS.clone(),
+            main: MAIN_SOURCE.clone(),
             data: Bytes::from_string(data_json),
             logo,
             today,
