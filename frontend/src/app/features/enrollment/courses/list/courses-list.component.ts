@@ -15,7 +15,7 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { STAGE_LABEL } from '@features/academic-calendar/academic-calendar.types';
+import { AcademicStage, STAGE_LABEL } from '@features/academic-calendar/academic-calendar.types';
 import {
   DUPLICATE_TEAM_ERROR,
   DUPLICATE_TEAM_MESSAGE,
@@ -77,6 +77,37 @@ export class CoursesListComponent {
   protected readonly canPickTeam = computed(() => this.session.can(Permission.EmployeeRead));
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
+
+  /** `Única` (U) va primero; el resto de secciones se ordena A → Z. */
+  protected readonly sectionComparator = (a: string, b: string): number => {
+    if (a === b) return 0;
+    if (a === 'U') return -1;
+    if (b === 'U') return 1;
+    return a.localeCompare(b);
+  };
+
+  /** Agrupa la página actual por etapa en orden pedagógico (ADR-0024). */
+  protected readonly courseGroups = computed(() => {
+    const byStage = new Map<string, CourseResponse[]>();
+    for (const course of this.items()) {
+      const stage = String(course.academic_level?.stage ?? 'primary');
+      const group = byStage.get(stage) ?? [];
+      group.push(course);
+      byStage.set(stage, group);
+    }
+    return (['preschool', 'primary'] as const)
+      .filter((stage) => byStage.has(stage))
+      .map((stage) => ({
+        stage,
+        label: STAGE_LABEL[stage as AcademicStage],
+        courses: [...(byStage.get(stage) ?? [])].sort(
+          (a, b) =>
+            a.academic_level.level_number - b.academic_level.level_number ||
+            this.sectionComparator(a.section, b.section),
+        ),
+      }));
+  });
+
   protected readonly isEmpty = computed(
     () =>
       this.items().length === 0 &&

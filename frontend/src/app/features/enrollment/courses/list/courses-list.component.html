@@ -72,26 +72,33 @@
       </button>
     </div>
   } @else {
-    <ul class="grid gap-3 sm:grid-cols-2">
-      @for (c of items(); track c.id) {
-        <li>
-          <a
-            [routerLink]="['/enrollment/courses', c.id]"
-            class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
-            <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink) font-sans tabular-nums text-[11px] leading-tight text-center px-1" aria-hidden="true">
-              {{ sectionLabel(c.section) }}
-            </span>
-            <span class="flex flex-col gap-0.5 min-w-0 flex-1">
-              <span class="font-medium text-(--stl-ink) truncate">{{ levelLabel(c) }}</span>
-              <span class="text-xs text-(--stl-ink-muted)">
-                {{ schoolYearLabel(c) }} · Capacidad {{ c.max_capacity }}
-              </span>
-            </span>
-            <stl-icon name="chevron_right" class="text-(--stl-ink-muted)" />
-          </a>
-        </li>
-      }
-    </ul>
+    @for (group of courseGroups(); track group.stage) {
+      <section class="flex flex-col gap-3" [attr.data-testid]="'stage-group-' + group.stage">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-(--stl-ink-muted)">
+          {{ group.label }}
+        </h2>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          @for (c of group.courses; track c.id) {
+            <li>
+              <a
+                [routerLink]="['/enrollment/courses', c.id]"
+                class="flex items-center gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4 hover:border-(--stl-accent-solid) transition-colors">
+                <span class="grid place-items-center size-12 shrink-0 rounded-lg bg-(--stl-sunken) text-(--stl-ink) font-sans tabular-nums text-[11px] leading-tight text-center px-1" aria-hidden="true">
+                  {{ sectionLabel(c.section) }}
+                </span>
+                <span class="flex flex-col gap-0.5 min-w-0 flex-1">
+                  <span class="font-medium text-(--stl-ink) truncate">{{ levelLabel(c) }}</span>
+                  <span class="text-xs text-(--stl-ink-muted)">
+                    {{ schoolYearLabel(c) }} · Capacidad {{ c.max_capacity }}
+                  </span>
+                </span>
+                <stl-icon name="chevron_right" class="text-(--stl-ink-muted)" />
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     @if (hasMore()) {
       <button

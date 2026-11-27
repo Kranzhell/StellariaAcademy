@@ -456,6 +456,43 @@ describe('CoursesListComponent', () => {
     });
   });
 
+  it('agrupa el listado por etapa y ordena Única antes que las secciones A–Z', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    const level = course('seed', null).academic_level;
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+      pageOf([
+        { ...course('primary-b', null), section: 'B' },
+        {
+          ...course('preschool-u', null),
+          section: 'U',
+          academic_level: { ...level, level_number: 1, name: '1.er Nivel', stage: 'preschool' },
+        },
+        { ...course('primary-u', null), section: 'U' },
+        {
+          ...course('primary-g4', null),
+          section: 'A',
+          academic_level: { ...level, level_number: 4, name: '4.to Grado' },
+        },
+      ]),
+    );
+    fixture.detectChanges();
+
+    const groups = fixture.debugElement.queryAll(By.css('[data-testid^="stage-group-"]'));
+    expect(groups.map((group) => group.nativeElement.getAttribute('data-testid'))).toEqual([
+      'stage-group-preschool',
+      'stage-group-primary',
+    ]);
+    expect(
+      fixture.componentInstance['courseGroups']().map((group) =>
+        group.courses.map((item) => `${item.academic_level.name}-${item.section}`),
+      ),
+    ).toEqual([
+      ['1.er Nivel-U'],
+      ['1er nivel-U', '1er nivel-B', '4.to Grado-A'],
+    ]);
+  });
+
   it('agrupa los niveles por etapa y los ordena dentro de cada una', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
