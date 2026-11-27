@@ -1,5 +1,5 @@
 /* Hallmark · macrostructure: Ecosystem Index · tone: warm-neutral · anchor hue: 270 (brand-purple) */
-import { Component, Input, computed, forwardRef, signal } from '@angular/core';
+import { Component, ElementRef, Input, ViewChild, computed, forwardRef, signal } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 // =============================================================================
@@ -47,6 +47,14 @@ export class TextInputComponent implements ControlValueAccessor {
   @Input() invalid = false;
   @Input() touched = false;
 
+  @ViewChild('input', { static: true })
+  private inputRef!: ElementRef<HTMLInputElement>;
+
+  /** Hook limpio para directivas de formato que operan sobre el `<input>` real. */
+  get nativeInput(): HTMLInputElement {
+    return this.inputRef.nativeElement;
+  }
+
   protected readonly value = signal<string | number | null>('');
   protected readonly disabled = signal(false);
 
@@ -63,6 +71,11 @@ export class TextInputComponent implements ControlValueAccessor {
 
   writeValue(value: string | number | null): void {
     this.value.set(value ?? '');
+  }
+
+  /** Permite a una directiva de máscara mantener el texto formateado en pantalla. */
+  setDisplayValue(value: string): void {
+    this.value.set(value);
   }
 
   registerOnChange(fn: (value: string | number | null) => void): void {
