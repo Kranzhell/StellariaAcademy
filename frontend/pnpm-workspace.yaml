@@ -13,3 +13,7 @@ allowBuilds:
 # Bloquea paquetes publicados en las ultimas 24h (1440 minutos).
 # Mitiga ataques de "fresh release hijack" / "typosquatting de recien publicado".
 minimumReleaseAge: 1440
+
+# GHSA-mrhx-c7xc: zod < 4.6.6 agota memoria al validar colecciones grandes.
+overrides:
+  zod: ^4.6.7
