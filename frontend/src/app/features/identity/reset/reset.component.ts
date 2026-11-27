@@ -1,16 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
+import { matchPasswordValidator } from '@core/validators/form.validators';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { IdentityBrandComponent } from '../identity-brand/identity-brand.component';
@@ -19,13 +14,7 @@ import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { IdentityService } from '../identity.service';
 
-function matchPassword(control: AbstractControl): ValidationErrors | null {
-  const password = control.parent?.get('password')?.value;
-  if (!control.value || !password) {
-    return null;
-  }
-  return password === control.value ? null : { passwordMismatch: true };
-}
+const matchPassword = matchPasswordValidator('password');
 
 @Component({
   selector: 'stl-identity-reset',

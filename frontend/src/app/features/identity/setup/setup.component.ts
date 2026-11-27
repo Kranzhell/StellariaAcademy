@@ -1,17 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
+import { matchPasswordValidator, usernameValidator } from '@core/validators/form.validators';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
@@ -30,29 +25,7 @@ import { IdentityService } from '../identity.service';
 // sistema ya está inicializado o cuando BOOTSTRAP_ENABLED=false.
 // =============================================================================
 
-/** Regla canónica de `users.username`, espejo de `validate_username` en Rust. */
-function usernameValidator(control: AbstractControl): ValidationErrors | null {
-  const value = String(control.value ?? '').trim().toLowerCase();
-
-  if (value.length < 3 || value.length > 32) {
-    return { usernameLength: true };
-  }
-  if (!/^[a-z][a-z0-9._]*$/.test(value)) {
-    return { usernameCharset: true };
-  }
-  if (value.includes('..') || value.endsWith('.')) {
-    return { usernameDots: true };
-  }
-  return null;
-}
-
-function matchPassword(control: AbstractControl): ValidationErrors | null {
-  const password = control.parent?.get('password')?.value;
-  if (!control.value || !password) {
-    return null;
-  }
-  return password === control.value ? null : { passwordMismatch: true };
-}
+const matchPassword = matchPasswordValidator('password');
 
 @Component({
   selector: 'stl-identity-setup',

@@ -1,10 +1,11 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { usernameValidator } from '@core/validators/form.validators';
 import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -51,15 +52,6 @@ const GENDER_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'other', label: 'Otro' },
   { value: 'unspecified', label: 'Sin especificar' },
 ];
-
-/** Regla canónica de `users.username`, espejo de `validate_username` en Rust. */
-function usernameValidator(control: AbstractControl): ValidationErrors | null {
-  const value = String(control.value ?? '').trim().toLowerCase();
-  if (value.length < 3 || value.length > 32) return { usernameLength: true };
-  if (!/^[a-z][a-z0-9._]*$/.test(value)) return { usernameCharset: true };
-  if (value.includes('..') || value.endsWith('.')) return { usernameDots: true };
-  return null;
-}
 
 function suggestUsername(first: string, last: string): string {
   const clean = (value: string): string =>

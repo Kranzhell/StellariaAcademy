@@ -1,17 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { Role, roleLabel } from '@core/auth/permissions';
 import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { ProfileService } from '@core/session/profile.service';
 import { SessionService } from '@core/session/session.service';
+import { matchPasswordValidator } from '@core/validators/form.validators';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
@@ -28,14 +23,7 @@ import { IdentityService } from '../identity.service';
 
 type PasswordField = 'current' | 'next' | 'confirm';
 
-/** Confirmación debe coincidir con la nueva contraseña (validación cruzada). */
-function matchPassword(control: AbstractControl): ValidationErrors | null {
-  const next = control.parent?.get('nextPassword')?.value;
-  if (!control.value || !next) {
-    return null;
-  }
-  return next === control.value ? null : { passwordMismatch: true };
-}
+const matchPassword = matchPasswordValidator('nextPassword');
 
 /** `15432890` → `15.432.890`; respeta documentos ya formateados o alfanuméricos. */
 function formatDocument(value: string | null | undefined): string | null {
