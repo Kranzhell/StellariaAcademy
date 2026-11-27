@@ -9,6 +9,13 @@
 > cuando un hallazgo es inferencia (no verificado en runtime) se marca **`(inferido)`**.
 > **Deep-dive previo.** `docs/flujo-ui-ux-creacion-cursos.md` cubre el alta de cursos con
 > más detalle; este documento lo integra y lo amplía al resto del producto.
+>
+> **Vigencia.** Es una fotografía de la auditoría original: varias referencias
+> describen código ya retirado y se conservan como evidencia histórica, no como
+> estado actual. En Fase 2 se eliminaron `bottom-sheet` (nav móvil), el módulo de
+> Aulas (`classrooms-list`/`classroom-detail`, sustituido por redirects a
+> Horarios), `blockExistingGuardian` de `person-lookup`, la lista de resultados
+> por lapso/anual y el helper de caché `SchoolProfileCache::invalidate`.
 
 ---
 
@@ -1000,7 +1007,7 @@ flowchart TD
 
 | Hallazgo | Evidencia | Impacto |
 |---|---|---|
-| Códigos de error leídos un nivel de más (`err?.error?.error`) → `scheduleOverlapCopy` es código muerto | `scheduling.types.ts:157-171`; `classrooms-list.ts:147-150`; `schedule-slots-list.ts:285-287` | Nadie ve “ya hay un bloque que se solapa” |
+| Códigos de error leídos un nivel de más (`err?.error?.error`) — **resuelto**: `scheduleOverlapCopy` está activo en el detalle y listado de bloques | `scheduling.types.ts:134`; `schedule-slot-detail.component.ts:226,263`; `schedule-slots-list.component.ts:494` | El mensaje de solape sí se muestra (hallazgo histórico) |
 | Capacidad como string desde `stl-text-input` | `classrooms-list.ts:66,131-135`; `classroom-detail.ts:55,113-116` | Crear/editar aula con capacidad falla (**inferido**) |
 | Horas como texto libre, sin `type=time`, pattern ni comparación | `schedule-slots-list.html:176-191` | 400 frecuentes sin pista |
 | El año del wizard no se envía y los cursos no se filtran por año | `schedule-slots-list.ts:264-273,301-313` | Bloque creado en un año distinto del mostrado |

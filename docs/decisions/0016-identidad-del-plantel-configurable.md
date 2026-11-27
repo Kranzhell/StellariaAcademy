@@ -33,7 +33,8 @@ decodificar PNG/JPEG sin añadir dependencias pesadas.
   comprobación bajo lock de escritura).
 - Las mutaciones confirman en PostgreSQL, auditan en la misma transacción y
   pueblan la caché directamente desde el `Model` recién persistido: no hay un
-  `SELECT` extra. `invalidate` queda como respaldo.
+  `SELECT` extra. No hay helper de invalidación: `replace` tras el commit es la
+  única vía de refresco (retirado el `invalidate` sin uso en Fase 2).
 - API `/api/v1/school-profile`: lectura abierta a usuarios autenticados;
   `SchoolProfileManage` exclusivo de `director` (Coordinación pierde solo ese
   permiso, tanto en `core/authz.rs` como en el espejo frontend).
@@ -90,8 +91,8 @@ decodificar PNG/JPEG sin añadir dependencias pesadas.
 
 ### Risks and mitigations
 
-- Risk: caché obsoleta tras una escritura. Mitigation: `replace` tras commit;
-  `invalidate` como respaldo.
+- Risk: caché obsoleta tras una escritura. Mitigation: `replace` tras commit,
+  siempre desde el `Model` persistido.
 - Risk: logo cacheado en el navegador tras un reemplazo. Mitigation: `?v=<updated_at>`
   con `HttpParams` en el frontend y `Cache-Control: must-revalidate`.
 - Risk: permiso exclusivo de Dirección rompe flujos de Coordinación.
