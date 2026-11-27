@@ -31,6 +31,9 @@ opencode.json
 docs/pdf/
 docs/REPORTE_PDF.md
 
+# Respaldos lógicos de PostgreSQL (generados por tools/scripts/backup-db.sh)
+backups/
+
 # Staging del build Docker y entorno productivo (Etapa 13)
 .docker-build/
 .env.prod

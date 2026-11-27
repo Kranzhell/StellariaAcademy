@@ -57,6 +57,27 @@ tools/scripts/smoke-docker.sh --prune    # + docker image/builder prune
 tools/scripts/smoke-docker.sh --reset    # Borra el volumen de BD (demo limpia)
 ```
 
+## `scripts/backup-db.sh` y `scripts/restore-db.sh`
+
+Respaldo lógico y restauración de PostgreSQL sobre el stack de producción. El
+servicio del compose es `postgres`; las credenciales se leen dentro del
+contenedor, así que no hay que parsear `.env.prod`.
+
+```bash
+tools/scripts/backup-db.sh                       # backups/stellaria-AAAAMMDD-HHMMSS.dump
+RETENTION_DAYS=60 tools/scripts/backup-db.sh    # rotación distinta de 30 días
+tools/scripts/restore-db.sh backups/stellaria-20261126-020000.dump
+tools/scripts/restore-db.sh backups/stellaria-20261126-020000.dump --yes  # sin prompt
+```
+
+`backup-db.sh` valida que el volcado no esté vacío y que `pg_restore --list`
+pueda leerlo, y elimina los `.dump` con más de `RETENTION_DAYS` días.
+`restore-db.sh` valida el dump, pide confirmación explícita (`SI`), hace un
+respaldo previo (desactivable con `PRE_RESTORE_BACKUP=0`), detiene `app`,
+restaura con `pg_restore --clean --if-exists --no-owner --no-privileges` y
+levanta `app` esperando al healthcheck. **Copia `backups/` a un medio externo**:
+la rotación local no sustituye a un respaldo fuera del servidor.
+
 ## Datos de demostración
 
 El antiguo seeder HTTP en Node se reemplazó por la tarea de Loco, que usa los
