@@ -4,6 +4,7 @@
 * **Stack Backend:** Loco.rs 1.2.0 + SeaORM 2.0 + PostgreSQL estándar (**Cero Extensiones**).
 * **Migraciones Base:** `m0001_baseline_schema` (esquema completo) y `m0002_seed_academic_levels` (catálogo oficial de 15 niveles).
 * **Alcance vigente (ADR-0021):** solo Preescolar y Primaria están operativos. Bachillerato, la escala 1–20 y la reparación anual son **legacy del esquema, fuera del contrato y de la UI**. Las secciones que los describen se conservan como referencia histórica del DDL; no son comportamiento implementado.
+* **Formato y fechas (ADR-0024):** documento canónico (`V`/`E` solo dígitos, `P` mayúsculas), teléfono con formato visual `0414-123.1234` / `+58 414-123.1234`, y reglas de edad y de rango de fechas detalladas en §2 y §4.1.
 
 ---
 
@@ -75,7 +76,7 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
      * `planned` (Planificado): Permite configurar lapsos, cursos, horarios y pre-inscribir estudiantes antes de septiembre.
      * `active` (Activo): Año escolar en curso. **Solo puede existir un año escolar activo a la vez** (`CREATE UNIQUE INDEX ux_school_years_one_active ON school_years ((status)) WHERE status = 'active'`). Permite seguir inscribiendo estudiantes nuevos (ingresos tardíos o traslados).
      * `closed` (Cerrado): Año finalizado e histórico. Bloquea cualquier escritura o modificación en inscripciones, horarios y calificaciones.
-   * Validación de fechas: `CHECK (end_date >= start_date)` en base de datos y verificación de no solapamiento de fechas (`start_date < existing.end_date AND end_date > existing.start_date`) en el servicio para años no cerrados (`status != 'closed'`).
+   * Validación de fechas: `CHECK (end_date >= start_date)` en base de datos (red de seguridad para datos históricos) y `end_date > start_date` **estricto** en la API; `year_start` entre 2010 y 2100. Verificación de no solapamiento de fechas (`start_date < existing.end_date AND end_date > existing.start_date`) en el servicio para años no cerrados (`status != 'closed'`).
 
 ### 2.2 Lapsos Académicos (`academic_terms`)
 
@@ -87,7 +88,7 @@ Queda prohibido el uso de `CREATE EXTENSION` en las migraciones. El esquema debe
      * **3.er Lapso:** `16-04-(YYYY+1)` al `15-07-(YYYY+1)`.
    * **No existe endpoint ni formulario en UI para crear o eliminar lapsos**; únicamente se permite editar sus fechas de inicio/fin y su estado de apertura (`is_open`, `force_open`).
 2. **Invariantes de Base de Datos y Dominio:**
-   * `CHECK (term_number BETWEEN 1 AND 3)` y `CHECK (end_date >= start_date)`.
+   * `CHECK (term_number BETWEEN 1 AND 3)` y `CHECK (end_date >= start_date)`; la API exige `end_date > start_date` estricto (ADR-0024).
    * `UNIQUE (school_year_id, term_number)` y `UNIQUE (id, school_year_id)`.
    * Al actualizar las fechas de un lapso, el servicio valida que los 3 lapsos del mismo `school_year_id` estén contenidos dentro del rango del año escolar y no se solapen entre sí (`term1.end_date < term2.start_date < term2.end_date < term3.start_date`).
 
@@ -157,8 +158,12 @@ El sistema implementa dos modelos de evaluación mutuamente excluyentes según l
 
 * **Normalización de documentos (`people`):**
   * `document_type`: enum `V`, `E`, `P`.
-  * En aplicación: `V` y `E` conservan solo dígitos (sin puntos ni espacios); `P` se convierte a mayúsculas sin espacios.
+  * En aplicación: `V` y `E` conservan solo dígitos (sin puntos ni espacios); `P` se convierte a mayúsculas sin espacios. El valor canónico viaja en el `FormControl` y en el payload; la máscara de la UI formatea solo la presentación (`1.234.567`, `14.820.310`) — ADR-0024.
   * En base de datos: índice único parcial `ux_people_document_active ON people (document_type, LOWER(document_number)) WHERE deleted_at IS NULL AND document_number IS NOT NULL`.
+* **Teléfono (`people.phone`):** se guarda `trim` con la estructura escrita por el usuario. Formato visual venezolano `0414-123.1234` o `+58 414-123.1234`; se admiten `-`, `.` y espacio como separadores por compatibilidad con datos existentes (`0424-1234567`). El backend valida la forma (ADR-0024).
+* **Fechas de personas (ADR-0024):**
+  * `birth_date` nunca futura. Estudiantes: de 2 a 18 años. Empleados: al menos 18 años en `hired_on`, o respecto a hoy si no hay `hired_on`.
+  * `admission_date` y `hired_on`: como máximo `hoy + 1 año` (permite preinscripción y contratación del año escolar entrante; bloquea fechas absurdas como 2030).
 * **Código de empleado (`employees.employee_code`):**
   * Se mantiene **nullable** (o autogenerado internamente) con índice único parcial `WHERE deleted_at IS NULL AND employee_code IS NOT NULL`. No debe ser obligatorio manual para no entorpecer el alta inicial del Director.
 * **Parentesco (`student_guardians.relationship`):**
