@@ -52,10 +52,15 @@ volumen de PostgreSQL salvo que se pase `--reset`.
 
 ```bash
 tools/scripts/smoke-docker.sh            # up → smoke → down (volumen intacto)
+tools/scripts/smoke-docker.sh --port 3100  # puerto del host (default: 3100)
 tools/scripts/smoke-docker.sh --keep     # deja el stack levantado
 tools/scripts/smoke-docker.sh --prune    # + docker image/builder prune
 tools/scripts/smoke-docker.sh --reset    # Borra el volumen de BD (demo limpia)
 ```
+
+El smoke publica `3100:3000` aunque `.env.prod` tenga `APP_PORT=3000`, para no
+chocar con un servidor local. La app sigue escuchando en 3000 dentro del
+contenedor; cambia el puerto con `--port` o `SMOKE_PORT`.
 
 ## `scripts/backup-db.sh` y `scripts/restore-db.sh`
 

@@ -86,8 +86,10 @@ RUN_SEED=true tools/scripts/smoke-docker.sh
 ```
 
 `smoke-docker.sh` hace `up -d --wait`, espera a los healthchecks, ejecuta
-`tools/scripts/smoke.sh` contra `http://127.0.0.1:3000` y al terminar baja el
-stack sin borrar el volumen `stellaria-academy-prod-pgdata`.
+`tools/scripts/smoke.sh` contra `http://127.0.0.1:3100` (publica `3100:3000`
+para no chocar con un servidor local) y al terminar baja el stack sin borrar el
+volumen `stellaria-academy-prod-pgdata`. usa `--port` o `SMOKE_PORT` para otro
+puerto.
 
 Comprobaciones incluidas:
 
@@ -108,7 +110,7 @@ Para dejar el stack levantado y jugar con la UI:
 ```bash
 tools/scripts/smoke-docker.sh --keep
 # o, si ya está levantado:
-BASE_URL=http://127.0.0.1:3000 tools/scripts/smoke.sh
+BASE_URL=http://127.0.0.1:3100 tools/scripts/smoke.sh
 ```
 
 ## 4. Compartir con VS Code Port Forwarding

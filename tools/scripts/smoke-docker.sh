@@ -12,6 +12,9 @@ COMPOSE_FILE="$ROOT/docker-compose.prod.yml"
 KEEP=0
 RESET=0
 PRUNE=0
+# Puerto del HOST para el smoke. Se publica 3100:3000 para no chocar con un
+# servidor local que esté usando el puerto productivo (3000).
+SMOKE_PORT="${SMOKE_PORT:-3100}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -20,6 +23,7 @@ usage() {
 Uso: tools/scripts/smoke-docker.sh [opciones]
 
   --env-file RUTA  Archivo de entorno (default: .env.prod)
+  --port PUERTO    Puerto del host para el smoke (default: 3100)
   --keep           Deja el stack levantado al terminar
   --reset          Borra el volumen de PostgreSQL antes de arrancar
   --prune          Limpia imágenes/capas huérfanas al terminar
@@ -30,6 +34,7 @@ USO
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env-file) ENV_FILE="$2"; shift 2 ;;
+    --port) SMOKE_PORT="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
     --reset) RESET=1; shift ;;
     --prune) PRUNE=1; shift ;;
@@ -82,8 +87,11 @@ fi
 # El smoke necesita el colegio demo. Se fuerza en el entorno del compose solo
 # para este stack de prueba; no se modifica .env.prod (RUN_SEED sigue en false).
 export RUN_SEED=true
+# Compose prioriza el entorno del proceso sobre --env-file: publicamos 3100:3000
+# durante el smoke aunque .env.prod diga APP_PORT=3000.
+export APP_PORT="$SMOKE_PORT"
 
-echo "→ Levantando stack productivo…"
+echo "→ Levantando stack productivo en el puerto $APP_PORT…"
 "${CMD[@]}" up -d --wait --wait-timeout 300
 
 PORT="$("${CMD[@]}" port app 3000 | awk -F: '{print $NF}' | tr -d '[:space:]')"
