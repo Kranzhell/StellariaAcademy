@@ -12,6 +12,12 @@
   }
 }
 
+/* Cada tarjeta de lapso es estrecha: apilar las fechas evita recortar
+ * `DD/MM/AAAA` y deja espacio para el icono del calendario. */
+.stl-term-dates {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .stl-impact {
   border: 1px solid var(--stl-border-subtle);
   border-radius: 0.5rem;

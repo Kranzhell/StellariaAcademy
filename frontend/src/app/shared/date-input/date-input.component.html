@@ -27,16 +27,18 @@
       (input)="onInputChange(($any($event.target)).value)"
       (blur)="onInputBlur()"
       (focus)="openPopover()"
-      class="stl-field-input pr-20" />
+      class="stl-field-input"
+      [class.pr-14]="showClear()"
+      [class.pr-9]="!showClear()" />
 
-    <div class="absolute inset-y-0 right-1 flex items-center gap-0.5 pr-1">
-      @if (displayValue() && !disabled()) {
+    <div class="absolute inset-y-0 right-0.5 flex items-center gap-0 pr-0.5">
+      @if (showClear()) {
         <button
           type="button"
           (click)="clearValue()"
           (mousedown)="$event.preventDefault()"
           aria-label="Borrar fecha"
-          class="size-7 grid place-items-center rounded-md text-(--stl-ink-muted) hover:text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors">
+          class="size-6 grid place-items-center rounded-md text-(--stl-ink-muted) hover:text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors">
           <stl-icon name="close" class="text-base" />
         </button>
       }
@@ -47,7 +49,7 @@
         [attr.aria-label]="open() ? 'Cerrar calendario' : 'Abrir calendario'"
         [attr.aria-expanded]="open() ? 'true' : 'false'"
         [disabled]="disabled()"
-        class="size-7 grid place-items-center rounded-md text-(--stl-ink-muted) hover:text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
+        class="size-6 grid place-items-center rounded-md text-(--stl-ink-muted) hover:text-(--stl-ink) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
         <stl-icon name="calendar_today" class="text-base" />
       </button>
     </div>

@@ -230,6 +230,7 @@
         <stl-date-input
           inputId="sy-start"
           label="Fecha de inicio"
+          [clearable]="false"
           [required]="true"
           [ngModel]="formStart()"
           [ngModelOptions]="{ standalone: true }"
@@ -237,6 +238,7 @@
         <stl-date-input
           inputId="sy-end"
           label="Fecha de fin"
+          [clearable]="false"
           [required]="true"
           [ngModel]="formEnd()"
           [ngModelOptions]="{ standalone: true }"

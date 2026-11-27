@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
@@ -18,6 +18,7 @@ import { DateInputComponent } from './date-input.component';
         [touched]="touched"
         [min]="min"
         [max]="max"
+        [clearable]="clearable()"
         [formControl]="control" />
     </form>
   `,
@@ -31,6 +32,7 @@ class TestHostComponent {
   touched = false;
   min: string | null = null;
   max: string | null = null;
+  clearable = signal(true);
   control = new FormControl('', { nonNullable: true });
 }
 
@@ -352,5 +354,19 @@ describe('DateInputComponent', () => {
       fixture.detectChanges();
       expect(pickerPanel()).toBeNull();
     });
+  });
+
+  it('oculta el botón de limpiar y reserva menos espacio cuando clearable=false', () => {
+    render();
+    host.control.setValue('2026-09-01');
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('button[aria-label="Borrar fecha"]'))).not.toBeNull();
+    expect(input.classList.contains('pr-14')).toBe(true);
+
+    host.clearable.set(false);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('button[aria-label="Borrar fecha"]'))).toBeNull();
+    expect(input.classList.contains('pr-9')).toBe(true);
+    expect(input.value).toBe('01/09/2026');
   });
 });

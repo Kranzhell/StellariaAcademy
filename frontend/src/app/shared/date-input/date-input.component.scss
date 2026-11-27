@@ -6,3 +6,10 @@
 :host {
   display: block;
 }
+
+/* `DD/MM/AAAA` debe medirse igual en cualquier fecha para no recortarse. */
+:host input.stl-field-input {
+  padding-left: 8px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}

@@ -115,6 +115,8 @@ export class DateInputComponent implements ControlValueAccessor {
   @Input() touched = false;
   @Input() min: string | null = null;
   @Input() max: string | null = null;
+  /** Oculta el botón «Borrar fecha» en fechas obligatorias. */
+  @Input() clearable = true;
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly viewContainerRef = inject(ViewContainerRef);
@@ -132,6 +134,10 @@ export class DateInputComponent implements ControlValueAccessor {
   /** Método (no computed): `invalid`/`touched` son inputs planos. */
   protected showError(): boolean {
     return this.invalid && this.touched;
+  }
+
+  protected showClear(): boolean {
+    return this.clearable && !!this.displayValue() && !this.disabled();
   }
 
   /** ISO YYYY-MM-DD. Vacio cuando no hay valor. */

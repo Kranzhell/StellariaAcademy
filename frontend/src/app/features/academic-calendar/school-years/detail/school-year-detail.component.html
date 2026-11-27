@@ -16,6 +16,7 @@
         <stl-date-input
           inputId="sy-start"
           label="Inicio"
+          [clearable]="false"
           [disabled]="!canEditDates()"
           [ngModel]="schoolYearDraft()?.start_date ?? y.start_date"
           [ngModelOptions]="{ standalone: true }"
@@ -23,6 +24,7 @@
         <stl-date-input
           inputId="sy-end"
           label="Fin"
+          [clearable]="false"
           [disabled]="!canEditDates()"
           [ngModel]="schoolYearDraft()?.end_date ?? y.end_date"
           [ngModelOptions]="{ standalone: true }"
@@ -154,10 +156,11 @@
                 </div>
               </div>
 
-              <div class="grid gap-2 sm:grid-cols-2">
+              <div class="stl-term-dates grid gap-2">
                 <stl-date-input
                   [inputId]="'term-start-' + term.id"
                   label="Inicio"
+                  [clearable]="false"
                   [disabled]="!canEditTerms()"
                   [ngModel]="termDrafts().get(term.id)?.start_date ?? term.start_date"
                   [ngModelOptions]="{ standalone: true }"
@@ -165,6 +168,7 @@
                 <stl-date-input
                   [inputId]="'term-end-' + term.id"
                   label="Fin"
+                  [clearable]="false"
                   [disabled]="!canEditTerms()"
                   [ngModel]="termDrafts().get(term.id)?.end_date ?? term.end_date"
                   [ngModelOptions]="{ standalone: true }"
