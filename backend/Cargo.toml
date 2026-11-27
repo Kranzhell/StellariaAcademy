@@ -23,8 +23,6 @@ tokio = { version = "1.45", default-features = false, features = [
 async-trait = { version = "0.1" }
 axum = { version = "0.8" }
 tracing = { version = "0.1" }
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-regex = { version = "1.11" }
 migration = { path = "migration" }
 sea-orm = { version = "2.0", features = [
   "sqlx-postgres",
@@ -50,7 +48,6 @@ required-features = []
 # `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
 # switch to `testing` to get them, at the cost of a slower first `cargo test`.
 loco-rs = { workspace = true, features = ["testing-core"] }
-url = "2"
 
 # Dependencies build without debug info. Your own crates keep it, so
 # breakpoints and backtraces in app code work as before; this roughly halves
