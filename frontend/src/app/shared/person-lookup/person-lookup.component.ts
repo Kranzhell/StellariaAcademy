@@ -21,6 +21,7 @@ import {
 } from '@features/directory/directory.types';
 import { DirectoryService } from '@features/directory/directory.service';
 import { AlertComponent } from '@shared/alert/alert.component';
+import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
@@ -61,6 +62,7 @@ function stripDocument(raw: string): string {
     IconComponent,
     SpinnerComponent,
     AlertComponent,
+    DocumentNumberMaskDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -84,6 +86,8 @@ function stripDocument(raw: string): string {
           </label>
           <input
             [id]="documentNumberId()"
+            stlDocumentMask
+            [stlDocumentType]="form.controls.documentType.value"
             type="text"
             inputmode="numeric"
             autocomplete="off"

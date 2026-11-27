@@ -40,6 +40,8 @@ import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { CourseResponse } from '@features/enrollment/enrollment.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
+import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -156,6 +158,8 @@ function guardianForm(isPrimary: boolean, document?: GuardianDocument): Guardian
     AlertComponent,
     DateInputComponent,
     IconComponent,
+    DocumentNumberMaskDirective,
+    PhoneMaskDirective,
     PersonLookupComponent,
     SelectComponent,
     SpinnerComponent,

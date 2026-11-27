@@ -77,7 +77,7 @@ describe('PersonEditDialogComponent', () => {
     expect(names.value).toBe('Ada');
     const document = fixture.debugElement.query(By.css('#person-edit-document-number'))
       .nativeElement as HTMLInputElement;
-    expect(document.value).toBe('14820310');
+    expect(document.value).toBe('14.820.310');
     expect(document.classList.contains('tabular-nums')).toBe(true);
     expect(fixture.debugElement.query(By.css('dialog[open]'))).not.toBeNull();
   });
@@ -96,8 +96,15 @@ describe('PersonEditDialogComponent', () => {
     const document = fixture.debugElement.query(By.css('#person-edit-document-number'))
       .nativeElement as HTMLInputElement;
     document.value = '14.820.311';
-    document.dispatchEvent(new Event('input'));
+    document.dispatchEvent(new Event('input', { bubbles: true }));
+    const phone = fixture.debugElement.query(By.css('#person-edit-phone'))
+      .nativeElement as HTMLInputElement;
+    phone.value = '04141231234';
+    phone.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
+
+    expect(document.value).toBe('14.820.311');
+    expect(phone.value).toBe('0414-123.1234');
 
     submit();
 
@@ -109,10 +116,10 @@ describe('PersonEditDialogComponent', () => {
       gender: 'female',
       birth_date: '1990-01-15',
       email: 'ada@example.com',
-      phone: '04141234567',
+      phone: '0414-123.1234',
       address: 'Calle Principal',
       document_type: 'V',
-      document_number: '14.820.311',
+      document_number: '14820311',
     });
     req.flush({ ...person, first_names: 'Ada Maria', document_number: '14820311' });
     fixture.detectChanges();

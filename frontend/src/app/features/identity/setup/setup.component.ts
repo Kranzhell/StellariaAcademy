@@ -14,6 +14,7 @@ import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
 import { IdentityBrandComponent } from '../identity-brand/identity-brand.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
@@ -60,6 +61,7 @@ function matchPassword(control: AbstractControl): ValidationErrors | null {
     RouterLink,
     AlertComponent,
     IconComponent,
+    DocumentNumberMaskDirective,
     IdentityBrandComponent,
     PasswordInputComponent,
     SpinnerComponent,

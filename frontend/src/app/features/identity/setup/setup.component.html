@@ -111,6 +111,8 @@
                 </select>
                 <input
                   id="setup-document-number"
+                  stlDocumentMask
+                  [stlDocumentType]="form.controls.document_type.value"
                   type="text"
                   formControlName="document_number"
                   maxlength="30"

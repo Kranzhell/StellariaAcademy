@@ -183,6 +183,8 @@
               label="Documento de identidad"
               [required]="true"
               placeholder="Ej. 14.820.310"
+              stlDocumentMask
+              [stlDocumentType]="createForm.controls.document_type.value"
               class="min-w-0 flex-1 tabular-nums"
               [invalid]="createForm.controls.document_number.invalid && createForm.controls.document_number.touched"
               [touched]="createForm.controls.document_number.touched"
@@ -209,6 +211,7 @@
             label="Teléfono"
             type="tel"
             autocomplete="tel"
+            stlPhoneMask
             [formControl]="createForm.controls.phone" />
           <stl-text-input
             inputId="gua-email"

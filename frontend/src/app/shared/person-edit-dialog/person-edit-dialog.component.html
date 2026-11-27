@@ -58,6 +58,8 @@
           </label>
           <input
             id="person-edit-document-number"
+            stlDocumentMask
+            [stlDocumentType]="form.controls.document_type.value"
             type="text"
             inputmode="numeric"
             autocomplete="off"
@@ -119,6 +121,7 @@
           label="Teléfono"
           type="tel"
           autocomplete="tel"
+          stlPhoneMask
           [formControl]="form.controls.phone" />
       </div>
       <stl-text-input

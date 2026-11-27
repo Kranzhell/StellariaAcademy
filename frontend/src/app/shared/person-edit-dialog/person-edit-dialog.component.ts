@@ -26,6 +26,8 @@ import {
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
+import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -60,6 +62,8 @@ const DOCUMENT_TYPE_OPTIONS: readonly SelectOption[] = [
     DateInputComponent,
     FormDialogComponent,
     IconComponent,
+    DocumentNumberMaskDirective,
+    PhoneMaskDirective,
     SelectComponent,
     TextInputComponent,
   ],

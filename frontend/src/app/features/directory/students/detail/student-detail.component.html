@@ -319,6 +319,8 @@
           <stl-text-input
             inputId="new-guardian-document-number"
             label="Número de documento"
+            stlDocumentMask
+            [stlDocumentType]="createGuardianForm.controls.document_type.value"
             [invalid]="createGuardianForm.controls.document_number.invalid && createGuardianForm.controls.document_number.touched"
             [touched]="createGuardianForm.controls.document_number.touched"
             [helperText]="createGuardianForm.controls.document_number.invalid && createGuardianForm.controls.document_number.touched ? 'Formato inválido para el tipo elegido.' : 'Opcional. Sin separadores ni puntos.'"
@@ -329,6 +331,7 @@
             inputId="new-guardian-phone"
             label="Teléfono"
             type="tel"
+            stlPhoneMask
             [formControl]="createGuardianForm.controls.phone" />
           <stl-text-input
             inputId="new-guardian-email"

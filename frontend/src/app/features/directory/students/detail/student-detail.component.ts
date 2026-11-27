@@ -43,6 +43,8 @@ import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.compo
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
+import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
 
 // =============================================================================
 // StudentDetailComponent
@@ -80,6 +82,8 @@ const RELATIONSHIP_LABELS = new Map(
     ConfirmDialogComponent,
     DateInputComponent,
     FormDialogComponent,
+    DocumentNumberMaskDirective,
+    PhoneMaskDirective,
     PersonEditDialogComponent,
     PersonLookupComponent,
     SelectComponent,

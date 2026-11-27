@@ -81,6 +81,7 @@
             label="Teléfono"
             type="tel"
             autocomplete="tel"
+            stlPhoneMask
             [formControl]="studentForm.controls.phone" />
           <stl-text-input
             inputId="new-student-email"
@@ -272,6 +273,8 @@
                       label="Documento de identidad"
                       [required]="true"
                       placeholder="Ej. 14.820.310"
+                      stlDocumentMask
+                      [stlDocumentType]="draft.form.controls.document_type.value"
                       class="min-w-0 flex-1 tabular-nums"
                       [invalid]="draft.form.controls.document_number.invalid && draft.form.controls.document_number.touched"
                       [touched]="draft.form.controls.document_number.touched"
@@ -296,6 +299,7 @@
                     label="Teléfono"
                     type="tel"
                     autocomplete="tel"
+                    stlPhoneMask
                     [formControl]="draft.form.controls.phone" />
                   <stl-text-input
                     [inputId]="'guardian-email-' + draft.key"

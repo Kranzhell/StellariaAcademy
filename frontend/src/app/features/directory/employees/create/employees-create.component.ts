@@ -22,6 +22,7 @@ import { optionalDocumentPayload } from '@features/directory/utils/optional-docu
 import { AlertComponent } from '@shared/alert/alert.component';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
 import { PersonLookupComponent } from '@shared/person-lookup/person-lookup.component';
 import { TemporaryPasswordDialogComponent } from '@shared/temporary-password-dialog/temporary-password-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
@@ -83,6 +84,7 @@ function suggestUsername(first: string, last: string): string {
     AlertComponent,
     DateInputComponent,
     IconComponent,
+    PhoneMaskDirective,
     TemporaryPasswordDialogComponent,
     PersonLookupComponent,
     SelectComponent,

@@ -39,10 +39,11 @@ export class PhoneMaskDirective implements OnInit {
   private formatting = false;
 
   private get input(): HTMLInputElement | null {
-    return (
-      this.textInput?.nativeInput ??
-      (this.host.nativeElement.querySelector('input') as HTMLInputElement | null)
-    );
+    if (this.textInput?.nativeInput) return this.textInput.nativeInput;
+    const element = this.host.nativeElement;
+    return element instanceof HTMLInputElement
+      ? element
+      : (element.querySelector('input') as HTMLInputElement | null);
   }
 
   ngOnInit(): void {
