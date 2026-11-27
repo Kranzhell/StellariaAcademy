@@ -4,6 +4,7 @@
 //! estudiante-representante y las reglas de normalización de documentos.
 
 use axum::http::{HeaderName, HeaderValue};
+use chrono::Datelike;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use serde_json::{Value, json};
 use stellaria_core::models::{
@@ -3051,4 +3052,43 @@ async fn teacher_person_and_guardian_detail_gets_are_scoped() {
     let (status, body) = get_json(&app, &teacher, "/api/v1/people").await;
     assert_eq!(status, 403, "{body}");
     assert_eq!(error_code(&body.to_string()), "forbidden");
+}
+
+#[tokio::test]
+async fn create_person_rejects_invalid_phone_and_future_birth_date() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let mut bad_phone = person_payload("Ana", "Prueba");
+    bad_phone["phone"] = json!("0414-abc1234");
+    let (status, body) = post_json(&app, &token, "/api/v1/people", bad_phone).await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+
+    let mut future_birth = person_payload("Bruno", "Prueba");
+    future_birth["birth_date"] = json!("2999-01-01");
+    let (status, body) = post_json(&app, &token, "/api/v1/people", future_birth).await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+}
+
+#[tokio::test]
+async fn create_student_rejects_birth_date_outside_school_age_range() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let too_young = chrono::Utc::now()
+        .date_naive()
+        .with_year(chrono::Utc::now().date_naive().year() - 1)
+        .expect("valid year");
+
+    let payload = json!({
+        "person": {
+            "first_names": "Sofía",
+            "last_names": "Infante",
+            "birth_date": too_young
+        }
+    });
+    let (status, body) = post_json(&app, &token, "/api/v1/students", payload).await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(error_code(&body.to_string()), "validation_error");
 }
