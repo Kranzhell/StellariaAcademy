@@ -3377,6 +3377,76 @@ async fn list_courses_q_matches_level_and_section_case_insensitively() {
 }
 
 #[tokio::test]
+async fn list_courses_orders_by_stage_level_and_section() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let year_id = id_of(&create_year(&app, &token, 2026).await);
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .get("/api/v1/academic-levels")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    let levels = body_json(&response.text());
+    let level = |stage: &str, number: i64| {
+        levels
+            .as_array()
+            .expect("levels array")
+            .iter()
+            .find(|item| {
+                item["stage"] == stage
+                    && item["level_number"] == number
+                    && item["is_active"] == true
+            })
+            .and_then(|item| item["id"].as_str())
+            .expect("active level")
+            .to_string()
+    };
+
+    // Se crean en orden inverso al esperado para comprobar que el backend ordena.
+    let primary_four = level("primary", 4);
+    let primary_one = level("primary", 1);
+    let preschool_one = level("preschool", 1);
+    create_course(&app, &token, &year_id, &primary_four, None, 30).await;
+    create_course(&app, &token, &year_id, &primary_one, None, 30).await;
+    create_course(&app, &token, &year_id, &preschool_one, None, 30).await;
+    create_course(&app, &token, &year_id, &primary_one, None, 30).await;
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={year_id}&page=1&page_size=100"),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    let staged: Vec<(&str, i64, &str)> = body["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|item| {
+            (
+                item["academic_level"]["stage"].as_str().expect("stage"),
+                item["academic_level"]["level_number"]
+                    .as_i64()
+                    .expect("number"),
+                item["section"].as_str().expect("section"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        staged,
+        vec![
+            ("preschool", 1, "U"),
+            ("primary", 1, "A"),
+            ("primary", 1, "B"),
+            ("primary", 4, "U"),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn list_teacher_assignments_q_matches_employee_and_subject() {
     let app = TestApp::spawn().await;
     let (token, _key, _value) = director_session(&app).await;

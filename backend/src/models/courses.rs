@@ -98,9 +98,13 @@ impl Model {
         if let Some(visible_course_ids) = visible_course_ids {
             select = select.filter(Column::Id.is_in(visible_course_ids.to_vec()));
         }
+        // Orden pedagógico estable entre páginas: etapa → nivel → sección.
+        // `stage_order` es la columna canónica del catálogo (ADR-0024).
         select = select
-            .order_by_desc(Column::CreatedAt)
-            .order_by_desc(Column::Id);
+            .order_by_asc(academic_levels::Column::StageOrder)
+            .order_by_asc(academic_levels::Column::LevelNumber)
+            .order_by_asc(Column::Section)
+            .order_by_asc(Column::Id);
         fetch_page(db, select, query).await
     }
 
