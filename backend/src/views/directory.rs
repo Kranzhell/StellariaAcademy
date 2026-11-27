@@ -5,7 +5,7 @@
 //! traducen a los valores estables de la base (`V`, `E`, `P`, `director`,
 //! `mother`, …) con helpers `*_to_str`/`parse_*`.
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate, Utc};
 use loco_rs::model::query::PaginationQuery;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -154,6 +154,66 @@ pub fn validate_names(first_names: &str, last_names: &str) -> Result<(), String>
     Ok(())
 }
 
+/// Edad cumplida en `reference` (meses y día incluidos).
+fn age_years(birth: NaiveDate, reference: NaiveDate) -> i32 {
+    let mut age = reference.year() - birth.year();
+    if (reference.month(), reference.day()) < (birth.month(), birth.day()) {
+        age -= 1;
+    }
+    age
+}
+
+/// `birth_date` nunca futura (ADR-0024).
+pub fn validate_birth_date_not_future(birth: Option<NaiveDate>) -> Result<(), String> {
+    if birth.is_some_and(|date| date > Utc::now().date_naive()) {
+        return Err("birth_date must not be in the future".to_string());
+    }
+    Ok(())
+}
+
+/// `admission_date` y `hired_on` como máximo un año en el futuro (ADR-0024).
+pub fn validate_date_not_too_far(date: Option<NaiveDate>, field: &str) -> Result<(), String> {
+    if let Some(date) = date {
+        let today = Utc::now().date_naive();
+        let limit = today
+            .with_year(today.year() + 1)
+            .unwrap_or_else(|| today + chrono::Duration::days(366));
+        if date > limit {
+            return Err(format!(
+                "{field} must not be more than one year in the future"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Estudiantes: entre 2 y 18 años cumplidos (1.er Nivel desde los 2 años).
+pub fn validate_student_birth_date(birth: Option<NaiveDate>) -> Result<(), String> {
+    validate_birth_date_not_future(birth)?;
+    if let Some(birth) = birth {
+        let age = age_years(birth, Utc::now().date_naive());
+        if !(2..=18).contains(&age) {
+            return Err("student birth_date must be between 2 and 18 years ago".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// Empleados: al menos 18 años en `hired_on`, o hoy si no hay fecha.
+pub fn validate_employee_birth_date(
+    birth: Option<NaiveDate>,
+    hired_on: Option<NaiveDate>,
+) -> Result<(), String> {
+    validate_birth_date_not_future(birth)?;
+    if let Some(birth) = birth {
+        let reference = hired_on.unwrap_or_else(|| Utc::now().date_naive());
+        if age_years(birth, reference) < 18 {
+            return Err("employee must be at least 18 years old when hired".to_string());
+        }
+    }
+    Ok(())
+}
+
 /// Valida el par documento: ambos o ninguno, tipo oficial y número no vacío
 /// tras normalizar (V/E solo dígitos; P mayúsculas), con máximo 30 caracteres.
 ///
@@ -271,6 +331,7 @@ impl PersonInput {
             self.document_type.as_deref(),
             self.document_number.as_deref(),
         )?;
+        validate_birth_date_not_future(self.birth_date)?;
         if let Some(gender) = self.gender.as_deref() {
             parse_gender(gender)?;
         }
@@ -441,7 +502,7 @@ impl CreateEmployeeRequest {
         {
             return Err("specialty must be at most 150 characters".to_string());
         }
-        Ok(())
+        validate_date_not_too_far(self.hired_on, "hired_on")
     }
 }
 
@@ -492,6 +553,10 @@ impl UpdateEmployeeRequest {
             && specialty.trim().chars().count() > 150
         {
             return Err("specialty must be at most 150 characters".to_string());
+        }
+        validate_date_not_too_far(self.hired_on, "hired_on")?;
+        if let Some(Some(ended)) = self.ended_on {
+            validate_date_not_too_far(Some(ended), "ended_on")?;
         }
         Ok(())
     }
@@ -572,7 +637,7 @@ impl CreateStudentRequest {
         {
             return Err("student_code must be at most 50 characters".to_string());
         }
-        Ok(())
+        validate_date_not_too_far(self.admission_date, "admission_date")
     }
 }
 
@@ -603,6 +668,9 @@ impl UpdateStudentRequest {
             && code.trim().chars().count() > 50
         {
             return Err("student_code must be at most 50 characters".to_string());
+        }
+        if let Some(Some(admission)) = self.admission_date {
+            validate_date_not_too_far(Some(admission), "admission_date")?;
         }
         Ok(())
     }
@@ -1085,4 +1153,36 @@ pub struct CreateEmployeeFullResponse {
     /// Clave temporal, presente solo cuando se creó cuenta. Se muestra una
     /// única vez en el cliente y el usuario deberá cambiarla al entrar.
     pub temporary_password: Option<String>,
+}
+
+#[cfg(test)]
+mod date_validation_tests {
+    use super::*;
+
+    #[test]
+    fn birth_date_rules_match_adr_0024() {
+        let today = Utc::now().date_naive();
+        let future = today + chrono::Duration::days(1);
+        assert!(validate_birth_date_not_future(Some(future)).is_err());
+
+        let two_years_ago = today.with_year(today.year() - 2).expect("valid year");
+        assert!(validate_student_birth_date(Some(two_years_ago)).is_ok());
+        let toddler = today.with_year(today.year() - 1).expect("valid year");
+        assert!(validate_student_birth_date(Some(toddler)).is_err());
+
+        let hired = today.with_year(today.year() - 3).expect("valid year");
+        let adult_birth = today.with_year(today.year() - 30).expect("valid year");
+        assert!(validate_employee_birth_date(Some(adult_birth), Some(hired)).is_ok());
+        let minor_birth = today.with_year(today.year() - 10).expect("valid year");
+        assert!(validate_employee_birth_date(Some(minor_birth), Some(hired)).is_err());
+    }
+
+    #[test]
+    fn future_admission_and_hire_dates_are_limited_to_one_year() {
+        let today = Utc::now().date_naive();
+        let too_far = today.with_year(today.year() + 3).expect("valid year");
+        assert!(validate_date_not_too_far(Some(too_far), "hired_on").is_err());
+        let soon = today.with_year(today.year() + 1).expect("valid year");
+        assert!(validate_date_not_too_far(Some(soon), "admission_date").is_ok());
+    }
 }

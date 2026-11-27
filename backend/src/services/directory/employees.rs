@@ -22,7 +22,7 @@ use crate::{
         common::Page,
         directory::{
             CreateEmployeeRequest, EmployeeResponse, ListEmployeesQuery, UpdateEmployeeRequest,
-            parse_employee_type,
+            parse_employee_type, validate_employee_birth_date,
         },
     },
 };
@@ -60,6 +60,9 @@ pub(crate) async fn create_in_txn(
 ) -> Result<employees::Model> {
     let employee_type =
         parse_employee_type(&req.employee_type).map_err(errors::validation_error)?;
+    let person = people::Model::find_active_by_id(txn, person_id).await?;
+    validate_employee_birth_date(person.birth_date, req.hired_on)
+        .map_err(errors::validation_error)?;
 
     if employees::Model::exists_for_person(txn, person_id).await? {
         return Err(errors::business_conflict(

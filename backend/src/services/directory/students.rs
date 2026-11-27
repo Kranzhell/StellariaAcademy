@@ -24,7 +24,7 @@ use crate::{
         common::Page,
         directory::{
             CourseRef, CreateStudentRequest, GuardianRef, ListStudentsQuery, StudentResponse,
-            UpdateStudentRequest, relationship_to_str,
+            UpdateStudentRequest, relationship_to_str, validate_student_birth_date,
         },
     },
 };
@@ -63,6 +63,8 @@ pub(crate) async fn create_in_txn(
     now: DateTimeWithTimeZone,
 ) -> Result<(students::Model, Uuid)> {
     let person_id = resolve_or_create_person(txn, req.person_id, req.person.as_ref(), now).await?;
+    let person = people::Model::find_active_by_id(txn, person_id).await?;
+    validate_student_birth_date(person.birth_date).map_err(errors::validation_error)?;
 
     if students::Model::exists_for_person(txn, person_id).await? {
         return Err(errors::business_conflict(

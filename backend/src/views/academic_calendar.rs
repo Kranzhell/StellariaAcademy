@@ -155,9 +155,9 @@ pub struct UpdateLevelRequest {
 
 fn validate_date_range(start: Option<NaiveDate>, end: Option<NaiveDate>) -> Result<(), String> {
     if let (Some(start), Some(end)) = (start, end)
-        && end < start
+        && end <= start
     {
-        return Err("end_date must be greater than or equal to start_date".to_string());
+        return Err("end_date must be greater than start_date".to_string());
     }
     Ok(())
 }

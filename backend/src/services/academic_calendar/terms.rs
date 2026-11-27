@@ -163,9 +163,9 @@ pub async fn update(
 
     let new_start = req.start_date.unwrap_or(term.start_date);
     let new_end = req.end_date.unwrap_or(term.end_date);
-    if new_end < new_start {
+    if new_end <= new_start {
         return Err(errors::validation_error(
-            "end_date must be greater than or equal to start_date",
+            "end_date must be greater than start_date",
         ));
     }
 

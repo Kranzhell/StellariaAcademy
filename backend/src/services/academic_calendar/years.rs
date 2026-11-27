@@ -98,9 +98,9 @@ pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<S
     let end_date = req
         .end_date
         .unwrap_or_else(|| date(req.year_start + 1, 7, 31));
-    if end_date < start_date {
+    if end_date <= start_date {
         return Err(errors::validation_error(
-            "end_date must be greater than or equal to start_date",
+            "end_date must be greater than start_date",
         ));
     }
 
