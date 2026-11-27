@@ -194,9 +194,9 @@ describe('SchoolYearDetailComponent', () => {
 
     const startInput = fixture.debugElement.query(By.css('#sy-start')).nativeElement as HTMLInputElement;
     const endInput = fixture.debugElement.query(By.css('#sy-end')).nativeElement as HTMLInputElement;
-    startInput.value = '2025-09-15';
+    startInput.value = '15/09/2025';
     startInput.dispatchEvent(new Event('input', { bubbles: true }));
-    endInput.value = '2026-06-30';
+    endInput.value = '30/06/2026';
     endInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 
@@ -219,15 +219,15 @@ describe('SchoolYearDetailComponent', () => {
     flushInitialLoad();
 
     const termDateInputs = fixture.debugElement.queryAll(
-      By.css('li input[type="date"]'),
+      By.css('li stl-date-input input'),
     );
     expect(termDateInputs.length).toBe(2);
     const termStart = termDateInputs[0].nativeElement as HTMLInputElement;
     const termEnd = termDateInputs[1].nativeElement as HTMLInputElement;
 
-    termStart.value = '2025-09-15';
+    termStart.value = '15/09/2025';
     termStart.dispatchEvent(new Event('input', { bubbles: true }));
-    termEnd.value = '2025-12-20';
+    termEnd.value = '20/12/2025';
     termEnd.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
 

@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -12,6 +13,8 @@ import {
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
 } from '@features/academic-calendar/academic-calendar.types';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
+import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
@@ -34,7 +37,7 @@ const PAGE_SIZE = 12;
 
 @Component({
   selector: 'stl-school-years-list',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, FormsModule, DateInputComponent, IconComponent],
   templateUrl: './school-years-list.component.html',
   styleUrl: './school-years-list.component.scss',
 })
@@ -44,6 +47,7 @@ export class SchoolYearsListComponent {
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
+  private readonly overlayHost = inject(OverlayHostService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.AcademicCalendarManage));
 
@@ -156,11 +160,17 @@ export class SchoolYearsListComponent {
     this.applyDefaultDates();
     const dialog = this.createDialogRef.nativeElement;
     dialog.showModal();
+    // El popover del calendario debe vivir en el mismo top-layer que el dialog.
+    this.overlayHost.attachTo(dialog);
   }
 
   protected closeCreateDialog(): void {
-    const dialog = this.createDialogRef.nativeElement;
-    dialog.close();
+    this.createDialogRef.nativeElement.close();
+  }
+
+  /** El evento `close` cubre también ESC y clicks en el backdrop. */
+  protected onDialogClose(): void {
+    this.overlayHost.restore();
   }
 
   protected onDialogBackdropClick(event: MouseEvent): void {

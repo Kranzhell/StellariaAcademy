@@ -9,6 +9,7 @@ import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
 import { SchoolYearsListComponent } from './school-years-list.component';
 import { environment } from '@env/environment';
 import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 
 const schoolYearFixture: SchoolYearResponse & { term_count: number; open_terms: number } = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -164,6 +165,27 @@ describe('SchoolYearsListComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement.querySelector('[data-testid="prev-page"]') as HTMLButtonElement).disabled).toBe(true);
     expect((fixture.nativeElement.querySelector('[data-testid="next-page"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('adjunta el overlay del calendario al diálogo nativo y lo restaura al cerrar', async () => {
+    await createComponent();
+    initialRequest.flush(pageOf([]));
+    fixture.detectChanges();
+    stubDialog();
+    const overlayHost = TestBed.inject(OverlayHostService);
+    const attach = vi.spyOn(overlayHost, 'attachTo');
+    const restore = vi.spyOn(overlayHost, 'restore');
+
+    (fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.css('dialog')).nativeElement as HTMLDialogElement;
+    expect(attach).toHaveBeenCalledWith(dialog);
+    expect(fixture.debugElement.queryAll(By.css('stl-date-input')).length).toBe(2);
+
+    dialog.close();
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(restore).toHaveBeenCalled();
   });
 
   it('exposes the create button with the new label and submits POST /school-years', async () => {

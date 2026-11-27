@@ -13,26 +13,20 @@
     <div class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5">
       <h2 class="text-sm font-medium text-(--stl-ink)">Periodo</h2>
       <div class="grid gap-3 sm:grid-cols-2">
-        <div class="flex flex-col gap-1">
-          <label for="sy-start" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Inicio</label>
-          <input
-            id="sy-start"
-            type="date"
-            [disabled]="!canEditDates()"
-            [value]="schoolYearDraft()?.start_date ?? y.start_date"
-            (input)="onSchoolYearStartChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label for="sy-end" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fin</label>
-          <input
-            id="sy-end"
-            type="date"
-            [disabled]="!canEditDates()"
-            [value]="schoolYearDraft()?.end_date ?? y.end_date"
-            (input)="onSchoolYearEndChange($any($event.target).value)"
-            class="w-full px-3 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
-        </div>
+        <stl-date-input
+          inputId="sy-start"
+          label="Inicio"
+          [disabled]="!canEditDates()"
+          [ngModel]="schoolYearDraft()?.start_date ?? y.start_date"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onSchoolYearStartChange($event)" />
+        <stl-date-input
+          inputId="sy-end"
+          label="Fin"
+          [disabled]="!canEditDates()"
+          [ngModel]="schoolYearDraft()?.end_date ?? y.end_date"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onSchoolYearEndChange($event)" />
       </div>
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <span
@@ -161,24 +155,20 @@
               </div>
 
               <div class="grid gap-2 sm:grid-cols-2">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Inicio</label>
-                  <input
-                    type="date"
-                    [disabled]="!canEditTerms()"
-                    [value]="termDrafts().get(term.id)?.start_date ?? term.start_date"
-                    (input)="onTermStartChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Fin</label>
-                  <input
-                    type="date"
-                    [disabled]="!canEditTerms()"
-                    [value]="termDrafts().get(term.id)?.end_date ?? term.end_date"
-                    (input)="onTermEndChange(term.id, $any($event.target).value)"
-                    class="w-full px-2 py-1.5 rounded-md border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) focus:outline-none focus:border-(--stl-accent-solid) disabled:opacity-60" />
-                </div>
+                <stl-date-input
+                  [inputId]="'term-start-' + term.id"
+                  label="Inicio"
+                  [disabled]="!canEditTerms()"
+                  [ngModel]="termDrafts().get(term.id)?.start_date ?? term.start_date"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onTermStartChange(term.id, $event)" />
+                <stl-date-input
+                  [inputId]="'term-end-' + term.id"
+                  label="Fin"
+                  [disabled]="!canEditTerms()"
+                  [ngModel]="termDrafts().get(term.id)?.end_date ?? term.end_date"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="onTermEndChange(term.id, $event)" />
               </div>
 
               @if (canManage()) {

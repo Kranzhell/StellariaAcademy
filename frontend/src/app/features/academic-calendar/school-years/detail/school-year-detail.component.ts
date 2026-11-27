@@ -1,4 +1,5 @@
 import { Component, DestroyRef, Input, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -17,6 +18,7 @@ import {
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
 } from '@features/academic-calendar/academic-calendar.types';
+import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
 // =============================================================================
@@ -36,7 +38,7 @@ interface LapsoDraft {
 
 @Component({
   selector: 'stl-school-year-detail',
-  imports: [RouterLink, ConfirmDialogComponent, IconComponent],
+  imports: [RouterLink, FormsModule, DateInputComponent, ConfirmDialogComponent, IconComponent],
   templateUrl: './school-year-detail.component.html',
   styleUrl: './school-year-detail.component.scss',
 })
