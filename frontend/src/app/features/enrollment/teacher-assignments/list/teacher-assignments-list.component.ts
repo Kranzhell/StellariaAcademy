@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, forkJoin, of, takeUntil } from 'rxjs';
@@ -44,9 +44,12 @@ export class TeacherAssignmentsListComponent {
   private readonly enrollment = inject(EnrollmentService);
   private readonly academicCalendar = inject(AcademicCalendarService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
+  /** Empleado del deep-link; se consume en la primera apertura del modal. */
+  private deepLinkEmployeeId: string | null = null;
 
   protected readonly canManage = computed(() =>
     this.session.can(Permission.TeacherAssignmentManage),
@@ -101,6 +104,8 @@ export class TeacherAssignmentsListComponent {
   protected readonly deleting = signal<SpecialistAssignmentResponse | null>(null);
 
   constructor() {
+    this.deepLinkEmployeeId = this.route.snapshot.queryParamMap.get('employee_id');
+
     this.searchControl.valueChanges
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
@@ -224,8 +229,20 @@ export class TeacherAssignmentsListComponent {
 
   protected openCreateDialog(): void {
     this.createError.set(null);
-    // Deep-link desde el alta de docente: deja el empleado preseleccionado.
-    const preselectedEmployeeId = this.route.snapshot.queryParamMap.get('employee_id') ?? '';
+    // Deep-link desde el alta de docente: preselecciona una sola vez y limpia
+    // la URL para que reabrir el modal no repita el mismo empleado.
+    const preselectedEmployeeId = this.deepLinkEmployeeId ?? '';
+    this.deepLinkEmployeeId = null;
+    if (preselectedEmployeeId) {
+      void this.router
+        .navigate([], {
+          relativeTo: this.route,
+          queryParams: { employee_id: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        })
+        .catch(() => undefined);
+    }
     this.createForm.reset({
       school_year_id: this.selectedYear(),
       subject_id: '',
@@ -252,14 +269,26 @@ export class TeacherAssignmentsListComponent {
       teachers: this.enrollment
         .availableTeachers({ school_year_id: yearId, for: 'specialist' })
         .pipe(catchError(() => of<EmployeeSummary[]>([]))),
+      // El año del modal puede diferir del año listado: consultar sus propias
+      // asignaciones evita filtrar con `this.items()` del año equivocado.
+      assigned: fetchAllPages((page: number) =>
+        this.enrollment.listSpecialistAssignments({
+          school_year_id: yearId,
+          page,
+          page_size: PAGE_SIZE,
+        }),
+      ).pipe(catchError(() => of<SpecialistAssignmentResponse[]>([]))),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ subjects, teachers }) => {
-        const assigned = new Set(this.items().map((item) => item.subject.id));
+      .subscribe(({ subjects, teachers, assigned }) => {
+        const assignedIds = new Set(assigned.map((item) => item.subject.id));
         this.subjectOptions.set(
           subjects
-            .filter((subject) => subject.is_specialty && !assigned.has(subject.id))
-            .map((subject) => ({ value: subject.id, label: subject.name })),
+            .filter((subject) => subject.is_specialty && !assignedIds.has(subject.id))
+            .map((subject) => ({
+              value: subject.id,
+              label: subject.code ? `${subject.code} · ${subject.name}` : subject.name,
+            })),
         );
         this.teacherOptions.set(
           teachers.map((employee) => ({
@@ -272,6 +301,9 @@ export class TeacherAssignmentsListComponent {
   }
 
   protected submitCreate(): void {
+    if (this.optionsLoading()) {
+      return;
+    }
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
       return;

@@ -1,28 +1,32 @@
 <section class="flex flex-col gap-6">
   <header class="flex flex-col gap-2">
-    <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
-    <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Especialistas del año</h1>
-    <p class="text-sm text-(--stl-ink-muted)">{{ readOnlyHint() }}</p>
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
+        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Especialistas del año</h1>
+        <p class="text-sm text-(--stl-ink-muted)">{{ readOnlyHint() }}</p>
+      </div>
+      @if (canManage()) {
+        <button
+          type="button"
+          data-testid="open-create-specialist"
+          (click)="openCreateDialog()"
+          [disabled]="!selectedYear()"
+          class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          <stl-icon name="add" class="text-lg" />
+          Asignar especialista
+        </button>
+      }
+    </div>
   </header>
 
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
     <stl-select
       inputId="specialists-year"
       label="Año escolar"
       helperText="Los especialistas se asignan por año y cubren todos sus cursos."
       [options]="yearOptions()"
       [formControl]="yearControl" />
-    @if (canManage()) {
-      <button
-        type="button"
-        data-testid="open-create-specialist"
-        (click)="openCreateDialog()"
-        [disabled]="!selectedYear()"
-        class="flex items-center gap-2 self-start sm:self-auto sm:mt-6 sm:min-h-12 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-        <stl-icon name="add" class="text-lg" />
-        Asignar especialista
-      </button>
-    }
   </div>
 
   <stl-text-input
@@ -104,7 +108,7 @@
 <stl-form-dialog
   [open]="createOpen()"
   title="Asignar especialista"
-  [submitting]="createSubmitting()"
+  [submitting]="createSubmitting() || optionsLoading()"
   [errorMessage]="createError()"
   [formId]="createFormId"
   submitLabel="Asignar"
@@ -116,7 +120,12 @@
       label="Año escolar"
       [options]="yearOptions()"
       [required]="true"
+      [invalid]="createForm.controls.school_year_id.invalid && createForm.controls.school_year_id.touched"
+      [touched]="createForm.controls.school_year_id.touched"
       [formControl]="createForm.controls.school_year_id" />
+    @if (optionsLoading()) {
+      <p data-testid="specialist-options-loading" class="text-xs text-(--stl-ink-muted)">Cargando materias y docentes disponibles…</p>
+    }
     <stl-select
       inputId="specialist-subject"
       label="Materia de especialidad"
@@ -135,9 +144,6 @@
       [touched]="createForm.controls.employee_id.touched"
       helperText="Solo docentes sin curso guía ni otra especialidad en el año."
       [formControl]="createForm.controls.employee_id" />
-    @if (optionsLoading()) {
-      <p class="text-xs text-(--stl-ink-muted)">Cargando materias y docentes disponibles…</p>
-    }
   </form>
 </stl-form-dialog>
 

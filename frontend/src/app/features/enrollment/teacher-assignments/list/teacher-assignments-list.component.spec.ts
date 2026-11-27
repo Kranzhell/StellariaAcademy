@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { baseUrlInterceptor } from '@core/http/base-url.interceptor';
@@ -154,6 +154,68 @@ describe('TeacherAssignmentsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Inglés');
   });
 
+  it('preselecciona el empleado del deep-link solo en la primera apertura', async () => {
+    const employeeId = '00000000-0000-0000-0000-0000000000e3';
+    await TestBed.configureTestingModule({
+      imports: [TeacherAssignmentsListComponent],
+      providers: [
+        provideHttpClient(withInterceptors([baseUrlInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ employee_id: employeeId }) } },
+        },
+      ],
+    }).compileComponents();
+    TestBed.inject(SessionService).start({
+      token: 'jwt-test',
+      username: 'director',
+      expires_at: '2030-01-01T00:00:00Z',
+      user_id: '00000000-0000-0000-0000-000000000001',
+      employee_id: null,
+      email: 'director@example.com',
+      role: 'director',
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TeacherAssignmentsListComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    flushInitialLoad([]);
+
+    const open = () => {
+      fixture.debugElement
+        .query(By.css('[data-testid="open-create-specialist"]'))
+        .nativeElement.click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${environment.apiBaseUrl}/subjects?is_specialty=true&page=1`)
+        .flush({ ...emptyPage, items: [] });
+      http
+        .expectOne(
+          `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=${YEAR_ID}&for=specialist`,
+        )
+        .flush([]);
+      http.expectOne(specialistsUrl).flush(emptyPage);
+      fixture.detectChanges();
+    };
+
+    open();
+    expect(fixture.componentInstance['createForm'].controls.employee_id.value).toBe(employeeId);
+    fixture.componentInstance['closeCreateDialog']();
+    fixture.detectChanges();
+    open();
+    expect(fixture.componentInstance['createForm'].controls.employee_id.value).toBe('');
+  });
+
+  it('muestra la acción de asignar en la cabecera, como en Cursos', async () => {
+    await createComponent();
+    flushInitialLoad([]);
+    expect(
+      fixture.debugElement.query(By.css('header [data-testid="open-create-specialist"]')),
+    ).not.toBeNull();
+  });
+
   it('creates a specialist assignment for the selected year', async () => {
     await createComponent();
     flushInitialLoad([]);
@@ -177,9 +239,12 @@ describe('TeacherAssignmentsListComponent', () => {
         `${environment.apiBaseUrl}/specialist-assignments/available-teachers?school_year_id=${YEAR_ID}&for=specialist`,
       )
       .flush([specialist().employee]);
+    // El modal consulta las asignaciones del año elegido, no las de la lista.
+    http.expectOne(specialistsUrl).flush(emptyPage);
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
+    expect(component['subjectOptions']()[0].label).toBe('ING.PRI · Inglés');
     component['createForm'].patchValue({
       subject_id: specialist().subject.id,
       employee_id: specialist().employee.id,
