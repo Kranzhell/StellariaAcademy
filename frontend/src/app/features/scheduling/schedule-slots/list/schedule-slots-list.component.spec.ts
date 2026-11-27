@@ -80,6 +80,18 @@ const activeYear: SchoolYearResponse = {
   open_terms: 1,
 };
 const api = (path: string) => `${environment.apiBaseUrl}${path}`;
+const COURSE_A = '00000000-0000-0000-0000-0000000000c1';
+const COURSE_B = '00000000-0000-0000-0000-0000000000c8';
+
+const courseSubject = (id: string, courseId: string, name: string) => ({
+  id,
+  course_id: courseId,
+  subject_id: '00000000-0000-0000-0000-0000000000c6',
+  weekly_hours: 4,
+  report_card_order: 1,
+  grading_regime: 'qualitative_primary',
+  subject: { code: 'MAT', name, is_specialty: false },
+});
 
 const activeAssignment = {
   id: '00000000-0000-0000-0000-0000000000c3',
@@ -342,5 +354,59 @@ describe('ScheduleSlotsListComponent', () => {
       ends_at: '09:30:00',
     });
     req.flush(slot('00000000-0000-0000-0000-000000000009'));
+  });
+
+  it('precarga las materias cuando el curso viene del filtro', async () => {
+    await createComponent({ queryParams: { course_id: COURSE_A } });
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    openCreate();
+
+    http
+      .expectOne((r) => r.url === api(`/courses/${COURSE_A}/subjects`))
+      .flush({ ...emptyList, items: [courseSubject('cs-a', COURSE_A, 'Matemática')], total_items: 1 });
+    fixture.detectChanges();
+
+    const labels = fixture.debugElement
+      .queryAll(By.css('#slot-course-subject option'))
+      .map((option) => (option.nativeElement as HTMLOptionElement).textContent?.trim());
+    expect(labels).toContain('Matemática');
+    expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(COURSE_A);
+  });
+
+  it('recarga las materias al cambiar el curso e ignora la respuesta tardía del anterior', async () => {
+    await createComponent();
+    initialRequest.flush(emptyPage);
+    fixture.detectChanges();
+    openCreate();
+
+    const form = fixture.componentInstance['createForm'];
+    form.controls.course_id.setValue(COURSE_A);
+    fixture.detectChanges();
+    const first = http.expectOne((r) => r.url === api(`/courses/${COURSE_A}/subjects`));
+
+    form.controls.course_id.setValue(COURSE_B);
+    fixture.detectChanges();
+    const second = http.expectOne((r) => r.url === api(`/courses/${COURSE_B}/subjects`));
+
+    // Llega primero la respuesta del curso vigente y después la del anterior.
+    second.flush({
+      ...emptyList,
+      items: [courseSubject('cs-b', COURSE_B, 'Lengua')],
+      total_items: 1,
+    });
+    first.flush({
+      ...emptyList,
+      items: [courseSubject('cs-a', COURSE_A, 'Matemática')],
+      total_items: 1,
+    });
+    fixture.detectChanges();
+
+    const labels = fixture.debugElement
+      .queryAll(By.css('#slot-course-subject option'))
+      .map((option) => (option.nativeElement as HTMLOptionElement).textContent?.trim());
+    expect(labels).toContain('Lengua');
+    expect(labels).not.toContain('Matemática');
+    expect(form.controls.course_subject_id.value).toBe('');
   });
 });
