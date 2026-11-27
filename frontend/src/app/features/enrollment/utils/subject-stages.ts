@@ -40,16 +40,3 @@ export function subjectStageLabel(subject: SubjectResponse): string {
   return 'Sin etapa';
 }
 
-/** Indica si la materia aplica a la etapa de un curso. */
-export function subjectAppliesToStage(
-  subject: Pick<SubjectResponse, 'applies_to_preschool' | 'applies_to_primary'>,
-  stage: string,
-): boolean {
-  if (stage === 'preschool') {
-    return subject.applies_to_preschool;
-  }
-  if (stage === 'primary') {
-    return subject.applies_to_primary;
-  }
-  return false;
-}

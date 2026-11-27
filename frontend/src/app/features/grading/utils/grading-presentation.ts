@@ -20,13 +20,6 @@ import {
 import { GRADING_REGIME_LABEL, GradingRegime } from '@features/enrollment/enrollment.types';
 import { parseLocalDate } from '@core/utils/local-date';
 
-const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
-  draft: 'Borrador',
-  published: 'Publicada',
-  closed: 'Cerrada',
-  cancelled: 'Cancelada',
-};
-
 /** Badge del DS cerrado: tinted + borde 1 px, tokens Academic/Academic Dark. */
 const badge = (key: string): string => `stl-badge stl-badge--${key}`;
 
@@ -94,11 +87,6 @@ const FINAL_LETTER_TONES: Record<FinalLetter, string> = {
   E: badge('final-e'),
 };
 
-/** Etiqueta humana del estado de una evaluación. */
-export function evaluationStatusLabel(status: EvaluationStatus): string {
-  return EVALUATION_STATUS_LABELS[status] ?? status;
-}
-
 /** Clase de Tailwind para el badge de status de evaluación. */
 export function evaluationStatusTone(status: EvaluationStatus): string {
   return EVALUATION_STATUS_TONES[status] ?? badge('status-draft');
@@ -145,16 +133,6 @@ export function finalLetterLabel(letter: FinalLetter): string {
 /** Clase de Tailwind para el badge del literal final. */
 export function finalLetterTone(letter: FinalLetter): string {
   return FINAL_LETTER_TONES[letter] ?? badge('status-draft');
-}
-
-/** Render legible de una nota: letra EBRA, progreso o '—' si no hay nota. */
-export function formatGrade(
-  qualitative: QualitativeEbra | null,
-  descriptive: DescriptiveProgress | null = null,
-): string {
-  if (qualitative) return qualitative;
-  if (descriptive) return descriptiveProgressLabel(descriptive);
-  return '—';
 }
 
 /** DD/MM/YYYY a partir de un string ISO `YYYY-MM-DD`. Devuelve `—` si vacío. */

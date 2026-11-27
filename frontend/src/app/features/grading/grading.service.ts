@@ -48,10 +48,6 @@ export class GradingService {
     );
   }
 
-  getEvaluation(id: string): Observable<EvaluationResponse> {
-    return this.http.get<EvaluationResponse>(`/evaluations/${id}`);
-  }
-
   createEvaluation(
     courseSubjectId: string,
     input: CreateEvaluationRequest,
@@ -72,16 +68,6 @@ export class GradingService {
 
   // ── Grades ─────────────────────────────────────────────────────────────────
 
-  listEvaluationGrades(
-    evaluationId: string,
-    params?: ListGradesParams,
-  ): Observable<GradingPage<GradeResponse>> {
-    return this.http.get<GradingPage<GradeResponse>>(
-      `/evaluations/${evaluationId}/grades`,
-      { params: this.buildParams(params) },
-    );
-  }
-
   listCourseSubjectGrades(
     courseSubjectId: string,
     params?: ListGradesParams,
@@ -90,10 +76,6 @@ export class GradingService {
       `/course-subjects/${courseSubjectId}/grades`,
       { params: this.buildParams(params) },
     );
-  }
-
-  getGrade(id: string): Observable<GradeResponse> {
-    return this.http.get<GradeResponse>(`/grades/${id}`);
   }
 
   upsertGrade(
@@ -128,10 +110,6 @@ export class GradingService {
       `/course-subjects/${courseSubjectId}/term-results`,
       { params: this.buildParams(params) },
     );
-  }
-
-  getTermResult(id: string): Observable<TermResultResponse> {
-    return this.http.get<TermResultResponse>(`/term-results/${id}`);
   }
 
   calculateTermResults(

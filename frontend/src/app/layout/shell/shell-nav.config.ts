@@ -254,9 +254,6 @@ const TEACHER_SPECIALIST_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** Perfiles globales que ven el menú completo (Dirección/Coordinación/Admin). */
-export const GLOBAL_ROLES: readonly Role[] = [Role.Director, Role.Coordinator, Role.Administrative];
-
 export function navGroupsFor(role: Role | null, isHomeroom: boolean): readonly NavGroup[] {
   if (role === Role.Teacher) {
     return isHomeroom ? TEACHER_HOMEROOM_GROUPS : TEACHER_SPECIALIST_GROUPS;

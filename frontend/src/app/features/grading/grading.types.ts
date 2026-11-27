@@ -225,21 +225,6 @@ export interface AnnualResultSummary {
   course?: EnrollmentCourseSummary | null;
 }
 
-export interface AnnualResultResponse extends AnnualResultSummary {
-  via_homeroom_view: boolean;
-}
-
-export interface ListAnnualResultsParams {
-  enrollment_id?: string;
-  page?: number;
-  page_size?: number;
-}
-
-export interface AnnualCalculationResponse {
-  calculated: number;
-  skipped: number;
-}
-
 // ── Report card ─────────────────────────────────────────────────────────────
 
 export interface ReportCardStudent {
@@ -317,11 +302,6 @@ export interface GradebookResponse {
   term_results: TermResultResponse[];
   via_homeroom_view: boolean;
   can_write: boolean;
-}
-
-export interface GradebookQuery {
-  course_subject_id: string;
-  term_id: string;
 }
 
 export interface MyScopeResponse {
@@ -402,24 +382,4 @@ export interface AuditSummaryResponse {
   courses: AuditCourseRow[];
 }
 
-// ── Errores de dominio ──────────────────────────────────────────────────────
 
-export type GradingErrorCode =
-  | 'academic_term_closed'
-  | 'school_year_closed'
-  | 'evaluation_weight_exceeded'
-  | 'evaluation_weights_incomplete'
-  | 'evaluation_status_invalid'
-  | 'evaluation_not_published'
-  | 'grade_regime_mismatch'
-  | 'grade_already_voided'
-  | 'enrollment_not_active'
-  | 'annual_result_terms_incomplete'
-  | 'report_card_incomplete'
-  | 'too_many_enrollments'
-  | 'forbidden'
-  | 'validation_error';
-
-export interface GradingError extends Error {
-  code: GradingErrorCode | string;
-}
