@@ -22,8 +22,24 @@
     } @else if (!hasEmptyOption() && !hideEmptyOption) {
       <option value="" disabled selected hidden>Selecciona una opción…</option>
     }
-    @for (option of options; track option.value) {
-      <option [value]="option.value">{{ option.label }}</option>
+    @if (groupedOptions(); as groups) {
+      @for (group of groups; track $index) {
+        @if (group.label) {
+          <optgroup [attr.label]="group.label">
+            @for (option of group.options; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </optgroup>
+        } @else {
+          @for (option of group.options; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        }
+      }
+    } @else {
+      @for (option of options; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
     }
   </select>
 

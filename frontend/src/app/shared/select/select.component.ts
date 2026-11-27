@@ -22,6 +22,14 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 export interface SelectOption {
   readonly value: string;
   readonly label: string;
+  /** Etapa/categoría opcional. Opciones consecutivas del mismo grupo se
+   *  renderizan juntas dentro de un `<optgroup>`. */
+  readonly group?: string;
+}
+
+interface SelectGroup {
+  readonly label: string | null;
+  readonly options: SelectOption[];
 }
 
 @Component({
@@ -70,6 +78,22 @@ export class SelectComponent implements ControlValueAccessor {
   /** Evita duplicar la opción vacía cuando las opciones ya la incluyen. */
   protected hasEmptyOption(): boolean {
     return this.options.some((option) => option.value === '');
+  }
+
+  /** Método (no computed): `options` es un input plano, no una signal. */
+  protected groupedOptions(): SelectGroup[] | null {
+    if (!this.options.some((option) => option.group)) return null;
+    const groups: SelectGroup[] = [];
+    for (const option of this.options) {
+      const label = option.group || null;
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) {
+        last.options.push(option);
+      } else {
+        groups.push({ label, options: [option] });
+      }
+    }
+    return groups;
   }
 
   registerOnChange(fn: (value: string) => void): void {

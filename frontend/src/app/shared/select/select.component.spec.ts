@@ -104,6 +104,38 @@ describe('SelectComponent', () => {
     expect(options[0].disabled).toBe(false);
   });
 
+  it('renderiza opciones consecutivas con el mismo group dentro de un optgroup', () => {
+    render({
+      inputId: 'levels',
+      placeholder: 'Selecciona…',
+      options: [
+        { value: 'p1', label: '1.er Nivel', group: 'Preescolar' },
+        { value: 'p2', label: '2.do Nivel', group: 'Preescolar' },
+        { value: 'g1', label: '1.er Grado', group: 'Primaria' },
+      ],
+    });
+    const groups = fixture.debugElement.queryAll(By.css('optgroup'));
+    expect(groups).toHaveLength(2);
+    expect((groups[0].nativeElement as HTMLOptGroupElement).label).toBe('Preescolar');
+    expect(groups[0].nativeElement.querySelectorAll('option')).toHaveLength(2);
+    expect((groups[1].nativeElement as HTMLOptGroupElement).label).toBe('Primaria');
+    expect(select.options[0].textContent?.trim()).toBe('Selecciona…');
+  });
+
+  it('emite el valor de una opción contenida en un optgroup', () => {
+    render({
+      inputId: 'levels',
+      options: [
+        { value: 'p1', label: '1.er Nivel', group: 'Preescolar' },
+        { value: 'g1', label: '1.er Grado', group: 'Primaria' },
+      ],
+    });
+    select.value = 'g1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.control.value).toBe('g1');
+  });
+
   it('reflects the value written via ControlValueAccessor', () => {
     render({ inputId: 'x' });
     host.control.setValue('b');
