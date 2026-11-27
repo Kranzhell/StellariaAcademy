@@ -184,6 +184,9 @@
         inputId="course-max-capacity"
         label="Capacidad máxima"
         type="number"
+        stlIntegerMask
+        [stlMin]="1"
+        [stlMax]="999"
         [required]="true"
         helperText="Número máximo de estudiantes. Default 30."
         [invalid]="createForm.controls.max_capacity.invalid && createForm.controls.max_capacity.touched"

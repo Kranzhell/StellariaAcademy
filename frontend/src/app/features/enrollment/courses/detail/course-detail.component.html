@@ -251,6 +251,9 @@
       inputId="course-edit-capacity"
       label="Capacidad máxima"
       type="number"
+      stlIntegerMask
+      [stlMin]="1"
+      [stlMax]="999"
       [required]="true"
       [invalid]="editForm.controls.max_capacity.invalid && editForm.controls.max_capacity.touched"
       [touched]="editForm.controls.max_capacity.touched"

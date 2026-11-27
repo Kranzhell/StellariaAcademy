@@ -33,6 +33,7 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
+import { IntegerMaskDirective } from '@shared/masks/integer.mask.directive';
 
 const PAGE_SIZE = 25;
 
@@ -45,6 +46,7 @@ const PAGE_SIZE = 25;
     SelectComponent,
     FormDialogComponent,
     IconComponent,
+    IntegerMaskDirective,
   ],
   templateUrl: './courses-list.component.html',
   styleUrl: './courses-list.component.scss',

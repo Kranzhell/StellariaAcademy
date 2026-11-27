@@ -48,10 +48,12 @@
         inputId="profile-tax"
         label="RIF (opcional, sin el prefijo)"
         helperText="Se imprime como «RIF. …»."
+        stlCodeMask
         [formControl]="form.controls.tax_id" />
       <stl-text-input
         inputId="profile-dea"
         label="Código DEA (opcional)"
+        stlCodeMask
         [formControl]="form.controls.dea_code" />
       <stl-text-input
         inputId="profile-location"

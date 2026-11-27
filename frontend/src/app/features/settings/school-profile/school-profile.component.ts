@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { ToastService } from '@shared/toast/toast.service';
+import { CodeMaskDirective } from '@shared/masks/code.mask.directive';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 import { SchoolProfileService } from './school-profile.service';
@@ -15,7 +16,7 @@ const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg'];
 
 @Component({
   selector: 'stl-school-profile',
-  imports: [ReactiveFormsModule, TextInputComponent],
+  imports: [ReactiveFormsModule, TextInputComponent, CodeMaskDirective],
   templateUrl: './school-profile.component.html',
   styleUrl: './school-profile.component.scss',
 })

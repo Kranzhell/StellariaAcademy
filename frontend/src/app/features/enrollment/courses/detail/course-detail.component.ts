@@ -46,6 +46,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
+import { IntegerMaskDirective } from '@shared/masks/integer.mask.directive';
 
 const ROLE_LABEL: Readonly<Record<string, string>> = {
   primary: 'Principal',
@@ -78,6 +79,7 @@ interface CourseSubjectSummary {
     FormDialogComponent,
     ConfirmDialogComponent,
     IconComponent,
+    IntegerMaskDirective,
   ],
   templateUrl: './course-detail.component.html',
   styleUrl: './course-detail.component.scss',
