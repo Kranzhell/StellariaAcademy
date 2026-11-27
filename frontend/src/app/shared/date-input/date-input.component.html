@@ -14,6 +14,7 @@
       [id]="inputId"
       type="text"
       inputmode="numeric"
+      maxlength="10"
       autocomplete="off"
       [value]="displayValue()"
       [attr.placeholder]="placeholder"
@@ -185,6 +186,19 @@
               </button>
             }
           </div>
+          <div class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
+            <label for="stl-month-jump-{{ inputId }}">Ir al mes</label>
+            <select
+              id="stl-month-jump-{{ inputId }}"
+              aria-label="Ir al mes"
+              [value]="viewMonth()"
+              (change)="jumpToMonth($any($event.target).value)"
+              class="stl-field-input py-1 text-xs">
+              @for (m of monthLabels; track m; let i = $index) {
+                <option [value]="i + 1">{{ m }}</option>
+              }
+            </select>
+          </div>
         }
 
         @case ('years') {
@@ -215,6 +229,17 @@
               </button>
             }
           </div>
+          <div class="flex items-center gap-2 text-xs text-(--stl-ink-muted)">
+            <label for="stl-year-jump-{{ inputId }}">Ir al año</label>
+            <input
+              id="stl-year-jump-{{ inputId }}"
+              type="number"
+              inputmode="numeric"
+              aria-label="Ir al año"
+              [value]="viewYear()"
+              (change)="jumpToYear($any($event.target).value)"
+              class="stl-field-input py-1 text-xs w-28" />
+          </div>
         }
       }
 
@@ -239,6 +264,7 @@
     <p
       [id]="helperId()"
       data-testid="helper"
+      aria-live="polite"
       [class]="helperToneClass()"
       class="text-xs">
       {{ helperTextDisplay() }}

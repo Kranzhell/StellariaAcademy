@@ -284,6 +284,7 @@ export class DateInputComponent implements ControlValueAccessor {
 
   writeValue(value: string): void {
     const iso = value ?? '';
+    this.typedError.set(null);
     this._isoValue.set(iso);
     this.displayValue.set(formatIsoToLocal(iso));
   }
@@ -303,7 +304,16 @@ export class DateInputComponent implements ControlValueAccessor {
   // ── Input manual ──────────────────────────────────────────────────
 
   protected onInputChange(value: string): void {
-    const trimmed = value.trim();
+    const caret = this.triggerRef.nativeElement.selectionStart ?? value.length;
+    const masked = maskLocalDate(value);
+    if (masked !== value) {
+      this.displayValue.set(masked);
+      const el = this.triggerRef.nativeElement;
+      el.value = masked;
+      const pos = caretIndexAfterDigits(masked, value.slice(0, caret).replace(/\D/g, '').length);
+      el.setSelectionRange(pos, pos);
+    }
+    const trimmed = masked.trim();
     if (trimmed === '') {
       this.typedError.set(null);
       this.displayValue.set('');
@@ -313,8 +323,7 @@ export class DateInputComponent implements ControlValueAccessor {
     }
     const match = trimmed.match(LOCAL_RE);
     if (!match) {
-      this.typedError.set('Usa el formato DD/MM/AAAA.');
-      this.displayValue.set(trimmed);
+      this.rejectTyped('Usa el formato DD/MM/AAAA.', masked);
       return;
     }
     const day = Number(match[1]);
@@ -326,14 +335,12 @@ export class DateInputComponent implements ControlValueAccessor {
       candidate.getMonth() !== month - 1 ||
       candidate.getDate() !== day
     ) {
-      this.typedError.set('La fecha no existe.');
-      this.displayValue.set(trimmed);
+      this.rejectTyped('La fecha no existe.', masked);
       return;
     }
     const iso = toIso(candidate);
     if ((this.min !== null && iso < this.min) || (this.max !== null && iso > this.max)) {
-      this.typedError.set('La fecha está fuera del rango permitido.');
-      this.displayValue.set(trimmed);
+      this.rejectTyped('La fecha está fuera del rango permitido.', masked);
       return;
     }
     this.typedError.set(null);
@@ -347,13 +354,32 @@ export class DateInputComponent implements ControlValueAccessor {
     this.onChange(iso);
   }
 
+  /** Texto inválido nunca deja el valor válido anterior en el control. */
+  private rejectTyped(message: string, display: string): void {
+    this.typedError.set(message);
+    this.displayValue.set(display);
+    this._isoValue.set('');
+    this.onChange('');
+  }
+
   protected onInputBlur(): void {
-    const err = this.typedError();
-    if (err) {
-      this.displayValue.set(formatIsoToLocal(this._isoValue()));
-      this.typedError.set(null);
-    }
     this.onTouched();
+  }
+
+  /** Salto directo a un año dentro del rango `min`/`max`. */
+  protected jumpToYear(raw: string): void {
+    const year = Number(raw);
+    if (!Number.isInteger(year) || !yearIsInRange(year, this.min, this.max)) return;
+    this.viewYear.set(year);
+    this.focusedYearInView.set(year);
+  }
+
+  /** Salto directo a un mes del año visible. */
+  protected jumpToMonth(raw: string): void {
+    const month = Number(raw);
+    if (!Number.isInteger(month) || month < 1 || month > 12) return;
+    if (!monthIsInRange(this.viewYear(), month, this.min, this.max)) return;
+    this.selectMonth(month);
   }
 
   // ── Popover (CDK Overlay) ─────────────────────────────────────────
@@ -672,6 +698,27 @@ function toIso(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** Inserta las barras de `DD/MM/AAAA` mientras el usuario teclea dígitos. */
+function maskLocalDate(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+/** Posición del caret tras `count` dígitos en una cadena ya enmascarada. */
+function caretIndexAfterDigits(masked: string, count: number): number {
+  if (count <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < masked.length; i += 1) {
+    if (/\d/.test(masked[i] ?? '')) {
+      seen += 1;
+      if (seen === count) return i + 1;
+    }
+  }
+  return masked.length;
 }
 
 function formatIsoToLocal(iso: string): string {

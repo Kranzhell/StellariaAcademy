@@ -108,15 +108,36 @@ describe('DateInputComponent', () => {
     expect(host.control.value).toBe('1990-05-12');
   });
 
+  it('maska DD/MM/AAAA mientras se teclea y emite el ISO completo', () => {
+    render();
+    input.value = '01021990';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(input.value).toBe('01/02/1990');
+    expect(host.control.value).toBe('1990-02-01');
+  });
+
   it('shows a typed-error helper when the format is invalid', () => {
     render();
-    input.value = '12-05-1990';
+    input.value = '12/05';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     const liveHelper = fixture.debugElement.query(By.css('[data-testid="helper"]'))
       ?.nativeElement as HTMLElement | null;
     expect(liveHelper?.textContent).toContain('DD/MM/AAAA');
+    expect(liveHelper?.getAttribute('aria-live')).toBe('polite');
     expect(host.control.value).toBe('');
+  });
+
+  it('no deja el valor anterior cuando se escribe una fecha inexistente', () => {
+    render();
+    host.control.setValue('1990-05-12');
+    fixture.detectChanges();
+    input.value = '31/02/2026';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(host.control.value).toBe('');
+    expect(helper?.textContent).toContain('no existe');
   });
 
   it('rejects dates that do not exist (31/02)', () => {
