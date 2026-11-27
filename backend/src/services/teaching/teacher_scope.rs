@@ -39,12 +39,8 @@ impl TeacherScope {
         Self::default()
     }
 
-    /// Construye un alcance con los conjuntos indicados.
-    ///
-    /// `resolve` es la vía normal en producción; este constructor existe para
-    /// composición explícita (p. ej. pruebas de autorización). El equipo de
-    /// aula y los cursos de asignación directa se derivan de los otros dos
-    /// conjuntos cuando no se aportan explícitamente.
+    /// Constructor de prueba: `resolve` es la única vía de producción.
+    #[cfg(test)]
     #[must_use]
     pub fn new(direct_course_subject_ids: Vec<Uuid>, homeroom_course_ids: Vec<Uuid>) -> Self {
         Self {
@@ -84,7 +80,8 @@ impl TeacherScope {
         )
     }
 
-    /// Indica si el alcance no contiene ninguna materia ni sección.
+    /// Indica si el alcance no contiene ninguna materia ni sección (solo tests).
+    #[cfg(test)]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.direct_course_subject_ids.is_empty() && self.homeroom_course_ids.is_empty()

@@ -183,37 +183,6 @@ impl Model {
             .await?)
     }
 
-    /// Inactiva (con `valid_until`) las asignaciones `primary` activas de un
-    /// empleado en un conjunto de materias de curso. Devuelve cuántas filas se
-    /// desactivaron.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta o la actualización.
-    pub async fn inactivate_primary_for_employee_in_course_subjects(
-        db: &impl ConnectionTrait,
-        employee_id: Uuid,
-        course_subject_ids: &[Uuid],
-        valid_until: chrono::NaiveDate,
-        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
-    ) -> ModelResult<u64> {
-        let rows = Self::list_active_primary_for_employee_in_course_subjects(
-            db,
-            employee_id,
-            course_subject_ids,
-        )
-        .await?;
-        let count = rows.len() as u64;
-        for row in rows {
-            let mut active: ActiveModel = row.into();
-            active.status = sea_orm::ActiveValue::Set(TeacherAssignmentStatus::Inactive);
-            active.valid_until = sea_orm::ActiveValue::Set(Some(valid_until));
-            active.updated_at = sea_orm::ActiveValue::Set(now);
-            active.update(db).await?;
-        }
-        Ok(count)
-    }
-
     /// Indica si la materia de curso ya tiene un titular `primary` activo.
     ///
     /// # Errors

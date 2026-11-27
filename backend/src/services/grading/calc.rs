@@ -7,16 +7,6 @@ use rust_decimal::{Decimal, RoundingStrategy};
 
 use crate::models::_entities::sea_orm_active_enums::{QualitativeEbra, QualitativeFinalLetter};
 
-/// Convierte un valor JSON (`f64`) a `Decimal` con 2 decimales half-up.
-///
-/// # Errors
-///
-/// `None` si el valor no es representable (NaN, infinito).
-#[must_use]
-pub fn decimal_from_f64(value: f64) -> Option<Decimal> {
-    Decimal::try_from(value).ok().map(round_2dp)
-}
-
 /// Redondea half-up a 2 decimales.
 #[must_use]
 pub fn round_2dp(value: Decimal) -> Decimal {

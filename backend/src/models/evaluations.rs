@@ -77,26 +77,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Evaluaciones que cuentan para el tope de pesos de un lapso: activas
-    /// (sin soft-delete) y no canceladas. Las canceladas liberan su peso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
-    pub async fn list_weight_counting(
-        db: &impl ConnectionTrait,
-        course_subject_id: Uuid,
-        term_id: Uuid,
-    ) -> ModelResult<Vec<Self>> {
-        Ok(Entity::find()
-            .filter(Column::CourseSubjectId.eq(course_subject_id))
-            .filter(Column::TermId.eq(term_id))
-            .filter(Column::DeletedAt.is_null())
-            .filter(Column::Status.ne(EvaluationStatus::Cancelled))
-            .all(db)
-            .await?)
-    }
-
     /// Evaluaciones que entran al cierre de lapso: activas y en estado
     /// `published` o `closed` (excluye borradores y canceladas).
     ///

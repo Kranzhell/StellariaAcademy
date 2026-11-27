@@ -139,12 +139,6 @@ pub async fn replace(ctx: &AppContext, model: &school_profile::Model) -> Arc<Cac
     profile
 }
 
-/// Fuerza una recarga en el siguiente acceso. Se usa como respaldo si el
-/// refresco tras un commit no pudiera completarse.
-pub async fn invalidate(ctx: &AppContext) {
-    handle(ctx).clear().await;
-}
-
 async fn load_from_db(db: &impl ConnectionTrait) -> Result<CachedSchoolProfile> {
     let model = school_profile::Model::load(db).await?;
     Ok(CachedSchoolProfile::from(&model))

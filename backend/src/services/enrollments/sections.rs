@@ -19,9 +19,6 @@ pub const UNIQUE_SECTION: &str = "U";
 /// (la `U` queda reservada para la sección única).
 pub const LETTERED_SECTIONS: usize = 25;
 
-/// Capacidad máxima de secciones por grado: la única (`U`) más las 25 letras.
-pub const MAX_SECTIONS: usize = LETTERED_SECTIONS + 1;
-
 /// Renombrado que el servicio debe aplicar a un curso hermano existente.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionRename {

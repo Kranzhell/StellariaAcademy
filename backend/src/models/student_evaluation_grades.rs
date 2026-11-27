@@ -64,25 +64,6 @@ impl Model {
             .await?)
     }
 
-    /// Última fila (vigente o anulada) de un estudiante en una evaluación.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
-    pub async fn find_latest(
-        db: &impl ConnectionTrait,
-        evaluation_id: Uuid,
-        enrollment_id: Uuid,
-    ) -> ModelResult<Option<Self>> {
-        Ok(Entity::find()
-            .filter(Column::EvaluationId.eq(evaluation_id))
-            .filter(Column::EnrollmentId.eq(enrollment_id))
-            .order_by_desc(Column::GradedAt)
-            .order_by_desc(Column::Id)
-            .one(db)
-            .await?)
-    }
-
     /// Lista notas de una evaluación, paginadas.
     ///
     /// # Errors

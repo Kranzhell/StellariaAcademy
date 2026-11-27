@@ -42,17 +42,6 @@ impl Role {
         }
     }
 
-    /// Texto del claim que se incrusta en el JWT.
-    #[must_use]
-    pub fn as_claim(&self) -> &'static str {
-        match self {
-            Self::Director => "director",
-            Self::Coordinator => "coordinator",
-            Self::Administrative => "administrative",
-            Self::Teacher => "teacher",
-        }
-    }
-
     /// Indica si el rol dispone de un permiso dado.
     #[must_use]
     pub fn has_permission(&self, perm: Permission) -> bool {
@@ -365,13 +354,13 @@ mod tests {
 
     #[test]
     fn role_claim_roundtrip() {
-        for role in [
-            Role::Director,
-            Role::Coordinator,
-            Role::Administrative,
-            Role::Teacher,
+        for (claim, role) in [
+            ("director", Role::Director),
+            ("coordinator", Role::Coordinator),
+            ("administrative", Role::Administrative),
+            ("teacher", Role::Teacher),
         ] {
-            assert_eq!(Role::from_claim(role.as_claim()), Some(role));
+            assert_eq!(Role::from_claim(claim), Some(role));
         }
         assert_eq!(Role::from_claim("superadmin"), None);
     }

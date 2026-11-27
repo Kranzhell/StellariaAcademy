@@ -32,23 +32,6 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Busca el vínculo de un representante con un estudiante.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
-    pub async fn find_link(
-        db: &impl ConnectionTrait,
-        student_id: Uuid,
-        guardian_id: Uuid,
-    ) -> ModelResult<Option<Self>> {
-        Ok(Entity::find()
-            .filter(Column::StudentId.eq(student_id))
-            .filter(Column::GuardianId.eq(guardian_id))
-            .one(db)
-            .await?)
-    }
-
     /// Elimina el vínculo (tabla append-only: hard delete del vínculo).
     ///
     /// # Errors
