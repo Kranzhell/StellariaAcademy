@@ -24,8 +24,8 @@ use crate::{
     },
     services::directory::unique_violation_constraint,
     services::enrollments::{
-        CourseLookup, PersonLookup, begin_txn, ensure_year_open, load_course_any,
-        load_course_summary, load_course_with_level, load_student_summary,
+        CourseLookup, PersonLookup, begin_txn, ensure_course_visible, ensure_year_open,
+        load_course_any, load_course_summary, load_course_with_level, load_student_summary,
     },
     views::{
         common::Page,
@@ -194,13 +194,19 @@ pub async fn list(
     }))
 }
 
-/// Devuelve una matrícula viva por id.
+/// Devuelve una matrícula viva por id. Con `visible` (docente) fuera de su
+/// alcance responde `404`.
 ///
 /// # Errors
 ///
-/// `404` si no existe o está borrada.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<EnrollmentResponse> {
+/// `404` si no existe, está borrada o queda fuera del alcance docente.
+pub async fn get(
+    ctx: &AppContext,
+    id: Uuid,
+    visible: Option<&[Uuid]>,
+) -> Result<EnrollmentResponse> {
     let model = Model::find_live_by_id(&ctx.db, id).await?;
+    ensure_course_visible(model.course_id, visible)?;
     let student = students::Entity::find_by_id(model.student_id)
         .one(&ctx.db)
         .await?;

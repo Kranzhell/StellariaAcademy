@@ -8,8 +8,8 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{DocumentType, GenderType},
-        employees, guardians,
+        _entities::sea_orm_active_enums::{DocumentType, EnrollmentStatus, GenderType},
+        employees, enrollments, guardians,
         people::{self, ActiveModel, Model},
         student_guardians, students,
     },
@@ -120,25 +120,101 @@ pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<Pers
     Ok(Page::from_query(page))
 }
 
-/// Devuelve una persona activa por id.
+/// Devuelve una persona activa por id. Con `visible_course_ids` (docente) solo
+/// se permite si la persona es estudiante matriculado —o representante vinculado
+/// a ese estudiante— en alguno de sus cursos.
 ///
 /// # Errors
 ///
-/// `404` si no existe o está borrada.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<PersonResponse> {
+/// `404` si no existe, está borrada o queda fuera del alcance docente.
+pub async fn get(
+    ctx: &AppContext,
+    id: Uuid,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<PersonResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
+    ensure_visible_to_teacher(ctx, id, visible_course_ids).await?;
     Ok(PersonResponse::from(&model))
 }
 
 /// Devuelve los perfiles activos (empleado, estudiante, representante) que
-/// cuelgan de una persona activa.
+/// cuelgan de una persona activa. Mismo recorte que [`get`].
 ///
 /// # Errors
 ///
-/// `404` si la persona no existe o está borrada; error de base en otro caso.
-pub async fn profiles(ctx: &AppContext, id: Uuid) -> Result<PersonProfilesResponse> {
+/// `404` si la persona no existe, está borrada o queda fuera del alcance.
+pub async fn profiles(
+    ctx: &AppContext,
+    id: Uuid,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<PersonProfilesResponse> {
     Model::find_active_by_id(&ctx.db, id).await?;
+    ensure_visible_to_teacher(ctx, id, visible_course_ids).await?;
     profiles_on(&ctx.db, id).await
+}
+
+/// Comprueba el alcance docente sobre una persona. `None` significa rol global.
+///
+/// # Errors
+///
+/// `404` si la persona no está relacionada con los cursos visibles.
+pub async fn ensure_visible_to_teacher(
+    ctx: &AppContext,
+    person_id: Uuid,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<()> {
+    let Some(course_ids) = visible_course_ids else {
+        return Ok(());
+    };
+    let in_scope_students: Vec<Uuid> = if course_ids.is_empty() {
+        Vec::new()
+    } else {
+        enrollments::Entity::find()
+            .select_only()
+            .column(enrollments::Column::StudentId)
+            .filter(enrollments::Column::DeletedAt.is_null())
+            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+            .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
+            .into_tuple()
+            .all(&ctx.db)
+            .await?
+    };
+
+    let person_students: Vec<Uuid> = students::Entity::find()
+        .select_only()
+        .column(students::Column::Id)
+        .filter(students::Column::PersonId.eq(person_id))
+        .filter(students::Column::DeletedAt.is_null())
+        .into_tuple()
+        .all(&ctx.db)
+        .await?;
+    if person_students
+        .iter()
+        .any(|student_id| in_scope_students.contains(student_id))
+    {
+        return Ok(());
+    }
+
+    let person_guardians: Vec<Uuid> = guardians::Entity::find()
+        .select_only()
+        .column(guardians::Column::Id)
+        .filter(guardians::Column::PersonId.eq(person_id))
+        .filter(guardians::Column::DeletedAt.is_null())
+        .into_tuple()
+        .all(&ctx.db)
+        .await?;
+    if !person_guardians.is_empty() && !in_scope_students.is_empty() {
+        let linked = student_guardians::Entity::find()
+            .filter(student_guardians::Column::GuardianId.is_in(person_guardians))
+            .filter(student_guardians::Column::StudentId.is_in(in_scope_students))
+            .one(&ctx.db)
+            .await?;
+        if linked.is_some() {
+            return Ok(());
+        }
+    }
+
+    Err(errors::not_found_error("Person not found"))
 }
 
 /// Perfiles activos de una persona sobre cualquier conexión (pool o txn).

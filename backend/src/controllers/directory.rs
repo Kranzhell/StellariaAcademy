@@ -47,6 +47,9 @@ async fn list_people(
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
     _: RequirePermission<PersonRead>,
+    // El buscador y el directorio global son de oficina: el docente solo
+    // consulta personas desde «Mi Curso» y desde la ficha de su estudiante.
+    _: RequirePermission<EmployeeRead>,
 ) -> Result<Response> {
     format::json(people::list(&ctx, &pagination).await?)
 }
@@ -55,9 +58,11 @@ async fn list_people(
 async fn get_person(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<PersonRead>,
 ) -> Result<Response> {
-    format::json(people::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(people::get(&ctx, id, visible.as_deref()).await?)
 }
 
 /// Perfiles activos que cuelgan de la persona (empleado/estudiante/
@@ -66,9 +71,11 @@ async fn get_person(
 async fn get_person_profiles(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<PersonRead>,
 ) -> Result<Response> {
-    format::json(people::profiles(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(people::profiles(&ctx, id, visible.as_deref()).await?)
 }
 
 /// Búsqueda en servidor: documento exacto o texto libre, con perfiles y chips.
@@ -365,9 +372,11 @@ async fn list_student_guardians(
     State(ctx): State<AppContext>,
     Path(student_id): Path<Uuid>,
     Query(pagination): Query<PaginationQuery>,
+    user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    format::json(links::list_for_student(&ctx, student_id, &pagination).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(links::list_for_student(&ctx, student_id, &pagination, visible.as_deref()).await?)
 }
 
 #[debug_handler]

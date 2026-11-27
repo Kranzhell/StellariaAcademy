@@ -109,7 +109,7 @@ pub async fn create(
     // El alta compuesta la ejecuta un rol global: sin recorte por docente.
     let student_response = students_service::get(ctx, student.id, None).await?;
     let enrollment_response = match enrollment_id {
-        Some(id) => Some(enrollments::get(ctx, id).await?),
+        Some(id) => Some(enrollments::get(ctx, id, None).await?),
         None => None,
     };
     Ok(CreateStudentFullResponse {

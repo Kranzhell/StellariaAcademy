@@ -14,7 +14,7 @@ use sea_orm::{
 use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
-        courses as course_entity,
+        course_subjects as course_subject_entity, courses as course_entity,
         sea_orm_active_enums::{AcademicStage, TeacherAssignmentRole, TeacherAssignmentStatus},
         teacher_assignments,
     },
@@ -3686,4 +3686,82 @@ async fn list_specialist_assignments_q_matches_teacher_and_subject() {
     assert_eq!(status, 200);
     assert_eq!(body["items"].as_array().map(Vec::len), Some(0));
     assert_eq!(body["total_items"], 0);
+}
+
+/// Un docente no puede usar UUIDs ajenos para abrir detalle de cursos,
+/// materias, matrículas ni asignaciones fuera de su alcance.
+#[tokio::test]
+async fn teacher_detail_gets_are_scoped_to_visible_courses() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let fixture = setup_teacher_scope_fixture(&app, &token).await;
+    let guide = teacher_session(&app, &fixture.guide, "detail-guide@test.edu").await;
+
+    // El guía sí ve su propia sección.
+    let (status, _) = get_json(
+        &app,
+        &guide,
+        &format!("/api/v1/courses/{}", fixture.team_course),
+    )
+    .await;
+    assert_eq!(status, 200);
+
+    // Materia y matrícula en un curso totalmente ajeno.
+    let subject = create_subject(&app, &token, "DETAIL-SCOPE", false).await;
+    add_course_subject(
+        &app,
+        &token,
+        &fixture.foreign_course,
+        &id_of(&subject),
+        None,
+    )
+    .await;
+    let student = create_student(&app, &token, "EST-DETAIL-SCOPE").await;
+    let enrollment =
+        create_enrollment(&app, &token, &id_of(&student), &fixture.foreign_course).await;
+
+    for path in [
+        format!("/api/v1/courses/{}", fixture.foreign_course),
+        format!("/api/v1/courses/{}/subjects", fixture.foreign_course),
+        format!("/api/v1/enrollments/{}", id_of(&enrollment)),
+    ] {
+        let (status, body) = get_json(&app, &guide, &path).await;
+        assert_eq!(status, 404, "{path}: {body}");
+        assert_eq!(body["error"], "not_found", "{path}");
+    }
+
+    // Una asignación real del curso de especialidad (fuera del alcance de la
+    // guía) tampoco debe filtrarse por UUID.
+    let course_subjects = course_subject_entity::Entity::find()
+        .filter(course_subject_entity::Column::CourseId.eq(uuid(&fixture.specialty_course)))
+        .all(&app.app_context.db)
+        .await
+        .expect("materias del curso de especialidad");
+    let cs_ids: Vec<Uuid> = course_subjects.iter().map(|row| row.id).collect();
+    let assignment = teacher_assignments::Entity::find()
+        .filter(teacher_assignments::Column::CourseSubjectId.is_in(cs_ids))
+        .one(&app.app_context.db)
+        .await
+        .expect("consulta de asignaciones")
+        .expect("el especialista tiene una asignación");
+    let (status, body) = get_json(
+        &app,
+        &guide,
+        &format!("/api/v1/teacher-assignments/{}", assignment.id),
+    )
+    .await;
+    assert_eq!(status, 404, "{body}");
+
+    // El selector de compañeros de aula es de oficina.
+    let (status, body) = get_json(
+        &app,
+        &guide,
+        &format!(
+            "/api/v1/specialist-assignments/available-teachers?school_year_id={}&for=homeroom",
+            fixture.year_id
+        ),
+    )
+    .await;
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(body["error"], "forbidden");
 }

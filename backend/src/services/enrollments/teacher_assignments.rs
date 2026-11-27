@@ -22,9 +22,9 @@ use crate::{
     },
     services::audit::{self, AuditActor, action},
     services::enrollments::{
-        CourseLookup, NewAssignment, PersonLookup, begin_txn, ensure_teaching_employee,
-        ensure_year_open, insert_assignment, load_course_any, load_course_summary,
-        lock_school_year, map_teacher_assignment_unique,
+        CourseLookup, NewAssignment, PersonLookup, begin_txn, ensure_course_visible,
+        ensure_teaching_employee, ensure_year_open, insert_assignment, load_course_any,
+        load_course_summary, lock_school_year, map_teacher_assignment_unique,
         specialists::{ensure_specialist_available, ensure_specialty_subject_free},
     },
     views::{
@@ -197,16 +197,24 @@ pub async fn list(
     }))
 }
 
-/// Devuelve una asignación viva por id.
+/// Devuelve una asignación viva por id. Con `visible` (docente) fuera del
+/// alcance del curso de la materia responde `404`.
 ///
 /// # Errors
 ///
-/// `404` si no existe o está borrada.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<TeacherAssignmentResponse> {
+/// `404` si no existe, está borrada o queda fuera del alcance docente.
+pub async fn get(
+    ctx: &AppContext,
+    id: Uuid,
+    visible: Option<&[Uuid]>,
+) -> Result<TeacherAssignmentResponse> {
     let assignment = Model::find_live_by_id(&ctx.db, id).await?;
     let course_subject = course_subjects::Entity::find_by_id(assignment.course_subject_id)
         .one(&ctx.db)
         .await?;
+    if let Some(course_subject) = course_subject.as_ref() {
+        ensure_course_visible(course_subject.course_id, visible)?;
+    }
     let employee = employees::Entity::find_by_id(assignment.employee_id)
         .one(&ctx.db)
         .await?;

@@ -24,9 +24,9 @@ use crate::{
     services::audit::{self, AuditActor, action},
     services::directory::unique_violation_constraint,
     services::enrollments::{
-        PersonLookup, begin_txn, ensure_course_subject, ensure_homeroom_assignments,
-        ensure_teaching_employee, ensure_year_open, load_course_with_level, lock_school_year,
-        pensum, sections,
+        PersonLookup, begin_txn, ensure_course_subject, ensure_course_visible,
+        ensure_homeroom_assignments, ensure_teaching_employee, ensure_year_open,
+        load_course_with_level, lock_school_year, pensum, sections,
         specialists::{
             CourseRole, ensure_course_role_available, ensure_year_specialists_for_course,
         },
@@ -377,12 +377,14 @@ pub(crate) async fn count_active_enrollments(
         .collect())
 }
 
-/// Devuelve un curso activo por id.
+/// Devuelve un curso activo por id. Con `visible` (docente) fuera de su
+/// alcance responde `404`.
 ///
 /// # Errors
 ///
-/// `404` si no existe o está borrado.
-pub async fn get(ctx: &AppContext, id: Uuid) -> Result<CourseResponse> {
+/// `404` si no existe, está borrado o queda fuera del alcance docente.
+pub async fn get(ctx: &AppContext, id: Uuid, visible: Option<&[Uuid]>) -> Result<CourseResponse> {
+    ensure_course_visible(id, visible)?;
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
     let school_year = school_years::Entity::find_by_id(course.school_year_id)
         .one(&ctx.db)

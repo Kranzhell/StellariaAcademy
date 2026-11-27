@@ -25,9 +25,9 @@ use crate::{
         courses, subjects,
     },
     services::enrollments::{
-        NewAssignment, begin_txn, ensure_teaching_employee, ensure_year_open, insert_assignment,
-        insert_primary_assignment, level_regime, load_course_with_level, lock_school_year,
-        map_course_subject_unique,
+        NewAssignment, begin_txn, ensure_course_visible, ensure_teaching_employee,
+        ensure_year_open, insert_assignment, insert_primary_assignment, level_regime,
+        load_course_with_level, lock_school_year, map_course_subject_unique,
         specialists::{
             ensure_specialist_available, ensure_specialty_subject_free,
             ensure_year_specialist_assignment,
@@ -142,16 +142,19 @@ pub async fn create(
     ))
 }
 
-/// Lista las materias activas del curso, paginadas.
+/// Lista las materias activas del curso, paginadas. Con `visible` (docente)
+/// fuera de su alcance responde `404`.
 ///
 /// # Errors
 ///
-/// `404` si el curso no existe o está borrado.
+/// `404` si el curso no existe, está borrado o queda fuera del alcance docente.
 pub async fn list(
     ctx: &AppContext,
     course_id: Uuid,
     query: &loco_rs::model::query::PaginationQuery,
+    visible: Option<&[Uuid]>,
 ) -> Result<Page<CourseSubjectResponse>> {
+    ensure_course_visible(course_id, visible)?;
     let (_course, level) = load_course_with_level(&ctx.db, course_id).await?;
     let regime = level_regime(&level);
     let page = Model::paginate_active_for_course(&ctx.db, course_id, query).await?;

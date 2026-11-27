@@ -2957,3 +2957,98 @@ async fn teacher_scope_crops_students_guardians_and_search_in_the_directory() {
         assert!(body["total_items"].as_u64().unwrap_or(0) >= 2, "{body}");
     }
 }
+
+/// El docente solo abre fichas de personas y vínculos de representantes de su
+/// propio curso; el directorio global queda reservado a roles de oficina.
+#[tokio::test]
+async fn teacher_person_and_guardian_detail_gets_are_scoped() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let year = create_school_year(&app, &token, 2041).await;
+    let level = primary_level_id(&app, &token).await;
+    let own_course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+    let other_course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+
+    let teacher = role_session(&app, &token, "teacher", "doc.detail", "doc.detail@test.edu").await;
+    let teacher_user = users::Model::find_by_email(&app.app_context.db, "doc.detail@test.edu")
+        .await
+        .expect("usuario docente");
+    let employee_id = teacher_user
+        .employee_id
+        .expect("el docente tiene empleado")
+        .to_string();
+    let (status, body) = patch_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses/{own_course}"),
+        json!({ "homeroom_teacher_id": employee_id }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+
+    let own_student = create_student(
+        &app,
+        &token,
+        json!({ "person": document_person("Propia", "Estudiante", "V-5.55.001") }),
+    )
+    .await;
+    let other_student = create_student(
+        &app,
+        &token,
+        json!({ "person": document_person("Ajena", "Estudiante", "V-5.55.002") }),
+    )
+    .await;
+    create_enrollment(&app, &token, &id_of(&own_student), &own_course).await;
+    create_enrollment(&app, &token, &id_of(&other_student), &other_course).await;
+
+    let own_guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Vista", "Representante", "V-5.55.003") }),
+    )
+    .await;
+    let other_guardian = create_guardian(
+        &app,
+        &token,
+        json!({ "person": document_person("Oculta", "Representante", "V-5.55.004") }),
+    )
+    .await;
+    for (student, guardian) in [
+        (&own_student, &own_guardian),
+        (&other_student, &other_guardian),
+    ] {
+        let (status, body) = post_json(
+            &app,
+            &token,
+            &format!("/api/v1/students/{}/guardians", id_of(student)),
+            json!({
+                "guardian_id": id_of(guardian),
+                "relationship": "mother",
+                "is_primary": true,
+                "can_pick_up": true,
+                "receives_notifications": true
+            }),
+        )
+        .await;
+        assert_eq!(status, 201, "{body}");
+    }
+
+    let own_person = own_student["person_id"].as_str().expect("persona propia");
+    let other_person = other_student["person_id"].as_str().expect("persona ajena");
+
+    let (status, body) = get_json(&app, &teacher, &format!("/api/v1/people/{own_person}")).await;
+    assert_eq!(status, 200, "{body}");
+    for path in [
+        format!("/api/v1/people/{other_person}"),
+        format!("/api/v1/people/{other_person}/profiles"),
+        format!("/api/v1/students/{}/guardians", id_of(&other_student)),
+    ] {
+        let (status, body) = get_json(&app, &teacher, &path).await;
+        assert_eq!(status, 404, "{path}: {body}");
+        assert_eq!(error_code(&body.to_string()), "not_found", "{path}");
+    }
+
+    let (status, body) = get_json(&app, &teacher, "/api/v1/people").await;
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(error_code(&body.to_string()), "forbidden");
+}

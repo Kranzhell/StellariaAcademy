@@ -11,8 +11,8 @@ use uuid::Uuid;
 use crate::{
     auth::CurrentUser,
     core::authz::{
-        CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EnrollmentManage,
-        EnrollmentRead, RequirePermission, Role, SubjectManage, SubjectRead,
+        CourseManage, CourseRead, CourseSubjectManage, CourseSubjectRead, EmployeeRead,
+        EnrollmentManage, EnrollmentRead, RequirePermission, Role, SubjectManage, SubjectRead,
         TeacherAssignmentManage, TeacherAssignmentRead,
     },
     errors,
@@ -135,9 +135,11 @@ pub(crate) async fn teacher_visible_courses(
 async fn get_course(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<CourseRead>,
 ) -> Result<Response> {
-    format::json(courses::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(courses::get(&ctx, id, visible.as_deref()).await?)
 }
 
 #[debug_handler]
@@ -183,9 +185,11 @@ async fn list_course_subjects(
     State(ctx): State<AppContext>,
     Path(course_id): Path<Uuid>,
     Query(pagination): Query<PaginationQuery>,
+    user: CurrentUser,
     _: RequirePermission<CourseSubjectRead>,
 ) -> Result<Response> {
-    format::json(course_subjects::list(&ctx, course_id, &pagination).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(course_subjects::list(&ctx, course_id, &pagination, visible.as_deref()).await?)
 }
 
 #[debug_handler]
@@ -247,9 +251,11 @@ async fn list_teacher_assignments(
 async fn get_teacher_assignment(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<TeacherAssignmentRead>,
 ) -> Result<Response> {
-    format::json(teacher_assignments::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(teacher_assignments::get(&ctx, id, visible.as_deref()).await?)
 }
 
 #[debug_handler]
@@ -318,6 +324,9 @@ async fn available_teachers(
     State(ctx): State<AppContext>,
     Query(query): Query<AvailableTeachersQuery>,
     _: RequirePermission<TeacherAssignmentRead>,
+    // El selector de equipo de aula/especialistas es administrativo: el docente
+    // no elige compañeros desde su panel.
+    _: RequirePermission<EmployeeRead>,
 ) -> Result<Response> {
     format::json(specialists::available_teachers(&ctx, &query).await?)
 }
@@ -349,9 +358,11 @@ async fn list_enrollments(
 async fn get_enrollment(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<EnrollmentRead>,
 ) -> Result<Response> {
-    format::json(enrollments::get(&ctx, id).await?)
+    let visible = teacher_visible_courses(&ctx, &user).await?;
+    format::json(enrollments::get(&ctx, id, visible.as_deref()).await?)
 }
 
 #[debug_handler]

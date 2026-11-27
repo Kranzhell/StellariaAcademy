@@ -17,7 +17,7 @@ use crate::{
         student_guardians::{self, ActiveModel},
         students,
     },
-    services::directory::unique_violation_constraint,
+    services::directory::{students as students_service, unique_violation_constraint},
     views::{
         common::Page,
         directory::{LinkGuardianRequest, StudentGuardianResponse, parse_relationship},
@@ -70,17 +70,21 @@ pub async fn link(
     Ok(StudentGuardianResponse::from(&model))
 }
 
-/// Lista los representantes vinculados a un estudiante, paginados.
+/// Lista los representantes vinculados a un estudiante, paginados. Con
+/// `visible_course_ids` (docente) el estudiante fuera de su alcance responde
+/// `404`.
 ///
 /// # Errors
 ///
-/// `404` si el estudiante no existe o está borrado.
+/// `404` si el estudiante no existe, está borrado o queda fuera del alcance.
 pub async fn list_for_student(
     ctx: &AppContext,
     student_id: Uuid,
     query: &PaginationQuery,
+    visible_course_ids: Option<&[Uuid]>,
 ) -> Result<Page<StudentGuardianResponse>> {
     students::Model::find_active_by_id(&ctx.db, student_id).await?;
+    students_service::ensure_visible(ctx, student_id, visible_course_ids).await?;
     let page = student_guardians::Model::paginate_for_student(&ctx.db, student_id, query).await?;
     Ok(Page::from_query(page))
 }

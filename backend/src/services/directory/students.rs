@@ -415,24 +415,41 @@ pub async fn get(
     visible_course_ids: Option<&[Uuid]>,
 ) -> Result<StudentResponse> {
     let (student, person) = students::Model::find_active_with_person(&ctx.db, id).await?;
-    if let Some(course_ids) = visible_course_ids {
-        let in_scope = if course_ids.is_empty() {
-            false
-        } else {
-            enrollments::Entity::find()
-                .filter(enrollments::Column::StudentId.eq(id))
-                .filter(enrollments::Column::DeletedAt.is_null())
-                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
-                .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
-                .one(&ctx.db)
-                .await?
-                .is_some()
-        };
-        if !in_scope {
-            return Err(errors::not_found_error("Student not found"));
-        }
-    }
+    ensure_visible(ctx, id, visible_course_ids).await?;
     Ok(StudentResponse::from_parts(&student, &person))
+}
+
+/// Comprueba que el estudiante tenga matrícula activa en uno de los cursos
+/// visibles. `None` significa rol global (sin recorte).
+///
+/// # Errors
+///
+/// `404` cuando no hay coincidencia, para no revelar existencia.
+pub(crate) async fn ensure_visible(
+    ctx: &AppContext,
+    student_id: Uuid,
+    visible_course_ids: Option<&[Uuid]>,
+) -> Result<()> {
+    let Some(course_ids) = visible_course_ids else {
+        return Ok(());
+    };
+    let in_scope = if course_ids.is_empty() {
+        false
+    } else {
+        enrollments::Entity::find()
+            .filter(enrollments::Column::StudentId.eq(student_id))
+            .filter(enrollments::Column::DeletedAt.is_null())
+            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+            .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
+            .one(&ctx.db)
+            .await?
+            .is_some()
+    };
+    if in_scope {
+        Ok(())
+    } else {
+        Err(errors::not_found_error("Student not found"))
+    }
 }
 
 /// Edita un estudiante activo. `student_code` acepta cadena vacía para

@@ -44,6 +44,16 @@ use crate::{
     },
 };
 
+/// Exige que el curso esté dentro del alcance del docente autenticado.
+/// `None` significa rol global (sin recorte). Fuera de alcance se responde
+/// `404` para no revelar existencia.
+pub(crate) fn ensure_course_visible(course_id: Uuid, visible: Option<&[Uuid]>) -> Result<()> {
+    if visible.is_some_and(|ids| !ids.contains(&course_id)) {
+        return Err(errors::not_found_error("Course was not found"));
+    }
+    Ok(())
+}
+
 /// Rol y carga con los que se crea una asignación automática de Docente de Aula.
 const DEFAULT_HOMEROOM_WORKLOAD_CENTS: i64 = 10_000;
 
