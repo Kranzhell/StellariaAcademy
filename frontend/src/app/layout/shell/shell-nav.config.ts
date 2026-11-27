@@ -284,7 +284,6 @@ const ROUTE_LABELS: Readonly<Record<string, string>> = {
   courses: 'Cursos',
   'teacher-assignments': 'Asignaciones',
   enrollments: 'Matrículas',
-  classrooms: 'Aulas',
   'schedule-slots': 'Bloques horarios',
   'school-years': 'Años escolares',
   'academic-levels': 'Niveles académicos',

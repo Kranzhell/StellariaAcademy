@@ -190,13 +190,6 @@ export class PersonLookupComponent {
   /** Muestra el documento como obligatorio (la validación la hace el padre). */
   readonly documentRequired = input(false);
   readonly excludePersonIds = input<readonly string[]>([]);
-  /**
-   * Opt-in del alta de representantes: si la persona ya tiene perfil de
-   * representante, se muestra la ficha en lugar de permitir reutilizarla
-   * (evita duplicados). Por defecto `false`: el vínculo desde estudiantes
-   * sigue reutilizando por `guardian_id`.
-   */
-  readonly blockExistingGuardian = input(false);
 
   readonly reuse = output<PersonSearchHit>();
   readonly createNew = output<void>();
@@ -233,16 +226,6 @@ export class PersonLookupComponent {
         link: `/directory/employees/${person.profiles.employee.id}`,
       };
     }
-    if (
-      context === 'guardian' &&
-      this.blockExistingGuardian() &&
-      person.profiles.guardian
-    ) {
-      return {
-        label: 'Ya es representante',
-        link: `/directory/guardians/${person.profiles.guardian.id}`,
-      };
-    }
     return null;
   });
 
@@ -268,10 +251,6 @@ export class PersonLookupComponent {
 
   protected readonly reuseLabel = computed(() => {
     if (this.context() !== 'guardian') return 'Reutilizar datos';
-    // En el alta directa de representantes el botón confirma la persona
-    // encontrada (aún sin perfil); en el vínculo desde estudiantes se mantiene
-    // el texto histórico para no cambiar ese flujo.
-    if (this.blockExistingGuardian()) return 'Usar esta persona';
     return this.hit()?.profiles.guardian
       ? 'Reutilizar como representante'
       : 'Vincular como representante';

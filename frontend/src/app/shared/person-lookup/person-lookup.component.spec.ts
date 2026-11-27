@@ -163,43 +163,4 @@ describe('PersonLookupComponent', () => {
     expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ id: 'person-1' }));
     expect(fixture.debugElement.query(By.css('[data-testid="lookup-already"]'))).toBeFalsy();
   });
-
-  it('con blockExistingGuardian bloquea al que ya es representante y enlaza su ficha', () => {
-    fixture.componentRef.setInput('context', 'guardian');
-    fixture.componentRef.setInput('blockExistingGuardian', true);
-    search.mockReturnValue(
-      of({ items: [hit({ profiles: { employee: null, student: null, guardian: { id: 'gua-1', occupation: 'Madre' } } })] }),
-    );
-    vi.useFakeTimers();
-    typeDocument();
-    vi.advanceTimersByTime(500);
-    fixture.detectChanges();
-    const badge = fixture.debugElement.query(By.css('[data-testid="lookup-already"]'));
-    expect(badge.nativeElement.textContent).toContain('Ya es representante');
-    expect(fixture.debugElement.query(By.css('a[href="/directory/guardians/gua-1"]'))).toBeTruthy();
-    expect(fixture.nativeElement.textContent).not.toContain('Reutilizar como representante');
-    const emitted = vi.fn();
-    fixture.componentInstance.reuse.subscribe(emitted);
-    expect(emitted).not.toHaveBeenCalled();
-  });
-
-  it('con blockExistingGuardian usa «Usar esta persona» si aún no tiene perfil', () => {
-    fixture.componentRef.setInput('context', 'guardian');
-    fixture.componentRef.setInput('blockExistingGuardian', true);
-    search.mockReturnValue(
-      of({ items: [hit({ profiles: { employee: null, student: null, guardian: null } })] }),
-    );
-    vi.useFakeTimers();
-    typeDocument();
-    vi.advanceTimersByTime(500);
-    fixture.detectChanges();
-    const emitted = vi.fn();
-    fixture.componentInstance.reuse.subscribe(emitted);
-    const button = fixture.debugElement.queryAll(By.css('button')).find((b) =>
-      b.nativeElement.textContent.includes('Usar esta persona'),
-    );
-    expect(button).toBeTruthy();
-    button!.nativeElement.click();
-    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ id: 'person-1' }));
-  });
 });
