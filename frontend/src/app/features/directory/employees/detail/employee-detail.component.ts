@@ -15,6 +15,7 @@ import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { maxFutureDateValidator } from '@core/validators/date.validators';
 import { DirectoryService } from '@features/directory/directory.service';
 import { IdentityService } from '@features/identity/identity.service';
 import {
@@ -132,7 +133,7 @@ export class EmployeeDetailComponent {
     employee_code: new FormControl('', { nonNullable: true }),
     employee_type: new FormControl('teacher', { nonNullable: true, validators: [Validators.required] }),
     position: new FormControl('', { nonNullable: true }),
-    hired_on: new FormControl('', { nonNullable: true }),
+    hired_on: new FormControl('', { nonNullable: true, validators: [maxFutureDateValidator()] }),
     ended_on: new FormControl('', { nonNullable: true }),
   });
 

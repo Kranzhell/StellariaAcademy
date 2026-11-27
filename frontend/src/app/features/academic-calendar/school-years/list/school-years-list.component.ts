@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
+import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import {
@@ -186,7 +187,7 @@ export class SchoolYearsListComponent {
       this.errorMessage.set('Las fechas son obligatorias.');
       return;
     }
-    if (this.formStart() > this.formEnd()) {
+    if (!isStrictDateOrder(this.formStart(), this.formEnd())) {
       this.errorMessage.set('La fecha de inicio no puede ser posterior a la de fin.');
       return;
     }

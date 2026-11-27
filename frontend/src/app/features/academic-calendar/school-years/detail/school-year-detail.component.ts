@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
+import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -182,7 +183,7 @@ export class SchoolYearDetailComponent {
     const draft = this.schoolYearDraft();
     const current = this.schoolYear();
     if (!draft || !current || !draft.dirty || !this.canEditDates()) return;
-    if (draft.start_date >= draft.end_date) {
+    if (!isStrictDateOrder(draft.start_date, draft.end_date)) {
       this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
       return;
     }
@@ -367,7 +368,7 @@ export class SchoolYearDetailComponent {
   protected saveTerm(term: AcademicTermResponse): void {
     const draft = this.termDrafts().get(term.id);
     if (!draft || !draft.dirty || !this.canEditTerms()) return;
-    if (draft.start_date >= draft.end_date) {
+    if (!isStrictDateOrder(draft.start_date, draft.end_date)) {
       this.errorMessage.set('La fecha de inicio debe ser anterior a la fecha de fin.');
       return;
     }

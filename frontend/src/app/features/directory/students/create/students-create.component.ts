@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
+import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -210,12 +211,12 @@ export class StudentsCreateComponent {
     last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', { nonNullable: true }),
-    birth_date: new FormControl('', { nonNullable: true }),
+    birth_date: new FormControl('', { nonNullable: true, validators: [ageRangeValidator(2, 18)] }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
-    admission_date: new FormControl('', { nonNullable: true }),
+    admission_date: new FormControl('', { nonNullable: true, validators: [maxFutureDateValidator()] }),
   });
 
   protected readonly guardians = signal<GuardianDraft[]>([]);

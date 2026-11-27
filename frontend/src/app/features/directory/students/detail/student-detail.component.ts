@@ -17,6 +17,7 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { maxFutureDateValidator } from '@core/validators/date.validators';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
@@ -123,7 +124,7 @@ export class StudentDetailComponent {
   protected readonly personEditOpen = signal(false);
 
   protected readonly editForm = new FormGroup({
-    admission_date: new FormControl('', { nonNullable: true }),
+    admission_date: new FormControl('', { nonNullable: true, validators: [maxFutureDateValidator()] }),
     exit_date: new FormControl('', { nonNullable: true }),
   });
 

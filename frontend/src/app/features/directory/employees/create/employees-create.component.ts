@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
@@ -119,7 +120,10 @@ export class EmployeesCreateComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    birth_date: new FormControl('', { nonNullable: true }),
+    birth_date: new FormControl('', {
+      nonNullable: true,
+      validators: [ageRangeValidator(18, 120, 'hired_on')],
+    }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
@@ -127,7 +131,7 @@ export class EmployeesCreateComponent {
     employee_type: new FormControl<EmployeeType>('teacher', { nonNullable: true }),
     employee_code: new FormControl('', { nonNullable: true }),
     position: new FormControl('', { nonNullable: true }),
-    hired_on: new FormControl('', { nonNullable: true }),
+    hired_on: new FormControl('', { nonNullable: true, validators: [maxFutureDateValidator()] }),
   });
 
   protected readonly accountForm = new FormGroup({
