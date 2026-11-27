@@ -112,6 +112,9 @@ fn validate_report_order(order: Option<i32>) -> Result<(), String> {
     Ok(())
 }
 
+// `weekly_hours >= 0` se conserva: el default del esquema es 0 y hay materias
+// de Preescolar sin carga horaria numérica (ADR-0024). No se eleva a > 0.
+
 fn validate_code(code: Option<&str>) -> Result<(), String> {
     if let Some(code) = code {
         let trimmed = code.trim();

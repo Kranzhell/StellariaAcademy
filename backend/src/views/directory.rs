@@ -214,6 +214,33 @@ pub fn validate_employee_birth_date(
     Ok(())
 }
 
+/// Teléfono: 7–15 dígitos, separadores `-`, `.` o espacio y `+` solo al inicio.
+/// Se conserva el texto escrito (`trim`) por compatibilidad con datos y tests
+/// existentes (`0424-1234567`, `0414-123.1234`, `+58 414-123.1234`) — ADR-0024.
+pub fn validate_phone(phone: Option<&str>) -> Result<(), String> {
+    if let Some(phone) = phone {
+        let trimmed = phone.trim();
+        if trimmed.is_empty() {
+            return Ok(());
+        }
+        if trimmed.chars().count() > 30 {
+            return Err("phone must be at most 30 characters".to_string());
+        }
+        if !trimmed
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | ' ' | '+'))
+            || trimmed.find('+').is_some_and(|index| index != 0)
+        {
+            return Err("invalid phone format".to_string());
+        }
+        let digits = trimmed.chars().filter(char::is_ascii_digit).count();
+        if !(7..=15).contains(&digits) {
+            return Err("phone must have between 7 and 15 digits".to_string());
+        }
+    }
+    Ok(())
+}
+
 /// Valida el par documento: ambos o ninguno, tipo oficial y número no vacío
 /// tras normalizar (V/E solo dígitos; P mayúsculas), con máximo 30 caracteres.
 ///
@@ -335,11 +362,7 @@ impl PersonInput {
         if let Some(gender) = self.gender.as_deref() {
             parse_gender(gender)?;
         }
-        if let Some(phone) = self.phone.as_deref()
-            && phone.trim().chars().count() > 30
-        {
-            return Err("phone must be at most 30 characters".to_string());
-        }
+        validate_phone(self.phone.as_deref())?;
         if let Some(email) = self.email.as_deref()
             && !email.trim().is_empty()
         {
@@ -447,11 +470,7 @@ impl UpdatePersonRequest {
         if let Some(gender) = self.gender.as_deref() {
             parse_gender(gender)?;
         }
-        if let Some(phone) = self.phone.as_deref()
-            && phone.trim().chars().count() > 30
-        {
-            return Err("phone must be at most 30 characters".to_string());
-        }
+        validate_phone(self.phone.as_deref())?;
         if let Some(email) = self.email.as_deref()
             && !email.trim().is_empty()
         {
@@ -1175,6 +1194,22 @@ mod date_validation_tests {
         assert!(validate_employee_birth_date(Some(adult_birth), Some(hired)).is_ok());
         let minor_birth = today.with_year(today.year() - 10).expect("valid year");
         assert!(validate_employee_birth_date(Some(minor_birth), Some(hired)).is_err());
+    }
+
+    #[test]
+    fn phone_accepts_legacy_and_formats_without_storing_them() {
+        for valid in [
+            "0424-1234567",
+            "0414-123.1234",
+            "+58 414-123.1234",
+            "04141231234",
+        ] {
+            assert!(validate_phone(Some(valid)).is_ok(), "{valid}");
+        }
+        assert!(validate_phone(Some("0414-abc1234")).is_err());
+        assert!(validate_phone(Some("0414.123.1234+58")).is_err());
+        assert!(validate_phone(Some("123")).is_err());
+        assert!(validate_phone(None).is_ok());
     }
 
     #[test]
