@@ -142,6 +142,20 @@ export class ScheduleSlotsListComponent {
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
   /** Fallo de carga de las materias del curso elegido en el modal. */
   protected readonly courseSubjectLoadError = signal<string | null>(null);
+  /** Curso vigente en el modal, espejo reactivo del FormControl. */
+  protected readonly createCourseId = signal('');
+  /** Texto de ayuda coherente con el estado real del selector de materias. */
+  protected readonly courseSubjectHelper = computed(() => {
+    const error = this.courseSubjectLoadError();
+    if (error) return error;
+    if (!this.createCourseId()) {
+      return 'Selecciona primero un curso para cargar sus materias.';
+    }
+    if (this.courseSubjectOptions().length === 0) {
+      return 'Este curso no tiene materias activas.';
+    }
+    return 'Selecciona la materia del bloque horario.';
+  });
   /** Identificador de petición: descarta respuestas tardías de un curso anterior. */
   private subjectRequestId = 0;
 
@@ -425,6 +439,7 @@ export class ScheduleSlotsListComponent {
   /** Limpia la materia previa y carga las del curso, descartando respuestas tardías. */
   private selectCreateCourse(courseId: string): void {
     const requestId = ++this.subjectRequestId;
+    this.createCourseId.set(courseId);
     this.courseSubjectOptions.set([]);
     this.courseSubjectLoadError.set(null);
     this.assignedTeacherLabel.set(null);

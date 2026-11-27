@@ -204,10 +204,10 @@
         inputId="slot-course-subject"
         label="Materia del curso"
         [required]="true"
-        helperText="Selecciona primero un curso para cargar sus materias."
+        [helperText]="courseSubjectHelper()"
         [options]="courseSubjectOptions()"
         [invalid]="createForm.controls.course_subject_id.invalid && createForm.controls.course_subject_id.touched"
-        [touched]="createForm.controls.course_subject_id.touched"
+        [touched]="createForm.controls.course_subject_id.touched || !!courseSubjectLoadError()"
         [formControl]="createForm.controls.course_subject_id" />
       @if (assignedTeacherLabel(); as teacherLabelText) {
         <p data-testid="assigned-teacher" class="text-sm text-(--stl-ink-muted)">{{ teacherLabelText }}</p>

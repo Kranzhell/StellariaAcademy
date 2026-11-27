@@ -372,6 +372,10 @@ describe('ScheduleSlotsListComponent', () => {
       .map((option) => (option.nativeElement as HTMLOptionElement).textContent?.trim());
     expect(labels).toContain('Matemática');
     expect(fixture.componentInstance['createForm'].controls.course_id.value).toBe(COURSE_A);
+    const helper = fixture.debugElement
+      .query(By.css('#slot-course-subject'))
+      .parent?.query(By.css('[data-testid="helper"]'));
+    expect(helper?.nativeElement.textContent).toContain('Selecciona la materia del bloque');
   });
 
   it('recarga las materias al cambiar el curso e ignora la respuesta tardía del anterior', async () => {
