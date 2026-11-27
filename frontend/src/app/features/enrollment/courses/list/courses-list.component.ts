@@ -15,6 +15,7 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { STAGE_LABEL } from '@features/academic-calendar/academic-calendar.types';
 import {
   DUPLICATE_TEAM_ERROR,
   DUPLICATE_TEAM_MESSAGE,
@@ -344,11 +345,19 @@ export class CoursesListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (levels) => {
+          // El backend ya excluye high_school (ADR-0021); AcademicStage solo
+          // cubre las etapas vigentes, así que aquí basta con filtrar is_active.
           const selectable = [...levels]
             .filter((level) => level.is_active)
-            .sort((a, b) => a.level_number - b.level_number);
+            .sort(
+              (a, b) => a.stage_order - b.stage_order || a.level_number - b.level_number,
+            );
           this.academicLevelOptions.set(
-            selectable.map((level) => ({ value: level.id, label: level.name })),
+            selectable.map((level) => ({
+              value: level.id,
+              label: level.name,
+              group: STAGE_LABEL[level.stage],
+            })),
           );
           if (prefill?.academic_level_id) {
             const exists = selectable.some((level) => level.id === prefill.academic_level_id);

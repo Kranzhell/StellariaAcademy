@@ -455,4 +455,31 @@ describe('CoursesListComponent', () => {
       http.expectNone(`${environment.apiBaseUrl}/courses`);
     });
   });
+
+  it('agrupa los niveles por etapa y los ordena dentro de cada una', async () => {
+    await createComponent(Role.Director);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+
+    const component = fixture.componentInstance;
+    component['loadCreateDependencies']();
+    http
+      .expectOne((r) => r.url === `${environment.apiBaseUrl}/school-years`)
+      .flush({ ...emptyPage, items: [] });
+    http.expectOne(`${environment.apiBaseUrl}/academic-levels`).flush([
+      { id: 'g4', level_number: 4, name: '4.to Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+      { id: 'n2', level_number: 2, name: '2.do Nivel', stage: 'preschool', grading_regime: 'descriptive', stage_order: 1, is_active: true },
+      { id: 'g1', level_number: 1, name: '1.er Grado', stage: 'primary', grading_regime: 'qualitative_primary', stage_order: 2, is_active: true },
+      { id: 'n1', level_number: 1, name: '1.er Nivel', stage: 'preschool', grading_regime: 'descriptive', stage_order: 1, is_active: true },
+    ]);
+
+    expect(
+      component['academicLevelOptions']().map((option) => [option.value, option.group]),
+    ).toEqual([
+      ['n1', 'Preescolar'],
+      ['n2', 'Preescolar'],
+      ['g1', 'Primaria'],
+      ['g4', 'Primaria'],
+    ]);
+  });
 });
