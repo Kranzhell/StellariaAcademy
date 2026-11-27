@@ -79,6 +79,10 @@ if [[ "$RESET" -eq 1 ]]; then
   "${CMD[@]}" down -v >/dev/null 2>&1 || true
 fi
 
+# El smoke necesita el colegio demo. Se fuerza en el entorno del compose solo
+# para este stack de prueba; no se modifica .env.prod (RUN_SEED sigue en false).
+export RUN_SEED=true
+
 echo "→ Levantando stack productivo…"
 "${CMD[@]}" up -d --wait --wait-timeout 300
 

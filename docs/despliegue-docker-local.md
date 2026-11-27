@@ -32,15 +32,18 @@ Edita `.env.prod`:
 
 - `POSTGRES_PASSWORD` y `DATABASE_URL` deben coincidir (si la contraseña lleva
   caracteres reservados de URL, usa percent-encoding).
-- `JWT_SECRET` debe ser base64 válido de al menos 32 caracteres.
-- `RUN_SEED=true` solo en el primer arranque con volumen vacío (demo).
-- `BOOTSTRAP_ENABLED=true` permite el alta inicial (`POST /api/v1/auth/bootstrap`).
-  Fíjalo a `false` en cuanto exista el Director (o tras el seed demo) para
-  cerrar el registro fundador: el endpoint responde `403 bootstrap_disabled` y
-  `GET /api/v1/auth/public-context` devuelve `setup_available: false`.
-  En Docker la variable debe pasarse también al servicio `app` de
-  `docker-compose.prod.yml` (sección `environment`) para que Loco la lea desde
-  `config/production.yaml`.
+- `JWT_SECRET` debe ser base64 estándar y decodificar a al menos 32 bytes; la
+  app falla en el arranque si no es así.
+- `RUN_SEED=false` es el default: deja de sembrar credenciales demo. Ponlo a
+  `true` solo en el primer arranque con volumen vacío si quieres el colegio de
+  demostración (`director` / `Stellaria2026!`). `smoke-docker.sh` lo fuerza
+  para su propio stack, sin tocar tu `.env.prod`.
+- `BOOTSTRAP_ENABLED=false` es el default: el alta inicial
+  (`POST /api/v1/auth/bootstrap`) responde `403 bootstrap_disabled` y
+  `GET /api/v1/auth/public-context` devuelve `setup_available: false`. Para
+  crear al Director por primera vez, ponlo a `true`, arranca, completa el alta
+  y **vuelve a `false`** antes de exponer el servicio. En Docker la variable se
+  pasa al servicio `app` de `docker-compose.prod.yml` (sección `environment`).
 - `APP_PORT=3000`; `APP_BIND=127.0.0.1` es suficiente para Port Forwarding.
 - `TZ=America/Caracas` viene con `tzdata` en la imagen.
 
@@ -91,7 +94,8 @@ Comprobaciones incluidas:
 - `/`, `/grading/gradebook` → 200 con `index.html`.
 - `/api/v1/does-not-exist` → 404 JSON en todos los verbos.
 - `/_health`, `/healthz`, `/readyz`.
-- Login `director` / `Stellaria2026!` y `/auth/current`.
+- Login `director` / `Stellaria2026!` y `/auth/current` (el script fuerza
+  `RUN_SEED=true` solo durante la prueba).
 - Logo: `PUT` → `GET` con `ETag` → `If-None-Match` → `304`. El logo original se
   restaura al final.
 - PDF individual `/enrollments/{id}/report-card/pdf?term_id=...`: `%PDF-`,

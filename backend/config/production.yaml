@@ -42,6 +42,17 @@ server:
     # reactivar con una lista explícita de orígenes (no comodín).
     cors:
       enable: false
+    # Cabeceras de defensa en profundidad. `preset: empty` + overrides para
+    # controlar la CSP exacta de una SPA Angular servida desde el mismo origen.
+    secure_headers:
+      enable: true
+      preset: empty
+      overrides:
+        X-Content-Type-Options: "nosniff"
+        X-Frame-Options: "DENY"
+        Referrer-Policy: "strict-origin-when-cross-origin"
+        Permissions-Policy: "geolocation=(), microphone=(), camera=()"
+        Content-Security-Policy: "default-src 'self'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"
     # Servidor único: el binario sirve la SPA compilada de Angular y hace
     # fallback a `index.html` para las rutas de navegación. La API se registra
     # antes que este fallback y un catch-all `/api/v1/{*path}` responde JSON.

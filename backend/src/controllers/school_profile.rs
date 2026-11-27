@@ -4,7 +4,7 @@
 //! `SchoolProfileManage` (exclusivo de la Dirección). El logo nunca viaja en
 //! JSON: se sirve por separado con ETag.
 
-use axum::extract::{Multipart, State};
+use axum::extract::{DefaultBodyLimit, Multipart, State};
 use loco_rs::prelude::*;
 
 use crate::{
@@ -89,12 +89,20 @@ fn actor(user: &CurrentUser) -> AuditActor {
     AuditActor::new(Some(user.0.sub), user.0.employee_id)
 }
 
+/// Tope explícito del cuerpo en la subida: 2 MB, por encima del límite de 1 MB
+/// del validador de imagen, para no leer bodies gigantes antes de rechazarlos.
+const MAX_LOGO_BODY_BYTES: usize = 2_000_000;
+
 pub fn routes() -> Routes {
-    Routes::new()
+    let profile = Routes::new()
         .prefix("/api/v1")
-        .add("/school-profile", get(get_profile).patch(patch_profile))
+        .add("/school-profile", get(get_profile).patch(patch_profile));
+    let logo = Routes::new()
+        .prefix("/api/v1")
         .add(
             "/school-profile/logo",
             get(get_logo).put(put_logo).delete(delete_logo),
         )
+        .layer(DefaultBodyLimit::max(MAX_LOGO_BODY_BYTES));
+    profile.merge(logo)
 }
