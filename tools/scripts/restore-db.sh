@@ -68,8 +68,11 @@ APP_STOPPED=0
 restart_app() {
   if (( APP_STOPPED )); then
     echo "→ Levantando app tras el restore…"
-    "${COMPOSE[@]}" up -d --wait --no-recreate app >/dev/null 2>&1 \
-      || echo "AVISO: no se pudo verificar el healthcheck de app; revisa 'docker compose ps'." >&2
+    if "${COMPOSE[@]}" up -d --wait --no-recreate app; then
+      APP_STOPPED=0
+    else
+      echo "AVISO: no se pudo verificar el healthcheck de app; revisa 'docker compose ps'." >&2
+    fi
   fi
 }
 trap restart_app EXIT
@@ -83,6 +86,5 @@ echo "→ Restaurando $DB_NAME…"
   -U "$DB_USER" -d "$DB_NAME" \
   --clean --if-exists --no-owner --no-privileges --exit-on-error <"$DUMP"
 
-APP_STOPPED=0
 restart_app
 echo "✓ Restore completado. Verifica /healthz y /readyz antes de abrir al plantel."
