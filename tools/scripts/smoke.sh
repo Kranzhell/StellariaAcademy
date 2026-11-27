@@ -307,8 +307,9 @@ if [[ -n "$TOKEN" ]]; then
       "$BASE/api/v1/users/$SMOKE_USER_ID/reset-password")
     expect_status "POST /users/{id}/reset-password (body vacío)" 200 "$code"
     TEMP_PASSWORD=$(jq -r '.temporary_password // empty' "$WORK/smoke-reset.json")
-    if [[ "$TEMP_PASSWORD" =~ ^Stellaria[0-9]{4}$ ]]; then
-      ok "clave temporal con formato Stellaria + 4 dígitos"
+    # 12 alfanuméricos del alfabeto sin 0/O/1/I/l que genera `temporary_password()`.
+    if [[ "$TEMP_PASSWORD" =~ ^[A-HJ-NP-Za-km-z2-9]{12}$ ]]; then
+      ok "clave temporal con formato seguro (12 alfanuméricos sin ambiguos)"
     else
       ko "clave temporal con formato inesperado: $TEMP_PASSWORD"
     fi
