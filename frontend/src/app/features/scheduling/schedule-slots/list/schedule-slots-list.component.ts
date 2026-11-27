@@ -140,6 +140,10 @@ export class ScheduleSlotsListComponent {
 
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
+  /** Fallo de carga de las materias del curso elegido en el modal. */
+  protected readonly courseSubjectLoadError = signal<string | null>(null);
+  /** Identificador de petición: descarta respuestas tardías de un curso anterior. */
+  private subjectRequestId = 0;
 
   protected readonly createForm = new FormGroup({
     course_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -209,6 +213,12 @@ export class ScheduleSlotsListComponent {
         this.syncQueryParams();
         this.reload();
       });
+
+    // El curso puede venir precargado del filtro o cambiar dentro del modal:
+    // ambas rutas pasan por aquí, así que las materias nunca quedan desactualizadas.
+    this.createForm.controls.course_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseId) => this.selectCreateCourse(courseId));
 
     this.createForm.controls.course_subject_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -412,30 +422,37 @@ export class ScheduleSlotsListComponent {
 
   // ── Crear bloque ──────────────────────────────────────────────────────────
 
+  /** Limpia la materia previa y carga las del curso, descartando respuestas tardías. */
+  private selectCreateCourse(courseId: string): void {
+    const requestId = ++this.subjectRequestId;
+    this.courseSubjectOptions.set([]);
+    this.courseSubjectLoadError.set(null);
+    this.assignedTeacherLabel.set(null);
+    this.noTeacherWarning.set(null);
+    // Sin emitEvent: el cambio de curso ya invalidó la materia y su docente.
+    this.createForm.controls.course_subject_id.setValue('', { emitEvent: false });
+    if (courseId) {
+      this.loadCourseSubjects(courseId, requestId);
+    }
+  }
+
   protected openCreateDialog(): void {
     this.createError.set(null);
     this.timeRangeError.set(null);
     const courseFromFilter = this.filterForm.controls.course_id.value;
     this.createCourseFromFilter.set(!!courseFromFilter);
-    this.createForm.reset(
-      {
-        course_id: courseFromFilter,
-        course_subject_id: '',
-        day_of_week: '1',
-        starts_at: '08:00',
-        ends_at: '09:00',
-      },
-      { emitEvent: false },
-    );
-    this.assignedTeacherLabel.set(null);
-    this.noTeacherWarning.set(null);
-    this.courseSubjectOptions.set([]);
+    // El reset emite: course_id dispara selectCreateCourse() y carga las materias
+    // tanto si el curso viene del filtro como si se elige dentro del modal.
+    this.createForm.reset({
+      course_id: courseFromFilter,
+      course_subject_id: '',
+      day_of_week: '1',
+      starts_at: '08:00',
+      ends_at: '09:00',
+    });
     const yearId = this.filterForm.controls.school_year_id.value;
     if (yearId) {
       this.loadCoursesForCreate(yearId);
-    }
-    if (courseFromFilter) {
-      this.loadCourseSubjects(courseFromFilter);
     }
     this.createOpen.set(true);
   }
@@ -509,18 +526,27 @@ export class ScheduleSlotsListComponent {
       });
   }
 
-  private loadCourseSubjects(courseId: string): void {
+  private loadCourseSubjects(courseId: string, requestId: number): void {
     fetchAllPages<CourseSubjectResponse>(
       (page) => this.enrollment.listCourseSubjects(courseId, { page, page_size: PAGE_SIZE }),
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (courseSubjects) => {
+          if (requestId !== this.subjectRequestId) return;
           this.courseSubjectOptions.set(
             courseSubjects.map((cs) => ({
               value: cs.id,
               label: cs.subject?.name ?? 'Materia',
             })),
+          );
+          this.courseSubjectLoadError.set(null);
+        },
+        error: (err) => {
+          if (requestId !== this.subjectRequestId) return;
+          this.courseSubjectOptions.set([]);
+          this.courseSubjectLoadError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar las materias del curso.'),
           );
         },
       });
