@@ -160,5 +160,7 @@ conservar la base.
 
 ## Referencias
 
+- `docs/operacion-lan.md` — hoja rápida para el técnico del colegio (arranque,
+  día a día, backups y recuperación de contraseña).
 - ADR-0017 — empaquetado Docker y despliegue tras reverse proxy.
 - `tools/scripts/README.md` — detalle de scripts y variables.
