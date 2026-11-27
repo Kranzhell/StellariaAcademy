@@ -218,6 +218,7 @@
             label="Correo"
             type="email"
             autocomplete="email"
+            [helperText]="fieldError(createForm.controls.email, { email: 'Escribe un correo válido, p. ej. nombre@colegio.gob.ve.' }) ?? 'Opcional.'"
             [invalid]="createForm.controls.email.invalid && createForm.controls.email.touched"
             [touched]="createForm.controls.email.touched"
             [formControl]="createForm.controls.email" />

@@ -108,7 +108,7 @@
             type="email"
             autocomplete="email"
             [required]="accountEnabled()"
-            helperText="Si creas la cuenta de acceso, será el correo de esa cuenta."
+            [helperText]="fieldError(personForm.controls.email, { email: 'Escribe un correo válido, p. ej. nombre@colegio.gob.ve.' }) ?? 'Si creas la cuenta de acceso, será el correo de esa cuenta.'"
             [invalid]="personForm.controls.email.invalid && personForm.controls.email.touched"
             [touched]="personForm.controls.email.touched"
             [formControl]="personForm.controls.email" />

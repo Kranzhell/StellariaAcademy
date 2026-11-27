@@ -34,6 +34,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
 import { IntegerMaskDirective } from '@shared/masks/integer.mask.directive';
+import { integerValidator } from '@core/validators/form.validators';
 
 const PAGE_SIZE = 25;
 
@@ -143,7 +144,9 @@ export class CoursesListComponent {
     {
       school_year_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
       academic_level_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-      max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
+      max_capacity: new FormControl<number | null>(30, {
+        validators: [Validators.required, Validators.min(1), integerValidator(1, 999)],
+      }),
       homeroom_teacher_id: new FormControl('', { nonNullable: true }),
       assistant_teacher_id: new FormControl('', { nonNullable: true }),
       substitute_teacher_id: new FormControl('', { nonNullable: true }),

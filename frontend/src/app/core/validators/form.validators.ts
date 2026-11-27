@@ -38,6 +38,16 @@ export function integerValidator(min: number, max: number): ValidatorFn {
   };
 }
 
+/** Teléfono venezolano: 7–15 dígitos, separadores `-`/`.`/espacio y `+` inicial. */
+export function phoneValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const value = String(control.value ?? '').trim();
+    if (!value) return null;
+    const valid = /^\+?[\d\s.-]+$/.test(value) && /\d{7,15}/.test(value.replace(/\D/g, ''));
+    return valid ? null : { phoneFormat: true };
+  };
+}
+
 /** `ends_at` debe ser estrictamente posterior a `starts_at` (`HH:MM`). */
 export function timeOrderValidator(startField: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {

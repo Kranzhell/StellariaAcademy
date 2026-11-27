@@ -139,7 +139,7 @@
                 [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'setup-email-error' : null" />
               @if (form.controls.email.invalid && form.controls.email.touched) {
                 <p id="setup-email-error" class="text-xs text-(--stl-danger)">
-                  {{ form.controls.email.hasError('required') ? 'El correo es obligatorio' : 'Formato de correo inválido' }}
+                  {{ fieldError(form.controls.email, { required: 'El correo es obligatorio', email: 'Escribe un correo válido, p. ej. nombre@colegio.gob.ve.' }) }}
                 </p>
               }
             </div>

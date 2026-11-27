@@ -28,6 +28,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
 import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
+import { phoneValidator, trimmedRequired } from '@core/validators/form.validators';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
@@ -93,8 +94,14 @@ export class PersonEditDialogComponent {
   protected readonly documentError = signal<string | null>(null);
 
   protected readonly form = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    first_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
+    last_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
@@ -103,7 +110,7 @@ export class PersonEditDialogComponent {
     birth_date: new FormControl('', { nonNullable: true }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     address: new FormControl('', { nonNullable: true }),
   });
 

@@ -13,6 +13,7 @@ import { Permission, Role } from '@core/auth/permissions';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
+import { timeOrderValidator } from '@core/validators/form.validators';
 import { personDisplayName } from '@core/utils/person-name';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
@@ -170,7 +171,10 @@ export class ScheduleSlotsListComponent {
       validators: [Validators.required],
     }),
     starts_at: new FormControl('08:00', { nonNullable: true, validators: [Validators.required] }),
-    ends_at: new FormControl('09:00', { nonNullable: true, validators: [Validators.required] }),
+    ends_at: new FormControl('09:00', {
+      nonNullable: true,
+      validators: [Validators.required, timeOrderValidator('starts_at')],
+    }),
   });
 
   constructor() {

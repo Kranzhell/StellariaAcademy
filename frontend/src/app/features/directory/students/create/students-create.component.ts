@@ -18,6 +18,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Permission } from '@core/auth/permissions';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
+import { fieldError, phoneValidator, trimmedRequired } from '@core/validators/form.validators';
 import { SessionService } from '@core/session/session.service';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
@@ -131,8 +132,8 @@ const STEP_BY_CODE: Readonly<Record<string, number>> = {
 
 function guardianForm(isPrimary: boolean, document?: GuardianDocument): GuardianForm {
   return new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
+    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
     document_type: new FormControl<DocumentType>(document?.document_type ?? 'V', {
       nonNullable: true,
     }),
@@ -142,7 +143,7 @@ function guardianForm(isPrimary: boolean, document?: GuardianDocument): Guardian
     }),
     relationship: new FormControl<GuardianRelationship>('tutor', { nonNullable: true }),
     occupation: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     is_primary: new FormControl(isPrimary, { nonNullable: true }),
     can_pick_up: new FormControl(false, { nonNullable: true }),
@@ -210,15 +211,17 @@ export class StudentsCreateComponent {
   protected readonly errorStep = signal<number | null>(null);
 
   protected readonly personId = signal<string | null>(null);
+  protected readonly fieldError = fieldError;
+
   protected readonly studentForm = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
+    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', { nonNullable: true }),
     birth_date: new FormControl('', { nonNullable: true, validators: [ageRangeValidator(2, 18)] }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     admission_date: new FormControl('', { nonNullable: true, validators: [maxFutureDateValidator()] }),
   });

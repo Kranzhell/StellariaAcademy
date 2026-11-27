@@ -18,6 +18,7 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { maxFutureDateValidator } from '@core/validators/date.validators';
+import { phoneValidator, trimmedRequired } from '@core/validators/form.validators';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
@@ -159,14 +160,20 @@ export class StudentDetailComponent {
 
   /** Alta de un representante nuevo y su vínculo en un solo paso. */
   protected readonly createGuardianForm = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    first_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
+    last_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
     document_type: new FormControl('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
       validators: [documentNumberValidator()],
     }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     occupation: new FormControl('', { nonNullable: true }),
     relationship: new FormControl('', { nonNullable: true, validators: [Validators.required] }),

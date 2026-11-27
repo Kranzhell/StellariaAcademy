@@ -20,6 +20,7 @@ import {
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
+import { trimmedRequired } from '@core/validators/form.validators';
 
 const PAGE_SIZE = 25;
 
@@ -74,7 +75,7 @@ export class SubjectsListComponent {
   protected readonly createFormId = 'create-subject-form';
 
   protected readonly createForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
     is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({

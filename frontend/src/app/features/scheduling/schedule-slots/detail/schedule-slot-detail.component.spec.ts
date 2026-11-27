@@ -169,7 +169,7 @@ describe('ScheduleSlotDetailComponent', () => {
       component['submitEdit']();
       fixture.detectChanges();
 
-      expect(component['editTimeError']()).toContain('posterior');
+      expect(component['editForm'].controls.ends_at.hasError('timeOrder')).toBe(true);
       http.expectNone(
         (r) =>
           r.url === `${environment.apiBaseUrl}/schedule-slots/${SLOT_ID}` &&

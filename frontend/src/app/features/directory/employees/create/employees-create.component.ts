@@ -5,7 +5,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { usernameValidator } from '@core/validators/form.validators';
+import {
+  fieldError,
+  phoneValidator,
+  trimmedRequired,
+  usernameValidator,
+} from '@core/validators/form.validators';
 import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { DirectoryService } from '@features/directory/directory.service';
@@ -106,9 +111,17 @@ export class EmployeesCreateComponent {
   protected readonly created = signal<CreateEmployeeFullResponse | null>(null);
   protected readonly tempDialogOpen = signal(false);
 
+  protected readonly fieldError = fieldError;
+
   protected readonly personForm = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    last_names: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    first_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
+    last_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
@@ -120,7 +133,7 @@ export class EmployeesCreateComponent {
     }),
     gender: new FormControl<GenderType>('unspecified', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     employee_type: new FormControl<EmployeeType>('teacher', { nonNullable: true }),
     employee_code: new FormControl('', { nonNullable: true }),

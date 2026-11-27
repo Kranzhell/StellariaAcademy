@@ -249,7 +249,7 @@ describe('EmployeeDetailComponent', () => {
       expect(dialog).not.toBeNull();
       const document = dialog.query(By.css('#person-edit-document-number'))
         .nativeElement as HTMLInputElement;
-      expect(document.value).toBe('12345678');
+      expect(document.value).toBe('12.345.678');
       document.value = '12.345.679';
       document.dispatchEvent(new Event('input'));
       fixture.detectChanges();
@@ -258,7 +258,7 @@ describe('EmployeeDetailComponent', () => {
       fixture.detectChanges();
       const req = http.expectOne(`${environment.apiBaseUrl}/people/${employee.person_id}`);
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body.document_number).toBe('12.345.679');
+      expect(req.request.body.document_number).toBe('12345679');
       expect(req.request.body.document_type).toBe('V');
       req.flush({ ...employee.person, document_number: '12345679' });
       fixture.detectChanges();

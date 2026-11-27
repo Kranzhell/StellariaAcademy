@@ -6,7 +6,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AppError } from '@core/errors/app-error';
 import { SessionService } from '@core/session/session.service';
-import { matchPasswordValidator, usernameValidator } from '@core/validators/form.validators';
+import {
+  fieldError,
+  matchPasswordValidator,
+  trimmedRequired,
+  usernameValidator,
+} from '@core/validators/form.validators';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
@@ -58,9 +63,11 @@ export class SetupComponent {
   readonly logoUrl = signal<string | null>(null);
   readonly logoEtag = signal<string | null>(null);
 
+  readonly fieldError = fieldError;
+
   readonly form = this.fb.nonNullable.group({
-    first_names: ['', [Validators.required, Validators.maxLength(100)]],
-    last_names: ['', [Validators.required, Validators.maxLength(100)]],
+    first_names: ['', [Validators.required, Validators.maxLength(100), trimmedRequired]],
+    last_names: ['', [Validators.required, Validators.maxLength(100), trimmedRequired]],
     username: ['', [Validators.required, usernameValidator]],
     email: ['', [Validators.required, Validators.email]],
     document_type: ['V'],

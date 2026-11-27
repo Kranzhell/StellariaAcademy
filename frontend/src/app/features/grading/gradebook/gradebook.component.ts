@@ -28,6 +28,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { GradeCellMenuComponent, GradeMenuOption } from './grade-cell-menu.component';
 import { AuditSection, GradebookAuditSectionComponent } from './gradebook-audit-section.component';
+import { trimmedRequired } from '@core/validators/form.validators';
 
 /** Orden canónico EBRA: E → B → R → A (docs/design-system.md). */
 const EBRA_OPTIONS: readonly GradeMenuOption[] = [
@@ -224,7 +225,7 @@ export class GradebookComponent implements OnInit {
   protected readonly createForm = new FormGroup({
     title: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(150)],
+      validators: [Validators.required, Validators.maxLength(150), trimmedRequired],
     }),
     description: new FormControl('', { nonNullable: true }),
   });
@@ -236,7 +237,7 @@ export class GradebookComponent implements OnInit {
   protected readonly editForm = new FormGroup({
     title: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(150)],
+      validators: [Validators.required, Validators.maxLength(150), trimmedRequired],
     }),
     description: new FormControl('', { nonNullable: true }),
   });

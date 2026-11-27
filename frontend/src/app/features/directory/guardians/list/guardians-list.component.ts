@@ -15,6 +15,7 @@ import {
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
+import { fieldError, phoneValidator, trimmedRequired } from '@core/validators/form.validators';
 import { DirectoryService } from '@features/directory/directory.service';
 import {
   CreateGuardianRequest,
@@ -108,16 +109,24 @@ export class GuardiansListComponent {
   /** Coincidencia pasiva de la cédula escrita en el formulario. */
   protected readonly documentMatch = signal<PersonSearchHit | null>(null);
 
+  protected readonly fieldError = fieldError;
+
   protected readonly createForm = new FormGroup({
-    first_names: new FormControl('', { nonNullable: true }),
-    last_names: new FormControl('', { nonNullable: true }),
+    first_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
+    last_names: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, trimmedRequired],
+    }),
     document_type: new FormControl<DocumentType>('V', { nonNullable: true }),
     document_number: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, documentNumberValidator()],
     }),
     occupation: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
+    phone: new FormControl('', { nonNullable: true, validators: [phoneValidator()] }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
   });
 

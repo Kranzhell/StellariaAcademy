@@ -22,6 +22,7 @@ import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
+import { trimmedRequired } from '@core/validators/form.validators';
 
 @Component({
   selector: 'stl-subject-detail',
@@ -60,7 +61,7 @@ export class SubjectDetailComponent {
   protected readonly editFormId = 'edit-subject-form';
 
   protected readonly editForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, trimmedRequired] }),
     is_specialty: new FormControl(false, { nonNullable: true }),
     report_card_order: new FormControl<number | null>(null),
     scope: new FormGroup({

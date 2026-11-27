@@ -12,6 +12,7 @@ import { getApiErrorStatus, getApiErrorCode, getApiErrorMessage } from '@core/er
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
+import { timeOrderValidator } from '@core/validators/form.validators';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
@@ -91,7 +92,10 @@ export class ScheduleSlotDetailComponent {
     term_id: new FormControl(''),
     day_of_week: new FormControl<string>('1', { nonNullable: true, validators: [Validators.required] }),
     starts_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    ends_at: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    ends_at: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, timeOrderValidator('starts_at')],
+    }),
   });
 
   // ── Estado del modal eliminar ──────────────────────────

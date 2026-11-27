@@ -316,7 +316,7 @@ describe('ScheduleSlotsListComponent', () => {
     );
     component['submitCreate']();
     fixture.detectChanges();
-    expect(component['timeRangeError']()).toContain('posterior');
+    expect(component['createForm'].controls.ends_at.hasError('timeOrder')).toBe(true);
     http.expectNone((r) => r.url === api('/schedule-slots') && r.method === 'POST');
   });
 

@@ -47,6 +47,7 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
 import { IntegerMaskDirective } from '@shared/masks/integer.mask.directive';
+import { integerValidator } from '@core/validators/form.validators';
 
 const ROLE_LABEL: Readonly<Record<string, string>> = {
   primary: 'Principal',
@@ -158,7 +159,9 @@ export class CourseDetailComponent {
 
   protected readonly editForm = new FormGroup(
     {
-      max_capacity: new FormControl<number | null>(30, { validators: [Validators.required, Validators.min(1)] }),
+      max_capacity: new FormControl<number | null>(30, {
+        validators: [Validators.required, Validators.min(1), integerValidator(1, 999)],
+      }),
       homeroom_teacher_id: new FormControl('', { nonNullable: true }),
       assistant_teacher_id: new FormControl('', { nonNullable: true }),
       substitute_teacher_id: new FormControl('', { nonNullable: true }),
