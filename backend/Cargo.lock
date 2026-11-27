@@ -4761,6 +4761,7 @@ dependencies = [
  "tracing",
  "typst",
  "typst-pdf",
+ "url",
  "uuid",
  "validator",
 ]

@@ -48,6 +48,7 @@ required-features = []
 # `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
 # switch to `testing` to get them, at the cost of a slower first `cargo test`.
 loco-rs = { workspace = true, features = ["testing-core"] }
+url = "2"
 
 # Dependencies build without debug info. Your own crates keep it, so
 # breakpoints and backtraces in app code work as before; this roughly halves
