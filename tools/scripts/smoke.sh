@@ -23,6 +23,8 @@
 #     lectura histórica de años cerrados (ADR-0025).
 #   - La vista previa de clonación de estructura responde en solo lectura y
 #     valida origen/distinto y destino planned sin mutar la seed (ADR-0026).
+#   - La vista previa de promoción de año responde en solo lectura, valida
+#     400/404/409 y expone el plan completo contra un año temporal (ADR-0027).
 #
 # Dos modos:
 #   1. Local (por defecto): compila el binario, lo arranca con LOCO_ENV=production
@@ -436,6 +438,45 @@ else
     expect_status "GET preview con origen inexistente" 404 "$code"
   else
     ko "sin año no se puede verificar la vista previa de clonación"
+  fi
+
+  echo "→ Verificando vista previa de promoción de año (solo lectura, sin mutar la seed)…"
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" ]]; then
+    # Origen = destino: validación de forma antes de cualquier consulta.
+    code=$(curl_auth -o "$WORK/promote-year-preview.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/promote-year/preview?source_school_year_id=$YEAR_ID")
+    expect_status "GET /school-years/{id}/promote-year/preview" 400 "$code"
+    expect_contains "preview valida origen distinto del destino" '"validation_error"' "$WORK/promote-year-preview.json"
+
+    # Origen inexistente: 404 sin escribir nada.
+    code=$(curl_auth -o "$WORK/promote-year-missing.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/promote-year/preview?source_school_year_id=00000000-0000-0000-0000-000000000000")
+    expect_status "GET promote-year/preview con origen inexistente" 404 "$code"
+
+    # Año auxiliar (no sembrado) para probar un origen no cerrado sin tocar
+    # las filas de la seed ni sus transiciones. Se reutiliza si ya existe.
+    code=$(curl_auth -o "$WORK/promote-years.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years?page=1&page_size=50")
+    expect_status "GET /school-years (para año auxiliar)" 200 "$code"
+    SCRATCH_YEAR_ID=$(jq -r --arg year "$YEAR_ID" \
+      '.items[] | select(.id != $year) | .id' "$WORK/promote-years.json" | head -1)
+    if [[ -z "$SCRATCH_YEAR_ID" ]]; then
+      code=$(curl_auth -o "$WORK/promote-year-scratch.json" -w '%{http_code}' -X POST \
+        -H 'Content-Type: application/json' -d '{"year_start":2099}' \
+        "$BASE/api/v1/school-years")
+      expect_status "POST /school-years (año auxiliar)" 201 "$code"
+      SCRATCH_YEAR_ID=$(jq -r '.id // empty' "$WORK/promote-year-scratch.json")
+    fi
+    if [[ -n "$SCRATCH_YEAR_ID" ]]; then
+      code=$(curl_auth -o "$WORK/promote-year-open.json" -w '%{http_code}' \
+        "$BASE/api/v1/school-years/$YEAR_ID/promote-year/preview?source_school_year_id=$SCRATCH_YEAR_ID")
+      expect_status "GET promote-year/preview con origen abierto" 409 "$code"
+      expect_contains "origen abierto se rechaza" '"source_year_not_closed"' "$WORK/promote-year-open.json"
+    else
+      ko "no se pudo crear el año temporal para la preview de promoción"
+    fi
+  else
+    ko "sin año no se puede verificar la vista previa de promoción"
   fi
 
   echo "→ Verificando contrato de lectura histórica en Calificaciones…"
