@@ -17,6 +17,7 @@ pub mod specialists;
 pub mod status;
 pub mod subjects;
 pub mod teacher_assignments;
+pub mod year_close;
 
 use std::collections::{HashMap, HashSet};
 

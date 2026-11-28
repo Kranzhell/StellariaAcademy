@@ -245,6 +245,35 @@ pub struct CloseImpactResponse {
     pub enrollments_without_result: u64,
 }
 
+/// Estudiante de Primaria sin literal integral completo al cerrar el año
+/// (ADR-0025). La lista del checklist se acota a 10 entradas.
+#[derive(Debug, Serialize)]
+pub struct YearCloseUnresolvedEnrollment {
+    pub enrollment_id: Uuid,
+    pub student_name: String,
+    pub reason: String,
+}
+
+/// Resumen proyectado de resoluciones de matrícula.
+#[derive(Debug, Serialize)]
+pub struct YearCloseProjected {
+    pub promoted: u64,
+    pub repeating: u64,
+    pub graduated: u64,
+    pub unresolved: u64,
+}
+
+/// Impacto real de cerrar un año escolar. Solo lectura; no dispara el cierre.
+#[derive(Debug, Serialize)]
+pub struct YearCloseImpactResponse {
+    pub open_terms: u64,
+    pub draft_evaluations: u64,
+    pub primary_without_integral: u64,
+    pub total_unresolved: u64,
+    pub unresolved_enrollments: Vec<YearCloseUnresolvedEnrollment>,
+    pub projected: YearCloseProjected,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AcademicLevelResponse {
     pub id: Uuid,

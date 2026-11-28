@@ -769,6 +769,146 @@ async fn close_impact_returns_not_found_for_unknown_year_or_term() {
 }
 
 #[tokio::test]
+async fn year_close_impact_reports_drafts_unresolved_and_projected_resolutions() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let year = create_year(&app, &token, json!({ "year_start": 2027 })).await;
+    let year_id = year["id"].as_str().expect("year id").to_string();
+    patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "active" }),
+    )
+    .await;
+
+    let terms = terms_of_year(&app, &token, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        let (status, body) = patch_json(
+            &app,
+            &format!("/api/v1/school-years/{year_id}/terms/{term_id}"),
+            &token,
+            json!({ "is_open": true }),
+        )
+        .await;
+        assert_eq!(status, 200, "abrir lapso: {body}");
+    }
+
+    let teacher = create_employee(&app, &token, "DOC-CIERA", "teacher").await;
+    let level = level_by_number(&app, &token, "primary", 3).await;
+    let subject = create_subject(&app, &token, "Impacto Cierre", false).await;
+    let course = create_course(&app, &token, &year_id, &level, Some(&teacher)).await;
+    let course_subject = add_course_subject(&app, &token, &course, &subject, None).await;
+    let course_subject_id = course_subject.id.to_string();
+    let (teacher_token, _) = teacher_session_with_id(&app, &teacher, "doc-cierra@test.edu").await;
+
+    let without_notes = create_student(&app, &token, "EST-CIERA-SIN").await;
+    let without_notes_enrollment = create_enrollment(&app, &token, &without_notes, &course).await;
+    let with_notes = create_student(&app, &token, "EST-CIERA-CON").await;
+    let with_notes_enrollment = create_enrollment(&app, &token, &with_notes, &course).await;
+
+    for term_id in &term_ids {
+        let evaluation = create_evaluation(
+            &app,
+            &teacher_token,
+            &course_subject_id,
+            term_id,
+            "Indicador de cierre",
+            None,
+        )
+        .await;
+        publish(&app, &teacher_token, &id_of(&evaluation)).await;
+        let (status, body) = put_ebra(
+            &app,
+            &teacher_token,
+            &id_of(&evaluation),
+            &with_notes_enrollment,
+            "E",
+        )
+        .await;
+        assert_eq!(status, 200, "nota EBRA: {body}");
+    }
+    create_evaluation(
+        &app,
+        &teacher_token,
+        &course_subject_id,
+        &term_ids[0],
+        "Borrador visible",
+        None,
+    )
+    .await;
+
+    let (status, body) = get_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}/close-impact"),
+        &token,
+    )
+    .await;
+    assert_eq!(status, 200, "close-impact de año: {body}");
+    assert_eq!(body["open_terms"], 3, "{body}");
+    assert_eq!(body["draft_evaluations"], 1, "{body}");
+    assert_eq!(body["primary_without_integral"], 1, "{body}");
+    assert_eq!(body["total_unresolved"], 1, "{body}");
+    assert_eq!(body["projected"]["promoted"], 1, "{body}");
+    assert_eq!(body["projected"]["repeating"], 1, "{body}");
+    assert_eq!(body["projected"]["graduated"], 0, "{body}");
+    assert_eq!(body["projected"]["unresolved"], 1, "{body}");
+    assert_eq!(
+        body["unresolved_enrollments"][0]["enrollment_id"],
+        without_notes_enrollment
+    );
+    assert_eq!(
+        body["unresolved_enrollments"][0]["reason"],
+        "missing_term_results"
+    );
+}
+
+#[tokio::test]
+async fn year_close_impact_requires_academic_calendar_manage_permission() {
+    let app = TestApp::spawn().await;
+    let director = login_token(&app).await;
+    let year = create_year(&app, &director, json!({ "year_start": 2028 })).await;
+    let year_id = year["id"].as_str().expect("year id");
+    let path = format!("/api/v1/school-years/{year_id}/close-impact");
+
+    let coordinator = create_employee(&app, &director, "COORD-CIERA", "coordinator").await;
+    let teacher = create_employee(&app, &director, "DOC-CIERA-RBAC", "teacher").await;
+    let administrative = create_employee(&app, &director, "ADM-CIERA", "administrative").await;
+    for (label, employee, email, expected) in [
+        ("director", None, "director-ciera@test.edu", 200),
+        (
+            "coordinator",
+            Some(coordinator.as_str()),
+            "coordinator-ciera@test.edu",
+            200,
+        ),
+        (
+            "teacher",
+            Some(teacher.as_str()),
+            "teacher-ciera@test.edu",
+            403,
+        ),
+        (
+            "administrative",
+            Some(administrative.as_str()),
+            "administrative-ciera@test.edu",
+            403,
+        ),
+    ] {
+        let token = match employee {
+            Some(employee) => session_for(&app, employee, email).await,
+            None => director.clone(),
+        };
+        let (status, body) = get_json(&app, &path, &token).await;
+        assert_eq!(status, expected, "{label}: {body}");
+    }
+}
+
+#[tokio::test]
 async fn closing_a_school_year_consolidates_open_terms_then_annual_results() {
     let app = TestApp::spawn().await;
     let token = login_token(&app).await;

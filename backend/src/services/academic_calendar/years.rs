@@ -19,12 +19,14 @@ use crate::{
     },
     services::{
         audit::{self, AuditActor, action},
+        enrollments::year_close,
         grading,
     },
     views::{
         academic_calendar::{
             CreateSchoolYearRequest, ListSchoolYearsQuery, SchoolYearResponse,
-            UpdateSchoolYearRequest, parse_status, status_to_str,
+            UpdateSchoolYearRequest, YearCloseImpactResponse, YearCloseProjected,
+            YearCloseUnresolvedEnrollment, parse_status, status_to_str,
         },
         common::Page,
         grading::AnnualCalculationResponse,
@@ -189,6 +191,39 @@ pub async fn list(
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SchoolYearResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
     response_with_counts(&ctx.db, &year).await
+}
+
+/// Impacto real de cerrar un año (ADR-0025): checklist antes de la confirmación.
+///
+/// Solo lectura y con la misma proyección que usa la transacción de cierre.
+///
+/// # Errors
+///
+/// `404` si el año no existe; cuando falla alguna consulta.
+pub async fn close_impact(ctx: &AppContext, id: Uuid) -> Result<YearCloseImpactResponse> {
+    let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
+    let projection = year_close::project(&ctx.db, year.id).await?;
+    Ok(YearCloseImpactResponse {
+        open_terms: projection.open_terms,
+        draft_evaluations: projection.draft_evaluations,
+        primary_without_integral: projection.primary_without_integral,
+        total_unresolved: projection.total_unresolved,
+        unresolved_enrollments: projection
+            .unresolved_enrollments
+            .into_iter()
+            .map(|item| YearCloseUnresolvedEnrollment {
+                enrollment_id: item.enrollment_id,
+                student_name: item.student_name,
+                reason: item.reason.as_str().to_string(),
+            })
+            .collect(),
+        projected: YearCloseProjected {
+            promoted: projection.promoted,
+            repeating: projection.repeating,
+            graduated: projection.graduated,
+            unresolved: projection.total_unresolved,
+        },
+    })
 }
 
 /// Edita fechas y aplica transiciones de estado unidireccionales.

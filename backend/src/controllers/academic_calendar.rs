@@ -69,6 +69,17 @@ async fn update_school_year(
     format::json(years::update(&ctx, id, &params, &actor).await?)
 }
 
+/// Vista previa del impacto de cerrar el año (ADR-0025). Mismo permiso que
+/// `update_school_year` porque anticipa una operación irreversible.
+#[debug_handler]
+async fn close_year_impact(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    _: RequirePermission<AcademicCalendarManage>,
+) -> Result<Response> {
+    format::json(years::close_impact(&ctx, id).await?)
+}
+
 /// Consolidación anual de oficina: idempotente, sin mutar el estado del año.
 #[debug_handler]
 async fn consolidate_annual_results(
@@ -165,6 +176,7 @@ pub fn routes() -> Routes {
             "/school-years/{id}",
             get(get_school_year).patch(update_school_year),
         )
+        .add("/school-years/{id}/close-impact", get(close_year_impact))
         .add(
             "/school-years/{id}/annual-results/calculate",
             post(consolidate_annual_results),

@@ -94,6 +94,27 @@ impl Model {
             .await?)
     }
 
+    /// Resultados de lapso de un conjunto de matrículas en una sola consulta.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_for_enrollments(
+        db: &impl ConnectionTrait,
+        enrollment_ids: &[Uuid],
+    ) -> ModelResult<Vec<Self>> {
+        if enrollment_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(Entity::find()
+            .filter(Column::EnrollmentId.is_in(enrollment_ids.to_vec()))
+            .order_by_asc(Column::EnrollmentId)
+            .order_by_asc(Column::CourseSubjectId)
+            .order_by_asc(Column::TermId)
+            .all(db)
+            .await?)
+    }
+
     /// Lista los resultados de lapso de una materia de curso en todas sus
     /// matrículas, ordenados por matrícula y lapso.
     ///

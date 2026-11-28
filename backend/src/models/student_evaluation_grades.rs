@@ -171,6 +171,35 @@ impl Model {
             .collect())
     }
 
+    /// Notas válidas de un conjunto de materias de curso en una sola consulta.
+    ///
+    /// Versión set-based de [`Self::list_valid_for_course_subject`], usada por
+    /// la proyección de cierre de año (sin N+1 por materia).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_valid_for_course_subjects(
+        db: &impl ConnectionTrait,
+        course_subject_ids: &[Uuid],
+    ) -> ModelResult<Vec<Self>> {
+        if course_subject_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = Entity::find()
+            .filter(Column::CourseSubjectId.is_in(course_subject_ids.to_vec()))
+            .filter(Column::VoidedAt.is_null())
+            .find_also_related(evaluations::Entity)
+            .filter(evaluations::Column::DeletedAt.is_null())
+            .filter(
+                evaluations::Column::Status
+                    .is_in([EvaluationStatus::Published, EvaluationStatus::Closed]),
+            )
+            .all(db)
+            .await?;
+        Ok(rows.into_iter().map(|(grade, _)| grade).collect())
+    }
+
     /// Indica si el estudiante tiene alguna nota (vigente o anulada) en la
     /// evaluación. Se usa para distinguir "nunca calificado" de "ya anulado".
     ///
