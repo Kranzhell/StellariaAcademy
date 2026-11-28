@@ -2307,6 +2307,76 @@ async fn report_pdf_batch_returns_all_students_and_rejects_empty_section() {
 }
 
 #[tokio::test]
+async fn historical_enrollments_keep_report_cards_and_gradebook_readable() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let (term_id, _third, _teacher, course, enrollment_id, year_id, _writer) =
+        report_pdf_fixture(&app, &director, "HIST").await;
+
+    let promoted_student = create_student(&app, &director, "EST-PDF-HIST-P").await;
+    let promoted_enrollment = create_enrollment(&app, &director, &promoted_student, &course).await;
+    let excluded_student = create_student(&app, &director, "EST-PDF-HIST-W").await;
+    let excluded_enrollment = create_enrollment(&app, &director, &excluded_student, &course).await;
+    close_year(&app, &director, &year_id).await;
+
+    // Simula la resolución de ADR-0025 sobre la base (todas nacieron `active`):
+    // promovida, repitente y cancelada. La última no debe imprimirse.
+    for (id, status) in [
+        (&enrollment_id, EnrollmentStatus::Promoted),
+        (&promoted_enrollment, EnrollmentStatus::Repeating),
+        (&excluded_enrollment, EnrollmentStatus::Cancelled),
+    ] {
+        enrollment_entity::ActiveModel {
+            id: ActiveValue::Set(uuid(id)),
+            status: ActiveValue::Set(status),
+            ..Default::default()
+        }
+        .update(&app.app_context.db)
+        .await
+        .expect("enrollment status should be updated");
+    }
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/report-cards/pdf?term_id={term_id}"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    assert!(response.as_bytes().starts_with(b"%PDF-"));
+
+    let (key, value) = header(&director);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course}/subjects?page=1&page_size=100"
+        ))
+        .add_header(key, value)
+        .await;
+    let subjects = body_json(&response.text());
+    let course_subject_id = subjects["items"][0]["id"]
+        .as_str()
+        .expect("course subject")
+        .to_string();
+    let (status, gradebook_body) = gradebook(&app, &director, &course_subject_id, &term_id).await;
+    assert_eq!(status, 200, "planilla histórica: {gradebook_body}");
+    let rows = gradebook_body["enrollments"]
+        .as_array()
+        .expect("enrollments in gradebook");
+    assert_eq!(
+        rows.len(),
+        2,
+        "solo promovida y repitente: {gradebook_body}"
+    );
+    assert!(
+        rows.iter()
+            .all(|row| row["status"] == "promoted" || row["status"] == "repeating")
+    );
+}
+
+#[tokio::test]
 async fn report_pdf_is_restricted_to_the_homeroom_teacher() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;

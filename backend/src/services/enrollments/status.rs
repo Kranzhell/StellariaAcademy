@@ -9,18 +9,9 @@
 //!
 //! La promoción en lote es más estrecha todavía: solo `promoted`/`repeating`.
 
-use sea_orm::ColumnTrait;
-
 use crate::models::_entities::sea_orm_active_enums::EnrollmentStatus;
-use crate::models::enrollments::Column;
 
-/// Estados que participan en lecturas históricas (todo salvo bajas).
-pub const REPORTABLE_STATUSES: [EnrollmentStatus; 4] = [
-    EnrollmentStatus::Active,
-    EnrollmentStatus::Promoted,
-    EnrollmentStatus::Repeating,
-    EnrollmentStatus::Graduated,
-];
+pub use crate::models::enrollments::{REPORTABLE_STATUSES, reportable_status_condition};
 
 /// Estados que pueden promoverse en lote al año siguiente.
 pub const PROMOTABLE_STATUSES: [EnrollmentStatus; 2] =
@@ -30,16 +21,6 @@ pub const PROMOTABLE_STATUSES: [EnrollmentStatus; 2] =
 #[must_use]
 pub fn is_reportable(status: EnrollmentStatus) -> bool {
     REPORTABLE_STATUSES.contains(&status)
-}
-
-/// Condición SeaORM reutilizable en los scopes históricos.
-#[must_use]
-pub fn reportable_status_condition() -> sea_orm::Condition {
-    sea_orm::Condition::any()
-        .add(Column::Status.eq(EnrollmentStatus::Active))
-        .add(Column::Status.eq(EnrollmentStatus::Promoted))
-        .add(Column::Status.eq(EnrollmentStatus::Repeating))
-        .add(Column::Status.eq(EnrollmentStatus::Graduated))
 }
 
 #[cfg(test)]

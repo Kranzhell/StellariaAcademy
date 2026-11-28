@@ -85,7 +85,7 @@ pub async fn course_pdf(
     // Rechazo temprano: sin `limit` se descargaría el curso completo y el
     // contexto crecería sin cota. El COUNT es indexado y no carga filas.
     if range.limit.is_none() {
-        let total = enrollments::Model::count_active_in_course(&ctx.db, course_id).await?;
+        let total = enrollments::Model::count_reportable_in_course(&ctx.db, course_id).await?;
         if total > MAX_BATCH_REPORT_CARDS {
             return Err(errors::too_many_enrollments(MAX_BATCH_REPORT_CARDS));
         }

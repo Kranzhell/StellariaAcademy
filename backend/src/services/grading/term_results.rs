@@ -421,7 +421,7 @@ async fn persist_result(
     Ok(())
 }
 
-/// Matrículas activas de un curso.
+/// Matrículas activas de un curso (escritura de calificaciones).
 pub(crate) async fn list_active_enrollments(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -430,6 +430,26 @@ pub(crate) async fn list_active_enrollments(
         .filter(enrollments::Column::CourseId.eq(course_id))
         .filter(enrollments::Column::DeletedAt.is_null())
         .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .all(db)
+        .await?)
+}
+
+/// Matrículas legibles de un curso (planilla histórica, ADR-0025).
+///
+/// Solo para lectura: las escrituras siguen usando [`list_active_enrollments`]
+/// y el bloqueo `school_year_closed`.
+///
+/// # Errors
+///
+/// Cuando falla la consulta.
+pub(crate) async fn list_reportable_enrollments(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+) -> Result<Vec<enrollments::Model>> {
+    Ok(enrollments::Entity::find()
+        .filter(enrollments::Column::CourseId.eq(course_id))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .filter(enrollments::reportable_status_condition())
         .all(db)
         .await?)
 }

@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{EnrollmentStatus, EvaluationStatus, GradingRegimeType},
+        _entities::sea_orm_active_enums::{EvaluationStatus, GradingRegimeType},
         academic_levels, academic_terms, course_subjects, courses, employees, enrollments,
         evaluations, people, school_years, student_evaluation_grades, subjects,
         teacher_assignments, term_subject_results,
@@ -110,7 +110,7 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
     } else {
         let rows = enrollments::Entity::find()
             .filter(enrollments::Column::CourseId.is_in(course_ids.clone()))
-            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+            .filter(enrollments::reportable_status_condition())
             .filter(enrollments::Column::DeletedAt.is_null())
             .all(&ctx.db)
             .await?;

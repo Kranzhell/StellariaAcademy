@@ -9,12 +9,11 @@ use uuid::Uuid;
 
 use crate::{
     errors,
+    models::enrollments::reportable_status_condition,
     models::{
         _entities::{
             academic_levels, course_subjects, courses, enrollments, evaluations,
-            sea_orm_active_enums::{
-                EnrollmentStatus, EvaluationStatus, GradingRegimeType, SchoolYearStatus,
-            },
+            sea_orm_active_enums::{EvaluationStatus, GradingRegimeType, SchoolYearStatus},
             term_subject_results,
         },
         academic_terms::{self, ActiveModel as TermActive, Model as AcademicTerm},
@@ -89,7 +88,7 @@ pub async fn close_impact(
         .await?;
 
     let enrollments_without_result = enrollments::Entity::find()
-        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .filter(reportable_status_condition())
         .filter(enrollments::Column::DeletedAt.is_null())
         .join(JoinType::InnerJoin, enrollments::Relation::Courses.def())
         .filter(courses::Column::SchoolYearId.eq(year_id))

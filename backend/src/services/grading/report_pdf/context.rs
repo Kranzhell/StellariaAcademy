@@ -353,7 +353,7 @@ pub async fn for_course(
     range: &super::BatchRange,
 ) -> Result<PdfData> {
     let base = build_base(&ctx.db, course_id, term_id).await?;
-    let members = enrollments::Model::list_active_for_course_with_student(
+    let members = enrollments::Model::list_reportable_for_course_with_student(
         &ctx.db,
         course_id,
         range.offset,

@@ -14,6 +14,28 @@ use super::_entities::sea_orm_active_enums::EnrollmentStatus;
 
 pub type Enrollments = Entity;
 
+/// Estados que participan en informes históricos (ADR-0025): todo salvo bajas.
+///
+/// El conjunto vive en el modelo para que los scopes tipados y los servicios
+/// compartan una única definición. La escritura y el control de cupo siguen
+/// usando exclusivamente `EnrollmentStatus::Active`.
+pub const REPORTABLE_STATUSES: [EnrollmentStatus; 4] = [
+    EnrollmentStatus::Active,
+    EnrollmentStatus::Promoted,
+    EnrollmentStatus::Repeating,
+    EnrollmentStatus::Graduated,
+];
+
+/// Condición reutilizable en los scopes históricos.
+#[must_use]
+pub fn reportable_status_condition() -> Condition {
+    Condition::any()
+        .add(Column::Status.eq(EnrollmentStatus::Active))
+        .add(Column::Status.eq(EnrollmentStatus::Promoted))
+        .add(Column::Status.eq(EnrollmentStatus::Repeating))
+        .add(Column::Status.eq(EnrollmentStatus::Graduated))
+}
+
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
     async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
@@ -123,6 +145,27 @@ impl Model {
             .map_err(ModelError::from)
     }
 
+    /// Cuenta las matrículas legibles de un curso (boletín por lote).
+    ///
+    /// A diferencia de [`Self::count_active_in_course`], incluye los estados
+    /// históricos de ADR-0025 para que una sección cerrada siga imprimiendo.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn count_reportable_in_course(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+    ) -> ModelResult<u64> {
+        Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(reportable_status_condition())
+            .count(db)
+            .await
+            .map_err(ModelError::from)
+    }
+
     /// Busca la matrícula vigente (`active` o `promoted`) de un estudiante en
     /// un año escolar, excluyendo opcionalmente una matrícula.
     ///
@@ -174,6 +217,43 @@ impl Model {
             .filter(Column::CourseId.eq(course_id))
             .filter(Column::DeletedAt.is_null())
             .filter(Column::Status.eq(EnrollmentStatus::Active))
+            .find_also_related(super::students::Entity)
+            .and_also_related(super::people::Entity)
+            .order_by_asc(super::people::Column::LastNames)
+            .order_by_asc(super::people::Column::FirstNames)
+            .order_by_asc(Column::Id);
+        if let Some(offset) = offset {
+            select = select.offset(offset);
+        }
+        if let Some(limit) = limit {
+            select = select.limit(limit);
+        }
+        let rows = select.all(db).await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(enrollment, student, person)| Some((enrollment, student?, person?)))
+            .collect())
+    }
+
+    /// Matrículas legibles de un curso con estudiante y persona, ordenadas por
+    /// apellidos y nombres. Base del boletín por lote de años cerrados.
+    ///
+    /// Igual que [`Self::list_active_for_course_with_student`] pero con los
+    /// estados históricos de ADR-0025 (`active`/`promoted`/`repeating`/`graduated`).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn list_reportable_for_course_with_student(
+        db: &impl ConnectionTrait,
+        course_id: Uuid,
+        offset: Option<u64>,
+        limit: Option<u64>,
+    ) -> ModelResult<Vec<(Self, super::students::Model, super::people::Model)>> {
+        let mut select = Entity::find()
+            .filter(Column::CourseId.eq(course_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(reportable_status_condition())
             .find_also_related(super::students::Entity)
             .and_also_related(super::people::Entity)
             .order_by_asc(super::people::Column::LastNames)

@@ -20,7 +20,7 @@ use crate::{
     services::{
         grading::{
             access::GradingAccess, load_course_subject_context, summaries::GradingIdentityLoader,
-            term_results::list_active_enrollments,
+            term_results::list_reportable_enrollments,
         },
         teaching::teacher_scope::TeacherScope,
     },
@@ -92,7 +92,7 @@ pub async fn get(
         })
         .collect();
 
-    let enrollments = list_active_enrollments(&ctx.db, context.course.id).await?;
+    let enrollments = list_reportable_enrollments(&ctx.db, context.course.id).await?;
     let student_ids = unique_ids(enrollments.iter().map(|enrollment| enrollment.student_id));
     let student_models = if student_ids.is_empty() {
         Vec::new()
