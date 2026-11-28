@@ -50,11 +50,15 @@ import {
 } from '@features/enrollment/enrollment.types';
 import {
   courseLabel,
-  courseSectionBadge,
+  courseSectionText,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
 } from '@features/enrollment/utils/enrollment-presentation';
+import {
+  courseSelectInput,
+  courseSelectOptions,
+} from '@features/enrollment/utils/course-select-options';
 import { expectedLevelFor } from '../../utils/expected-level';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
@@ -65,12 +69,6 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 const PAGE_SIZE = 25;
 /** Catálogo del año activo para el modal; se pagina hasta agotar las páginas. */
 const COURSE_PAGE_SIZE = 50;
-
-interface CourseOption {
-  readonly value: string;
-  readonly label: string;
-  readonly disabled: boolean;
-}
 
 @Component({
   selector: 'stl-enrollments-list',
@@ -161,6 +159,8 @@ export class EnrollmentsListComponent {
     { value: 'repeating', label: 'Repite' },
     { value: 'graduated', label: 'Graduada' },
     { value: 'withdrawn', label: 'Retirada' },
+    { value: 'transferred', label: 'Trasladada' },
+    { value: 'cancelled', label: 'Cancelada' },
     { value: '', label: 'Todas' },
   ];
 
@@ -183,7 +183,7 @@ export class EnrollmentsListComponent {
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly createFormId = 'create-enrollment-form';
-  protected readonly courseOptions = signal<CourseOption[]>([]);
+  protected readonly courseOptions = signal<SelectOption[]>([]);
   private readonly createCourses = signal<CourseResponse[]>([]);
   /** Aviso suave de nivel esperado (ADR-0025); no bloquea el backend. */
   protected readonly expectedLevelWarning = signal<string | null>(null);
@@ -338,7 +338,7 @@ export class EnrollmentsListComponent {
           this.filterCourseOptions.set(
             courses.map((course) => ({
               value: course.id,
-              label: `${courseSectionBadge(course.academic_level?.name, course.section)} · ${course.enrolled_count ?? 0}/${course.max_capacity}`,
+              label: `${courseSectionText(course.academic_level?.name, course.section)} · ${course.enrolled_count ?? 0}/${course.max_capacity}`,
             })),
           );
         },
@@ -675,12 +675,15 @@ export class EnrollmentsListComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((courses) => {
-        const options: CourseOption[] = courses.map((course) => {
-          const enrolled = course.enrolled_count ?? 0;
+        const options: SelectOption[] = courseSelectOptions(
+          courses.map(courseSelectInput),
+        ).map((option) => {
+          const course = courses.find((item) => item.id === option.value);
+          const enrolled = course?.enrolled_count ?? 0;
           return {
-            value: course.id,
-            label: `${courseSectionBadge(course.academic_level?.name, course.section)} · ${enrolled}/${course.max_capacity} cupos`,
-            disabled: enrolled >= course.max_capacity,
+            ...option,
+            label: `${option.label} · ${enrolled}/${course?.max_capacity ?? 0} cupos`,
+            disabled: enrolled >= (course?.max_capacity ?? 0),
           };
         });
         this.courseOptions.set(options);

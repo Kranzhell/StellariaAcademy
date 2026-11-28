@@ -25,6 +25,8 @@ export interface SelectOption {
   /** Etapa/categoría opcional. Opciones consecutivas del mismo grupo se
    *  renderizan juntas dentro de un `<optgroup>`. */
   readonly group?: string;
+  /** Deshabilita una opción concreta (p. ej. un curso sin cupo). */
+  readonly disabled?: boolean;
 }
 
 interface SelectGroup {

@@ -22,7 +22,7 @@ export function enrollmentStatusLabel(s: string): string {
 /// "Nivel · Sección X" con el nivel legible; nunca IDs crudos.
 export function courseLabel(course: EnrollmentCourseSummary | null | undefined): string {
   if (!course) return '—';
-  return `${course.academic_level_name ?? 'Curso'} · Sección ${course.section}`;
+  return courseSectionText(course.academic_level_name, course.section);
 }
 
 /// "4.º Grado «A»" para tarjetas y selectores de alcance docente.
