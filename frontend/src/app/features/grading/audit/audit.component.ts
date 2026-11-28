@@ -4,7 +4,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicTermResponse, SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import {
+  AcademicTermResponse,
+  SchoolYearResponse,
+  schoolYearOptionLabel,
+} from '@features/academic-calendar/academic-calendar.types';
 import { GradingService } from '@features/grading/grading.service';
 import { AuditCourseRow, AuditSummaryResponse } from '@features/grading/grading.types';
 
@@ -24,6 +28,7 @@ export class AuditComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly yearLabel = schoolYearOptionLabel;
   protected readonly years = signal<SchoolYearResponse[]>([]);
   protected readonly terms = signal<AcademicTermResponse[]>([]);
   protected readonly yearId = signal('');

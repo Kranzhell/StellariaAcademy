@@ -68,6 +68,16 @@ describe('AuditComponent', () => {
               term_count: 3,
               open_terms: 1,
             },
+            {
+              id: 'year-0',
+              code: '2025',
+              name: '2025-2026',
+              start_date: '2025-09-01',
+              end_date: '2026-07-31',
+              status: 'closed',
+              term_count: 3,
+              open_terms: 0,
+            },
           ],
           page: 1,
           page_size: 50,
@@ -126,6 +136,7 @@ describe('AuditComponent', () => {
     expect(html).toContain('Auditoría de notas');
     expect(html).toContain('María Pérez');
     expect(html).toContain('Luis Rojas');
+    expect(html).toContain('2025-2026 (Cerrado)');
     expect(grading.getAuditSummary).toHaveBeenCalledWith('year-1', 'term-1');
   });
 

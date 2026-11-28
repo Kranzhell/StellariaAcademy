@@ -163,3 +163,10 @@ export const SCHOOL_YEAR_STATUS_LABEL: Readonly<
   active: 'Vigente',
   closed: 'Cerrado',
 };
+
+/** Etiqueta de selector: los años cerrados se distinguen claramente. */
+export function schoolYearOptionLabel(
+  year: Pick<SchoolYearResponse, 'name' | 'status'>,
+): string {
+  return year.status === 'closed' ? `${year.name} (Cerrado)` : year.name;
+}

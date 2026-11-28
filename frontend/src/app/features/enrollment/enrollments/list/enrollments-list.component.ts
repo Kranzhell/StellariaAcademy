@@ -25,7 +25,10 @@ import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import {
+  SchoolYearResponse,
+  schoolYearOptionLabel,
+} from '@features/academic-calendar/academic-calendar.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import { MiCursoComponent } from '../teacher/mi-curso.component';
@@ -115,6 +118,9 @@ export class EnrollmentsListComponent {
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
   protected readonly statusOptions: readonly SelectOption[] = [
     { value: 'active', label: 'Activa' },
+    { value: 'promoted', label: 'Promovida' },
+    { value: 'repeating', label: 'Repite' },
+    { value: 'graduated', label: 'Graduada' },
     { value: 'withdrawn', label: 'Retirada' },
     { value: '', label: 'Todas' },
   ];
@@ -215,7 +221,10 @@ export class EnrollmentsListComponent {
         next: (years: SchoolYearResponse[]) => {
           this.filterYears.set(years);
           this.filterYearOptions.set(
-            years.map((year) => ({ value: year.id, label: year.name })),
+            years.map((year) => ({
+              value: year.id,
+              label: schoolYearOptionLabel(year),
+            })),
           );
           // Sin año en la URL se aplica el default una sola vez: el propio
           // valueChanges del control ya recarga la tabla y sincroniza la URL.

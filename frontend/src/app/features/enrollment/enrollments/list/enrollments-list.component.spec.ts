@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Role } from '@core/auth/permissions';
@@ -216,6 +217,20 @@ describe('EnrollmentsListComponent', () => {
         }),
       }),
     );
+  });
+
+  it('ofrece todos los estados históricos y etiqueta los años cerrados', () => {
+    startAdmin();
+    const statusSelect = fixture.debugElement.query(
+      By.css('[data-testid="filter-status"] select'),
+    )?.nativeElement as HTMLSelectElement | undefined;
+    const labels = Array.from(statusSelect?.options ?? []).map((option) =>
+      (option.textContent ?? '').trim(),
+    );
+    expect(labels).toEqual(
+      expect.arrayContaining(['Activa', 'Promovida', 'Repite', 'Graduada', 'Retirada', 'Todas']),
+    );
+    expect(fixture.nativeElement.textContent).toContain('Año 2025 (Cerrado)');
   });
 
   it('el filtro Estado envía status=withdrawn al servidor y actualiza la URL', () => {
