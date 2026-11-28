@@ -1718,6 +1718,54 @@ async fn my_scope_and_gradebook_respect_teacher_scope_and_guide_readonly() {
 /// El flag no puede derivarse del alcance de materias: un guía con un curso
 /// recién creado (sin `course_subjects`) sigue siendo guía.
 #[tokio::test]
+async fn gradebook_and_my_scope_expose_school_year_status() {
+    let app = TestApp::spawn().await;
+    let director = director_session(&app).await;
+    let year = create_year(&app, &director, 2036).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &director, &year_id, "active").await;
+    let level = level_by_number(&app, &director, "primary", 1).await;
+    let _subject = create_primary_subject(&app, &director, "Estado del año", false).await;
+    let teacher = create_employee(&app, &director, "DOC-ESTADO", "teacher").await;
+    let course = create_course(&app, &director, &year_id, &level, Some(&teacher)).await;
+    let (_, subjects) = get_json(
+        &app,
+        &director,
+        &format!("/api/v1/courses/{course}/subjects?page=1&page_size=100"),
+    )
+    .await;
+    let course_subject_id = subjects["items"][0]["id"]
+        .as_str()
+        .expect("course subject")
+        .to_string();
+    let teacher_token = teacher_session(&app, &teacher, "doc-estado@test.edu").await;
+    let term_id = id_of(&terms_of_year(&app, &director, &year_id).await[0]);
+
+    let (status, gradebook_body) = gradebook(&app, &director, &course_subject_id, &term_id).await;
+    assert_eq!(status, 200, "gradebook: {gradebook_body}");
+    assert_eq!(gradebook_body["school_year_status"], "active");
+    let (status, scope) = my_scope(&app, &director).await;
+    assert_eq!(status, 200, "my-scope: {scope}");
+    assert_eq!(
+        scope_item(&scope, &course_subject_id)["school_year_status"],
+        "active"
+    );
+
+    close_year(&app, &director, &year_id).await;
+
+    let (status, gradebook_body) = gradebook(&app, &director, &course_subject_id, &term_id).await;
+    assert_eq!(status, 200, "gradebook cerrado: {gradebook_body}");
+    assert_eq!(gradebook_body["school_year_status"], "closed");
+    // Los roles globales solo ven el año activo; el docente conserva su
+    // alcance histórico, que es donde importa deshabilitar la escritura.
+    let (_, scope) = my_scope(&app, &teacher_token).await;
+    assert_eq!(
+        scope_item(&scope, &course_subject_id)["school_year_status"],
+        "closed"
+    );
+}
+
+#[tokio::test]
 async fn my_scope_is_homeroom_true_for_guide_without_subjects() {
     let app = TestApp::spawn().await;
     let director = director_session(&app).await;

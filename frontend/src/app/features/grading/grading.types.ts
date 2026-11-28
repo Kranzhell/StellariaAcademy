@@ -302,6 +302,8 @@ export interface GradebookResponse {
   term_results: TermResultResponse[];
   via_homeroom_view: boolean;
   can_write: boolean;
+  /** `planned`/`active`/`closed`; ausente solo en fixtures anteriores. */
+  school_year_status?: string;
 }
 
 export interface MyScopeResponse {
@@ -322,6 +324,8 @@ export interface MyScopeCourseSubject {
   course_stage: AcademicStage | string;
   grading_regime: string;
   can_write: boolean;
+  /** Estado del año del curso; ausente solo en fixtures anteriores. */
+  school_year_status?: string;
   available_terms: TermEvalSummary[];
 }
 

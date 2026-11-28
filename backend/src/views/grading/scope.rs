@@ -20,6 +20,9 @@ pub struct MyScopeCourseSubject {
     /// Habilita la edición por celda del gradebook. La guía y los roles
     /// administrativos sin asignación activa reciben `false`.
     pub can_write: bool,
+    /// Estado del año del curso, para deshabilitar la escritura en años
+    /// cerrados sin esperar un `409` (ADR-0025).
+    pub school_year_status: String,
     pub available_terms: Vec<TermEvaluationSummary>,
 }
 

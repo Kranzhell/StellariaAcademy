@@ -16,7 +16,7 @@ use crate::{
     models::{academic_levels, academic_terms, course_subjects, courses, school_years, subjects},
     services::{grading::access::GradingAccess, teaching::teacher_scope::TeacherScope},
     views::{
-        academic_calendar::{regime_to_str, stage_to_str},
+        academic_calendar::{regime_to_str, stage_to_str, status_to_str},
         grading::{MyScopeCourseSubject, MyScopeResponse, TermEvaluationSummary},
     },
 };
@@ -93,6 +93,17 @@ pub async fn my_scope(
             .iter()
             .filter_map(|(_, course)| course.as_ref().map(|course| course.school_year_id)),
     );
+    let years: HashMap<Uuid, school_years::Model> = if year_ids.is_empty() {
+        HashMap::new()
+    } else {
+        school_years::Entity::find()
+            .filter(school_years::Column::Id.is_in(year_ids.clone()))
+            .all(&ctx.db)
+            .await?
+            .into_iter()
+            .map(|year| (year.id, year))
+            .collect()
+    };
 
     let subject_models = if subject_ids.is_empty() {
         Vec::new()
@@ -163,6 +174,10 @@ pub async fn my_scope(
             grading_regime: regime_to_str(level.grading_regime).to_string(),
             can_write: !access.is_read_only()
                 && actor_scope.can_write_course_subject(course_subject.id),
+            school_year_status: years
+                .get(&course.school_year_id)
+                .map(|year| status_to_str(year.status).to_string())
+                .unwrap_or_default(),
             available_terms: terms_by_year
                 .get(&course.school_year_id)
                 .cloned()

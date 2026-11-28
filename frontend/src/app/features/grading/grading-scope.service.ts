@@ -52,6 +52,8 @@ export interface ScopeCourse {
   readonly id: string;
   readonly label: string;
   readonly school_year_id: string | null;
+  /** Estado del año del curso, cuando el contrato lo expone. */
+  readonly school_year_status?: string;
 }
 
 export interface ScopeSelection {
@@ -144,6 +146,7 @@ export class GradingScopeService {
               id: cs.course_id,
               label: courseSectionBadge(cs.level_name, cs.course_section),
               school_year_id: null,
+              school_year_status: cs.school_year_status,
             });
           }
           return courses;

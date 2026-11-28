@@ -15,7 +15,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::EvaluationStatus, academic_terms, evaluations, people,
-        student_evaluation_grades, students, subjects, term_subject_results,
+        school_years, student_evaluation_grades, students, subjects, term_subject_results,
     },
     services::{
         grading::{
@@ -25,7 +25,7 @@ use crate::{
         teaching::teacher_scope::TeacherScope,
     },
     views::{
-        academic_calendar::{regime_to_str, stage_to_str},
+        academic_calendar::{regime_to_str, stage_to_str, status_to_str},
         enrollments::enrollment_status_to_str,
         grading::{
             EvaluationResponse, GradeResponse, GradebookCourseSubject, GradebookEnrollment,
@@ -62,6 +62,11 @@ pub async fn get(
         .one(&ctx.db)
         .await?
         .ok_or_else(|| errors::not_found_error("Subject was not found"))?;
+    let school_year_status = school_years::Entity::find_by_id(context.course.school_year_id)
+        .one(&ctx.db)
+        .await?
+        .map(|year| status_to_str(year.status).to_string())
+        .unwrap_or_default();
 
     let via_homeroom_view = access.via_homeroom_view(&context.course_subject);
     let can_write =
@@ -221,6 +226,7 @@ pub async fn get(
         term_results: term_results_response,
         via_homeroom_view,
         can_write,
+        school_year_status,
     })
 }
 

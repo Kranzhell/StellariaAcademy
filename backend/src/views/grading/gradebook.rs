@@ -43,6 +43,9 @@ pub struct GradebookResponse {
     /// `false` para la guía, `administrative` y directivos sin asignación
     /// activa en la materia; el frontend deshabilita la edición por celda.
     pub can_write: bool,
+    /// Estado del año del curso (`planned`/`active`/`closed`). Con `closed`,
+    /// la SPA deshabilita la escritura y muestra un aviso (ADR-0025).
+    pub school_year_status: String,
 }
 
 /// Query string de `GET /api/v1/gradebook`.
