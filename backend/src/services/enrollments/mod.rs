@@ -480,6 +480,7 @@ pub(crate) async fn ensure_course_subject(
         subject_id: ActiveValue::Set(subject_id),
         weekly_hours: ActiveValue::Set(AUTO_WEEKLY_HOURS),
         report_card_order: ActiveValue::Set(report_card_order),
+        subject_name_snapshot: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),

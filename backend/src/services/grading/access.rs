@@ -178,6 +178,7 @@ mod tests {
             subject_id: Uuid::from_u128(999),
             weekly_hours: 4,
             report_card_order: None,
+            subject_name_snapshot: None,
             created_at: now,
             updated_at: now,
             deleted_at: None,

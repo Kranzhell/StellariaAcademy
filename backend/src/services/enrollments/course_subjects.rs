@@ -257,6 +257,7 @@ async fn insert_row(
         subject_id: ActiveValue::Set(subject_id),
         weekly_hours: ActiveValue::Set(weekly_hours),
         report_card_order: ActiveValue::Set(report_card_order),
+        subject_name_snapshot: ActiveValue::Set(None),
         created_at: ActiveValue::Set(now),
         updated_at: ActiveValue::Set(now),
         deleted_at: ActiveValue::Set(None),

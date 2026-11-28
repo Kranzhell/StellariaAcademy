@@ -7,6 +7,7 @@ mod m0003_users_username;
 mod m0004_course_team_and_subject_stages;
 mod m0005_school_profile;
 mod m0006_users_must_change_password;
+mod m0007_subject_name_snapshot;
 
 pub struct Migrator;
 
@@ -20,6 +21,7 @@ impl MigratorTrait for Migrator {
             Box::new(m0004_course_team_and_subject_stages::Migration),
             Box::new(m0005_school_profile::Migration),
             Box::new(m0006_users_must_change_password::Migration),
+            Box::new(m0007_subject_name_snapshot::Migration),
             // inject-above (do not remove this comment)
         ]
     }

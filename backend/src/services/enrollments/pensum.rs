@@ -88,6 +88,9 @@ pub(crate) async fn copy_from(
             subject_id: ActiveValue::Set(subject.subject_id),
             weekly_hours: ActiveValue::Set(subject.weekly_hours),
             report_card_order: ActiveValue::Set(subject.report_card_order),
+            // El snapshot es histórico del año cerrado: el curso nuevo toma el
+            // catálogo vigente hasta que su año se cierre.
+            subject_name_snapshot: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
             deleted_at: ActiveValue::Set(None),
