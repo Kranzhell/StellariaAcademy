@@ -19,13 +19,13 @@ use crate::{
     services::{
         audit::AuditActor,
         enrollments::{
-            course_subjects, courses, enrollments, promotion, specialists, subjects,
-            teacher_assignments,
+            course_subjects, courses, enrollments, promotion, section_change, specialists,
+            subjects, teacher_assignments,
         },
         teaching::teacher_scope,
     },
     views::enrollments::{
-        AvailableTeachersQuery, CreateCourseRequest, CreateCourseSubjectRequest,
+        AvailableTeachersQuery, ChangeSectionRequest, CreateCourseRequest, CreateCourseSubjectRequest,
         CreateEnrollmentRequest, CreateSpecialistAssignmentRequest, CreateSubjectRequest,
         CreateTeacherAssignmentRequest, DeleteSpecialistAssignmentQuery, ListCoursesQuery,
         ListEnrollmentsQuery, ListSpecialistAssignmentsQuery, ListSubjectsQuery,
@@ -391,6 +391,19 @@ async fn update_enrollment(
     format::json(enrollments::update(&ctx, id, &req).await?)
 }
 
+/// Mueve una matrícula a otra sección del mismo nivel y año (ADR-0027).
+#[debug_handler]
+async fn change_section(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<ChangeSectionRequest>,
+) -> Result<Response> {
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(section_change::change_section(&ctx, id, &req, &actor).await?)
+}
+
 #[debug_handler]
 async fn delete_enrollment(
     State(ctx): State<AppContext>,
@@ -453,6 +466,7 @@ pub fn routes() -> Routes {
         // Ruta estática antes de `/enrollments/{id}` para que el segmento
         // `promote-batch` no se interprete como un UUID.
         .add("/enrollments/promote-batch", post(promote_batch))
+        .add("/enrollments/{id}/section", patch(change_section))
         .add(
             "/enrollments/{id}",
             get(get_enrollment)

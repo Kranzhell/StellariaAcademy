@@ -14,6 +14,7 @@ pub mod enrollments;
 pub mod pensum;
 pub mod progression;
 pub mod promotion;
+pub mod section_change;
 pub mod sections;
 pub mod specialists;
 pub mod status;

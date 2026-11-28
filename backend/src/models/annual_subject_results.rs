@@ -87,4 +87,20 @@ impl Model {
             .all(db)
             .await?)
     }
+
+    /// Indica si la matrícula tiene definitiva anual (ADR-0027).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn exists_for_enrollment(
+        db: &impl ConnectionTrait,
+        enrollment_id: Uuid,
+    ) -> ModelResult<bool> {
+        let count = Entity::find()
+            .filter(Column::EnrollmentId.eq(enrollment_id))
+            .count(db)
+            .await?;
+        Ok(count > 0)
+    }
 }

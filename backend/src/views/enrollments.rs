@@ -889,6 +889,12 @@ impl UpdateEnrollmentRequest {
     }
 }
 
+/// Payload de `PATCH /api/v1/enrollments/{id}/section` (ADR-0027).
+#[derive(Debug, Deserialize)]
+pub struct ChangeSectionRequest {
+    pub course_id: Uuid,
+}
+
 /// Payload de `POST /api/v1/enrollments/promote-batch` (ADR-0025).
 ///
 /// `enrollment_ids` es la selección revisada en la UI. Si se omite, se toman
