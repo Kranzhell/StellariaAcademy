@@ -21,6 +21,8 @@
 #   - El impacto de cierre de año se puede consultar sin mutar la seed y el
 #     contrato de gradebook/my-scope expone `school_year_status` para la
 #     lectura histórica de años cerrados (ADR-0025).
+#   - La vista previa de clonación de estructura responde en solo lectura y
+#     valida origen/distinto y destino planned sin mutar la seed (ADR-0026).
 #
 # Dos modos:
 #   1. Local (por defecto): compila el binario, lo arranca con LOCO_ENV=production
@@ -418,6 +420,22 @@ else
     done
   else
     ko "sin año no se puede verificar el impacto de cierre"
+  fi
+
+  echo "→ Verificando vista previa de clonación de estructura (solo lectura, sin mutar la seed)…"
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" ]]; then
+    # La seed solo trae un año vigente: usarlo como origen y destino debe
+    # rechazarse sin escribir (ADR-0026 exige destino planned y distinto).
+    code=$(curl_auth -o "$WORK/clone-preview.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/clone-structure/preview?source_school_year_id=$YEAR_ID")
+    expect_status "GET /school-years/{id}/clone-structure/preview" 400 "$code"
+    expect_contains "preview valida origen distinto del destino" '"validation_error"' "$WORK/clone-preview.json"
+
+    code=$(curl_auth -o "$WORK/clone-preview-missing.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/clone-structure/preview?source_school_year_id=00000000-0000-0000-0000-000000000000")
+    expect_status "GET preview con origen inexistente" 404 "$code"
+  else
+    ko "sin año no se puede verificar la vista previa de clonación"
   fi
 
   echo "→ Verificando contrato de lectura histórica en Calificaciones…"
