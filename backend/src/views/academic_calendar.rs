@@ -385,6 +385,114 @@ pub struct CloneStructureResponse {
     pub skipped_existing_specialists: usize,
 }
 
+// =============================================================================
+// Promoción de año completo (ADR-0027)
+// =============================================================================
+
+/// Re-mapeado decidido por el usuario en la tabla de la vista previa.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PromoteYearOverride {
+    pub enrollment_id: Uuid,
+    pub target_course_id: Uuid,
+}
+
+/// Opciones compartidas por la vista previa y la promoción de año completo.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PromoteYearOptions {
+    /// Año cerrado del que se toman las matrículas `promoted`/`repeating`.
+    pub source_school_year_id: Uuid,
+    /// Permite ampliar el cupo de los cursos destino dentro de la transacción.
+    #[serde(default)]
+    pub auto_expand_capacity: bool,
+    /// Asignaciones revisadas en la tabla; las no válidas se ignoran.
+    #[serde(default)]
+    pub mapping_overrides: Vec<PromoteYearOverride>,
+}
+
+impl PromoteYearOptions {
+    /// Valida la forma del payload.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el origen y el destino son el mismo año.
+    pub fn validate(&self, target_id: Uuid) -> Result<(), String> {
+        if self.source_school_year_id == target_id {
+            return Err(
+                "source_school_year_id must differ from the target school year".to_string(),
+            );
+        }
+        Ok(())
+    }
+}
+
+/// Alias del body de `POST /api/v1/school-years/{id}/promote-year`.
+pub type PromoteYearRequest = PromoteYearOptions;
+
+/// Alias de la query de `GET /api/v1/school-years/{id}/promote-year/preview`.
+pub type PromoteYearPreviewQuery = PromoteYearOptions;
+
+/// Asignación propuesta para una matrícula del año cerrado.
+#[derive(Debug, Serialize)]
+pub struct PromoteYearProposal {
+    pub enrollment_id: Uuid,
+    pub student_id: Uuid,
+    pub student_name: String,
+    pub source_course_id: Uuid,
+    pub source_status: String,
+    pub target_course_id: Uuid,
+    /// `same_section`, `unique_section`, `balanced` u `override`.
+    pub mapping: String,
+}
+
+/// Matrícula omitida del lote, con motivo legible.
+#[derive(Debug, Serialize)]
+pub struct PromoteYearOmission {
+    pub enrollment_id: Uuid,
+    pub student_name: String,
+    pub status: String,
+    pub reason: String,
+}
+
+/// Cupo de un curso destino que recibe estudiantes del lote.
+#[derive(Debug, Serialize)]
+pub struct PromoteYearCourseSummary {
+    pub course_id: Uuid,
+    pub planned_incoming: u64,
+    pub current_active: u64,
+    pub max_capacity: i32,
+    pub free_slots: u64,
+    pub capacity_deficit: u64,
+    pub proposed_capacity: i32,
+    pub can_auto_expand: bool,
+}
+
+/// Proyección de solo lectura; la misma función alimenta el `POST`.
+#[derive(Debug, Serialize)]
+pub struct PromoteYearPreviewResponse {
+    pub source_school_year_id: Uuid,
+    pub source_school_year_name: String,
+    pub target_school_year_id: Uuid,
+    pub target_school_year_name: String,
+    pub planned: Vec<PromoteYearProposal>,
+    pub skipped: Vec<PromoteYearOmission>,
+    pub courses: Vec<PromoteYearCourseSummary>,
+    pub planned_count: usize,
+    pub skipped_unresolved: usize,
+    pub capacity_conflicts: usize,
+}
+
+/// Resultado de la promoción aplicada en una sola transacción.
+#[derive(Debug, Serialize)]
+pub struct PromoteYearResponse {
+    pub created: u64,
+    pub skipped_ineligible: u64,
+    pub skipped_already_enrolled: u64,
+    pub skipped_unresolved: u64,
+    pub expanded_courses: Vec<Uuid>,
+    pub created_enrollment_ids: Vec<Uuid>,
+    pub courses: Vec<PromoteYearCourseSummary>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AcademicLevelResponse {
     pub id: Uuid,

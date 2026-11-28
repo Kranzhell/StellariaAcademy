@@ -12,17 +12,19 @@ use uuid::Uuid;
 use crate::{
     auth::CurrentUser,
     core::authz::{
-        AcademicCalendarManage, AcademicCalendarRead, AnnualResultManage, RequirePermission,
+        AcademicCalendarManage, AcademicCalendarRead, AnnualResultManage, EnrollmentManage,
+        RequirePermission,
     },
     errors,
     services::{
         academic_calendar::{levels, terms, years},
         audit::AuditActor,
-        enrollments::clone as structure_clone,
+        enrollments::{clone as structure_clone, year_promotion as year_promotion_service},
     },
     views::academic_calendar::{
         CloneStructurePreviewQuery, CloneStructureRequest, CreateSchoolYearRequest,
-        ListSchoolYearsQuery, UpdateLevelRequest, UpdateSchoolYearRequest, UpdateTermRequest,
+        ListSchoolYearsQuery, PromoteYearPreviewQuery, UpdateLevelRequest, UpdateSchoolYearRequest,
+        UpdateTermRequest,
     },
 };
 
@@ -123,6 +125,19 @@ async fn clone_structure(
         .json(structure_clone::clone_structure(&ctx, id, &params, &actor).await?)
 }
 
+/// Vista previa de la promoción de todo un año escolar (ADR-0027). Solo
+/// lectura, con el mismo permiso que la escritura porque anticipa la operación.
+#[debug_handler]
+async fn promote_year_preview(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    Query(query): Query<PromoteYearPreviewQuery>,
+    _: RequirePermission<EnrollmentManage>,
+) -> Result<Response> {
+    query.validate(id).map_err(errors::validation_error)?;
+    format::json(year_promotion_service::preview(&ctx, id, &query).await?)
+}
+
 // ── Academic terms (nested under school year) ──────────────────────────────
 
 #[debug_handler]
@@ -212,6 +227,10 @@ pub fn routes() -> Routes {
         .add(
             "/school-years/{id}/clone-structure/preview",
             get(clone_structure_preview),
+        )
+        .add(
+            "/school-years/{id}/promote-year/preview",
+            get(promote_year_preview),
         )
         .add(
             "/school-years/{id}/annual-results/calculate",

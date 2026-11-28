@@ -7,11 +7,24 @@
 
 use std::collections::{HashMap, HashSet};
 
+use loco_rs::prelude::*;
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
 use crate::{
-    models::_entities::sea_orm_active_enums::{AcademicStage, EnrollmentStatus},
+    errors,
+    models::{
+        _entities::sea_orm_active_enums::{
+            AcademicStage, EnrollmentStatus, SchoolYearStatus,
+        },
+        academic_levels, courses, enrollments, people, school_years, students,
+    },
     services::enrollments::{progression::next_level, status::PROMOTABLE_STATUSES},
+    views::academic_calendar::{
+        PromoteYearCourseSummary, PromoteYearOmission, PromoteYearOptions,
+        PromoteYearPreviewResponse, PromoteYearProposal, PromoteYearResponse,
+    },
+    views::enrollments::enrollment_status_to_str,
 };
 
 /// Identidad de un nivel académico, por `(etapa, número)` y no por nombre.
@@ -318,6 +331,267 @@ pub(crate) fn plan(input: &PromotionInput) -> YearPromotionPlan {
     }
     result.capacities.sort_by_key(|capacity| capacity.course_id);
     result
+}
+
+/// Carga todo lo que el planificador necesita en consultas agregadas.
+///
+/// # Errors
+///
+/// `404` si algún año no existe; `409 source_year_not_closed` si el origen
+/// sigue abierto; `409 school_year_closed` si el destino está cerrado; cualquier
+/// fallo de base de datos.
+pub(crate) async fn load_input(
+    db: &impl ConnectionTrait,
+    target_id: Uuid,
+    opts: &PromoteYearOptions,
+) -> Result<(PromotionInput, school_years::Model, school_years::Model)> {
+    let target_year = school_years::Entity::find_by_id(target_id)
+        .one(db)
+        .await?
+        .ok_or_else(|| errors::not_found_error("Target school year was not found"))?;
+    if target_year.status == SchoolYearStatus::Closed {
+        return Err(errors::business_conflict(
+            "school_year_closed",
+            "The school year is closed; writes are not allowed",
+        ));
+    }
+    let source_year = school_years::Entity::find_by_id(opts.source_school_year_id)
+        .one(db)
+        .await?
+        .ok_or_else(|| errors::not_found_error("Source school year was not found"))?;
+    if source_year.status != SchoolYearStatus::Closed {
+        return Err(errors::business_conflict(
+            "source_year_not_closed",
+            "The source school year must be closed before promoting a cohort",
+        ));
+    }
+
+    let source_course_rows = courses::Entity::find()
+        .filter(courses::Column::SchoolYearId.eq(source_year.id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let target_course_rows = courses::Entity::find()
+        .filter(courses::Column::SchoolYearId.eq(target_year.id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let source_course_ids: Vec<Uuid> = source_course_rows.iter().map(|course| course.id).collect();
+    let target_course_ids: Vec<Uuid> = target_course_rows.iter().map(|course| course.id).collect();
+    let active_counts = crate::services::enrollments::courses::count_active_enrollments(
+        db,
+        &target_course_ids,
+    )
+    .await?;
+
+    let level_rows = academic_levels::Entity::find().all(db).await?;
+    let levels: Vec<LevelRef> = level_rows
+        .into_iter()
+        .map(|level| LevelRef {
+            id: level.id,
+            stage: level.stage,
+            level_number: level.level_number,
+        })
+        .collect();
+
+    let source_courses: HashMap<Uuid, CourseSlot> = source_course_rows
+        .into_iter()
+        .map(|course| {
+            (
+                course.id,
+                CourseSlot {
+                    id: course.id,
+                    level_id: course.academic_level_id,
+                    section: course.section,
+                    max_capacity: course.max_capacity,
+                    active_enrollments: active_counts.get(&course.id).copied().unwrap_or(0),
+                },
+            )
+        })
+        .collect();
+    let target_courses: Vec<CourseSlot> = target_course_rows
+        .into_iter()
+        .map(|course| CourseSlot {
+            id: course.id,
+            level_id: course.academic_level_id,
+            section: course.section,
+            max_capacity: course.max_capacity,
+            active_enrollments: active_counts.get(&course.id).copied().unwrap_or(0),
+        })
+        .collect();
+
+    let enrollment_rows = enrollments::Entity::find()
+        .filter(enrollments::Column::CourseId.is_in(source_course_ids))
+        .filter(enrollments::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let student_ids: Vec<Uuid> = enrollment_rows
+        .iter()
+        .map(|enrollment| enrollment.student_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let student_rows = if student_ids.is_empty() {
+        Vec::new()
+    } else {
+        students::Entity::find()
+            .filter(students::Column::Id.is_in(student_ids))
+            .all(db)
+            .await?
+    };
+    let person_ids: Vec<Uuid> = student_rows
+        .iter()
+        .map(|student| student.person_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let people_rows = if person_ids.is_empty() {
+        Vec::new()
+    } else {
+        people::Entity::find()
+            .filter(people::Column::Id.is_in(person_ids))
+            .all(db)
+            .await?
+    };
+    let people_map: HashMap<Uuid, people::Model> = people_rows
+        .into_iter()
+        .map(|person| (person.id, person))
+        .collect();
+    let student_names: HashMap<Uuid, String> = student_rows
+        .into_iter()
+        .map(|student| {
+            let name = people_map
+                .get(&student.person_id)
+                .map(|person| {
+                    format!(
+                        "{}, {}",
+                        person.last_names.trim(),
+                        person.first_names.trim()
+                    )
+                })
+                .unwrap_or_else(|| student.student_code.clone().unwrap_or_default());
+            (student.id, name)
+        })
+        .collect();
+    let candidates: Vec<Candidate> = enrollment_rows
+        .into_iter()
+        .map(|enrollment| Candidate {
+            enrollment_id: enrollment.id,
+            student_id: enrollment.student_id,
+            student_name: student_names
+                .get(&enrollment.student_id)
+                .cloned()
+                .unwrap_or_default(),
+            status: enrollment.status,
+            course_id: enrollment.course_id,
+        })
+        .collect();
+
+    let live_student_ids: HashSet<Uuid> = if target_course_ids.is_empty() {
+        HashSet::new()
+    } else {
+        enrollments::Entity::find()
+            .select_only()
+            .column(enrollments::Column::StudentId)
+            .filter(enrollments::Column::SchoolYearId.eq(target_year.id))
+            .filter(enrollments::Column::DeletedAt.is_null())
+            .filter(crate::models::enrollments::reportable_status_condition())
+            .into_tuple::<Uuid>()
+            .all(db)
+            .await?
+            .into_iter()
+            .collect()
+    };
+    let overrides: HashMap<Uuid, Uuid> = opts
+        .mapping_overrides
+        .iter()
+        .filter(|item| target_course_ids.contains(&item.target_course_id))
+        .map(|item| (item.enrollment_id, item.target_course_id))
+        .collect();
+
+    Ok((
+        PromotionInput {
+            source_school_year_id: source_year.id,
+            target_school_year_id: target_year.id,
+            levels,
+            source_courses,
+            target_courses,
+            candidates,
+            live_student_ids,
+            overrides,
+            auto_expand_capacity: opts.auto_expand_capacity,
+        },
+        source_year,
+        target_year,
+    ))
+}
+
+fn capacity_summary(capacity: &CourseCapacity) -> PromoteYearCourseSummary {
+    PromoteYearCourseSummary {
+        course_id: capacity.course_id,
+        planned_incoming: capacity.planned_incoming,
+        current_active: capacity.current_active,
+        max_capacity: capacity.max_capacity,
+        free_slots: capacity.free_slots,
+        capacity_deficit: capacity.capacity_deficit,
+        proposed_capacity: capacity.proposed_capacity,
+        can_auto_expand: capacity.can_auto_expand,
+    }
+}
+
+/// Vista previa de solo lectura. No muta ninguna fila.
+///
+/// # Errors
+///
+/// Los mismos que [`load_input`].
+pub async fn preview(
+    ctx: &AppContext,
+    target_id: Uuid,
+    opts: &PromoteYearOptions,
+) -> Result<PromoteYearPreviewResponse> {
+    let (input, source_year, target_year) = load_input(&ctx.db, target_id, opts).await?;
+    let result = plan(&input);
+    Ok(PromoteYearPreviewResponse {
+        source_school_year_id: source_year.id,
+        source_school_year_name: source_year.name,
+        target_school_year_id: target_year.id,
+        target_school_year_name: target_year.name,
+        planned: result
+            .planned
+            .iter()
+            .map(|item| PromoteYearProposal {
+                enrollment_id: item.enrollment_id,
+                student_id: item.student_id,
+                student_name: item.student_name.clone(),
+                source_course_id: item.source_course_id,
+                source_status: enrollment_status_to_str(item.source_status).to_string(),
+                target_course_id: item.target_course_id,
+                mapping: item.mapping.as_str().to_string(),
+            })
+            .collect(),
+        skipped: result
+            .skipped
+            .iter()
+            .map(|item| PromoteYearOmission {
+                enrollment_id: item.enrollment_id,
+                student_name: item.student_name.clone(),
+                status: enrollment_status_to_str(item.status).to_string(),
+                reason: item.reason.as_str().to_string(),
+            })
+            .collect(),
+        courses: result.capacities.iter().map(capacity_summary).collect(),
+        planned_count: result.planned.len(),
+        skipped_unresolved: result
+            .skipped
+            .iter()
+            .filter(|item| item.reason == SkipReason::NotPromotableLevel)
+            .count(),
+        capacity_conflicts: result
+            .capacities
+            .iter()
+            .filter(|item| item.capacity_deficit > 0)
+            .count(),
+    })
 }
 
 #[cfg(test)]
