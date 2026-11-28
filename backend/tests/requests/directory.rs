@@ -10,11 +10,12 @@ use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
         employees, enrollments, guardians, people,
-        sea_orm_active_enums::{DocumentType, EmployeeType},
+        sea_orm_active_enums::{DocumentType, EmployeeType, EnrollmentStatus},
         student_guardians, students, users as users_entity,
     },
     users,
 };
+use uuid::Uuid;
 
 use crate::common::TestApp;
 
@@ -1940,6 +1941,70 @@ async fn students_list_filters_server_side_and_exposes_additive_fields() {
     let (_, detail) = get_json(&app, &token, &format!("/api/v1/students/{student_id}")).await;
     assert!(detail.get("current_course").is_none());
     assert!(detail.get("primary_guardian").is_none());
+}
+
+#[tokio::test]
+async fn students_directory_keeps_promoted_enrollments_from_closed_years() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+
+    let year = create_school_year(&app, &token, 2031).await;
+    let (key, value) = header(&token);
+    let activated = app
+        .server
+        .patch(&format!("/api/v1/school-years/{year}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "active" }))
+        .await;
+    assert_eq!(activated.status_code(), 200);
+    let level = primary_level_id(&app, &token).await;
+    let course = create_course_with_capacity(&app, &token, &year, &level, 30).await;
+    let student = create_student(
+        &app,
+        &token,
+        json!({
+            "person": document_person("Histórico", "Cerrado", "V-8.88.881"),
+            "student_code": "EST-HIST-1"
+        }),
+    )
+    .await;
+    let student_id = id_of(&student);
+    let enrollment = create_enrollment(&app, &token, &student_id, &course).await;
+
+    let (key, value) = header(&token);
+    let closed = app
+        .server
+        .patch(&format!("/api/v1/school-years/{year}"))
+        .add_header(key, value)
+        .json(&json!({ "status": "closed" }))
+        .await;
+    assert_eq!(closed.status_code(), 200);
+
+    enrollments::ActiveModel {
+        id: ActiveValue::Set(Uuid::parse_str(&id_of(&enrollment)).expect("uuid")),
+        status: ActiveValue::Set(EnrollmentStatus::Promoted),
+        ..Default::default()
+    }
+    .update(&app.app_context.db)
+    .await
+    .expect("promoted enrollment");
+
+    let (status, body) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/students?school_year_id={year}&course_id={course}"),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        body["total_items"], 1,
+        "el año cerrado sigue visible: {body}"
+    );
+    assert_eq!(body["items"][0]["id"], student_id);
+
+    let (_, enrolled) = get_json(&app, &token, "/api/v1/students?enrollment_status=enrolled").await;
+    // Sin año explícito se mantiene el alcance `active` del año vigente.
+    assert_eq!(enrolled["total_items"], 0);
 }
 
 #[tokio::test]

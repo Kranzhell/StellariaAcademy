@@ -8,12 +8,14 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{DocumentType, EnrollmentStatus, GenderType},
+        _entities::sea_orm_active_enums::{DocumentType, GenderType},
         employees, enrollments, guardians,
         people::{self, ActiveModel, Model},
         student_guardians, students,
     },
-    services::directory::{map_unique_violation, trimmed_opt, trimmed_text},
+    services::directory::{
+        enrollment_status_condition_for_courses, map_unique_violation, trimmed_opt, trimmed_text,
+    },
     views::{
         common::Page,
         directory::{
@@ -173,7 +175,7 @@ pub async fn ensure_visible_to_teacher(
             .select_only()
             .column(enrollments::Column::StudentId)
             .filter(enrollments::Column::DeletedAt.is_null())
-            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+            .filter(enrollment_status_condition_for_courses(&ctx.db, course_ids).await?)
             .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
             .into_tuple()
             .all(&ctx.db)

@@ -10,12 +10,14 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::EnrollmentStatus,
         enrollments,
         guardians::{self, ActiveModel},
         people, student_guardians,
     },
-    services::directory::{resolve_or_create_person, trimmed_opt, trimmed_text},
+    services::directory::{
+        enrollment_status_condition_for_courses, resolve_or_create_person, trimmed_opt,
+        trimmed_text,
+    },
     views::{
         common::Page,
         directory::{
@@ -75,7 +77,7 @@ async fn visible_guardian_ids(db: &DatabaseConnection, course_ids: &[Uuid]) -> R
         .select_only()
         .column(enrollments::Column::StudentId)
         .filter(enrollments::Column::DeletedAt.is_null())
-        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .filter(enrollment_status_condition_for_courses(db, course_ids).await?)
         .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
         .into_tuple()
         .all(db)

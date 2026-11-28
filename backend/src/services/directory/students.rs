@@ -12,11 +12,12 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{DocumentType, EnrollmentStatus},
+        _entities::sea_orm_active_enums::DocumentType,
         academic_levels, courses, enrollments, guardians, people, school_years, student_guardians,
         students::{self, ActiveModel},
     },
     services::directory::{
+        enrollment_status_condition_for_courses, enrollment_status_condition_for_year,
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
         unique_violation_constraint,
     },
@@ -191,11 +192,20 @@ pub async fn list(
 
     let mut allowed: Option<HashSet<Uuid>> = None;
     if query.school_year_id.is_some() || query.course_id.is_some() {
+        let status_condition = match query.school_year_id {
+            Some(year_id) => enrollment_status_condition_for_year(&ctx.db, Some(year_id)).await?,
+            None => match query.course_id {
+                Some(course_id) => {
+                    enrollment_status_condition_for_courses(&ctx.db, &[course_id]).await?
+                }
+                None => enrollment_status_condition_for_year(&ctx.db, None).await?,
+            },
+        };
         let mut select = enrollments::Entity::find()
             .select_only()
             .column(enrollments::Column::StudentId)
             .filter(enrollments::Column::DeletedAt.is_null())
-            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active));
+            .filter(status_condition);
         if let Some(year_id) = query.school_year_id {
             select = select.filter(enrollments::Column::SchoolYearId.eq(year_id));
         }
@@ -212,7 +222,7 @@ pub async fn list(
                 .select_only()
                 .column(enrollments::Column::StudentId)
                 .filter(enrollments::Column::DeletedAt.is_null())
-                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+                .filter(enrollment_status_condition_for_year(&ctx.db, Some(year_id)).await?)
                 .filter(enrollments::Column::SchoolYearId.eq(year_id))
                 .into_tuple()
                 .all(&ctx.db)
@@ -250,7 +260,7 @@ pub async fn list(
                 .select_only()
                 .column(enrollments::Column::StudentId)
                 .filter(enrollments::Column::DeletedAt.is_null())
-                .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+                .filter(enrollment_status_condition_for_courses(&ctx.db, visible_course_ids).await?)
                 .filter(enrollments::Column::CourseId.is_in(visible_course_ids.to_vec()))
                 .into_tuple()
                 .all(&ctx.db)
@@ -310,7 +320,7 @@ async fn current_courses(
         .filter(enrollments::Column::StudentId.is_in(student_ids.to_vec()))
         .filter(enrollments::Column::SchoolYearId.eq(school_year_id))
         .filter(enrollments::Column::DeletedAt.is_null())
-        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+        .filter(enrollment_status_condition_for_year(db, Some(school_year_id)).await?)
         .into_tuple()
         .all(db)
         .await?;
@@ -441,7 +451,7 @@ pub(crate) async fn ensure_visible(
         enrollments::Entity::find()
             .filter(enrollments::Column::StudentId.eq(student_id))
             .filter(enrollments::Column::DeletedAt.is_null())
-            .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
+            .filter(enrollment_status_condition_for_courses(&ctx.db, course_ids).await?)
             .filter(enrollments::Column::CourseId.is_in(course_ids.to_vec()))
             .one(&ctx.db)
             .await?
