@@ -8,25 +8,27 @@
           <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
           <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
         </div>
-        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+        <!-- Una sola acción primaria; el resto son contextuales y jerárquicas. -->
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          @if (canPromote()) {
+            <button
+              type="button"
+              data-testid="open-promote-batch"
+              title="Promueve únicamente el curso filtrado del año cerrado"
+              (click)="openPromoteDialog()"
+              class="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-xs text-(--stl-ink-muted) hover:border-(--stl-accent-solid) hover:text-(--stl-ink) transition-colors">
+              <stl-icon name="arrow_forward" class="text-base" />
+              Promover sección filtrada
+            </button>
+          }
           @if (canCreate() && promoteYearTarget()) {
             <button
               type="button"
               data-testid="open-promote-year"
               (click)="openPromoteYearDialog()"
-              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-accent-solid) bg-(--stl-card) text-sm font-medium text-(--stl-accent-text) hover:bg-(--stl-sunken) transition-colors">
               <stl-icon name="arrow_forward" class="text-lg" />
               Promover año completo
-            </button>
-          }
-          @if (canPromote()) {
-            <button
-              type="button"
-              data-testid="open-promote-batch"
-              (click)="openPromoteDialog()"
-              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
-              <stl-icon name="arrow_forward" class="text-lg" />
-              Promover sección
             </button>
           }
           @if (canCreate()) {
