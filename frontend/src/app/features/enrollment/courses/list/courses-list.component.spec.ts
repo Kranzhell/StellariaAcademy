@@ -79,6 +79,24 @@ describe('CoursesListComponent', () => {
     }
     fixture = TestBed.createComponent(CoursesListComponent);
     http = TestBed.inject(HttpTestingController);
+    // El listado preselecciona el año vigente; se responde aquí para que todas
+    // las peticiones de cursos lleguen ya filtradas por `school_year_id`.
+    http.expectOne(`${environment.apiBaseUrl}/school-years?page=1`).flush({
+      items: [
+        {
+          id: 'year-active',
+          code: '2026-2027',
+          name: 'Año Escolar 2026-2027',
+          start_date: '2026-09-01',
+          end_date: '2027-07-31',
+          status: 'active',
+        },
+      ],
+      page: 1,
+      page_size: 50,
+      total_pages: 1,
+      total_items: 1,
+    });
   }
 
   afterEach(() => http.verify());
@@ -86,7 +104,7 @@ describe('CoursesListComponent', () => {
   it('fetches the first page on init with page/page_size', async () => {
     await createComponent();
     fixture.detectChanges();
-    const req = http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`);
+    const req = http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('page_size')).toBe('25');
@@ -96,7 +114,7 @@ describe('CoursesListComponent', () => {
   it('shows an empty state when no courses are returned', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).not.toBeNull();
   });
@@ -104,7 +122,7 @@ describe('CoursesListComponent', () => {
   it('renders one card per course with link to the detail', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(
       pageOf([course('00000000-0000-0000-0000-000000000001', null)]),
     );
     fixture.detectChanges();
@@ -115,7 +133,7 @@ describe('CoursesListComponent', () => {
   it('shows the homeroom-filter banner when the role is Teacher', async () => {
     await createComponent(Role.Teacher);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
@@ -125,7 +143,7 @@ describe('CoursesListComponent', () => {
   it('hides the homeroom-filter banner when the role is Director', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
     expect(
       fixture.debugElement.query(By.css('[data-testid="homeroom-filter-banner"]')),
@@ -135,7 +153,7 @@ describe('CoursesListComponent', () => {
   it('hides the create button for Administrative (no CourseManage)', async () => {
     await createComponent(Role.Administrative);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).toBeNull();
   });
@@ -143,7 +161,7 @@ describe('CoursesListComponent', () => {
   it('shows the create button for Director (CourseManage)', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('[data-testid="open-create"]'))).not.toBeNull();
   });
@@ -151,7 +169,7 @@ describe('CoursesListComponent', () => {
   it('shows a retryable error state when the GET fails instead of an empty list', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(
       { error: 'internal_error', description: 'Fallo del servidor' },
       { status: 500, statusText: 'Server Error' },
     );
@@ -163,7 +181,7 @@ describe('CoursesListComponent', () => {
     expect(fixture.debugElement.query(By.css('[data-testid="empty"]'))).toBeNull();
 
     error.query(By.css('button')).nativeElement.click();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('[data-testid="load-error"]'))).toBeNull();
@@ -172,7 +190,7 @@ describe('CoursesListComponent', () => {
   it('sends the search term to the server after debounce', async () => {
     await createComponent();
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
     fixture.detectChanges();
 
     fixture.componentInstance['searchControl'].setValue('4.to');
@@ -192,6 +210,24 @@ describe('CoursesListComponent', () => {
     ).toBe(1);
   });
 
+  it('preselecciona el año vigente y recarga al cambiar de año escolar', async () => {
+    await createComponent();
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['yearControl'].value).toBe('year-active');
+    expect(fixture.debugElement.query(By.css('[data-testid="courses-year"]'))).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('año escolar o nivel');
+
+    fixture.componentInstance['yearControl'].setValue('year-planned');
+    const req = http.expectOne(
+      `${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-planned`,
+    );
+    expect(req.request.params.get('school_year_id')).toBe('year-planned');
+    req.flush(emptyPage);
+  });
+
   describe('create course dialog', () => {
     beforeEach(() => {
       if (!HTMLDialogElement.prototype.showModal) {
@@ -208,7 +244,7 @@ describe('CoursesListComponent', () => {
 
     it('filters closed years and inactive levels, preselects the active year and navigates after creating', async () => {
       await createComponent(Role.Director);
-      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
@@ -305,7 +341,7 @@ describe('CoursesListComponent', () => {
 
     it('previews the promotion of an existing unique section', async () => {
       await createComponent(Role.Director);
-      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
@@ -351,7 +387,7 @@ describe('CoursesListComponent', () => {
     it('lays out the team in a primary block and an optional support block without a ghost tooltip', async () => {
       await createComponent(Role.Director);
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
@@ -393,7 +429,7 @@ describe('CoursesListComponent', () => {
     it('rejects a duplicated teacher in two roles without sending the POST', async () => {
       await createComponent(Role.Director);
       fixture.detectChanges();
-      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+      http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
       fixture.detectChanges();
 
       fixture.debugElement.query(By.css('[data-testid="open-create"]')).nativeElement.click();
@@ -460,7 +496,7 @@ describe('CoursesListComponent', () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
     const level = course('seed', null).academic_level;
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(
       pageOf([
         { ...course('primary-b', null), section: 'B' },
         {
@@ -496,7 +532,7 @@ describe('CoursesListComponent', () => {
   it('agrupa los niveles por etapa y los ordena dentro de cada una', async () => {
     await createComponent(Role.Director);
     fixture.detectChanges();
-    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25`).flush(emptyPage);
+    http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=25&school_year_id=year-active`).flush(emptyPage);
 
     const component = fixture.componentInstance;
     component['loadCreateDependencies']();

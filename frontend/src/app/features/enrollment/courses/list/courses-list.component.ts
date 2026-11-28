@@ -7,7 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, forkJoin, of, takeUntil } from 'rxjs';
+import { Subject, debounceTime, distinctUntilChanged, forkJoin, of, takeUntil } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
@@ -15,7 +15,12 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { AcademicStage, STAGE_LABEL } from '@features/academic-calendar/academic-calendar.types';
+import {
+  AcademicStage,
+  STAGE_LABEL,
+  SchoolYearResponse,
+  schoolYearOptionLabel,
+} from '@features/academic-calendar/academic-calendar.types';
 import {
   DUPLICATE_TEAM_ERROR,
   DUPLICATE_TEAM_MESSAGE,
@@ -69,7 +74,12 @@ export class CoursesListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
+  /** Año escolar del listado: el backend filtra en SQL por `school_year_id`. */
+  protected readonly yearControl = new FormControl('', { nonNullable: true });
+  protected readonly yearOptions = signal<SelectOption[]>([]);
+  private readonly filterYears = signal<SchoolYearResponse[]>([]);
+  private readonly selectedYearId = signal('');
+  /** Cancela la petición en vuelo cuando cambia el año o la búsqueda. */
   private readonly filterChanged = new Subject<void>();
   protected readonly sectionLabel = sectionLabel;
 
@@ -182,8 +192,61 @@ export class CoursesListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refreshSectionPreview());
 
-    this.loadPage(1);
+    this.yearControl.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((yearId) => {
+        this.selectedYearId.set(yearId);
+        this.reload();
+      });
+
+    const yearFromQuery = this.route.snapshot.queryParamMap.get('school_year_id') ?? '';
+    if (yearFromQuery) {
+      this.yearControl.setValue(yearFromQuery, { emitEvent: false });
+      this.selectedYearId.set(yearFromQuery);
+      this.reload();
+    }
+    this.loadFilterYears();
     this.openCreateFromQueryParams();
+  }
+
+  /** Catálogo completo: activo por defecto, o el planificado más reciente. */
+  private loadFilterYears(): void {
+    fetchAllPages((page: number) => this.academicCalendar.listSchoolYears({ page }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (years: SchoolYearResponse[]) => {
+          this.filterYears.set(years);
+          this.yearOptions.set(years.map((year) => ({
+            value: year.id,
+            label: schoolYearOptionLabel(year),
+          })));
+          if (!this.yearControl.value) {
+            this.applyDefaultYear();
+          }
+        },
+        error: () => this.yearOptions.set([]),
+      });
+  }
+
+  /** Vigente o, en su defecto, el planificado más reciente del catálogo. */
+  private defaultYearId(): string {
+    const years = this.filterYears();
+    const preferred =
+      years.find((year) => year.status === 'active') ??
+      [...years]
+        .filter((year) => year.status === 'planned')
+        .sort(
+          (a, b) => b.start_date.localeCompare(a.start_date) || b.code.localeCompare(a.code),
+        )[0];
+    return preferred?.id ?? '';
+  }
+
+  private applyDefaultYear(): void {
+    const yearId = this.defaultYearId();
+    if (yearId) {
+      // La suscripción del control ya dispara la recarga con el año elegido.
+      this.yearControl.setValue(yearId);
+    }
   }
 
   /** Reinicia la paginación y descarta la primera página en vuelo. */
@@ -199,8 +262,14 @@ export class CoursesListComponent {
     this.loading.set(true);
     this.loadError.set(null);
     const q = this.searchTerm().trim();
+    const schoolYearId = this.selectedYearId();
     this.enrollment
-      .listCourses({ page, page_size: PAGE_SIZE, ...(q ? { q } : {}) })
+      .listCourses({
+        page,
+        page_size: PAGE_SIZE,
+        ...(schoolYearId ? { school_year_id: schoolYearId } : {}),
+        ...(q ? { q } : {}),
+      })
       .pipe(takeUntil(this.filterChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result: Page<CourseResponse>) => {

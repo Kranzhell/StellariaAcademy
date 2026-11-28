@@ -32,13 +32,23 @@
     </aside>
   }
 
-  <stl-text-input
-    inputId="courses-search"
-    label="Buscar"
-    type="search"
-    placeholder="Sección, año escolar o nivel"
-    helperText="Busca en el servidor por sección, nivel o año escolar."
-    [formControl]="searchControl" />
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+    <stl-select
+      inputId="courses-school-year"
+      label="Año escolar"
+      data-testid="courses-year"
+      helperText="Activo por defecto; también puedes consultar años planificados o cerrados."
+      [options]="yearOptions()"
+      [formControl]="yearControl" />
+
+    <stl-text-input
+      inputId="courses-search"
+      label="Buscar"
+      type="search"
+      placeholder="Nivel o sección"
+      helperText="Busca en el servidor por nivel o sección."
+      [formControl]="searchControl" />
+  </div>
 
     @if (loadError(); as err) {
     <div data-testid="load-error" role="alert" class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-6 text-(--stl-danger)">
