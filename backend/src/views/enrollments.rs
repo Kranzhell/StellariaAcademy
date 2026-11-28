@@ -886,6 +886,43 @@ impl UpdateEnrollmentRequest {
     }
 }
 
+/// Payload de `POST /api/v1/enrollments/promote-batch` (ADR-0025).
+///
+/// `enrollment_ids` es la selección revisada en la UI. Si se omite, se toman
+/// todas las matrículas promocionables del curso de origen.
+#[derive(Debug, Deserialize)]
+pub struct PromoteBatchRequest {
+    pub source_course_id: Uuid,
+    pub target_course_id: Uuid,
+    pub enrollment_ids: Option<Vec<Uuid>>,
+}
+
+impl PromoteBatchRequest {
+    /// Valida que los cursos origen y destino sean distintos.
+    ///
+    /// # Errors
+    ///
+    /// Mensaje listo para `400 validation_error`.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.source_course_id == self.target_course_id {
+            return Err("source_course_id and target_course_id must differ".to_string());
+        }
+        Ok(())
+    }
+}
+
+/// Resumen de la promoción en lote. Idempotente: un reintento devuelve
+/// `created = 0` y cuenta los ya matriculados en `skipped_already_enrolled`.
+#[derive(Debug, Serialize)]
+pub struct PromoteBatchResponse {
+    pub created: u64,
+    pub skipped_already_enrolled: u64,
+    pub skipped_graduated: u64,
+    pub skipped_ineligible: u64,
+    pub skipped_unselected: u64,
+    pub created_enrollment_ids: Vec<Uuid>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct EnrollmentStudentSummary {
     pub id: Uuid,

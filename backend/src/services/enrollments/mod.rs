@@ -12,6 +12,7 @@ pub mod courses;
 pub mod enrollments;
 pub mod pensum;
 pub mod progression;
+pub mod promotion;
 pub mod sections;
 pub mod specialists;
 pub mod status;

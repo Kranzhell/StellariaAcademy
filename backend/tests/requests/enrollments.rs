@@ -15,7 +15,10 @@ use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
         course_subjects as course_subject_entity, courses as course_entity,
-        sea_orm_active_enums::{AcademicStage, TeacherAssignmentRole, TeacherAssignmentStatus},
+        enrollments as enrollment_entity,
+        sea_orm_active_enums::{
+            AcademicStage, EnrollmentStatus, TeacherAssignmentRole, TeacherAssignmentStatus,
+        },
         teacher_assignments,
     },
     academic_levels,
@@ -3834,4 +3837,174 @@ async fn teacher_detail_gets_are_scoped_to_visible_courses() {
     .await;
     assert_eq!(status, 403, "{body}");
     assert_eq!(body["error"], "forbidden");
+}
+
+// ── Promoción en lote (ADR-0025) ───────────────────────────────────────────
+
+#[tokio::test]
+async fn promote_batch_is_idempotent_and_enforces_capacity_atomically() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+
+    let source_year = create_year(&app, &token, 2032).await;
+    let source_year_id = id_of(&source_year);
+    patch_year_status(&app, &token, &source_year_id, "active").await;
+    let target_year = create_year(&app, &token, 2033).await;
+    let target_year_id = id_of(&target_year);
+
+    let level = level_id(&app, &token, "primary").await;
+    let source_course = create_course(&app, &token, &source_year_id, &level, None, 30).await;
+    let target_course = create_course(&app, &token, &target_year_id, &level, None, 2).await;
+    let source_course_id = id_of(&source_course);
+    let target_course_id = id_of(&target_course);
+
+    let first = create_student(&app, &token, "EST-PROM-1").await;
+    let second = create_student(&app, &token, "EST-PROM-2").await;
+    let third = create_student(&app, &token, "EST-PROM-3").await;
+    let graduated = create_student(&app, &token, "EST-PROM-G").await;
+    let withdrawn = create_student(&app, &token, "EST-PROM-W").await;
+    let first_enrollment = create_enrollment(&app, &token, &id_of(&first), &source_course_id).await;
+    let second_enrollment =
+        create_enrollment(&app, &token, &id_of(&second), &source_course_id).await;
+    let third_enrollment = create_enrollment(&app, &token, &id_of(&third), &source_course_id).await;
+    let graduated_enrollment =
+        create_enrollment(&app, &token, &id_of(&graduated), &source_course_id).await;
+    let withdrawn_enrollment =
+        create_enrollment(&app, &token, &id_of(&withdrawn), &source_course_id).await;
+
+    for (enrollment, status, withdrawal_date) in [
+        (&first_enrollment, EnrollmentStatus::Promoted, None),
+        (&second_enrollment, EnrollmentStatus::Repeating, None),
+        (&third_enrollment, EnrollmentStatus::Promoted, None),
+        (&graduated_enrollment, EnrollmentStatus::Graduated, None),
+        (
+            &withdrawn_enrollment,
+            EnrollmentStatus::Withdrawn,
+            Some(chrono::Local::now().date_naive()),
+        ),
+    ] {
+        enrollment_entity::ActiveModel {
+            id: ActiveValue::Unchanged(uuid(&id_of(enrollment))),
+            status: ActiveValue::Set(status),
+            withdrawal_date: ActiveValue::Set(withdrawal_date),
+            ..Default::default()
+        }
+        .update(&app.app_context.db)
+        .await
+        .expect("source enrollment status");
+    }
+    // El año origen debe cerrarse para promover; el destino puede quedar
+    // `planned` (la promoción acepta años `planned` o `active`).
+    patch_year_status(&app, &token, &source_year_id, "closed").await;
+
+    let path = "/api/v1/enrollments/promote-batch";
+    let payload = json!({
+        "source_course_id": source_course_id,
+        "target_course_id": target_course_id,
+        "enrollment_ids": [
+            id_of(&first_enrollment),
+            id_of(&second_enrollment),
+            id_of(&graduated_enrollment),
+        ],
+    });
+    let (status, body) = post_json(&app, &token, path, &payload).await;
+    assert_eq!(status, 200, "promover en lote: {body}");
+    assert_eq!(body["created"], 2, "{body}");
+    assert_eq!(body["skipped_graduated"], 1, "{body}");
+    assert_eq!(body["skipped_ineligible"], 1, "{body}");
+    assert_eq!(body["skipped_unselected"], 1, "{body}");
+    assert_eq!(
+        body["created_enrollment_ids"]
+            .as_array()
+            .expect("ids")
+            .len(),
+        2
+    );
+
+    let (_, created_detail) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/enrollments/{}",
+            body["created_enrollment_ids"][0].as_str().expect("id")
+        ),
+    )
+    .await;
+    assert_eq!(created_detail["course_id"], target_course_id);
+    assert_eq!(created_detail["status"], "active");
+
+    let (status, retry) = post_json(&app, &token, path, &payload).await;
+    assert_eq!(status, 200, "reintento: {retry}");
+    assert_eq!(retry["created"], 0, "{retry}");
+    assert_eq!(retry["skipped_already_enrolled"], 2, "{retry}");
+
+    // El tercer estudiante no cabe en el destino (capacidad 2) y se rechaza
+    // dentro de la transacción, sin dejar matrícula huérfana.
+    let (status, body) = post_json(
+        &app,
+        &token,
+        path,
+        &json!({
+            "source_course_id": source_course_id,
+            "target_course_id": target_course_id,
+            "enrollment_ids": [id_of(&third_enrollment)],
+        }),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "course_capacity_exceeded");
+    let (_, still_source) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/enrollments/{}", id_of(&third_enrollment)),
+    )
+    .await;
+    assert_eq!(still_source["course_id"], source_course_id);
+}
+
+#[tokio::test]
+async fn promote_batch_requires_enrollment_manage_and_closed_source_year() {
+    let app = TestApp::spawn().await;
+    let (director, _, _) = director_session(&app).await;
+    let source_year = create_year(&app, &director, 2034).await;
+    let source_year_id = id_of(&source_year);
+    patch_year_status(&app, &director, &source_year_id, "active").await;
+    let target_year = create_year(&app, &director, 2035).await;
+    let target_year_id = id_of(&target_year);
+    let level = level_id(&app, &director, "primary").await;
+    let source_course = create_course(&app, &director, &source_year_id, &level, None, 30).await;
+    let target_course = create_course(&app, &director, &target_year_id, &level, None, 30).await;
+    let payload = json!({
+        "source_course_id": id_of(&source_course),
+        "target_course_id": id_of(&target_course),
+    });
+    let path = "/api/v1/enrollments/promote-batch";
+
+    let (status, body) = post_json(&app, &director, path, &payload).await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "source_year_not_closed");
+
+    let teacher = create_employee(&app, &director, "DOC-PROM", "teacher").await;
+    let user = users::Model::create_with_password(
+        &app.app_context.db,
+        &RegisterParams {
+            username: "prom_teacher".to_string(),
+            email: "prom-teacher@test.edu".to_string(),
+            password: prepare_data::USER_PASSWORD.to_string(),
+        },
+    )
+    .await
+    .expect("teacher user");
+    let mut active: users::ActiveModel = user.into();
+    active.employee_id = ActiveValue::Set(Some(uuid(&id_of(&teacher))));
+    active
+        .update(&app.app_context.db)
+        .await
+        .expect("linked teacher user");
+    let teacher_token =
+        prepare_data::login(&app, "prom-teacher@test.edu", prepare_data::USER_PASSWORD)
+            .await
+            .token;
+    let (status, body) = post_json(&app, &teacher_token, path, &payload).await;
+    assert_eq!(status, 403, "{body}");
 }

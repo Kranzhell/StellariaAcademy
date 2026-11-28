@@ -19,7 +19,8 @@ use crate::{
     services::{
         audit::AuditActor,
         enrollments::{
-            course_subjects, courses, enrollments, specialists, subjects, teacher_assignments,
+            course_subjects, courses, enrollments, promotion, specialists, subjects,
+            teacher_assignments,
         },
         teaching::teacher_scope,
     },
@@ -28,8 +29,9 @@ use crate::{
         CreateEnrollmentRequest, CreateSpecialistAssignmentRequest, CreateSubjectRequest,
         CreateTeacherAssignmentRequest, DeleteSpecialistAssignmentQuery, ListCoursesQuery,
         ListEnrollmentsQuery, ListSpecialistAssignmentsQuery, ListSubjectsQuery,
-        ListTeacherAssignmentsQuery, UpdateCourseRequest, UpdateCourseSubjectRequest,
-        UpdateEnrollmentRequest, UpdateSubjectRequest, UpdateTeacherAssignmentRequest,
+        ListTeacherAssignmentsQuery, PromoteBatchRequest, UpdateCourseRequest,
+        UpdateCourseSubjectRequest, UpdateEnrollmentRequest, UpdateSubjectRequest,
+        UpdateTeacherAssignmentRequest,
     },
 };
 
@@ -343,6 +345,19 @@ async fn create_enrollment(
         .json(enrollments::create(&ctx, &req).await?)
 }
 
+/// Promoción en lote de una sección cerrada a un curso del año siguiente.
+#[debug_handler]
+async fn promote_batch(
+    State(ctx): State<AppContext>,
+    user: CurrentUser,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<PromoteBatchRequest>,
+) -> Result<Response> {
+    req.validate().map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(promotion::promote_batch(&ctx, &req, &actor).await?)
+}
+
 #[debug_handler]
 async fn list_enrollments(
     State(ctx): State<AppContext>,
@@ -435,6 +450,9 @@ pub fn routes() -> Routes {
             "/enrollments",
             get(list_enrollments).post(create_enrollment),
         )
+        // Ruta estática antes de `/enrollments/{id}` para que el segmento
+        // `promote-batch` no se interprete como un UUID.
+        .add("/enrollments/promote-batch", post(promote_batch))
         .add(
             "/enrollments/{id}",
             get(get_enrollment)

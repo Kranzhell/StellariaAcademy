@@ -193,6 +193,29 @@ impl Model {
         Ok(query.one(db).await?)
     }
 
+    /// Busca cualquier matrícula viva (`active`/`promoted`/`repeating`/
+    /// `graduated`) de un estudiante en un año escolar.
+    ///
+    /// Se usa para la idempotencia de la promoción en lote (ADR-0025).
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la consulta.
+    pub async fn find_any_live_for_student_in_year(
+        db: &impl ConnectionTrait,
+        student_id: Uuid,
+        school_year_id: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Entity::find()
+            .filter(Column::StudentId.eq(student_id))
+            .filter(Column::SchoolYearId.eq(school_year_id))
+            .filter(Column::DeletedAt.is_null())
+            .filter(reportable_status_condition())
+            .one(db)
+            .await
+            .map_err(ModelError::from)
+    }
+
     /// Matrículas activas de un curso con su estudiante y persona, ordenadas
     /// alfabéticamente por apellidos y nombres, con `id` como desempate.
     /// Base del boletín por lote.
