@@ -15,7 +15,10 @@ use std::collections::{HashMap, HashSet};
 
 use loco_rs::prelude::*;
 use rust_decimal::Decimal;
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+    entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -25,6 +28,7 @@ use crate::{
         people, student_evaluation_grades, students, term_subject_results,
     },
     services::{
+        audit::{self, AuditActor, action},
         enrollments::progression::resolve_on_year_close,
         grading::{calc::ebra_rank, report_card::integral_letter_from_ebra_scores},
     },
@@ -295,4 +299,49 @@ pub(crate) async fn project(
     }
 
     Ok(projection)
+}
+
+/// Aplica la proyección dentro de la transacción que cierra el año.
+///
+/// Es un `UPDATE` por matrícula resuelta, sin `SELECT` previo: la fila ya fue
+/// leída por [`project`] y toda la operación comparte transacción con el
+/// cambio de estado del año.
+///
+/// # Errors
+///
+/// Cuando falla alguna escritura o la traza de auditoría.
+pub(crate) async fn apply(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+    projection: &YearCloseProjection,
+    actor: &AuditActor,
+    now: DateTimeWithTimeZone,
+) -> Result<()> {
+    for (enrollment_id, status) in &projection.resolutions {
+        enrollments::ActiveModel {
+            id: ActiveValue::Unchanged(*enrollment_id),
+            status: ActiveValue::Set(*status),
+            updated_at: ActiveValue::Set(now),
+            ..Default::default()
+        }
+        .update(db)
+        .await?;
+    }
+    audit::record(
+        db,
+        actor,
+        &audit::AuditEvent::new(
+            "school_years",
+            school_year_id,
+            action::ENROLLMENT_STATUS_RESOLVED,
+        )
+        .after(serde_json::json!({
+            "promoted": projection.promoted,
+            "repeating": projection.repeating,
+            "graduated": projection.graduated,
+            "unresolved": projection.total_unresolved,
+        })),
+    )
+    .await?;
+    Ok(())
 }

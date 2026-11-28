@@ -232,7 +232,8 @@ pub async fn close_impact(ctx: &AppContext, id: Uuid) -> Result<YearCloseImpactR
 /// * `planned → active → closed`; nunca al revés (409 `school_year_state_immutable`).
 /// * Pasar a `active` exige que no haya otro año activo
 ///   (409 `school_year_active_exists`).
-/// * Cerrar un año cierra sus lapsos abiertos en la misma transacción.
+/// * Cerrar un año cierra sus lapsos abiertos, consolida las definitivas y
+///   resuelve las matrículas `active` (ADR-0025) en la misma transacción.
 /// * Las fechas solo cambian mientras el año está `planned`
 ///   (409 `school_year_dates_immutable`).
 pub async fn update(
@@ -350,6 +351,9 @@ pub async fn update(
         academic_terms::Model::close_open_in_year(&txn, id).await?;
         grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
+        // Misma proyección que el `close-impact`: lo anunciado es lo aplicado.
+        let projection = year_close::project(&txn, id).await?;
+        year_close::apply(&txn, id, &projection, actor, now).await?;
     }
 
     if let Some(target) = status_transition {

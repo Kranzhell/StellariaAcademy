@@ -2,7 +2,8 @@ use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilt
 use serde_json::{Value, json};
 use stellaria_core::models::{
     _entities::{
-        sea_orm_active_enums::{AcademicStage, QualitativeEbra},
+        enrollments as enrollment_entity,
+        sea_orm_active_enums::{AcademicStage, EnrollmentStatus, QualitativeEbra},
         term_subject_results,
     },
     academic_levels, academic_terms,
@@ -584,6 +585,24 @@ async fn primary_fixture(app: &TestApp, token: &str) -> (String, String, String,
     (year_id, term_id, course_subject.id, course, teacher)
 }
 
+/// Primera materia heredada por un curso (la propagación la crea sola).
+async fn first_course_subject(app: &TestApp, token: &str, course_id: &str) -> String {
+    let (key, value) = prepare_data::auth_header(token);
+    let response = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{course_id}/subjects?page=1&page_size=100"
+        ))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+    let body = body_json(&response.text());
+    body["items"][0]["id"]
+        .as_str()
+        .expect("inherited course subject")
+        .to_string()
+}
+
 /// Usuario vinculado a un empleado de un rol concreto, con sesión HTTP.
 async fn session_for(app: &TestApp, employee_id: &str, email: &str) -> String {
     let user = users::Model::create_with_password(
@@ -906,6 +925,149 @@ async fn year_close_impact_requires_academic_calendar_manage_permission() {
         let (status, body) = get_json(&app, &path, &token).await;
         assert_eq!(status, expected, "{label}: {body}");
     }
+}
+
+#[tokio::test]
+async fn closing_a_school_year_resolves_every_active_enrollment() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let year = create_year(&app, &token, json!({ "year_start": 2029 })).await;
+    let year_id = year["id"].as_str().expect("year id").to_string();
+    patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "active" }),
+    )
+    .await;
+
+    let terms = terms_of_year(&app, &token, &year_id).await;
+    let term_ids: Vec<String> = terms
+        .iter()
+        .map(|term| term["id"].as_str().expect("term id").to_string())
+        .collect();
+    for term_id in &term_ids {
+        let (status, body) = patch_json(
+            &app,
+            &format!("/api/v1/school-years/{year_id}/terms/{term_id}"),
+            &token,
+            json!({ "is_open": true }),
+        )
+        .await;
+        assert_eq!(status, 200, "abrir lapso: {body}");
+    }
+
+    let teacher_pre = create_employee(&app, &token, "DOC-RES-PRE", "teacher").await;
+    let teacher_g3 = create_employee(&app, &token, "DOC-RES-G3", "teacher").await;
+    let teacher_g6 = create_employee(&app, &token, "DOC-RES-G6", "teacher").await;
+    let (teacher_g3_token, _) =
+        teacher_session_with_id(&app, &teacher_g3, "doc-res-g3@test.edu").await;
+    let (teacher_g6_token, _) =
+        teacher_session_with_id(&app, &teacher_g6, "doc-res-g6@test.edu").await;
+    let preschool_level = level_by_number(&app, &token, "preschool", 1).await;
+    let grade3_level = level_by_number(&app, &token, "primary", 3).await;
+    let grade6_level = level_by_number(&app, &token, "primary", 6).await;
+    let _preschool_subject = create_subject(&app, &token, "Resolver Preescolar", false).await;
+    let _primary_subject = create_primary_subject(&app, &token, "Resolver Primaria", false).await;
+    let preschool_course =
+        create_course(&app, &token, &year_id, &preschool_level, Some(&teacher_pre)).await;
+    let grade3_course =
+        create_course(&app, &token, &year_id, &grade3_level, Some(&teacher_g3)).await;
+    let grade6_course =
+        create_course(&app, &token, &year_id, &grade6_level, Some(&teacher_g6)).await;
+    let _preschool_cs = first_course_subject(&app, &token, &preschool_course).await;
+    let grade3_cs = first_course_subject(&app, &token, &grade3_course).await;
+    let grade6_cs = first_course_subject(&app, &token, &grade6_course).await;
+
+    let preschool_student = create_student(&app, &token, "EST-RES-PRE").await;
+    let grade3_approved = create_student(&app, &token, "EST-RES-3AP").await;
+    let grade3_without = create_student(&app, &token, "EST-RES-3SIN").await;
+    let grade6_approved = create_student(&app, &token, "EST-RES-6AP").await;
+    let withdrawn_student = create_student(&app, &token, "EST-RES-RET").await;
+
+    let preschool_enrollment =
+        create_enrollment(&app, &token, &preschool_student, &preschool_course).await;
+    let grade3_approved_enrollment =
+        create_enrollment(&app, &token, &grade3_approved, &grade3_course).await;
+    let grade3_without_enrollment =
+        create_enrollment(&app, &token, &grade3_without, &grade3_course).await;
+    let grade6_approved_enrollment =
+        create_enrollment(&app, &token, &grade6_approved, &grade6_course).await;
+    let withdrawn_enrollment =
+        create_enrollment(&app, &token, &withdrawn_student, &grade3_course).await;
+
+    enrollment_entity::ActiveModel {
+        id: ActiveValue::Unchanged(Uuid::parse_str(&withdrawn_enrollment).expect("uuid")),
+        status: ActiveValue::Set(EnrollmentStatus::Withdrawn),
+        withdrawal_date: ActiveValue::Set(Some(chrono::Local::now().date_naive())),
+        ..Default::default()
+    }
+    .update(&app.app_context.db)
+    .await
+    .expect("withdrawn enrollment");
+
+    for (course_subject, enrollment, writer) in [
+        (&grade3_cs, &grade3_approved_enrollment, &teacher_g3_token),
+        (&grade6_cs, &grade6_approved_enrollment, &teacher_g6_token),
+    ] {
+        for term_id in &term_ids {
+            let evaluation = create_evaluation(
+                &app,
+                writer,
+                course_subject,
+                term_id,
+                "Indicador de resolución",
+                None,
+            )
+            .await;
+            publish(&app, writer, &id_of(&evaluation)).await;
+            let (status, body) = put_ebra(&app, writer, &id_of(&evaluation), enrollment, "E").await;
+            assert_eq!(status, 200, "nota EBRA: {body}");
+        }
+    }
+
+    let (status, body) = patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "closed" }),
+    )
+    .await;
+    assert_eq!(status, 200, "cerrar año: {body}");
+
+    for (label, enrollment, expected) in [
+        ("preescolar", &preschool_enrollment, "promoted"),
+        ("primaria aprobado", &grade3_approved_enrollment, "promoted"),
+        (
+            "primaria sin notas",
+            &grade3_without_enrollment,
+            "repeating",
+        ),
+        ("6.º aprobado", &grade6_approved_enrollment, "graduated"),
+        ("retirada", &withdrawn_enrollment, "withdrawn"),
+    ] {
+        let (status, detail) =
+            get_json(&app, &format!("/api/v1/enrollments/{enrollment}"), &token).await;
+        assert_eq!(status, 200, "{label}: {detail}");
+        assert_eq!(detail["status"], expected, "{label}: {detail}");
+    }
+
+    // El cierre es idempotente: repetir la petición no muta estados.
+    let (status, body) = patch_json(
+        &app,
+        &format!("/api/v1/school-years/{year_id}"),
+        &token,
+        json!({ "status": "closed" }),
+    )
+    .await;
+    assert_eq!(status, 200, "reintento: {body}");
+    let (_, detail) = get_json(
+        &app,
+        &format!("/api/v1/enrollments/{grade3_without_enrollment}"),
+        &token,
+    )
+    .await;
+    assert_eq!(detail["status"], "repeating");
 }
 
 #[tokio::test]
