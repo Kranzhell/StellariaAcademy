@@ -15,6 +15,7 @@ use crate::{
     models::{
         _entities::sea_orm_active_enums::SchoolYearStatus,
         academic_terms::{self, ActiveModel as TermActive},
+        course_subjects,
         school_years::{ActiveModel as SchoolYearActive, Model as SchoolYear},
     },
     services::{
@@ -351,6 +352,10 @@ pub async fn update(
         academic_terms::Model::close_open_in_year(&txn, id).await?;
         grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
+        // Opción B: se congelan los nombres de materia con el catálogo vigente
+        // antes de cerrar, en esta misma transacción. Las lecturas históricas
+        // pasarán a usar el snapshot desde ahora.
+        course_subjects::freeze_subject_names_for_year(&txn, id).await?;
         // Misma proyección que el `close-impact`: lo anunciado es lo aplicado.
         let projection = year_close::project(&txn, id).await?;
         year_close::apply(&txn, id, &projection, actor, now).await?;

@@ -6,7 +6,7 @@ use stellaria_core::models::{
         sea_orm_active_enums::{AcademicStage, EnrollmentStatus, QualitativeEbra},
         term_subject_results,
     },
-    academic_levels, academic_terms,
+    academic_levels, academic_terms, course_subjects,
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -215,6 +215,77 @@ async fn school_year_responses_report_term_counts_and_open_terms() {
         .expect("full year in list");
     assert_eq!(full_item["term_count"], 3);
     assert_eq!(full_item["open_terms"], 2);
+}
+
+#[tokio::test]
+async fn closing_a_school_year_freezes_the_subject_name_snapshot() {
+    let app = TestApp::spawn().await;
+    let token = login_token(&app).await;
+    let year = create_year(&app, &token, json!({ "year_start": 2031 })).await;
+    let year_id = id_of(&year);
+    assert_eq!(
+        patch_json(
+            &app,
+            &format!("/api/v1/school-years/{year_id}"),
+            &token,
+            json!({ "status": "active" })
+        )
+        .await
+        .0,
+        200
+    );
+
+    let level = level_by_number(&app, &token, "primary", 3).await;
+    let guide = create_employee(&app, &token, "DOC-SNAPSHOT", "teacher").await;
+    let course = create_course(&app, &token, &year_id, &level, Some(&guide)).await;
+    let subject = create_subject(&app, &token, "Historia Original", false).await;
+    let added = add_course_subject(&app, &token, &course, &subject, None).await;
+
+    assert_eq!(
+        patch_json(
+            &app,
+            &format!("/api/v1/school-years/{year_id}"),
+            &token,
+            json!({ "status": "closed" })
+        )
+        .await
+        .0,
+        200
+    );
+
+    let stored =
+        course_subjects::Entity::find_by_id(Uuid::parse_str(&added.id).expect("course subject id"))
+            .one(&app.app_context.db)
+            .await
+            .expect("consulta del snapshot")
+            .expect("materia de curso persistida");
+    assert_eq!(
+        stored.subject_name_snapshot.as_deref(),
+        Some("Historia Original")
+    );
+
+    // El catálogo puede renombrarse después: la fila histórica conserva el nombre.
+    assert_eq!(
+        patch_json(
+            &app,
+            &format!("/api/v1/subjects/{subject}"),
+            &token,
+            json!({ "name": "Historia Nueva" })
+        )
+        .await
+        .0,
+        200
+    );
+    let stored =
+        course_subjects::Entity::find_by_id(Uuid::parse_str(&added.id).expect("course subject id"))
+            .one(&app.app_context.db)
+            .await
+            .expect("consulta del snapshot")
+            .expect("materia de curso persistida");
+    assert_eq!(
+        stored.subject_name_snapshot.as_deref(),
+        Some("Historia Original")
+    );
 }
 
 #[tokio::test]

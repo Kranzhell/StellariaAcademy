@@ -6,7 +6,11 @@
 pub use super::_entities::course_subjects::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
 use loco_rs::prelude::*;
-use sea_orm::entity::prelude::*;
+use sea_orm::{
+    QuerySelect,
+    entity::prelude::*,
+    sea_query::{CaseStatement, Expr},
+};
 
 use super::courses;
 use super::subjects;
@@ -225,4 +229,61 @@ impl Model {
             .all(db)
             .await?)
     }
+}
+
+/// Congela en `subject_name_snapshot` el nombre vigente del catálogo para todas
+/// las materias activas del año. Se invoca dentro de la transacción de cierre:
+/// desde ese instante, lecturas históricas (planilla, boletín, auditoría) deben
+/// usar el snapshot en vez del catálogo, que puede renombrarse después.
+///
+/// Una sola sentencia `UPDATE` con `CASE` por id; sin SQL crudo y sin N+1 de
+/// escrituras.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta o la actualización.
+pub(crate) async fn freeze_subject_names_for_year(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+) -> ModelResult<usize> {
+    let course_ids: Vec<Uuid> = courses::Entity::find()
+        .select_only()
+        .column(courses::Column::Id)
+        .filter(courses::Column::SchoolYearId.eq(school_year_id))
+        .filter(courses::Column::DeletedAt.is_null())
+        .into_tuple()
+        .all(db)
+        .await?;
+    if course_ids.is_empty() {
+        return Ok(0);
+    }
+
+    let pairs: Vec<(Uuid, String)> = Entity::find()
+        .filter(Column::CourseId.is_in(course_ids))
+        .filter(Column::DeletedAt.is_null())
+        .find_also_related(subjects::Entity)
+        .all(db)
+        .await?
+        .into_iter()
+        .filter_map(|(course_subject, subject)| {
+            subject.map(|subject| (course_subject.id, subject.name))
+        })
+        .collect();
+    if pairs.is_empty() {
+        return Ok(0);
+    }
+
+    let mut case = CaseStatement::new();
+    for (id, name) in &pairs {
+        case = case.case(Column::Id.eq(*id), Expr::value(name.clone()));
+    }
+    case = case.finally(Expr::col(Column::SubjectNameSnapshot));
+
+    let affected = Entity::update_many()
+        .col_expr(Column::SubjectNameSnapshot, case.into())
+        .filter(Column::Id.is_in(pairs.iter().map(|(id, _)| *id).collect::<Vec<_>>()))
+        .exec(db)
+        .await?
+        .rows_affected;
+    Ok(usize::try_from(affected).unwrap_or(0))
 }
