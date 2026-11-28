@@ -55,10 +55,7 @@ pub struct SectionLimitReached;
 pub fn plan(
     existing: impl IntoIterator<Item = impl AsRef<str>>,
 ) -> Result<SectionPlan, SectionLimitReached> {
-    let sections: Vec<String> = existing
-        .into_iter()
-        .map(|section| section.as_ref().trim().to_ascii_uppercase())
-        .collect();
+    let sections: Vec<String> = normalized(existing);
 
     if sections.is_empty() {
         return Ok(SectionPlan {
@@ -67,16 +64,40 @@ pub fn plan(
         });
     }
 
-    if sections.len() == 1 && sections[0] == UNIQUE_SECTION {
-        return Ok(SectionPlan {
-            renames: vec![SectionRename {
-                current: UNIQUE_SECTION.to_string(),
-                target: "A".to_string(),
-            }],
-            new_section: "B".to_string(),
-        });
-    }
+    let Normalization { renames, occupied } = normalize_sections(&sections)?;
+    let Some(next) = first_free(&occupied) else {
+        return Err(SectionLimitReached);
+    };
 
+    Ok(SectionPlan {
+        renames,
+        new_section: next.to_string(),
+    })
+}
+
+/// Resultado de normalizar las secciones ya existentes de un `(año, nivel)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Normalization {
+    /// Renombrados a aplicar a cursos existentes antes de insertar otros.
+    pub renames: Vec<SectionRename>,
+    /// Letras ocupadas después de aplicar los renombrados. Puede conservar una
+    /// `U` legada; `first_free` nunca la devuelve como letra nueva.
+    pub occupied: BTreeSet<char>,
+}
+
+/// Normaliza las secciones existentes sin elegir una letra nueva.
+///
+/// La clonación de estructura necesita preservar las letras del año origen:
+/// este helper detecta la única convivencia inválida (una `U` legada junto a
+/// letras) y devuelve el renombrado que la resuelve, más el conjunto de letras
+/// libres resultante. `plan` se apoya en él para el alta de un solo curso.
+///
+/// # Errors
+///
+/// [`SectionLimitReached`] cuando no queda ninguna letra libre para normalizar.
+pub(crate) fn normalize_sections(
+    sections: &[String],
+) -> Result<Normalization, SectionLimitReached> {
     let mut occupied: BTreeSet<char> = sections
         .iter()
         .filter_map(|section| single_letter(section))
@@ -96,14 +117,14 @@ pub fn plan(
         occupied.insert(free);
     }
 
-    let Some(next) = first_free(&occupied) else {
-        return Err(SectionLimitReached);
-    };
+    Ok(Normalization { renames, occupied })
+}
 
-    Ok(SectionPlan {
-        renames,
-        new_section: next.to_string(),
-    })
+fn normalized(existing: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
+    existing
+        .into_iter()
+        .map(|section| section.as_ref().trim().to_ascii_uppercase())
+        .collect()
 }
 
 fn single_letter(section: &str) -> Option<char> {
@@ -121,7 +142,7 @@ fn first_free(occupied: &BTreeSet<char>) -> Option<char> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SectionPlan, SectionRename, plan};
+    use super::{Normalization, SectionPlan, SectionRename, normalize_sections, plan};
 
     fn rename(current: &str, target: &str) -> SectionRename {
         SectionRename {
@@ -184,6 +205,22 @@ mod tests {
         let plan = plan(["A"]).expect("no limit");
         assert!(plan.renames.is_empty());
         assert_eq!(plan.new_section, "B");
+    }
+
+    #[test]
+    fn normalization_reserves_u_and_exposes_the_occupied_letters() {
+        let normalized = normalize_sections(&["U".to_string(), "A".to_string()]).expect("no limit");
+        assert_eq!(normalized.renames, vec![rename("U", "B")]);
+        assert!(normalized.occupied.contains(&'A'));
+        assert!(normalized.occupied.contains(&'B'));
+        assert!(normalized.occupied.contains(&'U'));
+        assert_eq!(
+            normalized,
+            Normalization {
+                renames: vec![rename("U", "B")],
+                occupied: ['U', 'A', 'B'].into_iter().collect(),
+            }
+        );
     }
 
     #[test]

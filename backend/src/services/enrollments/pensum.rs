@@ -57,8 +57,31 @@ pub(crate) async fn inherit(
         return Ok(InheritedPensum::default());
     };
 
+    let copied = copy_from(db, new_course_id, &subjects, now).await?;
+
+    Ok(InheritedPensum {
+        source_course_id: Some(source_course_id),
+        copied,
+    })
+}
+
+/// Copia literalmente las materias de un curso de origen a uno nuevo.
+///
+/// Conserva `subject_id`, `weekly_hours` y `report_card_order` tal como estaban,
+/// de modo que los ajustes manuales del pensum sobreviven a la clonación. Es la
+/// misma primitiva que usa la herencia entre secciones.
+///
+/// # Errors
+///
+/// Cuando falla alguna inserción o se viola el índice único de materias.
+pub(crate) async fn copy_from(
+    db: &impl ConnectionTrait,
+    new_course_id: Uuid,
+    subjects: &[course_subjects::Model],
+    now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+) -> Result<usize> {
     let mut copied = 0;
-    for subject in &subjects {
+    for subject in subjects {
         course_subjects::ActiveModel {
             id: ActiveValue::Set(Uuid::new_v4()),
             course_id: ActiveValue::Set(new_course_id),
@@ -73,11 +96,7 @@ pub(crate) async fn inherit(
         .await?;
         copied += 1;
     }
-
-    Ok(InheritedPensum {
-        source_course_id: Some(source_course_id),
-        copied,
-    })
+    Ok(copied)
 }
 
 /// Cursos activos de un `(año, nivel)`, ordenados por id para que la elección
