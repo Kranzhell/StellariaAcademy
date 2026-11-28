@@ -22,16 +22,20 @@ use crate::{
         enrollments::{ActiveModel, Model},
         students,
     },
-    services::directory::unique_violation_constraint,
-    services::enrollments::{
-        CourseLookup, PersonLookup, begin_txn, ensure_course_visible, ensure_year_open,
-        load_course_any, load_course_summary, load_course_with_level, load_student_summary,
+    services::{
+        audit::{self, AuditActor, AuditEvent, action},
+        directory::unique_violation_constraint,
+        enrollments::{
+            CourseLookup, PersonLookup, begin_txn, ensure_course_visible, ensure_year_open,
+            load_course_any, load_course_summary, load_course_with_level, load_student_summary,
+        },
     },
     views::{
         common::Page,
         enrollments::{
             CreateEnrollmentRequest, EnrollmentResponse, EnrollmentStudentSummary,
-            ListEnrollmentsQuery, UpdateEnrollmentRequest, parse_enrollment_status,
+            ListEnrollmentsQuery, UpdateEnrollmentRequest, enrollment_status_to_str,
+            parse_enrollment_status,
         },
     },
 };
@@ -239,6 +243,7 @@ pub async fn update(
     ctx: &AppContext,
     id: Uuid,
     req: &UpdateEnrollmentRequest,
+    actor: &AuditActor,
 ) -> Result<EnrollmentResponse> {
     let enrollment = Model::find_live_by_id(&ctx.db, id).await?;
     let course = load_course_any(&ctx.db, enrollment.course_id).await?;
@@ -291,13 +296,31 @@ pub async fn update(
     let student = students::Entity::find_by_id(enrollment.student_id)
         .one(&ctx.db)
         .await?;
+    let previous_status = enrollment.status;
     let mut active: ActiveModel = enrollment.into();
     active.status = ActiveValue::Set(new_status);
     active.withdrawal_date = ActiveValue::Set(withdrawal_date);
+
+    let txn = begin_txn(ctx).await?;
     let updated = active
-        .update(&ctx.db)
+        .update(&txn)
         .await
         .map_err(map_enrollment_unique)?;
+    let event = AuditEvent::new("enrollments", id, action::ENROLLMENT_STATUS_CHANGED)
+        .before(serde_json::json!({
+            "status": enrollment_status_to_str(previous_status),
+        }))
+        .after(serde_json::json!({
+            "status": enrollment_status_to_str(new_status),
+            "withdrawal_date": withdrawal_date,
+            "reason": req.reason,
+        }));
+    let event = match req.reason.as_deref() {
+        Some(reason) => event.reason(reason),
+        None => event,
+    };
+    audit::record(&txn, actor, &event).await?;
+    txn.commit().await?;
     let student_summary = match student.as_ref() {
         Some(student) => Some(load_student_summary(&ctx.db, student).await?),
         None => None,

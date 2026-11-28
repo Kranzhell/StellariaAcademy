@@ -870,6 +870,9 @@ pub struct CreateEnrollmentRequest {
 pub struct UpdateEnrollmentRequest {
     pub status: Option<String>,
     pub withdrawal_date: Option<NaiveDate>,
+    /// Motivo opcional de retiro/traslado/cancelación; se audita, no se persiste
+    /// en `enrollments` (ADR-0027).
+    pub reason: Option<String>,
 }
 
 impl UpdateEnrollmentRequest {
@@ -884,6 +887,9 @@ impl UpdateEnrollmentRequest {
         }
         if let Some(status) = self.status.as_deref() {
             parse_enrollment_status(status)?;
+        }
+        if self.reason.as_ref().is_some_and(|reason| reason.len() > 500) {
+            return Err("reason must be at most 500 characters".to_string());
         }
         Ok(())
     }

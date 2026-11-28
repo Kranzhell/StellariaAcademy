@@ -384,11 +384,13 @@ async fn get_enrollment(
 async fn update_enrollment(
     State(ctx): State<AppContext>,
     Path(id): Path<Uuid>,
+    user: CurrentUser,
     _: RequirePermission<EnrollmentManage>,
     Json(req): Json<UpdateEnrollmentRequest>,
 ) -> Result<Response> {
     req.validate().map_err(errors::validation_error)?;
-    format::json(enrollments::update(&ctx, id, &req).await?)
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(enrollments::update(&ctx, id, &req, &actor).await?)
 }
 
 /// Mueve una matrícula a otra sección del mismo nivel y año (ADR-0027).
