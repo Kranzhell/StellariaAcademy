@@ -632,6 +632,33 @@ pub async fn promote_year(
         ));
     }
 
+    // La ampliación ocurre dentro de la misma transacción que las matrículas:
+    // si falla cualquiera, se revierte el cupo y todo el lote.
+    let mut expanded_courses = Vec::new();
+    if req.auto_expand_capacity {
+        for capacity in plan.expanded_capacities() {
+            let course = courses::Entity::find_by_id(capacity.course_id)
+                .one(&txn)
+                .await?
+                .ok_or_else(|| errors::not_found_error("Target course was not found"))?;
+            let mut active: courses::ActiveModel = course.clone().into();
+            active.max_capacity = ActiveValue::Set(capacity.proposed_capacity);
+            active.update(&txn).await?;
+            audit::record(
+                &txn,
+                actor,
+                &AuditEvent::new("courses", course.id, action::COURSE_CAPACITY_CHANGED)
+                    .before(serde_json::json!({ "max_capacity": course.max_capacity }))
+                    .after(serde_json::json!({
+                        "max_capacity": capacity.proposed_capacity,
+                        "reason": "promote_year",
+                    })),
+            )
+            .await?;
+            expanded_courses.push(capacity.course_id);
+        }
+    }
+
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
     let mut created_enrollment_ids = Vec::with_capacity(plan.planned.len());
@@ -658,11 +685,13 @@ pub async fn promote_year(
         actor,
         &AuditEvent::new("school_years", target_id, action::ENROLLMENT_PROMOTED_YEAR).after(
             serde_json::json!({
-                "source_school_year_id": req.source_school_year_id,
+                "source_school_year_id": plan.source_school_year_id,
+                "target_school_year_id": plan.target_school_year_id,
                 "created": created_enrollment_ids.len(),
                 "skipped_ineligible": plan.skipped.iter().filter(|item| item.reason == SkipReason::IneligibleStatus).count(),
                 "skipped_already_enrolled": plan.skipped.iter().filter(|item| item.reason == SkipReason::AlreadyEnrolled).count(),
                 "skipped_unresolved": plan.skipped.iter().filter(|item| matches!(item.reason, SkipReason::NotPromotableLevel | SkipReason::NoTargetCourse)).count(),
+                "expanded_courses": expanded_courses.len(),
             }),
         ),
     )
@@ -691,7 +720,7 @@ pub async fn promote_year(
                 )
             })
             .count() as u64,
-        expanded_courses: Vec::new(),
+        expanded_courses,
         created_enrollment_ids,
         courses: plan.capacities.iter().map(capacity_summary).collect(),
     })

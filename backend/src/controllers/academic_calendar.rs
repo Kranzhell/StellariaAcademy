@@ -13,7 +13,7 @@ use crate::{
     auth::CurrentUser,
     core::authz::{
         AcademicCalendarManage, AcademicCalendarRead, AnnualResultManage, EnrollmentManage,
-        RequirePermission,
+        Permission, RequirePermission, Role,
     },
     errors,
     services::{
@@ -149,6 +149,15 @@ async fn promote_year(
     Json(req): Json<PromoteYearRequest>,
 ) -> Result<Response> {
     req.validate(id).map_err(errors::validation_error)?;
+    // Ampliar cupo es una decisión de gestión de cursos: EnrollmentManage no
+    // basta (p. ej. Administración no tiene CourseManage).
+    if req.auto_expand_capacity {
+        let can_expand = Role::from_claim(&user.0.role)
+            .is_some_and(|role| role.has_permission(Permission::CourseManage));
+        if !can_expand {
+            return Err(errors::forbidden());
+        }
+    }
     let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
     format::json(year_promotion_service::promote_year(&ctx, id, &req, &actor).await?)
 }
