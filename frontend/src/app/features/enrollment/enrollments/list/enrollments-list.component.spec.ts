@@ -330,6 +330,70 @@ describe('EnrollmentsListComponent', () => {
     expect(query('stl-student-picker')).not.toBeNull();
   });
 
+  it('avisa si el nivel del curso elegido no es el esperado y exige confirmación', () => {
+    startAdmin();
+    (query('[data-testid="open-create"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectOne(ACTIVE_YEAR_URL).flush(pageOf([activeYear]));
+    http.expectOne(modalCoursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    fixture.detectChanges();
+
+    const form = fixture.componentInstance['createForm'];
+    form.controls.course_id.setValue(MY_COURSE_ID);
+    form.controls.student_id.setValue('student-1');
+    fixture.detectChanges();
+
+    const previous = {
+      ...enrollment('old-1', MY_COURSE_ID),
+      status: 'promoted',
+      course: {
+        ...enrollment('old-1', MY_COURSE_ID).course!,
+        academic_level_id: 'level-5',
+      },
+    };
+    http
+      .expectOne(
+        (r) =>
+          r.url === `${BASE}/enrollments` && r.params.get('student_id') === 'student-1',
+      )
+      .flush(pageOf([previous]));
+    http.expectOne(`${BASE}/academic-levels`).flush([
+      {
+        id: 'level-5',
+        level_number: 5,
+        name: '5.to Grado',
+        stage: 'primary',
+        grading_regime: 'qualitative_primary',
+        stage_order: 2,
+        is_active: true,
+      },
+      {
+        id: '00000000-0000-0000-0000-0000000000d3',
+        level_number: 1,
+        name: '1er nivel',
+        stage: 'primary',
+        grading_regime: 'qualitative_primary',
+        stage_order: 2,
+        is_active: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(query('[data-testid="expected-level-warning"]')).not.toBeNull();
+
+    fixture.componentInstance['submitCreate']();
+    expect(query('[data-testid="enrollment-success"]')).toBeNull();
+
+    const confirm = query('[data-testid="expected-level-confirm"]') as HTMLInputElement;
+    confirm.click();
+    fixture.detectChanges();
+    fixture.componentInstance['submitCreate']();
+    http
+      .expectOne((r) => r.method === 'POST' && r.url === `${BASE}/enrollments`)
+      .flush(enrollment('new-1', MY_COURSE_ID));
+    fixture.detectChanges();
+  });
+
   it('Limpiar filtros restaura el año activo y mantiene el selector de cursos poblado', () => {
     startAdmin();
     const form = fixture.componentInstance['filterForm'];

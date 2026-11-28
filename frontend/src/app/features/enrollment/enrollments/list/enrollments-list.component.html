@@ -253,6 +253,23 @@
         }
       </div>
 
+      @if (expectedLevelWarning(); as warning) {
+        <div
+          data-testid="expected-level-warning"
+          role="alert"
+          class="flex flex-col gap-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-sunken) px-3 py-2.5 text-sm text-(--stl-ink)">
+          <p class="leading-snug">{{ warning }}</p>
+          <label class="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              data-testid="expected-level-confirm"
+              [checked]="expectedLevelConfirmed()"
+              (change)="expectedLevelConfirmed.set($any($event.target).checked)" />
+            Entiendo el aviso y deseo continuar
+          </label>
+        </div>
+      }
+
       <stl-date-input
         inputId="enrollment-date"
         label="Fecha de matrícula"
