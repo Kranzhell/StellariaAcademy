@@ -146,8 +146,11 @@ describe('CloneStructureDialogComponent (ADR-0026)', () => {
 
     const preview = query('clone-preview');
     expect(preview).not.toBeNull();
-    expect(preview?.textContent).toContain('Cursos a crear: 1');
-    expect(preview?.textContent).toContain('Materias de pensum: 4');
+    expect(preview?.textContent).toContain('Cursos: 1');
+    expect(preview?.textContent).toContain('Materias del pensum: 4');
+    expect(query('clone-preview-created')).not.toBeNull();
+    expect(query('clone-preview-existing')).not.toBeNull();
+    expect(query('clone-preview-warnings')).not.toBeNull();
 
     const checkbox = query('clone-copy-specialists') as HTMLInputElement;
     checkbox.checked = true;
@@ -181,8 +184,69 @@ describe('CloneStructureDialogComponent (ADR-0026)', () => {
 
     const summary = query('clone-summary');
     expect(summary).not.toBeNull();
-    expect(summary?.textContent).toContain('Cursos creados: 1');
+    expect(summary?.textContent).toContain('Cursos: 1');
     expect(summary?.textContent).toContain('Docente Inactivo');
+    expect(summary?.textContent).toContain('ya no está activo en el plantel');
+    expect(query('clone-summary-created')).not.toBeNull();
+    expect(query('clone-summary-existing')).not.toBeNull();
+    expect(query('clone-summary-warnings')).not.toBeNull();
+  });
+
+  it('deshabilita la clonación y avisa cuando no hay cambios pendientes', () => {
+    chooseSource(sourceYear.id);
+    http
+      .expectOne(
+        (request) => request.method === 'GET' && request.url.endsWith('/clone-structure/preview'),
+      )
+      .flush({
+        ...previewFixture,
+        planned_courses: [],
+        planned_team_members: 0,
+        planned_specialists: 0,
+      });
+    fixture.detectChanges();
+
+    expect(query('clone-no-changes')?.textContent).toContain('No hay cambios pendientes');
+    expect((query('clone-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('traduce los motivos técnicos a lenguaje de colegio', () => {
+    chooseSource(sourceYear.id);
+    http
+      .expectOne(
+        (request) => request.method === 'GET' && request.url.endsWith('/clone-structure/preview'),
+      )
+      .flush({
+        ...previewFixture,
+        skipped_existing_courses: [
+          {
+            source_course_id: 'c-1',
+            level_id: 'l-1',
+            level_name: '4.to Grado',
+            section: 'A',
+            reason: 'already_exists',
+          },
+        ],
+        skipped_conflicting_teachers: [
+          {
+            source_course_id: 'c-1',
+            employee_id: 'e-1',
+            role: 'specialist',
+            name: 'Emily Torres',
+            reason: 'specialty_already_assigned_in_year',
+          },
+        ],
+      });
+    fixture.detectChanges();
+
+    const warnings = query('clone-preview-warnings')?.textContent ?? '';
+    expect(warnings).toContain('Emily Torres (Especialista)');
+    expect(warnings).toContain('otro docente imparte esa especialidad');
+    expect(warnings).not.toContain('specialty_already_assigned_in_year');
+    expect(query('clone-preview-existing')?.textContent).toContain(
+      'esa sección ya existe en el año destino',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('La operación es idempotente');
   });
 
   it('deshabilita la clonación si falla la vista previa', () => {

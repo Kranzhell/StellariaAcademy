@@ -24,6 +24,7 @@ import {
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
+import { cloneReasonLabel, cloneRoleLabel } from './clone-labels';
 
 // =============================================================================
 // CloneStructureDialogComponent (ADR-0026)
@@ -61,6 +62,8 @@ export class CloneStructureDialogComponent implements OnChanges {
   protected readonly previewLoading = signal(false);
   protected readonly previewError = signal<string | null>(null);
   protected readonly preview = signal<CloneStructurePreviewResponse | null>(null);
+  protected readonly reasonLabel = cloneReasonLabel;
+  protected readonly roleLabel = cloneRoleLabel;
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<CloneStructureResponse | null>(null);
@@ -76,10 +79,22 @@ export class CloneStructureDialogComponent implements OnChanges {
       this.preview()?.planned_courses.reduce((total, course) => total + course.subjects, 0) ?? 0,
   );
 
+  /** Hay algo nuevo por crear en la proyección actual. */
+  protected readonly hasPendingChanges = computed(() => {
+    const plan = this.preview();
+    return (
+      plan !== null &&
+      (plan.planned_courses.length > 0 ||
+        plan.planned_team_members > 0 ||
+        plan.planned_specialists > 0)
+    );
+  });
+
   protected readonly canSubmit = computed(
     () =>
       this.sourceId() !== '' &&
       this.preview() !== null &&
+      this.hasPendingChanges() &&
       !this.previewLoading() &&
       !this.submitting() &&
       this.result() === null,

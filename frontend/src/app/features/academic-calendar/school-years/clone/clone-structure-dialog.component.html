@@ -16,46 +16,52 @@
     @if (result(); as summary) {
       <section
         data-testid="clone-summary"
-        class="flex flex-col gap-2 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+        class="flex flex-col gap-3 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
         <p class="font-medium text-(--stl-ink)">Clonación completada.</p>
-        <ul class="grid gap-1 text-sm text-(--stl-ink)" data-testid="clone-summary-counts">
-          <li data-testid="clone-summary-courses">Cursos creados: {{ summary.created_courses }}</li>
-          <li>Materias de pensum creadas: {{ summary.created_course_subjects }}</li>
-          <li>Puestos de equipo copiados: {{ summary.created_team_members }}</li>
-          <li>Especialistas asignados: {{ summary.created_specialists }}</li>
-          <li>Secciones existentes normalizadas: {{ summary.renamed_existing_courses }}</li>
-          <li data-testid="clone-summary-skipped">Cursos omitidos por ya existir: {{ summary.skipped_existing_courses.length }}</li>
-          <li>Especialistas ya asignados al mismo docente: {{ summary.skipped_existing_specialists }}</li>
-        </ul>
-        @if (summary.skipped_inactive_teachers.length > 0) {
-          <p data-testid="clone-summary-inactive" class="text-sm text-(--stl-ink-muted)">
-            Docentes inactivos o no habilitados para docencia no asignados:
-            @for (teacher of summary.skipped_inactive_teachers; track teacher.employee_id) {
-              <span class="block">• {{ teacher.name }} ({{ teacher.role }}) — {{ teacher.reason }}</span>
-            }
-          </p>
-        }
-        @if (summary.skipped_conflicting_teachers.length > 0) {
-          <p data-testid="clone-summary-conflicts" class="text-sm text-(--stl-ink-muted)">
-            Docentes con otro cargo en el año destino no asignados:
-            @for (teacher of summary.skipped_conflicting_teachers; track teacher.employee_id) {
-              <span class="block">• {{ teacher.name }} ({{ teacher.role }}) — {{ teacher.reason }}</span>
-            }
-          </p>
-        }
-        @if (summary.skipped_inactive_levels.length > 0) {
-          <p class="text-sm text-(--stl-ink-muted)">
-            Niveles inactivos omitidos:
-            @for (level of summary.skipped_inactive_levels; track level.level_id) {
-              <span class="block">• {{ level.level_name }} ({{ level.courses }} cursos)</span>
-            }
-          </p>
-        }
+
+        <div data-testid="clone-summary-created" class="flex flex-col gap-1 text-sm">
+          <p class="font-semibold text-(--stl-ink)">Se creará</p>
+          <ul class="grid gap-1 pl-4 list-disc">
+            <li data-testid="clone-summary-courses">Cursos: {{ summary.created_courses }}</li>
+            <li>Materias del pensum: {{ summary.created_course_subjects }}</li>
+            <li>Puestos del equipo de aula: {{ summary.created_team_members }}</li>
+            <li>Especialistas: {{ summary.created_specialists }}</li>
+            <li>Secciones normalizadas: {{ summary.renamed_existing_courses }}</li>
+          </ul>
+        </div>
+
+        <div data-testid="clone-summary-existing" class="flex flex-col gap-1 text-sm">
+          <p class="font-semibold text-(--stl-ink)">Ya existe</p>
+          <ul class="grid gap-1 pl-4 list-disc">
+            <li data-testid="clone-summary-skipped">Cursos omitidos: {{ summary.skipped_existing_courses.length }}</li>
+            <li>Especialistas ya vigentes con el mismo docente: {{ summary.skipped_existing_specialists }}</li>
+          </ul>
+        </div>
+
+        <div data-testid="clone-summary-warnings" class="flex flex-col gap-1 text-sm">
+          <p class="font-semibold text-(--stl-ink)">Avisos</p>
+          @for (teacher of summary.skipped_inactive_teachers; track teacher.employee_id) {
+            <p data-testid="clone-summary-inactive">• {{ teacher.name }} ({{ roleLabel(teacher.role) }}) — {{ reasonLabel(teacher.reason) }}.</p>
+          }
+          @for (teacher of summary.skipped_conflicting_teachers; track teacher.employee_id) {
+            <p data-testid="clone-summary-conflicts">• {{ teacher.name }} ({{ roleLabel(teacher.role) }}) — {{ reasonLabel(teacher.reason) }}.</p>
+          }
+          @for (level of summary.skipped_inactive_levels; track level.level_id) {
+            <p>• {{ level.level_name }}: {{ level.courses }} cursos no se copiaron porque el nivel está inactivo.</p>
+          }
+          @if (
+            summary.skipped_inactive_teachers.length === 0 &&
+            summary.skipped_conflicting_teachers.length === 0 &&
+            summary.skipped_inactive_levels.length === 0
+          ) {
+            <p class="text-(--stl-ink-muted)">Sin avisos.</p>
+          }
+        </div>
       </section>
     } @else {
       <p class="text-sm text-(--stl-ink-muted)">
-        Se copiarán los cursos y el pensum del año origen al año destino. La operación
-        es idempotente: los cursos que ya existen no se sobrescriben.
+        Copia cursos y materias del año origen al año destino. Lo que ya existe se
+        deja como está: puedes volver a ejecutar la clonación cuando haya cambios.
       </p>
 
       @if (yearsLoading()) {
@@ -76,10 +82,10 @@
           [ngModel]="sourceId()"
           (ngModelChange)="onSourceChange($event)" />
 
-        <fieldset class="flex flex-col gap-2 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
-          <legend class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+        <div class="flex flex-col gap-2 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+          <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
             Contenido adicional
-          </legend>
+          </p>
           <label class="flex items-start gap-2 text-sm text-(--stl-ink)">
             <input
               type="checkbox"
@@ -107,7 +113,7 @@
               (change)="onCapacityChange($event)" />
             <span>Conservar la capacidad de cada curso</span>
           </label>
-        </fieldset>
+        </div>
       }
 
       @if (!sourceId()) {
@@ -126,38 +132,52 @@
       } @else if (preview(); as plan) {
         <section
           data-testid="clone-preview"
-          class="flex flex-col gap-2 rounded-xl border border-(--stl-info) bg-(--stl-info-bg) p-4">
+          class="flex flex-col gap-3 rounded-xl border border-(--stl-info) bg-(--stl-info-bg) p-4">
           <h3 class="font-medium text-(--stl-ink)">Resumen antes de clonar</h3>
-          <ul class="grid gap-1 text-sm text-(--stl-ink)" data-testid="clone-preview-counts">
-            <li>Cursos a crear: {{ plan.planned_courses.length }}</li>
-            <li>Materias de pensum: {{ plannedSubjects() }}</li>
-            <li>Puestos de equipo: {{ plan.planned_team_members }}</li>
-            <li>Especialistas: {{ plan.planned_specialists }}</li>
-            <li>Cursos omitidos por ya existir: {{ plan.skipped_existing_courses.length }}</li>
-            <li>Especialistas ya vigentes con el mismo docente: {{ plan.skipped_existing_specialists }}</li>
-          </ul>
-          @if (plan.skipped_inactive_teachers.length > 0) {
-            <p data-testid="clone-preview-inactive" class="text-xs text-(--stl-ink-muted)">
-              Docentes inactivos que no se asignarán:
-              @for (teacher of plan.skipped_inactive_teachers; track teacher.employee_id) {
-                <span class="block">• {{ teacher.name }} — {{ teacher.reason }}</span>
+
+          <div data-testid="clone-preview-created" class="flex flex-col gap-1 text-sm">
+            <p class="font-semibold text-(--stl-ink)">Se creará</p>
+            <ul class="grid gap-1 pl-4 list-disc" data-testid="clone-preview-counts">
+              <li>Cursos: {{ plan.planned_courses.length }}</li>
+              <li>Materias del pensum: {{ plannedSubjects() }}</li>
+              <li>Puestos del equipo de aula: {{ plan.planned_team_members }}</li>
+              <li>Especialistas: {{ plan.planned_specialists }}</li>
+            </ul>
+          </div>
+
+          <div data-testid="clone-preview-existing" class="flex flex-col gap-1 text-sm">
+            <p class="font-semibold text-(--stl-ink)">Ya existe</p>
+            <ul class="grid gap-1 pl-4 list-disc">
+              <li>Especialistas ya vigentes con el mismo docente: {{ plan.skipped_existing_specialists }}</li>
+              @for (course of plan.skipped_existing_courses; track course.source_course_id) {
+                <li>{{ course.level_name }} · Sección {{ course.section }}: {{ reasonLabel(course.reason) }}.</li>
               }
-            </p>
-          }
-          @if (plan.skipped_conflicting_teachers.length > 0) {
-            <p data-testid="clone-preview-conflicts" class="text-xs text-(--stl-ink-muted)">
-              Docentes con cargo en el año destino que no se asignarán:
-              @for (teacher of plan.skipped_conflicting_teachers; track teacher.employee_id) {
-                <span class="block">• {{ teacher.name }} — {{ teacher.reason }}</span>
-              }
-            </p>
-          }
-          @if (plan.skipped_inactive_levels.length > 0) {
-            <p class="text-xs text-(--stl-ink-muted)">
-              Niveles inactivos que se omitirán:
-              @for (level of plan.skipped_inactive_levels; track level.level_id) {
-                <span class="block">• {{ level.level_name }}</span>
-              }
+            </ul>
+          </div>
+
+          <div data-testid="clone-preview-warnings" class="flex flex-col gap-1 text-sm">
+            <p class="font-semibold text-(--stl-ink)">Avisos</p>
+            @for (teacher of plan.skipped_inactive_teachers; track teacher.employee_id) {
+              <p data-testid="clone-preview-inactive">• {{ teacher.name }} ({{ roleLabel(teacher.role) }}) — {{ reasonLabel(teacher.reason) }}.</p>
+            }
+            @for (teacher of plan.skipped_conflicting_teachers; track teacher.employee_id) {
+              <p data-testid="clone-preview-conflicts">• {{ teacher.name }} ({{ roleLabel(teacher.role) }}) — {{ reasonLabel(teacher.reason) }}.</p>
+            }
+            @for (level of plan.skipped_inactive_levels; track level.level_id) {
+              <p>• {{ level.level_name }}: {{ level.courses }} cursos no se copiaron porque el nivel está inactivo.</p>
+            }
+            @if (
+              plan.skipped_inactive_teachers.length === 0 &&
+              plan.skipped_conflicting_teachers.length === 0 &&
+              plan.skipped_inactive_levels.length === 0
+            ) {
+              <p class="text-(--stl-ink-muted)">Sin avisos.</p>
+            }
+          </div>
+
+          @if (!hasPendingChanges()) {
+            <p data-testid="clone-no-changes" class="rounded-lg border border-(--stl-border-strong) px-3 py-2 text-sm text-(--stl-ink-muted)">
+              No hay cambios pendientes: este año ya contiene toda la estructura seleccionada.
             </p>
           }
         </section>
