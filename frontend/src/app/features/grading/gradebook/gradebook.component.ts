@@ -131,6 +131,14 @@ export class GradebookComponent implements OnInit {
   protected readonly canWrite = computed(
     () => !this.auditMode() && this.payload()?.can_write === true,
   );
+  /** Con el año cerrado, el backend rechazaría cualquier escritura (409). */
+  protected readonly yearClosed = computed(
+    () => this.payload()?.school_year_status === 'closed',
+  );
+  /** Única compuerta de escritura: permiso, lapso abierto y año abierto. */
+  protected readonly effectiveCanWrite = computed(
+    () => this.canWrite() && this.termOpen() && !this.yearClosed(),
+  );
   /** Cargas completas y borradores agregados de todas las materias del curso. */
   protected readonly auditLoad = computed(() => {
     const sections = this.auditSections();
@@ -672,7 +680,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected canEdit(evaluation: EvaluationResponse): boolean {
-    return this.canWrite() && this.termOpen() && evaluation.status === 'published';
+    return this.effectiveCanWrite() && evaluation.status === 'published';
   }
 
   /**
@@ -684,9 +692,8 @@ export class GradebookComponent implements OnInit {
     const grade = this.gradeFor(enrollmentId, evaluation.id);
     return (
       this.session.can(Permission.GradeManage) &&
-      this.canWrite() &&
+      this.effectiveCanWrite() &&
       payload?.via_homeroom_view !== true &&
-      this.termOpen() &&
       evaluation.status === 'published' &&
       !!grade &&
       !grade.voided_at
@@ -804,6 +811,7 @@ export class GradebookComponent implements OnInit {
     evaluation: EvaluationResponse,
     rawValue: string,
   ): void {
+    if (this.yearClosed() || !this.canEdit(evaluation)) return;
     const key = this.cellKey(enrollmentId, evaluation.id);
     const value = rawValue.trim();
     if (!value) {
@@ -923,6 +931,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected submitCreate(): void {
+    if (this.yearClosed()) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
       return;
@@ -969,6 +978,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected submitEdit(): void {
+    if (this.yearClosed()) return;
     const evaluation = this.editingEvaluation();
     if (!evaluation || this.editForm.invalid) {
       this.editForm.markAllAsTouched();
@@ -991,6 +1001,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected requestClose(evaluation: EvaluationResponse): void {
+    if (this.yearClosed()) return;
     this.confirmError.set(null);
     this.confirmDialog.set({
       title: 'Cerrar indicador',
@@ -1008,6 +1019,7 @@ export class GradebookComponent implements OnInit {
   }
 
   protected requestDelete(evaluation: EvaluationResponse): void {
+    if (this.yearClosed()) return;
     this.confirmError.set(null);
     this.confirmDialog.set({
       title: 'Eliminar indicador',
@@ -1051,7 +1063,7 @@ export class GradebookComponent implements OnInit {
   protected consolidate(): void {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
-    if (!csId || !termId || !this.termOpen()) return;
+    if (!csId || !termId || !this.effectiveCanWrite()) return;
     if (this.regime() === 'descriptive') {
       this.openDescriptive(csId, termId);
     }
@@ -1090,7 +1102,7 @@ export class GradebookComponent implements OnInit {
   protected submitDescriptive(): void {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
-    if (!csId || !termId) return;
+    if (!csId || !termId || !this.effectiveCanWrite()) return;
     if (!this.descriptiveValid()) {
       const first = this.descriptiveRows().find((row) => !row.control.value.trim());
       first?.control.markAsTouched();

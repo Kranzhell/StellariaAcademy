@@ -109,6 +109,18 @@
     </label>
   </div>
 
+  @if (yearClosed()) {
+    <div
+      data-testid="year-closed-readonly"
+      role="status"
+      class="flex flex-wrap items-center gap-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-sunken) px-4 py-3">
+      <span class="stl-badge stl-badge--status-closed">Año cerrado · solo lectura</span>
+      <p class="text-sm text-(--stl-ink-muted)">
+        El año escolar está cerrado. Consulta y descarga boletines, pero no se pueden cargar ni corregir notas.
+      </p>
+    </div>
+  }
+
   @if (auditMode()) {
     <div
       data-testid="audit-mode-bar"
@@ -140,7 +152,7 @@
     }
 
     <div class="flex flex-wrap items-center gap-3">
-      @if (canWrite() && termOpen()) {
+      @if (effectiveCanWrite()) {
         <button
           type="button"
           data-testid="new-indicator"
@@ -258,7 +270,7 @@
                       Cerrada · solo lectura
                     </span>
                   }
-                  @if (canWrite() && termOpen()) {
+                  @if (effectiveCanWrite()) {
                     <span class="flex gap-1 mt-1">
                       <button
                         type="button"
@@ -304,7 +316,7 @@
                 <th scope="row" class="stl-col-name">
                   <span class="block font-medium text-(--stl-ink)">{{ studentName(enrollment.id) }}</span>
                   @if (regime() === 'descriptive') {
-                    @if (canWrite() && termOpen()) {
+                    @if (effectiveCanWrite()) {
                       <button
                         type="button"
                         class="stl-inline-link text-xs"
@@ -358,7 +370,7 @@
                 <p class="text-xs tabular-nums text-(--stl-ink-muted)">N.º {{ i + 1 }}</p>
                 <p class="font-semibold text-(--stl-ink)">{{ studentName(enrollment.id) }}</p>
               </div>
-              @if (regime() === 'descriptive' && canWrite() && termOpen()) {
+              @if (regime() === 'descriptive' && effectiveCanWrite()) {
                 <button
                   type="button"
                   class="stl-inline-link text-xs"

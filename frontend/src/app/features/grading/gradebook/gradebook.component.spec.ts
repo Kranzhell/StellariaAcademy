@@ -200,6 +200,34 @@ describe('GradebookComponent', () => {
     expect(html).toContain('N.º');
   });
 
+  it('deshabilita toda escritura cuando el año escolar está cerrado', () => {
+    grading.getGradebook.mockReturnValue(of(payload({ school_year_status: 'closed' })));
+    const fixture = TestBed.createComponent(GradebookComponent);
+    fixture.componentRef.setInput('courseSubjectId', 'cs-1');
+    fixture.componentRef.setInput('termId', 't-1');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="year-closed-readonly"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="new-indicator"]')).toBeNull();
+
+    const api = fixture.componentInstance as unknown as {
+      submitCreate(): void;
+      requestClose(evaluation: EvaluationResponse): void;
+      submitDescriptive(): void;
+      saveCell(enrollmentId: string, evaluation: EvaluationResponse, rawValue: string): void;
+    };
+    const evaluation = payload().evaluations[0];
+    api.submitCreate();
+    api.requestClose(evaluation);
+    api.submitDescriptive();
+    api.saveCell('enr-1', evaluation, 'A');
+
+    expect(grading.createEvaluation).not.toHaveBeenCalled();
+    expect(grading.updateEvaluation).not.toHaveBeenCalled();
+    expect(grading.calculateTermResults).not.toHaveBeenCalled();
+    expect(grading.upsertGrade).not.toHaveBeenCalled();
+  });
+
   it('numera las filas con N.º de lista y no muestra el código de estudiante', () => {
     grading.getGradebook.mockReturnValue(
       of(
