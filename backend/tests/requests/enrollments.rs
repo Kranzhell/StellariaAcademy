@@ -4479,3 +4479,102 @@ async fn clone_structure_reports_a_specialist_who_holds_a_target_course_role() {
     assert_eq!(conflicts.len(), 1);
     assert_eq!(conflicts[0]["reason"], "already_assigned_in_year");
 }
+
+#[tokio::test]
+async fn clone_structure_recognizes_a_specialist_among_several_target_holders() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2039).await;
+    let target = create_year(&app, &token, 2040).await;
+    let source_id = id_of(&source);
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    let english =
+        create_subject_with_stages(&app, &token, "CLONE-MIX-INGLES", true, false, true).await;
+    let physical =
+        create_subject_with_stages(&app, &token, "CLONE-MIX-EF", true, false, true).await;
+    create_course(&app, &token, &source_id, &level, None, 30).await;
+
+    let english_specialist = create_employee(&app, &token, "CLONE-MIX-A", "teacher").await;
+    let physical_specialist = create_employee(&app, &token, "CLONE-MIX-B", "teacher").await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &source_id,
+        &id_of(&english),
+        &id_of(&english_specialist),
+    )
+    .await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &source_id,
+        &id_of(&physical),
+        &id_of(&physical_specialist),
+    )
+    .await;
+
+    // Dos secciones del destino imparten Inglés, cada una con un titular
+    // distinto: el candidato del origen y otro docente. El primero debe
+    // contarse como ya vigente, no como conflicto (la regla C se aplica por
+    // materia de curso, no por materia del año).
+    let other_teacher = create_employee(&app, &token, "CLONE-MIX-C", "teacher").await;
+    let target_courses = [
+        create_course(&app, &token, &target_id, &level, None, 30).await,
+        create_course(&app, &token, &target_id, &level, None, 30).await,
+    ];
+    let mut english_course_subjects = Vec::new();
+    for course in &target_courses {
+        let (_, listed) = get_json(
+            &app,
+            &token,
+            &format!(
+                "/api/v1/courses/{}/subjects?page=1&page_size=50",
+                id_of(course)
+            ),
+        )
+        .await;
+        english_course_subjects.push(
+            listed["items"]
+                .as_array()
+                .expect("course subjects")
+                .iter()
+                .find(|item| item["subject"]["name"] == "CLONE-MIX-INGLES")
+                .expect("materia de Inglés en el destino")["id"]
+                .as_str()
+                .expect("course subject id")
+                .to_string(),
+        );
+    }
+    for (course_subject_id, employee_id) in english_course_subjects
+        .into_iter()
+        .zip([id_of(&english_specialist), id_of(&other_teacher)])
+    {
+        teacher_assignments::ActiveModel {
+            id: ActiveValue::Set(Uuid::new_v4()),
+            course_subject_id: ActiveValue::Set(Uuid::parse_str(&course_subject_id).expect("id")),
+            employee_id: ActiveValue::Set(Uuid::parse_str(&employee_id).expect("id")),
+            role: ActiveValue::Set(TeacherAssignmentRole::Primary),
+            status: ActiveValue::Set(TeacherAssignmentStatus::Active),
+            valid_from: ActiveValue::Set(None),
+            valid_until: ActiveValue::Set(None),
+            workload_percentage: ActiveValue::Set(sea_orm::prelude::Decimal::new(10_000, 2)),
+            created_at: ActiveValue::Set(chrono::Utc::now().into()),
+            updated_at: ActiveValue::Set(chrono::Utc::now().into()),
+            deleted_at: ActiveValue::Set(None),
+        }
+        .insert(&app.app_context.db)
+        .await
+        .expect("asignación de especialista en el destino");
+    }
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, false, true).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["skipped_existing_specialists"], 1, "{result}");
+    // El especialista de Educación Física se propaga a las dos secciones del año.
+    assert_eq!(result["created_specialists"], 2, "{result}");
+    let conflicts = result["skipped_conflicting_teachers"]
+        .as_array()
+        .expect("conflicts");
+    assert!(conflicts.is_empty(), "{conflicts:?}");
+}

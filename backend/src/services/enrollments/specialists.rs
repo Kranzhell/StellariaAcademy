@@ -152,6 +152,35 @@ pub(crate) async fn year_specialist_for_subject(
     Ok(assignments.first().map(|assignment| assignment.employee_id))
 }
 
+/// Todos los docentes con asignación `primary` activa de una materia en el año.
+///
+/// A diferencia de [`year_specialist_for_subject`], no colapsa a un solo
+/// titular: tras una clonación parcial pueden convivir varias asignaciones y la
+/// decisión de idempotencia debe comprobar si el candidato ya está entre ellas.
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta.
+pub(crate) async fn year_specialist_ids_for_subject(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+    subject_id: Uuid,
+) -> Result<HashSet<Uuid>> {
+    let course_subject_ids: Vec<Uuid> = year_course_subjects(db, school_year_id)
+        .await?
+        .into_iter()
+        .filter(|row| row.subject.id == subject_id)
+        .map(|row| row.course_subject.id)
+        .collect();
+    let assignments =
+        teacher_assignments::Model::list_active_primary_in_courses(db, &course_subject_ids, None)
+            .await?;
+    Ok(assignments
+        .into_iter()
+        .map(|assignment| assignment.employee_id)
+        .collect())
+}
+
 /// Rol del equipo de aula que ocupa un docente en un curso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CourseRole {

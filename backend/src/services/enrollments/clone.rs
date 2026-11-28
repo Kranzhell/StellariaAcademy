@@ -479,6 +479,19 @@ pub(crate) async fn plan_clone(
                 );
                 continue;
             }
+            // El candidato puede ya impartir la materia en alguna sección del
+            // año destino aunque otro docente tenga el cargo en otra: eso es
+            // idempotencia, no un conflicto. Se comprueba ANTES de los cargos
+            // de aula para que el motivo informado no dependa del orden en que
+            // se crearon las asignaciones (ADR-0011, regla C intacta: si solo
+            // imparte la materia otro docente, se reporta como conflicto).
+            let holders =
+                specialists::year_specialist_ids_for_subject(db, plan.target_year.id, subject.id)
+                    .await?;
+            if holders.contains(&employee_id) {
+                plan.skipped_existing_specialists += 1;
+                continue;
+            }
             if occupied_roles.contains(&employee_id) {
                 push_teacher_skip(
                     &mut plan.skipped_conflicting_teachers,
@@ -490,26 +503,16 @@ pub(crate) async fn plan_clone(
                 );
                 continue;
             }
-            match specialists::year_specialist_for_subject(db, plan.target_year.id, subject.id)
-                .await?
-            {
-                // El mismo docente ya imparte la materia: es idempotencia, no conflicto.
-                Some(existing) if existing == employee_id => {
-                    plan.skipped_existing_specialists += 1;
-                    continue;
-                }
-                Some(_) => {
-                    push_teacher_skip(
-                        &mut plan.skipped_conflicting_teachers,
-                        source_course_id,
-                        employee_id,
-                        "specialist",
-                        employee_name(employee, &person_lookup),
-                        "specialty_already_assigned_in_year",
-                    );
-                    continue;
-                }
-                None => {}
+            if !holders.is_empty() {
+                push_teacher_skip(
+                    &mut plan.skipped_conflicting_teachers,
+                    source_course_id,
+                    employee_id,
+                    "specialist",
+                    employee_name(employee, &person_lookup),
+                    "specialty_already_assigned_in_year",
+                );
+                continue;
             }
             occupied_roles.insert(employee_id);
             plan.specialists.push(PlannedSpecialist {
