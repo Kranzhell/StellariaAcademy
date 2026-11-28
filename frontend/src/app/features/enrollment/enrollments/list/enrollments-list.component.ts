@@ -38,6 +38,8 @@ import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import { MiCursoComponent } from '../teacher/mi-curso.component';
 import { PromoteBatchDialogComponent } from '../../promotion/promote-batch-dialog.component';
+import { PromoteYearDialogComponent } from '../../promotion/promote-year-dialog.component';
+import { PromoteYearResponse } from '@features/academic-calendar/academic-calendar.types';
 import {
   CourseResponse,
   CreateEnrollmentInput,
@@ -86,6 +88,7 @@ const COURSE_PAGE_SIZE = 50;
     StudentPickerComponent,
     MiCursoComponent,
     PromoteBatchDialogComponent,
+    PromoteYearDialogComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
@@ -128,6 +131,15 @@ export class EnrollmentsListComponent {
   protected readonly promoteCandidates = signal<readonly CourseResponse[]>([]);
   protected readonly promoteEnrollments = signal<readonly EnrollmentResponse[]>([]);
   protected readonly promoteAllEnrollments = signal<readonly EnrollmentResponse[]>([]);
+
+  /** Promoción de año completo (ADR-0027), entrada directa desde Matrículas. */
+  protected readonly promoteYearOpen = signal(false);
+  protected readonly promoteYearTarget = computed(
+    () =>
+      this.filterYears().find((year) => year.status === 'active') ??
+      this.filterYears().find((year) => year.status === 'planned') ??
+      null,
+  );
 
   protected readonly selectedYear = computed(
     () => this.filterYears().find((year) => year.id === this.selectedYearId()) ?? null,
@@ -550,6 +562,23 @@ export class EnrollmentsListComponent {
   protected onPromoted(summary: PromoteBatchResponse): void {
     this.successMessage.set(
       `Promoción completada: ${summary.created} matrículas creadas · ${summary.skipped_already_enrolled} ya matriculadas.`,
+    );
+    this.reload();
+  }
+
+  protected openPromoteYearDialog(): void {
+    if (!this.canCreate() || !this.promoteYearTarget()) return;
+    this.promoteYearOpen.set(true);
+  }
+
+  protected onPromoteYearOpenChange(open: boolean): void {
+    if (!open) this.promoteYearOpen.set(false);
+  }
+
+  protected onYearPromoted(result: PromoteYearResponse): void {
+    this.successMessage.set(
+      `Año promovido: ${result.created} matrículas creadas · ` +
+        `${result.expanded_courses.length} cupos ampliados.`,
     );
     this.reload();
   }

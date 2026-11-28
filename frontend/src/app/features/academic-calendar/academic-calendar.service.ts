@@ -12,6 +12,9 @@ import {
   CreateSchoolYearRequest,
   ListSchoolYearsParams,
   Page,
+  PromoteYearOptions,
+  PromoteYearPreviewResponse,
+  PromoteYearResponse,
   SchoolYearResponse,
   TermCloseImpactResponse,
   UpdateAcademicLevelRequest,
@@ -108,6 +111,32 @@ export class AcademicCalendarService {
           },
         }),
       },
+    );
+  }
+
+  /** Vista previa de la promoción masiva; no muta la seed ni el año destino. */
+  getPromoteYearPreview(
+    id: string,
+    params: { source_school_year_id: string },
+  ): Observable<PromoteYearPreviewResponse> {
+    return this.http.get<PromoteYearPreviewResponse>(
+      `/school-years/${id}/promote-year/preview`,
+      {
+        params: new HttpParams({
+          fromObject: { source_school_year_id: params.source_school_year_id },
+        }),
+      },
+    );
+  }
+
+  /** Promueve todo el año origen en una sola transacción. */
+  promoteYear(
+    id: string,
+    body: PromoteYearOptions,
+  ): Observable<PromoteYearResponse> {
+    return this.http.post<PromoteYearResponse>(
+      `/school-years/${id}/promote-year`,
+      body,
     );
   }
 

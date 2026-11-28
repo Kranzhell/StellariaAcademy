@@ -11,11 +11,13 @@ import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { CloneStructureDialogComponent } from '@features/academic-calendar/school-years/clone/clone-structure-dialog.component';
+import { PromoteYearDialogComponent } from '@features/enrollment/promotion/promote-year-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import {
   AnnualConsolidationResponse,
   AcademicTermResponse,
   CloneStructureResponse,
+  PromoteYearResponse,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
   TermCloseImpactResponse,
@@ -50,6 +52,7 @@ interface LapsoDraft {
     ConfirmDialogComponent,
     IconComponent,
     CloneStructureDialogComponent,
+    PromoteYearDialogComponent,
   ],
   templateUrl: './school-year-detail.component.html',
   styleUrl: './school-year-detail.component.scss',
@@ -116,6 +119,15 @@ export class SchoolYearDetailComponent {
 
   protected readonly canClone = computed(
     () => this.canManage() && this.schoolYear()?.status === 'planned',
+  );
+
+  // ── Promoción de año completo (ADR-0027) ─────────────────────────────────
+
+  protected readonly promoteYearOpen = signal(false);
+  protected readonly canPromoteYear = computed(
+    () =>
+      this.session.can(Permission.EnrollmentManage) &&
+      ['planned', 'active'].includes(this.schoolYear()?.status ?? ''),
   );
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
@@ -470,6 +482,24 @@ export class SchoolYearDetailComponent {
           error: () => undefined,
         });
     }
+  }
+
+  // ── Promoción de año completo (ADR-0027) ─────────────────────────────────
+
+  protected openPromoteYearDialog(): void {
+    if (!this.canPromoteYear()) return;
+    this.promoteYearOpen.set(true);
+  }
+
+  protected onPromoteYearOpenChange(open: boolean): void {
+    if (!open) this.promoteYearOpen.set(false);
+  }
+
+  protected onYearPromoted(result: PromoteYearResponse): void {
+    this.successMessage.set(
+      `Promoción completada: ${result.created} matrículas creadas · ` +
+        `${result.expanded_courses.length} cupos ampliados.`,
+    );
   }
 
   // ── Edición de lapsos ────────────────────────────────────────────────────

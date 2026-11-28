@@ -192,6 +192,72 @@ export interface CloneStructureResponse {
   skipped_existing_specialists: number;
 }
 
+// ── Promoción de año completo (ADR-0027) ───────────────────────────────────
+
+/** Re-mapeado individual revisado en la tabla de la vista previa. */
+export interface PromoteYearOverride {
+  enrollment_id: string;
+  target_course_id: string;
+}
+
+export interface PromoteYearOptions {
+  source_school_year_id: string;
+  auto_expand_capacity?: boolean;
+  mapping_overrides?: PromoteYearOverride[];
+}
+
+export interface PromoteYearProposal {
+  enrollment_id: string;
+  student_id: string;
+  student_name: string;
+  source_course_id: string;
+  source_status: string;
+  target_course_id: string;
+  /** `same_section` | `unique_section` | `balanced` | `override`. */
+  mapping: string;
+}
+
+export interface PromoteYearOmission {
+  enrollment_id: string;
+  student_name: string;
+  status: string;
+  reason: string;
+}
+
+export interface PromoteYearCourseSummary {
+  course_id: string;
+  planned_incoming: number;
+  current_active: number;
+  max_capacity: number;
+  free_slots: number;
+  capacity_deficit: number;
+  proposed_capacity: number;
+  can_auto_expand: boolean;
+}
+
+export interface PromoteYearPreviewResponse {
+  source_school_year_id: string;
+  source_school_year_name: string;
+  target_school_year_id: string;
+  target_school_year_name: string;
+  planned: PromoteYearProposal[];
+  skipped: PromoteYearOmission[];
+  courses: PromoteYearCourseSummary[];
+  planned_count: number;
+  skipped_unresolved: number;
+  capacity_conflicts: number;
+}
+
+export interface PromoteYearResponse {
+  created: number;
+  skipped_ineligible: number;
+  skipped_already_enrolled: number;
+  skipped_unresolved: number;
+  expanded_courses: string[];
+  created_enrollment_ids: string[];
+  courses: PromoteYearCourseSummary[];
+}
+
 // ── Academic levels ─────────────────────────────────────────────────────────
 
 export type AcademicStage = 'preschool' | 'primary';

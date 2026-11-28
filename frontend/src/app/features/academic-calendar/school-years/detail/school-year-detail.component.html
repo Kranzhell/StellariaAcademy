@@ -60,7 +60,17 @@
               (click)="openCloneDialog()"
               [disabled]="saving()"
               class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
-              Clonar estructura
+              Paso 1: Clonar estructura
+            </button>
+          }
+          @if (canPromoteYear()) {
+            <button
+              type="button"
+              data-testid="promote-year"
+              (click)="openPromoteYearDialog()"
+              [disabled]="saving()"
+              class="px-3 py-1.5 rounded-lg border border-(--stl-accent-solid) bg-(--stl-card) text-sm font-medium text-(--stl-accent-text) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
+              Paso 2: Promover año completo
             </button>
           }
           @if (y.status === 'active') {
@@ -391,6 +401,11 @@
       [yearsError]="cloneYearsError()"
       (openChange)="onCloneOpenChange($event)"
       (cloned)="onCloned($event)" />
+    <stl-promote-year-dialog
+      [open]="promoteYearOpen()"
+      [targetSchoolYear]="schoolYear()"
+      (openChange)="onPromoteYearOpenChange($event)"
+      (promoted)="onYearPromoted($event)" />
   } @else if (loading()) {
     <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {

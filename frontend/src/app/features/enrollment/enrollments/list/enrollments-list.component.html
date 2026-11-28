@@ -9,6 +9,16 @@
           <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
         </div>
         <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+          @if (canCreate() && promoteYearTarget()) {
+            <button
+              type="button"
+              data-testid="open-promote-year"
+              (click)="openPromoteYearDialog()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+              <stl-icon name="arrow_forward" class="text-lg" />
+              Promover año completo
+            </button>
+          }
           @if (canPromote()) {
             <button
               type="button"
@@ -291,4 +301,10 @@
     [sourceYearClosed]="selectedYear()?.status === 'closed'"
     (openChange)="onPromoteOpenChange($event)"
     (promoted)="onPromoted($event)" />
+
+  <stl-promote-year-dialog
+    [open]="promoteYearOpen()"
+    [targetSchoolYear]="promoteYearTarget()"
+    (openChange)="onPromoteYearOpenChange($event)"
+    (promoted)="onYearPromoted($event)" />
 }
