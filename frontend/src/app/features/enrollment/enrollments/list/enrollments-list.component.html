@@ -284,6 +284,7 @@
     [targetCourses]="promoteCandidates()"
     [sourceEnrollments]="promoteEnrollments()"
     [allEnrollments]="promoteAllEnrollments()"
+    [sourceYearClosed]="selectedYear()?.status === 'closed'"
     (openChange)="onPromoteOpenChange($event)"
     (promoted)="onPromoted($event)" />
 }

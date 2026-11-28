@@ -27,9 +27,15 @@
       </section>
     } @else {
       <p class="text-sm text-(--stl-ink-muted)">
-        Revisa la cohorte del curso cerrado y elige el curso destino. Las matrículas
-        se crean todas en la misma transacción; el cupo se valida antes de guardar.
+        Revisa los estudiantes del curso terminado y elige la sección de destino.
+        El cupo se comprueba antes de guardar.
       </p>
+
+      @if (routeHeader()) {
+        <p data-testid="promote-route" class="rounded-lg bg-(--stl-sunken) px-3 py-2 text-sm font-medium text-(--stl-ink)">
+          {{ routeHeader() }}
+        </p>
+      }
 
       <stl-select
         inputId="promote-target-course"
@@ -47,14 +53,64 @@
           <strong class="tabular-nums">{{ selectionCount() }}</strong> seleccionados ·
           <strong class="tabular-nums">{{ availableSlots() }}</strong> cupos disponibles
         </span>
+        @if (fitsAll()) {
+          <span data-testid="promote-fits-all" class="text-(--stl-success, var(--stl-accent-solid))">
+            Caben todos: {{ selectionCount() }} de {{ availableSlots() }} cupos disponibles
+          </span>
+        }
         @if (capacityExceeded()) {
           <span role="alert" data-testid="promote-capacity-error" class="text-(--stl-danger)">
-            Supera el cupo del curso destino. Desmarca estudiantes para continuar.
+            {{ excessCount() }} estudiantes superan el cupo de esta sección.
           </span>
         }
       </div>
 
+      @if (capacityExceeded()) {
+        <div class="flex flex-col gap-2 rounded-lg border border-(--stl-border-subtle) p-3">
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="promote-fill-capacity"
+              (click)="selectUpToCapacity()"
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-strong) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+              Seleccionar hasta llenar cupo ({{ availableSlots() }})
+            </button>
+            @if (canManageCapacity()) {
+              <button
+                type="button"
+                data-testid="promote-expand-capacity"
+                [disabled]="expandingCapacity()"
+                (click)="expandCapacity()"
+                class="px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50">
+                {{ expandingCapacity() ? 'Ampliando…' : 'Ampliar cupo de ' + (targetCourse()?.max_capacity ?? 0) + ' a ' + increasedCapacity() }}
+              </button>
+            } @else {
+              <p data-testid="promote-capacity-note" class="text-xs text-(--stl-ink-muted)">
+                Puedes repartir los estudiantes en otra sección o pedir a Dirección que amplíe el cupo.
+              </p>
+            }
+          </div>
+        </div>
+      }
+
       @if (targetId()) {
+        <div class="flex flex-wrap gap-3 text-sm">
+          <button
+            type="button"
+            data-testid="promote-select-all"
+            (click)="selectAll()"
+            class="text-(--stl-accent-solid) hover:underline">
+            Todos
+          </button>
+          <button
+            type="button"
+            data-testid="promote-select-none"
+            (click)="clearSelection()"
+            class="text-(--stl-ink-muted) hover:underline">
+            Ninguno
+          </button>
+        </div>
+
         <fieldset class="promote-list" data-testid="promote-list">
           <legend class="text-sm font-medium text-(--stl-ink)">Estudiantes a promover</legend>
           @for (item of promotable(); track item.id) {
@@ -78,7 +134,7 @@
               }
             </label>
           } @empty {
-            <p class="text-sm text-(--stl-ink-muted)">No hay matrículas promocionables en este curso.</p>
+            <p class="text-sm text-(--stl-ink-muted)">No hay estudiantes promocionables en este curso.</p>
           }
         </fieldset>
       }

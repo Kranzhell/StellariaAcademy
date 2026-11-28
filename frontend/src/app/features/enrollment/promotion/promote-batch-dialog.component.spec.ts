@@ -3,6 +3,8 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Permission } from '@core/auth/permissions';
+import { SessionService } from '@core/session/session.service';
 import { EnrollmentService } from '../enrollment.service';
 import {
   CourseResponse,
@@ -63,11 +65,14 @@ const result: PromoteBatchResponse = {
 
 type DialogApi = {
   onTargetChange(value: string): void;
+  selectUpToCapacity(): void;
   submit(): void;
+  targetId(): string;
 };
 
 describe('PromoteBatchDialogComponent', () => {
   let promoteBatch: ReturnType<typeof vi.fn>;
+  let updateCourse: ReturnType<typeof vi.fn>;
   let fixture: ComponentFixture<PromoteBatchDialogComponent>;
   let api: DialogApi;
 
@@ -87,13 +92,17 @@ describe('PromoteBatchDialogComponent', () => {
   beforeEach(() => {
     ensureDialogPolyfill();
     promoteBatch = vi.fn().mockReturnValue(of(result));
+    updateCourse = vi.fn().mockReturnValue(of(course('next', 5, 5)));
     TestBed.configureTestingModule({
       imports: [PromoteBatchDialogComponent],
-      providers: [{ provide: EnrollmentService, useValue: { promoteBatch } }],
+      providers: [{ provide: EnrollmentService, useValue: { promoteBatch, updateCourse } }],
     });
   });
 
-  function render(capacity = 2): void {
+  function render(capacity = 2, canManage = false): void {
+    vi.spyOn(TestBed.inject(SessionService), 'can').mockImplementation(
+      (permission) => canManage && permission === Permission.CourseManage,
+    );
     fixture = TestBed.createComponent(PromoteBatchDialogComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('sourceCourse', course('source', 4, 30));
@@ -160,5 +169,68 @@ describe('PromoteBatchDialogComponent', () => {
     expect(submit.disabled).toBe(true);
     api.submit();
     expect(promoteBatch).not.toHaveBeenCalled();
+  });
+
+  it('abre en el destino natural, marca todos los promovidos y avisa que caben', () => {
+    render(4);
+    expect(api.targetId()).toBe('next');
+    expect(checkbox('e-promoted').checked).toBe(true);
+    expect(checkbox('e-repeating').checked).toBe(false);
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="promote-fits-all"]')).nativeElement
+        .textContent,
+    ).toContain('Caben todos: 1 de 4 cupos disponibles');
+    const route = fixture.debugElement.query(By.css('[data-testid="promote-route"]'));
+    expect(route.nativeElement.textContent).toContain('De: 4.er Grado · Sección A');
+    expect(route.nativeElement.textContent).toContain('→ A: 5.er Grado · Sección A');
+    expect(fixture.nativeElement.textContent).toContain('EST-s1');
+    expect(fixture.nativeElement.textContent).not.toContain('cohorte');
+    expect(fixture.nativeElement.textContent).not.toContain('misma transacción');
+  });
+
+  it('permite llenar el cupo y ampliarlo dentro del modal con CourseManage', () => {
+    render(0, true);
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="promote-capacity-error"]')).nativeElement
+        .textContent,
+    ).toContain('1 estudiantes superan el cupo');
+
+    const expand = fixture.debugElement.query(By.css('[data-testid="promote-expand-capacity"]'));
+    expect(expand).not.toBeNull();
+    expect(expand.nativeElement.textContent).toContain('Ampliar cupo de 0 a 1');
+    expand.nativeElement.click();
+    expect(updateCourse).toHaveBeenCalledWith('next', { max_capacity: 1 });
+  });
+
+  it('conserva la selección entre secciones del mismo nivel y la recalcula al cambiar de nivel', () => {
+    render(4);
+    api.onTargetChange('same');
+    fixture.detectChanges();
+    expect(checkbox('e-repeating').checked).toBe(true);
+    expect(checkbox('e-promoted').checked).toBe(false);
+
+    const sameB = course('same-b', 4, 4);
+    fixture.componentRef.setInput('targetCourses', [
+      ...(fixture.componentInstance as unknown as { targetCourses(): readonly CourseResponse[] }).targetCourses(),
+      { ...sameB, section: 'B' },
+    ]);
+    api.onTargetChange('same-b');
+    fixture.detectChanges();
+    expect(checkbox('e-repeating').checked).toBe(true);
+
+    api.onTargetChange('next');
+    fixture.detectChanges();
+    expect(checkbox('e-promoted').checked).toBe(true);
+    expect(checkbox('e-repeating').checked).toBe(false);
+  });
+
+  it('muestra una nota discreta cuando no hay permiso para ampliar el cupo', () => {
+    render(0, false);
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="promote-expand-capacity"]')),
+    ).toBeNull();
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="promote-capacity-note"]')),
+    ).not.toBeNull();
   });
 });

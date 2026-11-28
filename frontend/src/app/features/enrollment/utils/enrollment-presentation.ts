@@ -33,6 +33,16 @@ export function courseSectionBadge(
   return `${levelName || 'Curso'} «${section}»`;
 }
 
+/// «4.º Grado · Sección B» / «1.er Nivel · Sección Única» para flujos de
+/// promoción, donde la letra cruda («U») no es lenguaje de colegio.
+export function courseSectionText(
+  levelName: string | null | undefined,
+  section: string,
+): string {
+  const label = section.trim().toUpperCase() === 'U' ? 'Única' : section;
+  return `${levelName || 'Curso'} · Sección ${label}`;
+}
+
 export function enrollmentStatusTone(s: string): string {
   return (
     (ENROLLMENT_STATUS_TONE as Record<string, string>)[s] ??
