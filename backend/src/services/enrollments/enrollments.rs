@@ -302,10 +302,7 @@ pub async fn update(
     active.withdrawal_date = ActiveValue::Set(withdrawal_date);
 
     let txn = begin_txn(ctx).await?;
-    let updated = active
-        .update(&txn)
-        .await
-        .map_err(map_enrollment_unique)?;
+    let updated = active.update(&txn).await.map_err(map_enrollment_unique)?;
     let event = AuditEvent::new("enrollments", id, action::ENROLLMENT_STATUS_CHANGED)
         .before(serde_json::json!({
             "status": enrollment_status_to_str(previous_status),

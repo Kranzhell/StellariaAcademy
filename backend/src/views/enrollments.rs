@@ -888,7 +888,11 @@ impl UpdateEnrollmentRequest {
         if let Some(status) = self.status.as_deref() {
             parse_enrollment_status(status)?;
         }
-        if self.reason.as_ref().is_some_and(|reason| reason.len() > 500) {
+        if self
+            .reason
+            .as_ref()
+            .is_some_and(|reason| reason.len() > 500)
+        {
             return Err("reason must be at most 500 characters".to_string());
         }
         Ok(())

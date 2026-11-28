@@ -4594,9 +4594,7 @@ async fn level_number_id(app: &TestApp, token: &str, stage: &str, number: i64) -
         .expect("levels")
         .iter()
         .find(|level| {
-            level["stage"] == stage
-                && level["level_number"] == number
-                && level["is_active"] == true
+            level["stage"] == stage && level["level_number"] == number && level["is_active"] == true
         })
         .and_then(|level| level["id"].as_str())
         .expect("active level")
@@ -4663,7 +4661,8 @@ async fn promote_year_preview_maps_next_level_and_apply_is_idempotent() {
     let preschool_three = level_number_id(&app, &token, "preschool", 3).await;
     let primary_one = level_number_id(&app, &token, "primary", 1).await;
     let primary_six = level_number_id(&app, &token, "primary", 6).await;
-    let source_kindergarten = create_course(&app, &token, &source_id, &preschool_three, None, 30).await;
+    let source_kindergarten =
+        create_course(&app, &token, &source_id, &preschool_three, None, 30).await;
     let source_sixth = create_course(&app, &token, &source_id, &primary_six, None, 30).await;
     let target_first = create_course(&app, &token, &target_id, &primary_one, None, 30).await;
     let target_kindergarten =
@@ -4694,13 +4693,8 @@ async fn promote_year_preview_maps_next_level_and_apply_is_idempotent() {
         &id_of(&source_kindergarten),
     )
     .await;
-    let sixth = create_enrollment(
-        &app,
-        &token,
-        &id_of(&sixth_student),
-        &id_of(&source_sixth),
-    )
-    .await;
+    let sixth =
+        create_enrollment(&app, &token, &id_of(&sixth_student), &id_of(&source_sixth)).await;
     patch_year_status(&app, &token, &source_id, "closed").await;
     set_enrollment_status(&app, &id_of(&promoted), EnrollmentStatus::Promoted).await;
     set_enrollment_status(&app, &id_of(&repeating), EnrollmentStatus::Repeating).await;
@@ -4725,7 +4719,10 @@ async fn promote_year_preview_maps_next_level_and_apply_is_idempotent() {
         .find(|item| item["source_status"] == "repeating")
         .expect("repitiente");
     assert_eq!(promoted_target["target_course_id"], id_of(&target_first));
-    assert_eq!(repeating_target["target_course_id"], id_of(&target_kindergarten));
+    assert_eq!(
+        repeating_target["target_course_id"],
+        id_of(&target_kindergarten)
+    );
 
     let (status, applied) = promote_post(&app, &token, &target_id, &source_id, false).await;
     assert_eq!(status, 200, "{applied}");
@@ -4810,17 +4807,24 @@ async fn promote_year_balances_sections_and_expands_capacity_when_allowed() {
     assert!(mappings.iter().all(|mapping| *mapping == "balanced"));
     let courses = preview["courses"].as_array().expect("courses");
     assert_eq!(courses.len(), 2);
-    assert!(courses
-        .iter()
-        .all(|course| course["planned_incoming"] == 2 && course["capacity_deficit"] == 1));
-    assert!(courses
-        .iter()
-        .all(|course| course["proposed_capacity"] == 1));
+    assert!(
+        courses
+            .iter()
+            .all(|course| course["planned_incoming"] == 2 && course["capacity_deficit"] == 1)
+    );
+    assert!(
+        courses
+            .iter()
+            .all(|course| course["proposed_capacity"] == 1)
+    );
 
     // Sin ampliación, el lote se rechaza sin dejar matrículas a medias.
     let (status, rejected) = promote_post(&app, &token, &target_id, &source_id, false).await;
     assert_eq!(status, 409, "{rejected}");
-    assert_eq!(error_code(&rejected.to_string()), "course_capacity_exceeded");
+    assert_eq!(
+        error_code(&rejected.to_string()),
+        "course_capacity_exceeded"
+    );
     let (_, target_students) = get_json(
         &app,
         &token,
@@ -4829,8 +4833,7 @@ async fn promote_year_balances_sections_and_expands_capacity_when_allowed() {
     .await;
     assert_eq!(target_students["total_items"], 0, "{target_students}");
 
-    let (status, preview_expanded) =
-        promote_preview(&app, &token, &target_id, &source_id).await;
+    let (status, preview_expanded) = promote_preview(&app, &token, &target_id, &source_id).await;
     // La preview sin flag sigue reportando el déficit y la propuesta sin aplicar.
     assert_eq!(status, 200);
     assert_eq!(preview_expanded["capacity_conflicts"], 2);
@@ -4860,7 +4863,11 @@ async fn promote_year_balances_sections_and_expands_capacity_when_allowed() {
         .await
         .expect("auditoría de cupo");
     assert!(!audit_rows.is_empty(), "debe auditar cada ampliación");
-    assert!(audit_rows.iter().any(|row| row.entity_id == uuid(&id_of(&target_a))));
+    assert!(
+        audit_rows
+            .iter()
+            .any(|row| row.entity_id == uuid(&id_of(&target_a)))
+    );
 }
 
 #[tokio::test]
@@ -4942,12 +4949,7 @@ async fn change_section(app: &TestApp, token: &str, id: &str, course_id: &str) -
     (response.status_code().as_u16(), body_json(&response.text()))
 }
 
-async fn patch_enrollment(
-    app: &TestApp,
-    token: &str,
-    id: &str,
-    payload: &Value,
-) -> (u16, Value) {
+async fn patch_enrollment(app: &TestApp, token: &str, id: &str, payload: &Value) -> (u16, Value) {
     let (key, value) = header(token);
     let response = app
         .server
@@ -4988,32 +4990,16 @@ async fn change_section_moves_within_the_same_level_and_validates_grades() {
         create_course(&app, &token, &id_of(&other_year), &level, None, 30).await;
 
     let student = create_student(&app, &token, "CH-SEC-1").await;
-    let enrollment = create_enrollment(
-        &app,
-        &token,
-        &id_of(&student),
-        &id_of(&section_a),
-    )
-    .await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&section_a)).await;
 
-    let (status, moved) = change_section(
-        &app,
-        &token,
-        &id_of(&enrollment),
-        &id_of(&section_b),
-    )
-    .await;
+    let (status, moved) =
+        change_section(&app, &token, &id_of(&enrollment), &id_of(&section_b)).await;
     assert_eq!(status, 200, "{moved}");
     assert_eq!(moved["course_id"], id_of(&section_b));
     assert_eq!(moved["status"], "active");
 
-    let (status, same_course) = change_section(
-        &app,
-        &token,
-        &id_of(&enrollment),
-        &id_of(&section_b),
-    )
-    .await;
+    let (status, same_course) =
+        change_section(&app, &token, &id_of(&enrollment), &id_of(&section_b)).await;
     assert_eq!(status, 400, "{same_course}");
     assert_eq!(error_code(&same_course.to_string()), "validation_error");
 
@@ -5044,10 +5030,7 @@ async fn change_section_moves_within_the_same_level_and_validates_grades() {
         &format!("/api/v1/school-years/{year_id}/terms"),
     )
     .await;
-    let term_id = terms[0]["id"]
-        .as_str()
-        .expect("lapso del año")
-        .to_string();
+    let term_id = terms[0]["id"].as_str().expect("lapso del año").to_string();
     stellaria_core::models::term_subject_results::ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         enrollment_id: ActiveValue::Set(uuid(&id_of(&enrollment))),

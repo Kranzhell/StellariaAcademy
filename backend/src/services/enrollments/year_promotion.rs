@@ -17,9 +17,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::{
-        _entities::sea_orm_active_enums::{
-            AcademicStage, EnrollmentStatus, SchoolYearStatus,
-        },
+        _entities::sea_orm_active_enums::{AcademicStage, EnrollmentStatus, SchoolYearStatus},
         academic_levels, courses, enrollments, people, school_years, students,
     },
     services::{
@@ -386,11 +384,9 @@ pub(crate) async fn load_input(
         .await?;
     let source_course_ids: Vec<Uuid> = source_course_rows.iter().map(|course| course.id).collect();
     let target_course_ids: Vec<Uuid> = target_course_rows.iter().map(|course| course.id).collect();
-    let active_counts = crate::services::enrollments::courses::count_active_enrollments(
-        db,
-        &target_course_ids,
-    )
-    .await?;
+    let active_counts =
+        crate::services::enrollments::courses::count_active_enrollments(db, &target_course_ids)
+            .await?;
 
     let level_rows = academic_levels::Entity::find().all(db).await?;
     let levels: Vec<LevelRef> = level_rows
@@ -843,10 +839,12 @@ mod tests {
             vec![course_a, course_b, course_a, course_b],
             "el reparto es estable y alterno"
         );
-        assert!(result
-            .planned
-            .iter()
-            .all(|enrollment| enrollment.mapping == MappingReason::Balanced));
+        assert!(
+            result
+                .planned
+                .iter()
+                .all(|enrollment| enrollment.mapping == MappingReason::Balanced)
+        );
     }
 
     #[test]
