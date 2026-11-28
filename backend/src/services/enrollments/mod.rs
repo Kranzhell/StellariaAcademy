@@ -20,6 +20,7 @@ pub mod status;
 pub mod subjects;
 pub mod teacher_assignments;
 pub mod year_close;
+pub mod year_promotion;
 
 use std::collections::{HashMap, HashSet};
 
