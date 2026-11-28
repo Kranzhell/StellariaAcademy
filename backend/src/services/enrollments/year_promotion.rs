@@ -8,7 +8,10 @@
 use std::collections::{HashMap, HashSet};
 
 use loco_rs::prelude::*;
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+    QuerySelect, entity::prelude::DateTimeWithTimeZone,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -19,7 +22,12 @@ use crate::{
         },
         academic_levels, courses, enrollments, people, school_years, students,
     },
-    services::enrollments::{progression::next_level, status::PROMOTABLE_STATUSES},
+    services::{
+        audit::{self, AuditActor, AuditEvent, action},
+        enrollments::{
+            begin_txn, lock_school_year, progression::next_level, status::PROMOTABLE_STATUSES,
+        },
+    },
     views::academic_calendar::{
         PromoteYearCourseSummary, PromoteYearOmission, PromoteYearOptions,
         PromoteYearPreviewResponse, PromoteYearProposal, PromoteYearResponse,
@@ -591,6 +599,101 @@ pub async fn preview(
             .iter()
             .filter(|item| item.capacity_deficit > 0)
             .count(),
+    })
+}
+
+/// Aplica la promoción de año en una sola transacción con el año destino
+/// bloqueado. La matrícula origen no se modifica.
+///
+/// # Errors
+///
+/// Los mismos que [`load_input`], más `409 course_capacity_exceeded` si no hay
+/// cupo y `auto_expand_capacity` es `false`, o cualquier fallo de inserción.
+pub async fn promote_year(
+    ctx: &AppContext,
+    target_id: Uuid,
+    req: &crate::views::academic_calendar::PromoteYearRequest,
+    actor: &AuditActor,
+) -> Result<PromoteYearResponse> {
+    let txn = begin_txn(ctx).await?;
+    lock_school_year(&txn, target_id).await?;
+    let (input, _source_year, _target_year) = load_input(&txn, target_id, req).await?;
+    let plan = plan(&input);
+
+    if !req.auto_expand_capacity
+        && plan
+            .capacities
+            .iter()
+            .any(|capacity| capacity.capacity_deficit > 0)
+    {
+        return Err(errors::business_conflict(
+            "course_capacity_exceeded",
+            "A target course has reached its maximum capacity",
+        ));
+    }
+
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let today = chrono::Local::now().date_naive();
+    let mut created_enrollment_ids = Vec::with_capacity(plan.planned.len());
+    for item in &plan.planned {
+        let created = enrollments::ActiveModel {
+            id: ActiveValue::Set(Uuid::new_v4()),
+            student_id: ActiveValue::Set(item.student_id),
+            school_year_id: ActiveValue::Set(target_id),
+            course_id: ActiveValue::Set(item.target_course_id),
+            status: ActiveValue::Set(EnrollmentStatus::Active),
+            enrollment_date: ActiveValue::Set(today),
+            withdrawal_date: ActiveValue::Set(None),
+            created_at: ActiveValue::Set(now),
+            updated_at: ActiveValue::Set(now),
+            deleted_at: ActiveValue::Set(None),
+        }
+        .insert(&txn)
+        .await?;
+        created_enrollment_ids.push(created.id);
+    }
+
+    audit::record(
+        &txn,
+        actor,
+        &AuditEvent::new("school_years", target_id, action::ENROLLMENT_PROMOTED_YEAR).after(
+            serde_json::json!({
+                "source_school_year_id": req.source_school_year_id,
+                "created": created_enrollment_ids.len(),
+                "skipped_ineligible": plan.skipped.iter().filter(|item| item.reason == SkipReason::IneligibleStatus).count(),
+                "skipped_already_enrolled": plan.skipped.iter().filter(|item| item.reason == SkipReason::AlreadyEnrolled).count(),
+                "skipped_unresolved": plan.skipped.iter().filter(|item| matches!(item.reason, SkipReason::NotPromotableLevel | SkipReason::NoTargetCourse)).count(),
+            }),
+        ),
+    )
+    .await?;
+    txn.commit().await?;
+
+    Ok(PromoteYearResponse {
+        created: created_enrollment_ids.len() as u64,
+        skipped_ineligible: plan
+            .skipped
+            .iter()
+            .filter(|item| item.reason == SkipReason::IneligibleStatus)
+            .count() as u64,
+        skipped_already_enrolled: plan
+            .skipped
+            .iter()
+            .filter(|item| item.reason == SkipReason::AlreadyEnrolled)
+            .count() as u64,
+        skipped_unresolved: plan
+            .skipped
+            .iter()
+            .filter(|item| {
+                matches!(
+                    item.reason,
+                    SkipReason::NotPromotableLevel | SkipReason::NoTargetCourse
+                )
+            })
+            .count() as u64,
+        expanded_courses: Vec::new(),
+        created_enrollment_ids,
+        courses: plan.capacities.iter().map(capacity_summary).collect(),
     })
 }
 

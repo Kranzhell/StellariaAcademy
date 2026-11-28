@@ -23,8 +23,8 @@ use crate::{
     },
     views::academic_calendar::{
         CloneStructurePreviewQuery, CloneStructureRequest, CreateSchoolYearRequest,
-        ListSchoolYearsQuery, PromoteYearPreviewQuery, UpdateLevelRequest, UpdateSchoolYearRequest,
-        UpdateTermRequest,
+        ListSchoolYearsQuery, PromoteYearPreviewQuery, PromoteYearRequest, UpdateLevelRequest,
+        UpdateSchoolYearRequest, UpdateTermRequest,
     },
 };
 
@@ -138,6 +138,21 @@ async fn promote_year_preview(
     format::json(year_promotion_service::preview(&ctx, id, &query).await?)
 }
 
+/// Promueve a todas las matrículas promocionables del año cerrado al año
+/// destino, en una sola transacción (ADR-0027).
+#[debug_handler]
+async fn promote_year(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<EnrollmentManage>,
+    Json(req): Json<PromoteYearRequest>,
+) -> Result<Response> {
+    req.validate(id).map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::json(year_promotion_service::promote_year(&ctx, id, &req, &actor).await?)
+}
+
 // ── Academic terms (nested under school year) ──────────────────────────────
 
 #[debug_handler]
@@ -232,6 +247,7 @@ pub fn routes() -> Routes {
             "/school-years/{id}/promote-year/preview",
             get(promote_year_preview),
         )
+        .add("/school-years/{id}/promote-year", post(promote_year))
         .add(
             "/school-years/{id}/annual-results/calculate",
             post(consolidate_annual_results),

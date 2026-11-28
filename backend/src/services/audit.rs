@@ -59,6 +59,12 @@ pub mod action {
     pub const ENROLLMENT_STATUS_RESOLVED: &str = "enrollment.status_resolved_on_close";
     /// Promoción en lote de una sección al año siguiente (ADR-0025).
     pub const ENROLLMENT_PROMOTED_BATCH: &str = "enrollment.promoted_in_batch";
+    /// Promoción de todas las matrículas promocionables de un año (ADR-0027).
+    pub const ENROLLMENT_PROMOTED_YEAR: &str = "enrollment.promoted_in_year";
+    /// Cambio rápido de estado de una matrícula, con motivo opcional (ADR-0027).
+    pub const ENROLLMENT_STATUS_CHANGED: &str = "enrollment.status_changed";
+    /// Traslado de una matrícula a otra sección del mismo año (ADR-0027).
+    pub const ENROLLMENT_SECTION_CHANGED: &str = "enrollment.section_changed";
     /// Activación o desactivación de `academic_terms.force_open`.
     pub const TERM_FORCE_OPEN_CHANGED: &str = "academic_term.force_open_changed";
     /// Reemplazo o desvinculación de `courses.homeroom_teacher_id`.
