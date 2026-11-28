@@ -61,6 +61,10 @@ import {
   courseSelectOptions,
 } from '@features/enrollment/utils/course-select-options';
 import {
+  ALLOWED_TRANSITIONS,
+  QUICK_ACTIONS,
+} from '@features/enrollment/utils/enrollment-transitions';
+import {
   LevelRef,
   expectedLevelFor,
   levelLabel,
@@ -215,6 +219,20 @@ export class EnrollmentsListComponent {
   private autoSelectingCourse = false;
   protected readonly optionsLoading = signal(false);
   protected readonly optionsError = signal<string | null>(null);
+
+  // ── Acciones rápidas por fila (ADR-0027) ─────────────────────────
+
+  protected readonly quickActionOpen = signal(false);
+  protected readonly quickTarget = signal<EnrollmentResponse | null>(null);
+  protected readonly quickStatus = signal<EnrollmentStatus | null>(null);
+  protected readonly quickSubmitting = signal(false);
+  protected readonly quickError = signal<string | null>(null);
+  protected readonly quickFormId = 'quick-enrollment-action-form';
+  protected readonly quickReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(500)],
+  });
+  protected readonly quickDate = new FormControl('', { nonNullable: true });
 
   protected readonly createForm = new FormGroup({
     student_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -581,6 +599,75 @@ export class EnrollmentsListComponent {
         `${result.expanded_courses.length} cupos ampliados.`,
     );
     this.reload();
+  }
+
+  protected readonly quickActions = QUICK_ACTIONS;
+
+  protected canQuickAction(e: EnrollmentResponse, status: EnrollmentStatus): boolean {
+    if (!this.canCreate()) return false;
+    if (!ALLOWED_TRANSITIONS[String(e.status)]?.includes(status)) return false;
+    const year = this.filterYears().find(
+      (candidate) => candidate.id === (e.course?.school_year_id ?? e.school_year_id),
+    );
+    return year ? year.status !== 'closed' : true;
+  }
+
+  protected openQuickAction(e: EnrollmentResponse, status: EnrollmentStatus): void {
+    if (!this.canQuickAction(e, status)) return;
+    this.quickTarget.set(e);
+    this.quickStatus.set(status);
+    this.quickError.set(null);
+    this.quickReason.setValue('');
+    const now = new Date();
+    this.quickDate.setValue(
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+    );
+    this.quickActionOpen.set(true);
+  }
+
+  protected closeQuickAction(): void {
+    if (this.quickSubmitting()) return;
+    this.quickActionOpen.set(false);
+    this.quickTarget.set(null);
+    this.quickStatus.set(null);
+    this.quickError.set(null);
+  }
+
+  protected submitQuickAction(): void {
+    const target = this.quickTarget();
+    const status = this.quickStatus();
+    if (!target || !status || this.quickReason.invalid) {
+      this.quickReason.markAllAsTouched();
+      return;
+    }
+    this.quickSubmitting.set(true);
+    this.quickError.set(null);
+    const reason = this.quickReason.value.trim();
+    this.enrollment
+      .updateEnrollmentStatus(target.id, {
+        status,
+        withdrawal_date: status === 'withdrawn' ? this.quickDate.value : undefined,
+        reason: reason || undefined,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((current) =>
+            current.map((item) => (item.id === updated.id ? updated : item)),
+          );
+          this.successMessage.set(
+            `Matrícula actualizada: ${enrollmentStatusLabel(updated.status)}.`,
+          );
+          this.quickSubmitting.set(false);
+          this.closeQuickAction();
+        },
+        error: (err) => {
+          this.quickSubmitting.set(false);
+          this.quickError.set(
+            getApiErrorMessage(err, 'No se pudo actualizar el estado de la matrícula.'),
+          );
+        },
+      });
   }
 
   // ── Curso esperado en el alta (ADR-0027) ──────────────────────

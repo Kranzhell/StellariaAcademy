@@ -156,13 +156,26 @@
                 </td>
                 <td class="px-3 py-2 whitespace-nowrap tabular-nums text-(--stl-ink-muted)">{{ enrollmentDateLabel(e) }}</td>
                 <td class="px-3 py-2 whitespace-nowrap">
-                  <a
-                    [routerLink]="['/enrollment/enrollments', e.id]"
-                    data-testid="view-detail"
-                    class="inline-flex min-h-9 items-center text-sm font-medium text-(--stl-accent-text) hover:underline">
-                    Ver detalle
-                    <stl-icon name="arrow_forward" class="text-base" />
-                  </a>
+                  <div class="flex flex-wrap items-center gap-2">
+                    @for (action of quickActions; track action.status) {
+                      @if (canQuickAction(e, action.status)) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="action.testId + '-' + e.id"
+                          (click)="openQuickAction(e, action.status)"
+                          class="px-2 py-1 rounded-lg border border-(--stl-border-subtle) text-xs text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+                          {{ action.label }}
+                        </button>
+                      }
+                    }
+                    <a
+                      [routerLink]="['/enrollment/enrollments', e.id]"
+                      data-testid="view-detail"
+                      class="inline-flex min-h-9 items-center text-sm font-medium text-(--stl-accent-text) hover:underline">
+                      Ver detalle
+                      <stl-icon name="arrow_forward" class="text-base" />
+                    </a>
+                  </div>
                 </td>
               </tr>
             }
@@ -184,6 +197,19 @@
             <p class="font-medium text-(--stl-ink)">{{ studentName(e) }}</p>
             <p class="text-xs text-(--stl-ink)">{{ courseLabel(e) }}</p>
             <p class="text-xs text-(--stl-ink-muted)">{{ schoolYearLabel(e) }} · {{ enrollmentDateLabel(e) }}</p>
+            <div class="flex flex-wrap gap-2">
+              @for (action of quickActions; track action.status) {
+                @if (canQuickAction(e, action.status)) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="action.testId + '-mobile-' + e.id"
+                    (click)="openQuickAction(e, action.status)"
+                    class="px-2 py-1 rounded-lg border border-(--stl-border-subtle) text-xs text-(--stl-ink)">
+                    {{ action.label }}
+                  </button>
+                }
+              }
+            </div>
             <a
               [routerLink]="['/enrollment/enrollments', e.id]"
               data-testid="view-detail-mobile"
@@ -290,6 +316,69 @@
         helperText="Opcional. Si se omite, se usa la fecha de hoy."
         [formControl]="createForm.controls.enrollment_date" />
     </form>
+  </stl-form-dialog>
+
+  <stl-form-dialog
+    [open]="quickActionOpen()"
+    [title]="quickStatus() === 'withdrawn' ? 'Retirar matrícula' : quickStatus() === 'transferred' ? 'Trasladar matrícula' : 'Cancelar matrícula'"
+    [formId]="quickFormId"
+    [submitting]="quickSubmitting()"
+    [errorMessage]="quickError()"
+    [customFooter]="quickFooter"
+    submitLabel="Guardar"
+    (openChange)="quickActionOpen.set($event)"
+    (cancel)="closeQuickAction()">
+    <form
+      [id]="quickFormId"
+      (ngSubmit)="submitQuickAction()"
+      class="flex flex-col gap-4"
+      novalidate>
+      @if (quickTarget(); as target) {
+        <p class="text-sm text-(--stl-ink-muted)">
+          {{ studentName(target) }} · {{ courseLabel(target) }}
+        </p>
+      }
+      @if (quickStatus() === 'withdrawn') {
+        <stl-date-input
+          inputId="quick-withdrawal-date"
+          label="Fecha de retiro"
+          helperText="Si se omite, se usa la fecha de hoy."
+          [formControl]="quickDate" />
+      }
+      <div class="flex flex-col gap-1.5">
+        <label for="quick-reason" class="text-sm font-medium text-(--stl-ink)">
+          Motivo (opcional)
+        </label>
+        <textarea
+          id="quick-reason"
+          data-testid="quick-reason"
+          rows="3"
+          maxlength="500"
+          [formControl]="quickReason"
+          class="stl-field-input w-full rounded-lg px-3 py-2 text-sm text-(--stl-ink)"></textarea>
+        <p class="text-xs text-(--stl-ink-muted)">{{ quickReason.value.length }}/500</p>
+      </div>
+    </form>
+    <ng-template #quickFooter>
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+        <button
+          type="button"
+          data-testid="quick-cancel"
+          (click)="closeQuickAction()"
+          class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted)"
+          [disabled]="quickSubmitting()">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          data-testid="quick-submit"
+          (click)="submitQuickAction()"
+          [disabled]="quickSubmitting() || quickReason.invalid"
+          class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium disabled:opacity-50">
+          Guardar
+        </button>
+      </div>
+    </ng-template>
   </stl-form-dialog>
 
   <stl-promote-batch-dialog

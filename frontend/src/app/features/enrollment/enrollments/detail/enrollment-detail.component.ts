@@ -31,21 +31,11 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { ToastService } from '@shared/toast/toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
 
-/** Transiciones legales espejo de `services/enrollments/enrollments.rs`. */
-const ALLOWED_TRANSITIONS: Readonly<Record<string, readonly EnrollmentStatus[]>> = {
-  active: ['withdrawn', 'transferred', 'promoted', 'repeating', 'graduated', 'cancelled'],
-  promoted: ['repeating'],
-  // `repeating` no es terminal: puede reincorporarse o cerrar la matrícula.
-  repeating: ['active', 'withdrawn', 'transferred', 'graduated', 'cancelled'],
-};
+import {
+  ALLOWED_TRANSITIONS,
+  TERMINAL_STATUSES,
+} from '@features/enrollment/utils/enrollment-transitions';
 
-/** Estados finales: el backend rechaza cualquier transición desde ellos. */
-const TERMINAL_STATUSES: readonly EnrollmentStatus[] = [
-  'withdrawn',
-  'transferred',
-  'graduated',
-  'cancelled',
-];
 @Component({
   selector: 'stl-enrollment-detail',
   imports: [

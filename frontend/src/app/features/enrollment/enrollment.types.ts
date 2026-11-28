@@ -348,6 +348,8 @@ export interface CreateEnrollmentInput {
 export interface UpdateEnrollmentStatusInput {
   status: EnrollmentStatus;
   withdrawal_date?: string;
+  /** Motivo opcional de retiro/traslado/cancelación (se audita, ≤ 500 chars). */
+  reason?: string;
 }
 
 /** Payload de `POST /enrollments/promote-batch` (ADR-0025). */
