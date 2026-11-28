@@ -18,6 +18,9 @@
 #     `If-None-Match` coincidente. El logo original se restaura al final.
 #   - La auditoría de notas responde 200 para Dirección y la creación de una
 #     evaluación con token de Dirección responde 403 (gobernanza estricta).
+#   - El impacto de cierre de año se puede consultar sin mutar la seed y el
+#     contrato de gradebook/my-scope expone `school_year_status` para la
+#     lectura histórica de años cerrados (ADR-0025).
 #
 # Dos modos:
 #   1. Local (por defecto): compila el binario, lo arranca con LOCO_ENV=production
@@ -403,6 +406,32 @@ else
     ok "datos sembrados resueltos (año, lapso, matrícula y curso)"
   else
     ko "no se pudieron resolver año/lapso/matrícula; ejecuta el seed antes del smoke"
+  fi
+
+  echo "→ Verificando impacto de cierre de año (solo lectura, sin mutar la seed)…"
+  if [[ -n "$TOKEN" && -n "$YEAR_ID" ]]; then
+    code=$(curl_auth -o "$WORK/year-impact.json" -w '%{http_code}' \
+      "$BASE/api/v1/school-years/$YEAR_ID/close-impact")
+    expect_status "GET /school-years/{id}/close-impact" 200 "$code"
+    for key in open_terms draft_evaluations primary_without_integral total_unresolved projected unresolved_enrollments; do
+      expect_contains "close-impact expone $key" "\"$key\"" "$WORK/year-impact.json"
+    done
+  else
+    ko "sin año no se puede verificar el impacto de cierre"
+  fi
+
+  echo "→ Verificando contrato de lectura histórica en Calificaciones…"
+  if [[ -n "$TOKEN" && -n "$COURSE_SUBJECT_ID" && -n "$TERM_ID" ]]; then
+    code=$(curl_auth -o "$WORK/gradebook.json" -w '%{http_code}' \
+      "$BASE/api/v1/gradebook?course_subject_id=$COURSE_SUBJECT_ID&term_id=$TERM_ID")
+    expect_status "GET /gradebook (lectura histórica)" 200 "$code"
+    expect_contains "gradebook expone school_year_status" '"school_year_status"' "$WORK/gradebook.json"
+    code=$(curl_auth -o "$WORK/my-scope.json" -w '%{http_code}' \
+      "$BASE/api/v1/my-scope")
+    expect_status "GET /my-scope" 200 "$code"
+    expect_contains "my-scope expone school_year_status" '"school_year_status"' "$WORK/my-scope.json"
+  else
+    ko "sin materia/lapso no se puede verificar el contrato histórico"
   fi
 
   echo "→ Verificando gobernanza de roles en evaluaciones y notas…"
