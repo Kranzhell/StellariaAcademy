@@ -248,6 +248,15 @@
         }
       </div>
 
+      @if (expectedLevelInfo(); as info) {
+        <p
+          data-testid="expected-level-info"
+          role="status"
+          class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) px-3 py-2 text-xs text-(--stl-ink-muted)">
+          {{ info }}
+        </p>
+      }
+
       @if (expectedLevelWarning(); as warning) {
         <div
           data-testid="expected-level-warning"

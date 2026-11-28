@@ -50,6 +50,20 @@ export function expectedLevelFor(
   return nextLevel(level);
 }
 
+/** Nombres oficiales sembrados en `m0002`, por `(etapa, número)`. */
+const LEVEL_NAMES: Readonly<Record<string, string>> = {
+  'preschool:1': '1.er Nivel',
+  'preschool:2': '2.do Nivel',
+  'preschool:3': '3.er Nivel',
+  'primary:1': '1.er Grado',
+  'primary:2': '2.do Grado',
+  'primary:3': '3.er Grado',
+  'primary:4': '4.to Grado',
+  'primary:5': '5.to Grado',
+  'primary:6': '6.to Grado',
+};
+
+/** Etiqueta legible con el nombre real del nivel, nunca «Nivel 3». */
 export function levelLabel(level: LevelRef): string {
-  return `${level.stage === 'preschool' ? 'Nivel' : 'Grado'} ${level.level_number}`;
+  return LEVEL_NAMES[`${level.stage}:${level.level_number}`] ?? 'Nivel desconocido';
 }

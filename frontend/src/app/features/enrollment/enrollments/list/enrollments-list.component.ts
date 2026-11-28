@@ -11,7 +11,6 @@ import {
   EMPTY,
   Subject,
   catchError,
-  combineLatest,
   debounceTime,
   distinctUntilChanged,
   expand,
@@ -59,7 +58,11 @@ import {
   courseSelectInput,
   courseSelectOptions,
 } from '@features/enrollment/utils/course-select-options';
-import { expectedLevelFor } from '../../utils/expected-level';
+import {
+  LevelRef,
+  expectedLevelFor,
+  levelLabel,
+} from '../../utils/expected-level';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
@@ -185,9 +188,19 @@ export class EnrollmentsListComponent {
   protected readonly createFormId = 'create-enrollment-form';
   protected readonly courseOptions = signal<SelectOption[]>([]);
   private readonly createCourses = signal<CourseResponse[]>([]);
-  /** Aviso suave de nivel esperado (ADR-0025); no bloquea el backend. */
+  /** Nota informativa al preseleccionar el curso esperado (ADR-0027). */
+  protected readonly expectedLevelInfo = signal<string | null>(null);
+  /** Aviso con confirmación cuando el curso elegido no es el esperado. */
   protected readonly expectedLevelWarning = signal<string | null>(null);
   protected readonly expectedLevelConfirmed = signal(false);
+  private readonly expectedRef = signal<{
+    level: LevelRef | null;
+    status: string;
+    fromName: string;
+    section: string;
+    yearName: string;
+  } | null>(null);
+  private autoSelectingCourse = false;
   protected readonly optionsLoading = signal(false);
   protected readonly optionsError = signal<string | null>(null);
 
@@ -220,14 +233,13 @@ export class EnrollmentsListComponent {
       return;
     }
 
-    combineLatest([
-      this.createForm.controls.student_id.valueChanges.pipe(startWith('')),
-      this.createForm.controls.course_id.valueChanges.pipe(startWith('')),
-    ])
+    this.createForm.controls.student_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([studentId, courseId]) =>
-        this.evaluateExpectedLevel(studentId, courseId),
-      );
+      .subscribe((studentId) => this.prepareExpectedLevel(studentId));
+
+    this.createForm.controls.course_id.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseId) => this.validateSelectedCourse(courseId));
 
     this.searchControl.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
@@ -542,18 +554,19 @@ export class EnrollmentsListComponent {
     this.reload();
   }
 
-  // ── Wizard de creación (sin cambios) ─────────────────────────
+  // ── Curso esperado en el alta (ADR-0027) ──────────────────────
 
   /**
-   * Aviso suave: compara la última matrícula cerrada del estudiante con el
-   * nivel del curso elegido. Es solo orientación; el backend no bloquea.
+   * Al elegir estudiante se busca su última matrícula cerrada y se
+   * preselecciona el curso de su nivel esperado (misma sección o `Única`).
+   * Solo se pide confirmación cuando no hay curso esperado disponible.
    */
-  private evaluateExpectedLevel(studentId: string, courseId: string): void {
+  private prepareExpectedLevel(studentId: string): void {
     this.expectedLevelWarning.set(null);
+    this.expectedLevelInfo.set(null);
     this.expectedLevelConfirmed.set(false);
-    if (!studentId || !courseId) return;
-    const selected = this.createCourses().find((course) => course.id === courseId);
-    if (!selected) return;
+    this.expectedRef.set(null);
+    if (!studentId || this.createCourses().length === 0) return;
 
     this.enrollment
       .listEnrollments({ student_id: studentId, page: 1, page_size: 50 })
@@ -568,33 +581,96 @@ export class EnrollmentsListComponent {
               const from = levels.find(
                 (level) => level.id === previous.course?.academic_level_id,
               );
-              const to = levels.find((level) => level.id === selected.academic_level_id);
-              if (!from || !to) return null;
+              if (!from) return null;
               const expected = expectedLevelFor(
                 { stage: from.stage, level_number: from.level_number },
                 previous.status as 'promoted' | 'repeating' | 'graduated',
               );
-              if (expected === null) {
-                return `${to.name} es un curso de nivel superior: este estudiante ya egresó de 6.º Grado. ¿Deseas continuar de todos modos?`;
-              }
-              if (expected.stage !== to.stage || expected.level_number !== to.level_number) {
-                const nombre = `${expected.stage === 'preschool' ? 'Nivel' : 'Grado'} ${expected.level_number}`;
-                return `El nivel esperado según su última matrícula cerrada es ${nombre}, pero elegiste ${to.name}. ¿Deseas continuar de todos modos?`;
-              }
-              return null;
+              return {
+                level: expected,
+                status: String(previous.status),
+                fromName: from.name,
+                section: previous.course?.section ?? '',
+                yearName: previous.course?.school_year_name ?? 'año anterior',
+              };
             }),
           );
         }),
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((warning) => this.expectedLevelWarning.set(warning));
+      .subscribe((reference) => {
+        if (!reference) return;
+        this.expectedRef.set(reference);
+        if (!reference.level) {
+          this.expectedLevelWarning.set(
+            `${reference.fromName} es el último nivel: este estudiante ya egresó. Selecciona el curso deseado y confirma el aviso.`,
+          );
+          return;
+        }
+        const candidates = this.createCourses().filter(
+          (course) =>
+            course.academic_level.stage === reference.level?.stage &&
+            course.academic_level.level_number === reference.level?.level_number &&
+            (course.enrolled_count ?? 0) < course.max_capacity,
+        );
+        const rawSection = reference.section.trim().toUpperCase();
+        const chosen =
+          candidates.find(
+            (course) => course.section.trim().toUpperCase() === rawSection,
+          ) ??
+          candidates.find((course) => course.section.trim().toUpperCase() === 'U') ??
+          candidates[0];
+        if (!chosen) {
+          this.expectedLevelWarning.set(
+            `No hay cupo disponible en ${levelLabel(reference.level)}. Selecciona otro curso y confirma el aviso.`,
+          );
+          return;
+        }
+        this.autoSelectingCourse = true;
+        this.createForm.controls.course_id.setValue(chosen.id);
+        this.autoSelectingCourse = false;
+        const reason = reference.status === 'repeating' ? 'repite' : 'promovido de';
+        this.expectedLevelInfo.set(
+          `Curso sugerido automáticamente: ${reason} ${reference.fromName} (${reference.yearName}). Puedes cambiarlo si lo necesitas.`,
+        );
+      });
+  }
+
+  /** Solo advierte cuando el usuario se aparta del nivel esperado. */
+  private validateSelectedCourse(courseId: string): void {
+    if (this.autoSelectingCourse || !courseId) return;
+    const reference = this.expectedRef();
+    if (!reference) return;
+    const selected = this.createCourses().find((course) => course.id === courseId);
+    if (!selected) return;
+    if (!reference.level) {
+      this.expectedLevelWarning.set(
+        `Este estudiante ya egresó de ${reference.fromName}. Confirma si deseas matricularlo de todos modos.`,
+      );
+      return;
+    }
+    if (
+      selected.academic_level.stage !== reference.level.stage ||
+      selected.academic_level.level_number !== reference.level.level_number
+    ) {
+      this.expectedLevelInfo.set(null);
+      this.expectedLevelWarning.set(
+        `El nivel esperado según su última matrícula cerrada es ${levelLabel(reference.level)}, pero elegiste ${selected.academic_level?.name ?? 'otro curso'}. ¿Deseas continuar de todos modos?`,
+      );
+      this.expectedLevelConfirmed.set(false);
+      return;
+    }
+    this.expectedLevelWarning.set(null);
+    this.expectedLevelConfirmed.set(false);
   }
 
   protected openCreateDialog(): void {
     this.createError.set(null);
     this.expectedLevelWarning.set(null);
+    this.expectedLevelInfo.set(null);
     this.expectedLevelConfirmed.set(false);
+    this.expectedRef.set(null);
     this.createForm.reset({
       student_id: '',
       course_id: '',
@@ -697,6 +773,10 @@ export class EnrollmentsListComponent {
             : '',
         );
         this.optionsLoading.set(false);
+        const studentId = this.createForm.controls.student_id.value;
+        if (studentId) {
+          this.prepareExpectedLevel(studentId);
+        }
       });
   }
 
