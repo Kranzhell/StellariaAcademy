@@ -169,7 +169,7 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
 /// # Errors
 ///
 /// Cuando falla alguna consulta o inserción.
-async fn populate_from_catalog(
+pub(crate) async fn populate_from_catalog(
     db: &impl ConnectionTrait,
     course_id: Uuid,
     stage: AcademicStage,
@@ -615,7 +615,7 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
 }
 
 /// Traduce las violaciones del índice único de cursos.
-fn map_course_unique(err: DbErr) -> Error {
+pub(crate) fn map_course_unique(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_courses_year_level_section_active") => errors::business_conflict(
             "course_year_level_section_taken",

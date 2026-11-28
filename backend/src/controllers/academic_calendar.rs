@@ -18,10 +18,11 @@ use crate::{
     services::{
         academic_calendar::{levels, terms, years},
         audit::AuditActor,
+        enrollments::clone as structure_clone,
     },
     views::academic_calendar::{
-        CreateSchoolYearRequest, ListSchoolYearsQuery, UpdateLevelRequest, UpdateSchoolYearRequest,
-        UpdateTermRequest,
+        CloneStructurePreviewQuery, CloneStructureRequest, CreateSchoolYearRequest,
+        ListSchoolYearsQuery, UpdateLevelRequest, UpdateSchoolYearRequest, UpdateTermRequest,
     },
 };
 
@@ -90,6 +91,36 @@ async fn consolidate_annual_results(
 ) -> Result<Response> {
     let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
     format::json(years::consolidate_annual_results(&ctx, id, &actor).await?)
+}
+
+/// Vista previa de la clonación de estructura (ADR-0026). Solo lectura, con
+/// el mismo permiso que la escritura porque anticipa una operación estructural.
+#[debug_handler]
+async fn clone_structure_preview(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    Query(query): Query<CloneStructurePreviewQuery>,
+    _: RequirePermission<AcademicCalendarManage>,
+) -> Result<Response> {
+    query.validate(id).map_err(errors::validation_error)?;
+    format::json(structure_clone::preview(&ctx, id, &query).await?)
+}
+
+/// Clona cursos, pensum y, opcionalmente, equipo y especialistas del año
+/// origen al año destino. Todo ocurre en una sola transacción.
+#[debug_handler]
+async fn clone_structure(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Uuid>,
+    user: CurrentUser,
+    _: RequirePermission<AcademicCalendarManage>,
+    Json(params): Json<CloneStructureRequest>,
+) -> Result<Response> {
+    params.validate(id).map_err(errors::validation_error)?;
+    let actor = AuditActor::new(Some(user.0.sub), user.0.employee_id);
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(structure_clone::clone_structure(&ctx, id, &params, &actor).await?)
 }
 
 // ── Academic terms (nested under school year) ──────────────────────────────
@@ -177,6 +208,11 @@ pub fn routes() -> Routes {
             get(get_school_year).patch(update_school_year),
         )
         .add("/school-years/{id}/close-impact", get(close_year_impact))
+        .add("/school-years/{id}/clone-structure", post(clone_structure))
+        .add(
+            "/school-years/{id}/clone-structure/preview",
+            get(clone_structure_preview),
+        )
         .add(
             "/school-years/{id}/annual-results/calculate",
             post(consolidate_annual_results),

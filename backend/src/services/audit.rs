@@ -52,6 +52,9 @@ pub mod action {
     pub const SCHOOL_YEAR_STATUS_CHANGED: &str = "school_year.status_changed";
     /// Consolidación anual de definitivas disparada desde el año escolar.
     pub const SCHOOL_YEAR_ANNUAL_CONSOLIDATED: &str = "school_year.annual_results_consolidated";
+    /// Clonación de estructura (cursos, pensum, equipo y especialistas) desde
+    /// otro año escolar (ADR-0026).
+    pub const SCHOOL_YEAR_STRUCTURE_CLONED: &str = "school_year.structure_cloned";
     /// Resolución automática de matrículas al cerrar el año (ADR-0025).
     pub const ENROLLMENT_STATUS_RESOLVED: &str = "enrollment.status_resolved_on_close";
     /// Promoción en lote de una sección al año siguiente (ADR-0025).

@@ -6,6 +6,7 @@
 //! helpers compartidos: año abierto, empleado docente válido, auto-asignación
 //! del Docente de Aula y traducción de violaciones de índices únicos.
 
+pub mod clone;
 pub mod course_subjects;
 pub mod courses;
 #[allow(clippy::module_inception)]

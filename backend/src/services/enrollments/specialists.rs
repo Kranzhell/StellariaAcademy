@@ -379,7 +379,6 @@ pub async fn create_specialist_assignment(
         return Err(errors::subject_not_specialty());
     }
     let employee = ensure_teaching_employee(&ctx.db, req.employee_id).await?;
-    let stage_flags = subject.stage_flags();
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
 
@@ -389,23 +388,75 @@ pub async fn create_specialist_assignment(
     ensure_specialist_available(&txn, req.school_year_id, employee.id, subject.id).await?;
     ensure_specialty_subject_free(&txn, req.school_year_id, subject.id, employee.id).await?;
 
-    let mut course_subjects = 0;
-    for (course, stage) in year_courses_with_stage(&txn, req.school_year_id).await? {
+    let applied = apply_year_specialist(
+        &txn,
+        req.school_year_id,
+        &subject,
+        employee.id,
+        today,
+        now,
+        Some(actor),
+    )
+    .await?;
+    txn.commit().await?;
+
+    let person = people::Entity::find_by_id(employee.person_id)
+        .one(&ctx.db)
+        .await?;
+    Ok(SpecialistAssignmentResponse {
+        subject: SubjectSummary::from(&subject),
+        employee: EmployeeSummary::from_parts(&employee, person.as_ref()),
+        course_subjects: applied.course_subjects,
+    })
+}
+
+/// Resultado de propagar un especialista a los cursos de un año.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct SpecialistApplySummary {
+    /// Materias de curso vinculadas al especialista (pueden ya existir).
+    pub course_subjects: usize,
+    /// Asignaciones `primary` creadas en esta operación.
+    pub assignments: usize,
+}
+
+/// Propaga un especialista a todos los cursos del año cuya etapa acepte la
+/// materia, dentro de la transacción del llamador.
+///
+/// No valida las reglas B/C: el llamador ya las resolvió (bloqueando el año) y
+/// decide si omite conflictos o los reporta. Es la primitiva compartida por
+/// `create_specialist_assignment` y por la clonación de estructura (ADR-0026).
+///
+/// # Errors
+///
+/// Cuando falla alguna consulta o inserción.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn apply_year_specialist(
+    db: &impl ConnectionTrait,
+    school_year_id: Uuid,
+    subject: &subjects::Model,
+    employee_id: Uuid,
+    today: NaiveDate,
+    now: DateTimeWithTimeZone,
+    actor: Option<&AuditActor>,
+) -> Result<SpecialistApplySummary> {
+    let stage_flags = subject.stage_flags();
+    let mut summary = SpecialistApplySummary::default();
+    for (course, stage) in year_courses_with_stage(db, school_year_id).await? {
         if !stage_flags.applies_to(stage) {
             continue;
         }
         let course_subject =
-            ensure_course_subject(&txn, course.id, subject.id, subject.report_card_order, now)
+            ensure_course_subject(db, course.id, subject.id, subject.report_card_order, now)
                 .await?;
-        course_subjects += 1;
-        if teacher_assignments::Model::has_active_primary(&txn, course_subject.id).await? {
+        summary.course_subjects += 1;
+        if teacher_assignments::Model::has_active_primary(db, course_subject.id).await? {
             continue;
         }
         let assignment = insert_assignment(
-            &txn,
+            db,
             NewAssignment {
                 course_subject_id: course_subject.id,
-                employee_id: employee.id,
+                employee_id,
                 role: TeacherAssignmentRole::Primary,
                 status: TeacherAssignmentStatus::Active,
                 valid_from: Some(today),
@@ -415,28 +466,22 @@ pub async fn create_specialist_assignment(
             },
         )
         .await?;
-        audit::record(
-            &txn,
-            actor,
-            &AuditEvent::new(
-                "teacher_assignments",
-                assignment.id,
-                action::TEACHER_ASSIGNMENT_CREATED,
+        summary.assignments += 1;
+        if let Some(actor) = actor {
+            audit::record(
+                db,
+                actor,
+                &AuditEvent::new(
+                    "teacher_assignments",
+                    assignment.id,
+                    action::TEACHER_ASSIGNMENT_CREATED,
+                )
+                .after(assignment_snapshot(&assignment)),
             )
-            .after(assignment_snapshot(&assignment)),
-        )
-        .await?;
+            .await?;
+        }
     }
-    txn.commit().await?;
-
-    let person = people::Entity::find_by_id(employee.person_id)
-        .one(&ctx.db)
-        .await?;
-    Ok(SpecialistAssignmentResponse {
-        subject: SubjectSummary::from(&subject),
-        employee: EmployeeSummary::from_parts(&employee, person.as_ref()),
-        course_subjects,
-    })
+    Ok(summary)
 }
 
 /// Lista los especialistas del año agrupados por `(materia, docente)`.

@@ -274,6 +274,117 @@ pub struct YearCloseImpactResponse {
     pub projected: YearCloseProjected,
 }
 
+// =============================================================================
+// Clonación de estructura (ADR-0026)
+// =============================================================================
+
+fn default_copy_capacity() -> bool {
+    true
+}
+
+/// Opciones compartidas por la vista previa y la clonación.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CloneStructureOptions {
+    /// Año origen; puede estar `closed` porque solo se lee.
+    pub source_school_year_id: Uuid,
+    #[serde(default)]
+    pub copy_homeroom_team: bool,
+    #[serde(default)]
+    pub copy_specialists: bool,
+    /// Por defecto se conserva la capacidad del curso origen.
+    #[serde(default = "default_copy_capacity")]
+    pub copy_capacity: bool,
+}
+
+impl CloneStructureOptions {
+    /// Valida la forma del payload.
+    ///
+    /// # Errors
+    ///
+    /// Cuando el origen y el destino son el mismo año.
+    pub fn validate(&self, target_id: Uuid) -> Result<(), String> {
+        if self.source_school_year_id == target_id {
+            return Err(
+                "source_school_year_id must differ from the target school year".to_string(),
+            );
+        }
+        Ok(())
+    }
+}
+
+/// Payload de `POST /api/v1/school-years/{id}/clone-structure`.
+pub type CloneStructureRequest = CloneStructureOptions;
+
+/// Query string de `GET /api/v1/school-years/{id}/clone-structure/preview`.
+pub type CloneStructurePreviewQuery = CloneStructureOptions;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ClonePlannedCourse {
+    pub source_course_id: Uuid,
+    pub level_id: Uuid,
+    pub level_name: String,
+    pub section: String,
+    pub subjects: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CloneSkippedCourse {
+    pub source_course_id: Uuid,
+    pub level_id: Uuid,
+    pub level_name: String,
+    pub section: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CloneSkippedLevel {
+    pub level_id: Uuid,
+    pub level_name: String,
+    pub courses: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CloneSkippedTeacher {
+    pub source_course_id: Uuid,
+    pub employee_id: Uuid,
+    pub role: String,
+    pub name: String,
+    pub reason: String,
+}
+
+/// Proyección de la clonación. No escribe; la misma función alimenta el `POST`.
+#[derive(Debug, Serialize)]
+pub struct CloneStructurePreviewResponse {
+    pub source_school_year_id: Uuid,
+    pub source_school_year_name: String,
+    pub target_school_year_id: Uuid,
+    pub target_school_year_name: String,
+    pub planned_courses: Vec<ClonePlannedCourse>,
+    pub planned_team_members: usize,
+    pub planned_specialists: usize,
+    pub skipped_existing_courses: Vec<CloneSkippedCourse>,
+    pub skipped_inactive_levels: Vec<CloneSkippedLevel>,
+    pub skipped_inactive_teachers: Vec<CloneSkippedTeacher>,
+    pub skipped_conflicting_teachers: Vec<CloneSkippedTeacher>,
+    pub skipped_existing_specialists: usize,
+}
+
+/// Resultado de una clonación ya aplicada en una sola transacción.
+#[derive(Debug, Serialize)]
+pub struct CloneStructureResponse {
+    pub created_courses: usize,
+    pub created_course_subjects: usize,
+    pub created_team_members: usize,
+    pub created_specialists: usize,
+    pub renamed_existing_courses: usize,
+    pub created_course_ids: Vec<Uuid>,
+    pub skipped_existing_courses: Vec<CloneSkippedCourse>,
+    pub skipped_inactive_levels: Vec<CloneSkippedLevel>,
+    pub skipped_inactive_teachers: Vec<CloneSkippedTeacher>,
+    pub skipped_conflicting_teachers: Vec<CloneSkippedTeacher>,
+    pub skipped_existing_specialists: usize,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AcademicLevelResponse {
     pub id: Uuid,
