@@ -83,6 +83,8 @@ export interface SchoolYearSummary {
   id: string;
   code: string;
   name: string;
+  /** Estado del año, cuando el contrato lo expone (ausente en catálogos antiguos). */
+  status?: string;
 }
 
 export interface AcademicLevelSummary {

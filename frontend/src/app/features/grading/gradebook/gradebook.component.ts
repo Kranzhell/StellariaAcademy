@@ -315,7 +315,13 @@ export class GradebookComponent implements OnInit {
       .courseOptions()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courses) => {
-        this.courseOptions.set(courses.map((course) => ({ value: course.id, label: course.label })));
+        this.courseOptions.set(
+          courses.map((course) => ({
+            value: course.id,
+            label: course.label,
+            group: course.group,
+          })),
+        );
         this.courseYearById.set(
           new Map(
             courses

@@ -93,7 +93,12 @@ describe('GradingScopeService', () => {
     scopeRequest.flush(myScope);
 
     expect(courses).toEqual([
-      { id: 'course-1', label: '3.er Grado «A»', school_year_id: null },
+      expect.objectContaining({
+        id: 'course-1',
+        label: '3.er Grado · Sección A',
+        group: 'Primaria',
+        school_year_id: null,
+      }),
     ]);
 
     let subjects: ScopeSubject[] = [];

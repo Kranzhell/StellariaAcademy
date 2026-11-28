@@ -18,7 +18,11 @@ import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
+import {
+  CourseSelectInput,
+  courseSelectInput,
+  courseSelectOptions,
+} from '@features/enrollment/utils/course-select-options';
 import { SelectOption } from '@shared/select/select.component';
 
 import { GradingService } from './grading.service';
@@ -53,7 +57,14 @@ export interface ScopeCourse {
   readonly label: string;
   readonly school_year_id: string | null;
   /** Estado del año del curso, cuando el contrato lo expone. */
-  readonly school_year_status?: string;
+  readonly school_year_status?: string | null;
+  /** Metadatos del mismo helper que agrupa boletines, planilla y horarios. */
+  readonly level_name?: string | null;
+  readonly level_number?: number | null;
+  readonly stage?: string | null;
+  readonly section: string;
+  readonly school_year_name?: string | null;
+  readonly group?: string;
 }
 
 export interface ScopeSelection {
@@ -136,7 +147,7 @@ export class GradingScopeService {
         take(1),
         map((scope) => {
           const seen = new Set<string>();
-          const courses: ScopeCourse[] = [];
+          const courses: CourseSelectInput[] = [];
           for (const cs of scope.course_subjects) {
             if (seen.has(cs.course_id)) {
               continue;
@@ -144,23 +155,20 @@ export class GradingScopeService {
             seen.add(cs.course_id);
             courses.push({
               id: cs.course_id,
-              label: courseSectionBadge(cs.level_name, cs.course_section),
+              level_name: cs.level_name,
+              stage: cs.course_stage,
+              level_number: null,
+              section: cs.course_section,
               school_year_id: null,
               school_year_status: cs.school_year_status,
             });
           }
-          return courses;
+          return this.toScopeCourses(courses);
         }),
       );
     }
     return this.catalogCourses$.pipe(
-      map((courses) =>
-        courses.map((course) => ({
-          id: course.id,
-          label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
-          school_year_id: course.school_year_id,
-        })),
-      ),
+      map((courses) => this.toScopeCourses(courses.map(courseSelectInput))),
     );
   }
 
@@ -173,15 +181,31 @@ export class GradingScopeService {
     const employeeId = this.session.user()?.employee_id;
     return this.catalogCourses$.pipe(
       map((courses) =>
-        courses
-          .filter((course) => !this.isTeacher() || course.homeroom_teacher_id === employeeId)
-          .map((course) => ({
-            id: course.id,
-            label: `${course.academic_level?.name ?? 'Curso'} — Sección ${course.section}`,
-            school_year_id: course.school_year_id,
-          })),
+        this.toScopeCourses(
+          courses
+            .filter((course) => !this.isTeacher() || course.homeroom_teacher_id === employeeId)
+            .map(courseSelectInput),
+        ),
       ),
     );
+  }
+
+  /** Etiquetas y grupos calculados una sola vez con el helper compartido. */
+  private toScopeCourses(courses: CourseSelectInput[]): ScopeCourse[] {
+    const byId = new Map(courses.map((course) => [course.id, course]));
+    return courseSelectOptions(courses).flatMap((option) => {
+      const course = byId.get(option.value);
+      return course
+        ? [
+            {
+              ...course,
+              label: option.label,
+              group: option.group,
+              school_year_id: course.school_year_id ?? null,
+            },
+          ]
+        : [];
+    });
   }
 
   /** Materias de un curso. Para docente, solo las de su alcance. */

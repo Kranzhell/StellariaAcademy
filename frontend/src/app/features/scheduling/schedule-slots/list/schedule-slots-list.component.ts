@@ -23,6 +23,10 @@ import {
   TeacherAssignmentResponse,
 } from '@features/enrollment/enrollment.types';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import {
+  courseSelectInput,
+  courseSelectOptions,
+} from '@features/enrollment/utils/course-select-options';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   CreateScheduleSlotInput,
@@ -392,7 +396,7 @@ export class ScheduleSlotsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (courses) => {
-          this.filterCourseOptions.set(courses.map((course) => ({ value: course.id, label: this.courseLabelOf(course) })));
+          this.filterCourseOptions.set(courseSelectOptions(courses.map(courseSelectInput)));
         },
       });
   }
@@ -408,10 +412,6 @@ export class ScheduleSlotsListComponent {
   protected clearSearch(): void {
     this.searchControl.setValue('');
     this.searchTerm.set('');
-  }
-
-  private courseLabelOf(course: CourseResponse): string {
-    return `${course.academic_level?.name ?? 'Curso'} · Sección ${course.section}`;
   }
 
   protected slotLabel(s: ScheduleSlotResponse): string {
@@ -540,7 +540,7 @@ export class ScheduleSlotsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (courses) => {
-          this.courseOptions.set(courses.map((course) => ({ value: course.id, label: this.courseLabelOf(course) })));
+          this.courseOptions.set(courseSelectOptions(courses.map(courseSelectInput)));
         },
       });
   }

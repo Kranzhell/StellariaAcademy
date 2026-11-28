@@ -48,6 +48,19 @@ const teacherCourse: CourseResponse = {
   homeroom_teacher_id: 'emp-1',
 };
 
+const preschoolCourse: CourseResponse = {
+  ...course,
+  id: 'course-preschool-u',
+  section: 'U',
+  academic_level: {
+    id: 'level-preschool',
+    level_number: 1,
+    name: 'Preescolar 1',
+    stage: 'preschool',
+    grading_regime: 'descriptive',
+  },
+};
+
 const activeYear = {
   id: 'year-1',
   code: '2026-2027',
@@ -382,8 +395,69 @@ describe('ReportCardComponent', () => {
     await createComponent({ courses: [course, oldCourse], activeYearId: null });
 
     expect(component()['courseOptions']().map((option) => option.value)).toEqual([
-      'course-1',
       'course-old',
+      'course-1',
+    ]);
+  });
+
+  it('agrupa el selector de cursos por etapa y lee la sección U como Única', async () => {
+    const primaryUnique: CourseResponse = { ...course, id: 'course-primary-u', section: 'U' };
+    const primaryB: CourseResponse = { ...course, id: 'course-primary-b', section: 'B' };
+    const preschoolA: CourseResponse = { ...preschoolCourse, id: 'course-preschool-a', section: 'A' };
+    await createComponent({
+      courses: [primaryB, preschoolA, primaryUnique, preschoolCourse],
+      activeYearId: 'year-1',
+    });
+
+    const options = component()['courseOptions']();
+    expect(options.map((option) => option.group)).toEqual([
+      'Preescolar',
+      'Preescolar',
+      'Primaria',
+      'Primaria',
+    ]);
+    expect(options.map((option) => option.label)).toEqual([
+      'Preescolar 1 · Sección Única',
+      'Preescolar 1 · Sección A',
+      '4.to Grado · Sección Única',
+      '4.to Grado · Sección B',
+    ]);
+
+    const groups = Array.from(root().querySelectorAll('#report-card-course optgroup')).map(
+      (group) => group.getAttribute('label'),
+    );
+    expect(groups).toEqual(['Preescolar', 'Primaria']);
+    expect(
+      root().querySelector('#report-card-course optgroup[label="Preescolar"] option')?.textContent,
+    ).toContain('Sección Única');
+  });
+
+  it('incluye el año en el grupo cuando conviven varios años escolares', async () => {
+    const current: CourseResponse = {
+      ...course,
+      school_year: {
+        id: 'year-1',
+        code: '2026-2027',
+        name: 'Año Escolar 2026-2027',
+        status: 'active',
+      },
+    };
+    const closed: CourseResponse = {
+      ...preschoolCourse,
+      id: 'course-preschool-old',
+      school_year_id: 'year-0',
+      school_year: {
+        id: 'year-0',
+        code: '2025-2026',
+        name: 'Año Escolar 2025-2026',
+        status: 'closed',
+      },
+    };
+    await createComponent({ courses: [current, closed], activeYearId: null });
+
+    expect(component()['courseOptions']().map((option) => option.group)).toEqual([
+      'Preescolar · Año Escolar 2025-2026 (Cerrado)',
+      'Primaria · Año Escolar 2026-2027',
     ]);
   });
 

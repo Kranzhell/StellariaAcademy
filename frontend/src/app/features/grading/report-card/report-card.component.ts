@@ -19,6 +19,7 @@ import {
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { courseSelectOptions } from '@features/enrollment/utils/course-select-options';
 import { GradingService } from '@features/grading/grading.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
 import {
@@ -148,9 +149,7 @@ export class ReportCardComponent {
           const visible = yearId
             ? courses.filter((course) => course.school_year_id === yearId)
             : courses;
-          this.courseOptions.set(
-            visible.map((course) => ({ value: course.id, label: course.label })),
-          );
+          this.courseOptions.set(courseSelectOptions(visible));
 
           // El `course_id` de la URL gana a la preselección siempre que
           // pertenezca a los cursos visibles (ya recortados al año activo).
