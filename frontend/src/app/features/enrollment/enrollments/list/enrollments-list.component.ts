@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   FormControl,
   FormGroup,
+  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
@@ -83,6 +84,7 @@ const COURSE_PAGE_SIZE = 50;
   selector: 'stl-enrollments-list',
   imports: [
     RouterLink,
+    FormsModule,
     ReactiveFormsModule,
     TextInputComponent,
     DateInputComponent,
@@ -233,6 +235,38 @@ export class EnrollmentsListComponent {
     validators: [Validators.maxLength(500)],
   });
   protected readonly quickDate = new FormControl('', { nonNullable: true });
+
+  // ── Cambio de sección (ADR-0027) ───────────────────────────────
+
+  protected readonly sectionOpen = signal(false);
+  protected readonly sectionTarget = signal<EnrollmentResponse | null>(null);
+  protected readonly sectionCourseId = signal('');
+  protected readonly sectionSubmitting = signal(false);
+  protected readonly sectionError = signal<string | null>(null);
+  protected readonly sectionFormId = 'change-section-form';
+
+  protected readonly sectionOptions = computed<SelectOption[]>(() => {
+    const target = this.sectionTarget();
+    if (!target?.course) return [];
+    const siblings = this.filterCourses().filter(
+      (course) =>
+        course.id !== target.course_id &&
+        course.academic_level_id === target.course?.academic_level_id &&
+        course.school_year_id === target.course?.school_year_id,
+    );
+    return courseSelectOptions(siblings.map(courseSelectInput)).map((option) => {
+      const sibling = siblings.find((course) => course.id === option.value);
+      const free = Math.max(
+        0,
+        (sibling?.max_capacity ?? 0) - (sibling?.enrolled_count ?? 0),
+      );
+      return {
+        ...option,
+        label: `${option.label} · ${free} cupos libres`,
+        disabled: free === 0,
+      };
+    });
+  });
 
   protected readonly createForm = new FormGroup({
     student_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -665,6 +699,67 @@ export class EnrollmentsListComponent {
           this.quickSubmitting.set(false);
           this.quickError.set(
             getApiErrorMessage(err, 'No se pudo actualizar el estado de la matrícula.'),
+          );
+        },
+      });
+  }
+
+  protected canChangeSection(e: EnrollmentResponse): boolean {
+    if (!this.canCreate() || !['active', 'repeating'].includes(String(e.status))) return false;
+    const year = this.filterYears().find(
+      (candidate) => candidate.id === (e.course?.school_year_id ?? e.school_year_id),
+    );
+    if (year?.status === 'closed') return false;
+    return this.filterCourses().some(
+      (course) =>
+        course.id !== e.course_id &&
+        course.academic_level_id === e.course?.academic_level_id &&
+        course.school_year_id === (e.course?.school_year_id ?? e.school_year_id),
+    );
+  }
+
+  protected openSectionDialog(e: EnrollmentResponse): void {
+    if (!this.canChangeSection(e)) return;
+    this.sectionTarget.set(e);
+    this.sectionError.set(null);
+    this.sectionCourseId.set(
+      this.sectionOptions().find((option) => !option.disabled)?.value ?? '',
+    );
+    this.sectionOpen.set(true);
+  }
+
+  protected closeSectionDialog(): void {
+    if (this.sectionSubmitting()) return;
+    this.sectionOpen.set(false);
+    this.sectionTarget.set(null);
+    this.sectionError.set(null);
+  }
+
+  protected submitSection(): void {
+    const target = this.sectionTarget();
+    const courseId = this.sectionCourseId();
+    if (!target || !courseId) return;
+    this.sectionSubmitting.set(true);
+    this.sectionError.set(null);
+    this.enrollment
+      .changeSection(target.id, { course_id: courseId })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((current) =>
+            current.map((item) => (item.id === updated.id ? updated : item)),
+          );
+          this.successMessage.set(`Sección actualizada: ${courseLabel(updated.course)}.`);
+          this.sectionSubmitting.set(false);
+          this.closeSectionDialog();
+        },
+        error: (err: unknown) => {
+          this.sectionSubmitting.set(false);
+          const code = (err as { error?: { error?: string } })?.error?.error;
+          this.sectionError.set(
+            code === 'enrollment_has_grades'
+              ? 'No se puede cambiar de sección porque el estudiante ya tiene evaluaciones o notas registradas en la sección actual.'
+              : getApiErrorMessage(err, 'No se pudo cambiar la sección de la matrícula.'),
           );
         },
       });

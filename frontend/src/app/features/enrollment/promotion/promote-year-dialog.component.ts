@@ -28,7 +28,6 @@ import {
   schoolYearOptionLabel,
 } from '@features/academic-calendar/academic-calendar.types';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
-import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { EnrollmentService } from '../enrollment.service';
 import { CourseResponse } from '../enrollment.types';
@@ -85,7 +84,7 @@ const MAPPING_LABEL: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'stl-promote-year-dialog',
-  imports: [FormsModule, FormDialogComponent, IconComponent, SelectComponent],
+  imports: [FormsModule, FormDialogComponent, SelectComponent],
   templateUrl: './promote-year-dialog.component.html',
   styleUrl: './promote-year-dialog.component.scss',
 })

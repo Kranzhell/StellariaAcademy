@@ -168,6 +168,15 @@
                         </button>
                       }
                     }
+                    @if (canChangeSection(e)) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'quick-section-' + e.id"
+                        (click)="openSectionDialog(e)"
+                        class="px-2 py-1 rounded-lg border border-(--stl-border-subtle) text-xs text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+                        Cambiar sección
+                      </button>
+                    }
                     <a
                       [routerLink]="['/enrollment/enrollments', e.id]"
                       data-testid="view-detail"
@@ -210,6 +219,15 @@
                 }
               }
             </div>
+            @if (canChangeSection(e)) {
+              <button
+                type="button"
+                [attr.data-testid]="'quick-section-mobile-' + e.id"
+                (click)="openSectionDialog(e)"
+                class="px-2 py-1 rounded-lg border border-(--stl-border-subtle) text-xs text-(--stl-ink)">
+                Cambiar sección
+              </button>
+            }
             <a
               [routerLink]="['/enrollment/enrollments', e.id]"
               data-testid="view-detail-mobile"
@@ -374,6 +392,60 @@
           data-testid="quick-submit"
           (click)="submitQuickAction()"
           [disabled]="quickSubmitting() || quickReason.invalid"
+          class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium disabled:opacity-50">
+          Guardar
+        </button>
+      </div>
+    </ng-template>
+  </stl-form-dialog>
+
+  <stl-form-dialog
+    [open]="sectionOpen()"
+    title="Cambiar sección"
+    [formId]="sectionFormId"
+    [submitting]="sectionSubmitting()"
+    [errorMessage]="sectionError()"
+    [customFooter]="sectionFooter"
+    submitLabel="Guardar"
+    (openChange)="sectionOpen.set($event)"
+    (cancel)="closeSectionDialog()">
+    <form
+      [id]="sectionFormId"
+      (ngSubmit)="submitSection()"
+      class="flex flex-col gap-4"
+      novalidate>
+      @if (sectionTarget(); as target) {
+        <p class="text-sm text-(--stl-ink-muted)">
+          {{ studentName(target) }} · sección actual: {{ courseLabel(target) }}
+        </p>
+      }
+      <stl-select
+        inputId="change-section-course"
+        label="Nueva sección"
+        data-testid="change-section-course"
+        [options]="sectionOptions()"
+        [ngModel]="sectionCourseId()"
+        (ngModelChange)="sectionCourseId.set($event)"
+        [ngModelOptions]="{ standalone: true }" />
+      <p class="text-xs text-(--stl-ink-muted)">
+        Solo secciones del mismo nivel y año escolar con cupo disponible.
+      </p>
+    </form>
+    <ng-template #sectionFooter>
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+        <button
+          type="button"
+          data-testid="section-cancel"
+          (click)="closeSectionDialog()"
+          class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted)"
+          [disabled]="sectionSubmitting()">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          data-testid="section-submit"
+          (click)="submitSection()"
+          [disabled]="sectionSubmitting() || !sectionCourseId()"
           class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium disabled:opacity-50">
           Guardar
         </button>

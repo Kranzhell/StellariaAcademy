@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import {
   AvailableTeachersParams,
+  ChangeSectionInput,
   CourseResponse,
   CourseSubjectResponse,
   CreateCourseInput,
@@ -189,6 +190,14 @@ export class EnrollmentService {
     input: UpdateEnrollmentStatusInput,
   ): Observable<EnrollmentResponse> {
     return this.http.patch<EnrollmentResponse>(`/enrollments/${id}`, input);
+  }
+
+  /** Mueve la matrícula a otra sección del mismo nivel y año (ADR-0027). */
+  changeSection(
+    id: string,
+    input: ChangeSectionInput,
+  ): Observable<EnrollmentResponse> {
+    return this.http.patch<EnrollmentResponse>(`/enrollments/${id}/section`, input);
   }
 
   /** Promueve en lote una sección cerrada al curso destino elegido. */

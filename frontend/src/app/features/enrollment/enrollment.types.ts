@@ -345,6 +345,10 @@ export interface CreateEnrollmentInput {
   enrollment_date?: string;
 }
 
+export interface ChangeSectionInput {
+  course_id: string;
+}
+
 export interface UpdateEnrollmentStatusInput {
   status: EnrollmentStatus;
   withdrawal_date?: string;
