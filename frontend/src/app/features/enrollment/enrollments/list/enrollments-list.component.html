@@ -8,18 +8,39 @@
           <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
           <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
         </div>
-        @if (canCreate()) {
-          <button
-            type="button"
-            data-testid="open-create"
-            (click)="openCreateDialog()"
-            class="flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
-            <stl-icon name="add" class="text-lg" />
-            Crear matrícula
-          </button>
-        }
+        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+          @if (canPromote()) {
+            <button
+              type="button"
+              data-testid="open-promote-batch"
+              (click)="openPromoteDialog()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors">
+              <stl-icon name="arrow_forward" class="text-lg" />
+              Promover sección
+            </button>
+          }
+          @if (canCreate()) {
+            <button
+              type="button"
+              data-testid="open-create"
+              (click)="openCreateDialog()"
+              class="flex items-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors">
+              <stl-icon name="add" class="text-lg" />
+              Crear matrícula
+            </button>
+          }
+        </div>
       </div>
     </header>
+
+    @if (successMessage(); as message) {
+      <p
+        data-testid="enrollment-success"
+        role="status"
+        class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) px-3 py-2 text-sm text-(--stl-ink)">
+        {{ message }}
+      </p>
+    }
 
     <form
       [formGroup]="filterForm"
@@ -239,4 +260,13 @@
         [formControl]="createForm.controls.enrollment_date" />
     </form>
   </stl-form-dialog>
+
+  <stl-promote-batch-dialog
+    [open]="promoteOpen()"
+    [sourceCourse]="promoteSource()"
+    [targetCourses]="promoteCandidates()"
+    [sourceEnrollments]="promoteEnrollments()"
+    [allEnrollments]="promoteAllEnrollments()"
+    (openChange)="onPromoteOpenChange($event)"
+    (promoted)="onPromoted($event)" />
 }

@@ -1,0 +1,40 @@
+.promote-summary {
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 0.5rem;
+  background: var(--stl-sunken);
+  padding: 0.875rem 1rem;
+  color: var(--stl-ink);
+  font-size: 0.875rem;
+
+  p {
+    margin: 0.25rem 0;
+  }
+}
+
+.promote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.promote-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--stl-ink);
+
+  &--disabled {
+    opacity: 0.6;
+  }
+
+  &__name {
+    font-weight: 500;
+  }
+}

@@ -14,6 +14,8 @@ import {
   debounceTime,
   distinctUntilChanged,
   expand,
+  forkJoin,
+  of,
   reduce,
   switchMap,
   takeUntil,
@@ -32,6 +34,7 @@ import {
 import { EnrollmentService } from '@features/enrollment/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import { MiCursoComponent } from '../teacher/mi-curso.component';
+import { PromoteBatchDialogComponent } from '../../promotion/promote-batch-dialog.component';
 import {
   CourseResponse,
   CreateEnrollmentInput,
@@ -39,6 +42,7 @@ import {
   EnrollmentStatus,
   ListEnrollmentsParams,
   Page,
+  PromoteBatchResponse,
 } from '@features/enrollment/enrollment.types';
 import {
   courseLabel,
@@ -75,6 +79,7 @@ interface CourseOption {
     SelectComponent,
     StudentPickerComponent,
     MiCursoComponent,
+    PromoteBatchDialogComponent,
   ],
   templateUrl: './enrollments-list.component.html',
   styleUrl: './enrollments-list.component.scss',
@@ -96,6 +101,7 @@ export class EnrollmentsListComponent {
   protected readonly totalPages = signal(1);
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
+  protected readonly successMessage = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   /** Cancela la petición en vuelo cuando cambia la búsqueda. */
@@ -104,6 +110,33 @@ export class EnrollmentsListComponent {
   /** El docente delega en <stl-mi-curso />: ni filtros admin ni carga admin. */
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
+
+  // ── Promoción en lote (ADR-0025) ───────────────────────────────
+
+  private readonly selectedYearId = signal('');
+  private readonly selectedCourseId = signal('');
+  protected readonly promoteOpen = signal(false);
+  protected readonly promoteLoading = signal(false);
+  protected readonly promoteError = signal<string | null>(null);
+  protected readonly promoteSource = signal<CourseResponse | null>(null);
+  protected readonly promoteCandidates = signal<readonly CourseResponse[]>([]);
+  protected readonly promoteEnrollments = signal<readonly EnrollmentResponse[]>([]);
+  protected readonly promoteAllEnrollments = signal<readonly EnrollmentResponse[]>([]);
+
+  protected readonly selectedYear = computed(
+    () => this.filterYears().find((year) => year.id === this.selectedYearId()) ?? null,
+  );
+  protected readonly selectedCourse = computed(
+    () => this.filterCourses().find((course) => course.id === this.selectedCourseId()) ?? null,
+  );
+  protected readonly canPromote = computed(
+    () =>
+      !this.isTeacher() &&
+      this.canCreate() &&
+      this.selectedYear()?.status === 'closed' &&
+      this.selectedCourse() !== null &&
+      !this.promoteLoading(),
+  );
 
   // ── Barra de filtros conectada al backend ─────────────────────
 
@@ -116,6 +149,7 @@ export class EnrollmentsListComponent {
   private readonly filterYears = signal<SchoolYearResponse[]>([]);
   protected readonly filterYearOptions = signal<SelectOption[]>([]);
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
+  private readonly filterCourses = signal<CourseResponse[]>([]);
   protected readonly statusOptions: readonly SelectOption[] = [
     { value: 'active', label: 'Activa' },
     { value: 'promoted', label: 'Promovida' },
@@ -162,6 +196,8 @@ export class EnrollmentsListComponent {
     const qFromQuery = params.get('q') ?? '';
     this.filterForm.controls.school_year_id.setValue(yearFromQuery, { emitEvent: false });
     this.filterForm.controls.course_id.setValue(courseFromQuery, { emitEvent: false });
+    this.selectedYearId.set(yearFromQuery);
+    this.selectedCourseId.set(courseFromQuery);
     if (statusFromQuery !== null) {
       this.filterForm.controls.status.setValue(statusFromQuery, { emitEvent: false });
     }
@@ -187,14 +223,21 @@ export class EnrollmentsListComponent {
     this.filterForm.controls.school_year_id.valueChanges
       .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((yearId) => {
+        this.selectedYearId.set(yearId);
+        this.selectedCourseId.set('');
         this.filterForm.controls.course_id.setValue('', { emitEvent: false });
         this.filterCourseOptions.set([]);
+        this.filterCourses.set([]);
         if (yearId) {
           this.loadFilterCourses(yearId);
         }
         this.syncQueryParams();
         this.reload();
       });
+
+    this.filterForm.controls.course_id.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((courseId) => this.selectedCourseId.set(courseId));
 
     for (const control of [this.filterForm.controls.course_id, this.filterForm.controls.status]) {
       control.valueChanges
@@ -265,14 +308,19 @@ export class EnrollmentsListComponent {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (courses) =>
+        next: (courses) => {
+          this.filterCourses.set(courses);
           this.filterCourseOptions.set(
             courses.map((course) => ({
               value: course.id,
               label: `${courseSectionBadge(course.academic_level?.name, course.section)} · ${course.enrolled_count ?? 0}/${course.max_capacity}`,
             })),
-          ),
-        error: () => this.filterCourseOptions.set([]),
+          );
+        },
+        error: () => {
+          this.filterCourses.set([]);
+          this.filterCourseOptions.set([]);
+        },
       });
   }
 
@@ -405,6 +453,68 @@ export class EnrollmentsListComponent {
 
   protected enrollmentDateLabel(e: EnrollmentResponse): string {
     return formatDate(e.enrollment_date);
+  }
+
+  // ── Promoción en lote (ADR-0025) ──────────────────────────────
+
+  protected openPromoteDialog(): void {
+    const source = this.selectedCourse();
+    if (!source || !this.canPromote()) return;
+    this.promoteOpen.set(true);
+    this.promoteLoading.set(true);
+    this.promoteError.set(null);
+    this.promoteSource.set(source);
+    this.promoteCandidates.set([]);
+    this.promoteEnrollments.set([]);
+    this.promoteAllEnrollments.set([]);
+
+    forkJoin({
+      sourceEnrollments: fetchAllPages((page) =>
+        this.enrollment.listEnrollments({ course_id: source.id, page, page_size: 100 }),
+      ),
+      allEnrollments: fetchAllPages((page) =>
+        this.enrollment.listEnrollments({ page, page_size: 100 }),
+      ),
+      allCourses: fetchAllPages((page) => this.enrollment.listCourses({ page })),
+    })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        catchError((err) => {
+          this.promoteLoading.set(false);
+          this.promoteError.set(
+            getApiErrorMessage(err, 'No se pudo preparar la promoción en lote.'),
+          );
+          return of({ sourceEnrollments: [], allEnrollments: [], allCourses: [] });
+        }),
+      )
+      .subscribe(({ sourceEnrollments, allEnrollments, allCourses }) => {
+        this.promoteLoading.set(false);
+        this.promoteSource.set(this.filterCourses().find((c) => c.id === source.id) ?? source);
+        this.promoteEnrollments.set(sourceEnrollments);
+        this.promoteAllEnrollments.set(allEnrollments);
+        const openYears = new Set(
+          this.filterYears().filter((year) => year.status !== 'closed').map((year) => year.id),
+        );
+        this.promoteCandidates.set(
+          allCourses.filter(
+            (course) => openYears.has(course.school_year_id) && course.id !== source.id,
+          ),
+        );
+      });
+  }
+
+  protected onPromoteOpenChange(open: boolean): void {
+    if (!open) {
+      this.promoteOpen.set(false);
+      this.promoteError.set(null);
+    }
+  }
+
+  protected onPromoted(summary: PromoteBatchResponse): void {
+    this.successMessage.set(
+      `Promoción completada: ${summary.created} matrículas creadas · ${summary.skipped_already_enrolled} ya matriculadas.`,
+    );
+    this.reload();
   }
 
   // ── Wizard de creación (sin cambios) ─────────────────────────

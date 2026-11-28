@@ -348,6 +348,23 @@ export interface UpdateEnrollmentStatusInput {
   withdrawal_date?: string;
 }
 
+/** Payload de `POST /enrollments/promote-batch` (ADR-0025). */
+export interface PromoteBatchInput {
+  source_course_id: string;
+  target_course_id: string;
+  /** Selección revisada en la UI; el backend omite los no seleccionables. */
+  enrollment_ids: string[];
+}
+
+export interface PromoteBatchResponse {
+  created: number;
+  skipped_already_enrolled: number;
+  skipped_graduated: number;
+  skipped_ineligible: number;
+  skipped_unselected: number;
+  created_enrollment_ids: string[];
+}
+
 export interface ListEnrollmentsParams {
   page?: number;
   page_size?: number;

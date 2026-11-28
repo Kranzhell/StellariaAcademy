@@ -1,0 +1,115 @@
+<stl-form-dialog
+  [open]="open()"
+  title="Promover sección"
+  [submitting]="submitting()"
+  [errorMessage]="error()"
+  [formId]="formId"
+  [customFooter]="promoteFooter"
+  submitLabel="Promover"
+  (openChange)="onOpenChange($event)"
+  (cancel)="close()">
+  <form
+    [id]="formId"
+    (ngSubmit)="submit()"
+    class="flex flex-col gap-4"
+    novalidate>
+
+    @if (summary(); as result) {
+      <section data-testid="promote-summary" class="promote-summary" aria-label="Resumen de la promoción">
+        <p class="font-medium">Promoción completada.</p>
+        <p data-testid="promote-summary-created">{{ result.created }} matrículas creadas.</p>
+        <p>{{ result.skipped_already_enrolled }} ya tenían matrícula en el año destino.</p>
+        <p>
+          {{ result.skipped_graduated }} egresadas ·
+          {{ result.skipped_ineligible }} no elegibles ·
+          {{ result.skipped_unselected }} no seleccionadas.
+        </p>
+      </section>
+    } @else {
+      <p class="text-sm text-(--stl-ink-muted)">
+        Revisa la cohorte del curso cerrado y elige el curso destino. Las matrículas
+        se crean todas en la misma transacción; el cupo se valida antes de guardar.
+      </p>
+
+      <stl-select
+        inputId="promote-target-course"
+        label="Curso destino"
+        data-testid="promote-target"
+        name="targetCourse"
+        [options]="targetOptions()"
+        [ngModel]="targetId()"
+        (ngModelChange)="onTargetChange($event)" />
+
+      <div
+        data-testid="promote-counter"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) px-3 py-2 text-sm">
+        <span class="text-(--stl-ink)">
+          <strong class="tabular-nums">{{ selectionCount() }}</strong> seleccionados ·
+          <strong class="tabular-nums">{{ availableSlots() }}</strong> cupos disponibles
+        </span>
+        @if (capacityExceeded()) {
+          <span role="alert" data-testid="promote-capacity-error" class="text-(--stl-danger)">
+            Supera el cupo del curso destino. Desmarca estudiantes para continuar.
+          </span>
+        }
+      </div>
+
+      @if (targetId()) {
+        <fieldset class="promote-list" data-testid="promote-list">
+          <legend class="text-sm font-medium text-(--stl-ink)">Estudiantes a promover</legend>
+          @for (item of promotable(); track item.id) {
+            <label
+              class="promote-row"
+              [class.promote-row--disabled]="isAlreadyEnrolled(item)">
+              <input
+                type="checkbox"
+                [attr.data-testid]="'promote-checkbox-' + item.id"
+                [checked]="isSelected(item.id)"
+                [disabled]="isAlreadyEnrolled(item)"
+                (change)="toggle(item.id, $event)" />
+              <span class="promote-row__name">{{ studentName(item) }}</span>
+              <span
+                class="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                [class]="statusClass(item.status)">
+                {{ statusText(item.status) }}
+              </span>
+              @if (isAlreadyEnrolled(item)) {
+                <span class="text-xs text-(--stl-ink-muted)">Ya matriculado en el año destino</span>
+              }
+            </label>
+          } @empty {
+            <p class="text-sm text-(--stl-ink-muted)">No hay matrículas promocionables en este curso.</p>
+          }
+        </fieldset>
+      }
+
+      @if (excludedCount() > 0) {
+        <p data-testid="promote-excluded-note" class="text-xs text-(--stl-ink-muted)">
+          {{ excludedCount() }} matrículas no seleccionables (egresadas, retiradas,
+          trasladadas o canceladas) se omiten del lote.
+        </p>
+      }
+    }
+  </form>
+
+  <ng-template #promoteFooter>
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+      <button
+        type="button"
+        data-testid="promote-cancel"
+        (click)="close()"
+        class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50"
+        [disabled]="submitting()">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        [attr.form]="formId"
+        data-testid="promote-submit"
+        [disabled]="summary() === null && !canSubmit()"
+        class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        {{ summary() ? 'Cerrar' : 'Promover seleccionados' }}
+      </button>
+    </div>
+  </ng-template>
+</stl-form-dialog>

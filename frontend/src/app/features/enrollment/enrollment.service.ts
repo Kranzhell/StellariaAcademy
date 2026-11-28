@@ -21,6 +21,8 @@ import {
   ListSubjectsParams,
   ListTeacherAssignmentsParams,
   Page,
+  PromoteBatchInput,
+  PromoteBatchResponse,
   SpecialistAssignmentResponse,
   SubjectResponse,
   TeacherAssignmentResponse,
@@ -187,6 +189,11 @@ export class EnrollmentService {
     input: UpdateEnrollmentStatusInput,
   ): Observable<EnrollmentResponse> {
     return this.http.patch<EnrollmentResponse>(`/enrollments/${id}`, input);
+  }
+
+  /** Promueve en lote una sección cerrada al curso destino elegido. */
+  promoteBatch(input: PromoteBatchInput): Observable<PromoteBatchResponse> {
+    return this.http.post<PromoteBatchResponse>('/enrollments/promote-batch', input);
   }
 
   deleteEnrollment(id: string): Observable<void> {

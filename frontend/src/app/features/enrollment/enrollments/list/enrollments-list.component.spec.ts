@@ -233,6 +233,11 @@ describe('EnrollmentsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Año 2025 (Cerrado)');
   });
 
+  it('ofrece promover la sección cuando el año filtrado está cerrado', () => {
+    startAdmin({ school_year_id: OTHER_YEAR_ID, course_id: MY_COURSE_ID });
+    expect(query('[data-testid="open-promote-batch"]')).not.toBeNull();
+  });
+
   it('el filtro Estado envía status=withdrawn al servidor y actualiza la URL', () => {
     startAdmin();
     fixture.componentInstance['filterForm'].controls.status.setValue('withdrawn');
