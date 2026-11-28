@@ -428,6 +428,7 @@ pub async fn update(
     let previous_homeroom = course.homeroom_teacher_id;
     let previous_assistant = course.assistant_teacher_id;
     let previous_substitute = course.substitute_teacher_id;
+    let previous_capacity = course.max_capacity;
     let new_homeroom = req.homeroom_teacher_id.unwrap_or(previous_homeroom);
     let new_assistant = req.assistant_teacher_id.unwrap_or(previous_assistant);
     let new_substitute = req.substitute_teacher_id.unwrap_or(previous_substitute);
@@ -517,6 +518,20 @@ pub async fn update(
             &audit::AuditEvent::new("courses", updated.id, action::COURSE_HOMEROOM_CHANGED)
                 .before(serde_json::json!({ "homeroom_teacher_id": previous_homeroom }))
                 .after(serde_json::json!({ "homeroom_teacher_id": new_homeroom })),
+        )
+        .await?;
+    }
+
+    let capacity_changed = req
+        .max_capacity
+        .is_some_and(|value| value != previous_capacity);
+    if capacity_changed && let Some(max_capacity) = req.max_capacity {
+        audit::record(
+            &txn,
+            actor,
+            &audit::AuditEvent::new("courses", updated.id, action::COURSE_CAPACITY_CHANGED)
+                .before(serde_json::json!({ "max_capacity": previous_capacity }))
+                .after(serde_json::json!({ "max_capacity": max_capacity })),
         )
         .await?;
     }

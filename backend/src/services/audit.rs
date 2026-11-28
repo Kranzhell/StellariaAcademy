@@ -65,6 +65,8 @@ pub mod action {
     pub const COURSE_HOMEROOM_CHANGED: &str = "course.homeroom_changed";
     /// Reemplazo o desvinculación del auxiliar/suplente del curso.
     pub const COURSE_TEAM_CHANGED: &str = "course.team_changed";
+    /// Ampliación o reducción del cupo de una sección.
+    pub const COURSE_CAPACITY_CHANGED: &str = "course.capacity_changed";
     /// Alta de una asignación docente.
     pub const TEACHER_ASSIGNMENT_CREATED: &str = "teacher_assignment.created";
     /// Edición de una asignación docente.

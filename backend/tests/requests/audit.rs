@@ -320,3 +320,36 @@ async fn grade_replacement_persists_reason_in_audit_and_superseded_row() {
     assert_eq!(superseded.void_reason.as_deref(), Some(reason));
     assert!(superseded.voided_at.is_some());
 }
+
+// ── 5. Cupo de sección: ampliación rápida desde la promoción ───────────────
+
+#[tokio::test]
+async fn course_capacity_change_is_audited() {
+    let app = TestApp::spawn().await;
+    let director = prepare_data::init_user_login(&app).await;
+    let token = director.token.clone();
+    let year = create_year(&app, &token, 2038).await;
+    let year_id = id_of(&year);
+    let level = level_by_number(&app, &token, "primary", 3).await;
+    let course_id = create_course(&app, &token, &year_id, &level, None).await;
+
+    let (key, value) = header(&token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/courses/{course_id}"))
+        .add_header(key, value)
+        .json(&json!({ "max_capacity": 32 }))
+        .await;
+    assert_eq!(response.status_code(), 200, "{}", response.text());
+
+    let rows = rows_for(&app, "course.capacity_changed").await;
+    assert_eq!(rows.len(), 1);
+    assert_actor(
+        &rows[0],
+        director.user.id,
+        director.user.employee_id.expect("director employee"),
+    );
+    assert_eq!(rows[0].entity_id.to_string(), course_id);
+    assert_eq!(before(&rows[0])["max_capacity"], 30);
+    assert_eq!(after(&rows[0])["max_capacity"], 32);
+}
