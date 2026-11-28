@@ -636,4 +636,44 @@ describe('SchoolYearDetailComponent', () => {
     expect(error).not.toBeNull();
     expect(error.nativeElement.textContent).toContain('red local');
   });
+
+  it('ofrece clonar la estructura solo en años planificados con AcademicCalendarManage', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="clone-structure"]'))).not.toBeNull();
+  });
+
+  it('oculta la clonación para un rol sin AcademicCalendarManage', () => {
+    renderWithId(schoolYearFixture.id, 'administrative');
+    flushInitialLoad();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="clone-structure"]'))).toBeNull();
+  });
+
+  it('abre el modal de clonación y carga los años escolares', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad();
+
+    (fixture.debugElement.query(By.css('[data-testid="clone-structure"]'))
+      .nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const list = http.expectOne(
+      (request) =>
+        request.method === 'GET' &&
+        request.url === `${environment.apiBaseUrl}/school-years` &&
+        request.params.get('page') === '1',
+    );
+    list.flush({
+      items: [schoolYearFixture],
+      page: 1,
+      page_size: 25,
+      total_pages: 1,
+      total_items: 1,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Elige un año origen para ver');
+  });
 });
