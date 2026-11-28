@@ -121,6 +121,77 @@ export interface AnnualConsolidationResponse {
   skipped: number;
 }
 
+// ── Clonación de estructura (ADR-0026) ─────────────────────────────────────
+
+/** Opciones compartidas por la vista previa y la clonación. */
+export interface CloneStructureOptions {
+  source_school_year_id: string;
+  copy_homeroom_team?: boolean;
+  copy_specialists?: boolean;
+  copy_capacity?: boolean;
+}
+
+export interface ClonePlannedCourse {
+  source_course_id: string;
+  level_id: string;
+  level_name: string;
+  section: string;
+  subjects: number;
+}
+
+export interface CloneSkippedCourse {
+  source_course_id: string;
+  level_id: string;
+  level_name: string;
+  section: string;
+  reason: string;
+}
+
+export interface CloneSkippedLevel {
+  level_id: string;
+  level_name: string;
+  courses: number;
+}
+
+export interface CloneSkippedTeacher {
+  source_course_id: string;
+  employee_id: string;
+  role: string;
+  name: string;
+  reason: string;
+}
+
+/** Espejo de `GET /school-years/{id}/clone-structure/preview`. Solo lectura. */
+export interface CloneStructurePreviewResponse {
+  source_school_year_id: string;
+  source_school_year_name: string;
+  target_school_year_id: string;
+  target_school_year_name: string;
+  planned_courses: ClonePlannedCourse[];
+  planned_team_members: number;
+  planned_specialists: number;
+  skipped_existing_courses: CloneSkippedCourse[];
+  skipped_inactive_levels: CloneSkippedLevel[];
+  skipped_inactive_teachers: CloneSkippedTeacher[];
+  skipped_conflicting_teachers: CloneSkippedTeacher[];
+  skipped_existing_specialists: number;
+}
+
+/** Espejo de `POST /school-years/{id}/clone-structure`. */
+export interface CloneStructureResponse {
+  created_courses: number;
+  created_course_subjects: number;
+  created_team_members: number;
+  created_specialists: number;
+  renamed_existing_courses: number;
+  created_course_ids: string[];
+  skipped_existing_courses: CloneSkippedCourse[];
+  skipped_inactive_levels: CloneSkippedLevel[];
+  skipped_inactive_teachers: CloneSkippedTeacher[];
+  skipped_conflicting_teachers: CloneSkippedTeacher[];
+  skipped_existing_specialists: number;
+}
+
 // ── Academic levels ─────────────────────────────────────────────────────────
 
 export type AcademicStage = 'preschool' | 'primary';

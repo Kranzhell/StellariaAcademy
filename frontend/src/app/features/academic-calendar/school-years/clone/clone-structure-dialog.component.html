@@ -1,0 +1,188 @@
+<stl-form-dialog
+  [open]="open()"
+  title="Clonar estructura del año escolar"
+  [formId]="formId"
+  [submitting]="submitting()"
+  [errorMessage]="error()"
+  [customFooter]="cloneFooter"
+  submitLabel="Clonar estructura"
+  (openChange)="onOpenChange($event)"
+  (cancel)="close()">
+  <form
+    [id]="formId"
+    (ngSubmit)="submit()"
+    class="flex flex-col gap-4"
+    novalidate>
+    @if (result(); as summary) {
+      <section
+        data-testid="clone-summary"
+        class="flex flex-col gap-2 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+        <p class="font-medium text-(--stl-ink)">Clonación completada.</p>
+        <ul class="grid gap-1 text-sm text-(--stl-ink)" data-testid="clone-summary-counts">
+          <li data-testid="clone-summary-courses">Cursos creados: {{ summary.created_courses }}</li>
+          <li>Materias de pensum creadas: {{ summary.created_course_subjects }}</li>
+          <li>Puestos de equipo copiados: {{ summary.created_team_members }}</li>
+          <li>Especialistas asignados: {{ summary.created_specialists }}</li>
+          <li>Secciones existentes normalizadas: {{ summary.renamed_existing_courses }}</li>
+          <li data-testid="clone-summary-skipped">Cursos omitidos por ya existir: {{ summary.skipped_existing_courses.length }}</li>
+          <li>Especialistas ya asignados al mismo docente: {{ summary.skipped_existing_specialists }}</li>
+        </ul>
+        @if (summary.skipped_inactive_teachers.length > 0) {
+          <p data-testid="clone-summary-inactive" class="text-sm text-(--stl-ink-muted)">
+            Docentes inactivos o no habilitados para docencia no asignados:
+            @for (teacher of summary.skipped_inactive_teachers; track teacher.employee_id) {
+              <span class="block">• {{ teacher.name }} ({{ teacher.role }}) — {{ teacher.reason }}</span>
+            }
+          </p>
+        }
+        @if (summary.skipped_conflicting_teachers.length > 0) {
+          <p data-testid="clone-summary-conflicts" class="text-sm text-(--stl-ink-muted)">
+            Docentes con otro cargo en el año destino no asignados:
+            @for (teacher of summary.skipped_conflicting_teachers; track teacher.employee_id) {
+              <span class="block">• {{ teacher.name }} ({{ teacher.role }}) — {{ teacher.reason }}</span>
+            }
+          </p>
+        }
+        @if (summary.skipped_inactive_levels.length > 0) {
+          <p class="text-sm text-(--stl-ink-muted)">
+            Niveles inactivos omitidos:
+            @for (level of summary.skipped_inactive_levels; track level.level_id) {
+              <span class="block">• {{ level.level_name }} ({{ level.courses }} cursos)</span>
+            }
+          </p>
+        }
+      </section>
+    } @else {
+      <p class="text-sm text-(--stl-ink-muted)">
+        Se copiarán los cursos y el pensum del año origen al año destino. La operación
+        es idempotente: los cursos que ya existen no se sobrescriben.
+      </p>
+
+      @if (yearsLoading()) {
+        <p data-testid="clone-years-loading" role="status" class="text-sm text-(--stl-ink-muted)">
+          Cargando años escolares…
+        </p>
+      } @else if (yearsError(); as err) {
+        <div data-testid="clone-years-error" role="alert" class="rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-sm text-(--stl-danger)">
+          {{ err }}
+        </div>
+      } @else {
+        <stl-select
+          inputId="clone-source-year"
+          label="Año origen"
+          data-testid="clone-source"
+          name="sourceYear"
+          [options]="sourceOptions()"
+          [ngModel]="sourceId()"
+          (ngModelChange)="onSourceChange($event)" />
+
+        <fieldset class="flex flex-col gap-2 rounded-xl border border-(--stl-border-subtle) bg-(--stl-sunken) p-4">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">
+            Contenido adicional
+          </legend>
+          <label class="flex items-start gap-2 text-sm text-(--stl-ink)">
+            <input
+              type="checkbox"
+              data-testid="clone-copy-team"
+              class="mt-0.5"
+              [checked]="copyTeam()"
+              (change)="onTeamChange($event)" />
+            <span>Copiar equipo de aula (guía, auxiliar y suplente)</span>
+          </label>
+          <label class="flex items-start gap-2 text-sm text-(--stl-ink)">
+            <input
+              type="checkbox"
+              data-testid="clone-copy-specialists"
+              class="mt-0.5"
+              [checked]="copySpecialists()"
+              (change)="onSpecialistsChange($event)" />
+            <span>Copiar especialistas del año</span>
+          </label>
+          <label class="flex items-start gap-2 text-sm text-(--stl-ink)">
+            <input
+              type="checkbox"
+              data-testid="clone-copy-capacity"
+              class="mt-0.5"
+              [checked]="copyCapacity()"
+              (change)="onCapacityChange($event)" />
+            <span>Conservar la capacidad de cada curso</span>
+          </label>
+        </fieldset>
+      }
+
+      @if (!sourceId()) {
+        <p data-testid="clone-choose-source" class="text-sm text-(--stl-ink-muted)">
+          Elige un año origen para ver la vista previa.
+        </p>
+      } @else if (previewLoading()) {
+        <p data-testid="clone-preview-loading" role="status" class="flex items-center gap-2 text-sm text-(--stl-ink-muted)">
+          <stl-icon name="progress_activity" class="text-base animate-spin" />
+          Calculando la vista previa…
+        </p>
+      } @else if (previewError(); as err) {
+        <div data-testid="clone-preview-error" role="alert" class="rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-sm text-(--stl-danger)">
+          {{ err }}
+        </div>
+      } @else if (preview(); as plan) {
+        <section
+          data-testid="clone-preview"
+          class="flex flex-col gap-2 rounded-xl border border-(--stl-info) bg-(--stl-info-bg) p-4">
+          <h3 class="font-medium text-(--stl-ink)">Resumen antes de clonar</h3>
+          <ul class="grid gap-1 text-sm text-(--stl-ink)" data-testid="clone-preview-counts">
+            <li>Cursos a crear: {{ plan.planned_courses.length }}</li>
+            <li>Materias de pensum: {{ plannedSubjects() }}</li>
+            <li>Puestos de equipo: {{ plan.planned_team_members }}</li>
+            <li>Especialistas: {{ plan.planned_specialists }}</li>
+            <li>Cursos omitidos por ya existir: {{ plan.skipped_existing_courses.length }}</li>
+            <li>Especialistas ya vigentes con el mismo docente: {{ plan.skipped_existing_specialists }}</li>
+          </ul>
+          @if (plan.skipped_inactive_teachers.length > 0) {
+            <p data-testid="clone-preview-inactive" class="text-xs text-(--stl-ink-muted)">
+              Docentes inactivos que no se asignarán:
+              @for (teacher of plan.skipped_inactive_teachers; track teacher.employee_id) {
+                <span class="block">• {{ teacher.name }} — {{ teacher.reason }}</span>
+              }
+            </p>
+          }
+          @if (plan.skipped_conflicting_teachers.length > 0) {
+            <p data-testid="clone-preview-conflicts" class="text-xs text-(--stl-ink-muted)">
+              Docentes con cargo en el año destino que no se asignarán:
+              @for (teacher of plan.skipped_conflicting_teachers; track teacher.employee_id) {
+                <span class="block">• {{ teacher.name }} — {{ teacher.reason }}</span>
+              }
+            </p>
+          }
+          @if (plan.skipped_inactive_levels.length > 0) {
+            <p class="text-xs text-(--stl-ink-muted)">
+              Niveles inactivos que se omitirán:
+              @for (level of plan.skipped_inactive_levels; track level.level_id) {
+                <span class="block">• {{ level.level_name }}</span>
+              }
+            </p>
+          }
+        </section>
+      }
+    }
+  </form>
+
+  <ng-template #cloneFooter>
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+      <button
+        type="button"
+        data-testid="clone-cancel"
+        (click)="close()"
+        [disabled]="submitting()"
+        class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors disabled:opacity-50">
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        [attr.form]="formId"
+        data-testid="clone-submit"
+        [disabled]="result() === null && !canSubmit()"
+        class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        {{ result() ? 'Cerrar' : 'Clonar estructura' }}
+      </button>
+    </div>
+  </ng-template>
+</stl-form-dialog>

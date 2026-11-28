@@ -6,6 +6,9 @@ import {
   AnnualConsolidationResponse,
   AcademicLevelResponse,
   AcademicTermResponse,
+  CloneStructureOptions,
+  CloneStructurePreviewResponse,
+  CloneStructureResponse,
   CreateSchoolYearRequest,
   ListSchoolYearsParams,
   Page,
@@ -85,6 +88,37 @@ export class AcademicCalendarService {
     return this.http.post<AnnualConsolidationResponse>(
       `/school-years/${id}/annual-results/calculate`,
       {},
+    );
+  }
+
+  /** Proyección de la clonación: no escribe y usa la misma función del POST. */
+  getCloneStructurePreview(
+    id: string,
+    params: CloneStructureOptions,
+  ): Observable<CloneStructurePreviewResponse> {
+    return this.http.get<CloneStructurePreviewResponse>(
+      `/school-years/${id}/clone-structure/preview`,
+      {
+        params: new HttpParams({
+          fromObject: {
+            source_school_year_id: params.source_school_year_id,
+            copy_homeroom_team: String(params.copy_homeroom_team ?? false),
+            copy_specialists: String(params.copy_specialists ?? false),
+            copy_capacity: String(params.copy_capacity ?? true),
+          },
+        }),
+      },
+    );
+  }
+
+  /** Clona la estructura del año origen en el destino, en una sola transacción. */
+  cloneStructure(
+    id: string,
+    body: CloneStructureOptions,
+  ): Observable<CloneStructureResponse> {
+    return this.http.post<CloneStructureResponse>(
+      `/school-years/${id}/clone-structure`,
+      body,
     );
   }
 

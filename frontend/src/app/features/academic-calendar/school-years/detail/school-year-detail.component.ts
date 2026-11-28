@@ -4,15 +4,18 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
+import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { CloneStructureDialogComponent } from '@features/academic-calendar/school-years/clone/clone-structure-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import {
   AnnualConsolidationResponse,
   AcademicTermResponse,
+  CloneStructureResponse,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
   TermCloseImpactResponse,
@@ -40,7 +43,14 @@ interface LapsoDraft {
 
 @Component({
   selector: 'stl-school-year-detail',
-  imports: [RouterLink, FormsModule, DateInputComponent, ConfirmDialogComponent, IconComponent],
+  imports: [
+    RouterLink,
+    FormsModule,
+    DateInputComponent,
+    ConfirmDialogComponent,
+    IconComponent,
+    CloneStructureDialogComponent,
+  ],
   templateUrl: './school-year-detail.component.html',
   styleUrl: './school-year-detail.component.scss',
 })
@@ -95,6 +105,18 @@ export class SchoolYearDetailComponent {
   protected readonly annualSubmitting = signal(false);
   protected readonly annualError = signal<string | null>(null);
   protected readonly annualResult = signal<AnnualConsolidationResponse | null>(null);
+
+  // ── Clonación de estructura (ADR-0026) ─────────────────────────────────────
+
+  protected readonly cloneOpen = signal(false);
+  protected readonly cloneYears = signal<readonly SchoolYearResponse[]>([]);
+  protected readonly cloneYearsLoading = signal(false);
+  protected readonly cloneYearsError = signal<string | null>(null);
+  protected readonly cloneResult = signal<CloneStructureResponse | null>(null);
+
+  protected readonly canClone = computed(
+    () => this.canManage() && this.schoolYear()?.status === 'planned',
+  );
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
@@ -401,6 +423,53 @@ export class SchoolYearDetailComponent {
           );
         },
       });
+  }
+
+  // ── Clonación de estructura (ADR-0026) ─────────────────────────────────────
+
+  protected openCloneDialog(): void {
+    if (!this.canClone()) return;
+    this.cloneResult.set(null);
+    this.cloneYearsError.set(null);
+    this.cloneYears.set([]);
+    this.cloneOpen.set(true);
+    this.cloneYearsLoading.set(true);
+    fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (years) => {
+          this.cloneYears.set(years);
+          this.cloneYearsLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.cloneYearsLoading.set(false);
+          this.cloneYearsError.set(
+            getApiErrorMessage(err, 'No se pudieron cargar los años escolares.'),
+          );
+        },
+      });
+  }
+
+  protected onCloneOpenChange(open: boolean): void {
+    if (!open) this.cloneOpen.set(false);
+  }
+
+  protected onCloned(result: CloneStructureResponse): void {
+    this.cloneResult.set(result);
+    this.successMessage.set(
+      `Clonación completada: ${result.created_courses} cursos creados · ` +
+        `${result.skipped_existing_courses.length} omitidos por ya existir.`,
+    );
+    const year = this.schoolYear();
+    if (year) {
+      this.academicCalendar
+        .getSchoolYear(year.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (updated) => this.schoolYear.set(updated),
+          error: () => undefined,
+        });
+    }
   }
 
   // ── Edición de lapsos ────────────────────────────────────────────────────

@@ -53,6 +53,16 @@
               Activar año
             </button>
           }
+          @if (canClone()) {
+            <button
+              type="button"
+              data-testid="clone-structure"
+              (click)="openCloneDialog()"
+              [disabled]="saving()"
+              class="px-3 py-1.5 rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) text-sm text-(--stl-ink) hover:border-(--stl-accent-solid) transition-colors disabled:opacity-50">
+              Clonar estructura
+            </button>
+          }
           @if (y.status === 'active') {
             <button
               type="button"
@@ -373,6 +383,14 @@
         }
       </stl-confirm-dialog>
     </div>
+    <stl-clone-structure-dialog
+      [open]="cloneOpen()"
+      [targetYear]="schoolYear()"
+      [years]="cloneYears()"
+      [yearsLoading]="cloneYearsLoading()"
+      [yearsError]="cloneYearsError()"
+      (openChange)="onCloneOpenChange($event)"
+      (cloned)="onCloned($event)" />
   } @else if (loading()) {
     <p class="text-(--stl-ink-muted)">Cargando…</p>
   } @else if (loadError(); as err) {
