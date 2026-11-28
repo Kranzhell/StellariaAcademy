@@ -214,7 +214,7 @@ pub async fn get(
             course_id: context.course.id,
             subject_id: context.course_subject.subject_id,
             course_section: context.course.section.clone(),
-            subject_name: subject.name.clone(),
+            subject_name: context.course_subject.display_name(&subject),
             course_stage: stage_to_str(context.level.stage).to_string(),
             grading_regime: regime_to_str(context.level.grading_regime).to_string(),
         },

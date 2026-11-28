@@ -258,7 +258,7 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
         }) {
             let subject_name = subjects
                 .get(&course_subject.subject_id)
-                .map(|subject| subject.name.clone())
+                .map(|subject| course_subject.display_name(subject))
                 .unwrap_or_else(|| "Materia desconocida".to_string());
             let drafts = evaluations
                 .iter()

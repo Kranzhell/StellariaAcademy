@@ -486,7 +486,8 @@ fn assemble_report(
             .map(|(_, indicator)| indicator.clone())
             .collect();
         subject_contexts.push(SubjectContext {
-            name: subject.name.clone(),
+            // Solo se cambia el texto inyectado; `boletin.typ` no se toca.
+            name: course_subject.display_name(subject),
             indicators,
             observation: if primary {
                 None

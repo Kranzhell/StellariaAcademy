@@ -286,6 +286,17 @@ async fn closing_a_school_year_freezes_the_subject_name_snapshot() {
         stored.subject_name_snapshot.as_deref(),
         Some("Historia Original")
     );
+
+    // Las lecturas por curso siguen mostrando el nombre congelado, aunque el
+    // catálogo ya diga otra cosa (listado de materias y planilla/`my-scope`).
+    let (status, listed) = get_json(
+        &app,
+        &format!("/api/v1/courses/{course}/subjects?page=1&page_size=10"),
+        &token,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(listed["items"][0]["subject"]["name"], "Historia Original");
 }
 
 #[tokio::test]

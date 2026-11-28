@@ -618,7 +618,10 @@ impl CourseSubjectResponse {
             weekly_hours: course_subject.weekly_hours,
             report_card_order: course_subject.report_card_order,
             grading_regime: grading_regime.to_string(),
-            subject: SubjectSummary::from(subject),
+            subject: SubjectSummary {
+                name: course_subject.display_name(subject),
+                ..SubjectSummary::from(subject)
+            },
         }
     }
 }

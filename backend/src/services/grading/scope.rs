@@ -169,7 +169,7 @@ pub async fn my_scope(
                 .get(&course.academic_level_id)
                 .map(|level| level.name.clone()),
             subject_id: course_subject.subject_id,
-            subject_name: subject.name.clone(),
+            subject_name: course_subject.display_name(subject),
             course_stage: stage.to_string(),
             grading_regime: regime_to_str(level.grading_regime).to_string(),
             can_write: !access.is_read_only()

@@ -34,6 +34,18 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
+    /// Nombre que debe verse en pantalla para esta materia de curso.
+    ///
+    /// Si el año ya se cerró, `subject_name_snapshot` conserva el nombre que
+    /// tenía el catálogo en ese momento y gana sobre un renombrado posterior.
+    /// Mientras el año sigue abierto se usa directamente el catálogo.
+    #[must_use]
+    pub fn display_name(&self, subject: &subjects::Model) -> String {
+        self.subject_name_snapshot
+            .clone()
+            .unwrap_or_else(|| subject.name.clone())
+    }
+
     /// Busca una materia de curso activa (sin soft-delete) por id.
     ///
     /// # Errors
@@ -286,4 +298,41 @@ pub(crate) async fn freeze_subject_names_for_year(
         .await?
         .rows_affected;
     Ok(usize::try_from(affected).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_name_prefiere_el_snapshot_y_cae_al_catalogo() {
+        let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+        let subject = subjects::Model {
+            id: Uuid::from_u128(1),
+            code: None,
+            name: "Nombre actual".to_owned(),
+            is_specialty: false,
+            report_card_order: None,
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+            applies_to_preschool: false,
+            applies_to_primary: true,
+        };
+        let mut course_subject = Model {
+            id: Uuid::from_u128(2),
+            course_id: Uuid::from_u128(3),
+            subject_id: subject.id,
+            weekly_hours: 4,
+            report_card_order: None,
+            subject_name_snapshot: None,
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+        };
+
+        assert_eq!(course_subject.display_name(&subject), "Nombre actual");
+        course_subject.subject_name_snapshot = Some("Nombre congelado".to_owned());
+        assert_eq!(course_subject.display_name(&subject), "Nombre congelado");
+    }
 }

@@ -94,7 +94,7 @@ impl GradingIdentityLoader {
             students,
             people,
             context: GradingContextIdentity::new(
-                subject.map(|subject| subject.name),
+                subject.map(|subject| course_subject.display_name(&subject)),
                 Some(regime_to_str(level.grading_regime).to_string()),
                 course.summary(course_subject.course_id),
             ),

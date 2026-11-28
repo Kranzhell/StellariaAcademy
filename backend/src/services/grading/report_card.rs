@@ -145,7 +145,7 @@ pub async fn get(
         subjects.push(ReportCardSubject {
             course_subject_id: course_subject.id,
             subject_id: course_subject.subject_id,
-            subject_name: subject.name.clone(),
+            subject_name: course_subject.display_name(subject),
             report_card_order: course_subject.report_card_order,
             term_results: rows,
             annual_result: annual_by_subject

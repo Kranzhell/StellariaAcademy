@@ -161,8 +161,8 @@ pub async fn list(
         .into_iter()
         .map(|row| (row.id, row))
         .collect();
-    let subject_map: HashMap<Uuid, String> =
-        subjects.into_iter().map(|row| (row.id, row.name)).collect();
+    let subject_map: HashMap<Uuid, subjects::Model> =
+        subjects.into_iter().map(|row| (row.id, row)).collect();
     let employee_map: HashMap<Uuid, employees::Model> =
         employees.into_iter().map(|row| (row.id, row)).collect();
     let person_lookup = PersonLookup::load(
@@ -180,13 +180,15 @@ pub async fn list(
 
     Ok(Page::map(page, |row| {
         let course_subject = course_subject_map.get(&row.course_subject_id);
-        let subject_name = course_subject
-            .and_then(|course_subject| subject_map.get(&course_subject.subject_id))
-            .map(String::as_str);
+        let subject_name = course_subject.and_then(|course_subject| {
+            subject_map
+                .get(&course_subject.subject_id)
+                .map(|subject| course_subject.display_name(subject))
+        });
         let course_subject_summary = course_subject.map(|course_subject| {
             CourseSubjectSummary::from_parts(
                 course_subject,
-                subject_name,
+                subject_name.as_deref(),
                 course_lookup.summary(course_subject.course_id),
             )
         });
@@ -302,9 +304,7 @@ pub async fn update(
             &updated,
             Some(CourseSubjectSummary::from_parts(
                 &course_subject,
-                subject_name(&ctx.db, course_subject.subject_id)
-                    .await
-                    .as_deref(),
+                subject_name(&ctx.db, &course_subject).await.as_deref(),
                 Some(load_course_summary(&ctx.db, &course).await?),
             )),
             None,
@@ -365,14 +365,17 @@ fn assignment_snapshot(model: &Model) -> serde_json::Value {
     })
 }
 
-/// Carga el nombre de una materia, si sigue existiendo.
-async fn subject_name(db: &impl ConnectionTrait, subject_id: Uuid) -> Option<String> {
-    subjects::Entity::find_by_id(subject_id)
+/// Carga el nombre visible de la materia de curso, si sigue existiendo.
+async fn subject_name(
+    db: &impl ConnectionTrait,
+    course_subject: &course_subjects::Model,
+) -> Option<String> {
+    subjects::Entity::find_by_id(course_subject.subject_id)
         .one(db)
         .await
         .ok()
         .flatten()
-        .map(|subject| subject.name)
+        .map(|subject| course_subject.display_name(&subject))
 }
 
 /// Arma la respuesta de una asignación con materia, curso y docente legibles.
@@ -387,7 +390,7 @@ async fn assignment_response(
     course: &courses::Model,
     employee: &employees::Model,
 ) -> Result<TeacherAssignmentResponse> {
-    let subject_name = subject_name(db, course_subject.subject_id).await;
+    let subject_name = subject_name(db, course_subject).await;
     let course_summary = load_course_summary(db, course).await?;
     let person = people::Entity::find_by_id(employee.person_id)
         .one(db)

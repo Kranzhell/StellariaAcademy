@@ -123,7 +123,7 @@ impl CourseSubjectSlotSummary {
             id: model.id,
             course_id: model.course_id,
             subject_id: model.subject_id,
-            subject_name: subject.map(|subject| subject.name.clone()),
+            subject_name: subject.map(|subject| model.display_name(subject)),
         }
     }
 }
