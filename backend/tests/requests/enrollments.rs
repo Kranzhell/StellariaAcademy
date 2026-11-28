@@ -21,7 +21,7 @@ use stellaria_core::models::{
         },
         teacher_assignments,
     },
-    academic_levels,
+    academic_levels, schedule_slots,
     users::{self, RegisterParams},
 };
 use uuid::Uuid;
@@ -4007,4 +4007,475 @@ async fn promote_batch_requires_enrollment_manage_and_closed_source_year() {
             .token;
     let (status, body) = post_json(&app, &teacher_token, path, &payload).await;
     assert_eq!(status, 403, "{body}");
+}
+
+// ── Clonación de estructura (ADR-0026) ──────────────────────────────────────
+
+fn clone_body(source_id: &str, team: bool, specialists: bool) -> Value {
+    json!({
+        "source_school_year_id": source_id,
+        "copy_homeroom_team": team,
+        "copy_specialists": specialists,
+        "copy_capacity": true,
+    })
+}
+
+async fn clone_preview(
+    app: &TestApp,
+    token: &str,
+    target_id: &str,
+    source_id: &str,
+    team: bool,
+    specialists: bool,
+) -> (u16, Value) {
+    let path = format!(
+        "/api/v1/school-years/{target_id}/clone-structure/preview\
+         ?source_school_year_id={source_id}&copy_homeroom_team={team}&copy_specialists={specialists}"
+    );
+    get_json(app, token, &path).await
+}
+
+async fn clone_post(
+    app: &TestApp,
+    token: &str,
+    target_id: &str,
+    source_id: &str,
+    team: bool,
+    specialists: bool,
+) -> (u16, Value) {
+    post_json(
+        app,
+        token,
+        &format!("/api/v1/school-years/{target_id}/clone-structure"),
+        &clone_body(source_id, team, specialists),
+    )
+    .await
+}
+
+async fn assign_year_specialist(
+    app: &TestApp,
+    token: &str,
+    year_id: &str,
+    subject_id: &str,
+    employee_id: &str,
+) {
+    let (status, body) = post_json(
+        app,
+        token,
+        "/api/v1/specialist-assignments",
+        &json!({
+            "school_year_id": year_id,
+            "subject_id": subject_id,
+            "employee_id": employee_id,
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "assign specialist failed ({status}): {body}");
+}
+
+async fn delete_employee(app: &TestApp, token: &str, employee_id: &str) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .delete(&format!("/api/v1/employees/{employee_id}"))
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 204, "{}", response.text());
+}
+
+#[tokio::test]
+async fn clone_structure_rejects_non_planned_target_same_year_and_teacher_role() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+
+    let (status, body) = clone_post(&app, &token, &source_id, &source_id, false, false).await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(error_code(&body.to_string()), "validation_error");
+
+    patch_year_status(&app, &token, &target_id, "active").await;
+    let (status, body) = clone_post(&app, &token, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(error_code(&body.to_string()), "school_year_not_planned");
+    let (status, _) = clone_preview(&app, &token, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 409);
+
+    let employee = create_employee(&app, &token, "CLONE-TEACHER", "teacher").await;
+    let teacher = teacher_session(&app, &id_of(&employee), "clone-teacher@test.edu").await;
+    let (status, _) = clone_post(&app, &teacher, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 403);
+}
+
+#[tokio::test]
+async fn clone_structure_preview_matches_result_and_copies_pensum_verbatim() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    let math =
+        create_subject_with_stages(&app, &token, "CLONE-MATEMATICA", false, false, true).await;
+
+    let guide = create_employee(&app, &token, "CLONE-SLOT-GUIDE", "teacher").await;
+    create_course(&app, &token, &source_id, &level, Some(&id_of(&guide)), 32).await;
+    let second = create_course(&app, &token, &source_id, &level, None, 30).await;
+    assert_eq!(second["section"], "B");
+    // La primera sección se promueve de `U` a `A` al abrir la segunda; hay que
+    // releer porque la respuesta del primer alta es anterior al renombrado.
+    let (_, source_courses) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={source_id}&page=1&page_size=50"),
+    )
+    .await;
+    let first = source_courses["items"]
+        .as_array()
+        .expect("source items")
+        .iter()
+        .find(|course| course["section"] == "A")
+        .expect("promoted section A")
+        .clone();
+
+    // Ajuste manual del pensum: debe sobrevivir a la clonación.
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(&first)
+        ),
+    )
+    .await;
+    let course_subject_id = course_subject_id_for(&subjects, &id_of(&math));
+    let (key, value) = header(&token);
+    let patched = app
+        .server
+        .patch(&format!(
+            "/api/v1/courses/{}/subjects/{course_subject_id}",
+            id_of(&first)
+        ))
+        .add_header(key, value)
+        .json(&json!({ "weekly_hours": 7, "report_card_order": 3 }))
+        .await;
+    assert_eq!(patched.status_code(), 200, "{}", patched.text());
+
+    // El origen tiene matrícula y horario: ninguno debe copiarse.
+    let student = create_student(&app, &token, "CLONE-EST").await;
+    create_enrollment(&app, &token, &id_of(&student), &id_of(&first)).await;
+    let (status, slot) = post_json(
+        &app,
+        &token,
+        "/api/v1/schedule-slots",
+        &json!({
+            "course_id": id_of(&first),
+            "course_subject_id": course_subject_id,
+            "day_of_week": 1,
+            "starts_at": "08:00:00",
+            "ends_at": "09:00:00",
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{slot}");
+
+    patch_year_status(&app, &token, &source_id, "active").await;
+    patch_year_status(&app, &token, &source_id, "closed").await;
+
+    let (status, preview) = clone_preview(&app, &token, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 200, "{preview}");
+    assert_eq!(
+        preview["planned_courses"]
+            .as_array()
+            .expect("courses")
+            .len(),
+        2
+    );
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["created_courses"], 2);
+    assert_eq!(result["created_course_subjects"], 2);
+    assert_eq!(
+        result["skipped_existing_courses"]
+            .as_array()
+            .expect("skips")
+            .len(),
+        0
+    );
+
+    let (_, target_courses) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={target_id}&page=1&page_size=50"),
+    )
+    .await;
+    let items = target_courses["items"].as_array().expect("target items");
+    assert_eq!(items.len(), 2);
+    let first_target = items
+        .iter()
+        .find(|course| course["section"] == "A")
+        .expect("section A");
+    assert_eq!(first_target["max_capacity"], 32);
+    let second_target = items
+        .iter()
+        .find(|course| course["section"] == "B")
+        .expect("section B");
+    assert_eq!(second_target["max_capacity"], 30);
+
+    let (_, copied_subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(first_target)
+        ),
+    )
+    .await;
+    let copied = copied_subjects["items"]
+        .as_array()
+        .expect("copied subjects")
+        .iter()
+        .find(|item| item["subject_id"] == id_of(&math))
+        .expect("copied math subject");
+    assert_eq!(copied["weekly_hours"], 7);
+    assert_eq!(copied["report_card_order"], 3);
+
+    assert!(
+        enrollment_entity::Entity::find()
+            .filter(enrollment_entity::Column::SchoolYearId.eq(uuid(&target_id)))
+            .all(&app.app_context.db)
+            .await
+            .expect("target enrollments")
+            .is_empty()
+    );
+    assert!(
+        schedule_slots::Entity::find()
+            .filter(schedule_slots::Column::SchoolYearId.eq(uuid(&target_id)))
+            .all(&app.app_context.db)
+            .await
+            .expect("target slots")
+            .is_empty()
+    );
+
+    let (status, second) = clone_post(&app, &token, &target_id, &source_id, false, false).await;
+    assert_eq!(status, 201, "{second}");
+    assert_eq!(second["created_courses"], 0);
+    assert_eq!(second["created_course_subjects"], 0);
+    assert_eq!(
+        second["skipped_existing_courses"]
+            .as_array()
+            .expect("skips")
+            .len(),
+        2
+    );
+}
+
+#[tokio::test]
+async fn clone_structure_copies_team_and_reports_inactive_teachers() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    create_subject_with_stages(&app, &token, "CLONE-GUIA-MATERIA", false, false, true).await;
+
+    let guide = create_employee(&app, &token, "CLONE-GUIDE", "teacher").await;
+    let assistant = create_employee(&app, &token, "CLONE-ASSISTANT", "teacher").await;
+    let substitute = create_employee(&app, &token, "CLONE-SUBSTITUTE", "teacher").await;
+    let (status, source_course) = post_json(
+        &app,
+        &token,
+        "/api/v1/courses",
+        &json!({
+            "school_year_id": source_id,
+            "academic_level_id": level,
+            "homeroom_teacher_id": id_of(&guide),
+            "assistant_teacher_id": id_of(&assistant),
+            "substitute_teacher_id": id_of(&substitute),
+            "max_capacity": 28,
+        }),
+    )
+    .await;
+    assert_eq!(status, 201, "{source_course}");
+
+    delete_employee(&app, &token, &id_of(&assistant)).await;
+    delete_employee(&app, &token, &id_of(&substitute)).await;
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, true, false).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["created_team_members"], 1);
+    let skipped = result["skipped_inactive_teachers"]
+        .as_array()
+        .expect("skipped teachers");
+    assert_eq!(skipped.len(), 2);
+    assert!(
+        skipped
+            .iter()
+            .all(|teacher| teacher["reason"] == "inactive")
+    );
+
+    let (_, courses) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses?school_year_id={target_id}&page=1&page_size=50"),
+    )
+    .await;
+    let cloned = &courses["items"][0];
+    assert_eq!(cloned["homeroom_teacher_id"], id_of(&guide));
+    assert!(cloned["assistant_teacher_id"].is_null());
+    assert!(cloned["substitute_teacher_id"].is_null());
+    assert_eq!(cloned["max_capacity"], 28);
+
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=10",
+            id_of(cloned)
+        ),
+    )
+    .await;
+    let course_subject = &subjects["items"][0];
+    let assignments =
+        assignments_for_course_subject(&app, course_subject["id"].as_str().expect("id")).await;
+    let primaries = active_primary(&assignments);
+    assert_eq!(primaries.len(), 1);
+    assert_eq!(primaries[0].employee_id.to_string(), id_of(&guide));
+}
+
+#[tokio::test]
+async fn clone_structure_copies_specialists_and_skips_the_same_specialist_on_repeat() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    let english = create_subject_with_stages(&app, &token, "CLONE-INGLES", true, false, true).await;
+    create_course(&app, &token, &source_id, &level, None, 30).await;
+    let specialist = create_employee(&app, &token, "CLONE-SPECIALIST", "teacher").await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &source_id,
+        &id_of(&english),
+        &id_of(&specialist),
+    )
+    .await;
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, false, true).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["created_specialists"], 1);
+
+    let (_, listed) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/specialist-assignments?school_year_id={target_id}&page=1&page_size=50"),
+    )
+    .await;
+    assert_eq!(listed["total_items"], 1);
+    assert_eq!(listed["items"][0]["employee"]["id"], id_of(&specialist));
+
+    let (status, second) = clone_post(&app, &token, &target_id, &source_id, false, true).await;
+    assert_eq!(status, 201, "{second}");
+    assert_eq!(second["created_courses"], 0);
+    assert_eq!(second["created_specialists"], 0);
+    assert_eq!(second["skipped_existing_specialists"], 1);
+    assert!(
+        second["skipped_conflicting_teachers"]
+            .as_array()
+            .expect("conflicts")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn clone_structure_reports_a_different_target_specialist_without_aborting() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    let english =
+        create_subject_with_stages(&app, &token, "CLONE-INGLES-2", true, false, true).await;
+    create_course(&app, &token, &source_id, &level, None, 30).await;
+    create_course(&app, &token, &target_id, &level, None, 30).await;
+
+    let source_specialist = create_employee(&app, &token, "CLONE-SPEC-A", "teacher").await;
+    let target_specialist = create_employee(&app, &token, "CLONE-SPEC-B", "teacher").await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &source_id,
+        &id_of(&english),
+        &id_of(&source_specialist),
+    )
+    .await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &target_id,
+        &id_of(&english),
+        &id_of(&target_specialist),
+    )
+    .await;
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, false, true).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["created_specialists"], 0);
+    let conflicts = result["skipped_conflicting_teachers"]
+        .as_array()
+        .expect("conflicts");
+    assert_eq!(conflicts.len(), 1);
+    assert_eq!(conflicts[0]["reason"], "specialty_already_assigned_in_year");
+}
+
+#[tokio::test]
+async fn clone_structure_reports_a_specialist_who_holds_a_target_course_role() {
+    let app = TestApp::spawn().await;
+    let (token, _key, _value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2036).await;
+    let source_id = id_of(&source);
+    let target = create_year(&app, &token, 2037).await;
+    let target_id = id_of(&target);
+    let level = level_id(&app, &token, "primary").await;
+    let english =
+        create_subject_with_stages(&app, &token, "CLONE-INGLES-3", true, false, true).await;
+    create_course(&app, &token, &source_id, &level, None, 30).await;
+    let specialist = create_employee(&app, &token, "CLONE-SPEC-ROLE", "teacher").await;
+    assign_year_specialist(
+        &app,
+        &token,
+        &source_id,
+        &id_of(&english),
+        &id_of(&specialist),
+    )
+    .await;
+    create_course(
+        &app,
+        &token,
+        &target_id,
+        &level,
+        Some(&id_of(&specialist)),
+        30,
+    )
+    .await;
+
+    let (status, result) = clone_post(&app, &token, &target_id, &source_id, false, true).await;
+    assert_eq!(status, 201, "{result}");
+    assert_eq!(result["created_specialists"], 0);
+    let conflicts = result["skipped_conflicting_teachers"]
+        .as_array()
+        .expect("conflicts");
+    assert_eq!(conflicts.len(), 1);
+    assert_eq!(conflicts[0]["reason"], "already_assigned_in_year");
 }
