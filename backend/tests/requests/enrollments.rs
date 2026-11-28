@@ -4928,3 +4928,192 @@ async fn promote_year_honours_overrides_and_requires_permissions() {
     assert_eq!(status, 403, "{forbidden}");
     assert_eq!(error_code(&forbidden.to_string()), "forbidden");
 }
+
+// ── Cambio de sección y motivo auditado (ADR-0027) ──────────────────────────
+
+async fn change_section(app: &TestApp, token: &str, id: &str, course_id: &str) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{id}/section"))
+        .add_header(key, value)
+        .json(&json!({ "course_id": course_id }))
+        .await;
+    (response.status_code().as_u16(), body_json(&response.text()))
+}
+
+async fn patch_enrollment(
+    app: &TestApp,
+    token: &str,
+    id: &str,
+    payload: &Value,
+) -> (u16, Value) {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .patch(&format!("/api/v1/enrollments/{id}"))
+        .add_header(key, value)
+        .json(payload)
+        .await;
+    (response.status_code().as_u16(), body_json(&response.text()))
+}
+
+async fn first_course_subject(app: &TestApp, token: &str, course_id: &str) -> String {
+    let (_, body) = get_json(
+        app,
+        token,
+        &format!("/api/v1/courses/{course_id}/subjects?page=1&page_size=10"),
+    )
+    .await;
+    body["items"][0]["id"]
+        .as_str()
+        .expect("materia del curso")
+        .to_string()
+}
+
+#[tokio::test]
+async fn change_section_moves_within_the_same_level_and_validates_grades() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let year = create_year(&app, &token, 2050).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &token, &year_id, "active").await;
+    let level = level_number_id(&app, &token, "primary", 4).await;
+    let other_level = level_number_id(&app, &token, "primary", 5).await;
+    let section_a = create_course(&app, &token, &year_id, &level, None, 30).await;
+    let section_b = create_course(&app, &token, &year_id, &level, None, 30).await;
+    let other_level_course = create_course(&app, &token, &year_id, &other_level, None, 30).await;
+    let other_year = create_year(&app, &token, 2051).await;
+    let other_year_course =
+        create_course(&app, &token, &id_of(&other_year), &level, None, 30).await;
+
+    let student = create_student(&app, &token, "CH-SEC-1").await;
+    let enrollment = create_enrollment(
+        &app,
+        &token,
+        &id_of(&student),
+        &id_of(&section_a),
+    )
+    .await;
+
+    let (status, moved) = change_section(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &id_of(&section_b),
+    )
+    .await;
+    assert_eq!(status, 200, "{moved}");
+    assert_eq!(moved["course_id"], id_of(&section_b));
+    assert_eq!(moved["status"], "active");
+
+    let (status, same_course) = change_section(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &id_of(&section_b),
+    )
+    .await;
+    assert_eq!(status, 400, "{same_course}");
+    assert_eq!(error_code(&same_course.to_string()), "validation_error");
+
+    let (status, other_level) = change_section(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &id_of(&other_level_course),
+    )
+    .await;
+    assert_eq!(status, 400, "{other_level}");
+    let (status, other_year) = change_section(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &id_of(&other_year_course),
+    )
+    .await;
+    assert_eq!(status, 400, "{other_year}");
+
+    // Un consolidado de lapso en la sección origen bloquea el traslado.
+    let subject = create_subject(&app, &token, "CH-SEC-SUBJ", false).await;
+    add_course_subject(&app, &token, &id_of(&section_b), &id_of(&subject), None).await;
+    let course_subject = first_course_subject(&app, &token, &id_of(&section_b)).await;
+    let (_, terms) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/school-years/{year_id}/terms"),
+    )
+    .await;
+    let term_id = terms[0]["id"]
+        .as_str()
+        .expect("lapso del año")
+        .to_string();
+    stellaria_core::models::term_subject_results::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        enrollment_id: ActiveValue::Set(uuid(&id_of(&enrollment))),
+        course_subject_id: ActiveValue::Set(uuid(&course_subject)),
+        term_id: ActiveValue::Set(uuid(&term_id)),
+        quantitative_final: ActiveValue::Set(None),
+        qualitative_ebra: ActiveValue::Set(None),
+        descriptive_summary: ActiveValue::Set(Some("En proceso".to_string())),
+        calculated_at: ActiveValue::Set(chrono::Utc::now().into()),
+        closed_at: ActiveValue::Set(None),
+        closed_by_employee_id: ActiveValue::Set(None),
+    }
+    .insert(&app.app_context.db)
+    .await
+    .expect("resultado de lapso");
+    let (status, blocked) =
+        change_section(&app, &token, &id_of(&enrollment), &id_of(&section_a)).await;
+    assert_eq!(status, 409, "{blocked}");
+    assert_eq!(error_code(&blocked.to_string()), "enrollment_has_grades");
+}
+
+#[tokio::test]
+async fn status_change_with_reason_is_audited() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let year = create_year(&app, &token, 2052).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &token, &year_id, "active").await;
+    let level = level_number_id(&app, &token, "primary", 4).await;
+    let course = create_course(&app, &token, &year_id, &level, None, 30).await;
+    let student = create_student(&app, &token, "CH-AUD-1").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+
+    let (status, updated) = patch_enrollment(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &json!({ "status": "withdrawn", "reason": "Salida del plantel" }),
+    )
+    .await;
+    assert_eq!(status, 200, "{updated}");
+    assert_eq!(updated["status"], "withdrawn");
+    assert!(updated["withdrawal_date"].is_string());
+
+    let logs = stellaria_core::models::academic_audit_logs::Entity::find()
+        .filter(
+            stellaria_core::models::_entities::academic_audit_logs::Column::Action
+                .eq("enrollment.status_changed"),
+        )
+        .filter(
+            stellaria_core::models::_entities::academic_audit_logs::Column::EntityId
+                .eq(uuid(&id_of(&enrollment))),
+        )
+        .all(&app.app_context.db)
+        .await
+        .expect("auditoría de estado");
+    assert_eq!(logs.len(), 1, "{logs:?}");
+    assert_eq!(logs[0].reason.as_deref(), Some("Salida del plantel"));
+
+    let (status, rejected) = patch_enrollment(
+        &app,
+        &token,
+        &id_of(&enrollment),
+        &json!({ "reason": "x".repeat(501) }),
+    )
+    .await;
+    assert_eq!(status, 400, "{rejected}");
+    assert_eq!(error_code(&rejected.to_string()), "validation_error");
+}
