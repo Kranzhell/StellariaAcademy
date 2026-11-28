@@ -246,6 +246,13 @@ export class EnrollmentsListComponent {
         this.filterForm.controls.course_id.setValue('', { emitEvent: false });
         this.filterCourseOptions.set([]);
         this.filterCourses.set([]);
+        // En un año cerrado las matrículas están promovidas/egresadas: dejar
+        // «Activa» dejaría la tabla vacía. Al volver a un año abierto se
+        // restaura «Activa». El cambio se refleja también en la URL.
+        const closed = this.filterYears().some(
+          (year) => year.id === yearId && year.status === 'closed',
+        );
+        this.filterForm.controls.status.setValue(closed ? '' : 'active', { emitEvent: false });
         if (yearId) {
           this.loadFilterCourses(yearId);
         }

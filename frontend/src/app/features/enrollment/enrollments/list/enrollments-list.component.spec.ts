@@ -233,6 +233,36 @@ describe('EnrollmentsListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Año 2025 (Cerrado)');
   });
 
+  it('cambia el estado a Todas en año cerrado y restaura Activa al volver', () => {
+    startAdmin();
+    const form = fixture.componentInstance['filterForm'];
+
+    form.controls.school_year_id.setValue(OTHER_YEAR_ID);
+    http.expectOne(coursesUrl(OTHER_YEAR_ID)).flush(pageOf([course(MY_COURSE_ID)]));
+    const closed = http.expectOne(
+      (request) =>
+        request.url === `${BASE}/enrollments` &&
+        request.params.get('school_year_id') === OTHER_YEAR_ID,
+    );
+    expect(closed.request.params.get('status')).toBeNull();
+    closed.flush(emptyEnrollments);
+    expect(form.controls.status.value).toBe('');
+
+    form.controls.school_year_id.setValue(ACTIVE_YEAR_ID);
+    http.expectOne(coursesUrl()).flush(pageOf([course(MY_COURSE_ID)]));
+    const active = http.expectOne(
+      (request) =>
+        request.url === `${BASE}/enrollments` && request.params.get('status') === 'active',
+    );
+    active.flush(emptyEnrollments);
+    expect(form.controls.status.value).toBe('active');
+    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: expect.objectContaining({ status: 'active' }) }),
+    );
+  });
+
   it('ofrece promover la sección cuando el año filtrado está cerrado', () => {
     startAdmin({ school_year_id: OTHER_YEAR_ID, course_id: MY_COURSE_ID });
     expect(query('[data-testid="open-promote-batch"]')).not.toBeNull();
