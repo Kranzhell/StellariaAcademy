@@ -14,6 +14,7 @@ import {
   UpdateAcademicLevelRequest,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
+  YearCloseImpactResponse,
 } from './academic-calendar.types';
 
 // =============================================================================
@@ -70,6 +71,13 @@ export class AcademicCalendarService {
     body: UpdateSchoolYearRequest,
   ): Observable<SchoolYearResponse> {
     return this.http.patch<SchoolYearResponse>(`/school-years/${id}`, body);
+  }
+
+  /** Impacto real de cerrar el año; se consulta ANTES del PATCH de cierre. */
+  getYearCloseImpact(id: string): Observable<YearCloseImpactResponse> {
+    return this.http.get<YearCloseImpactResponse>(
+      `/school-years/${id}/close-impact`,
+    );
   }
 
   /** Consolida las definitivas anuales del año. Idempotente, sin cambiar su estado. */

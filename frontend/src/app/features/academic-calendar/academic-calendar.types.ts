@@ -89,6 +89,32 @@ export interface TermCloseImpactResponse {
   enrollments_without_result: number;
 }
 
+/**
+ * Impacto real de cerrar un año escolar (ADR-0025). Espejo de
+ * `GET /school-years/{id}/close-impact`. Solo lectura: el backend calcula
+ * las cifras y la proyección antes de cualquier PATCH irreversible.
+ */
+export interface YearCloseUnresolvedEnrollment {
+  enrollment_id: string;
+  student_name: string;
+  reason: 'missing_term_results' | 'no_valid_grades' | string;
+}
+
+export interface YearCloseImpactResponse {
+  open_terms: number;
+  draft_evaluations: number;
+  primary_without_integral: number;
+  total_unresolved: number;
+  /** Hasta 10 entradas; `total_unresolved` puede ser mayor. */
+  unresolved_enrollments: YearCloseUnresolvedEnrollment[];
+  projected: {
+    promoted: number;
+    repeating: number;
+    graduated: number;
+    unresolved: number;
+  };
+}
+
 /** Resultado de la consolidación anual idempotente de un año escolar. */
 export interface AnnualConsolidationResponse {
   calculated: number;

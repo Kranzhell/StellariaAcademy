@@ -242,17 +242,89 @@
       </p>
     }
 
-    <stl-confirm-dialog
-      [open]="transitionTarget() !== null"
-      [title]="transitionTitle()"
-      [message]="transitionMessage()"
-      [confirmLabel]="transitionConfirmLabel()"
-      [confirmTone]="transitionTarget() === 'closed' ? 'danger' : 'neutral'"
-      [submitting]="transitionSubmitting()"
-      [errorMessage]="transitionError()"
-      (confirm)="confirmTransition()"
-      (cancel)="closeTransition()"
-      (openChange)="onTransitionOpenChange($event)" />
+    <div class="year-close-dialog-host">
+      <stl-confirm-dialog
+        [open]="transitionTarget() !== null"
+        [title]="transitionTitle()"
+        [message]="transitionMessage()"
+        [confirmLabel]="transitionConfirmLabel()"
+        [confirmTone]="transitionTarget() === 'closed' ? 'danger' : 'neutral'"
+        [submitting]="transitionSubmitting()"
+        [confirmDisabled]="transitionConfirmDisabled()"
+        [errorMessage]="transitionError()"
+        (confirm)="confirmTransition()"
+        (cancel)="closeTransition()"
+        (openChange)="onTransitionOpenChange($event)">
+        @if (transitionTarget() === 'closed') {
+          @if (yearImpactLoading()) {
+            <p data-testid="year-impact-loading" class="text-sm text-(--stl-ink-muted)">
+              Calculando el impacto real del cierre…
+            </p>
+          } @else if (yearImpactError(); as err) {
+            <div role="alert" class="rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-sm text-(--stl-danger)">
+              <p>{{ err }}</p>
+              <button
+                type="button"
+                data-testid="retry-year-impact"
+                (click)="retryYearCloseImpact()"
+                class="mt-2 underline underline-offset-2">
+                Reintentar
+              </button>
+            </div>
+          } @else if (yearImpact(); as impact) {
+            <section data-testid="year-close-impact-summary" class="stl-impact" aria-label="Resumen de impacto del cierre de año">
+              <h3 class="stl-impact__title">Resumen antes de cerrar</h3>
+              <ul class="stl-impact__grid">
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.open_terms }}</span>
+                  <span class="stl-impact__label">Lapsos aún abiertos</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.draft_evaluations }}</span>
+                  <span class="stl-impact__label">Evaluaciones en borrador</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.primary_without_integral }}</span>
+                  <span class="stl-impact__label">Estudiantes de Primaria sin literal integral</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.projected.promoted }}</span>
+                  <span class="stl-impact__label">Matrículas que pasarán a promovidas</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.projected.repeating }}</span>
+                  <span class="stl-impact__label">Matrículas que repetirán</span>
+                </li>
+                <li class="stl-impact__item">
+                  <span class="stl-impact__value tabular-nums">{{ impact.projected.graduated }}</span>
+                  <span class="stl-impact__label">Estudiantes que egresarán de 6.º Grado</span>
+                </li>
+              </ul>
+              @if (impact.total_unresolved > 0) {
+                <p class="stl-impact__label mt-2" data-testid="year-unresolved-total">
+                  {{ impact.total_unresolved }} matrículas sin evaluar se resolverán como repitentes.
+                </p>
+                <ul class="stl-impact__grid mt-1" data-testid="year-unresolved-list">
+                  @for (item of impact.unresolved_enrollments; track item.enrollment_id) {
+                    <li class="stl-impact__item">
+                      <span class="stl-impact__value">•</span>
+                      <span class="stl-impact__label">
+                        {{ item.student_name }} — {{ unresolvedReasonLabel(item.reason) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+                @if (impact.total_unresolved > impact.unresolved_enrollments.length) {
+                  <p class="stl-impact__label mt-1">
+                    Y {{ impact.total_unresolved - impact.unresolved_enrollments.length }} más.
+                  </p>
+                }
+              }
+            </section>
+          }
+        }
+      </stl-confirm-dialog>
+    </div>
 
     <stl-confirm-dialog
       data-testid="annual-consolidation-dialog"

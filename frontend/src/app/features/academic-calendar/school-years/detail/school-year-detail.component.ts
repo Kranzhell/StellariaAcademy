@@ -18,6 +18,7 @@ import {
   TermCloseImpactResponse,
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
+  YearCloseImpactResponse,
 } from '@features/academic-calendar/academic-calendar.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
@@ -71,6 +72,10 @@ export class SchoolYearDetailComponent {
   protected readonly transitionTarget = signal<'active' | 'closed' | null>(null);
   protected readonly transitionSubmitting = signal(false);
   protected readonly transitionError = signal<string | null>(null);
+  /** Impacto real del cierre de año (ADR-0025), consultado antes del PATCH. */
+  protected readonly yearImpactLoading = signal(false);
+  protected readonly yearImpact = signal<YearCloseImpactResponse | null>(null);
+  protected readonly yearImpactError = signal<string | null>(null);
 
   // ── Apertura/cierre de lapsos con impacto real (Bloque 5 / D2) ──────────
 
@@ -215,18 +220,57 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Abre la confirmación explicando la consecuencia de la transición. */
+  /** Abre la confirmación; cerrar exige antes el impacto real del año. */
   protected openTransition(status: 'active' | 'closed'): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.transitionError.set(null);
+    this.yearImpact.set(null);
+    this.yearImpactError.set(null);
+    this.yearImpactLoading.set(false);
     this.transitionTarget.set(status);
+    if (status === 'closed') {
+      this.requestYearCloseImpact();
+    }
+  }
+
+  /** Pide el impacto al backend; sin datos válidos no se habilita el cierre. */
+  private requestYearCloseImpact(): void {
+    const year = this.schoolYear();
+    if (!year) return;
+    this.yearImpact.set(null);
+    this.yearImpactError.set(null);
+    this.yearImpactLoading.set(true);
+    this.academicCalendar
+      .getYearCloseImpact(year.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (impact) => {
+          this.yearImpactLoading.set(false);
+          this.yearImpact.set(impact);
+        },
+        error: (err) => {
+          this.yearImpactLoading.set(false);
+          this.yearImpact.set(null);
+          this.yearImpactError.set(
+            this.operationErrorMessage(err, 'No se pudo calcular el impacto del cierre.'),
+          );
+        },
+      });
+  }
+
+  /** Reintenta la consulta tras un fallo de red/backend. */
+  protected retryYearCloseImpact(): void {
+    this.requestYearCloseImpact();
   }
 
   protected closeTransition(): void {
     if (this.transitionSubmitting()) return;
     this.transitionTarget.set(null);
     this.transitionError.set(null);
+    this.yearImpact.set(null);
+    this.yearImpactError.set(null);
+    this.yearImpactLoading.set(false);
   }
 
   protected onTransitionOpenChange(open: boolean): void {
@@ -240,20 +284,47 @@ export class SchoolYearDetailComponent {
   }
 
   protected transitionMessage(): string {
-    return this.transitionTarget() === 'closed'
-      ? 'Al cerrar el año escolar se cerrarán automáticamente todos los lapsos abiertos y no se podrán registrar más cambios. Esta acción es irreversible.'
-      : 'El año pasará a Vigente. Solo puede haber un año vigente a la vez y la transición no se puede deshacer.';
+    if (this.transitionTarget() !== 'closed') {
+      return 'El año pasará a Vigente. Solo puede haber un año vigente a la vez y la transición no se puede deshacer.';
+    }
+    const impact = this.yearImpact();
+    if (!impact) {
+      return 'Al cerrar el año se cerrarán los lapsos abiertos, se consolidarán las definitivas y se resolverán las matrículas activas: Preescolar promueve, Primaria promueve o repite según el literal integral y 6.º Grado aprobado egresa. Esta acción es irreversible.';
+    }
+    return (
+      'Al cerrar el año se resolverán las matrículas activas según el resumen: ' +
+      `${impact.projected.promoted} promovidas · ${impact.projected.repeating} repitentes · ` +
+      `${impact.projected.graduated} egresadas. Los lapsos abiertos se cerrarán y no se podrán registrar más cambios.`
+    );
+  }
+
+  /** El cierre solo se habilita cuando el impacto real ya fue calculado. */
+  protected transitionConfirmDisabled(): boolean {
+    return (
+      this.transitionTarget() === 'closed' &&
+      (this.yearImpactLoading() ||
+        this.yearImpactError() !== null ||
+        this.yearImpact() === null)
+    );
   }
 
   protected transitionConfirmLabel(): string {
     return this.transitionTarget() === 'closed' ? 'Cerrar año' : 'Activar año';
   }
 
+  protected unresolvedReasonLabel(reason: string): string {
+    return reason === 'missing_term_results'
+      ? 'Faltan resultados de lapso'
+      : reason === 'no_valid_grades'
+        ? 'Sin notas válidas'
+        : 'Sin literal integral';
+  }
+
   /** Ejecuta la transición confirmada y cierra el diálogo solo al éxito. */
   protected confirmTransition(): void {
     const status = this.transitionTarget();
     const current = this.schoolYear();
-    if (!status || !current) return;
+    if (!status || !current || this.transitionConfirmDisabled()) return;
     this.transitionSubmitting.set(true);
     this.transitionError.set(null);
     const body: UpdateSchoolYearRequest = { status };
@@ -265,6 +336,8 @@ export class SchoolYearDetailComponent {
           this.schoolYear.set(updated);
           this.transitionSubmitting.set(false);
           this.transitionTarget.set(null);
+          this.yearImpact.set(null);
+          this.yearImpactError.set(null);
           this.successMessage.set(
             status === 'active'
               ? 'El año escolar quedó vigente.'

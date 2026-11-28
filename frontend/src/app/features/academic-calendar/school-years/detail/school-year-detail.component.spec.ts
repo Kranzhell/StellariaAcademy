@@ -155,7 +155,7 @@ describe('SchoolYearDetailComponent', () => {
     expect(fixture.debugElement.query(By.css('stl-confirm-dialog dialog[open]'))).toBeNull();
   });
 
-  it('warns that closing the year closes its terms before patching', () => {
+  it('consulta el impacto real y explica la resolución antes de cerrar', () => {
     renderWithId(schoolYearFixture.id);
     flushInitialLoad({ ...schoolYearFixture, status: 'active' });
 
@@ -164,11 +164,36 @@ describe('SchoolYearDetailComponent', () => {
     (close.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    http.expectNone(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}`);
-    expect(fixture.nativeElement.textContent).toContain('se cerrarán automáticamente todos los lapsos abiertos');
+    const impactRequest = http.expectOne(
+      `${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/close-impact`,
+    );
+    expect(impactRequest.request.method).toBe('GET');
+    let confirm = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+    expect((confirm.nativeElement as HTMLButtonElement).disabled).toBe(true);
 
-    const confirm = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
-    expect(confirm).not.toBeNull();
+    impactRequest.flush({
+      open_terms: 2,
+      draft_evaluations: 1,
+      primary_without_integral: 1,
+      total_unresolved: 1,
+      unresolved_enrollments: [
+        {
+          enrollment_id: '00000000-0000-0000-0000-000000000099',
+          student_name: 'Sin Notas, Estudiante',
+          reason: 'missing_term_results',
+        },
+      ],
+      projected: { promoted: 3, repeating: 1, graduated: 0, unresolved: 1 },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('se resolverán las matrículas activas');
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="year-close-impact-summary"]')),
+    ).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Sin Notas, Estudiante');
+    confirm = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+    expect((confirm.nativeElement as HTMLButtonElement).disabled).toBe(false);
     (confirm.nativeElement as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -186,6 +211,41 @@ describe('SchoolYearDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Cerrado');
+  });
+
+  it('bloquea el cierre y ofrece reintentar si falla el impacto', () => {
+    renderWithId(schoolYearFixture.id);
+    flushInitialLoad({ ...schoolYearFixture, status: 'active' });
+
+    (fixture.debugElement.query(By.css('[data-testid="close-year"]')).nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/close-impact`)
+      .flush('No se pudo calcular el impacto del cierre.', { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    const confirm = fixture.debugElement.query(By.css('[data-testid="confirm-danger"]'));
+    expect((confirm.nativeElement as HTMLButtonElement).disabled).toBe(true);
+    expect(fixture.debugElement.query(By.css('[data-testid="retry-year-impact"]'))).not.toBeNull();
+
+    const retry = fixture.debugElement.query(By.css('[data-testid="retry-year-impact"]'));
+    (retry.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiBaseUrl}/school-years/${schoolYearFixture.id}/close-impact`)
+      .flush({
+        open_terms: 0,
+        draft_evaluations: 0,
+        primary_without_integral: 0,
+        total_unresolved: 0,
+        unresolved_enrollments: [],
+        projected: { promoted: 1, repeating: 0, graduated: 0, unresolved: 0 },
+      });
+    fixture.detectChanges();
+    expect(
+      (fixture.debugElement.query(By.css('[data-testid="confirm-danger"]')).nativeElement as HTMLButtonElement).disabled,
+    ).toBe(false);
   });
 
   it('PATCHes /school-years/{id} when saving dates', () => {

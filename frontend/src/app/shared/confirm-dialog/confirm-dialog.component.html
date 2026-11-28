@@ -40,7 +40,7 @@
         <button
           type="button"
           (click)="onConfirmClick()"
-          [disabled]="submitting()"
+          [disabled]="submitting() || confirmDisabled()"
           data-testid="confirm-danger"
           class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--stl-danger) text-(--stl-accent-on) text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
           @if (submitting()) {
@@ -52,7 +52,7 @@
         <button
           type="button"
           (click)="onConfirmClick()"
-          [disabled]="submitting()"
+          [disabled]="submitting() || confirmDisabled()"
           data-testid="confirm-neutral"
           class="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
           @if (submitting()) {

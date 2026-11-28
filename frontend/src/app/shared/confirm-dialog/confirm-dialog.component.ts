@@ -50,6 +50,8 @@ export class ConfirmDialogComponent {
   readonly cancelLabel = input('Cancelar');
   readonly confirmTone = input<'danger' | 'neutral'>('neutral');
   readonly submitting = input(false);
+  /** Bloquea solo el botón de confirmar (p. ej. mientras carga un impacto). */
+  readonly confirmDisabled = input(false);
   readonly errorMessage = input<string | null>(null);
 
   readonly openChange = output<boolean>();
@@ -93,7 +95,7 @@ export class ConfirmDialogComponent {
   }
 
   protected onConfirmClick(): void {
-    if (this.submitting()) {
+    if (this.submitting() || this.confirmDisabled()) {
       return;
     }
     this.confirm.emit();
