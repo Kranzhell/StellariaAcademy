@@ -11,8 +11,10 @@ pub mod courses;
 #[allow(clippy::module_inception)]
 pub mod enrollments;
 pub mod pensum;
+pub mod progression;
 pub mod sections;
 pub mod specialists;
+pub mod status;
 pub mod subjects;
 pub mod teacher_assignments;
 
