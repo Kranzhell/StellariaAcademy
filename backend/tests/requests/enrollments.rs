@@ -4578,3 +4578,353 @@ async fn clone_structure_recognizes_a_specialist_among_several_target_holders() 
         .expect("conflicts");
     assert!(conflicts.is_empty(), "{conflicts:?}");
 }
+
+// ── Promoción de año completo (ADR-0027) ────────────────────────────────────
+
+async fn level_number_id(app: &TestApp, token: &str, stage: &str, number: i64) -> String {
+    let (key, value) = header(token);
+    let response = app
+        .server
+        .get("/api/v1/academic-levels")
+        .add_header(key, value)
+        .await;
+    assert_eq!(response.status_code(), 200);
+    body_json(&response.text())
+        .as_array()
+        .expect("levels")
+        .iter()
+        .find(|level| {
+            level["stage"] == stage
+                && level["level_number"] == number
+                && level["is_active"] == true
+        })
+        .and_then(|level| level["id"].as_str())
+        .expect("active level")
+        .to_string()
+}
+
+async fn set_enrollment_status(app: &TestApp, enrollment_id: &str, status: EnrollmentStatus) {
+    let withdrawal_date = if status == EnrollmentStatus::Withdrawn {
+        Some(chrono::Local::now().date_naive())
+    } else {
+        None
+    };
+    enrollment_entity::ActiveModel {
+        id: ActiveValue::Set(uuid(enrollment_id)),
+        status: ActiveValue::Set(status),
+        withdrawal_date: ActiveValue::Set(withdrawal_date),
+        ..Default::default()
+    }
+    .update(&app.app_context.db)
+    .await
+    .expect("estado de matrícula");
+}
+
+async fn promote_preview(app: &TestApp, token: &str, target: &str, source: &str) -> (u16, Value) {
+    get_json(
+        app,
+        token,
+        &format!(
+            "/api/v1/school-years/{target}/promote-year/preview?source_school_year_id={source}"
+        ),
+    )
+    .await
+}
+
+async fn promote_post(
+    app: &TestApp,
+    token: &str,
+    target: &str,
+    source: &str,
+    auto_expand: bool,
+) -> (u16, Value) {
+    post_json(
+        app,
+        token,
+        &format!("/api/v1/school-years/{target}/promote-year"),
+        &json!({
+            "source_school_year_id": source,
+            "auto_expand_capacity": auto_expand,
+        }),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn promote_year_preview_maps_next_level_and_apply_is_idempotent() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let source = create_year(&app, &token, 2040).await;
+    let source_id = id_of(&source);
+    patch_year_status(&app, &token, &source_id, "active").await;
+    let target = create_year(&app, &token, 2041).await;
+    let target_id = id_of(&target);
+
+    let preschool_three = level_number_id(&app, &token, "preschool", 3).await;
+    let primary_one = level_number_id(&app, &token, "primary", 1).await;
+    let primary_six = level_number_id(&app, &token, "primary", 6).await;
+    let source_kindergarten = create_course(&app, &token, &source_id, &preschool_three, None, 30).await;
+    let source_sixth = create_course(&app, &token, &source_id, &primary_six, None, 30).await;
+    let target_first = create_course(&app, &token, &target_id, &primary_one, None, 30).await;
+    let target_kindergarten =
+        create_course(&app, &token, &target_id, &preschool_three, None, 30).await;
+
+    let promoted_student = create_student(&app, &token, "PY-PROM-1").await;
+    let repeating_student = create_student(&app, &token, "PY-REP-1").await;
+    let withdrawn_student = create_student(&app, &token, "PY-WITH-1").await;
+    let sixth_student = create_student(&app, &token, "PY-SIX-1").await;
+    let promoted = create_enrollment(
+        &app,
+        &token,
+        &id_of(&promoted_student),
+        &id_of(&source_kindergarten),
+    )
+    .await;
+    let repeating = create_enrollment(
+        &app,
+        &token,
+        &id_of(&repeating_student),
+        &id_of(&source_kindergarten),
+    )
+    .await;
+    let withdrawn = create_enrollment(
+        &app,
+        &token,
+        &id_of(&withdrawn_student),
+        &id_of(&source_kindergarten),
+    )
+    .await;
+    let sixth = create_enrollment(
+        &app,
+        &token,
+        &id_of(&sixth_student),
+        &id_of(&source_sixth),
+    )
+    .await;
+    patch_year_status(&app, &token, &source_id, "closed").await;
+    set_enrollment_status(&app, &id_of(&promoted), EnrollmentStatus::Promoted).await;
+    set_enrollment_status(&app, &id_of(&repeating), EnrollmentStatus::Repeating).await;
+    set_enrollment_status(&app, &id_of(&withdrawn), EnrollmentStatus::Withdrawn).await;
+    set_enrollment_status(&app, &id_of(&sixth), EnrollmentStatus::Promoted).await;
+
+    let (status, preview) = promote_preview(&app, &token, &target_id, &source_id).await;
+    assert_eq!(status, 200, "{preview}");
+    assert_eq!(preview["planned_count"], 2, "{preview}");
+    assert_eq!(preview["skipped_unresolved"], 1, "{preview}");
+    assert_eq!(preview["skipped"].as_array().expect("skipped").len(), 2);
+    assert_eq!(preview["source_school_year_id"], source_id);
+    assert_eq!(preview["target_school_year_id"], target_id);
+    let planned = preview["planned"].as_array().expect("planned");
+    assert_eq!(planned.len(), 2);
+    let promoted_target = planned
+        .iter()
+        .find(|item| item["source_status"] == "promoted")
+        .expect("promovido");
+    let repeating_target = planned
+        .iter()
+        .find(|item| item["source_status"] == "repeating")
+        .expect("repitiente");
+    assert_eq!(promoted_target["target_course_id"], id_of(&target_first));
+    assert_eq!(repeating_target["target_course_id"], id_of(&target_kindergarten));
+
+    let (status, applied) = promote_post(&app, &token, &target_id, &source_id, false).await;
+    assert_eq!(status, 200, "{applied}");
+    assert_eq!(applied["created"], 2, "{applied}");
+    assert_eq!(applied["skipped_ineligible"], 1, "{applied}");
+    assert_eq!(applied["skipped_unresolved"], 1, "{applied}");
+    let created = applied["created_enrollment_ids"]
+        .as_array()
+        .expect("created ids");
+    assert_eq!(created.len(), 2);
+    let mut created_courses = Vec::new();
+    for id in created {
+        let (_, detail) = get_json(
+            &app,
+            &token,
+            &format!("/api/v1/enrollments/{}", id.as_str().expect("id")),
+        )
+        .await;
+        assert_eq!(detail["school_year_id"], target_id);
+        assert_eq!(detail["status"], "active");
+        created_courses.push(detail["course_id"].as_str().expect("course id").to_string());
+    }
+    assert!(created_courses.contains(&id_of(&target_first)));
+    assert!(created_courses.contains(&id_of(&target_kindergarten)));
+    // La matrícula del año cerrado no se toca.
+    let (_, source_detail) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/enrollments/{}", id_of(&promoted)),
+    )
+    .await;
+    assert_eq!(source_detail["status"], "promoted");
+    assert_eq!(source_detail["course_id"], id_of(&source_kindergarten));
+
+    let (status, retry) = promote_post(&app, &token, &target_id, &source_id, false).await;
+    assert_eq!(status, 200, "{retry}");
+    assert_eq!(retry["created"], 0, "{retry}");
+    assert_eq!(retry["skipped_already_enrolled"], 2, "{retry}");
+}
+
+#[tokio::test]
+async fn promote_year_balances_sections_and_expands_capacity_when_allowed() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let source = create_year(&app, &token, 2042).await;
+    let source_id = id_of(&source);
+    patch_year_status(&app, &token, &source_id, "active").await;
+    let target = create_year(&app, &token, 2043).await;
+    let target_id = id_of(&target);
+    let preschool_three = level_number_id(&app, &token, "preschool", 3).await;
+    let primary_one = level_number_id(&app, &token, "primary", 1).await;
+    let source_course = create_course(&app, &token, &source_id, &preschool_three, None, 30).await;
+    let target_a = create_course(&app, &token, &target_id, &primary_one, None, 1).await;
+    let target_b = create_course(&app, &token, &target_id, &primary_one, None, 1).await;
+
+    for index in 1..=4 {
+        let student = create_student(&app, &token, &format!("PY-BAL-{index}")).await;
+        let enrollment =
+            create_enrollment(&app, &token, &id_of(&student), &id_of(&source_course)).await;
+        let _ = enrollment;
+    }
+    patch_year_status(&app, &token, &source_id, "closed").await;
+    let promoted_rows = enrollment_entity::Entity::find()
+        .filter(enrollment_entity::Column::CourseId.eq(uuid(&id_of(&source_course))))
+        .all(&app.app_context.db)
+        .await
+        .expect("matrículas del origen");
+    for enrollment in promoted_rows {
+        set_enrollment_status(&app, &enrollment.id.to_string(), EnrollmentStatus::Promoted).await;
+    }
+
+    let (status, preview) = promote_preview(&app, &token, &target_id, &source_id).await;
+    assert_eq!(status, 200, "{preview}");
+    assert_eq!(preview["planned_count"], 4);
+    assert_eq!(preview["capacity_conflicts"], 2, "{preview}");
+    let mappings: Vec<&str> = preview["planned"]
+        .as_array()
+        .expect("planned")
+        .iter()
+        .map(|item| item["mapping"].as_str().expect("mapping"))
+        .collect();
+    assert!(mappings.iter().all(|mapping| *mapping == "balanced"));
+    let courses = preview["courses"].as_array().expect("courses");
+    assert_eq!(courses.len(), 2);
+    assert!(courses
+        .iter()
+        .all(|course| course["planned_incoming"] == 2 && course["capacity_deficit"] == 1));
+    assert!(courses
+        .iter()
+        .all(|course| course["proposed_capacity"] == 1));
+
+    // Sin ampliación, el lote se rechaza sin dejar matrículas a medias.
+    let (status, rejected) = promote_post(&app, &token, &target_id, &source_id, false).await;
+    assert_eq!(status, 409, "{rejected}");
+    assert_eq!(error_code(&rejected.to_string()), "course_capacity_exceeded");
+    let (_, target_students) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/enrollments?school_year_id={target_id}&page=1&page_size=50"),
+    )
+    .await;
+    assert_eq!(target_students["total_items"], 0, "{target_students}");
+
+    let (status, preview_expanded) =
+        promote_preview(&app, &token, &target_id, &source_id).await;
+    // La preview sin flag sigue reportando el déficit y la propuesta sin aplicar.
+    assert_eq!(status, 200);
+    assert_eq!(preview_expanded["capacity_conflicts"], 2);
+
+    let (status, applied) = promote_post(&app, &token, &target_id, &source_id, true).await;
+    assert_eq!(status, 200, "{applied}");
+    assert_eq!(applied["created"], 4, "{applied}");
+    let expanded = applied["expanded_courses"].as_array().expect("expanded");
+    assert_eq!(expanded.len(), 2, "{applied}");
+    assert!(expanded.iter().any(|id| *id == id_of(&target_a)));
+    assert!(expanded.iter().any(|id| *id == id_of(&target_b)));
+
+    let (_, detail_a) = get_json(
+        &app,
+        &token,
+        &format!("/api/v1/courses/{}", id_of(&target_a)),
+    )
+    .await;
+    assert_eq!(detail_a["max_capacity"], 2, "{detail_a}");
+
+    let audit_rows = stellaria_core::models::academic_audit_logs::Entity::find()
+        .filter(
+            stellaria_core::models::_entities::academic_audit_logs::Column::Action
+                .eq("course.capacity_changed"),
+        )
+        .all(&app.app_context.db)
+        .await
+        .expect("auditoría de cupo");
+    assert!(!audit_rows.is_empty(), "debe auditar cada ampliación");
+    assert!(audit_rows.iter().any(|row| row.entity_id == uuid(&id_of(&target_a))));
+}
+
+#[tokio::test]
+async fn promote_year_honours_overrides_and_requires_permissions() {
+    let app = TestApp::spawn().await;
+    let (token, _, _) = director_session(&app).await;
+    let source = create_year(&app, &token, 2044).await;
+    let source_id = id_of(&source);
+    patch_year_status(&app, &token, &source_id, "active").await;
+    let target = create_year(&app, &token, 2045).await;
+    let target_id = id_of(&target);
+    let preschool_three = level_number_id(&app, &token, "preschool", 3).await;
+    let primary_one = level_number_id(&app, &token, "primary", 1).await;
+    let source_course = create_course(&app, &token, &source_id, &preschool_three, None, 30).await;
+    let _target_a = create_course(&app, &token, &target_id, &primary_one, None, 30).await;
+    let target_b = create_course(&app, &token, &target_id, &primary_one, None, 30).await;
+
+    let mut overrides = Vec::new();
+    for index in 1..=2 {
+        let student = create_student(&app, &token, &format!("PY-OVR-{index}")).await;
+        let enrollment =
+            create_enrollment(&app, &token, &id_of(&student), &id_of(&source_course)).await;
+        set_enrollment_status(&app, &id_of(&enrollment), EnrollmentStatus::Promoted).await;
+        overrides.push(json!({
+            "enrollment_id": id_of(&enrollment),
+            "target_course_id": id_of(&target_b),
+        }));
+    }
+    patch_year_status(&app, &token, &source_id, "closed").await;
+
+    let (status, applied) = post_json(
+        &app,
+        &token,
+        &format!("/api/v1/school-years/{target_id}/promote-year"),
+        &json!({
+            "source_school_year_id": source_id,
+            "mapping_overrides": overrides,
+        }),
+    )
+    .await;
+    assert_eq!(status, 200, "{applied}");
+    for id in applied["created_enrollment_ids"]
+        .as_array()
+        .expect("created ids")
+    {
+        let (_, detail) = get_json(
+            &app,
+            &token,
+            &format!("/api/v1/enrollments/{}", id.as_str().expect("id")),
+        )
+        .await;
+        assert_eq!(detail["course_id"], id_of(&target_b));
+    }
+
+    let teacher = create_employee(&app, &token, "DOC-PY", "teacher").await;
+    let teacher_token = teacher_session(&app, &id_of(&teacher), "py-teacher@test.edu").await;
+    let (status, _) = promote_preview(&app, &teacher_token, &target_id, &source_id).await;
+    assert_eq!(status, 403);
+
+    let admin = create_employee(&app, &token, "ADM-PY", "administrative").await;
+    let admin_token = teacher_session(&app, &id_of(&admin), "py-admin@test.edu").await;
+    let (status, _) = promote_preview(&app, &admin_token, &target_id, &source_id).await;
+    assert_eq!(status, 200, "Administración sí puede previsualizar");
+    let (status, forbidden) = promote_post(&app, &admin_token, &target_id, &source_id, true).await;
+    assert_eq!(status, 403, "{forbidden}");
+    assert_eq!(error_code(&forbidden.to_string()), "forbidden");
+}
