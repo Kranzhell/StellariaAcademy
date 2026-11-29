@@ -17,8 +17,8 @@ export type ResolvedTheme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'stl-theme';
 
 const CANVAS_COLOR: Record<ResolvedTheme, string> = {
-  light: '#F5F7F9',
-  dark: '#171C26',
+  light: '#F6F7FB',
+  dark: '#0E1320',
 };
 
 @Injectable({ providedIn: 'root' })

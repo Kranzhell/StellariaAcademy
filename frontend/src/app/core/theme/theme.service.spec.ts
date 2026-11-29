@@ -39,7 +39,7 @@ describe('ThemeService', () => {
     store = new Map<string, string>();
     media = new FakeMediaQuery(false);
     meta = {
-      value: '#F5F7F9',
+      value: '#F6F7FB',
       getAttribute: (name) => (name === 'content' ? meta.value : null),
       setAttribute: (name, value) => {
         if (name === 'content') meta.value = value;
@@ -71,7 +71,7 @@ describe('ThemeService', () => {
     expect(service.preference()).toBe('system');
     expect(service.resolved()).toBe('light');
     expect(root.setAttribute).toHaveBeenCalledWith('data-theme', 'light');
-    expect(meta.getAttribute('content')).toBe('#F5F7F9');
+    expect(meta.getAttribute('content')).toBe('#F6F7FB');
   });
 
   it('persiste la preferencia y actualiza el meta theme-color', () => {
@@ -80,7 +80,7 @@ describe('ThemeService', () => {
     expect(service.resolved()).toBe('dark');
     expect(root.setAttribute).toHaveBeenCalledWith('data-theme', 'dark');
     expect(root.style.colorScheme).toBe('dark');
-    expect(meta.getAttribute('content')).toBe('#171C26');
+    expect(meta.getAttribute('content')).toBe('#0E1320');
     expect(store.get(THEME_STORAGE_KEY)).toBe('dark');
   });
 

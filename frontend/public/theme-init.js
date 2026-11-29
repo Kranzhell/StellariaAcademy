@@ -11,6 +11,6 @@
     root.setAttribute('data-theme', theme);
     root.style.colorScheme = theme;
     document.querySelector('meta[name="theme-color"]')
-      .setAttribute('content', theme === 'dark' ? '#171C26' : '#F5F7F9');
+      .setAttribute('content', theme === 'dark' ? '#0E1320' : '#F6F7FB');
   } catch (_) { /* sin localStorage: se conserva el tema claro */ }
 })();

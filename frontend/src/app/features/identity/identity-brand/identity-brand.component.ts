@@ -38,7 +38,7 @@ export function resolvePublicAssetUrl(url: string): string {
           (error)="logoFailed.set(true)" />
       } @else {
         <svg
-          class="size-10 shrink-0 text-(--stl-accent)"
+          class="size-10 shrink-0 text-(--stl-accent-solid)"
           viewBox="0 0 48 48"
           fill="none"
           stroke="currentColor"
