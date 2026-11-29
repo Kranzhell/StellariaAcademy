@@ -306,7 +306,7 @@ async fn auto_assign_subject(
 }
 
 /// Inactiva asignaciones activas y aplica soft-delete a una materia de curso.
-async fn soft_delete(
+pub(crate) async fn soft_delete(
     txn: &DatabaseTransaction,
     model: Model,
     today: chrono::NaiveDate,
@@ -316,6 +316,8 @@ async fn soft_delete(
         txn, model.id, today, now,
     )
     .await?;
+    crate::models::schedule_slots::Model::soft_delete_for_course_subject(txn, model.id, now)
+        .await?;
     let mut active: ActiveModel = model.into();
     active.deleted_at = ActiveValue::Set(Some(now));
     active.update(txn).await?;

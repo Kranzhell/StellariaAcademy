@@ -208,4 +208,27 @@ impl Model {
             .await?;
         Ok(result.rows_affected)
     }
+
+    /// Aplica soft-delete a los bloques activos de una materia de curso.
+    ///
+    /// Evita que los horarios de una materia retirada del pensum sigan
+    /// bloqueando docentes en los chequeos de solape.
+    ///
+    /// # Errors
+    ///
+    /// Cuando falla la actualización masiva.
+    pub async fn soft_delete_for_course_subject(
+        db: &impl ConnectionTrait,
+        course_subject_id: Uuid,
+        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+    ) -> ModelResult<u64> {
+        let result = Entity::update_many()
+            .col_expr(Column::DeletedAt, sea_orm::sea_query::Expr::value(now))
+            .col_expr(Column::UpdatedAt, sea_orm::sea_query::Expr::value(now))
+            .filter(Column::CourseSubjectId.eq(course_subject_id))
+            .filter(Column::DeletedAt.is_null())
+            .exec(db)
+            .await?;
+        Ok(result.rows_affected)
+    }
 }

@@ -108,9 +108,10 @@ pub async fn my_scope(
     let subject_models = if subject_ids.is_empty() {
         Vec::new()
     } else {
+        // El alcance docente sigue mostrando materias de años cerrados aunque
+        // ya no estén en el catálogo activo.
         subjects::Entity::find()
             .filter(subjects::Column::Id.is_in(subject_ids))
-            .filter(subjects::Column::DeletedAt.is_null())
             .all(&ctx.db)
             .await?
     };

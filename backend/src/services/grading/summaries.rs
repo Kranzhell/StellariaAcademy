@@ -83,8 +83,9 @@ impl GradingIdentityLoader {
         let people =
             PersonLookup::load(db, students.values().map(|student| student.person_id)).await?;
 
+        // La identidad histórica se conserva aunque la materia se haya retirado
+        // del catálogo; `display_name` prefiere el snapshot congelado.
         let subject = subjects::Entity::find_by_id(course_subject.subject_id)
-            .filter(subjects::Column::DeletedAt.is_null())
             .one(db)
             .await?;
         let course = CourseLookup::load(db, [course_subject.course_id]).await?;

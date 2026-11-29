@@ -57,8 +57,9 @@ pub async fn get(
             "term_id does not belong to the course's school year",
         ));
     }
+    // El course_subject puede pertenecer a un año cerrado cuyo catálogo ya se
+    // retiró: se carga por ID sin filtrar deleted_at y se usa el snapshot.
     let subject = subjects::Entity::find_by_id(context.course_subject.subject_id)
-        .filter(subjects::Column::DeletedAt.is_null())
         .one(&ctx.db)
         .await?
         .ok_or_else(|| errors::not_found_error("Subject was not found"))?;

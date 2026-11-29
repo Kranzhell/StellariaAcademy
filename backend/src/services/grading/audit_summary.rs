@@ -84,9 +84,10 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
     let subjects: HashMap<Uuid, subjects::Model> = if subject_ids.is_empty() {
         HashMap::new()
     } else {
+        // Incluir materias retiradas: los course_subjects históricos siguen
+        // vigentes y su nombre congelado debe seguir siendo legible.
         subjects::Entity::find()
             .filter(subjects::Column::Id.is_in(subject_ids))
-            .filter(subjects::Column::DeletedAt.is_null())
             .all(&ctx.db)
             .await?
             .into_iter()

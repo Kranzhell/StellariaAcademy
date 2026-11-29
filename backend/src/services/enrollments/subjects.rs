@@ -10,8 +10,8 @@
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+    QueryOrder, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -19,13 +19,15 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus},
-        courses as courses_model, school_years,
+        annual_subject_results, course_subjects, courses as courses_model, evaluations,
+        school_years, student_evaluation_grades,
         subjects::{ActiveModel, Column, Entity, Model, StageFlags, SubjectStage},
-        teacher_assignments,
+        teacher_assignments, term_subject_results,
     },
     services::directory::{trimmed_text, unique_violation_constraint},
     services::enrollments::{
-        begin_txn, ensure_course_subject, insert_primary_assignment, lock_school_year,
+        begin_txn, course_subjects as course_subjects_service, ensure_course_subject,
+        insert_primary_assignment, lock_school_year,
         specialists::{
             ensure_year_specialist_assignment, year_course_subjects, year_courses_with_stage,
         },
@@ -202,17 +204,83 @@ pub async fn update(
     Ok(SubjectResponse::from(&updated))
 }
 
-/// Aplica soft-delete a una materia activa.
+/// Aplica soft-delete a una materia activa saneando su pensum en años abiertos.
+///
+/// Los `course_subjects` de años `closed` son historia inmutable y no se
+/// tocan: sus nombres quedaron congelados en `subject_name_snapshot`. En años
+/// abiertos, una materia con evaluaciones, notas o resultados no se puede
+/// borrar (`409 subject_in_use_in_open_year`); sin uso académico, se retiran
+/// en la misma transacción sus `course_subjects` vacíos, asignaciones y
+/// horarios.
 ///
 /// # Errors
 ///
-/// `404` si no existe o ya estaba borrada.
+/// `404` si no existe o ya estaba borrada; `409 subject_in_use_in_open_year`
+/// si hay uso académico en un año abierto; error de BD si falla la transacción.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
+    let txn = begin_txn(ctx).await?;
+    let now: DateTimeWithTimeZone = chrono::Utc::now().into();
+    let today = chrono::Local::now().date_naive();
+
+    let mut to_remove: Vec<course_subjects::Model> = Vec::new();
+    for year in open_years(&txn).await? {
+        lock_school_year(&txn, year.id).await?;
+        for pair in year_course_subjects(&txn, year.id).await? {
+            if pair.course_subject.subject_id != id {
+                continue;
+            }
+            if has_academic_usage(&txn, pair.course_subject.id).await? {
+                return Err(errors::business_conflict(
+                    "subject_in_use_in_open_year",
+                    "Subject has evaluations, grades or results in an open school year",
+                ));
+            }
+            to_remove.push(pair.course_subject);
+        }
+    }
+
+    for course_subject in to_remove {
+        course_subjects_service::soft_delete(&txn, course_subject, today, now).await?;
+    }
+
     let mut active: ActiveModel = model.into();
-    active.deleted_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
-    active.update(&ctx.db).await?;
+    active.deleted_at = ActiveValue::Set(Some(now));
+    active.update(&txn).await?;
+    txn.commit().await?;
     Ok(())
+}
+
+/// Comprueba si una materia de curso tiene uso académico (evaluaciones vivas,
+/// notas, resultados de lapso o definitivas anuales).
+async fn has_academic_usage(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<bool> {
+    let live_evaluations = evaluations::Entity::find()
+        .filter(evaluations::Column::CourseSubjectId.eq(course_subject_id))
+        .filter(evaluations::Column::DeletedAt.is_null())
+        .count(db)
+        .await?;
+    if live_evaluations > 0 {
+        return Ok(true);
+    }
+    let grades = student_evaluation_grades::Entity::find()
+        .filter(student_evaluation_grades::Column::CourseSubjectId.eq(course_subject_id))
+        .count(db)
+        .await?;
+    if grades > 0 {
+        return Ok(true);
+    }
+    let term_results = term_subject_results::Entity::find()
+        .filter(term_subject_results::Column::CourseSubjectId.eq(course_subject_id))
+        .count(db)
+        .await?;
+    if term_results > 0 {
+        return Ok(true);
+    }
+    let annual_results = annual_subject_results::Entity::find()
+        .filter(annual_subject_results::Column::CourseSubjectId.eq(course_subject_id))
+        .count(db)
+        .await?;
+    Ok(annual_results > 0)
 }
 
 /// Enlaza la materia al pensum de los cursos de los años abiertos cuyo nivel
