@@ -1,174 +1,144 @@
-<section class="max-w-5xl mx-auto">
-
+<section class="stl-dashboard">
   @if (isTeacher()) {
     <stl-teacher-panel />
   } @else {
-  <header class="mb-8">
-    <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-info) mb-2">
-      {{ greeting() }}
-    </p>
-    <h1 class="font-sans font-semibold text-4xl md:text-5xl text-(--stl-ink) leading-tight">
-      Tu espacio de trabajo
-    </h1>
-  </header>
+    <header class="stl-dashboard__header">
+      <p class="stl-dashboard__eyebrow">{{ greeting() }}</p>
+      <h1 class="stl-dashboard__title">Tu espacio de trabajo</h1>
+    </header>
 
-  @if (loadError(); as err) {
-    <div
-      data-testid="dashboard-error"
-      role="alert"
-      class="border border-(--stl-danger-border-token) bg-(--stl-danger-bg) rounded-xl p-5 mb-8 text-(--stl-danger)">
-      <p class="font-medium">No se pudo cargar el panel</p>
-      <p class="text-sm mt-1">{{ err }}</p>
-      <button
-        type="button"
-        data-testid="dashboard-retry"
-        (click)="reload()"
-        [disabled]="loading()"
-        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-danger-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
-        <stl-icon name="refresh" class="text-base" />
-        Reintentar
-      </button>
-    </div>
-  } @else {
-    @if (loading()) {
-      <p
-        data-testid="dashboard-loading"
-        class="text-sm text-(--stl-ink-muted) mb-8"
-        aria-live="polite">
-        Cargando el contexto del año escolar…
-      </p>
+    @if (loadError(); as err) {
+      <div
+        data-testid="dashboard-error"
+        role="alert"
+        class="stl-dashboard__error">
+        <p class="font-medium">No se pudo cargar el panel</p>
+        <p class="text-sm mt-1">{{ err }}</p>
+        <button
+          type="button"
+          data-testid="dashboard-retry"
+          (click)="reload()"
+          [disabled]="loading()"
+          class="stl-dashboard__retry">
+          <stl-icon name="refresh" class="text-base" />
+          Reintentar
+        </button>
+      </div>
     } @else {
-      @if (activeYear(); as year) {
-        <section
-          data-testid="active-year"
-          aria-label="Contexto del año escolar activo"
-          class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 mb-8">
-          <div class="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted) mb-1">
-                Año escolar activo
-              </p>
-              <h2 class="font-sans text-xl font-semibold text-(--stl-ink)">
-                {{ year.name }}
-                <span class="text-sm font-normal text-(--stl-ink-muted) tabular-nums">· {{ year.code }}</span>
-              </h2>
-            </div>
-            <span
-              data-testid="year-status"
-              class="text-xs px-2 py-0.5 rounded-full font-medium bg-(--stl-info-bg) text-(--stl-info)">
-              {{ statusLabel[year.status] }}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 mt-4" aria-label="Lapsos del año">
-            @for (term of terms(); track term.id) {
-              <div
-                data-testid="term-chip"
-                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-(--stl-border-subtle) bg-(--stl-sunken) text-sm">
-                <span class="text-(--stl-ink)">{{ term.name ?? ('Lapso ' + term.term_number) }}</span>
-                <span
-                  class="text-xs font-medium rounded-full px-2 py-0.5"
-                  [class.bg-(--stl-info-bg)]="term.is_open"
-                  [class.text-(--stl-info)]="term.is_open"
-                  [class.bg-(--stl-sunken)]="!term.is_open"
-                  [class.text-(--stl-ink-muted)]="!term.is_open">
-                  {{ term.is_open ? 'Abierto' : 'Cerrado' }}
-                </span>
+      @if (loading()) {
+        <p
+          data-testid="dashboard-loading"
+          class="stl-dashboard__loading"
+          aria-live="polite">
+          Cargando el contexto del año escolar…
+        </p>
+      } @else {
+        @if (activeYear(); as year) {
+          <section
+            data-testid="active-year"
+            aria-label="Contexto del año escolar activo"
+            class="stl-year-card">
+            <div class="stl-year-card__header">
+              <div class="min-w-0">
+                <p class="stl-year-card__eyebrow">Año escolar activo</p>
+                <h2 class="stl-year-card__title">
+                  {{ year.name }}
+                  <span class="stl-year-card__code tabular-nums">· {{ year.code }}</span>
+                </h2>
               </div>
+              <span data-testid="year-status" class="stl-year-card__status">
+                {{ statusLabel[year.status] }}
+              </span>
+              <a
+                data-testid="manage-year"
+                [routerLink]="['/academic-calendar/school-years', year.id]"
+                class="stl-year-card__link">
+                Gestionar
+                <stl-icon name="arrow_forward" class="text-base" />
+              </a>
+            </div>
+
+            <div class="stl-year-card__terms" aria-label="Lapsos del año">
+              @for (term of terms(); track term.id) {
+                <div
+                  data-testid="term-chip"
+                  class="stl-term-chip"
+                  [class.stl-term-chip--open]="term.is_open"
+                  [class.stl-term-chip--closed]="!term.is_open">
+                  <span class="stl-term-chip__name">{{ term.name ?? ('Lapso ' + term.term_number) }}</span>
+                  <span class="stl-term-chip__status">
+                    {{ term.is_open ? 'Abierto' : 'Cerrado' }}
+                  </span>
+                </div>
+              }
+            </div>
+          </section>
+        } @else {
+          <div
+            data-testid="no-active-year"
+            role="status"
+            class="stl-dashboard__notice">
+            <stl-icon name="info" class="text-2xl text-(--stl-info)" />
+            <div class="flex-1 min-w-48">
+              <p class="font-medium text-(--stl-ink)">No hay un año escolar activo</p>
+              <p class="text-sm text-(--stl-ink-muted) mt-1">
+                Activa un año escolar para ver las matrículas y los cursos del periodo.
+              </p>
+            </div>
+            <a
+              routerLink="/academic-calendar/school-years"
+              class="stl-dashboard__notice-link">
+              Ir a años escolares
+              <stl-icon name="arrow_forward" class="text-base" />
+            </a>
+          </div>
+        }
+
+        <section aria-label="Indicadores del plantel" class="stl-dashboard__section">
+          <h2 class="stl-dashboard__section-title">Resumen general</h2>
+          <div class="stl-kpi-grid">
+            @if (activeYear()) {
+              <article data-testid="kpi-enrollments" class="stl-kpi">
+                <p class="stl-kpi__label">Matrículas activas</p>
+                <p class="stl-kpi__value tabular-nums">{{ kpis().enrollments ?? '—' }}</p>
+              </article>
+              <article data-testid="kpi-courses" class="stl-kpi">
+                <p class="stl-kpi__label">Cursos</p>
+                <p class="stl-kpi__value tabular-nums">{{ kpis().courses ?? '—' }}</p>
+              </article>
+            }
+            @if (canReadEmployees()) {
+              <article data-testid="kpi-teachers" class="stl-kpi">
+                <p class="stl-kpi__label">Docentes</p>
+                <p class="stl-kpi__value tabular-nums">{{ kpis().teachers ?? '—' }}</p>
+              </article>
+            }
+            @if (canReadUsers()) {
+              <article data-testid="kpi-users" class="stl-kpi">
+                <p class="stl-kpi__label">Cuentas de usuario</p>
+                <p class="stl-kpi__value tabular-nums">{{ kpis().users ?? '—' }}</p>
+              </article>
             }
           </div>
-
-          <a
-            data-testid="manage-year"
-            [routerLink]="['/academic-calendar/school-years', year.id]"
-            class="inline-flex items-center gap-1.5 mt-4 text-sm font-medium text-(--stl-info) hover:text-(--stl-accent-solid) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring) rounded">
-            Gestionar
-            <stl-icon name="arrow_forward" class="text-base" />
-          </a>
         </section>
-      } @else {
-        <div
-          data-testid="no-active-year"
-          role="status"
-          class="flex flex-wrap items-center gap-4 bg-(--stl-info-bg) border border-(--stl-info-border) rounded-xl p-5 mb-8">
-          <stl-icon name="info" class="text-2xl text-(--stl-info)" />
-          <div class="flex-1 min-w-48">
-            <p class="font-medium text-(--stl-ink)">No hay un año escolar activo</p>
-            <p class="text-sm text-(--stl-ink-muted) mt-1">
-              Activa un año escolar para ver las matrículas y los cursos del periodo.
-            </p>
-          </div>
-          <a
-            routerLink="/academic-calendar/school-years"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
-            Ir a años escolares
-            <stl-icon name="arrow_forward" class="text-base" />
-          </a>
-        </div>
       }
-
-      <section aria-label="Indicadores del plantel" class="mb-10">
-        <h2 class="text-sm font-semibold text-(--stl-ink) mb-4">Resumen general</h2>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          @if (activeYear()) {
-            <article data-testid="kpi-enrollments" class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
-              <p class="text-xs text-(--stl-ink-muted)">Matrículas activas</p>
-              <p class="font-sans text-3xl font-semibold text-(--stl-ink) tabular-nums mt-1">
-                {{ kpis().enrollments ?? '—' }}
-              </p>
-            </article>
-            <article data-testid="kpi-courses" class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
-              <p class="text-xs text-(--stl-ink-muted)">Cursos</p>
-              <p class="font-sans text-3xl font-semibold text-(--stl-ink) tabular-nums mt-1">
-                {{ kpis().courses ?? '—' }}
-              </p>
-            </article>
-          }
-          @if (canReadEmployees()) {
-            <article data-testid="kpi-teachers" class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
-              <p class="text-xs text-(--stl-ink-muted)">Docentes</p>
-              <p class="font-sans text-3xl font-semibold text-(--stl-ink) tabular-nums mt-1">
-                {{ kpis().teachers ?? '—' }}
-              </p>
-            </article>
-          }
-          @if (canReadUsers()) {
-            <article data-testid="kpi-users" class="bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4">
-              <p class="text-xs text-(--stl-ink-muted)">Cuentas de usuario</p>
-              <p class="font-sans text-3xl font-semibold text-(--stl-ink) tabular-nums mt-1">
-                {{ kpis().users ?? '—' }}
-              </p>
-            </article>
-          }
-        </div>
-      </section>
     }
-  }
 
-  <div>
-    <h2 class="text-sm font-semibold text-(--stl-ink) mb-4">Accesos directos</h2>
-
-    <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      @for (shortcut of shortcuts(); track shortcut.path) {
-        <li>
-          <a
-            [routerLink]="shortcut.path"
-            class="group block h-full bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-5 hover:border-(--stl-accent-solid) transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--stl-focus-ring)">
-
-            <div class="grid place-items-center size-10 rounded-lg bg-(--stl-info-bg) text-(--stl-accent-solid) mb-4">
-              <stl-icon [name]="shortcut.icon" class="text-xl" />
-            </div>
-
-            <h3 class="text-base font-semibold text-(--stl-ink) mb-1">
-              {{ shortcut.title }}
-            </h3>
-            <p class="text-sm text-(--stl-ink-muted)">
-              {{ shortcut.description }}
-            </p>
-          </a>
-        </li>
-      }
-    </ul>
-  </div>
+    <div class="stl-dashboard__section">
+      <h2 class="stl-dashboard__section-title">Accesos directos</h2>
+      <ul class="stl-shortcut-grid">
+        @for (shortcut of shortcuts(); track shortcut.path) {
+          <li>
+            <a [routerLink]="shortcut.path" class="stl-shortcut">
+              <span class="stl-shortcut__icon">
+                <stl-icon [name]="shortcut.icon" class="text-xl" />
+              </span>
+              <span class="stl-shortcut__title">{{ shortcut.title }}</span>
+              <span class="stl-shortcut__desc">{{ shortcut.description }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
   }
 </section>

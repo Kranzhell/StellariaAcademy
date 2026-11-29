@@ -2,3 +2,198 @@
   display: block;
   padding: 1.5rem 1rem;
 }
+
+.stl-teacher-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.stl-teacher-panel__header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stl-teacher-panel__eyebrow {
+  margin: 0;
+  color: var(--stl-accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stl-teacher-panel__title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.stl-teacher-panel__section-title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.stl-teacher-panel__placeholder,
+.stl-teacher-panel__empty {
+  padding: 28px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 12px;
+  background: var(--stl-card);
+  color: var(--stl-ink-muted);
+  text-align: center;
+}
+
+.stl-teacher-panel__error {
+  padding: 20px;
+  border: 1px solid var(--stl-danger-border-token);
+  border-radius: 12px;
+  background: var(--stl-danger-bg);
+  color: var(--stl-danger);
+}
+
+.stl-teacher-panel__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stl-teacher-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 14px;
+  background: var(--stl-card);
+  color: var(--stl-ink);
+  text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+
+  &--link:hover {
+    border-color: var(--stl-accent-solid);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.stl-teacher-card__heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stl-teacher-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--stl-accent-solid) 10%, var(--stl-card));
+  color: var(--stl-accent-text);
+}
+
+.stl-teacher-card__eyebrow {
+  margin: 0 0 4px;
+  color: var(--stl-ink-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.stl-teacher-card__title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.stl-teacher-card__stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  font-size: 0.875rem;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.stl-teacher-card__note {
+  margin: 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.stl-teacher-card__link,
+.stl-teacher-card__link-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--stl-accent-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.stl-teacher-card__primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--stl-accent-solid);
+  color: var(--stl-accent-on);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--stl-accent-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.stl-teacher-card__error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--stl-danger-border-token);
+  border-radius: 9px;
+  background: var(--stl-danger-bg);
+  color: var(--stl-danger);
+  font-size: 0.875rem;
+}
