@@ -136,7 +136,11 @@ pub(crate) async fn ensure_teaching_employee(
         .one(db)
         .await?
         .ok_or_else(|| errors::not_found_error("Employee was not found"))?;
-    if employee.deleted_at.is_some() {
+    if employee.deleted_at.is_some()
+        || employee
+            .ended_on
+            .is_some_and(|ended| ended <= chrono::Local::now().date_naive())
+    {
         return Err(errors::business_conflict(
             "employee_not_active",
             "Employee is not active",

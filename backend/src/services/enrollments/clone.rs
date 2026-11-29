@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, EntityTrait, QueryFilter,
@@ -91,16 +92,33 @@ fn section_sort_key(section: &str) -> (u8, String) {
     }
 }
 
-fn is_eligible_employee(employee: &employees::Model) -> bool {
+/// Un empleado dado de baja (`ended_on` vencido) es inactivo tanto si la baja
+/// ya ocurrió hoy como si es anterior al inicio del año destino.
+fn is_eligible_employee(
+    employee: &employees::Model,
+    today: NaiveDate,
+    target_start: NaiveDate,
+) -> bool {
+    let still_employed = employee
+        .ended_on
+        .is_none_or(|ended| ended > today && ended > target_start);
     employee.deleted_at.is_none()
+        && still_employed
         && matches!(
             employee.employee_type,
             EmployeeType::Teacher | EmployeeType::Coordinator | EmployeeType::Director
         )
 }
 
-fn inactive_reason(employee: &employees::Model) -> &'static str {
-    if employee.deleted_at.is_some() {
+fn inactive_reason(
+    employee: &employees::Model,
+    today: NaiveDate,
+    target_start: NaiveDate,
+) -> &'static str {
+    let ended = employee
+        .ended_on
+        .is_some_and(|ended| ended <= today || ended <= target_start);
+    if employee.deleted_at.is_some() || ended {
         "inactive"
     } else {
         "not_eligible"
@@ -174,6 +192,9 @@ pub(crate) async fn plan_clone(
             "Structure can only be cloned into a planned school year",
         ));
     }
+
+    let today = chrono::Local::now().date_naive();
+    let target_start = target_year.start_date;
 
     let source_courses = courses::Model::list_active_for_year(db, source_year.id).await?;
     let target_courses = courses::Model::list_active_for_year(db, target_year.id).await?;
@@ -395,7 +416,7 @@ pub(crate) async fn plan_clone(
                         continue;
                     };
                     match employee_map.get(&employee_id) {
-                        Some(employee) if is_eligible_employee(employee) => {
+                        Some(employee) if is_eligible_employee(employee, today, target_start) => {
                             if occupied_roles.contains(&employee_id) {
                                 push_teacher_skip(
                                     &mut plan.skipped_conflicting_teachers,
@@ -416,7 +437,7 @@ pub(crate) async fn plan_clone(
                             employee_id,
                             role,
                             employee_name(employee, &person_lookup),
-                            inactive_reason(employee),
+                            inactive_reason(employee, today, target_start),
                         ),
                         None => push_teacher_skip(
                             &mut plan.skipped_inactive_teachers,
@@ -468,14 +489,14 @@ pub(crate) async fn plan_clone(
                 );
                 continue;
             };
-            if !is_eligible_employee(employee) {
+            if !is_eligible_employee(employee, today, target_start) {
                 push_teacher_skip(
                     &mut plan.skipped_inactive_teachers,
                     source_course_id,
                     employee_id,
                     "specialist",
                     employee_name(employee, &person_lookup),
-                    inactive_reason(employee),
+                    inactive_reason(employee, today, target_start),
                 );
                 continue;
             }
