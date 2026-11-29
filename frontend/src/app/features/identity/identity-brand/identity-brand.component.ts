@@ -26,6 +26,7 @@ export function resolvePublicAssetUrl(url: string): string {
 
 @Component({
   selector: 'stl-identity-brand',
+  styleUrl: './identity-brand.component.scss',
   template: `
     <div class="flex items-center gap-3">
       @if (imageSrc(); as src) {
@@ -38,7 +39,7 @@ export function resolvePublicAssetUrl(url: string): string {
           (error)="logoFailed.set(true)" />
       } @else {
         <svg
-          class="size-10 shrink-0 text-(--stl-accent-solid)"
+          class="stl-identity-emblem size-10 shrink-0"
           viewBox="0 0 48 48"
           fill="none"
           stroke="currentColor"

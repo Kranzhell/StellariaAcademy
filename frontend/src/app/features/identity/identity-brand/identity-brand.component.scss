@@ -1,0 +1,6 @@
+/* El emblema de respaldo toma el color del contenedor cuando lo define
+ * (panel de marca del login) y usa el acento del tema en cualquier otro
+ * contexto. Nunca lleva color propio hardcodeado. */
+.stl-identity-emblem {
+  color: var(--stl-identity-emblem, var(--stl-accent-solid));
+}
