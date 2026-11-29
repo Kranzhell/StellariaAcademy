@@ -1,44 +1,25 @@
-# Agent guide for this Loco app
+# Backend — Loco 1.3.1 / SeaORM 2.0.4
 
-This is a [Loco](https://loco.rs) app — **Rails for Rust**. When you are unsure
-how something should work here, the answer is almost always "the way Rails does
-it." Where Loco diverges, it is because Rust forced it.
+Backend Loco con PostgreSQL.Lee primero el `AGENTS.md` de la raíz; el detalle
+operativo vive en las skills canónicas de `.opencode/skills/`.
 
-## Read this first
+- Arquitectura, RBAC (`RequirePermission`, `AuditActor`), transacciones,
+  codegen de entities y tests: skill **`loco-seaorm`**.
+- Reglas de negocio, códigos 409 y boletines: skill **`stellaria-domain`**.
+- Commits, compuertas y Docker: skill **`repo-workflow`**.
+- Búsqueda de código: skill **`code-search`** (MCP `greplm`).
 
-A complete Loco skill ships with this app at **`.claude/skills/loco/`**, matched
-to the exact `loco-rs` version in `Cargo.toml`:
-
-| File | What it gives you |
-|---|---|
-| `.claude/skills/loco/SKILL.md` | start here — the router, `AppContext`, project layout, CLI |
-| `.claude/skills/loco/doctrine.md` | what good Loco code looks like; read before writing any |
-| `.claude/skills/loco/api-index.md` | every public `loco_rs` symbol, generated from rustdoc — **check here before guessing an API name** |
-| `.claude/skills/loco/recipes/` | how to add a model, endpoint, worker, task, mailer, middleware, auth, tests |
-
-If your tool supports Agent Skills, it will load `SKILL.md` automatically. If
-not, read it directly — it is a normal markdown file.
-
-## The three rules that prevent most mistakes
-
-1. **Generate, then edit.** `cargo loco generate <thing>` writes the file *and*
-   the wiring. Rust has no autoloading; hand-wiring is how "the handler exists
-   but 404s" happens.
-2. **Use the batteries.** This app already has an ORM, queue, scheduler, mailer,
-   task runner, storage, cache, and test harness. Adding a crate for something
-   Loco already does is the most common mistake.
-3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
-   call a model method, and render.
-
-## Before you call it done
+Comandos habituales:
 
 ```sh
+cargo loco start
+cargo loco db migrate
+cargo loco db entities
+cargo loco task seed
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-## More
-
-- Docs: <https://loco.rs/docs/>
-- Framework agent guide: <https://loco.rs/AGENTS.md>
+`backend/assets/templates/boletin.typ` es intocable salvo petición explícita.
+No hay skills locales en `backend/` (la antigua copia en `.claude/` se eliminó).
