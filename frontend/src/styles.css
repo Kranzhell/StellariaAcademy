@@ -83,90 +83,98 @@
     accent-color: var(--stl-accent-solid);
     scrollbar-color: var(--stl-border-strong) var(--stl-border-subtle);
 
-    /* Semantic — claro */
-    --stl-canvas: #F5F7F9;
+    /* Semantic — claro: «Estelar y sobrio» */
+    --stl-canvas: #F6F7FB;
     --stl-card: #FFFFFF;
     --stl-raised: #FFFFFF;
     --stl-overlay: #FFFFFF;
-    --stl-sunken: #EEF0F4;
-    --stl-border-subtle: #DFE1E5;
-    --stl-border-strong: #868E9C;
-    --stl-ink: #181B1F;
-    --stl-ink-muted: #51555C;
-    --stl-accent-solid: #2A5FB7;
-    --stl-accent-hover: #1D4A93;
+    --stl-sunken: #EEF1F7;
+    --stl-border-subtle: #E2E6EF;
+    --stl-border-strong: #8A93A8;
+    --stl-ink: #121726;
+    --stl-ink-muted: #525B70;
+    --stl-accent-solid: #2B3D8F;
+    --stl-accent-hover: #1E2C6E;
     --stl-accent-on: #FFFFFF;
-    --stl-accent-text: #2A5FB7;
-    --stl-focus-ring: #3D77D7;
+    --stl-accent-text: #2B3D8F;
+    --stl-focus-ring: #4E67D6;
     --stl-success: #197037;
     --stl-warning: #874E00;
     --stl-danger: #A92227;
     --stl-info: #02629C;
     --stl-danger-solid: #A92227;
-    --stl-scrim: #11161F6B;
-    --stl-info-bg: #E8F3FE;
-    --stl-info-border: #B8DAFA;
-    --stl-danger-bg: #FDECEC;
-    --stl-danger-border-token: #F7BDBD;
+    --stl-scrim: #0C112057;
+    --stl-info-bg: #EAF1FD;
+    --stl-info-border: #C6D8F7;
+    --stl-danger-bg: #FDEDED;
+    --stl-danger-border-token: #F2C6C8;
 
-    /* Academic — claro (19 badges × bg/fg/border) */
-    --badge-grade-excelente-bg: #E8F7EE;
-    --badge-grade-excelente-fg: #135D30;
-    --badge-grade-excelente-border: #B7E4C7;
-    --badge-grade-bien-bg: #E8F3FE;
-    --badge-grade-bien-fg: #0E4F82;
-    --badge-grade-bien-border: #B8DAFA;
-    --badge-grade-regular-bg: #EDF1FD;
-    --badge-grade-regular-fg: #23458A;
-    --badge-grade-regular-border: #C7D6FA;
-    --badge-grade-aceptable-bg: #FEF5E1;
-    --badge-grade-aceptable-fg: #7C4803;
-    --badge-grade-aceptable-border: #F5D692;
-    --badge-final-a-bg: #E8F7EE;
-    --badge-final-a-fg: #135D30;
-    --badge-final-a-border: #B7E4C7;
-    --badge-final-b-bg: #E8F3FE;
-    --badge-final-b-fg: #0E4F82;
-    --badge-final-b-border: #B8DAFA;
-    --badge-final-c-bg: #EDF1FD;
-    --badge-final-c-fg: #23458A;
-    --badge-final-c-border: #C7D6FA;
-    --badge-final-d-bg: #FEF5E1;
-    --badge-final-d-fg: #7C4803;
-    --badge-final-d-border: #F5D692;
-    --badge-final-e-bg: #FDECEC;
-    --badge-final-e-fg: #8F1D22;
-    --badge-final-e-border: #F7BDBD;
-    --badge-progress-initiated-bg: #FEF5E1;
-    --badge-progress-initiated-fg: #7C4803;
-    --badge-progress-initiated-border: #F5D692;
-    --badge-progress-in_progress-bg: #E8F3FE;
-    --badge-progress-in_progress-fg: #0E4F82;
-    --badge-progress-in_progress-border: #B8DAFA;
-    --badge-progress-consolidated-bg: #E8F7EE;
-    --badge-progress-consolidated-fg: #135D30;
-    --badge-progress-consolidated-border: #B7E4C7;
-    --badge-status-draft-bg: #F1F3F6;
-    --badge-status-draft-fg: #474D57;
-    --badge-status-draft-border: #D4D8DF;
-    --badge-status-published-bg: #E8F3FE;
-    --badge-status-published-fg: #0E4F82;
-    --badge-status-published-border: #B8DAFA;
-    --badge-status-closed-bg: #E4E7EE;
-    --badge-status-closed-fg: #252E3F;
-    --badge-status-closed-border: #B5BFD0;
-    --badge-status-cancelled-bg: #FDECEC;
-    --badge-status-cancelled-fg: #8F1D22;
-    --badge-status-cancelled-border: #F7BDBD;
-    --badge-quant-pass-bg: #E8F7EE;
-    --badge-quant-pass-fg: #135D30;
-    --badge-quant-pass-border: #B7E4C7;
-    --badge-quant-attention-bg: #FEF5E1;
-    --badge-quant-attention-fg: #7C4803;
-    --badge-quant-attention-border: #F5D692;
-    --badge-quant-fail-bg: #FDECEC;
-    --badge-quant-fail-fg: #8F1D22;
-    --badge-quant-fail-border: #F7BDBD;
+    /* Identidad — claro */
+    --stl-star: #B6862C;
+    --stl-brand-bg: #151F42;
+    --stl-brand-bg-deep: #0F1733;
+    --stl-brand-ink: #F2F5FC;
+    --stl-brand-muted: #A9B6D3;
+    --stl-brand-border: rgba(255, 255, 255, 0.12);
+
+    /* Academic — claro (19 badges × bg/fg/border, contraste AA verificado) */
+    --badge-grade-excelente-bg: #E9F6EE;
+    --badge-grade-excelente-fg: #145A32;
+    --badge-grade-excelente-border: #BFE3CC;
+    --badge-grade-bien-bg: #EAF1FD;
+    --badge-grade-bien-fg: #1E468C;
+    --badge-grade-bien-border: #C6D8F7;
+    --badge-grade-regular-bg: #EDF0FB;
+    --badge-grade-regular-fg: #303F86;
+    --badge-grade-regular-border: #C9D2F4;
+    --badge-grade-aceptable-bg: #FDF4E3;
+    --badge-grade-aceptable-fg: #7A4706;
+    --badge-grade-aceptable-border: #EED6A5;
+    --badge-final-a-bg: #E9F6EE;
+    --badge-final-a-fg: #145A32;
+    --badge-final-a-border: #BFE3CC;
+    --badge-final-b-bg: #EAF1FD;
+    --badge-final-b-fg: #1E468C;
+    --badge-final-b-border: #C6D8F7;
+    --badge-final-c-bg: #EDF0FB;
+    --badge-final-c-fg: #303F86;
+    --badge-final-c-border: #C9D2F4;
+    --badge-final-d-bg: #FDF4E3;
+    --badge-final-d-fg: #7A4706;
+    --badge-final-d-border: #EED6A5;
+    --badge-final-e-bg: #FDEDED;
+    --badge-final-e-fg: #8E1E24;
+    --badge-final-e-border: #F2C6C8;
+    --badge-progress-initiated-bg: #FDF4E3;
+    --badge-progress-initiated-fg: #7A4706;
+    --badge-progress-initiated-border: #EED6A5;
+    --badge-progress-in_progress-bg: #EAF1FD;
+    --badge-progress-in_progress-fg: #1E468C;
+    --badge-progress-in_progress-border: #C6D8F7;
+    --badge-progress-consolidated-bg: #E9F6EE;
+    --badge-progress-consolidated-fg: #145A32;
+    --badge-progress-consolidated-border: #BFE3CC;
+    --badge-status-draft-bg: #F1F3F8;
+    --badge-status-draft-fg: #4B556B;
+    --badge-status-draft-border: #D6DBE7;
+    --badge-status-published-bg: #EAF1FD;
+    --badge-status-published-fg: #1E468C;
+    --badge-status-published-border: #C6D8F7;
+    --badge-status-closed-bg: #EEF1F6;
+    --badge-status-closed-fg: #33405A;
+    --badge-status-closed-border: #CDD5E3;
+    --badge-status-cancelled-bg: #FDEDED;
+    --badge-status-cancelled-fg: #8E1E24;
+    --badge-status-cancelled-border: #F2C6C8;
+    --badge-quant-pass-bg: #E9F6EE;
+    --badge-quant-pass-fg: #145A32;
+    --badge-quant-pass-border: #BFE3CC;
+    --badge-quant-attention-bg: #FDF4E3;
+    --badge-quant-attention-fg: #7A4706;
+    --badge-quant-attention-border: #EED6A5;
+    --badge-quant-fail-bg: #FDEDED;
+    --badge-quant-fail-fg: #8E1E24;
+    --badge-quant-fail-border: #F2C6C8;
 
     /* Motion */
     --duration-fast: 120ms;
@@ -181,88 +189,96 @@
     color-scheme: dark;
     scrollbar-color: var(--stl-border-strong) var(--stl-sunken);
 
-    --stl-canvas: #171C26;
-    --stl-card: #1F2633;
-    --stl-raised: #283142;
-    --stl-overlay: #323D52;
-    --stl-sunken: #12161F;
-    --stl-border-subtle: #313A4B;
-    --stl-border-strong: #6A768B;
-    --stl-ink: #E1E5EA;
-    --stl-ink-muted: #A8B1C0;
-    --stl-accent-solid: #3B72CE;
-    --stl-accent-hover: #4D82DA;
+    --stl-canvas: #0E1320;
+    --stl-card: #151C2E;
+    --stl-raised: #1D263D;
+    --stl-overlay: #24304D;
+    --stl-sunken: #0A0F1A;
+    --stl-border-subtle: #242E45;
+    --stl-border-strong: #536282;
+    --stl-ink: #E8ECF4;
+    --stl-ink-muted: #99A5BD;
+    --stl-accent-solid: #4E67D6;
+    --stl-accent-hover: #627BE8;
     --stl-accent-on: #FFFFFF;
-    --stl-accent-text: #7AA9FA;
-    --stl-focus-ring: #7AA9FA;
+    --stl-accent-text: #8EA4FF;
+    --stl-focus-ring: #7C96F5;
     --stl-success: #7CE0A3;
     --stl-warning: #F7C972;
     --stl-danger: #FFA8A8;
     --stl-info: #7CC4FA;
     --stl-danger-solid: #D4383D;
-    --stl-scrim: #080B12A6;
-    --stl-info-bg: #15283D;
-    --stl-info-border: #22466B;
-    --stl-danger-bg: #381A1D;
-    --stl-danger-border-token: #662B30;
+    --stl-scrim: #04070E9E;
+    --stl-info-bg: #152741;
+    --stl-info-border: #2E4B7D;
+    --stl-danger-bg: #341A20;
+    --stl-danger-border-token: #6B3038;
 
-    --badge-grade-excelente-bg: #142E22;
-    --badge-grade-excelente-fg: #7CE0A3;
-    --badge-grade-excelente-border: #22543B;
-    --badge-grade-bien-bg: #15283D;
-    --badge-grade-bien-fg: #7CC4FA;
-    --badge-grade-bien-border: #22466B;
-    --badge-grade-regular-bg: #1C2540;
-    --badge-grade-regular-fg: #9DBBFF;
-    --badge-grade-regular-border: #2E3E6B;
-    --badge-grade-aceptable-bg: #332613;
-    --badge-grade-aceptable-fg: #F7C972;
-    --badge-grade-aceptable-border: #5C431D;
-    --badge-final-a-bg: #142E22;
-    --badge-final-a-fg: #7CE0A3;
-    --badge-final-a-border: #22543B;
-    --badge-final-b-bg: #15283D;
-    --badge-final-b-fg: #7CC4FA;
-    --badge-final-b-border: #22466B;
-    --badge-final-c-bg: #1C2540;
-    --badge-final-c-fg: #9DBBFF;
-    --badge-final-c-border: #2E3E6B;
-    --badge-final-d-bg: #332613;
-    --badge-final-d-fg: #F7C972;
-    --badge-final-d-border: #5C431D;
-    --badge-final-e-bg: #381A1D;
-    --badge-final-e-fg: #FFA8A8;
-    --badge-final-e-border: #662B30;
-    --badge-progress-initiated-bg: #332613;
-    --badge-progress-initiated-fg: #F7C972;
-    --badge-progress-initiated-border: #5C431D;
-    --badge-progress-in_progress-bg: #15283D;
-    --badge-progress-in_progress-fg: #7CC4FA;
-    --badge-progress-in_progress-border: #22466B;
-    --badge-progress-consolidated-bg: #142E22;
-    --badge-progress-consolidated-fg: #7CE0A3;
-    --badge-progress-consolidated-border: #22543B;
-    --badge-status-draft-bg: #242933;
-    --badge-status-draft-fg: #B4BBC6;
-    --badge-status-draft-border: #3B4250;
-    --badge-status-published-bg: #15283D;
-    --badge-status-published-fg: #7CC4FA;
-    --badge-status-published-border: #22466B;
-    --badge-status-closed-bg: #2C3242;
-    --badge-status-closed-fg: #D0D8E8;
-    --badge-status-closed-border: #4A546E;
-    --badge-status-cancelled-bg: #381A1D;
-    --badge-status-cancelled-fg: #FFA8A8;
-    --badge-status-cancelled-border: #662B30;
-    --badge-quant-pass-bg: #142E22;
-    --badge-quant-pass-fg: #7CE0A3;
-    --badge-quant-pass-border: #22543B;
-    --badge-quant-attention-bg: #332613;
-    --badge-quant-attention-fg: #F7C972;
-    --badge-quant-attention-border: #5C431D;
-    --badge-quant-fail-bg: #381A1D;
-    --badge-quant-fail-fg: #FFA8A8;
-    --badge-quant-fail-border: #662B30;
+    /* Identidad — oscuro */
+    --stl-star: #E2B75B;
+    --stl-brand-bg: #11182B;
+    --stl-brand-bg-deep: #0B101D;
+    --stl-brand-ink: #EDF1FA;
+    --stl-brand-muted: #8E9CB8;
+    --stl-brand-border: rgba(142, 164, 255, 0.14);
+
+    --badge-grade-excelente-bg: #122B22;
+    --badge-grade-excelente-fg: #86E2AF;
+    --badge-grade-excelente-border: #275A41;
+    --badge-grade-bien-bg: #152741;
+    --badge-grade-bien-fg: #A8C4FF;
+    --badge-grade-bien-border: #2E4B7D;
+    --badge-grade-regular-bg: #1B2542;
+    --badge-grade-regular-fg: #AEC0FF;
+    --badge-grade-regular-border: #37467A;
+    --badge-grade-aceptable-bg: #33270F;
+    --badge-grade-aceptable-fg: #F5CD82;
+    --badge-grade-aceptable-border: #604A22;
+    --badge-final-a-bg: #122B22;
+    --badge-final-a-fg: #86E2AF;
+    --badge-final-a-border: #275A41;
+    --badge-final-b-bg: #152741;
+    --badge-final-b-fg: #A8C4FF;
+    --badge-final-b-border: #2E4B7D;
+    --badge-final-c-bg: #1B2542;
+    --badge-final-c-fg: #AEC0FF;
+    --badge-final-c-border: #37467A;
+    --badge-final-d-bg: #33270F;
+    --badge-final-d-fg: #F5CD82;
+    --badge-final-d-border: #604A22;
+    --badge-final-e-bg: #341A20;
+    --badge-final-e-fg: #FFB0B5;
+    --badge-final-e-border: #6B3038;
+    --badge-progress-initiated-bg: #33270F;
+    --badge-progress-initiated-fg: #F5CD82;
+    --badge-progress-initiated-border: #604A22;
+    --badge-progress-in_progress-bg: #152741;
+    --badge-progress-in_progress-fg: #A8C4FF;
+    --badge-progress-in_progress-border: #2E4B7D;
+    --badge-progress-consolidated-bg: #122B22;
+    --badge-progress-consolidated-fg: #86E2AF;
+    --badge-progress-consolidated-border: #275A41;
+    --badge-status-draft-bg: #222B3E;
+    --badge-status-draft-fg: #BEC8DC;
+    --badge-status-draft-border: #3A465F;
+    --badge-status-published-bg: #152741;
+    --badge-status-published-fg: #A8C4FF;
+    --badge-status-published-border: #2E4B7D;
+    --badge-status-closed-bg: #252D42;
+    --badge-status-closed-fg: #CBD5E8;
+    --badge-status-closed-border: #414D6B;
+    --badge-status-cancelled-bg: #341A20;
+    --badge-status-cancelled-fg: #FFB0B5;
+    --badge-status-cancelled-border: #6B3038;
+    --badge-quant-pass-bg: #122B22;
+    --badge-quant-pass-fg: #86E2AF;
+    --badge-quant-pass-border: #275A41;
+    --badge-quant-attention-bg: #33270F;
+    --badge-quant-attention-fg: #F5CD82;
+    --badge-quant-attention-border: #604A22;
+    --badge-quant-fail-bg: #341A20;
+    --badge-quant-fail-fg: #FFB0B5;
+    --badge-quant-fail-border: #6B3038;
   }
 
   ::selection {
@@ -404,6 +420,36 @@
   .stl-badge--quant-pass { background: var(--badge-quant-pass-bg); color: var(--badge-quant-pass-fg); border-color: var(--badge-quant-pass-border); }
   .stl-badge--quant-attention { background: var(--badge-quant-attention-bg); color: var(--badge-quant-attention-fg); border-color: var(--badge-quant-attention-border); }
   .stl-badge--quant-fail { background: var(--badge-quant-fail-bg); color: var(--badge-quant-fail-fg); border-color: var(--badge-quant-fail-border); }
+
+  /* Base reutilizable de tablas: se adopta de forma progresiva (Fase 3).
+   * Está en @layer base para que las utilities de cada feature puedan
+   * sobrescribirla sin cambiar el markup existente. */
+  .stl-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--stl-ink);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .stl-table thead {
+    background: var(--stl-sunken);
+    color: var(--stl-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .stl-table :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--stl-border-subtle);
+    text-align: left;
+  }
+  .stl-table tbody tr {
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .stl-table tbody tr:hover {
+    background: color-mix(in srgb, var(--stl-sunken) 55%, transparent);
+  }
 }
 
 /* ---------------------------------------------------------------------------
