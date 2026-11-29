@@ -3,7 +3,7 @@
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex flex-col gap-1">
         <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Identidad · Accesos</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Usuarios</h1>
+        <h1 class="font-display text-3xl font-semibold tracking-tight text-(--stl-ink) md:text-4xl">Usuarios</h1>
         <p class="text-sm text-(--stl-ink-muted)">
           Cuentas de acceso del personal. Crea accesos y restablece contraseñas sin depender del correo.
         </p>
@@ -71,8 +71,8 @@
   } @else {
     <!-- Escritorio: tabla densa a todo el ancho disponible. -->
     <div class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-(--stl-sunken) text-xs uppercase tracking-wide text-(--stl-ink-muted)">
+      <table class="stl-table w-full">
+        <thead>
           <tr>
             <th scope="col" class="px-3 py-2.5 font-medium">Usuario</th>
             <th scope="col" class="px-3 py-2.5 font-medium">Empleado / Persona</th>

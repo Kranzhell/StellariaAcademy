@@ -6,7 +6,7 @@
       <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div class="flex flex-col gap-1">
           <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
-          <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Matrículas</h1>
+          <h1 class="font-display text-3xl font-semibold tracking-tight text-(--stl-ink) md:text-4xl">Matrículas</h1>
         </div>
         <!-- Una sola acción primaria; el resto son contextuales y jerárquicas. -->
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -56,7 +56,7 @@
 
     <form
       [formGroup]="filterForm"
-      class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-strong) rounded-xl p-4"
+      class="flex flex-col gap-3 bg-(--stl-card) border border-(--stl-border-subtle) rounded-xl p-4"
       aria-label="Filtros de matrículas">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-(--stl-ink-muted)">Filtros</h2>
@@ -112,13 +112,13 @@
         </button>
       </div>
     } @else if (isEmpty()) {
-      <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+      <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <stl-icon name="how_to_reg" class="text-3xl block mb-2 opacity-60" />
         <p class="font-medium text-(--stl-ink)">No hay matrículas registradas todavía</p>
         <p class="text-sm mt-1">Pídele al director o coordinador que cree la primera matrícula del año escolar.</p>
       </div>
     } @else if (hasNoMatches()) {
-      <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+      <div data-testid="no-matches" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
         <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
         <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
         <p class="text-sm mt-1">Prueba con otro término o limpia la búsqueda.</p>
@@ -132,10 +132,10 @@
       </div>
     } @else {
       <!-- Escritorio: tabla densa a ancho fluido. -->
-      <div data-testid="desktop-table" class="hidden md:block overflow-x-auto border border-(--stl-border-strong) rounded-xl bg-(--stl-card)">
-        <table class="w-full border-collapse text-sm">
+      <div data-testid="desktop-table" class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
+        <table class="stl-table w-full">
           <caption class="sr-only">Matrículas registradas</caption>
-          <thead class="bg-(--stl-sunken)">
+          <thead>
             <tr>
               <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Código</th>
               <th scope="col" class="px-3 py-2 text-left text-xs uppercase tracking-wider text-(--stl-ink-muted)">Estudiante</th>

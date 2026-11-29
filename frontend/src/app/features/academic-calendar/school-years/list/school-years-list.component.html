@@ -4,7 +4,7 @@
       ← Calendario académico
     </a>
     <div class="flex items-center justify-between gap-4 flex-wrap">
-      <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Años escolares</h1>
+      <h1 class="font-display text-3xl font-semibold tracking-tight text-(--stl-ink) md:text-4xl">Años escolares</h1>
       @if (canManage()) {
       <button
         type="button"
@@ -36,10 +36,10 @@
   </div>
   } @else {
     <!-- Tabla densa (escritorio ≥ 768px, ancho completo) -->
-    <div data-testid="school-years-table" class="hidden md:block overflow-x-auto border border-(--stl-border-subtle) rounded-xl bg-(--stl-card)">
-      <table class="w-full border-collapse text-sm">
+    <div data-testid="school-years-table" class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
+      <table class="stl-table w-full">
         <thead>
-          <tr class="text-xs uppercase tracking-wide text-(--stl-ink-muted) bg-(--stl-sunken)">
+          <tr>
             <th scope="col" class="text-left font-semibold px-4 py-2.5">Año</th>
             <th scope="col" class="text-left font-semibold px-4 py-2.5">Rango de fechas</th>
             <th scope="col" class="text-left font-semibold px-4 py-2.5">Lapsos</th>

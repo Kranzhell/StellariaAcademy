@@ -3,7 +3,7 @@
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div class="flex flex-col gap-1">
         <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Directorio</p>
-        <h1 class="text-3xl md:text-4xl font-sans font-semibold text-(--stl-ink)">Estudiantes</h1>
+        <h1 class="font-display text-3xl font-semibold tracking-tight text-(--stl-ink) md:text-4xl">Estudiantes</h1>
       </div>
       @if (canManage()) {
       <a
@@ -54,13 +54,13 @@
     </button>
   </div>
   } @else if (isEmpty()) {
-  <div data-testid="empty" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+  <div data-testid="empty" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
     <stl-icon name="school" class="text-3xl block mb-2 opacity-60" />
     <p class="font-medium text-(--stl-ink)">No hay estudiantes registrados todavía</p>
     <p class="text-sm mt-1">Empieza creando el primero con el botón superior.</p>
   </div>
   } @else if (hasNoMatches()) {
-  <div data-testid="no-matches" class="border border-dashed border-(--stl-border-strong) rounded-xl p-8 text-center text-(--stl-ink-muted)">
+  <div data-testid="no-matches" class="border border-dashed border-(--stl-border-subtle) rounded-xl p-8 text-center text-(--stl-ink-muted)">
     <stl-icon name="search_off" class="text-3xl block mb-2 opacity-60" />
     <p class="font-medium text-(--stl-ink)">No hay coincidencias para «{{ searchTerm() }}»</p>
     <button
@@ -73,8 +73,8 @@
   </div>
   } @else {
     <div class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-(--stl-sunken) text-xs uppercase tracking-wide text-(--stl-ink-muted)">
+      <table class="stl-table w-full">
+        <thead>
           <tr>
             <th scope="col" class="px-4 py-3 font-medium">Código</th>
             <th scope="col" class="px-4 py-3 font-medium">Estudiante</th>
