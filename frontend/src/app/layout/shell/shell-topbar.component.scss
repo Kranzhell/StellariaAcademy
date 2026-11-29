@@ -18,7 +18,7 @@
   min-height: var(--stl-topbar-height);
   box-sizing: border-box;
   padding-inline: 16px;
-  background: var(--stl-raised);
+  background: var(--stl-card);
   border-block-end: 1px solid var(--stl-border-subtle);
 }
 
@@ -66,11 +66,25 @@
 
 .stl-breadcrumb-current {
   color: var(--stl-ink);
+  font-family: var(--font-display);
   font-weight: 650;
+
+  /* Acento decorativo puro CSS: no añade texto al breadcrumb. */
+  &::before {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--stl-star);
+    content: '';
+    vertical-align: 0.1em;
+  }
 }
 
 .stl-breadcrumb-sep {
   flex: none;
+  color: var(--stl-border-strong);
   font-size: 12px;
 }
 

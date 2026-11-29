@@ -1,5 +1,5 @@
 :host {
-  --stl-topbar-height: 64px;
+  --stl-topbar-height: 56px;
 
   display: block;
   min-block-size: 100dvh;
@@ -22,7 +22,7 @@
   width: 240px;
   block-size: 100dvh;
   flex-direction: column;
-  background: var(--stl-raised);
+  background: var(--stl-card);
   border-inline-end: 1px solid var(--stl-border-subtle);
   overflow: hidden auto;
   transition: width var(--duration-base) var(--ease-out),
@@ -112,9 +112,10 @@
   border: 0;
   background: transparent;
   color: var(--stl-ink-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   text-align: left;
   text-transform: uppercase;
   cursor: pointer;
@@ -149,9 +150,23 @@
   }
 
   &.stl-nav-active {
-    background: var(--stl-info-bg);
+    background: color-mix(in srgb, var(--stl-accent-solid) 8%, var(--stl-card));
     color: var(--stl-accent-text);
     font-weight: 650;
+
+    &::before {
+      position: absolute;
+      inset-block: 6px;
+      inset-inline-start: 0;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--stl-accent-solid);
+      content: '';
+    }
+
+    .stl-nav-icon {
+      color: var(--stl-star);
+    }
   }
 }
 
@@ -230,7 +245,7 @@
     z-index: 35;
     inset-inline-start: calc(100% + 8px);
     padding: 6px 10px;
-    border: 1px solid var(--stl-border-subtle);
+    border: 1px solid var(--stl-brand-border);
     border-radius: 6px;
     background: var(--stl-overlay);
     color: var(--stl-ink);

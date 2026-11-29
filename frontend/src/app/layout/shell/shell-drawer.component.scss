@@ -15,7 +15,7 @@
   display: flex;
   width: min(300px, 85vw);
   flex-direction: column;
-  background: var(--stl-raised);
+  background: var(--stl-card);
   border-inline-end: 1px solid var(--stl-border-subtle);
   box-shadow: 8px 0 32px var(--stl-scrim);
   animation: stl-drawer-in var(--duration-base) var(--ease-out);
