@@ -30,17 +30,31 @@
       <ng-container *ngTemplateOutlet="navList; context: { navScope: 'sidebar' }"></ng-container>
     </nav>
 
-    <button
-      type="button"
-      class="stl-collapse"
-      (click)="toggleCollapsed()"
-      [attr.aria-label]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'"
-      [attr.data-tooltip]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'">
-      <stl-icon [name]="collapsed() ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left'" class="text-lg" />
-      @if (!collapsed()) {
-        <span>Colapsar menú</span>
+    <div class="stl-sidebar-footer">
+      @if (currentUser(); as user) {
+        <div class="stl-sidebar-user">
+          <span class="stl-sidebar-user__initials" aria-hidden="true">
+            {{ user.email.slice(0, 2).toUpperCase() }}
+          </span>
+          <span class="stl-sidebar-user__info">
+            <span class="stl-sidebar-user__email">{{ user.email }}</span>
+            <span class="stl-sidebar-user__role">{{ roleLabel(user.role) }}</span>
+          </span>
+        </div>
       }
-    </button>
+
+      <button
+        type="button"
+        class="stl-collapse"
+        (click)="toggleCollapsed()"
+        [attr.aria-label]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'"
+        [attr.data-tooltip]="collapsed() ? 'Expandir navegación' : 'Colapsar navegación'">
+        <stl-icon [name]="collapsed() ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left'" class="text-lg" />
+        @if (!collapsed()) {
+          <span>Colapsar menú</span>
+        }
+      </button>
+    </div>
   </aside>
 
   <div class="stl-shell-body">

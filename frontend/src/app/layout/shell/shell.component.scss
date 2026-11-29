@@ -91,14 +91,18 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 8px;
+  gap: 0;
+  padding: 12px 10px;
 }
 
 .stl-nav-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+
+  & + & {
+    margin-top: 16px;
+  }
 }
 
 .stl-nav-group-label {
@@ -107,15 +111,15 @@
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 0 10px;
   border: 0;
   background: transparent;
   color: var(--stl-ink-muted);
   font-family: var(--font-display);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
   cursor: pointer;
@@ -133,40 +137,66 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 8px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   color: var(--stl-ink-muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
   transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
 
   &:hover {
-    background: var(--stl-sunken);
+    background: color-mix(in srgb, var(--stl-ink) 4%, transparent);
     color: var(--stl-ink);
   }
 
   &.stl-nav-active {
-    background: color-mix(in srgb, var(--stl-accent-solid) 8%, var(--stl-card));
+    background: color-mix(in srgb, var(--stl-accent-solid) 10%, var(--stl-card));
+    border-color: color-mix(in srgb, var(--stl-accent-solid) 18%, transparent);
     color: var(--stl-accent-text);
-    font-weight: 650;
+    font-weight: 600;
 
     &::before {
       position: absolute;
       inset-block: 6px;
-      inset-inline-start: 0;
+      inset-inline-start: 4px;
       width: 3px;
-      border-radius: 0 3px 3px 0;
+      border-radius: 999px;
       background: var(--stl-accent-solid);
       content: '';
     }
 
     .stl-nav-icon {
       color: var(--stl-star);
+      font-size: 19px;
     }
+  }
+}
+
+/* Acordeones: encabezados discretos de micro-sección, sin aspecto de botón. */
+.stl-nav-accordion {
+  min-height: 30px;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  &:hover {
+    background: color-mix(in srgb, var(--stl-ink) 4%, transparent);
+    color: var(--stl-accent-text);
+  }
+
+  &.stl-nav-ancestor-active {
+    background: transparent;
+    color: var(--stl-accent-text);
   }
 }
 
@@ -183,11 +213,20 @@
 /* Un solo icono rotado: transición suave compartida por ítems y grupos. */
 .stl-nav-chevron {
   margin-inline-start: auto;
-  transition: transform var(--duration-fast) var(--ease-out);
+  font-size: 14px;
+  opacity: 0.45;
+  transition: transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 
   &--open {
+    opacity: 1;
     transform: rotate(90deg);
   }
+}
+
+.stl-nav-link:hover .stl-nav-chevron,
+.stl-nav-group-label:hover .stl-nav-chevron {
+  opacity: 1;
 }
 
 .stl-nav-icon {
@@ -196,24 +235,80 @@
   line-height: 1;
 }
 
+.stl-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-block-start: 1px solid var(--stl-border-subtle);
+}
+
+.stl-sidebar-user {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--stl-ink) 3%, transparent);
+
+  &__initials {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--stl-accent-solid) 14%, var(--stl-card));
+    color: var(--stl-accent-text);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  &__info {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  &__email {
+    overflow: hidden;
+    color: var(--stl-ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__role {
+    color: var(--stl-ink-muted);
+    font-size: 10.5px;
+  }
+}
+
 .stl-collapse {
   display: flex;
+  width: 100%;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  margin: auto 8px 8px;
-  padding: 0 12px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--stl-border-subtle);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--stl-card);
   color: var(--stl-ink-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 
   &:hover {
-    color: var(--stl-ink);
+    background: color-mix(in srgb, var(--stl-ink) 4%, transparent);
     border-color: var(--stl-border-strong);
+    color: var(--stl-ink);
   }
 }
 
@@ -222,20 +317,56 @@
   .stl-nav-chevron,
   .stl-nav-group-label span,
   .stl-collapse span,
-  .stl-brand-text {
+  .stl-brand-text,
+  .stl-sidebar-user {
     display: none;
   }
 
   .stl-sidebar-header,
   .stl-collapse {
     justify-content: center;
-    padding-inline: 8px;
+    padding-inline: 0;
   }
 
-  .stl-nav-link,
+  .stl-nav {
+    padding-inline: 6px;
+  }
+
+  .stl-sidebar-footer {
+    padding-inline: 6px;
+  }
+
+  .stl-nav-link {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    margin-inline: auto;
+    padding: 0;
+    justify-content: center;
+  }
+
   .stl-nav-group-label {
     justify-content: center;
     padding: 0;
+  }
+
+  .stl-nav-group + .stl-nav-group {
+    margin-top: 16px;
+  }
+
+  .stl-nav-group + .stl-nav-group::before {
+    display: block;
+    width: 20px;
+    height: 1px;
+    margin: 0 auto 12px;
+    background: var(--stl-border-subtle);
+    content: '';
+  }
+
+  .stl-collapse {
+    width: 40px;
+    min-height: 40px;
+    margin-inline: auto;
   }
 
   /* Tooltip accesible solo en modo rail: hover y focus-visible. */
