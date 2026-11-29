@@ -2,10 +2,8 @@
 # entrypoint. El build local usa .docker-build/ con su propio .dockerignore.
 .git/
 .github/
-.agents/
 .opencode/
 .greplm/
-.hallmark/
 
 # Referencias y documentación (incluye archivos sin trackear en docs/pdf).
 docs/
@@ -38,8 +36,6 @@ frontend/.angular/
 # No necesarios en la imagen.
 tools/
 README.md
-AGENTS.md
+**/AGENTS.md
 SECURITY.md
-locors.md
-skills-lock.json
 docker-compose*.yml
