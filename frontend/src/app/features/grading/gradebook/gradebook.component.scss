@@ -261,3 +261,147 @@
   border-block-start: 1px solid var(--stl-border-subtle);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── Acabado de trabajo: densidad, matriz y resumen en vivo ───────────── */
+
+.stl-gradebook-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.stl-density-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.stl-density {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 9px;
+  background: var(--stl-sunken);
+}
+
+.stl-density__option {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: var(--stl-card);
+    color: var(--stl-ink);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.stl-grade-table thead th {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  border-block-end: 1px solid var(--stl-border-strong);
+  background: var(--stl-sunken);
+  font-variant-numeric: tabular-nums;
+}
+
+.stl-grade-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--stl-ink) 3%, transparent);
+}
+
+.stl-grade-table tbody tr:hover :is(.stl-col-num, .stl-col-name) {
+  background: var(--stl-card);
+}
+
+.stl-gradebook--compact .stl-grade-table :is(th, td) {
+  padding-block: 4px;
+  padding-inline: 8px;
+}
+
+.stl-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--stl-border-subtle);
+  border-radius: 10px;
+  background: var(--stl-sunken);
+}
+
+.stl-summary-bar__label {
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stl-summary-bar__total {
+  margin-inline-start: auto;
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+}
+
+.stl-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stl-summary-pill--e {
+  background: var(--badge-grade-excelente-bg);
+  color: var(--badge-grade-excelente-fg);
+  border-color: var(--badge-grade-excelente-border);
+}
+
+.stl-summary-pill--b {
+  background: var(--badge-grade-bien-bg);
+  color: var(--badge-grade-bien-fg);
+  border-color: var(--badge-grade-bien-border);
+}
+
+.stl-summary-pill--r {
+  background: var(--badge-grade-regular-bg);
+  color: var(--badge-grade-regular-fg);
+  border-color: var(--badge-grade-regular-border);
+}
+
+.stl-summary-pill--a {
+  background: var(--badge-grade-aceptable-bg);
+  color: var(--badge-grade-aceptable-fg);
+  border-color: var(--badge-grade-aceptable-border);
+}
+
+.stl-summary-pill--i {
+  background: var(--badge-progress-initiated-bg);
+  color: var(--badge-progress-initiated-fg);
+  border-color: var(--badge-progress-initiated-border);
+}
+
+.stl-summary-pill--p {
+  background: var(--badge-progress-in_progress-bg);
+  color: var(--badge-progress-in_progress-fg);
+  border-color: var(--badge-progress-in_progress-border);
+}
+
+.stl-summary-pill--c {
+  background: var(--badge-progress-consolidated-bg);
+  color: var(--badge-progress-consolidated-fg);
+  border-color: var(--badge-progress-consolidated-border);
+}

@@ -94,6 +94,8 @@ export class GradebookComponent implements OnInit {
 
   protected readonly payload = signal<GradebookResponse | null>(null);
   protected readonly grades = signal<GradeResponse[]>([]);
+  /** Densidad local de la matriz: solo cambia padding, nunca datos ni selects. */
+  protected readonly compact = signal(false);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   /** Deep-link con materia pero sin lapsos configurados: aviso informativo. */
@@ -159,6 +161,32 @@ export class GradebookComponent implements OnInit {
       expected: payload.evaluations.length * payload.enrollments.length,
       drafts: payload.draft_evaluations?.length ?? 0,
     };
+  });
+
+  /** Distribución EBRA en memoria sobre las notas vigentes ya cargadas. */
+  protected readonly ebraCounts = computed(() => {
+    const counts: Record<QualitativeEbra, number> = { E: 0, B: 0, R: 0, A: 0 };
+    for (const grade of this.grades()) {
+      if (grade.voided_at) continue;
+      const letter = grade.qualitative_ebra;
+      if (letter) counts[letter] += 1;
+    }
+    return counts;
+  });
+
+  /** Conteo equivalente para el régimen descriptivo de Preescolar. */
+  protected readonly progressCounts = computed(() => {
+    const counts: Record<DescriptiveProgress, number> = {
+      initiated: 0,
+      in_progress: 0,
+      consolidated: 0,
+    };
+    for (const grade of this.grades()) {
+      if (grade.voided_at) continue;
+      const progress = grade.descriptive_progress;
+      if (progress) counts[progress] += 1;
+    }
+    return counts;
   });
 
   /**

@@ -1,4 +1,4 @@
-<section class="stl-gradebook flex flex-col gap-5">
+<section class="stl-gradebook flex flex-col gap-5" [class.stl-gradebook--compact]="compact()">
   <header class="flex flex-col gap-2">
     @if (auditMode()) {
       <p data-testid="audit-breadcrumb" class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">
@@ -151,7 +151,25 @@
       </label>
     }
 
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="stl-density-bar">
+      <div class="stl-density" role="group" aria-label="Densidad de la planilla">
+        <button
+          type="button"
+          class="stl-density__option"
+          [attr.aria-pressed]="!compact()"
+          (click)="compact.set(false)">
+          Cómoda
+        </button>
+        <button
+          type="button"
+          class="stl-density__option"
+          [attr.aria-pressed]="compact()"
+          (click)="compact.set(true)">
+          Compacta
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
       @if (effectiveCanWrite()) {
         <button
           type="button"
@@ -172,6 +190,7 @@
           </button>
         }
       }
+      </div>
     </div>
   }
 
@@ -359,6 +378,22 @@
             }
           </tbody>
         </table>
+      </div>
+
+      <div class="stl-summary-bar" data-testid="gradebook-summary">
+        @if (regime() === 'descriptive') {
+          <span class="stl-summary-bar__label">Progreso cargado</span>
+          <span class="stl-summary-pill stl-summary-pill--i">I {{ progressCounts().initiated }}</span>
+          <span class="stl-summary-pill stl-summary-pill--p">P {{ progressCounts().in_progress }}</span>
+          <span class="stl-summary-pill stl-summary-pill--c">C {{ progressCounts().consolidated }}</span>
+        } @else {
+          <span class="stl-summary-bar__label">Distribución EBRA</span>
+          <span class="stl-summary-pill stl-summary-pill--e">E {{ ebraCounts().E }}</span>
+          <span class="stl-summary-pill stl-summary-pill--b">B {{ ebraCounts().B }}</span>
+          <span class="stl-summary-pill stl-summary-pill--r">R {{ ebraCounts().R }}</span>
+          <span class="stl-summary-pill stl-summary-pill--a">A {{ ebraCounts().A }}</span>
+        }
+        <span class="stl-summary-bar__total tabular-nums">{{ grades().length }} notas registradas</span>
       </div>
 
       <!-- Vista móvil regime-aware: tarjetas, sin scroll horizontal -->
