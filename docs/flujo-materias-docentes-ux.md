@@ -480,34 +480,40 @@ flowchart LR
 
 ### Frontend (SAGAC-WEB)
 
+Nombres históricos del frontend previo a la reescritura; se listan como
+equivalencias de dominio, no como rutas del árbol actual (`frontend/src/`).
+
 | Archivo | Propósito |
 |---------|-----------|
-| [`subjects.component.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/subjects/subjects.component.ts) | Lógica de materias |
-| [`subjects.component.html`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/subjects/subjects.component.html) | Template de materias |
-| [`employees.component.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/employees/employees.component.ts) | Lógica de empleados (wizard) |
-| [`employees.component.html`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/employees/employees.component.html) | Template de empleados |
-| [`courses.component.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/courses/courses.component.ts) | Lógica de cursos |
-| [`courses.component.html`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/courses/courses.component.html) | Template de cursos |
-| [`assignments.component.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/assignments/assignments.component.ts) | Lógica de asignaciones |
-| [`assignments.component.html`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/components/assignments/assignments.component.html) | Template de asignaciones |
-| [`admin-api.service.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/services/admin-api.service.ts) | Servicio API del admin |
-| [`api.service.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/core/services/api.service.ts) | Servicio API base (HTTP) |
-| [`models.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/core/data/models.ts) | Interfaces TypeScript |
-| [`admin.models.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/models/admin.models.ts) | Modelos exclusivos de admin |
-| [`admin.routes.ts`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/admin.routes.ts) | Rutas del módulo admin |
-| [`admin-layout.component.html`](file:///home/kohl/Documentos/TEG/SAGAC-WEB/src/app/domains/admin/pages/admin-layout.component.html) | Sidebar de navegación |
+| `subjects.component.ts` | Lógica de materias |
+| `subjects.component.html` | Template de materias |
+| `employees.component.ts` | Lógica de empleados (wizard) |
+| `employees.component.html` | Template de empleados |
+| `courses.component.ts` | Lógica de cursos |
+| `courses.component.html` | Template de cursos |
+| `assignments.component.ts` | Lógica de asignaciones |
+| `assignments.component.html` | Template de asignaciones |
+| `admin-api.service.ts` | Servicio API del admin |
+| `api.service.ts` | Servicio API base (HTTP) |
+| `models.ts` | Interfaces TypeScript |
+| `admin.models.ts` | Modelos exclusivos de admin |
+| `admin.routes.ts` | Rutas del módulo admin |
+| `admin-layout.component.html` | Sidebar de navegación |
 
 ### Backend (SAGAC-API)
 
+Nombres históricos del backend Axum previo a la reescritura; el código vigente
+vive en `backend/src/` sobre Loco y SeaORM.
+
 | Archivo | Propósito |
 |---------|-----------|
-| [`materias.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/entities/materias.rs) | Entidad SeaORM de materias |
-| [`empleados.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/entities/empleados.rs) | Entidad SeaORM de empleados |
-| [`cursos.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/entities/cursos.rs) | Entidad SeaORM de cursos |
-| [`asignacion_especialistas.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/entities/asignacion_especialistas.rs) | Entidad SeaORM de asignaciones |
-| [`academic/routes.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/academic/routes.rs) | Handlers Rocket de materias/cursos/asignaciones |
-| [`academic/services.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/academic/services.rs) | Lógica de negocio académica |
-| [`academic/dtos.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/academic/dtos.rs) | DTOs de validación y respuesta |
-| [`staff/routes.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/staff/routes.rs) | Handlers Rocket de empleados |
-| [`staff/services.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/staff/services.rs) | Lógica de negocio de personal |
-| [`staff/dtos.rs`](file:///home/kohl/Documentos/TEG/SAGAC-API/src/modules/staff/dtos.rs) | DTOs de validación de empleados |
+| `materias.rs` | Entidad SeaORM de materias |
+| `empleados.rs` | Entidad SeaORM de empleados |
+| `cursos.rs` | Entidad SeaORM de cursos |
+| `asignacion_especialistas.rs` | Entidad SeaORM de asignaciones |
+| `academic/routes.rs` | Handlers Rocket de materias/cursos/asignaciones |
+| `academic/services.rs` | Lógica de negocio académica |
+| `academic/dtos.rs` | DTOs de validación y respuesta |
+| `staff/routes.rs` | Handlers Rocket de empleados |
+| `staff/services.rs` | Lógica de negocio de personal |
+| `staff/dtos.rs` | DTOs de validación de empleados |
