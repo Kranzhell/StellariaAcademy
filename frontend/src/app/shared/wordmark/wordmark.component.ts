@@ -24,4 +24,6 @@ import { Component, Input } from '@angular/core';
 })
 export class WordmarkComponent {
   @Input() size: 'sm' | 'lg' = 'sm';
+  /** En rail se oculta el bloque de texto y queda solo el emblema. */
+  @Input() compact = false;
 }

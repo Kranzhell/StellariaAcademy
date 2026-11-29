@@ -142,7 +142,7 @@
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: var(--stl-ink-muted);
+  color: var(--stl-ink);
   font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
@@ -178,32 +178,11 @@
   }
 }
 
-/* Acordeones: encabezados discretos de micro-sección, sin aspecto de botón. */
-.stl-nav-accordion {
-  min-height: 30px;
-  background: transparent;
-  color: var(--stl-ink-muted);
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-
-  &:hover {
-    background: color-mix(in srgb, var(--stl-ink) 4%, transparent);
-    color: var(--stl-accent-text);
-  }
-
-  &.stl-nav-ancestor-active {
-    background: transparent;
-    color: var(--stl-accent-text);
-  }
-}
-
-/* Padre con un hijo activo: tono acento sin competir con la píldora del hijo. */
+/* Los acordeones con ícono (Calendario, Matrícula, Directorio) son ítems
+ * normales: heredan tipografía y altura de .stl-nav-link, sin mayúsculas. */
 .stl-nav-ancestor-active {
   color: var(--stl-accent-text);
-  font-weight: 650;
+  font-weight: 500;
 
   &:hover {
     color: var(--stl-accent-text);
@@ -237,66 +216,22 @@
 
 .stl-sidebar-footer {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px;
-  border-block-start: 1px solid var(--stl-border-subtle);
-}
-
-.stl-sidebar-user {
-  display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--stl-ink) 3%, transparent);
-
-  &__initials {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--stl-accent-solid) 14%, var(--stl-card));
-    color: var(--stl-accent-text);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  &__info {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  &__email {
-    overflow: hidden;
-    color: var(--stl-ink);
-    font-size: 12px;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__role {
-    color: var(--stl-ink-muted);
-    font-size: 10.5px;
-  }
+  padding: 10px;
+  border-block-start: 1px solid var(--stl-border-subtle);
 }
 
 .stl-collapse {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 8px;
   min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--stl-border-subtle);
+  padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: 9px;
-  background: var(--stl-card);
+  background: transparent;
   color: var(--stl-ink-muted);
   font-size: 12px;
   font-weight: 500;
@@ -307,7 +242,7 @@
 
   &:hover {
     background: color-mix(in srgb, var(--stl-ink) 4%, transparent);
-    border-color: var(--stl-border-strong);
+    border-color: var(--stl-border-subtle);
     color: var(--stl-ink);
   }
 }
@@ -315,10 +250,9 @@
 .stl-sidebar--rail {
   .stl-nav-text,
   .stl-nav-chevron,
-  .stl-nav-group-label span,
+  .stl-nav-group-label,
   .stl-collapse span,
-  .stl-brand-text,
-  .stl-sidebar-user {
+  .stl-brand-text {
     display: none;
   }
 
@@ -356,17 +290,26 @@
 
   .stl-nav-group + .stl-nav-group::before {
     display: block;
-    width: 20px;
+    width: 24px;
     height: 1px;
-    margin: 0 auto 12px;
+    margin: 8px auto;
     background: var(--stl-border-subtle);
     content: '';
   }
 
+  .stl-nav-link.stl-nav-active::before {
+    display: none;
+  }
+
+  .stl-nav-active .stl-nav-icon {
+    color: var(--stl-accent-text);
+  }
+
   .stl-collapse {
-    width: 40px;
-    min-height: 40px;
+    width: 36px;
+    min-height: 36px;
     margin-inline: auto;
+    padding: 0;
   }
 
   /* Tooltip accesible solo en modo rail: hover y focus-visible. */

@@ -16,15 +16,16 @@ interface ThemeOption {
 
 @Component({
   selector: 'stl-theme-toggle',
+  styleUrl: './theme-toggle.component.scss',
   template: `
     <div
-      class="hidden items-center gap-0.5 rounded-full border border-(--stl-border-subtle) bg-(--stl-sunken) p-1 lg:flex"
+      class="hidden h-8 items-center gap-0.5 rounded-[9px] border border-(--stl-border-subtle) bg-(--stl-sunken) p-[3px] lg:flex"
       role="group"
       aria-label="Tema">
       @for (option of options; track option.value) {
         <button
           type="button"
-          class="stl-theme-option rounded-full px-3 py-1 text-[11px] font-medium transition-colors"
+          class="stl-theme-option rounded-[7px] px-2.5 py-1 text-[0.75rem] font-semibold transition-colors"
           [attr.aria-pressed]="theme.preference() === option.value"
           (click)="theme.setPreference(option.value)">
           {{ option.label }}
@@ -34,7 +35,7 @@ interface ThemeOption {
 
     <button
       type="button"
-      class="grid size-10 place-items-center rounded-lg border border-(--stl-border-strong) bg-(--stl-card) text-(--stl-ink) lg:hidden"
+      class="grid size-9 place-items-center rounded-[9px] border border-(--stl-border-subtle) bg-(--stl-card) text-(--stl-ink) lg:hidden"
       [attr.aria-label]="'Tema: ' + currentLabel()"
       (click)="theme.cycle()">
       <svg

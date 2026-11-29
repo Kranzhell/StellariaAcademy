@@ -17,13 +17,13 @@
   height: var(--stl-topbar-height);
   min-height: var(--stl-topbar-height);
   box-sizing: border-box;
-  padding-inline: 16px;
-  background: var(--stl-card);
+  padding-inline: clamp(20px, 2vw, 24px);
+  background: color-mix(in srgb, var(--stl-card) 92%, transparent);
+  backdrop-filter: blur(8px);
   border-block-end: 1px solid var(--stl-border-subtle);
 }
 
 .stl-menu-button,
-.stl-profile-button,
 .stl-drawer-close {
   display: grid;
   flex: none;
@@ -31,7 +31,7 @@
   width: 40px;
   height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--stl-ink-muted);
   cursor: pointer;
@@ -39,6 +39,58 @@
   &:hover {
     background: var(--stl-sunken);
     color: var(--stl-ink);
+  }
+}
+
+.stl-profile-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--stl-ink-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--stl-sunken);
+    border-color: var(--stl-border-subtle);
+    color: var(--stl-ink);
+  }
+
+  &__avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--stl-accent-solid) 14%, var(--stl-card));
+    color: var(--stl-accent-text);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  &__name {
+    max-width: 120px;
+    overflow: hidden;
+    color: var(--stl-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__chevron {
+    flex: none;
+    font-size: 13px;
+    opacity: 0.7;
   }
 }
 
@@ -55,7 +107,7 @@
   gap: 6px;
   overflow: hidden;
   color: var(--stl-ink-muted);
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 
 .stl-breadcrumb-item {
@@ -67,18 +119,19 @@
 .stl-breadcrumb-current {
   color: var(--stl-ink);
   font-family: var(--font-display);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 
   /* Acento decorativo puro CSS: no añade texto al breadcrumb. */
   &::before {
     display: inline-block;
-    width: 5px;
-    height: 5px;
-    margin-inline-end: 6px;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: 8px;
     border-radius: 50%;
     background: var(--stl-star);
     content: '';
-    vertical-align: 0.1em;
+    vertical-align: middle;
   }
 }
 
@@ -96,13 +149,21 @@
   margin-inline-start: auto;
 }
 
+.stl-topbar-divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin-inline: 2px;
+  background: var(--stl-border-subtle);
+}
+
 .stl-user-menu {
   min-width: 208px;
-  padding: 4px;
+  padding: 6px;
   border: 1px solid var(--stl-border-subtle);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--stl-card);
-  box-shadow: 0 12px 32px var(--stl-scrim);
+  box-shadow: var(--shadow-lg);
 }
 
 .stl-user-menu-info {
@@ -116,12 +177,12 @@
   width: 100%;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--stl-ink);
-  font-size: 14px;
+  font-size: 0.8125rem;
   text-align: left;
   text-decoration: none;
   cursor: pointer;

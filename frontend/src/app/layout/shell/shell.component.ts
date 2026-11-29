@@ -17,7 +17,6 @@ import { roleLabel } from '@core/auth/permissions';
 import { SchoolBrandService } from '@core/nav/school-brand.service';
 import { SessionService } from '@core/session/session.service';
 import { GradingScopeService } from '@features/grading/grading-scope.service';
-import { AvatarPillComponent } from '@shared/avatar-pill/avatar-pill.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { ToastContainerComponent } from '@shared/toast/toast-container.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
@@ -53,7 +52,6 @@ const COLLAPSED_KEY = 'stl-sidebar-collapsed';
     CdkMenu,
     CdkMenuItem,
     WordmarkComponent,
-    AvatarPillComponent,
     IconComponent,
     ToastContainerComponent,
     ThemeToggleComponent,

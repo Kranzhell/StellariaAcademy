@@ -1,0 +1,11 @@
+/* Acabado compacto del segmentado: la opción activa se eleva con la sombra
+ * del sistema, sin colores propios. */
+.stl-theme-option[aria-pressed='true'] {
+  background-color: var(--stl-card);
+  color: var(--stl-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.stl-theme-option[aria-pressed='false'] {
+  color: var(--stl-ink-muted);
+}

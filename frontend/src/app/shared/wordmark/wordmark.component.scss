@@ -1,3 +1,79 @@
 :host {
   display: inline-flex;
 }
+
+.stl-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--stl-ink);
+}
+
+.stl-wordmark__emblem {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--stl-accent-solid) 20%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--stl-accent-solid) 10%, var(--stl-brand-bg));
+  color: var(--stl-star);
+}
+
+.stl-wordmark__star {
+  width: 20px;
+  height: 20px;
+}
+
+.stl-wordmark__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.stl-wordmark__name {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.stl-wordmark__caption {
+  color: var(--stl-ink-muted);
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.stl-wordmark--lg {
+  gap: 16px;
+
+  .stl-wordmark__emblem {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+  }
+
+  .stl-wordmark__star {
+    width: 34px;
+    height: 34px;
+  }
+
+  .stl-wordmark__name {
+    font-size: 2.25rem;
+  }
+
+  .stl-wordmark__caption {
+    font-size: 0.75rem;
+  }
+}
+
+/* Rail: solo el emblema, sin texto que pueda quedar cortado. */
+.stl-wordmark--compact .stl-wordmark__text {
+  display: none;
+}

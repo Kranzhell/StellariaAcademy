@@ -6,7 +6,7 @@
 
     <div class="stl-sidebar-header">
       @if (collapsed()) {
-        <stl-wordmark size="sm" />
+        <stl-wordmark size="sm" [compact]="true" />
       } @else {
         <div class="stl-brand">
           @if (brand().logoUrl && !logoFailed()) {
@@ -31,18 +31,6 @@
     </nav>
 
     <div class="stl-sidebar-footer">
-      @if (currentUser(); as user) {
-        <div class="stl-sidebar-user">
-          <span class="stl-sidebar-user__initials" aria-hidden="true">
-            {{ user.email.slice(0, 2).toUpperCase() }}
-          </span>
-          <span class="stl-sidebar-user__info">
-            <span class="stl-sidebar-user__email">{{ user.email }}</span>
-            <span class="stl-sidebar-user__role">{{ roleLabel(user.role) }}</span>
-          </span>
-        </div>
-      }
-
       <button
         type="button"
         class="stl-collapse"
@@ -83,14 +71,19 @@
         <stl-theme-toggle />
 
         @if (currentUser(); as user) {
-          <stl-avatar-pill [email]="user.email" [expiresAt]="expiresAt()" />
+          <span class="stl-topbar-divider" aria-hidden="true"></span>
 
           <button
             type="button"
             [cdkMenuTriggerFor]="userMenu"
             class="stl-profile-button"
-            aria-label="Menú de usuario">
-            <stl-icon name="expand_more" class="text-lg" />
+            aria-label="Menú de usuario"
+            [attr.title]="'Sesión: ' + roleLabel(user.role) + ' · expira ' + expiresAt()">
+            <span class="stl-profile-button__avatar" aria-hidden="true">
+              {{ user.email.slice(0, 2).toUpperCase() }}
+            </span>
+            <span class="stl-profile-button__name">{{ user.email.split('@')[0] }}</span>
+            <stl-icon name="expand_more" class="stl-profile-button__chevron" />
           </button>
 
           <ng-template #userMenu>
