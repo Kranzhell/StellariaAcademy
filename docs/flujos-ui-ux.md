@@ -405,7 +405,7 @@ Backend Loco
 - **Tailwind v4 CSS-first** con tokens semánticos (`--color-surface`, `-text`, `-border`,
   `-accent`, `-danger`, …) en `src/styles.css:84-115`; dark mode automático por
   `prefers-color-scheme` (`:123-145`). Sin Angular Material.
-- **Tipografía**: Instrument Serif para `h1` (`--font-display`) + Inter.
+- **Tipografía**: Plus Jakarta Sans para `h1` (`--font-display`) + Inter.
   Iconos: Material Symbols vía Google Fonts (`index.html:10-20`).
 - **A11y bien**: `<dialog>` nativo, `role="alert"`/`role="status"`, `aria-label` en
   botones de icono, `aria-invalid`/`aria-describedby` en select/text-input, target
