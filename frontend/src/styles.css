@@ -109,13 +109,15 @@
     --stl-danger-bg: #FDEDED;
     --stl-danger-border-token: #F2C6C8;
 
-    /* Identidad — claro */
+    /* Identidad — claro: superficie estelar clara y tintada */
     --stl-star: #B6862C;
-    --stl-brand-bg: #151F42;
-    --stl-brand-bg-deep: #0F1733;
-    --stl-brand-ink: #F2F5FC;
-    --stl-brand-muted: #A9B6D3;
-    --stl-brand-border: rgba(255, 255, 255, 0.12);
+    --stl-brand-bg: #EEF2FA;
+    --stl-brand-bg-deep: #E2E9F7;
+    --stl-brand-ink: #121726;
+    --stl-brand-muted: #4C5770;
+    --stl-brand-border: #D5DDF0;
+    /* Emblema de respaldo: el acento tiene AA sobre el fondo claro. */
+    --stl-brand-emblem: var(--stl-accent-solid);
 
     /* Academic — claro (19 badges × bg/fg/border, contraste AA verificado) */
     --badge-grade-excelente-bg: #E9F6EE;
@@ -214,13 +216,14 @@
     --stl-danger-bg: #341A20;
     --stl-danger-border-token: #6B3038;
 
-    /* Identidad — oscuro */
+    /* Identidad — oscuro: cielo nocturno profundo */
     --stl-star: #E2B75B;
     --stl-brand-bg: #11182B;
     --stl-brand-bg-deep: #0B101D;
     --stl-brand-ink: #EDF1FA;
     --stl-brand-muted: #8E9CB8;
-    --stl-brand-border: rgba(142, 164, 255, 0.14);
+    --stl-brand-border: rgba(142, 164, 255, 0.16);
+    --stl-brand-emblem: var(--stl-star);
 
     --badge-grade-excelente-bg: #122B22;
     --badge-grade-excelente-fg: #86E2AF;
@@ -374,6 +377,16 @@
   }
   .stl-field-input[aria-invalid="true"] { border-color: var(--stl-danger-solid); }
   .stl-field-input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Chrome/Edge tiñen el autofill de azul pálido; se neutraliza con tokens
+   * para que el campo conserve el fondo de la tarjeta en ambos temas. */
+  .stl-login__card input:-webkit-autofill,
+  .stl-login__card input:-webkit-autofill:hover,
+  .stl-login__card input:-webkit-autofill:focus {
+    box-shadow: 0 0 0 1000px var(--stl-card) inset;
+    -webkit-text-fill-color: var(--stl-ink);
+    caret-color: var(--stl-ink);
+  }
 
   /* Selector de tema: estado activo/inactivo sin bindings de clases dinámicas. */
   .stl-theme-option[aria-pressed="true"] {

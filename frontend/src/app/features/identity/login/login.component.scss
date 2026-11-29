@@ -13,33 +13,37 @@
   }
 }
 
-/* Panel celestial: los tokens de identidad ya traen su valor por tema, así
- * que el mismo bloque responde a claro y oscuro sin colores propios. */
+/* Panel editorial: la superficie clara u oscura la definen los tokens de
+ * identidad, así que el mismo bloque responde a data-theme sin hex propios. */
 .stl-login__brand {
   --stl-ink: var(--stl-brand-ink);
   --stl-ink-muted: var(--stl-brand-muted);
-  --stl-identity-emblem: var(--stl-star);
+  --stl-identity-emblem: var(--stl-brand-emblem);
 
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
   overflow: hidden;
-  padding: 16px 24px;
+  padding: 24px;
   border-bottom: 1px solid var(--stl-brand-border);
   background:
     radial-gradient(
-      circle at 85% 10%,
+      circle at 86% 8%,
       color-mix(in srgb, var(--stl-star) 14%, transparent),
-      transparent 38%
+      transparent 36%
     ),
-    linear-gradient(155deg, var(--stl-brand-bg), var(--stl-brand-bg-deep));
+    radial-gradient(
+      circle at 8% 94%,
+      color-mix(in srgb, var(--stl-accent-solid) 8%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(150deg, var(--stl-brand-bg), var(--stl-brand-bg-deep));
   color: var(--stl-ink);
 
   &::before,
   &::after {
     position: absolute;
-    border: 1px solid color-mix(in srgb, var(--stl-brand-muted) 20%, transparent);
     border-radius: 50%;
     content: '';
     pointer-events: none;
@@ -50,6 +54,7 @@
     right: -12rem;
     width: 34rem;
     height: 34rem;
+    border: 1px solid color-mix(in srgb, var(--stl-accent-solid) 16%, transparent);
   }
 
   &::after {
@@ -57,22 +62,14 @@
     right: -6rem;
     width: 22rem;
     height: 22rem;
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--stl-star) 24%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--stl-star) 26%, transparent);
   }
 
   @media (min-width: 1024px) {
-    padding: 56px;
+    padding: 40px 56px;
     border-bottom: 0;
     border-right: 1px solid var(--stl-brand-border);
   }
-}
-
-.stl-login__brand-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
 }
 
 /* En móvil la identidad compacta vive en el panel del formulario. */
@@ -90,25 +87,72 @@
   }
 }
 
-.stl-login__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  width: fit-content;
-  padding: 9px 12px;
-  border: 1px solid var(--stl-brand-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--stl-brand-ink) 6%, transparent);
-  color: var(--stl-brand-ink);
-  font-size: 13px;
-  font-weight: 500;
+.stl-login__intro {
+  position: relative;
+  z-index: 1;
+  max-width: 440px;
+  margin-block: auto;
+}
+
+.stl-login__headline {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 2.6vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.stl-login__lede {
+  max-width: 34rem;
+  margin: 16px 0 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.stl-login__features {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stl-login__features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--stl-ink);
+  font-size: 0.875rem;
+  line-height: 1.45;
 
   &::before {
+    flex: none;
     width: 6px;
     height: 6px;
+    margin-top: 7px;
     border-radius: 50%;
-    background: var(--stl-star);
+    background: var(--stl-accent-text);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--stl-star) 18%, transparent);
     content: '';
+  }
+}
+
+.stl-login__footer {
+  position: relative;
+  z-index: 1;
+  padding-top: 16px;
+  border-top: 1px solid var(--stl-brand-border);
+  color: var(--stl-ink-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+
+  p {
+    margin: 0;
   }
 }
 
@@ -117,12 +161,12 @@
 
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   padding: 24px;
   background: var(--stl-canvas);
 
   @media (min-width: 1024px) {
-    padding: 40px 64px;
+    padding: 32px 64px;
   }
 }
 
@@ -133,15 +177,39 @@
 
 .stl-login__card {
   width: 100%;
-  max-width: 420px;
+  max-width: 430px;
   margin-block: auto;
-  padding: 28px 32px;
+  padding: clamp(1.75rem, 3vw, 2.5rem);
   border: 1px solid var(--stl-border-subtle);
   border-radius: 16px;
   background: var(--stl-card);
-  box-shadow: var(--shadow-md);
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 1px color-mix(in srgb, var(--stl-accent-solid) 4%, transparent);
+}
 
-  @media (max-width: 639px) {
-    padding: 24px 20px;
-  }
+.stl-login__card-header {
+  margin-bottom: 24px;
+}
+
+.stl-login__card-title {
+  margin: 0;
+  color: var(--stl-ink);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.stl-login__card-subtitle {
+  margin: 6px 0 0;
+  color: var(--stl-ink-muted);
+  font-size: 0.875rem;
+}
+
+.stl-login__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
