@@ -5100,3 +5100,233 @@ async fn status_change_with_reason_is_audited() {
     assert_eq!(status, 400, "{rejected}");
     assert_eq!(error_code(&rejected.to_string()), "validation_error");
 }
+
+// ── Regresiones del simulador de 10 años (B1 y B3) ─────────────────────────
+
+#[tokio::test]
+async fn deleting_a_subject_keeps_closed_year_history_readable() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2030).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &token, &year_id, "active").await;
+    let level = level_number_id(&app, &token, "primary", 3).await;
+    let teacher = create_employee(&app, &token, "DOC-B1-HIST", "teacher").await;
+    let course = create_course(&app, &token, &year_id, &level, Some(&id_of(&teacher)), 30).await;
+    // La materia se crea después del curso: se propaga sola al pensum del año.
+    let subject = create_subject_with_stages(&app, &token, "Historia B1", false, false, true).await;
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=25",
+            id_of(&course)
+        ),
+    )
+    .await;
+    let cs_id = course_subject_id_for(&subjects, &id_of(&subject));
+    let (teacher_token, _) =
+        super::grading::teacher_session_with_id(&app, &id_of(&teacher), "b1-hist@test.edu").await;
+    let student = create_student(&app, &token, "B1-HIST-EST").await;
+    let enrollment = create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    let terms = super::grading::terms_of_year(&app, &token, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id").to_string();
+    for term in &terms {
+        let current = term["id"].as_str().expect("term id");
+        super::grading::patch_term(&app, &token, &year_id, current, json!({ "is_open": true }))
+            .await;
+        let evaluation = super::grading::create_evaluation(
+            &app,
+            &teacher_token,
+            &cs_id,
+            current,
+            "Indicador B1",
+            None,
+        )
+        .await;
+        super::grading::publish(&app, &teacher_token, &id_of(&evaluation)).await;
+        let (status, body) = super::grading::put_ebra(
+            &app,
+            &teacher_token,
+            &id_of(&evaluation),
+            &id_of(&enrollment),
+            "A",
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        let (status, body) =
+            super::grading::calculate(&app, &token, &cs_id, current, json!({})).await;
+        assert_eq!(status, 200, "{body}");
+    }
+    patch_year_status(&app, &token, &year_id, "closed").await;
+
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/subjects/{}", id_of(&subject)))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(deleted.status_code(), 204, "{}", deleted.text());
+
+    let book = app
+        .server
+        .get(&format!(
+            "/api/v1/gradebook?course_subject_id={cs_id}&term_id={term_id}"
+        ))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(book.status_code(), 200, "{}", book.text());
+    let book = body_json(&book.text());
+    assert_eq!(book["course_subject"]["subject_name"], "Historia B1");
+    assert_eq!(book["school_year_status"], "closed");
+
+    let report = app
+        .server
+        .get(&format!(
+            "/api/v1/enrollments/{}/report-card",
+            id_of(&enrollment)
+        ))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(report.status_code(), 200, "{}", report.text());
+
+    let pdf = app
+        .server
+        .get(&format!(
+            "/api/v1/courses/{}/report-cards/pdf?term_id={term_id}",
+            id_of(&course)
+        ))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(pdf.status_code(), 200, "{}", pdf.text());
+    assert!(pdf.as_bytes().starts_with(b"%PDF-"));
+}
+
+#[tokio::test]
+async fn deleting_an_unused_subject_in_an_open_year_cleans_its_pensum() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2031).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &token, &year_id, "active").await;
+    let level = level_number_id(&app, &token, "primary", 3).await;
+    let course = create_course(&app, &token, &year_id, &level, None, 30).await;
+    let subject =
+        create_subject_with_stages(&app, &token, "Borrar Sin Uso", false, false, true).await;
+    let student = create_student(&app, &token, "B1-SIN-USO-EST").await;
+    create_enrollment(&app, &token, &id_of(&student), &id_of(&course)).await;
+    let terms = super::grading::terms_of_year(&app, &token, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id");
+    let impact_path = format!("/api/v1/school-years/{year_id}/terms/{term_id}/close-impact");
+    let (_, before) = get_json(&app, &token, &impact_path).await;
+    assert!(
+        before["enrollments_without_result"].as_u64().unwrap_or(0) > 0,
+        "{before}"
+    );
+
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/subjects/{}", id_of(&subject)))
+        .add_header(key.clone(), value.clone())
+        .await;
+    assert_eq!(deleted.status_code(), 204, "{}", deleted.text());
+
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=25",
+            id_of(&course)
+        ),
+    )
+    .await;
+    assert_eq!(subjects["total_items"], 0, "{subjects}");
+
+    let (_, after) = get_json(&app, &token, &impact_path).await;
+    assert_eq!(after["enrollments_without_result"], 0, "{after}");
+}
+
+#[tokio::test]
+async fn deleting_a_subject_used_in_an_open_year_is_rejected() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+    let year = create_year(&app, &token, 2032).await;
+    let year_id = id_of(&year);
+    patch_year_status(&app, &token, &year_id, "active").await;
+    let level = level_number_id(&app, &token, "primary", 3).await;
+    let teacher = create_employee(&app, &token, "DOC-B1-INUSE", "teacher").await;
+    let course = create_course(&app, &token, &year_id, &level, Some(&id_of(&teacher)), 30).await;
+    let subject =
+        create_subject_with_stages(&app, &token, "Borrar En Uso", false, false, true).await;
+    let (_, subjects) = get_json(
+        &app,
+        &token,
+        &format!(
+            "/api/v1/courses/{}/subjects?page=1&page_size=25",
+            id_of(&course)
+        ),
+    )
+    .await;
+    let course_subject_id = course_subject_id_for(&subjects, &id_of(&subject));
+    let (teacher_token, _) =
+        super::grading::teacher_session_with_id(&app, &id_of(&teacher), "b1-inuse@test.edu").await;
+    let terms = super::grading::terms_of_year(&app, &token, &year_id).await;
+    let term_id = terms[0]["id"].as_str().expect("term id");
+    super::grading::patch_term(&app, &token, &year_id, term_id, json!({ "is_open": true })).await;
+    super::grading::create_evaluation(
+        &app,
+        &teacher_token,
+        &course_subject_id,
+        term_id,
+        "Indicador en uso",
+        None,
+    )
+    .await;
+
+    let deleted = app
+        .server
+        .delete(&format!("/api/v1/subjects/{}", id_of(&subject)))
+        .add_header(key, value)
+        .await;
+    assert_eq!(deleted.status_code(), 409, "{}", deleted.text());
+    assert_eq!(error_code(&deleted.text()), "subject_in_use_in_open_year");
+}
+
+#[tokio::test]
+async fn clone_structure_skips_a_teacher_with_an_expired_ended_on() {
+    let app = TestApp::spawn().await;
+    let (token, key, value) = director_session(&app).await;
+    let source = create_year(&app, &token, 2035).await;
+    let source_id = id_of(&source);
+    patch_year_status(&app, &token, &source_id, "active").await;
+    let target = create_year(&app, &token, 2036).await;
+    let target_id = id_of(&target);
+    let level = level_number_id(&app, &token, "primary", 4).await;
+    let teacher = create_employee(&app, &token, "DOC-B3-ENDED", "teacher").await;
+    create_course(&app, &token, &source_id, &level, Some(&id_of(&teacher)), 30).await;
+
+    let ended = app
+        .server
+        .patch(&format!("/api/v1/employees/{}", id_of(&teacher)))
+        .add_header(key, value)
+        .json(&json!({ "ended_on": "2020-06-30" }))
+        .await;
+    assert_eq!(ended.status_code(), 200, "{}", ended.text());
+
+    let (status, preview) = clone_preview(&app, &token, &target_id, &source_id, true, false).await;
+    assert_eq!(status, 200, "{preview}");
+    let skipped = preview["skipped_inactive_teachers"]
+        .as_array()
+        .expect("skipped_inactive_teachers");
+    assert!(!skipped.is_empty(), "{preview}");
+    assert!(
+        skipped.iter().all(|item| item["reason"] == "inactive"),
+        "{preview}"
+    );
+
+    let applied = clone_post(&app, &token, &target_id, &source_id, true, false).await;
+    assert_eq!(applied.0, 201, "{}", applied.1);
+    let skipped = applied.1["skipped_inactive_teachers"]
+        .as_array()
+        .expect("skipped_inactive_teachers");
+    assert!(!skipped.is_empty(), "{}", applied.1);
+}
