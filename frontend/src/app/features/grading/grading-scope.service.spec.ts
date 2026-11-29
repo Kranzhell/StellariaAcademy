@@ -89,7 +89,7 @@ describe('GradingScopeService', () => {
     let courses: ScopeCourse[] = [];
     service.courseOptions().subscribe((value) => (courses = value));
     const scopeRequest = http.expectOne(`${environment.apiBaseUrl}/my-scope`);
-    http.expectNone(`${environment.apiBaseUrl}/courses?page=1`);
+    http.expectNone(`${environment.apiBaseUrl}/courses?page=1&page_size=100`);
     scopeRequest.flush(myScope);
 
     expect(courses).toEqual([
@@ -147,7 +147,7 @@ describe('GradingScopeService', () => {
     configure(Role.Director);
     let courses: ScopeCourse[] = [];
     service.courseOptions().subscribe((value) => (courses = value));
-    const catalogRequest = http.expectOne(`${environment.apiBaseUrl}/courses?page=1`);
+    const catalogRequest = http.expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`);
     http.expectNone(`${environment.apiBaseUrl}/my-scope`);
     catalogRequest.flush({
       items: [course('course-1'), course('course-2')],
@@ -201,7 +201,7 @@ describe('GradingScopeService', () => {
     // El servicio root precarga el alcance del docente para el Shell.
     http.expectOne(`${environment.apiBaseUrl}/my-scope`).flush(myScope);
     http
-      .expectOne(`${environment.apiBaseUrl}/courses?page=1`)
+      .expectOne(`${environment.apiBaseUrl}/courses?page=1&page_size=100`)
       .flush({
         items: [course('mine', TEACHER_ID), course('other', 'another-employee')],
         page: 1,

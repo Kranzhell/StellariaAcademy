@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
@@ -220,9 +220,20 @@ export class PromoteYearDialogComponent implements OnChanges {
     if (changes['open']?.currentValue === true) {
       this.reset();
       this.loading.set(true);
+      const targetYearId = this.targetSchoolYear()?.id;
       forkJoin({
         years: fetchAllPages((page) => this.calendar.listSchoolYears({ page })),
-        courses: fetchAllPages((page) => this.enrollment.listCourses({ page })),
+        // Solo los cursos del año destino: el selector de mappings no necesita
+        // el histórico completo de los diez años escolares.
+        courses: targetYearId
+          ? fetchAllPages((page) =>
+              this.enrollment.listCourses({
+                school_year_id: targetYearId,
+                page,
+                page_size: 100,
+              }),
+            )
+          : of([] as CourseResponse[]),
       })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({

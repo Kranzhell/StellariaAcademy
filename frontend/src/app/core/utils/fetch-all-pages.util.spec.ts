@@ -43,4 +43,17 @@ describe('fetchAllPages', () => {
     );
     expect(anomalous).toEqual(['x']);
   });
+
+  it('avisa por consola cuando llega al tope con páginas pendientes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fetch = vi.fn((p: number) => of(page([p], p, 5)));
+
+    const result = await lastValueFrom(fetchAllPages(fetch, 2));
+
+    expect(result).toEqual([1, 2]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toContain('3 páginas quedan sin descargar');
+    warn.mockRestore();
+  });
 });

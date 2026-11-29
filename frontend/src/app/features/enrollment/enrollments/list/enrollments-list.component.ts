@@ -569,14 +569,23 @@ export class EnrollmentsListComponent {
     this.promoteEnrollments.set([]);
     this.promoteAllEnrollments.set([]);
 
+    // La promoción solo necesita el año destino: descargar todo el histórico
+    // hacía crecer el diálogo de forma lineal con los años escolares.
+    const targetYearId = this.promoteYearTarget()?.id ?? source.school_year_id;
     forkJoin({
       sourceEnrollments: fetchAllPages((page) =>
         this.enrollment.listEnrollments({ course_id: source.id, page, page_size: 100 }),
       ),
       allEnrollments: fetchAllPages((page) =>
-        this.enrollment.listEnrollments({ page, page_size: 100 }),
+        this.enrollment.listEnrollments({
+          school_year_id: targetYearId,
+          page,
+          page_size: 100,
+        }),
       ),
-      allCourses: fetchAllPages((page) => this.enrollment.listCourses({ page })),
+      allCourses: fetchAllPages((page) =>
+        this.enrollment.listCourses({ school_year_id: targetYearId, page, page_size: 100 }),
+      ),
     })
       .pipe(
         takeUntilDestroyed(this.destroyRef),

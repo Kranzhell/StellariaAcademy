@@ -133,8 +133,10 @@ export class GradingScopeService {
   /** true solo para el Docente Guía del año activo (derivado en backend). */
   readonly isHomeroom = computed(() => this.scopeSnapshot()?.is_homeroom === true);
 
+  // page_size explícito: el tope por defecto de 20 páginas pasa a 2.000 cursos
+  // y no se truncan los catálogos de veinte años de historia.
   private readonly catalogCourses$ = fetchAllPages((page) =>
-    this.enrollment.listCourses({ page }),
+    this.enrollment.listCourses({ page, page_size: 100 }),
   ).pipe(shareReplay(REPLAY));
 
   /** Cursos disponibles para el rol actual. */
