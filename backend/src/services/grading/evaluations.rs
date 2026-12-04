@@ -3,8 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
-    QuerySelect, entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -419,10 +418,7 @@ async fn transition(
 }
 
 async fn lock_course_subject(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<()> {
-    course_subjects::Entity::find_by_id(course_subject_id)
-        .lock_exclusive()
-        .one(db)
-        .await?;
+    crate::services::enrollments::lock_course_subject_by_id(db, course_subject_id).await?;
     Ok(())
 }
 
@@ -447,9 +443,8 @@ async fn ensure_assignment_active(
 }
 
 async fn response(db: &impl ConnectionTrait, model: &Model) -> Result<EvaluationResponse> {
-    let course_subject = course_subjects::Entity::find_by_id(model.course_subject_id)
-        .one(db)
-        .await?;
+    let course_subject =
+        crate::services::enrollments::find_active_course_subject_by_id(db, model.course_subject_id).await?;
     let term = academic_terms::Entity::find_by_id(model.term_id)
         .one(db)
         .await?;
@@ -472,7 +467,7 @@ impl Relations {
         let term_ids = unique_ids(models.iter().map(|model| model.term_id));
         let mut relations = Self::default();
         if !course_subject_ids.is_empty() {
-            let rows = course_subjects::Entity::find()
+            let rows = crate::models::course_subjects::Entity::find()
                 .filter(course_subjects::Column::Id.is_in(course_subject_ids))
                 .all(db)
                 .await?;

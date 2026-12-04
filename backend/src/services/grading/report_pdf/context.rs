@@ -277,7 +277,7 @@ pub async fn for_enrollment(
     today: NaiveDate,
     institution: &InstitutionContext,
 ) -> Result<PdfData> {
-    let enrollment = enrollments::Model::find_live_by_id(&ctx.db, enrollment_id).await?;
+    let enrollment = crate::services::enrollments::find_live_enrollment(&ctx.db, enrollment_id).await?;
     let student = students::Entity::find_by_id(enrollment.student_id)
         .filter(students::Column::DeletedAt.is_null())
         .one(&ctx.db)
@@ -309,7 +309,7 @@ pub async fn for_course(
     range: &super::BatchRange,
 ) -> Result<PdfData> {
     let base = build_base(&ctx.db, course_id, term_id).await?;
-    let members = enrollments::Model::list_reportable_for_course_with_student(
+    let members = crate::services::enrollments::list_reportable_enrollments_with_people(
         &ctx.db,
         course_id,
         range.offset,
@@ -344,7 +344,7 @@ async fn build_base(
     course_id: Uuid,
     term_id: Uuid,
 ) -> Result<ReportBase> {
-    let (course, level) = courses::Model::find_active_with_level(db, course_id).await?;
+    let (course, level) = crate::services::enrollments::find_active_course_with_level(db, course_id).await?;
     let school_year = school_years::Model::find_by_uuid(db, course.school_year_id).await?;
     let term = academic_terms::Model::find_in_year(db, course.school_year_id, term_id).await?;
 
@@ -373,7 +373,7 @@ async fn build_base(
         None => ("N/A".to_owned(), "N/A".to_owned()),
     };
 
-    let pairs = course_subjects::Model::list_active_for_course(db, course_id).await?;
+    let pairs = crate::services::enrollments::list_active_course_subjects_for_course(db, course_id).await?;
     let mut subjects: Vec<crate::models::_entities::subjects::Model> =
         pairs.iter().map(|(_, subject)| subject.clone()).collect();
     subjects.sort_by(|left, right| left.name.cmp(&right.name));

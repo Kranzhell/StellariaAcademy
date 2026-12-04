@@ -10,7 +10,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::GradingRegimeType, academic_terms, annual_subject_results,
-        course_subjects, courses, enrollments, people, student_evaluation_grades, students,
+        course_subjects, people, student_evaluation_grades, students,
         term_subject_results,
     },
     services::grading::{access::GradingAccess, calc::ebra_rank},
@@ -48,9 +48,9 @@ pub async fn get(
     enrollment_id: Uuid,
     access: &GradingAccess,
 ) -> Result<ReportCardResponse> {
-    let enrollment = enrollments::Model::find_live_by_id(&ctx.db, enrollment_id).await?;
+    let enrollment = crate::services::enrollments::find_live_enrollment(&ctx.db, enrollment_id).await?;
     let (course, level) =
-        courses::Model::find_active_with_level(&ctx.db, enrollment.course_id).await?;
+        crate::services::enrollments::find_active_course_with_level(&ctx.db, enrollment.course_id).await?;
     if access.is_teacher() && !access.is_homeroom_of(course.id) {
         return Err(errors::forbidden());
     }
@@ -73,7 +73,7 @@ pub async fn get(
         .all(&ctx.db)
         .await?;
     let course_subjects_list =
-        course_subjects::Model::list_active_for_course(&ctx.db, course.id).await?;
+        crate::services::enrollments::list_active_course_subjects_for_course(&ctx.db, course.id).await?;
     let term_results =
         term_subject_results::Model::list_for_enrollment(&ctx.db, enrollment_id).await?;
     let annuals =

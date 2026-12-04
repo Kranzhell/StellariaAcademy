@@ -12,11 +12,10 @@ use crate::{
     core::{trimmed_text, unique_violation_constraint},
     errors,
     models::{
-        _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus},
-        annual_subject_results, course_subjects, courses as courses_model, evaluations,
-        school_years, student_evaluation_grades,
+        _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus}, course_subjects, courses as courses_model,
+        school_years,
         subjects::{ActiveModel, Column, Entity, Model, StageFlags, SubjectStage},
-        teacher_assignments, term_subject_results,
+        teacher_assignments,
     },
     services::enrollments::{
         begin_txn, course_subjects as course_subjects_service, ensure_course_subject,
@@ -156,7 +155,13 @@ pub async fn update(
     Ok(SubjectResponse::from(&updated))
 }
 
-pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
+pub type UsageCheck<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<bool>> + Send + 'a>>;
+
+pub async fn delete<F>(ctx: &AppContext, id: Uuid, has_academic_usage: F) -> Result<()>
+where
+    F: for<'a> Fn(&'a sea_orm::DatabaseTransaction, Uuid) -> UsageCheck<'a> + Send + Sync,
+{
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let txn = begin_txn(ctx).await?;
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
@@ -188,36 +193,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     active.update(&txn).await?;
     txn.commit().await?;
     Ok(())
-}
-
-async fn has_academic_usage(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<bool> {
-    let live_evaluations = evaluations::Entity::find()
-        .filter(evaluations::Column::CourseSubjectId.eq(course_subject_id))
-        .filter(evaluations::Column::DeletedAt.is_null())
-        .count(db)
-        .await?;
-    if live_evaluations > 0 {
-        return Ok(true);
-    }
-    let grades = student_evaluation_grades::Entity::find()
-        .filter(student_evaluation_grades::Column::CourseSubjectId.eq(course_subject_id))
-        .count(db)
-        .await?;
-    if grades > 0 {
-        return Ok(true);
-    }
-    let term_results = term_subject_results::Entity::find()
-        .filter(term_subject_results::Column::CourseSubjectId.eq(course_subject_id))
-        .count(db)
-        .await?;
-    if term_results > 0 {
-        return Ok(true);
-    }
-    let annual_results = annual_subject_results::Entity::find()
-        .filter(annual_subject_results::Column::CourseSubjectId.eq(course_subject_id))
-        .count(db)
-        .await?;
-    Ok(annual_results > 0)
 }
 
 async fn propagate(

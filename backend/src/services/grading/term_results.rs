@@ -3,8 +3,7 @@ use std::collections::HashMap;
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
-    QuerySelect, entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ConnectionTrait, EntityTrait, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -12,8 +11,8 @@ use crate::{
     core::Page,
     errors,
     models::{
-        _entities::sea_orm_active_enums::{EnrollmentStatus, GradingRegimeType, QualitativeEbra},
-        academic_levels, academic_terms, course_subjects, enrollments, student_evaluation_grades,
+        _entities::sea_orm_active_enums::{GradingRegimeType, QualitativeEbra},
+        academic_levels, academic_terms, enrollments, student_evaluation_grades,
         term_subject_results::{ActiveModel, Model},
     },
     services::{
@@ -56,10 +55,7 @@ pub async fn calculate(
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, context.course.school_year_id).await?;
     ensure_grading_window(&txn, context.course.school_year_id, term_id).await?;
-    course_subjects::Entity::find_by_id(course_subject_id)
-        .lock_exclusive()
-        .one(&txn)
-        .await?;
+    crate::services::enrollments::lock_course_subject_by_id(&txn, course_subject_id).await?;
 
     let summary = match context.level.grading_regime {
         GradingRegimeType::Quantitative120 | GradingRegimeType::QualitativePrimary => {
@@ -211,7 +207,7 @@ pub async fn ensure_primary_results_for_term(
         .await?
         .ok_or_else(|| errors::not_found_error("Academic term was not found"))?;
     let pairs =
-        course_subjects::Model::list_active_for_school_year(db, term.school_year_id).await?;
+        crate::services::enrollments::list_active_course_subjects_for_year(db, term.school_year_id).await?;
     let mut calculated = 0_u64;
     for (course_subject, course) in pairs {
         let Some(course) = course else {
@@ -373,22 +369,12 @@ pub(crate) async fn list_active_enrollments(
     db: &impl ConnectionTrait,
     course_id: Uuid,
 ) -> Result<Vec<enrollments::Model>> {
-    Ok(enrollments::Entity::find()
-        .filter(enrollments::Column::CourseId.eq(course_id))
-        .filter(enrollments::Column::DeletedAt.is_null())
-        .filter(enrollments::Column::Status.eq(EnrollmentStatus::Active))
-        .all(db)
-        .await?)
+    crate::services::enrollments::list_active_enrollments_for_course(db, course_id).await
 }
 
 pub(crate) async fn list_reportable_enrollments(
     db: &impl ConnectionTrait,
     course_id: Uuid,
 ) -> Result<Vec<enrollments::Model>> {
-    Ok(enrollments::Entity::find()
-        .filter(enrollments::Column::CourseId.eq(course_id))
-        .filter(enrollments::Column::DeletedAt.is_null())
-        .filter(enrollments::reportable_status_condition())
-        .all(db)
-        .await?)
+    crate::services::enrollments::list_reportable_enrollments_for_course(db, course_id).await
 }

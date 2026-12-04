@@ -5,7 +5,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::services::identity::auth as auth_service;
+use crate::services::identity::live_identity;
 use uuid::Uuid;
 pub fn validate_jwt_secret(secret: &str) -> Result<()> {
     let decoded = STANDARD
@@ -83,7 +83,7 @@ where
         let mut claims = AuthClaims::from_user_claims(&jwt.claims)?;
 
         let ctx = AppContext::from_ref(state);
-        let identity = auth_service::live_identity(&ctx.db, claims.sub).await?;
+        let identity = live_identity(&ctx.db, claims.sub).await?;
         if identity.must_change_password && !is_password_change_exempt(parts) {
             return Err(crate::errors::password_change_required());
         }

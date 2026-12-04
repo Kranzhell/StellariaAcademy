@@ -77,7 +77,12 @@ async fn delete_subject(
     Path(id): Path<Uuid>,
     _: RequirePermission<SubjectManage>,
 ) -> Result<Response> {
-    subjects::delete(&ctx, id).await?;
+    subjects::delete(&ctx, id, |txn, course_subject_id| {
+        Box::pin(async move {
+            crate::services::grading::subject_has_academic_usage(txn, course_subject_id).await
+        })
+    })
+    .await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 

@@ -25,8 +25,8 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, QueryFilter, QuerySelect,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, DbErr, EntityTrait, JoinType, QueryFilter, QuerySelect,
+    RelationTrait, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -39,7 +39,7 @@ use crate::{
             TeacherAssignmentStatus,
         },
         academic_levels, course_subjects as course_subjects_model, courses as courses_model,
-        employees, people, school_years, students,
+        enrollments as enrollments_model, employees, people, school_years, students,
         teacher_assignments as teacher_assignments_model,
     },
     views::{
@@ -415,4 +415,243 @@ pub(crate) fn map_teacher_assignment_unique(err: DbErr) -> Error {
         ),
         _ => err.into(),
     }
+}
+
+pub fn directory_enrollment_status_condition(historical: bool) -> Condition {
+    if historical {
+        enrollments_model::reportable_status_condition()
+    } else {
+        Condition::any().add(enrollments_model::Column::Status.eq(
+            crate::models::_entities::sea_orm_active_enums::EnrollmentStatus::Active,
+        ))
+    }
+}
+
+pub async fn count_course_subjects_for_year_with_grading_regime(
+    db: &impl ConnectionTrait,
+    year_id: Uuid,
+    regime: crate::models::_entities::sea_orm_active_enums::GradingRegimeType,
+) -> Result<u64> {
+    Ok(course_subjects_model::Entity::find()
+        .filter(course_subjects_model::Column::DeletedAt.is_null())
+        .join(
+            JoinType::InnerJoin,
+            crate::models::_entities::course_subjects::Relation::Courses.def(),
+        )
+        .filter(courses_model::Column::SchoolYearId.eq(year_id))
+        .filter(courses_model::Column::DeletedAt.is_null())
+        .join(JoinType::InnerJoin, crate::models::_entities::courses::Relation::AcademicLevels.def())
+        .filter(academic_levels::Column::GradingRegime.eq(regime))
+        .count(db)
+        .await?)
+}
+
+pub async fn school_year_ids_for_courses(
+    db: &impl ConnectionTrait,
+    course_ids: &[Uuid],
+) -> Result<Vec<Uuid>> {
+    Ok(courses_model::Entity::find()
+        .filter(courses_model::Column::Id.is_in(course_ids.to_vec()))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|course| course.school_year_id)
+        .collect())
+}
+
+pub async fn find_enrollment_by_id(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<enrollments_model::Model>> {
+    Ok(enrollments_model::Entity::find_by_id(id).one(db).await?)
+}
+
+pub async fn lock_enrollment_by_id(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<enrollments_model::Model>> {
+    Ok(enrollments_model::Entity::find_by_id(id)
+        .lock_exclusive()
+        .one(db)
+        .await?)
+}
+
+pub async fn find_active_enrollment_in_course(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<enrollments_model::Model>> {
+    Ok(enrollments_model::Entity::find_by_id(id)
+        .filter(enrollments_model::Column::DeletedAt.is_null())
+        .one(db)
+        .await?)
+}
+
+pub async fn list_enrollments_by_ids(
+    db: &impl ConnectionTrait,
+    ids: &[Uuid],
+) -> Result<Vec<enrollments_model::Model>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(enrollments_model::Entity::find()
+        .filter(enrollments_model::Column::Id.is_in(ids.to_vec()))
+        .filter(enrollments_model::Column::DeletedAt.is_null())
+        .all(db)
+        .await?)
+}
+
+pub async fn count_reportable_enrollments_by_courses(
+    db: &impl ConnectionTrait,
+    course_ids: &[Uuid],
+) -> Result<HashMap<Uuid, usize>> {
+    if course_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows = enrollments_model::Entity::find()
+        .filter(enrollments_model::Column::CourseId.is_in(course_ids.to_vec()))
+        .filter(enrollments_model::reportable_status_condition())
+        .filter(enrollments_model::Column::DeletedAt.is_null())
+        .all(db)
+        .await?;
+    let mut counts: HashMap<Uuid, usize> = HashMap::new();
+    for row in rows {
+        *counts.entry(row.course_id).or_default() += 1;
+    }
+    Ok(counts)
+}
+
+pub async fn list_active_enrollments_for_course(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+) -> Result<Vec<enrollments_model::Model>> {
+    Ok(enrollments_model::Entity::find()
+        .filter(enrollments_model::Column::CourseId.eq(course_id))
+        .filter(enrollments_model::Column::DeletedAt.is_null())
+        .filter(enrollments_model::Column::Status.eq(
+            crate::models::_entities::sea_orm_active_enums::EnrollmentStatus::Active,
+        ))
+        .all(db)
+        .await?)
+}
+
+pub async fn list_reportable_enrollments_for_course(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+) -> Result<Vec<enrollments_model::Model>> {
+    Ok(enrollments_model::Entity::find()
+        .filter(enrollments_model::Column::CourseId.eq(course_id))
+        .filter(enrollments_model::Column::DeletedAt.is_null())
+        .filter(enrollments_model::reportable_status_condition())
+        .all(db)
+        .await?)
+}
+
+pub async fn find_live_enrollment(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<enrollments_model::Model> {
+    Ok(enrollments_model::Model::find_live_by_id(db, id).await?)
+}
+
+pub async fn list_reportable_enrollments_with_people(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+    offset: Option<u64>,
+    limit: Option<u64>,
+) -> Result<Vec<(enrollments_model::Model, students::Model, people::Model)>> {
+    Ok(
+        enrollments_model::Model::list_reportable_for_course_with_student(
+            db, course_id, offset, limit,
+        )
+        .await?,
+    )
+}
+
+pub async fn count_reportable_in_course(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+) -> Result<u64> {
+    Ok(enrollments_model::Model::count_reportable_in_course(db, course_id).await?)
+}
+
+pub async fn find_active_course_by_id(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<courses_model::Model>> {
+    Ok(courses_model::Model::find_active_by_id(db, id).await.ok())
+}
+
+pub async fn find_active_course_with_level(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<(courses_model::Model, academic_levels::Model)> {
+    Ok(courses_model::Model::find_active_with_level(db, id).await?)
+}
+
+pub async fn list_active_courses_for_year(
+    db: &impl ConnectionTrait,
+    year_id: Uuid,
+) -> Result<Vec<courses_model::Model>> {
+    Ok(courses_model::Model::list_active_for_year(db, year_id).await?)
+}
+
+pub async fn find_homeroom_course(
+    db: &impl ConnectionTrait,
+    employee_id: Uuid,
+    year_id: Option<Uuid>,
+) -> Result<Option<courses_model::Model>> {
+    let mut query = courses_model::Entity::find()
+        .filter(courses_model::Column::HomeroomTeacherId.eq(employee_id))
+        .filter(courses_model::Column::DeletedAt.is_null());
+    if let Some(year_id) = year_id {
+        query = query.filter(courses_model::Column::SchoolYearId.eq(year_id));
+    }
+    Ok(query.one(db).await?)
+}
+
+pub async fn find_active_course_subject_by_id(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<course_subjects_model::Model>> {
+    Ok(course_subjects_model::Model::find_active_by_id(db, id)
+        .await
+        .ok())
+}
+
+pub async fn lock_course_subject_by_id(
+    db: &impl ConnectionTrait,
+    id: Uuid,
+) -> Result<Option<course_subjects_model::Model>> {
+    Ok(course_subjects_model::Entity::find_by_id(id)
+        .lock_exclusive()
+        .one(db)
+        .await?)
+}
+
+pub async fn list_active_course_subjects_for_year(
+    db: &impl ConnectionTrait,
+    year_id: Uuid,
+) -> Result<Vec<(course_subjects_model::Model, Option<courses_model::Model>)>> {
+    Ok(course_subjects_model::Model::list_active_for_school_year(db, year_id).await?)
+}
+
+pub async fn list_active_course_subjects_by_ids(
+    db: &impl ConnectionTrait,
+    ids: &[Uuid],
+) -> Result<Vec<(course_subjects_model::Model, Option<courses_model::Model>)>> {
+    Ok(course_subjects_model::Model::list_active_by_ids(db, ids).await?)
+}
+
+pub async fn list_active_course_subjects_for_courses(
+    db: &impl ConnectionTrait,
+    course_ids: &[Uuid],
+) -> Result<Vec<(course_subjects_model::Model, Option<courses_model::Model>)>> {
+    Ok(course_subjects_model::Model::list_active_for_courses(db, course_ids).await?)
+}
+
+pub async fn list_active_course_subjects_for_course(
+    db: &impl ConnectionTrait,
+    course_id: Uuid,
+) -> Result<Vec<(course_subjects_model::Model, crate::models::subjects::Model)>> {
+    Ok(course_subjects_model::Model::list_active_for_course(db, course_id).await?)
 }

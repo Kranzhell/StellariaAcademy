@@ -5,7 +5,7 @@ use loco_rs::prelude::*;
 use rust_decimal::Decimal;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect, entity::prelude::DateTimeWithTimeZone,
+    QueryOrder, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -17,8 +17,7 @@ use crate::{
             AnnualResultStatus, GradingRegimeType, QualitativeFinalLetter,
         },
         academic_levels, academic_terms,
-        annual_subject_results::{ActiveModel, Model},
-        course_subjects, student_evaluation_grades, term_subject_results,
+        annual_subject_results::{ActiveModel, Model}, student_evaluation_grades, term_subject_results,
     },
     services::{
         audit::{self, AuditActor, action},
@@ -52,10 +51,7 @@ pub async fn calculate(
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, context.course.school_year_id).await?;
-    course_subjects::Entity::find_by_id(course_subject_id)
-        .lock_exclusive()
-        .one(&txn)
-        .await?;
+    crate::services::enrollments::lock_course_subject_by_id(&txn, course_subject_id).await?;
     let response = calculate_for_course_subject(
         &txn,
         &context,
@@ -186,7 +182,7 @@ pub async fn ensure_annual_results_for_year(
         });
     }
 
-    let pairs = course_subjects::Model::list_active_for_school_year(db, school_year_id).await?;
+    let pairs = crate::services::enrollments::list_active_course_subjects_for_year(db, school_year_id).await?;
     let mut calculated = 0_u64;
     let mut skipped = 0_u64;
     for (course_subject, course) in pairs {

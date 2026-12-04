@@ -36,11 +36,7 @@ impl GradingIdentityLoader {
         let enrollment_rows = if enrollment_ids.is_empty() {
             Vec::new()
         } else {
-            enrollments::Entity::find()
-                .filter(enrollments::Column::Id.is_in(enrollment_ids))
-                .filter(enrollments::Column::DeletedAt.is_null())
-                .all(db)
-                .await?
+            crate::services::enrollments::list_enrollments_by_ids(db, &enrollment_ids).await?
         };
         let enrollments: HashMap<Uuid, enrollments::Model> = enrollment_rows
             .into_iter()

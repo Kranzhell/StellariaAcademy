@@ -8,20 +8,10 @@ pub mod students;
 pub mod students_full;
 
 use loco_rs::prelude::*;
-use sea_orm::{
-    ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter,
-    entity::prelude::DateTimeWithTimeZone,
-};
+use sea_orm::{Condition, ConnectionTrait, entity::prelude::DateTimeWithTimeZone};
 use uuid::Uuid;
 
-use crate::{
-    errors,
-    models::{
-        _entities::sea_orm_active_enums::{EnrollmentStatus, SchoolYearStatus},
-        courses, enrollments, people as people_model, school_years,
-    },
-    views::directory::PersonInput,
-};
+use crate::{errors, models::people as people_model, views::directory::PersonInput};
 
 pub use crate::core::{
     map_unique_violation, trimmed_opt, trimmed_text, unique_violation_constraint,
@@ -29,11 +19,7 @@ pub use crate::core::{
 
 #[must_use]
 fn enrollment_status_condition(historical: bool) -> Condition {
-    if historical {
-        enrollments::reportable_status_condition()
-    } else {
-        Condition::any().add(enrollments::Column::Status.eq(EnrollmentStatus::Active))
-    }
+    crate::services::enrollments::directory_enrollment_status_condition(historical)
 }
 
 pub(crate) async fn enrollment_status_condition_for_year(
@@ -43,10 +29,8 @@ pub(crate) async fn enrollment_status_condition_for_year(
     let Some(year_id) = school_year_id else {
         return Ok(enrollment_status_condition(false));
     };
-    let historical = school_years::Entity::find_by_id(year_id)
-        .one(db)
-        .await?
-        .is_some_and(|year| year.status == SchoolYearStatus::Closed);
+    let historical =
+        crate::services::academic_calendar::is_school_year_closed(db, year_id).await?;
     Ok(enrollment_status_condition(historical))
 }
 
@@ -57,19 +41,10 @@ pub(crate) async fn enrollment_status_condition_for_courses(
     if course_ids.is_empty() {
         return Ok(enrollment_status_condition(false));
     }
-    let year_ids: Vec<Uuid> = courses::Entity::find()
-        .filter(courses::Column::Id.is_in(course_ids.to_vec()))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|course| course.school_year_id)
-        .collect();
-    let historical = school_years::Entity::find()
-        .filter(school_years::Column::Id.is_in(year_ids))
-        .filter(school_years::Column::Status.eq(SchoolYearStatus::Closed))
-        .one(db)
-        .await?
-        .is_some();
+    let year_ids =
+        crate::services::enrollments::school_year_ids_for_courses(db, course_ids).await?;
+    let historical =
+        crate::services::academic_calendar::any_school_year_closed(db, &year_ids).await?;
     Ok(enrollment_status_condition(historical))
 }
 

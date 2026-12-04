@@ -1,8 +1,7 @@
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
-    entity::prelude::DateTimeWithTimeZone,
+    ActiveModelTrait, ActiveValue, ConnectionTrait, entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
 
@@ -14,8 +13,7 @@ use crate::{
         _entities::sea_orm_active_enums::{
             DescriptiveProgressType, EnrollmentStatus, EvaluationStatus, GradingRegimeType,
             QualitativeEbra,
-        },
-        enrollments, evaluations,
+        }, evaluations,
         student_evaluation_grades::{ActiveModel, GradeFilters, Model},
     },
     services::{
@@ -64,10 +62,7 @@ pub async fn upsert(
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, context.course.school_year_id).await?;
     ensure_grading_window(&txn, context.course.school_year_id, evaluation.term_id).await?;
-    enrollments::Entity::find_by_id(enrollment_id)
-        .lock_exclusive()
-        .one(&txn)
-        .await?;
+    crate::services::enrollments::lock_enrollment_by_id(&txn, enrollment_id).await?;
 
     let supersedes = match Model::find_current(&txn, evaluation_id, enrollment_id).await? {
         Some(current) => {
@@ -168,10 +163,7 @@ pub async fn void(
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, context.course.school_year_id).await?;
     ensure_grading_window(&txn, context.course.school_year_id, evaluation.term_id).await?;
-    enrollments::Entity::find_by_id(enrollment_id)
-        .lock_exclusive()
-        .one(&txn)
-        .await?;
+    crate::services::enrollments::lock_enrollment_by_id(&txn, enrollment_id).await?;
 
     let Some(current) = Model::find_current(&txn, evaluation_id, enrollment_id).await? else {
         if Model::exists_any(&txn, evaluation_id, enrollment_id).await? {
@@ -359,9 +351,7 @@ async fn ensure_active_enrollment(
     enrollment_id: Uuid,
     course_id: Uuid,
 ) -> Result<()> {
-    let enrollment = enrollments::Entity::find_by_id(enrollment_id)
-        .filter(enrollments::Column::DeletedAt.is_null())
-        .one(db)
+    let enrollment = crate::services::enrollments::find_active_enrollment_in_course(db, enrollment_id)
         .await?
         .ok_or_else(|| errors::not_found_error("Enrollment was not found"))?;
     if enrollment.course_id != course_id || enrollment.status != EnrollmentStatus::Active {

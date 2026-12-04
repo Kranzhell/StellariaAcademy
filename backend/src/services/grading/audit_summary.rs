@@ -9,7 +9,7 @@ use crate::{
     errors,
     models::{
         _entities::sea_orm_active_enums::{EvaluationStatus, GradingRegimeType},
-        academic_levels, academic_terms, course_subjects, courses, employees, enrollments,
+        academic_levels, academic_terms, employees,
         evaluations, people, school_years, student_evaluation_grades, subjects,
         teacher_assignments, term_subject_results,
     },
@@ -48,9 +48,9 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
         ));
     }
 
-    let course_rows = courses::Model::list_active_for_year(&ctx.db, query.school_year_id).await?;
+    let course_rows = crate::services::enrollments::list_active_courses_for_year(&ctx.db, query.school_year_id).await?;
     let course_ids: Vec<Uuid> = course_rows.iter().map(|course| course.id).collect();
-    let pairs = course_subjects::Model::list_active_for_courses(&ctx.db, &course_ids).await?;
+    let pairs = crate::services::enrollments::list_active_course_subjects_for_courses(&ctx.db, &course_ids).await?;
 
     let subject_ids: Vec<Uuid> = pairs
         .iter()
@@ -90,17 +90,7 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
     let active_by_course: HashMap<Uuid, usize> = if course_ids.is_empty() {
         HashMap::new()
     } else {
-        let rows = enrollments::Entity::find()
-            .filter(enrollments::Column::CourseId.is_in(course_ids.clone()))
-            .filter(enrollments::reportable_status_condition())
-            .filter(enrollments::Column::DeletedAt.is_null())
-            .all(&ctx.db)
-            .await?;
-        let mut counts: HashMap<Uuid, usize> = HashMap::new();
-        for row in rows {
-            *counts.entry(row.course_id).or_default() += 1;
-        }
-        counts
+        crate::services::enrollments::count_reportable_enrollments_by_courses(&ctx.db, &course_ids).await?
     };
 
     let course_subject_ids: Vec<Uuid> = pairs

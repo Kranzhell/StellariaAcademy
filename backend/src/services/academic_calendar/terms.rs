@@ -1,20 +1,14 @@
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, EntityTrait, JoinType, RelationTrait, TransactionTrait,
-    sea_query::{Expr as SqlExpr, ExprTrait as SqlExprTrait},
+    ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait,
 };
 use uuid::Uuid;
 
 use crate::{
     errors,
-    models::enrollments::reportable_status_condition,
     models::{
-        _entities::{
-            academic_levels, course_subjects, courses, enrollments, evaluations,
-            sea_orm_active_enums::{EvaluationStatus, GradingRegimeType, SchoolYearStatus},
-            term_subject_results,
-        },
+        _entities::sea_orm_active_enums::{GradingRegimeType, SchoolYearStatus},
         academic_terms::{self, ActiveModel as TermActive, Model as AcademicTerm},
         school_years::Model as SchoolYear,
     },
@@ -40,55 +34,20 @@ pub async fn close_impact(
 ) -> Result<CloseImpactResponse> {
     AcademicTerm::find_in_year(&ctx.db, year_id, term_id).await?;
 
-    let draft_evaluations = evaluations::Entity::find()
-        .filter(evaluations::Column::TermId.eq(term_id))
-        .filter(evaluations::Column::Status.eq(EvaluationStatus::Draft))
-        .filter(evaluations::Column::DeletedAt.is_null())
-        .count(&ctx.db)
+    let draft_evaluations =
+        crate::services::grading::count_draft_evaluations_for_term(&ctx.db, term_id).await?;
+
+    let primary_subjects_to_consolidate =
+        crate::services::enrollments::count_course_subjects_for_year_with_grading_regime(
+            &ctx.db,
+            year_id,
+            GradingRegimeType::QualitativePrimary,
+        )
         .await?;
 
-    let primary_subjects_to_consolidate = course_subjects::Entity::find()
-        .filter(course_subjects::Column::DeletedAt.is_null())
-        .join(
-            JoinType::InnerJoin,
-            course_subjects::Relation::Courses.def(),
-        )
-        .filter(courses::Column::SchoolYearId.eq(year_id))
-        .filter(courses::Column::DeletedAt.is_null())
-        .join(JoinType::InnerJoin, courses::Relation::AcademicLevels.def())
-        .filter(academic_levels::Column::GradingRegime.eq(GradingRegimeType::QualitativePrimary))
-        .count(&ctx.db)
-        .await?;
-
-    let enrollments_without_result = enrollments::Entity::find()
-        .filter(reportable_status_condition())
-        .filter(enrollments::Column::DeletedAt.is_null())
-        .join(JoinType::InnerJoin, enrollments::Relation::Courses.def())
-        .filter(courses::Column::SchoolYearId.eq(year_id))
-        .filter(courses::Column::DeletedAt.is_null())
-        .join(JoinType::InnerJoin, courses::Relation::AcademicLevels.def())
-        .filter(academic_levels::Column::GradingRegime.eq(GradingRegimeType::QualitativePrimary))
-        .join(JoinType::InnerJoin, courses::Relation::CourseSubjects.def())
-        .filter(course_subjects::Column::DeletedAt.is_null())
-        .join(
-            JoinType::LeftJoin,
-            course_subjects::Relation::TermSubjectResults
-                .def()
-                .on_condition(move |_left, right| {
-                    Condition::all()
-                        .add(<SqlExpr as SqlExprTrait>::eq(
-                            Expr::col((right.clone(), term_subject_results::Column::EnrollmentId)),
-                            Expr::col((enrollments::Entity, enrollments::Column::Id)),
-                        ))
-                        .add(<SqlExpr as SqlExprTrait>::eq(
-                            Expr::col((right, term_subject_results::Column::TermId)),
-                            term_id,
-                        ))
-                }),
-        )
-        .filter(term_subject_results::Column::Id.is_null())
-        .count(&ctx.db)
-        .await?;
+    let enrollments_without_result =
+        crate::services::grading::count_enrollments_without_term_result(&ctx.db, year_id, term_id)
+            .await?;
 
     Ok(CloseImpactResponse {
         draft_evaluations,

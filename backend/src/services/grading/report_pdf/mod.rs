@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::{
     errors,
-    models::{courses, enrollments},
+    models::courses,
     services::{
         grading::access::GradingAccess,
         school_profile::{LogoAsset, cached},
@@ -33,8 +33,8 @@ pub async fn enrollment_pdf(
     term_id: Uuid,
     access: &GradingAccess,
 ) -> Result<PdfFile> {
-    let enrollment = enrollments::Model::find_live_by_id(&ctx.db, enrollment_id).await?;
-    let (course, _) = courses::Model::find_active_with_level(&ctx.db, enrollment.course_id).await?;
+    let enrollment = crate::services::enrollments::find_live_enrollment(&ctx.db, enrollment_id).await?;
+    let (course, _) = crate::services::enrollments::find_active_course_with_level(&ctx.db, enrollment.course_id).await?;
     ensure_course_access(&course, access)?;
 
     let profile = cached(ctx).await?;
@@ -60,11 +60,11 @@ pub async fn course_pdf(
     access: &GradingAccess,
     range: &BatchRange,
 ) -> Result<PdfFile> {
-    let (course, _) = courses::Model::find_active_with_level(&ctx.db, course_id).await?;
+    let (course, _) = crate::services::enrollments::find_active_course_with_level(&ctx.db, course_id).await?;
     ensure_course_access(&course, access)?;
 
     if range.limit.is_none() {
-        let total = enrollments::Model::count_reportable_in_course(&ctx.db, course_id).await?;
+        let total = crate::services::enrollments::count_reportable_in_course(&ctx.db, course_id).await?;
         if total > MAX_BATCH_REPORT_CARDS {
             return Err(errors::too_many_enrollments(MAX_BATCH_REPORT_CARDS));
         }

@@ -6,7 +6,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 
 use crate::{
-    models::{academic_levels, academic_terms, course_subjects, courses, school_years, subjects},
+    models::{academic_levels, academic_terms, school_years, subjects},
     services::{grading::access::GradingAccess, teaching::TeacherScope},
     views::{
         academic_calendar::{regime_to_str, stage_to_str, status_to_str},
@@ -22,13 +22,12 @@ pub async fn my_scope(
 ) -> Result<MyScopeResponse> {
     let is_homeroom = if access.is_teacher() {
         if let Some(employee_id) = employee_id {
-            let mut query = courses::Entity::find()
-                .filter(courses::Column::HomeroomTeacherId.eq(employee_id))
-                .filter(courses::Column::DeletedAt.is_null());
-            if let Some(year) = school_years::Model::find_active_excluding(&ctx.db, None).await? {
-                query = query.filter(courses::Column::SchoolYearId.eq(year.id));
-            }
-            query.one(&ctx.db).await?.is_some()
+            let year_id = school_years::Model::find_active_excluding(&ctx.db, None)
+                .await?
+                .map(|year| year.id);
+            crate::services::enrollments::find_homeroom_course(&ctx.db, employee_id, year_id)
+                .await?
+                .is_some()
         } else {
             false
         }
@@ -37,13 +36,13 @@ pub async fn my_scope(
     };
 
     let pairs = if access.is_teacher() {
-        let mut pairs = course_subjects::Model::list_active_by_ids(
+        let mut pairs = crate::services::enrollments::list_active_course_subjects_by_ids(
             &ctx.db,
             actor_scope.direct_course_subject_ids(),
         )
         .await?;
         pairs.extend(
-            course_subjects::Model::list_active_for_courses(
+            crate::services::enrollments::list_active_course_subjects_for_courses(
                 &ctx.db,
                 actor_scope.homeroom_course_ids(),
             )
@@ -55,7 +54,7 @@ pub async fn my_scope(
     } else {
         match school_years::Model::find_active_excluding(&ctx.db, None).await? {
             Some(year) => {
-                course_subjects::Model::list_active_for_school_year(&ctx.db, year.id).await?
+                crate::services::enrollments::list_active_course_subjects_for_year(&ctx.db, year.id).await?
             }
             None => Vec::new(),
         }
