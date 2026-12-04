@@ -10,6 +10,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::{
@@ -33,7 +34,6 @@ use crate::{
         },
     },
     views::{
-        common::Page,
         grading::{
             AnnualCalculationResponse, AnnualResultResponse, GradingPage, ListAnnualResultsQuery,
         },

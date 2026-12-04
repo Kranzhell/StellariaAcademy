@@ -10,6 +10,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::SchoolYearStatus,
@@ -28,7 +29,6 @@ use crate::{
             UpdateSchoolYearRequest, YearCloseImpactResponse, YearCloseProjected,
             YearCloseUnresolvedEnrollment, parse_status, status_to_str,
         },
-        common::Page,
         grading::AnnualCalculationResponse,
     },
 };

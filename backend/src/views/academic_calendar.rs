@@ -4,19 +4,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::_entities::{
-    academic_levels, academic_terms, school_years,
-    sea_orm_active_enums::{AcademicStage, GradingRegimeType, SchoolYearStatus},
+    academic_terms, school_years, sea_orm_active_enums::SchoolYearStatus,
 };
 
 
-#[must_use]
-pub fn status_to_str(status: SchoolYearStatus) -> &'static str {
-    match status {
-        SchoolYearStatus::Planned => "planned",
-        SchoolYearStatus::Active => "active",
-        SchoolYearStatus::Closed => "closed",
-    }
-}
+pub use crate::core::enums::school_year_status_to_str as status_to_str;
 
 pub fn parse_status(raw: &str) -> Result<SchoolYearStatus, String> {
     match raw {
@@ -29,23 +21,7 @@ pub fn parse_status(raw: &str) -> Result<SchoolYearStatus, String> {
     }
 }
 
-#[must_use]
-pub fn stage_to_str(stage: AcademicStage) -> &'static str {
-    match stage {
-        AcademicStage::Preschool => "preschool",
-        AcademicStage::Primary => "primary",
-        AcademicStage::HighSchool => "high_school",
-    }
-}
-
-#[must_use]
-pub fn regime_to_str(regime: GradingRegimeType) -> &'static str {
-    match regime {
-        GradingRegimeType::Descriptive => "descriptive",
-        GradingRegimeType::QualitativePrimary => "qualitative_primary",
-        GradingRegimeType::Quantitative120 => "quantitative_1_20",
-    }
-}
+pub use crate::core::enums::{academic_stage_to_str as stage_to_str, grading_regime_to_str as regime_to_str};
 
 
 #[derive(Debug, Deserialize)]
@@ -395,33 +371,4 @@ pub struct PromoteYearResponse {
     pub courses: Vec<PromoteYearCourseSummary>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct AcademicLevelResponse {
-    pub id: Uuid,
-    pub level_number: i16,
-    pub name: String,
-    pub stage: String,
-    pub grading_regime: String,
-    pub stage_order: i16,
-    pub is_active: bool,
-}
-
-impl From<&academic_levels::Model> for AcademicLevelResponse {
-    fn from(model: &academic_levels::Model) -> Self {
-        Self {
-            id: model.id,
-            level_number: model.level_number,
-            name: model.name.clone(),
-            stage: stage_to_str(model.stage).to_string(),
-            grading_regime: regime_to_str(model.grading_regime).to_string(),
-            stage_order: model.stage_order,
-            is_active: model.is_active,
-        }
-    }
-}
-
-impl From<academic_levels::Model> for AcademicLevelResponse {
-    fn from(model: academic_levels::Model) -> Self {
-        Self::from(&model)
-    }
-}
+pub use crate::services::academic_calendar::levels::AcademicLevelResponse;

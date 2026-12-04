@@ -18,26 +18,15 @@ pub use scope::*;
 pub use term_results::*;
 
 use sea_orm::entity::prelude::Decimal;
-use serde::Serialize;
 
-use crate::models::_entities::{
-    academic_terms,
-    sea_orm_active_enums::{
-        AnnualResultStatus, DescriptiveProgressType, EvaluationStatus, QualitativeEbra,
-    },
+use crate::models::_entities::sea_orm_active_enums::{
+    AnnualResultStatus, DescriptiveProgressType, QualitativeEbra,
 };
-use crate::views::common::Page;
 use crate::views::enrollments::EnrollmentCourseSummary;
 
-#[must_use]
-pub fn evaluation_status_to_str(status: EvaluationStatus) -> &'static str {
-    match status {
-        EvaluationStatus::Draft => "draft",
-        EvaluationStatus::Published => "published",
-        EvaluationStatus::Closed => "closed",
-        EvaluationStatus::Cancelled => "cancelled",
-    }
-}
+pub use crate::core::grading::{
+    evaluation_status_to_str, parse_evaluation_status, GradingPage, TermEvaluationSummary,
+};
 
 #[must_use]
 pub fn qualitative_ebra_to_str(letter: QualitativeEbra) -> &'static str {
@@ -55,18 +44,6 @@ pub fn descriptive_progress_to_str(progress: DescriptiveProgressType) -> &'stati
         DescriptiveProgressType::Initiated => "initiated",
         DescriptiveProgressType::InProgress => "in_progress",
         DescriptiveProgressType::Consolidated => "consolidated",
-    }
-}
-
-pub fn parse_evaluation_status(raw: &str) -> Result<EvaluationStatus, String> {
-    match raw {
-        "draft" => Ok(EvaluationStatus::Draft),
-        "published" => Ok(EvaluationStatus::Published),
-        "closed" => Ok(EvaluationStatus::Closed),
-        "cancelled" => Ok(EvaluationStatus::Cancelled),
-        other => Err(format!(
-            "invalid status '{other}' (expected draft, published, closed or cancelled)"
-        )),
     }
 }
 
@@ -110,34 +87,6 @@ pub use crate::core::ebra::final_letter_to_str;
 #[must_use]
 pub fn decimal_string(value: Decimal) -> String {
     format!("{value:.2}")
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct TermEvaluationSummary {
-    pub id: uuid::Uuid,
-    pub term_number: i16,
-    pub name: Option<String>,
-    pub is_open: bool,
-    pub force_open: bool,
-}
-
-impl From<&academic_terms::Model> for TermEvaluationSummary {
-    fn from(model: &academic_terms::Model) -> Self {
-        Self {
-            id: model.id,
-            term_number: model.term_number,
-            name: model.name.clone(),
-            is_open: model.is_open,
-            force_open: model.force_open,
-        }
-    }
-}
-
-#[derive(Serialize)]
-pub struct GradingPage<T> {
-    #[serde(flatten)]
-    pub page: Page<T>,
-    pub via_homeroom_view: bool,
 }
 
 #[derive(Debug, Clone, Default)]

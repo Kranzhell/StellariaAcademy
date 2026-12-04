@@ -6,6 +6,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::{
@@ -25,7 +26,6 @@ use crate::{
         stage_uses_homeroom,
     },
     views::{
-        common::Page,
         enrollments::{
             CourseSubjectResponse, CreateCourseSubjectRequest, UpdateCourseSubjectRequest,
             parse_teacher_role,

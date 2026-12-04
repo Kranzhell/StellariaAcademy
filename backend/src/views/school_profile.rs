@@ -91,20 +91,16 @@ fn validate_field(
     Ok(())
 }
 
-#[must_use]
-pub fn optional_text(value: Option<String>) -> Option<String> {
-    value
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-}
-
-#[must_use]
-pub fn normalized_tax_id(value: Option<String>) -> Option<String> {
-    optional_text(value).map(|value| {
-        value
-            .trim_start_matches("RIF.")
-            .trim_start_matches("rif.")
-            .trim()
-            .to_owned()
-    })
+impl From<&UpdateSchoolProfileRequest> for crate::services::school_profile::SchoolProfileTexts {
+    fn from(req: &UpdateSchoolProfileRequest) -> Self {
+        let trimmed = req.trimmed();
+        Self {
+            country_header: trimmed.country_header,
+            school_name: trimmed.school_name,
+            ministry_header: trimmed.ministry_header,
+            tax_id: trimmed.tax_id,
+            dea_code: trimmed.dea_code,
+            location: trimmed.location,
+        }
+    }
 }

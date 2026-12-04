@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::{TeacherAssignmentRole, TeacherAssignmentStatus},
@@ -23,7 +24,6 @@ use crate::{
         specialists::{ensure_specialist_available, ensure_specialty_subject_free},
     },
     views::{
-        common::Page,
         enrollments::{
             CourseSubjectSummary, CreateTeacherAssignmentRequest, EmployeeSummary,
             ListTeacherAssignmentsQuery, TeacherAssignmentResponse, UpdateTeacherAssignmentRequest,

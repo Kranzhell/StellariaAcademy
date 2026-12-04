@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     core::unique_violation_constraint,
     errors,
     models::{
@@ -28,7 +29,6 @@ use crate::{
         stage_uses_homeroom,
     },
     views::{
-        common::Page,
         enrollments::{
             CourseResponse, CourseTeam, CreateCourseRequest, EmployeeSummary, ListCoursesQuery,
             UpdateCourseRequest,

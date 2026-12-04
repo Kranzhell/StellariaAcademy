@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     core::unique_violation_constraint,
     errors,
     models::{
@@ -25,7 +26,6 @@ use crate::{
         },
     },
     views::{
-        common::Page,
         enrollments::{
             CreateEnrollmentRequest, EnrollmentResponse, EnrollmentStudentSummary,
             ListEnrollmentsQuery, UpdateEnrollmentRequest, enrollment_status_to_str,

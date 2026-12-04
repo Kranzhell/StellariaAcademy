@@ -27,7 +27,7 @@ async fn patch_profile(
     axum::Json(req): axum::Json<UpdateSchoolProfileRequest>,
 ) -> Result<Response> {
     req.validate().map_err(crate::errors::validation_error)?;
-    let profile = school_profile::update_texts(&ctx, &req, &actor(&user)).await?;
+    let profile = school_profile::update_texts(&ctx, (&req).into(), &actor(&user)).await?;
     format::json(SchoolProfileResponse::from(profile.as_ref()))
 }
 

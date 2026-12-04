@@ -8,6 +8,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     core::{trimmed_text, unique_violation_constraint},
     errors,
     models::{
@@ -26,7 +27,6 @@ use crate::{
         stage_uses_homeroom,
     },
     views::{
-        common::Page,
         enrollments::{
             CreateSubjectRequest, ListSubjectsQuery, SubjectResponse, UpdateSubjectRequest,
         },

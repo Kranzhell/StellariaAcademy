@@ -5,6 +5,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZo
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::{DocumentType, GenderType},
@@ -16,7 +17,6 @@ use crate::{
         enrollment_status_condition_for_courses, map_unique_violation, trimmed_opt, trimmed_text,
     },
     views::{
-        common::Page,
         directory::{
             EmployeeProfileRef, GuardianProfileRef, PeopleSearchQuery, PersonInput,
             PersonProfilesResponse, PersonResponse, PersonSearchHit, StudentProfileRef,

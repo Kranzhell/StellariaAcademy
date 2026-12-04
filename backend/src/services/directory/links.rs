@@ -5,6 +5,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue, DbErr, entity::prelude::DateTimeWit
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         guardians,
@@ -13,7 +14,6 @@ use crate::{
     },
     services::directory::{students as students_service, unique_violation_constraint},
     views::{
-        common::Page,
         directory::{LinkGuardianRequest, StudentGuardianResponse, parse_relationship},
     },
 };

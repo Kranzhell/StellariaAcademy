@@ -12,10 +12,19 @@ use uuid::Uuid;
 pub use cache::{CachedSchoolProfile, LogoAsset, SchoolProfileCache, cached};
 
 use crate::{
+    core::{normalized_tax_id, optional_text},
     errors,
     services::audit::{self, AuditActor, AuditEvent},
-    views::school_profile::{UpdateSchoolProfileRequest, normalized_tax_id, optional_text},
 };
+
+pub struct SchoolProfileTexts {
+    pub country_header: Option<String>,
+    pub school_name: Option<String>,
+    pub ministry_header: Option<String>,
+    pub tax_id: Option<String>,
+    pub dea_code: Option<String>,
+    pub location: Option<String>,
+}
 
 const AUDIT_ENTITY_ID: Uuid = Uuid::from_u128(1);
 
@@ -25,10 +34,10 @@ const JPEG_MAGIC: [u8; 3] = [0xFF, 0xD8, 0xFF];
 
 pub async fn update_texts(
     ctx: &AppContext,
-    req: &UpdateSchoolProfileRequest,
+    texts: SchoolProfileTexts,
     actor: &AuditActor,
 ) -> Result<Arc<CachedSchoolProfile>> {
-    let trimmed = req.trimmed();
+    let trimmed = texts;
     let txn = ctx.db.begin().await?;
     let current = crate::models::school_profile::Entity::find_by_id(
         crate::models::school_profile::SCHOOL_PROFILE_ID,

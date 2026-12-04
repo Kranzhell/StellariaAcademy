@@ -3,14 +3,47 @@ use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 
+use serde::Serialize;
+
 use crate::{
+    core::enums::{academic_stage_to_str, grading_regime_to_str},
     errors,
     models::{
-        _entities::sea_orm_active_enums::AcademicStage,
+        _entities::{academic_levels, sea_orm_active_enums::AcademicStage},
         academic_levels::{ActiveModel as LevelActive, Model as AcademicLevel},
     },
-    views::academic_calendar::AcademicLevelResponse,
 };
+
+#[derive(Debug, Serialize)]
+pub struct AcademicLevelResponse {
+    pub id: Uuid,
+    pub level_number: i16,
+    pub name: String,
+    pub stage: String,
+    pub grading_regime: String,
+    pub stage_order: i16,
+    pub is_active: bool,
+}
+
+impl From<&academic_levels::Model> for AcademicLevelResponse {
+    fn from(model: &academic_levels::Model) -> Self {
+        Self {
+            id: model.id,
+            level_number: model.level_number,
+            name: model.name.clone(),
+            stage: academic_stage_to_str(model.stage).to_string(),
+            grading_regime: grading_regime_to_str(model.grading_regime).to_string(),
+            stage_order: model.stage_order,
+            is_active: model.is_active,
+        }
+    }
+}
+
+impl From<academic_levels::Model> for AcademicLevelResponse {
+    fn from(model: academic_levels::Model) -> Self {
+        Self::from(&model)
+    }
+}
 
 pub async fn list(ctx: &AppContext) -> Result<Vec<AcademicLevelResponse>> {
     let levels = AcademicLevel::list_all(&ctx.db).await?;

@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::DocumentType,
@@ -21,7 +22,6 @@ use crate::{
         unique_violation_constraint,
     },
     views::{
-        common::Page,
         directory::{
             CourseRef, CreateStudentRequest, GuardianRef, ListStudentsQuery, StudentResponse,
             UpdateStudentRequest, relationship_to_str, validate_student_birth_date,

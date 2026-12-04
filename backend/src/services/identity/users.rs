@@ -5,6 +5,7 @@ use loco_rs::{model::ModelError, prelude::*};
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     core::unique_violation_constraint,
     errors,
     models::{
@@ -12,14 +13,84 @@ use crate::{
         employees,
         users::{self, Model},
     },
-    views::{
-        common::Page,
-        users::{
-            CreateUserRequest, CreateUserResponse, ListUsersQuery, ResetUserPasswordResponse,
-            UserResponse, parse_status,
-        },
-    },
 };
+
+use chrono::{DateTime, Utc};
+use loco_rs::model::query::PaginationQuery;
+use serde::{Deserialize, Serialize};
+
+use crate::core::enums::user_status_to_str;
+
+#[derive(Debug, Deserialize)]
+pub struct CreateUserRequest {
+    pub employee_id: Uuid,
+    pub username: String,
+    pub email: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CreateUserResponse {
+    #[serde(flatten)]
+    pub user: UserResponse,
+    pub temporary_password: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ResetUserPasswordResponse {
+    #[serde(flatten)]
+    pub user: UserResponse,
+    pub temporary_password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ListUsersQuery {
+    pub employee_id: Option<Uuid>,
+    pub q: Option<String>,
+    pub status: Option<String>,
+    #[serde(flatten)]
+    pub pagination: PaginationQuery,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserResponse {
+    pub user_id: Uuid,
+    pub username: String,
+    pub email: String,
+    pub status: String,
+    pub employee_id: Option<Uuid>,
+    pub employee_name: Option<String>,
+    pub role: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub must_change_password: bool,
+}
+
+impl UserResponse {
+    #[must_use]
+    pub fn new(user: &Model) -> Self {
+        Self {
+            user_id: user.id,
+            username: user.username.clone(),
+            email: user.email.clone(),
+            status: user_status_to_str(user.status).to_string(),
+            employee_id: user.employee_id,
+            employee_name: None,
+            role: None,
+            created_at: user.created_at.with_timezone(&Utc),
+            must_change_password: user.must_change_password,
+        }
+    }
+}
+
+pub fn parse_status(raw: &str) -> Result<crate::models::_entities::sea_orm_active_enums::UserStatus, String> {
+    match raw.trim().to_lowercase().as_str() {
+        "active" => Ok(crate::models::_entities::sea_orm_active_enums::UserStatus::Active),
+        "inactive" => Ok(crate::models::_entities::sea_orm_active_enums::UserStatus::Inactive),
+        "blocked" => Ok(crate::models::_entities::sea_orm_active_enums::UserStatus::Blocked),
+        other => Err(format!(
+            "invalid status '{other}' (expected active, inactive or blocked)"
+        )),
+    }
+}
 
 pub async fn update_username(
     ctx: &AppContext,

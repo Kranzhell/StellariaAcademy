@@ -10,6 +10,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::sea_orm_active_enums::TeacherAssignmentStatus,
@@ -20,7 +21,6 @@ use crate::{
     services::teaching::TeacherScope,
     services::{enrollments::ensure_year_open, scheduling::begin_txn},
     views::{
-        common::Page,
         enrollments::EnrollmentCourseSummary,
         scheduling::{
             CreateScheduleSlotRequest, ListScheduleSlotsQuery, ScheduleSlotResponse, SlotRelations,

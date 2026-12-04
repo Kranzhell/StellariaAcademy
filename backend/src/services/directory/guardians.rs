@@ -7,6 +7,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         enrollments,
@@ -18,7 +19,6 @@ use crate::{
         trimmed_text,
     },
     views::{
-        common::Page,
         directory::{
             CreateGuardianRequest, GuardianResponse, ListGuardiansQuery, UpdateGuardianRequest,
         },

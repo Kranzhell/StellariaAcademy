@@ -8,6 +8,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     errors,
     models::{
         _entities::{sea_orm_active_enums::UserStatus, users as users_entity},
@@ -18,7 +19,6 @@ use crate::{
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
     },
     views::{
-        common::Page,
         directory::{
             CreateEmployeeRequest, EmployeeResponse, ListEmployeesQuery, UpdateEmployeeRequest,
             parse_employee_type, validate_employee_birth_date,

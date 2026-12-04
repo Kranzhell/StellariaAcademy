@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::models::_entities::{
     employees, guardians,
-    sea_orm_active_enums::{DocumentType, EmployeeType, GenderType, GuardianRelationshipType},
+    sea_orm_active_enums::{EmployeeType, GenderType, GuardianRelationshipType},
     student_guardians, students,
 };
 use crate::models::people;
@@ -15,25 +15,7 @@ use crate::views::enrollments::EnrollmentResponse;
 use crate::views::users::UserResponse;
 
 
-#[must_use]
-pub fn document_type_to_str(document_type: DocumentType) -> &'static str {
-    match document_type {
-        DocumentType::V => "V",
-        DocumentType::E => "E",
-        DocumentType::P => "P",
-    }
-}
-
-pub fn parse_document_type(raw: &str) -> Result<DocumentType, String> {
-    match raw.trim().to_uppercase().as_str() {
-        "V" => Ok(DocumentType::V),
-        "E" => Ok(DocumentType::E),
-        "P" => Ok(DocumentType::P),
-        other => Err(format!(
-            "invalid document_type '{other}' (expected V, E or P)"
-        )),
-    }
-}
+pub use crate::core::enums::{document_type_to_str, parse_document_type};
 
 #[must_use]
 pub fn gender_to_str(gender: GenderType) -> &'static str {
@@ -57,15 +39,7 @@ pub fn parse_gender(raw: &str) -> Result<GenderType, String> {
     }
 }
 
-#[must_use]
-pub fn employee_type_to_str(employee_type: EmployeeType) -> &'static str {
-    match employee_type {
-        EmployeeType::Director => "director",
-        EmployeeType::Coordinator => "coordinator",
-        EmployeeType::Teacher => "teacher",
-        EmployeeType::Administrative => "administrative",
-    }
-}
+pub use crate::core::enums::employee_type_to_str;
 
 pub fn parse_employee_type(raw: &str) -> Result<EmployeeType, String> {
     match raw.trim().to_lowercase().as_str() {

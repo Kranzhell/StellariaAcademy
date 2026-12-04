@@ -7,6 +7,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::Page,
     core::trimmed_opt,
     errors,
     models::{
@@ -28,7 +29,6 @@ use crate::{
         },
     },
     views::{
-        common::Page,
         grading::{
             GradeRequest, GradeResponse, GradingPage, ListGradesQuery, TermEvaluationSummary,
             VoidGradeRequest, parse_descriptive_progress, parse_qualitative_ebra,
