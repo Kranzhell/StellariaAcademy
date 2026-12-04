@@ -200,7 +200,7 @@ async fn calculate_primary(
     })
 }
 
-pub(crate) async fn ensure_primary_results_for_term(
+pub async fn ensure_primary_results_for_term(
     db: &impl ConnectionTrait,
     term_id: Uuid,
     actor: Option<Uuid>,

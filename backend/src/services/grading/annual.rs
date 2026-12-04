@@ -168,7 +168,7 @@ async fn calculate_for_course_subject(
     })
 }
 
-pub(crate) async fn ensure_annual_results_for_year(
+pub async fn ensure_annual_results_for_year(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
     actor: Option<Uuid>,

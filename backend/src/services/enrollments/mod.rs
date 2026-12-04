@@ -17,6 +17,7 @@ pub mod visibility;
 pub mod year_close;
 pub mod year_promotion;
 
+pub use enrollments::{create_in_txn as create_enrollment_in_txn, get as get_enrollment};
 pub use visibility::teacher_visible_courses;
 
 use std::collections::{HashMap, HashSet};
@@ -62,7 +63,7 @@ pub(crate) async fn begin_txn(ctx: &AppContext) -> Result<sea_orm::DatabaseTrans
     Ok(ctx.db.begin().await?)
 }
 
-pub(crate) async fn ensure_year_open(
+pub async fn ensure_year_open(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
 ) -> Result<school_years::Model> {

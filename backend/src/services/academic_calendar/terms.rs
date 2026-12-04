@@ -170,7 +170,7 @@ pub async fn update(
         .await?;
     let updated = active.update(&txn).await?;
     if closing {
-        crate::services::grading::term_results::ensure_primary_results_for_term(
+        crate::services::grading::ensure_primary_results_for_term(
             &txn,
             term_id,
             actor.employee_id,

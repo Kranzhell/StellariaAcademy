@@ -13,7 +13,7 @@ use crate::{
     services::directory::{
         links::map_link_error, people as people_service, students as students_service, trimmed_opt,
     },
-    services::enrollments::enrollments,
+    services::enrollments::{create_enrollment_in_txn, get_enrollment},
     views::directory::{
         CreateStudentFullRequest, CreateStudentFullResponse, FullGuardianInput,
         StudentGuardianResponse,
@@ -72,7 +72,7 @@ pub async fn create(
 
     let enrollment_id = match req.enrollment.as_ref() {
         Some(input) => {
-            let created = enrollments::create_in_txn(
+            let created = create_enrollment_in_txn(
                 &txn,
                 student.id,
                 input.course_id,
@@ -90,7 +90,7 @@ pub async fn create(
 
     let student_response = students_service::get(ctx, student.id, None).await?;
     let enrollment_response = match enrollment_id {
-        Some(id) => Some(enrollments::get(ctx, id, None).await?),
+        Some(id) => Some(get_enrollment(ctx, id, None).await?),
         None => None,
     };
     Ok(CreateStudentFullResponse {

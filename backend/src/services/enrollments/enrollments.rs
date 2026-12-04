@@ -60,12 +60,12 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
     ))
 }
 
-pub(crate) struct CreatedEnrollment {
+pub struct CreatedEnrollment {
     pub model: Model,
     pub course: courses::Model,
 }
 
-pub(crate) async fn create_in_txn(
+pub async fn create_in_txn(
     txn: &DatabaseTransaction,
     student_id: Uuid,
     course_id: Uuid,

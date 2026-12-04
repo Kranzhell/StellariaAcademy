@@ -20,7 +20,7 @@ use crate::{
     services::{
         audit::{self, AuditActor, action},
         enrollments::year_close,
-        grading,
+        grading::{ensure_annual_results_for_year, ensure_primary_results_for_term},
     },
     views::{
         academic_calendar::{
@@ -305,7 +305,7 @@ pub async fn update(
             .all(&txn)
             .await?;
         for term in &open_terms {
-            grading::term_results::ensure_primary_results_for_term(
+            ensure_primary_results_for_term(
                 &txn,
                 term.id,
                 actor.employee_id,
@@ -314,7 +314,7 @@ pub async fn update(
             .await?;
         }
         academic_terms::Model::close_open_in_year(&txn, id).await?;
-        grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
+        ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
         course_subjects::freeze_subject_names_for_year(&txn, id).await?;
         let projection = year_close::project(&txn, id).await?;
@@ -345,7 +345,7 @@ pub async fn consolidate_annual_results(
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
     let summary =
-        grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
+        ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
     audit::record(
         &txn,

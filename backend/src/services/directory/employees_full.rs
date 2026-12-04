@@ -6,7 +6,7 @@ use crate::{
     errors,
     models::{users, users as user_model},
     services::directory::{employees, resolve_or_create_person},
-    services::identity::users as user_service,
+    services::identity::{get_user, map_user_insert_violation},
     views::directory::{CreateEmployeeFullRequest, CreateEmployeeFullResponse},
 };
 
@@ -56,7 +56,7 @@ pub async fn create(
                 true,
             )
             .await
-            .map_err(user_service::map_user_insert_violation)?;
+            .map_err(map_user_insert_violation)?;
             temporary_password = Some(generated);
             Some(user.id)
         }
@@ -67,7 +67,7 @@ pub async fn create(
 
     let employee_response = employees::get(ctx, employee.id).await?;
     let user_response = match user_id {
-        Some(id) => Some(user_service::get(ctx, id).await?),
+        Some(id) => Some(get_user(ctx, id).await?),
         None => None,
     };
     Ok(CreateEmployeeFullResponse {

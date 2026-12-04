@@ -13,6 +13,9 @@ pub mod scope;
 mod summaries;
 pub mod term_results;
 
+pub use annual::ensure_annual_results_for_year;
+pub use term_results::ensure_primary_results_for_term;
+
 use loco_rs::prelude::*;
 
 use crate::{
