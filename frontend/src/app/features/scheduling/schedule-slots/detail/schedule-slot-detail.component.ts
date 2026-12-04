@@ -13,7 +13,7 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { timeOrderValidator } from '@core/validators/form.validators';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   DAY_OF_WEEK_LABEL,

@@ -8,12 +8,12 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   CreateSchoolYearRequest,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 import { IconComponent } from '@shared/icon/icon.component';

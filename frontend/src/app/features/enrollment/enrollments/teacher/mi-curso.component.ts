@@ -8,19 +8,19 @@ import { getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { personDisplayName } from '@core/utils/person-name';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { SchoolYearResponse } from '@core/models/academic-calendar.types';
 import {
   CourseResponse,
   EnrollmentResponse,
-} from '@features/enrollment/enrollment.types';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+} from '@core/models/enrollment.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   courseSectionBadge,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
-} from '@features/enrollment/utils/enrollment-presentation';
+} from '@core/utils/enrollment-presentation';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';

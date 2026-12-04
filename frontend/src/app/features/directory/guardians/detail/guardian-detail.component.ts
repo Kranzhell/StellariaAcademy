@@ -15,12 +15,12 @@ import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   GuardianResponse,
   PersonResponse,
   UpdateGuardianRequest,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';

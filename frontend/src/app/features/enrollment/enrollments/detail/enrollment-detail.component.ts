@@ -12,18 +12,18 @@ import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   EnrollmentResponse,
   EnrollmentStatus,
   UpdateEnrollmentStatusInput,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import {
   courseLabel,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
-} from '@features/enrollment/utils/enrollment-presentation';
+} from '@core/utils/enrollment-presentation';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';

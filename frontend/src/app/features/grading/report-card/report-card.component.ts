@@ -17,17 +17,17 @@ import {
   filenameFromDisposition,
 } from '@core/utils/download-file.util';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { courseSelectOptions } from '@features/enrollment/utils/course-select-options';
-import { GradingService } from '@features/grading/grading.service';
-import { GradingScopeService } from '@features/grading/grading-scope.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { courseSelectOptions } from '@core/utils/course-select-options';
+import { GradingService } from '@core/api/grading.service';
+import { GradingScopeService } from '@core/api/grading-scope.service';
 import {
   AnnualResultSummary,
   DescriptiveProgress,
   ReportCardResponse,
   ReportCardSubject,
-} from '@features/grading/grading.types';
+} from '@core/models/grading.types';
 import {
   annualStatusLabel,
   annualStatusTone,

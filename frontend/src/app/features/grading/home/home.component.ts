@@ -5,13 +5,13 @@ import { Router, RouterLink } from '@angular/router';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { Role } from '@core/auth/permissions';
-import { GradingService } from '@features/grading/grading.service';
+import { GradingService } from '@core/api/grading.service';
 import { AuditComponent } from '@features/grading/audit/audit.component';
 import {
   AcademicStage,
   STAGE_LABEL,
   STAGE_TONE,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
 import { IconComponent } from '@shared/icon/icon.component';
 

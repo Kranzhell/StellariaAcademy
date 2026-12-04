@@ -17,15 +17,15 @@ import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
-import { EnrollmentService } from '../enrollment.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   CourseResponse,
   EnrollmentResponse,
   ENROLLMENT_STATUS_LABEL,
   ENROLLMENT_STATUS_TONE,
   PromoteBatchResponse,
-} from '../enrollment.types';
-import { courseSectionText } from '../utils/enrollment-presentation';
+} from '@core/models/enrollment.types';
+import { courseSectionText } from '@core/utils/enrollment-presentation';
 import { isNextLevel, isSameLevel, LevelRef, nextLevel } from '../utils/expected-level';
 
 

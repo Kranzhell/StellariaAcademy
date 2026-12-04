@@ -2,7 +2,7 @@ import { Service } from '@angular/core';
 import { computed, signal } from '@angular/core';
 
 import { Permission, Role, roleHasPermission } from '@core/auth/permissions';
-import { LoginResponse } from '@features/identity/identity.types';
+import { LoginResponse } from '@core/models/identity.types';
 
 
 const STORAGE_KEY = 'stellaria.session.v1';

@@ -7,12 +7,12 @@ import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   CreateSubjectInput,
   Page,
   SubjectResponse,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import {
   DEFAULT_SUBJECT_STAGES,
   subjectStageLabel,

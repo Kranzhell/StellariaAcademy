@@ -16,19 +16,19 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { maxFutureDateValidator } from '@core/validators/date.validators';
-import { DirectoryService } from '@features/directory/directory.service';
-import { IdentityService } from '@features/identity/identity.service';
+import { DirectoryService } from '@core/api/directory.service';
+import { IdentityService } from '@core/api/identity.service';
 import {
   CreateUserRequest,
   UserResponse,
   UserStatus,
-} from '@features/identity/identity.types';
+} from '@core/models/identity.types';
 import {
   EmployeeResponse,
   EmployeeType,
   PersonResponse,
   UpdateEmployeeRequest,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';

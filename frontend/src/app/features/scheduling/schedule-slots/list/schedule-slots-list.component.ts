@@ -15,18 +15,18 @@ import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { timeOrderValidator } from '@core/validators/form.validators';
 import { personDisplayName } from '@core/utils/person-name';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { SchoolYearResponse } from '@core/models/academic-calendar.types';
 import {
   CourseResponse,
   CourseSubjectResponse,
   TeacherAssignmentResponse,
-} from '@features/enrollment/enrollment.types';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+} from '@core/models/enrollment.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   courseSelectInput,
   courseSelectOptions,
-} from '@features/enrollment/utils/course-select-options';
+} from '@core/utils/course-select-options';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import {
   CreateScheduleSlotInput,

@@ -7,12 +7,12 @@ import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   EmployeeResponse,
   EmployeeType,
   Page,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';

@@ -9,7 +9,7 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { IdentityBrandComponent } from '../identity-brand/identity-brand.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
-import { IdentityService } from '../identity.service';
+import { IdentityService } from '@core/api/identity.service';
 
 
 @Component({

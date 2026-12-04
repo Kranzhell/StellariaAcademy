@@ -12,17 +12,17 @@ import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   TeacherAssignmentResponse,
   TeacherAssignmentRole,
   TeacherAssignmentStatus,
   UpdateTeacherAssignmentInput,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import {
   courseLabel,
   formatDate,
-} from '@features/enrollment/utils/enrollment-presentation';
+} from '@core/utils/enrollment-presentation';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';

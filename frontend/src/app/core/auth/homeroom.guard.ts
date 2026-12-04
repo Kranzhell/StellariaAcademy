@@ -4,8 +4,8 @@ import { Observable, catchError, firstValueFrom, map, of } from 'rxjs';
 
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { GradingScopeService } from '@features/grading/grading-scope.service';
-import { MyScopeResponse } from '@features/grading/grading.types';
+import { GradingScopeService } from '@core/api/grading-scope.service';
+import { MyScopeResponse } from '@core/models/grading.types';
 import { ToastService } from '@shared/toast/toast.service';
 
 

@@ -11,8 +11,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { SubjectResponse, UpdateSubjectInput } from '@features/enrollment/enrollment.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { SubjectResponse, UpdateSubjectInput } from '@core/models/enrollment.types';
 import {
   draftFromSubject,
   subjectStageLabel,

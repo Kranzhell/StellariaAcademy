@@ -1,4 +1,4 @@
-import { EnrollmentStatus } from '../enrollment.types';
+import { EnrollmentStatus } from '@core/models/enrollment.types';
 
 export const ALLOWED_TRANSITIONS: Readonly<
   Record<string, readonly EnrollmentStatus[]>

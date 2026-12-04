@@ -12,9 +12,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { DirectoryService } from '@features/directory/directory.service';
-import { StudentResponse } from '@features/directory/directory.types';
-import { Page } from '@features/enrollment/enrollment.types';
+import { DirectoryService } from '@core/api/directory.service';
+import { StudentResponse } from '@core/models/directory.types';
+import { Page } from '@core/models/enrollment.types';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 

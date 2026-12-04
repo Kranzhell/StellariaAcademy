@@ -19,23 +19,23 @@ import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import {
   AcademicCalendarService,
-} from '@features/academic-calendar/academic-calendar.service';
+} from '@core/api/academic-calendar.service';
 import {
   PromoteYearPreviewResponse,
   PromoteYearProposal,
   PromoteYearResponse,
   SchoolYearResponse,
   schoolYearOptionLabel,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
-import { EnrollmentService } from '../enrollment.service';
-import { CourseResponse } from '../enrollment.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { CourseResponse } from '@core/models/enrollment.types';
 import {
   courseOptionLabel,
   courseSelectInput,
   courseSelectOptions,
-} from '../utils/course-select-options';
+} from '@core/utils/course-select-options';
 
 interface PromoteYearGroup {
   readonly courseId: string;

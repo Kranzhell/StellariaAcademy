@@ -8,7 +8,7 @@ import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
-import { IdentityService } from '../identity.service';
+import { IdentityService } from '@core/api/identity.service';
 
 
 type Revealed = 'current' | 'new' | 'confirm';

@@ -3,8 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, of, shareReplay, startWith, switchMap } from 'rxjs';
 
 import { Role } from '@core/auth/permissions';
-import { CurrentUserProfile } from '@features/identity/identity.types';
-import { IdentityService } from '@features/identity/identity.service';
+import { CurrentUserProfile } from '@core/models/identity.types';
+import { IdentityService } from '@core/api/identity.service';
 
 import { SessionService } from './session.service';
 

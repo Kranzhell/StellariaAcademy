@@ -7,16 +7,16 @@ import { Permission, Role, ROLE_LABELS } from '@core/auth/permissions';
 import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
-import { DirectoryService } from '@features/directory/directory.service';
-import { EmployeeResponse } from '@features/directory/directory.types';
+import { DirectoryService } from '@core/api/directory.service';
+import { EmployeeResponse } from '@core/models/directory.types';
 import {
   CreateUserRequest,
   ListUsersParams,
   UserPage,
   UserResponse,
   UserStatus,
-} from '@features/identity/identity.types';
-import { IdentityService } from '@features/identity/identity.service';
+} from '@core/models/identity.types';
+import { IdentityService } from '@core/api/identity.service';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';

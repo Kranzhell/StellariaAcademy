@@ -5,12 +5,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApiErrorStatus, getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   AcademicLevelResponse,
   GRADING_REGIME_LABEL,
   STAGE_LABEL,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
 
 

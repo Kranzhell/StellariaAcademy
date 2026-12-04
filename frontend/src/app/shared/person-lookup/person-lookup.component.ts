@@ -18,8 +18,8 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import {
   DocumentType,
   PersonSearchHit,
-} from '@features/directory/directory.types';
-import { DirectoryService } from '@features/directory/directory.service';
+} from '@core/models/directory.types';
+import { DirectoryService } from '@core/api/directory.service';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
 import { IconComponent } from '@shared/icon/icon.component';

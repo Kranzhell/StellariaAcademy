@@ -29,18 +29,18 @@ import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   AcademicLevelResponse,
   SchoolYearResponse,
   schoolYearOptionLabel,
-} from '@features/academic-calendar/academic-calendar.types';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+} from '@core/models/academic-calendar.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import { MiCursoComponent } from '../teacher/mi-curso.component';
 import { PromoteBatchDialogComponent } from '../../promotion/promote-batch-dialog.component';
 import { PromoteYearDialogComponent } from '../../promotion/promote-year-dialog.component';
-import { PromoteYearResponse } from '@features/academic-calendar/academic-calendar.types';
+import { PromoteYearResponse } from '@core/models/academic-calendar.types';
 import {
   CourseResponse,
   CreateEnrollmentInput,
@@ -49,18 +49,18 @@ import {
   ListEnrollmentsParams,
   Page,
   PromoteBatchResponse,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import {
   courseLabel,
   courseSectionText,
   enrollmentStatusLabel,
   enrollmentStatusTone,
   formatDate,
-} from '@features/enrollment/utils/enrollment-presentation';
+} from '@core/utils/enrollment-presentation';
 import {
   courseSelectInput,
   courseSelectOptions,
-} from '@features/enrollment/utils/course-select-options';
+} from '@core/utils/course-select-options';
 import {
   ALLOWED_TRANSITIONS,
   QUICK_ACTIONS,

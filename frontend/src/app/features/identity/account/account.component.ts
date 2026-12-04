@@ -10,7 +10,7 @@ import { matchPasswordValidator } from '@core/validators/form.validators';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
-import { IdentityService } from '../identity.service';
+import { IdentityService } from '@core/api/identity.service';
 
 
 type PasswordField = 'current' | 'next' | 'confirm';

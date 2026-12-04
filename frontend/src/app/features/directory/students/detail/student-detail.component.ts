@@ -19,7 +19,7 @@ import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { maxFutureDateValidator } from '@core/validators/date.validators';
 import { phoneValidator, trimmedRequired } from '@core/validators/form.validators';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   CreateGuardianRequest,
   GuardianRelationship,
@@ -29,11 +29,11 @@ import {
   StudentGuardianResponse,
   StudentResponse,
   UpdateStudentRequest,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import {
   documentNumberValidator,
   optionalDocumentPayload,
-} from '@features/directory/utils/optional-document';
+} from '@core/utils/optional-document';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '@shared/toast/toast.service';

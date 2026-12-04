@@ -6,10 +6,10 @@ import { forkJoin, take } from 'rxjs';
 
 import { getApiErrorMessage, getApiErrorStatus } from '@core/errors/api-error';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
-import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
-import { GradingScopeService, ScopeSubject } from '@features/grading/grading-scope.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { SchoolYearResponse } from '@core/models/academic-calendar.types';
+import { courseSectionBadge } from '@core/utils/enrollment-presentation';
+import { GradingScopeService, ScopeSubject } from '@core/api/grading-scope.service';
 import { SchedulingService } from '@features/scheduling/scheduling.service';
 import { DAY_OF_WEEK_LABEL, ScheduleSlotResponse } from '@features/scheduling/scheduling.types';
 import {

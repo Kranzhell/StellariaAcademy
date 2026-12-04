@@ -9,7 +9,7 @@ import { parseLocalDate } from '@core/utils/local-date';
 import { Permission } from '@core/auth/permissions';
 import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import { CloneStructureDialogComponent } from '@features/academic-calendar/school-years/clone/clone-structure-dialog.component';
 import { PromoteYearDialogComponent } from '@features/enrollment/promotion/promote-year-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
@@ -24,7 +24,7 @@ import {
   UpdateAcademicTermRequest,
   UpdateSchoolYearRequest,
   YearCloseImpactResponse,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 

@@ -5,8 +5,8 @@ import {
   EvaluationStatus,
   FinalLetter,
   QualitativeEbra,
-} from '../grading.types';
-import { GRADING_REGIME_LABEL, GradingRegime } from '@features/enrollment/enrollment.types';
+} from '@core/models/grading.types';
+import { GRADING_REGIME_LABEL, GradingRegime } from '@core/models/enrollment.types';
 import { parseLocalDate } from '@core/utils/local-date';
 
 const badge = (key: string): string => `stl-badge stl-badge--${key}`;

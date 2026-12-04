@@ -13,7 +13,7 @@ import { IdentityBrandComponent } from '../identity-brand/identity-brand.compone
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
-import { IdentityService } from '../identity.service';
+import { IdentityService } from '@core/api/identity.service';
 
 
 type ApiFailure = AppError & { status?: number };

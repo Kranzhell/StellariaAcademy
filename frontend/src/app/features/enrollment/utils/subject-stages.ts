@@ -1,5 +1,5 @@
 
-import { SubjectResponse } from '@features/enrollment/enrollment.types';
+import { SubjectResponse } from '@core/models/enrollment.types';
 
 export interface SubjectStageDraft {
   readonly applies_to_preschool: boolean;

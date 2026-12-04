@@ -12,17 +12,17 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   DocumentType,
   GenderType,
   PersonResponse,
   UpdatePersonRequest,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import {
   documentNumberValidator,
   optionalDocumentPayload,
-} from '@features/directory/utils/optional-document';
+} from '@core/utils/optional-document';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';

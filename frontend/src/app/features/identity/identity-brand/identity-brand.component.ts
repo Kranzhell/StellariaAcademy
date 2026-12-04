@@ -1,15 +1,8 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 
-import { environment } from '@env/environment';
+import { resolvePublicAssetUrl } from '@core/utils/public-asset-url.util';
 
 
-export function resolvePublicAssetUrl(url: string): string {
-  if (/^https?:\/\//i.test(url)) {
-    return url;
-  }
-  const origin = /^(https?:\/\/[^/]+)/i.exec(environment.apiBaseUrl)?.[1];
-  return origin && url.startsWith('/') ? `${origin}${url}` : url;
-}
 
 @Component({
   selector: 'stl-identity-brand',

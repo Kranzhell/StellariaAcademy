@@ -10,13 +10,13 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   EmployeeSummary,
   SpecialistAssignmentResponse,
   SubjectResponse,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';

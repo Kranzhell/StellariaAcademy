@@ -9,8 +9,8 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
-import { GradingService } from '@features/grading/grading.service';
-import { GradingScopeService, ScopeSubject } from '@features/grading/grading-scope.service';
+import { GradingService } from '@core/api/grading.service';
+import { GradingScopeService, ScopeSubject } from '@core/api/grading-scope.service';
 import {
   DescriptiveProgress,
   EvaluationResponse,
@@ -19,8 +19,8 @@ import {
   GradebookResponse,
   QualitativeEbra,
   TermResultEntryInput,
-} from '@features/grading/grading.types';
-import { STAGE_LABEL } from '@features/enrollment/enrollment.types';
+} from '@core/models/grading.types';
+import { STAGE_LABEL } from '@core/models/enrollment.types';
 import { gradingRegimeLabel } from '@features/grading/utils/grading-presentation';
 import { SelectOption } from '@shared/select/select.component';
 import { IconComponent } from '@shared/icon/icon.component';

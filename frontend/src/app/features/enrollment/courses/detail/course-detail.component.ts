@@ -25,21 +25,21 @@ import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { personDisplayName } from '@core/utils/person-name';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
 import {
   CourseResponse,
   CourseSubjectResponse,
   EmployeeSummary,
   TeacherAssignmentResponse,
   UpdateCourseInput,
-} from '@features/enrollment/enrollment.types';
+} from '@core/models/enrollment.types';
 import {
   DUPLICATE_TEAM_ERROR,
   DUPLICATE_TEAM_MESSAGE,
   distinctCourseTeamValidator,
 } from '@features/enrollment/courses/course-team.validator';
-import { gradingRegimeLabel } from '@features/enrollment/utils/enrollment-presentation';
-import { sectionLabel } from '@features/enrollment/utils/section-planning';
+import { gradingRegimeLabel } from '@core/utils/enrollment-presentation';
+import { sectionLabel } from '@core/utils/section-planning';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';

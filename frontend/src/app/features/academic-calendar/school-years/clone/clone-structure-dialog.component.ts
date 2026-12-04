@@ -13,14 +13,14 @@ import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   CloneStructureOptions,
   CloneStructurePreviewResponse,
   CloneStructureResponse,
   SchoolYearResponse,
   schoolYearOptionLabel,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';

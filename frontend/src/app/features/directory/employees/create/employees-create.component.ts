@@ -13,7 +13,7 @@ import {
 } from '@core/validators/form.validators';
 import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date.validators';
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   AccountInput,
   CreateEmployeeFullRequest,
@@ -23,8 +23,8 @@ import {
   EmployeeType,
   GenderType,
   PersonSearchHit,
-} from '@features/directory/directory.types';
-import { optionalDocumentPayload } from '@features/directory/utils/optional-document';
+} from '@core/models/directory.types';
+import { optionalDocumentPayload } from '@core/utils/optional-document';
 import { AlertComponent } from '@shared/alert/alert.component';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';

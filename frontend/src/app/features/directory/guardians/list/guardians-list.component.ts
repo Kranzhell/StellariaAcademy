@@ -16,18 +16,18 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { Permission } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { fieldError, phoneValidator, trimmedRequired } from '@core/validators/form.validators';
-import { DirectoryService } from '@features/directory/directory.service';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   CreateGuardianRequest,
   DocumentType,
   GuardianResponse,
   Page,
   PersonSearchHit,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import {
   documentNumberValidator,
   optionalDocumentPayload,
-} from '@features/directory/utils/optional-document';
+} from '@core/utils/optional-document';
 import { personInitials, personAvatarTone } from '@features/directory/utils/person-presentation';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';
 import { IconComponent } from '@shared/icon/icon.component';

@@ -21,9 +21,9 @@ import { ageRangeValidator, maxFutureDateValidator } from '@core/validators/date
 import { fieldError, phoneValidator, trimmedRequired } from '@core/validators/form.validators';
 import { SessionService } from '@core/session/session.service';
 import { getApiErrorCode, getApiErrorMessage } from '@core/errors/api-error';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
-import { SchoolYearResponse } from '@features/academic-calendar/academic-calendar.types';
-import { DirectoryService } from '@features/directory/directory.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
+import { SchoolYearResponse } from '@core/models/academic-calendar.types';
+import { DirectoryService } from '@core/api/directory.service';
 import {
   CreateStudentFullRequest,
   DocumentType,
@@ -32,13 +32,13 @@ import {
   GuardianRelationship,
   GuardianResponse,
   PersonSearchHit,
-} from '@features/directory/directory.types';
+} from '@core/models/directory.types';
 import {
   documentNumberValidator,
   optionalDocumentPayload,
-} from '@features/directory/utils/optional-document';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse } from '@features/enrollment/enrollment.types';
+} from '@core/utils/optional-document';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { CourseResponse } from '@core/models/enrollment.types';
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';

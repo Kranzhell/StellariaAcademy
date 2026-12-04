@@ -11,11 +11,11 @@ import {
 } from '@core/utils/download-file.util';
 import { ProfileService } from '@core/session/profile.service';
 import { SessionService } from '@core/session/session.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse } from '@features/enrollment/enrollment.types';
-import { courseSectionBadge } from '@features/enrollment/utils/enrollment-presentation';
-import { GradingService } from '@features/grading/grading.service';
-import { MyScopeCourseSubject, MyScopeResponse } from '@features/grading/grading.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { CourseResponse } from '@core/models/enrollment.types';
+import { courseSectionBadge } from '@core/utils/enrollment-presentation';
+import { GradingService } from '@core/api/grading.service';
+import { MyScopeCourseSubject, MyScopeResponse } from '@core/models/grading.types';
 import { IconComponent } from '@shared/icon/icon.component';
 
 interface SubjectCard {

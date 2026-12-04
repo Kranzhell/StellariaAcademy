@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, shareReplay } from 'rxjs';
 
-import { IdentityService } from '@features/identity/identity.service';
-import { resolvePublicAssetUrl } from '@features/identity/identity-brand/identity-brand.component';
+import { IdentityService } from '@core/api/identity.service';
+import { resolvePublicAssetUrl } from '@core/utils/public-asset-url.util';
 
 
 export interface SchoolBrand {

@@ -3,14 +3,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { getApiErrorMessage } from '@core/errors/api-error';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   AcademicTermResponse,
   SchoolYearResponse,
   schoolYearOptionLabel,
-} from '@features/academic-calendar/academic-calendar.types';
-import { GradingService } from '@features/grading/grading.service';
-import { AuditCourseRow, AuditSummaryResponse } from '@features/grading/grading.types';
+} from '@core/models/academic-calendar.types';
+import { GradingService } from '@core/api/grading.service';
+import { AuditCourseRow, AuditSummaryResponse } from '@core/models/grading.types';
 
 type StatusFilter = 'all' | 'pending' | 'ready';
 

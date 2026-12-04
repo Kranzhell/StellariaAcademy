@@ -14,25 +14,25 @@ import { getApiErrorMessage } from '@core/errors/api-error';
 import { fetchAllPages } from '@core/utils/fetch-all-pages.util';
 import { Permission, Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   AcademicStage,
   STAGE_LABEL,
   SchoolYearResponse,
   schoolYearOptionLabel,
-} from '@features/academic-calendar/academic-calendar.types';
+} from '@core/models/academic-calendar.types';
 import {
   DUPLICATE_TEAM_ERROR,
   DUPLICATE_TEAM_MESSAGE,
   distinctCourseTeamValidator,
 } from '@features/enrollment/courses/course-team.validator';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { CourseResponse, CreateCourseInput, EmployeeSummary, Page } from '@features/enrollment/enrollment.types';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { CourseResponse, CreateCourseInput, EmployeeSummary, Page } from '@core/models/enrollment.types';
 import {
   SectionPreview,
   planSectionPreview,
   sectionLabel,
-} from '@features/enrollment/utils/section-planning';
+} from '@core/utils/section-planning';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { FormDialogComponent } from '@shared/form-dialog/form-dialog.component';

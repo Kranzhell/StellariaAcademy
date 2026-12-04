@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-import { GradebookResponse } from '@features/grading/grading.types';
+import { GradebookResponse } from '@core/models/grading.types';
 
 export interface AuditSection {
   readonly courseSubjectId: string;

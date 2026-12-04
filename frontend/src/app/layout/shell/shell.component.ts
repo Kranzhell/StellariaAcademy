@@ -16,7 +16,7 @@ import { filter } from 'rxjs';
 import { roleLabel } from '@core/auth/permissions';
 import { SchoolBrandService } from '@core/nav/school-brand.service';
 import { SessionService } from '@core/session/session.service';
-import { GradingScopeService } from '@features/grading/grading-scope.service';
+import { GradingScopeService } from '@core/api/grading-scope.service';
 import { IconComponent } from '@shared/icon/icon.component';
 import { ToastContainerComponent } from '@shared/toast/toast-container.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';

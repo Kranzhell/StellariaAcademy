@@ -7,15 +7,15 @@ import { Permission, Role } from '@core/auth/permissions';
 import { getApiErrorMessage } from '@core/errors/api-error';
 import { ProfileService } from '@core/session/profile.service';
 import { SessionService } from '@core/session/session.service';
-import { AcademicCalendarService } from '@features/academic-calendar/academic-calendar.service';
+import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import {
   AcademicTermResponse,
   SCHOOL_YEAR_STATUS_LABEL,
   SchoolYearResponse,
-} from '@features/academic-calendar/academic-calendar.types';
-import { DirectoryService } from '@features/directory/directory.service';
-import { EnrollmentService } from '@features/enrollment/enrollment.service';
-import { IdentityService } from '@features/identity/identity.service';
+} from '@core/models/academic-calendar.types';
+import { DirectoryService } from '@core/api/directory.service';
+import { EnrollmentService } from '@core/api/enrollment.service';
+import { IdentityService } from '@core/api/identity.service';
 import { TeacherPanelComponent } from '@features/dashboard/teacher-panel/teacher-panel.component';
 import { IconComponent } from '@shared/icon/icon.component';
 import type { IconName } from '@shared/icon/icon.registry';
