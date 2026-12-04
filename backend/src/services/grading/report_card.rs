@@ -14,7 +14,7 @@ use crate::{
         term_subject_results,
     },
     services::grading::{access::GradingAccess, calc::ebra_rank},
-    views::grading::{
+    core::dto::grading::{
         AnnualResultSummary, ReportCardCourseSummary, ReportCardResponse, ReportCardStudentSummary,
         ReportCardSubject, TermEvaluationSummary, term_result_summary,
     },

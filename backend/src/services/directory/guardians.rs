@@ -18,7 +18,7 @@ use crate::{
         enrollment_status_condition_for_courses, resolve_or_create_person, trimmed_opt,
         trimmed_text,
     },
-    views::{
+    core::dto::{
         directory::{
             CreateGuardianRequest, GuardianResponse, ListGuardiansQuery, UpdateGuardianRequest,
         },

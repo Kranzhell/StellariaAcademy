@@ -16,7 +16,7 @@ use crate::{
             load_course_with_level, load_student_summary, lock_school_year,
         },
     },
-    views::enrollments::{ChangeSectionRequest, EnrollmentResponse},
+    core::dto::enrollments::{ChangeSectionRequest, EnrollmentResponse},
 };
 
 pub async fn change_section(

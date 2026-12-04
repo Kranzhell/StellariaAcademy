@@ -28,7 +28,7 @@ use crate::{
             insert_primary_assignment, lock_school_year,
         },
     },
-    views::{
+    core::dto::{
         enrollments::{
             AvailableTeachersQuery, CreateSpecialistAssignmentRequest,
             DeleteSpecialistAssignmentQuery, EmployeeSummary, ListSpecialistAssignmentsQuery,
@@ -608,8 +608,8 @@ fn assignment_snapshot(model: &teacher_assignments::Model) -> serde_json::Value 
     serde_json::json!({
         "course_subject_id": model.course_subject_id,
         "employee_id": model.employee_id,
-        "role": crate::views::enrollments::teacher_role_to_str(model.role),
-        "status": crate::views::enrollments::teacher_status_to_str(model.status),
+        "role": crate::core::dto::enrollments::teacher_role_to_str(model.role),
+        "status": crate::core::dto::enrollments::teacher_status_to_str(model.status),
         "valid_from": model.valid_from,
         "valid_until": model.valid_until,
         "workload_percentage": model.workload_percentage,

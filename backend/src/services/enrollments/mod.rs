@@ -42,7 +42,7 @@ use crate::{
         enrollments as enrollments_model, employees, people, school_years, students,
         teacher_assignments as teacher_assignments_model,
     },
-    views::{
+    core::dto::{
         academic_calendar::regime_to_str,
         enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary},
     },

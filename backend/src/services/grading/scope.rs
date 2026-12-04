@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::{
     models::{academic_levels, academic_terms, school_years, subjects},
     services::{grading::access::GradingAccess, teaching::TeacherScope},
-    views::{
+    core::dto::{
         academic_calendar::{regime_to_str, stage_to_str, status_to_str},
         grading::{MyScopeCourseSubject, MyScopeResponse, TermEvaluationSummary},
     },

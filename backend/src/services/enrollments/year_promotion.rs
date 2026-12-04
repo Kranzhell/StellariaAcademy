@@ -20,11 +20,11 @@ use crate::{
             begin_txn, lock_school_year, progression::next_level, status::PROMOTABLE_STATUSES,
         },
     },
-    views::academic_calendar::{
+    core::dto::academic_calendar::{
         PromoteYearCourseSummary, PromoteYearOmission, PromoteYearOptions,
         PromoteYearPreviewResponse, PromoteYearProposal, PromoteYearResponse,
     },
-    views::enrollments::enrollment_status_to_str,
+    core::dto::enrollments::enrollment_status_to_str,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -569,7 +569,7 @@ pub async fn preview(
 pub async fn promote_year(
     ctx: &AppContext,
     target_id: Uuid,
-    req: &crate::views::academic_calendar::PromoteYearRequest,
+    req: &crate::core::dto::academic_calendar::PromoteYearRequest,
     actor: &AuditActor,
 ) -> Result<PromoteYearResponse> {
     let txn = begin_txn(ctx).await?;

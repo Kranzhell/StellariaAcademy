@@ -23,7 +23,7 @@ use crate::{
         load_course_summary, lock_school_year, map_teacher_assignment_unique,
         specialists::{ensure_specialist_available, ensure_specialty_subject_free},
     },
-    views::{
+    core::dto::{
         enrollments::{
             CourseSubjectSummary, CreateTeacherAssignmentRequest, EmployeeSummary,
             ListTeacherAssignmentsQuery, TeacherAssignmentResponse, UpdateTeacherAssignmentRequest,

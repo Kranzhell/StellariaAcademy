@@ -23,7 +23,7 @@ use crate::{
         enrollments::year_close,
         grading::{ensure_annual_results_for_year, ensure_primary_results_for_term},
     },
-    views::{
+    core::dto::{
         academic_calendar::{
             CreateSchoolYearRequest, ListSchoolYearsQuery, SchoolYearResponse,
             UpdateSchoolYearRequest, YearCloseImpactResponse, YearCloseProjected,

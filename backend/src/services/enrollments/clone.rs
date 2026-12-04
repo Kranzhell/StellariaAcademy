@@ -23,7 +23,7 @@ use crate::{
             lock_school_year, pensum, sections, specialists, stage_uses_homeroom,
         },
     },
-    views::academic_calendar::{
+    core::dto::academic_calendar::{
         ClonePlannedCourse, CloneSkippedCourse, CloneSkippedLevel, CloneSkippedTeacher,
         CloneStructureOptions, CloneStructurePreviewResponse, CloneStructureResponse,
     },

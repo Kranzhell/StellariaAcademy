@@ -1,5 +1,6 @@
 pub mod authz;
 pub mod db;
+pub mod dto;
 pub mod ebra;
 pub mod enums;
 pub mod grading;

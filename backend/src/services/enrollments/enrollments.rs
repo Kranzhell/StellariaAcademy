@@ -25,7 +25,7 @@ use crate::{
             load_course_any, load_course_summary, load_course_with_level, load_student_summary,
         },
     },
-    views::{
+    core::dto::{
         enrollments::{
             CreateEnrollmentRequest, EnrollmentResponse, EnrollmentStudentSummary,
             ListEnrollmentsQuery, UpdateEnrollmentRequest, enrollment_status_to_str,

@@ -18,7 +18,7 @@ use crate::{
     services::directory::{
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
     },
-    views::{
+    core::dto::{
         directory::{
             CreateEmployeeRequest, EmployeeResponse, ListEmployeesQuery, UpdateEmployeeRequest,
             parse_employee_type, validate_employee_birth_date,

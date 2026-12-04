@@ -13,7 +13,7 @@ use crate::{
         students,
     },
     services::directory::{students as students_service, unique_violation_constraint},
-    views::{
+    core::dto::{
         directory::{LinkGuardianRequest, StudentGuardianResponse, parse_relationship},
     },
 };

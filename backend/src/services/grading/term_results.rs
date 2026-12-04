@@ -26,7 +26,7 @@ use crate::{
             summaries::{GradingIdentityLoader, load_terms},
         },
     },
-    views::{
+    core::dto::{
         grading::{
             CalculateTermResultsRequest, GradingPage, ListTermResultsQuery,
             TermCalculationResponse, TermResultResponse,

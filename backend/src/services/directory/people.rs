@@ -16,7 +16,7 @@ use crate::{
     services::directory::{
         enrollment_status_condition_for_courses, map_unique_violation, trimmed_opt, trimmed_text,
     },
-    views::{
+    core::dto::{
         directory::{
             EmployeeProfileRef, GuardianProfileRef, PeopleSearchQuery, PersonInput,
             PersonProfilesResponse, PersonResponse, PersonSearchHit, StudentProfileRef,

@@ -26,7 +26,7 @@ use crate::{
             term_results,
         },
     },
-    views::{
+    core::dto::{
         grading::{
             GradeRequest, GradeResponse, GradingPage, ListGradesQuery, TermEvaluationSummary,
             VoidGradeRequest, parse_descriptive_progress, parse_qualitative_ebra,

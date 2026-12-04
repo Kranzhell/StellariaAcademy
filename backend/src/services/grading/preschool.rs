@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     services::grading::term_results::{TermValues, list_active_enrollments, upsert_result},
-    views::grading::{TermCalculationResponse, TermResultEntry},
+    core::dto::grading::{TermCalculationResponse, TermResultEntry},
 };
 
 pub(crate) async fn calculate_descriptive(

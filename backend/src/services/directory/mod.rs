@@ -11,7 +11,7 @@ use loco_rs::prelude::*;
 use sea_orm::{Condition, ConnectionTrait, entity::prelude::DateTimeWithTimeZone};
 use uuid::Uuid;
 
-use crate::{errors, models::people as people_model, views::directory::PersonInput};
+use crate::{errors, models::people as people_model, core::dto::directory::PersonInput};
 
 pub use crate::core::{
     map_unique_violation, trimmed_opt, trimmed_text, unique_violation_constraint,

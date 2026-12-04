@@ -13,7 +13,7 @@ use crate::{
         school_years::Model as SchoolYear,
     },
     services::audit::{self, AuditActor, action},
-    views::academic_calendar::{AcademicTermResponse, CloseImpactResponse, UpdateTermRequest},
+    core::dto::academic_calendar::{AcademicTermResponse, CloseImpactResponse, UpdateTermRequest},
 };
 
 pub async fn list(ctx: &AppContext, year_id: Uuid) -> Result<Vec<AcademicTermResponse>> {

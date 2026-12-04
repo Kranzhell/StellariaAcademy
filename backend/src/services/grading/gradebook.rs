@@ -18,7 +18,7 @@ use crate::{
         },
         teaching::TeacherScope,
     },
-    views::{
+    core::dto::{
         academic_calendar::{regime_to_str, stage_to_str, status_to_str},
         enrollments::enrollment_status_to_str,
         grading::{

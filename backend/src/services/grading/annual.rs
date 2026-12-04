@@ -32,7 +32,7 @@ use crate::{
             term_results::list_active_enrollments,
         },
     },
-    views::{
+    core::dto::{
         grading::{
             AnnualCalculationResponse, AnnualResultResponse, GradingPage, ListAnnualResultsQuery,
         },

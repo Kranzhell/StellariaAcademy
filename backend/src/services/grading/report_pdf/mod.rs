@@ -13,7 +13,7 @@ use crate::{
         grading::access::GradingAccess,
         school_profile::{LogoAsset, cached},
     },
-    views::grading::report_card::MAX_BATCH_REPORT_CARDS,
+    core::dto::grading::report_card::MAX_BATCH_REPORT_CARDS,
 };
 
 pub struct PdfFile {

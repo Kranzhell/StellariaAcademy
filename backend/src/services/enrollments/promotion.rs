@@ -18,7 +18,7 @@ use crate::{
         audit::{self, AuditActor, action},
         enrollments::{begin_txn, status::PROMOTABLE_STATUSES},
     },
-    views::enrollments::{PromoteBatchRequest, PromoteBatchResponse},
+    core::dto::enrollments::{PromoteBatchRequest, PromoteBatchResponse},
 };
 
 pub async fn promote_batch(

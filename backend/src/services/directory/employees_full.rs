@@ -7,7 +7,7 @@ use crate::{
     models::{users, users as user_model},
     services::directory::{employees, resolve_or_create_person},
     services::identity::{get_user, map_user_insert_violation},
-    views::directory::{CreateEmployeeFullRequest, CreateEmployeeFullResponse},
+    core::dto::directory::{CreateEmployeeFullRequest, CreateEmployeeFullResponse},
 };
 
 pub async fn create(

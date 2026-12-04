@@ -14,7 +14,7 @@ use crate::{
         links::map_link_error, people as people_service, students as students_service, trimmed_opt,
     },
     services::enrollments::{create_enrollment_in_txn, get_enrollment},
-    views::directory::{
+    core::dto::directory::{
         CreateStudentFullRequest, CreateStudentFullResponse, FullGuardianInput,
         StudentGuardianResponse,
     },
@@ -56,7 +56,7 @@ pub async fn create(
             student_id: ActiveValue::Set(student.id),
             guardian_id: ActiveValue::Set(guardian_id),
             relationship: ActiveValue::Set(
-                crate::views::directory::parse_relationship(&input.relationship)
+                crate::core::dto::directory::parse_relationship(&input.relationship)
                     .map_err(errors::validation_error)?,
             ),
             is_primary: ActiveValue::Set(input.is_primary),

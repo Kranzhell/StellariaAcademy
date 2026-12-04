@@ -28,7 +28,7 @@ use crate::{
         },
         stage_uses_homeroom,
     },
-    views::{
+    core::dto::{
         enrollments::{
             CourseResponse, CourseTeam, CreateCourseRequest, EmployeeSummary, ListCoursesQuery,
             UpdateCourseRequest,

@@ -14,7 +14,7 @@ use crate::{
         teacher_assignments, term_subject_results,
     },
     services::enrollments::PersonLookup,
-    views::{
+    core::dto::{
         academic_calendar::{regime_to_str, stage_to_str},
         grading::{
             AuditCourseRow, AuditKpis, AuditSubjectRow, AuditSummaryQuery, AuditSummaryResponse,

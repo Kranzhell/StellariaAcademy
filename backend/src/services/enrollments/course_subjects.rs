@@ -25,7 +25,7 @@ use crate::{
         },
         stage_uses_homeroom,
     },
-    views::{
+    core::dto::{
         enrollments::{
             CourseSubjectResponse, CreateCourseSubjectRequest, UpdateCourseSubjectRequest,
             parse_teacher_role,

@@ -20,7 +20,7 @@ use crate::{
     },
     services::teaching::TeacherScope,
     services::{enrollments::ensure_year_open, scheduling::begin_txn},
-    views::{
+    core::dto::{
         enrollments::EnrollmentCourseSummary,
         scheduling::{
             CreateScheduleSlotRequest, ListScheduleSlotsQuery, ScheduleSlotResponse, SlotRelations,

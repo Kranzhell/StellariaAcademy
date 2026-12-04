@@ -21,7 +21,7 @@ use crate::{
         map_unique_violation, resolve_or_create_person, trimmed_opt, trimmed_text,
         unique_violation_constraint,
     },
-    views::{
+    core::dto::{
         directory::{
             CourseRef, CreateStudentRequest, GuardianRef, ListStudentsQuery, StudentResponse,
             UpdateStudentRequest, relationship_to_str, validate_student_birth_date,
