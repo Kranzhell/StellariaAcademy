@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::{
     errors,
     models::course_subjects,
-    services::{audit::AuditActor, teaching::teacher_scope::TeacherScope},
+    services::{audit::AuditActor, teaching::TeacherScope},
 };
 
 #[derive(Debug, Clone)]

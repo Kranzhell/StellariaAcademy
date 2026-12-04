@@ -16,7 +16,7 @@ use crate::{
             access::GradingAccess, load_course_subject_context, summaries::GradingIdentityLoader,
             term_results::list_reportable_enrollments,
         },
-        teaching::teacher_scope::TeacherScope,
+        teaching::TeacherScope,
     },
     views::{
         academic_calendar::{regime_to_str, stage_to_str, status_to_str},

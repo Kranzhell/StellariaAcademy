@@ -13,8 +13,11 @@ pub mod specialists;
 pub mod status;
 pub mod subjects;
 pub mod teacher_assignments;
+pub mod visibility;
 pub mod year_close;
 pub mod year_promotion;
+
+pub use visibility::teacher_visible_courses;
 
 use std::collections::{HashMap, HashSet};
 
@@ -27,6 +30,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::unique_violation_constraint,
     errors,
     models::{
         _entities::sea_orm_active_enums::{
@@ -37,7 +41,6 @@ use crate::{
         employees, people, school_years, students,
         teacher_assignments as teacher_assignments_model,
     },
-    services::directory::unique_violation_constraint,
     views::{
         academic_calendar::regime_to_str,
         enrollments::{EnrollmentCourseSummary, EnrollmentStudentSummary},

@@ -13,13 +13,10 @@ use crate::{
         course_subjects, courses, enrollments, people, student_evaluation_grades, students,
         term_subject_results,
     },
-    services::grading::{
-        access::GradingAccess,
-        calc::{ebra_rank, final_letter_from_score, simple_average},
-    },
+    services::grading::{access::GradingAccess, calc::ebra_rank},
     views::grading::{
         AnnualResultSummary, ReportCardCourseSummary, ReportCardResponse, ReportCardStudentSummary,
-        ReportCardSubject, TermEvaluationSummary, final_letter_to_str, term_result_summary,
+        ReportCardSubject, TermEvaluationSummary, term_result_summary,
     },
 };
 
@@ -44,12 +41,7 @@ pub async fn collect_primary_ebra_scores(
     Ok(scores)
 }
 
-#[must_use]
-pub fn integral_letter_from_ebra_scores(scores: &[Decimal]) -> Option<String> {
-    simple_average(scores)
-        .map(final_letter_from_score)
-        .map(|letter| final_letter_to_str(letter).to_string())
-}
+pub use crate::core::ebra::integral_letter_from_ebra_scores;
 
 pub async fn get(
     ctx: &AppContext,

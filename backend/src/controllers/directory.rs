@@ -6,7 +6,6 @@ use uuid::Uuid;
 
 use crate::{
     auth::CurrentUser,
-    controllers::enrollments::teacher_visible_courses,
     core::authz::{
         EmployeeManage, EmployeeRead, GuardianManage, GuardianRead, Permission, PersonManage,
         PersonRead, RequirePermission, Role, StudentManage, StudentRead,
@@ -15,6 +14,7 @@ use crate::{
     services::directory::{
         employees, employees_full, guardians, links, people, students, students_full,
     },
+    services::enrollments::teacher_visible_courses,
     views::directory::{
         CreateEmployeeFullRequest, CreateEmployeeRequest, CreateGuardianRequest,
         CreateStudentFullRequest, CreateStudentRequest, LinkGuardianRequest, ListEmployeesQuery,
@@ -23,7 +23,6 @@ use crate::{
         UpdateStudentRequest,
     },
 };
-
 
 #[debug_handler]
 async fn create_person(
@@ -54,7 +53,8 @@ async fn get_person(
     user: CurrentUser,
     _: RequirePermission<PersonRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(people::get(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -65,7 +65,8 @@ async fn get_person_profiles(
     user: CurrentUser,
     _: RequirePermission<PersonRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(people::profiles(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -126,7 +127,6 @@ async fn delete_person(
     people::delete(&ctx, id).await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
-
 
 #[debug_handler]
 async fn create_employee(
@@ -193,7 +193,6 @@ async fn delete_employee(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn create_student(
     State(ctx): State<AppContext>,
@@ -232,7 +231,8 @@ async fn list_students(
     user: CurrentUser,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(students::list(&ctx, &query, visible.as_deref()).await?)
 }
 
@@ -243,7 +243,8 @@ async fn get_student(
     user: CurrentUser,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(students::get(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -268,7 +269,6 @@ async fn delete_student(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn create_guardian(
     State(ctx): State<AppContext>,
@@ -288,7 +288,8 @@ async fn list_guardians(
     user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(guardians::list(&ctx, &query, visible.as_deref()).await?)
 }
 
@@ -299,7 +300,8 @@ async fn get_guardian(
     user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(guardians::get(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -324,7 +326,6 @@ async fn delete_guardian(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn link_guardian(
     State(ctx): State<AppContext>,
@@ -346,7 +347,8 @@ async fn list_student_guardians(
     user: CurrentUser,
     _: RequirePermission<GuardianRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(links::list_for_student(&ctx, student_id, &pagination, visible.as_deref()).await?)
 }
 

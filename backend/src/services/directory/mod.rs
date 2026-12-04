@@ -9,7 +9,7 @@ pub mod students_full;
 
 use loco_rs::prelude::*;
 use sea_orm::{
-    ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr,
+    ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter,
     entity::prelude::DateTimeWithTimeZone,
 };
 use uuid::Uuid;
@@ -23,19 +23,9 @@ use crate::{
     views::directory::PersonInput,
 };
 
-#[must_use]
-pub(crate) fn map_unique_violation(
-    err: DbErr,
-    constraint: &str,
-    code: &str,
-    message: impl Into<String>,
-) -> Error {
-    if unique_violation_constraint(&err) == Some(constraint) {
-        errors::business_conflict(code, message)
-    } else {
-        err.into()
-    }
-}
+pub use crate::core::{
+    map_unique_violation, trimmed_opt, trimmed_text, unique_violation_constraint,
+};
 
 #[must_use]
 fn enrollment_status_condition(historical: bool) -> Condition {
@@ -81,32 +71,6 @@ pub(crate) async fn enrollment_status_condition_for_courses(
         .await?
         .is_some();
     Ok(enrollment_status_condition(historical))
-}
-
-#[must_use]
-pub(crate) fn unique_violation_constraint(err: &DbErr) -> Option<&str> {
-    let runtime = match err {
-        DbErr::Exec(runtime) | DbErr::Query(runtime) | DbErr::Conn(runtime) => runtime,
-        _ => return None,
-    };
-    let RuntimeErr::SqlxError(sqlx_error) = runtime else {
-        return None;
-    };
-    match sqlx_error.as_ref() {
-        sea_orm::sqlx::Error::Database(database_error) => database_error.constraint(),
-        _ => None,
-    }
-}
-
-#[must_use]
-pub(crate) fn trimmed_opt(value: &Option<String>) -> Option<String> {
-    value.as_deref().and_then(trimmed_text)
-}
-
-#[must_use]
-pub(crate) fn trimmed_text(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
 pub(crate) async fn resolve_or_create_person(

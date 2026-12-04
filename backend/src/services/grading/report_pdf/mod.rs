@@ -11,7 +11,7 @@ use crate::{
     models::{courses, enrollments},
     services::{
         grading::access::GradingAccess,
-        school_profile::{LogoAsset, cache},
+        school_profile::{LogoAsset, cached},
     },
     views::grading::report_card::MAX_BATCH_REPORT_CARDS,
 };
@@ -37,7 +37,7 @@ pub async fn enrollment_pdf(
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, enrollment.course_id).await?;
     ensure_course_access(&course, access)?;
 
-    let profile = cache::cached(ctx).await?;
+    let profile = cached(ctx).await?;
     let institution = context::InstitutionContext::from(profile.as_ref());
     let today = Utc::now().date_naive();
     let data = context::for_enrollment(ctx, enrollment_id, term_id, today, &institution).await?;
@@ -70,7 +70,7 @@ pub async fn course_pdf(
         }
     }
 
-    let profile = cache::cached(ctx).await?;
+    let profile = cached(ctx).await?;
     let institution = context::InstitutionContext::from(profile.as_ref());
     let today = Utc::now().date_naive();
     let data = context::for_course(ctx, course_id, term_id, today, &institution, range).await?;

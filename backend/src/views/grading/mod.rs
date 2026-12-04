@@ -24,12 +24,10 @@ use crate::models::_entities::{
     academic_terms,
     sea_orm_active_enums::{
         AnnualResultStatus, DescriptiveProgressType, EvaluationStatus, QualitativeEbra,
-        QualitativeFinalLetter,
     },
 };
 use crate::views::common::Page;
 use crate::views::enrollments::EnrollmentCourseSummary;
-
 
 #[must_use]
 pub fn evaluation_status_to_str(status: EvaluationStatus) -> &'static str {
@@ -107,22 +105,12 @@ pub fn annual_status_to_str(status: AnnualResultStatus) -> &'static str {
     }
 }
 
-#[must_use]
-pub fn final_letter_to_str(letter: QualitativeFinalLetter) -> &'static str {
-    match letter {
-        QualitativeFinalLetter::A => "A",
-        QualitativeFinalLetter::B => "B",
-        QualitativeFinalLetter::C => "C",
-        QualitativeFinalLetter::D => "D",
-        QualitativeFinalLetter::E => "E",
-    }
-}
+pub use crate::core::ebra::final_letter_to_str;
 
 #[must_use]
 pub fn decimal_string(value: Decimal) -> String {
     format!("{value:.2}")
 }
-
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TermEvaluationSummary {

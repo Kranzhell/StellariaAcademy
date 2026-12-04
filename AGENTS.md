@@ -105,6 +105,10 @@ PostgreSQL 18 y copiar `backend/.env.example` a `backend/.env`.
   estables. Descripción al usuario en inglés; comentarios y logs en español.
 - **Alcance cerrado**: solo Preescolar y Primaria (ADR-0021). Sin Bachillerato,
   escala 1–20, pesos ni reparación anual. → `stellaria-domain`.
+- **Sin comentarios en código de producción**: prohibido `//`, `///`, `//!`,
+  `/* */` y `<!-- -->` en `backend/src/` y `frontend/src/`. Únicas excepciones:
+  tests (`backend/tests/**`, bloques `#[cfg(test)]`, `*.spec.ts`) y directivas
+  indispensables de compilador/linter/seguridad.
 - **Calificaciones**: EBRA por moda, notas append-only, cierre de lapso y
   definitivas anuales en la misma transacción. Promedios con `rust_decimal`
   (half-up a 2 decimales), nunca `f64`. → `stellaria-domain`.

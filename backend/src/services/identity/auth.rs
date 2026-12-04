@@ -15,7 +15,7 @@ use crate::{
         people,
         users::{self, Model},
     },
-    services::school_profile::cache,
+    services::school_profile::cached,
     views::{
         auth::{
             BootstrapParams, ChangePasswordRequest, CurrentResponse, ForgotParams, LoginParams,
@@ -115,7 +115,7 @@ pub async fn public_context(ctx: &AppContext) -> Result<PublicContextResponse> {
     let initialized = Model::any_exists(&ctx.db).await?;
     let smtp_configured = smtp_configured(ctx.config.mailer.as_ref());
 
-    let profile = cache::cached(ctx).await?;
+    let profile = cached(ctx).await?;
     let logo = if profile.has_logo() {
         Some((profile.etag(), "/api/v1/auth/public-logo".to_owned()))
     } else {

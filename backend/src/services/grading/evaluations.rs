@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::trimmed_opt,
     errors,
     models::{
         _entities::sea_orm_active_enums::{EvaluationStatus, TeacherAssignmentStatus},
@@ -17,7 +18,6 @@ use crate::{
         student_evaluation_grades, teacher_assignments,
     },
     services::{
-        directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
             access::GradingAccess, begin_txn, ensure_grading_window, load_course_subject_context,
@@ -201,7 +201,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Resul
     Ok(())
 }
 
-
 async fn transition(
     ctx: &AppContext,
     model: Model,
@@ -245,7 +244,6 @@ async fn transition(
     response(&ctx.db, &updated).await
 }
 
-
 async fn lock_course_subject(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<()> {
     course_subjects::Entity::find_by_id(course_subject_id)
         .lock_exclusive()
@@ -273,7 +271,6 @@ async fn ensure_assignment_active(
     }
     Ok(())
 }
-
 
 async fn response(db: &impl ConnectionTrait, model: &Model) -> Result<EvaluationResponse> {
     let course_subject = course_subjects::Entity::find_by_id(model.course_subject_id)

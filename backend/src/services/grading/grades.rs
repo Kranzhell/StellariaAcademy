@@ -7,6 +7,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::trimmed_opt,
     errors,
     models::{
         _entities::sea_orm_active_enums::{
@@ -18,7 +19,6 @@ use crate::{
     },
     services::{
         audit::{self, action},
-        directory::trimmed_opt,
         enrollments::ensure_year_open,
         grading::{
             access::GradingAccess,
@@ -343,7 +343,6 @@ pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<G
         .map(TermEvaluationSummary::from);
     Ok(response)
 }
-
 
 fn ensure_evaluation_published(evaluation: &evaluations::Model) -> Result<()> {
     if evaluation.status != EvaluationStatus::Published {

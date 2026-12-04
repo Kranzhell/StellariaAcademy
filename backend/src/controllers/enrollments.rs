@@ -16,9 +16,8 @@ use crate::{
         audit::AuditActor,
         enrollments::{
             course_subjects, courses, enrollments, promotion, section_change, specialists,
-            subjects, teacher_assignments,
+            subjects, teacher_assignments, teacher_visible_courses,
         },
-        teaching::teacher_scope,
     },
     views::enrollments::{
         AvailableTeachersQuery, ChangeSectionRequest, CreateCourseRequest,
@@ -30,7 +29,6 @@ use crate::{
         UpdateTeacherAssignmentRequest,
     },
 };
-
 
 #[debug_handler]
 async fn create_subject(
@@ -83,7 +81,6 @@ async fn delete_subject(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn create_course(
     State(ctx): State<AppContext>,
@@ -103,25 +100,9 @@ async fn list_courses(
     user: CurrentUser,
     _: RequirePermission<CourseRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(courses::list(&ctx, &query, visible.as_deref()).await?)
-}
-
-pub(crate) async fn teacher_visible_courses(
-    ctx: &AppContext,
-    user: &CurrentUser,
-) -> Result<Option<Vec<Uuid>>> {
-    if Role::from_claim(&user.0.role) != Some(Role::Teacher) {
-        return Ok(None);
-    }
-    let Some(employee_id) = user.0.employee_id else {
-        return Ok(Some(Vec::new()));
-    };
-    Ok(Some(
-        teacher_scope::resolve(ctx, employee_id)
-            .await?
-            .visible_course_ids(),
-    ))
 }
 
 #[debug_handler]
@@ -131,7 +112,8 @@ async fn get_course(
     user: CurrentUser,
     _: RequirePermission<CourseRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(courses::get(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -158,7 +140,6 @@ async fn delete_course(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn create_course_subject(
     State(ctx): State<AppContext>,
@@ -180,7 +161,8 @@ async fn list_course_subjects(
     user: CurrentUser,
     _: RequirePermission<CourseSubjectRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(course_subjects::list(&ctx, course_id, &pagination, visible.as_deref()).await?)
 }
 
@@ -214,7 +196,6 @@ async fn delete_course_subject(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-
 #[debug_handler]
 async fn create_teacher_assignment(
     State(ctx): State<AppContext>,
@@ -245,7 +226,8 @@ async fn get_teacher_assignment(
     user: CurrentUser,
     _: RequirePermission<TeacherAssignmentRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(teacher_assignments::get(&ctx, id, visible.as_deref()).await?)
 }
 
@@ -273,7 +255,6 @@ async fn delete_teacher_assignment(
     teacher_assignments::delete(&ctx, id, &actor).await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
-
 
 #[debug_handler]
 async fn create_specialist_assignment(
@@ -349,7 +330,8 @@ async fn list_enrollments(
     user: CurrentUser,
     _: RequirePermission<EnrollmentRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(enrollments::list(&ctx, &query, visible.as_deref()).await?)
 }
 
@@ -360,7 +342,8 @@ async fn get_enrollment(
     user: CurrentUser,
     _: RequirePermission<EnrollmentRead>,
 ) -> Result<Response> {
-    let visible = teacher_visible_courses(&ctx, &user).await?;
+    let visible =
+        teacher_visible_courses(&ctx, Role::from_claim(&user.0.role), user.0.employee_id).await?;
     format::json(enrollments::get(&ctx, id, visible.as_deref()).await?)
 }
 

@@ -17,7 +17,7 @@ use crate::{
         schedule_slots::{ActiveModel, Model, SlotFilters, SlotVisibility},
         school_years, subjects, teacher_assignments,
     },
-    services::teaching::teacher_scope::TeacherScope,
+    services::teaching::TeacherScope,
     services::{enrollments::ensure_year_open, scheduling::begin_txn},
     views::{
         common::Page,
@@ -225,7 +225,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-
 async fn load_active_assignment(
     db: &impl ConnectionTrait,
     assignment_id: Uuid,
@@ -309,7 +308,6 @@ fn ensure_no_overlap(
     }
     Ok(())
 }
-
 
 #[derive(Default)]
 struct Relations {

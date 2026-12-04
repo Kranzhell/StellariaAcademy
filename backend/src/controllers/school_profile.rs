@@ -8,14 +8,14 @@ use crate::{
     core::authz::{RequirePermission, SchoolProfileManage},
     services::{
         audit::AuditActor,
-        school_profile::{self, cache},
+        school_profile::{self, cached},
     },
     views::school_profile::{SchoolProfileResponse, UpdateSchoolProfileRequest},
 };
 
 #[debug_handler]
 async fn get_profile(State(ctx): State<AppContext>, _user: CurrentUser) -> Result<Response> {
-    let profile = cache::cached(&ctx).await?;
+    let profile = cached(&ctx).await?;
     format::json(SchoolProfileResponse::from(profile.as_ref()))
 }
 
@@ -76,7 +76,7 @@ async fn get_logo(
     headers: axum::http::HeaderMap,
     _user: CurrentUser,
 ) -> Result<Response> {
-    let profile = cache::cached(&ctx).await?;
+    let profile = cached(&ctx).await?;
     render_logo(profile.as_ref(), &headers, "private, must-revalidate")
 }
 

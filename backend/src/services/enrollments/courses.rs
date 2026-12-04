@@ -9,6 +9,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::unique_violation_constraint,
     errors,
     models::{
         _entities::sea_orm_active_enums::{AcademicStage, EnrollmentStatus},
@@ -17,7 +18,6 @@ use crate::{
         employees, enrollments, schedule_slots, school_years, subjects, teacher_assignments,
     },
     services::audit::{self, AuditActor, action},
-    services::directory::unique_violation_constraint,
     services::enrollments::{
         PersonLookup, begin_txn, ensure_course_subject, ensure_course_visible,
         ensure_homeroom_assignments, ensure_teaching_employee, ensure_year_open,

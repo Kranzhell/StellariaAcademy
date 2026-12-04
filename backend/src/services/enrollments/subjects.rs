@@ -8,6 +8,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::{trimmed_text, unique_violation_constraint},
     errors,
     models::{
         _entities::sea_orm_active_enums::{AcademicStage, SchoolYearStatus},
@@ -16,7 +17,6 @@ use crate::{
         subjects::{ActiveModel, Column, Entity, Model, StageFlags, SubjectStage},
         teacher_assignments, term_subject_results,
     },
-    services::directory::{trimmed_text, unique_violation_constraint},
     services::enrollments::{
         begin_txn, course_subjects as course_subjects_service, ensure_course_subject,
         insert_primary_assignment, lock_school_year,

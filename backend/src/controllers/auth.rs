@@ -13,7 +13,7 @@ use crate::{
     controllers::logo::render_logo,
     core::login_limit,
     errors,
-    services::{identity::auth as auth_service, school_profile::cache},
+    services::{identity::auth as auth_service, school_profile::cached},
     views::auth::{
         BootstrapParams, BootstrapResponse, ChangePasswordRequest, ForgotParams, LoginParams,
         ResetParams,
@@ -113,7 +113,7 @@ async fn public_context(State(ctx): State<AppContext>) -> Result<Response> {
 
 #[debug_handler]
 async fn public_logo(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Response> {
-    let profile = cache::cached(&ctx).await?;
+    let profile = cached(&ctx).await?;
     render_logo(
         profile.as_ref(),
         &headers,

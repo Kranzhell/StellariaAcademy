@@ -9,7 +9,7 @@ use typst::foundations::Bytes;
 use typst::visualize::{ExchangeFormat, RasterFormat, RasterImage};
 use uuid::Uuid;
 
-pub use cache::{CachedSchoolProfile, LogoAsset, SchoolProfileCache};
+pub use cache::{CachedSchoolProfile, LogoAsset, SchoolProfileCache, cached};
 
 use crate::{
     errors,

@@ -5,13 +5,13 @@ use loco_rs::{model::ModelError, prelude::*};
 use uuid::Uuid;
 
 use crate::{
+    core::unique_violation_constraint,
     errors,
     models::{
         _entities::{academic_audit_logs, people},
         employees,
         users::{self, Model},
     },
-    services::directory::unique_violation_constraint,
     views::{
         common::Page,
         users::{

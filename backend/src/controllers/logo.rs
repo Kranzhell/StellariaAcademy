@@ -3,7 +3,7 @@ use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, StatusCode, header};
 use loco_rs::prelude::*;
 
-use crate::{errors, services::school_profile::cache::CachedSchoolProfile};
+use crate::{errors, services::school_profile::CachedSchoolProfile};
 
 pub fn render_logo(
     profile: &CachedSchoolProfile,

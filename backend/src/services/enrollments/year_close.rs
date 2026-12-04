@@ -10,6 +10,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
+    core::{ebra_rank, integral_letter_from_ebra_scores},
     models::{
         _entities::sea_orm_active_enums::{EnrollmentStatus, EvaluationStatus, GradingRegimeType},
         academic_levels, academic_terms, course_subjects, courses, enrollments, evaluations,
@@ -18,7 +19,6 @@ use crate::{
     services::{
         audit::{self, AuditActor, action},
         enrollments::progression::resolve_on_year_close,
-        grading::{calc::ebra_rank, report_card::integral_letter_from_ebra_scores},
     },
 };
 
