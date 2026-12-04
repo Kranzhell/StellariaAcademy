@@ -8,20 +8,16 @@ export function dayOfWeekLabel(n: number | null | undefined): string {
   return (DAY_OF_WEEK_LABEL as Record<number, string>)[n] ?? `Día ${n}`;
 }
 
-/** HH:MM seguro para `starts_at` / `ends_at` que vienen como `NaiveTime` (HH:MM:SS). */
 export function timeLabel(value: string | null | undefined): string {
   if (!value) return '—';
-  // backend devuelve HH:MM:SS (NaiveTime); cortamos a HH:MM
   return value.slice(0, 5);
 }
 
-/** Normaliza "HH:MM" del input nativo al formato canónico de `NaiveTime`. */
 export function toApiTime(value: string): string {
   const trimmed = value.trim();
   return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
 }
 
-/** `end` debe ser estrictamente posterior a `start` (ambos HH:MM o HH:MM:SS). */
 export function isValidTimeRange(start: string, end: string): boolean {
   if (!start || !end) {
     return false;
@@ -40,19 +36,16 @@ export function formatDateTime(iso: string | null | undefined): string {
   }).format(parseLocalDate(iso));
 }
 
-/** "Nivel · Sección X" del curso del bloque; nunca IDs crudos. */
 export function slotCourseLabel(slot: ScheduleSlotResponse): string {
   const course = slot.course;
   if (!course) return '—';
   return `${course.academic_level_name ?? 'Curso'} · Sección ${course.section}`;
 }
 
-/** Nombre de la materia del bloque. */
 export function slotSubjectLabel(slot: ScheduleSlotResponse): string {
   return slot.course_subject?.subject_name ?? 'Materia';
 }
 
-/** Nombre legible del docente del bloque. */
 export function slotTeacherLabel(slot: ScheduleSlotResponse): string {
   const assignment = slot.teacher_assignment;
   return personDisplayName(

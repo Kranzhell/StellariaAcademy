@@ -43,8 +43,6 @@ export class SelectComponent implements ControlValueAccessor {
 
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
 
-  /** Método (no computed): `invalid`/`touched` son inputs planos y cambian
-   *  durante la vida del componente; un computed quedaría cacheado. */
   protected showError(): boolean {
     return this.invalid && this.touched;
   }
@@ -53,12 +51,10 @@ export class SelectComponent implements ControlValueAccessor {
     this.value.set(value ?? '');
   }
 
-  /** Evita duplicar la opción vacía cuando las opciones ya la incluyen. */
   protected hasEmptyOption(): boolean {
     return this.options.some((option) => option.value === '');
   }
 
-  /** Método (no computed): `options` es un input plano, no una signal. */
   protected groupedOptions(): SelectGroup[] | null {
     if (!this.options.some((option) => option.group)) return null;
     const groups: SelectGroup[] = [];

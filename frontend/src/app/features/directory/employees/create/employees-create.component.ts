@@ -94,7 +94,6 @@ export class EmployeesCreateComponent {
   protected readonly employeeTypes = EMPLOYEE_TYPES;
   protected readonly genderOptions = GENDER_OPTIONS;
 
-  /** RBAC condicional: la ruta solo exige EmployeeManage. */
   protected readonly canCreateAccount = computed(() => this.session.can(Permission.UserManage));
 
   protected readonly submitting = signal(false);
@@ -141,10 +140,8 @@ export class EmployeesCreateComponent {
     }),
   });
 
-  /** Clave temporal devuelta por el backend: se muestra sin navegar. */
   protected readonly temporaryPassword = computed(() => this.created()?.temporary_password ?? null);
 
-  /** Reutiliza una persona ya registrada sin duplicarla. */
   protected reusePerson(person: PersonSearchHit): void {
     this.personId.set(person.id);
     this.personForm.patchValue({
@@ -170,8 +167,6 @@ export class EmployeesCreateComponent {
   protected toggleAccount(): void {
     const next = !this.accountEnabled();
     this.accountEnabled.set(next);
-    // El único correo es el de Datos personales: con cuenta activa pasa a ser
-    // obligatorio y se reutiliza como `account.email`.
     const email = this.personForm.controls.email;
     email.setValidators(next ? [Validators.required, Validators.email] : [Validators.email]);
     email.updateValueAndValidity({ emitEvent: false });
@@ -180,7 +175,6 @@ export class EmployeesCreateComponent {
     }
   }
 
-  /** Con `person_id` reutilizado no se exige rellenar la persona nueva. */
   private updateDocumentRequirement(): void {
     const documentNumber = this.personForm.controls.document_number;
     documentNumber.setValidators(this.personId() ? [] : [Validators.required]);
@@ -224,7 +218,6 @@ export class EmployeesCreateComponent {
         employee_code: raw.employee_code.trim() || undefined,
         employee_type: raw.employee_type,
         position: raw.position.trim() || undefined,
-        // La especialidad se gobierna en Matrícula › Asignaciones, no aquí.
         hired_on: raw.hired_on || undefined,
       },
       account,
@@ -236,7 +229,6 @@ export class EmployeesCreateComponent {
         next: (response) => {
           this.submitting.set(false);
           this.created.set(response);
-          // Sin navegación automática: primero se entrega la clave temporal.
           this.tempDialogOpen.set(response.temporary_password !== null);
           this.toast.success('Empleado guardado correctamente.');
         },
@@ -249,7 +241,6 @@ export class EmployeesCreateComponent {
       });
   }
 
-  /** CTA posterior al alta de un docente: deep-link con el empleado preseleccionado. */
   protected assignCourses(): void {
     const employee = this.created()?.employee;
     if (!employee) return;

@@ -139,16 +139,6 @@ export class HomeComponent {
     ),
   );
 
-  // ===========================================================================
-  // Carga del contexto ejecutivo
-  // ===========================================================================
-
-  /**
-   * Una sola petición de año activo (page_size: 1) alimenta el `switchMap`:
-   * de ahí salen, en paralelo y con `forkJoin`, los 3 lapsos y los KPIs
-   * permitidos. Sin año activo NO se dispara ninguna llamada con `undefined`
-   * en `school_year_id`; los KPIs globales (Docentes/Cuentas) sí se cargan.
-   */
   protected reload(): void {
     this.loading.set(true);
     this.loadError.set(null);
@@ -211,7 +201,6 @@ export class HomeComponent {
           this.loading.set(false);
         },
         error: (err) => {
-          // status 0 => mensaje canónico LAN con acción de reintento.
           this.loadError.set(getApiErrorMessage(err, 'No se pudo cargar el panel.'));
           this.loading.set(false);
         },

@@ -44,7 +44,6 @@ export class GradeCellMenuComponent {
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
   ];
 
-  /** Pill de la celda con el tono de la opción activa. */
   protected get currentBadgeClass(): string {
     const option = this.options().find((item) => item.value === this.value());
     return option?.badgeClass ?? 'stl-badge--status-draft';
@@ -60,7 +59,6 @@ export class GradeCellMenuComponent {
       return;
     }
     this.open.set(true);
-    // Foco en la opción seleccionada (o en la primera) tras renderizar el overlay.
     setTimeout(() => {
       const menu = this.document.getElementById(this.menuId);
       const options = Array.from(menu?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
@@ -81,7 +79,6 @@ export class GradeCellMenuComponent {
     this.selected.emit(value);
   }
 
-  /** La opción destructiva no cambia el valor: delega en la Planilla. */
   protected voidSelected(): void {
     this.open.set(false);
     this.origin().nativeElement.focus();

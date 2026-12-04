@@ -162,8 +162,6 @@ export class TeacherAssignmentDetailComponent {
     return w ? `${w}%` : '—';
   }
 
-  // ── Editar ────────────────────────────────────────────
-
   protected openEditDialog(): void {
     const a = this.assignment();
     if (!a) return;
@@ -209,8 +207,6 @@ export class TeacherAssignmentDetailComponent {
         },
       });
   }
-
-  // ── Eliminar ──────────────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteOpen.set(true);

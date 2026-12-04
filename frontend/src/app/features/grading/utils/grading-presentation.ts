@@ -37,7 +37,6 @@ const DESCRIPTIVE_PROGRESS_TONES: Record<DescriptiveProgress, string> = {
   consolidated: badge('progress-consolidated'),
 };
 
-/** Orden académico estricto E → B → R → A (tokens grade.excelente…aceptable). */
 const QUALITATIVE_GRADE_TONES: Record<QualitativeEbra, string> = {
   E: badge('grade-excelente'),
   B: badge('grade-bien'),
@@ -75,22 +74,18 @@ const FINAL_LETTER_TONES: Record<FinalLetter, string> = {
   E: badge('final-e'),
 };
 
-/** Clase de Tailwind para el badge de status de evaluación. */
 export function evaluationStatusTone(status: EvaluationStatus): string {
   return EVALUATION_STATUS_TONES[status] ?? badge('status-draft');
 }
 
-/** Etiqueta humana de la letra EBRA. */
 export function qualitativeGradeLabel(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_LABELS[letter] ?? letter;
 }
 
-/** Etiqueta humana del progreso descriptivo de Preescolar. */
 export function descriptiveProgressLabel(progress: DescriptiveProgress): string {
   return DESCRIPTIVE_PROGRESS_LABELS[progress] ?? progress;
 }
 
-/** Clase de Tailwind para el badge de progreso descriptivo. */
 export function descriptiveProgressTone(progress: DescriptiveProgress): string {
   return (
     DESCRIPTIVE_PROGRESS_TONES[progress] ??
@@ -98,32 +93,26 @@ export function descriptiveProgressTone(progress: DescriptiveProgress): string {
   );
 }
 
-/** Clase de Tailwind para el badge de letra EBRA. */
 export function qualitativeGradeTone(letter: QualitativeEbra): string {
   return QUALITATIVE_GRADE_TONES[letter] ?? badge('status-draft');
 }
 
-/** Etiqueta humana del estado del resultado anual. */
 export function annualStatusLabel(status: AnnualResultStatus): string {
   return ANNUAL_STATUS_LABELS[status] ?? status;
 }
 
-/** Clase de Tailwind para el badge del estado anual. */
 export function annualStatusTone(status: AnnualResultStatus): string {
   return ANNUAL_STATUS_TONES[status] ?? badge('status-draft');
 }
 
-/** Etiqueta humana del literal final anual de Primaria. */
 export function finalLetterLabel(letter: FinalLetter): string {
   return FINAL_LETTER_LABELS[letter] ?? letter;
 }
 
-/** Clase de Tailwind para el badge del literal final. */
 export function finalLetterTone(letter: FinalLetter): string {
   return FINAL_LETTER_TONES[letter] ?? badge('status-draft');
 }
 
-/** DD/MM/YYYY a partir de un string ISO `YYYY-MM-DD`. Devuelve `—` si vacío. */
 export function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const [y, m, d] = iso.split('-');
@@ -131,7 +120,6 @@ export function formatDate(iso: string | null): string {
   return `${d}/${m}/${y}`;
 }
 
-/** DD/MM/YYYY HH:MM a partir de un RFC3339. Devuelve `—` si vacío. */
 export function formatDateTime(iso: string | null): string {
   if (!iso) return '—';
   const date = parseLocalDate(iso);
@@ -144,7 +132,6 @@ export function formatDateTime(iso: string | null): string {
   return `${dd}/${mm}/${yy} ${hh}:${mi}`;
 }
 
-/** Etiqueta humana del régimen de calificación derivado de la etapa. */
 export function gradingRegimeLabel(regime: string | null | undefined): string {
   if (!regime) return '—';
   return GRADING_REGIME_LABEL[regime as GradingRegime] ?? regime;

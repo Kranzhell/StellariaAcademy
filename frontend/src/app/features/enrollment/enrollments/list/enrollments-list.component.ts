@@ -278,7 +278,6 @@ export class EnrollmentsListComponent {
       this.searchTerm.set(qFromQuery);
     }
 
-    // El docente no usa la UI admin: renderiza su propio alcance.
     if (this.isTeacher()) {
       return;
     }
@@ -299,7 +298,6 @@ export class EnrollmentsListComponent {
         this.reload();
       });
 
-    // Cambiar el año reinicia el curso (cascada) y recarga con los nuevos filtros.
     this.filterForm.controls.school_year_id.valueChanges
       .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((yearId) => {
@@ -308,9 +306,6 @@ export class EnrollmentsListComponent {
         this.filterForm.controls.course_id.setValue('', { emitEvent: false });
         this.filterCourseOptions.set([]);
         this.filterCourses.set([]);
-        // En un año cerrado las matrículas están promovidas/egresadas: dejar
-        // «Activa» dejaría la tabla vacía. Al volver a un año abierto se
-        // restaura «Activa». El cambio se refleja también en la URL.
         const closed = this.filterYears().some(
           (year) => year.id === yearId && year.status === 'closed',
         );
@@ -343,7 +338,6 @@ export class EnrollmentsListComponent {
     }
   }
 
-  /** Catálogo de años del selector (paginas completas, sin page_size fijo). */
   private loadFilterYears(): void {
     fetchAllPages((page) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -356,8 +350,6 @@ export class EnrollmentsListComponent {
               label: schoolYearOptionLabel(year),
             })),
           );
-          // Sin año en la URL se aplica el default una sola vez: el propio
-          // valueChanges del control ya recarga la tabla y sincroniza la URL.
           if (!this.filterForm.controls.school_year_id.value) {
             this.applyDefaultYear();
           }
@@ -366,7 +358,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  /** Activo o, en su defecto, el más reciente del catálogo ya cargado. */
   private defaultYearId(): string {
     const years = this.filterYears();
     const preferred =
@@ -380,7 +371,6 @@ export class EnrollmentsListComponent {
   private applyDefaultYear(): void {
     const yearId = this.defaultYearId();
     if (yearId) {
-      // La suscripción del control ya sincroniza la URL y recarga (una sola vez).
       this.filterForm.controls.school_year_id.setValue(yearId);
     } else {
       this.loadPage(1);
@@ -388,7 +378,6 @@ export class EnrollmentsListComponent {
     }
   }
 
-  /** Cursos del año para el filtro en cascada (sin page_size fijo). */
   private loadFilterCourses(schoolYearId: string): void {
     fetchAllPages((page) =>
       this.enrollment.listCourses({ school_year_id: schoolYearId, page }),
@@ -411,7 +400,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  /** Espejo de los filtros en la URL (patrón `schedule-slots-list.component.ts`). */
   private syncQueryParams(): void {
     const raw = this.filterForm.getRawValue();
     void this.router.navigate([], {
@@ -427,7 +415,6 @@ export class EnrollmentsListComponent {
     });
   }
 
-  /** Reinicia la paginación y descarta la primera página en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);
@@ -458,7 +445,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  /** Filtros activos en el formato que consume `GET /enrollments`. */
   private buildFilterParams(): ListEnrollmentsParams {
     const raw = this.filterForm.getRawValue();
     const q = this.searchTerm().trim();
@@ -482,8 +468,6 @@ export class EnrollmentsListComponent {
   }
 
   protected clearFilters(): void {
-    // El año NO se limpia: vuelve al default (activo o más reciente) y con él
-    // se repuebla el selector dependiente de cursos.
     const yearId = this.defaultYearId();
     this.filterForm.controls.school_year_id.setValue(yearId, { emitEvent: false });
     this.filterForm.controls.course_id.setValue('', { emitEvent: false });
@@ -542,8 +526,6 @@ export class EnrollmentsListComponent {
     return formatDate(e.enrollment_date);
   }
 
-  // ── Promoción en lote (ADR-0025) ──────────────────────────────
-
   protected openPromoteDialog(): void {
     const source = this.selectedCourse();
     if (!source || !this.canPromote()) return;
@@ -555,8 +537,6 @@ export class EnrollmentsListComponent {
     this.promoteEnrollments.set([]);
     this.promoteAllEnrollments.set([]);
 
-    // La promoción solo necesita el año destino: descargar todo el histórico
-    // hacía crecer el diálogo de forma lineal con los años escolares.
     const targetYearId = this.promoteYearTarget()?.id ?? source.school_year_id;
     forkJoin({
       sourceEnrollments: fetchAllPages((page) =>
@@ -760,13 +740,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  // ── Curso esperado en el alta (ADR-0027) ──────────────────────
-
-  /**
-   * Al elegir estudiante se busca su última matrícula cerrada y se
-   * preselecciona el curso de su nivel esperado (misma sección o `Única`).
-   * Solo se pide confirmación cuando no hay curso esperado disponible.
-   */
   private prepareExpectedLevel(studentId: string): void {
     this.expectedLevelWarning.set(null);
     this.expectedLevelInfo.set(null);
@@ -843,7 +816,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  /** Solo advierte cuando el usuario se aparta del nivel esperado. */
   private validateSelectedCourse(courseId: string): void {
     if (this.autoSelectingCourse || !courseId) return;
     const reference = this.expectedRef();
@@ -923,11 +895,6 @@ export class EnrollmentsListComponent {
       });
   }
 
-  /**
-   * Carga el año activo y sus cursos. El buscador de estudiantes hace su propia
-   * petición (`GET /students?q=`) con debounce; aquí solo se prepara el
-   * selector de cursos, que queda acotado al año escolar vigente.
-   */
   private loadCreateDependencies(): void {
     this.optionsLoading.set(true);
     this.optionsError.set(null);
@@ -970,8 +937,6 @@ export class EnrollmentsListComponent {
         });
         this.courseOptions.set(options);
         this.createCourses.set(courses);
-        // El query param solo manda si el curso existe en el año activo y
-        // todavía tiene cupo; en caso contrario se limpia.
         const preselected = this.preselectedCourseId;
         this.createForm.controls.course_id.setValue(
           preselected && options.some((option) => option.value === preselected && !option.disabled)

@@ -133,7 +133,6 @@ export class ShellComponent {
     return this.expandedGroups().has(`item:${item.path}`);
   }
 
-  /** En el rail se ocultan los hijos; en el drawer dependen solo del acordeón. */
   protected itemChildrenVisible(scope: string, item: NavLeaf): boolean {
     return this.itemExpanded(item) && (scope === 'drawer' || !this.collapsed());
   }
@@ -144,7 +143,6 @@ export class ShellComponent {
     return item.children.some((child) => this.pathMatches(url, child.path));
   }
 
-  /** IDs únicos por ámbito: la misma plantilla se monta en sidebar y drawer. */
   protected itemChildrenId(scope: string, item: NavLeaf): string {
     const slug = item.path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
     return `stl-nav-${scope}-item-${slug}`;
@@ -163,10 +161,6 @@ export class ShellComponent {
     });
   }
 
-  /**
-   * El encabezado nunca navega. En el rail despliega el sidebar y abre el
-   * grupo; con el sidebar abierto alterna el acordeón con normalidad.
-   */
   protected onAccordionClick(item: NavLeaf): void {
     if (this.collapsed()) {
       this.setCollapsed(false);
@@ -227,7 +221,6 @@ export class ShellComponent {
     });
   }
 
-  /** Abre (sin plegar nunca) los acordeones que contienen la ruta activa. */
   private expandActiveItems(url: string): void {
     const keys: string[] = [];
     for (const group of this.navGroups()) {

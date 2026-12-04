@@ -94,7 +94,6 @@ export class TeacherPanelComponent {
     const course = this.mainCourse();
     return course ? (this.studentCounts().get(course.id) ?? 0) : 0;
   });
-  /** Lapso abierto primero; el primero disponible como compatibilidad. */
   private openTerm(subject: MyScopeCourseSubject | undefined) {
     return subject?.available_terms.find((term) => term.is_open) ?? subject?.available_terms[0];
   }
@@ -148,9 +147,6 @@ export class TeacherPanelComponent {
         },
       });
 
-    // `enrolled_count` ya viene en GET /courses: evitar un listado de
-    // matrículas por curso (N+1). Además se pagina hasta `total_pages` en
-    // lugar de asumir un `page_size` gigante.
     this.allCourses()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -170,7 +166,6 @@ export class TeacherPanelComponent {
       });
   }
 
-  /** Recorre todas las páginas de `/courses` con el tamaño por defecto. */
   private allCourses(): Observable<CourseResponse[]> {
     return this.enrollment.listCourses({ page: 1 }).pipe(
       expand((page) =>

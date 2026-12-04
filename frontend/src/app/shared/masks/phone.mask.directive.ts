@@ -23,11 +23,6 @@ export function formatPhone(raw: string): string {
   return out;
 }
 
-/**
- * Bloquea letras y formatea el teléfono venezolano en pantalla. El valor del
- * FormControl es el texto formateado: el backend guarda `trim` y admite `-`,
- * `.` y espacio por compatibilidad (ADR-0024).
- */
 @Directive({
   selector: '[stlPhoneMask]',
 })

@@ -218,12 +218,10 @@ export class StudentsCreateComponent {
   });
 
   protected readonly guardians = signal<GuardianDraft[]>([]);
-  /** Buscador único de representantes existentes (nombre, apellido o cédula). */
   protected readonly guardianQuery = new FormControl('', { nonNullable: true });
   protected readonly guardianHits = signal<GuardianResponse[]>([]);
   protected readonly guardianSearching = signal(false);
   protected readonly guardianSearchError = signal<string | null>(null);
-  /** Coincidencia pasiva por cédula, indexada por tarjeta. */
   protected readonly documentMatches = signal<Record<string, PersonSearchHit | null>>({});
   private readonly passiveSubscriptions = new Map<string, Subscription>();
   protected readonly enrollEnabled = signal(false);
@@ -282,7 +280,6 @@ export class StudentsCreateComponent {
     this.goTo(this.currentStep() - 1);
   }
 
-  /** Reutiliza una persona existente; el lookup ya evita duplicar estudiantes. */
   protected reuseStudent(person: PersonSearchHit): void {
     this.personId.set(person.id);
     this.studentForm.patchValue({
@@ -302,7 +299,6 @@ export class StudentsCreateComponent {
     this.personId.set(null);
   }
 
-  /** Si lo escrito en el buscador parece una cédula, la precarga en el alta. */
   private documentFromQuery(): GuardianDocument {
     const raw = (this.guardianQuery.value ?? '').trim();
     const compact = raw.replace(/[\s.\-_]/g, '');
@@ -315,7 +311,6 @@ export class StudentsCreateComponent {
     return { document_type: type, document_number: raw };
   }
 
-  /** Abre directamente el formulario nuevo, con la cédula del buscador. */
   protected addGuardian(document?: GuardianDocument): void {
     const source = document ?? this.documentFromQuery();
     const draft: GuardianDraft = {
@@ -327,7 +322,6 @@ export class StudentsCreateComponent {
     this.watchDraftDocument(draft);
   }
 
-  /** Chequeo pasivo de la cédula de una tarjeta nueva, sin bloquear el alta. */
   private watchDraftDocument(draft: GuardianDraft): void {
     const typeControl = draft.form.controls.document_type;
     const numberControl = draft.form.controls.document_number;
@@ -364,12 +358,10 @@ export class StudentsCreateComponent {
     this.passiveSubscriptions.set(draft.key, subscription);
   }
 
-  /** «+ Nuevo representante» abre la tarjeta con la cédula precargada. */
   protected openNewGuardian(): void {
     this.addGuardian();
   }
 
-  /** Vincula en un clic un representante encontrado por nombre/cédula. */
   protected linkGuardian(guardian: GuardianResponse): void {
     if (this.guardians().some((draft) => draft.guardian_id === guardian.id)) {
       this.errorMessage.set('Este representante ya está en la lista.');
@@ -403,7 +395,6 @@ export class StudentsCreateComponent {
     this.guardianQuery.setValue('');
   }
 
-  /** La cédula ya es un representante: convierte la tarjeta en vinculada. */
   protected linkGuardianFromMatch(key: string): void {
     const match = this.documentMatches()[key];
     const guardian = match?.profiles.guardian;
@@ -430,7 +421,6 @@ export class StudentsCreateComponent {
     this.clearDocumentMatch(key);
   }
 
-  /** La cédula es persona sin perfil: reutiliza su id y oculta la identidad. */
   protected usePersonForDraft(key: string): void {
     const match = this.documentMatches()[key];
     if (!match || match.profiles.guardian) return;
@@ -479,7 +469,6 @@ export class StudentsCreateComponent {
   }
 
   protected removeGuardian(key: string): void {
-    // Cancela la búsqueda pasiva y suelta el resultado antes de borrar la tarjeta.
     this.passiveSubscriptions.get(key)?.unsubscribe();
     this.passiveSubscriptions.delete(key);
     this.clearDocumentMatch(key);
@@ -506,12 +495,10 @@ export class StudentsCreateComponent {
     return `${level} «${course.section}» · ${capacity} cupos`;
   }
 
-  /** Curso elegido en el Paso 3, para mostrarlo en el resumen. */
   protected readonly selectedCourse = computed(
     () => this.courses().find((course) => course.id === this.selectedCourseId()) ?? null,
   );
 
-  /** Parentesco legible para el resumen (la tarjeta usa el valor técnico). */
   protected relationshipLabel(relationship: GuardianRelationship): string {
     return (
       RELATIONSHIP_OPTIONS.find((option) => option.value === relationship)?.label ?? relationship
@@ -625,9 +612,6 @@ export class StudentsCreateComponent {
       return true;
     }
     if (step === 1) {
-      // Los representantes vinculados ya tienen identidad en el servidor: solo
-      // se valida el formulario de los nuevos. Si falta algo se marcan los
-      // controles como touched para que el error inline aparezca en la tarjeta.
       const incomplete = this.guardians().filter((draft) => {
         if (draft.kind !== 'new') return false;
         const controls = draft.form.controls;

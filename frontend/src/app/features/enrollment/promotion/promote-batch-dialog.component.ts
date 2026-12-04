@@ -76,7 +76,6 @@ export class PromoteBatchDialogComponent implements OnChanges {
     () => this.targetCourses().find((course) => course.id === this.targetId()) ?? null,
   );
 
-  /** Destino natural: nivel siguiente, misma sección (o Única) y con cupo. */
   protected readonly naturalTarget = computed<CourseResponse | null>(() => {
     const source = this.sourceCourse();
     if (!source) return null;
@@ -106,7 +105,6 @@ export class PromoteBatchDialogComponent implements OnChanges {
     return ordered.find((course) => this.slotsFor(course) >= eligibleCount) ?? ordered[0] ?? null;
   });
 
-  /** Matrículas vivas en el año del curso indicado. */
   private enrolledIdsFor(course: CourseResponse | null): ReadonlySet<string> {
     if (!course) return new Set<string>();
     return new Set(
@@ -156,7 +154,6 @@ export class PromoteBatchDialogComponent implements OnChanges {
     return wanted === null || item.status === wanted;
   }
 
-  /** Preselección inteligente para un destino concreto; nunca marca duplicados. */
   private defaultSelectionFor(target: CourseResponse | null): ReadonlySet<string> {
     const mode = target
       ? this.modeFor(this.levelOf(this.sourceCourse()), this.levelOf(target))
@@ -253,12 +250,9 @@ export class PromoteBatchDialogComponent implements OnChanges {
     this.summary.set(null);
     this.error.set(null);
     if (!previous || !next || previous.academic_level_id !== next.academic_level_id) {
-      // Cambio de nivel: recalcula la preselección (promovidos vs. repitientes).
       this.selectedIds.set(this.defaultSelectionFor(next));
       return;
     }
-    // Misma letra de sección u otra sección del mismo nivel: se conserva la
-    // selección para poder repartir el lote entre secciones.
     const enrolled = this.enrolledIdsFor(next);
     this.selectedIds.update((current) => {
       const kept = [...current].filter((id) => {
@@ -295,7 +289,6 @@ export class PromoteBatchDialogComponent implements OnChanges {
     this.selectedIds.set(new Set<string>());
   }
 
-  /** Marca solo los primeros que caben para repartir con otra sección. */
   protected selectUpToCapacity(): void {
     const target = this.targetCourse();
     if (!target) return;

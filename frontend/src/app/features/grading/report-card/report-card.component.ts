@@ -318,8 +318,6 @@ export class ReportCardComponent {
     );
   }
 
-  /// Fidelidad por régimen: en Primaria jamás se filtra un número, aunque el
-  /// backend envíe `general_average` en el payload.
   protected isQualitative(report: ReportCardResponse): boolean {
     return report.course.grading_regime === REGIME_QUALITATIVE;
   }
@@ -341,7 +339,6 @@ export class ReportCardComponent {
     return [report.student.first_names, report.student.last_names].join(' ');
   }
 
-  /// Código `EST-####` en fuente numérica tabular (Inter), separado del nombre.
   protected studentCode(report: ReportCardResponse): string {
     return report.student.student_code ?? '';
   }
@@ -425,8 +422,6 @@ export class ReportCardComponent {
     return { kind: 'empty', value: '—', tone: null, observation: null };
   }
 
-  /// El backend persiste `descriptive_summary` como texto libre; solo cuando
-  /// coincide con un token del contrato se muestra el badge de progreso.
   private progressFromSummary(summary: string): DescriptiveProgress | null {
     const value = summary.toLowerCase();
     if (value === 'initiated') return 'initiated';
@@ -489,8 +484,6 @@ export class ReportCardComponent {
           this.enrollmentOptions.set(
             rows.map((row) => {
               const student = row.student;
-              // El selector de matrícula se lee por persona, no por código:
-              // "Apellidos, Nombres" con el código solo como último recurso.
               const names = [
                 student?.last_names?.trim(),
                 student?.first_names?.trim(),
@@ -505,9 +498,6 @@ export class ReportCardComponent {
           );
           if (this.totalEnrollments() === null) this.totalEnrollments.set(rows.length);
 
-          // La matrícula del deep-link solo se fija si está entre las opciones
-          // del curso. `emitEvent: false` evita que `valueChanges` dispare un
-          // segundo `loadReportCard()`: se hace una única llamada explícita.
           if (
             deepLinkEnrollmentId &&
             rows.some((row) => row.id === deepLinkEnrollmentId)

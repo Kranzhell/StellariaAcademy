@@ -197,8 +197,6 @@ export class EmployeeDetailComponent {
     });
   }
 
-  // ── Edición ──────────────────────────────────────
-
   protected openEditDialog(): void {
     const e = this.employee();
     if (!e) return;
@@ -226,7 +224,6 @@ export class EmployeeDetailComponent {
     }
     const body = this.buildUpdatePayload();
     if (body.employee_type && body.employee_type !== e.employee_type) {
-      // Cambiar el tipo altera el rol RBAC del próximo login: confirmar.
       this.pendingEdit.set(body);
       this.typeChangeError.set(null);
       this.typeChangeOpen.set(true);
@@ -305,13 +302,10 @@ export class EmployeeDetailComponent {
       });
   }
 
-  /** Tras guardar los datos personales se recarga la ficha completa. */
   protected onPersonSaved(_updated: PersonResponse): void {
     this.personEditOpen.set(false);
     this.load(this.id());
   }
-
-  // ── Acceso al sistema ──────────────────────────────
 
   protected statusLabel(status: UserStatus): string {
     return USER_STATUS_LABEL[status] ?? status;
@@ -414,8 +408,6 @@ export class EmployeeDetailComponent {
     this.loadAccount(this.id());
   }
 
-  // ── Borrado lógico ──────────────────────────────────
-
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
     this.deleteOpen.set(true);
@@ -446,8 +438,6 @@ export class EmployeeDetailComponent {
         },
       });
   }
-
-  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);

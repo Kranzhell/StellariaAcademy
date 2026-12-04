@@ -199,7 +199,6 @@ export class PersonLookupComponent {
     documentNumber: new FormControl(this.documentNumber(), { nonNullable: true }),
   });
 
-  /** Ya tiene el perfil que está dando de alta: mostrar ficha, no reutilizar. */
   protected readonly alreadyRegistered = computed(() => {
     const person = this.hit();
     const context = this.context();
@@ -310,7 +309,6 @@ export class PersonLookupComponent {
       });
   }
 
-  /** Enfoca el campo de documento (lo usa el wizard al validar el paso). */
   focus(): void {
     this.document
       .querySelector<HTMLElement>(`#${this.documentNumberId()}`)

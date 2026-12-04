@@ -56,7 +56,6 @@ export class IdentityBrandComponent {
   readonly logoEtag = input<string | null>(null);
   readonly compact = input(false);
 
-  /** Se reinicia a `false` cada vez que cambia la URL del logo. */
   protected readonly logoFailed = linkedSignal<string | null, boolean>({
     source: () => this.logoUrl(),
     computation: () => false,
@@ -67,7 +66,6 @@ export class IdentityBrandComponent {
     return name ? name : 'Stellaria Academy';
   });
 
-  /** ETag como versión de caché; la ruta base ya incluye `/api/v1`. */
   protected readonly imageSrc = computed(() => {
     const url = this.logoUrl();
     if (!url || this.logoFailed()) return null;

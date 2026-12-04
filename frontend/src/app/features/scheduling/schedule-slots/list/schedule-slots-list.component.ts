@@ -424,9 +424,6 @@ export class ScheduleSlotsListComponent {
     return slotTeacherLabel(s);
   }
 
-  // ── Crear bloque ──────────────────────────────────────────────────────────
-
-  /** Limpia la materia previa y carga las del curso, descartando respuestas tardías. */
   private selectCreateCourse(courseId: string): void {
     const requestId = ++this.subjectRequestId;
     this.createCourseId.set(courseId);
@@ -434,7 +431,6 @@ export class ScheduleSlotsListComponent {
     this.courseSubjectLoadError.set(null);
     this.assignedTeacherLabel.set(null);
     this.noTeacherWarning.set(null);
-    // Sin emitEvent: el cambio de curso ya invalidó la materia y su docente.
     this.createForm.controls.course_subject_id.setValue('', { emitEvent: false });
     if (courseId) {
       this.loadCourseSubjects(courseId, requestId);
@@ -446,8 +442,6 @@ export class ScheduleSlotsListComponent {
     this.timeRangeError.set(null);
     const courseFromFilter = this.filterForm.controls.course_id.value;
     this.createCourseFromFilter.set(!!courseFromFilter);
-    // El reset emite: course_id dispara selectCreateCourse() y carga las materias
-    // tanto si el curso viene del filtro como si se elige dentro del modal.
     this.createForm.reset({
       course_id: courseFromFilter,
       course_subject_id: '',
@@ -486,7 +480,6 @@ export class ScheduleSlotsListComponent {
     if (!this.validateTimeRange()) {
       return;
     }
-    // El botón sigue habilitado: el aviso inline explica por qué no se envía.
     if (!this.assignedTeacherLabel()) {
       this.createError.set(this.noTeacherWarning() ?? NO_TEACHER_WARNING);
       return;
@@ -557,7 +550,6 @@ export class ScheduleSlotsListComponent {
       });
   }
 
-  /** Muestra quién enseña la materia; el usuario nunca elige la asignación. */
   private loadAssignedTeacher(courseSubjectId: string): void {
     fetchAllPages<TeacherAssignmentResponse>(
       (page) =>

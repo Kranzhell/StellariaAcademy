@@ -128,8 +128,6 @@ export class GuardianDetailComponent {
     });
   }
 
-  // ── Edición ──────────────────────────────────────
-
   protected openEditDialog(): void {
     const g = this.guardian();
     if (!g) return;
@@ -171,13 +169,10 @@ export class GuardianDetailComponent {
       });
   }
 
-  /** Tras guardar los datos personales se recarga la ficha completa. */
   protected onPersonSaved(_updated: PersonResponse): void {
     this.personEditOpen.set(false);
     this.load(this.id());
   }
-
-  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -209,8 +204,6 @@ export class GuardianDetailComponent {
         },
       });
   }
-
-  // ── Carga ──────────────────────────────────────────
 
   private load(id: string): void {
     this.loading.set(true);

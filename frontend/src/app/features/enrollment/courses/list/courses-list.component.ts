@@ -304,8 +304,6 @@ export class CoursesListComponent {
     return c.academic_level?.name ?? '—';
   }
 
-  // ── Wizard de creación ──────────────────────────────────────
-
   protected openCreateDialog(prefill?: {
     school_year_id?: string;
     academic_level_id?: string;
@@ -324,7 +322,6 @@ export class CoursesListComponent {
     this.createOpen.set(true);
   }
 
-  /** El detalle del curso abre este modal prefijado con su año y nivel. */
   private openCreateFromQueryParams(): void {
     const params = this.route.snapshot.queryParamMap;
     if (params.get('new') !== '1' || !this.canCreate()) {
@@ -382,7 +379,6 @@ export class CoursesListComponent {
       });
   }
 
-  /** Vista previa de la sección: cuenta las secciones hermanas del año+nivel. */
   private refreshSectionPreview(): void {
     const { school_year_id, academic_level_id } = this.createForm.getRawValue();
     if (!school_year_id || !academic_level_id) {
@@ -413,7 +409,6 @@ export class CoursesListComponent {
     school_year_id?: string;
     academic_level_id?: string;
   }): void {
-    // Solo años no cerrados; el vigente se preselecciona para acelerar el alta.
     fetchAllPages((page: number) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -431,14 +426,11 @@ export class CoursesListComponent {
           }
         },
       });
-    // Solo niveles habilitados de Preescolar y Primaria.
     this.academicCalendar
       .listAcademicLevels()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (levels) => {
-          // El backend ya excluye high_school (ADR-0021); AcademicStage solo
-          // cubre las etapas vigentes, así que aquí basta con filtrar is_active.
           const selectable = [...levels]
             .filter((level) => level.is_active)
             .sort(
@@ -461,7 +453,6 @@ export class CoursesListComponent {
       });
   }
 
-  /// Los selectores del equipo de aula solo muestran docentes libres del año.
   private loadTeamOptions(schoolYearId: string): void {
     const empty: SelectOption[] = [{ value: '', label: 'Sin asignar' }];
     if (!this.canPickTeam() || !schoolYearId) {

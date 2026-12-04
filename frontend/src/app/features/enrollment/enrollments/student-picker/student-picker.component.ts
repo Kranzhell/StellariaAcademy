@@ -197,8 +197,6 @@ export class StudentPickerComponent implements ControlValueAccessor {
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((raw) => {
-        // Si el usuario edita la etiqueta del estudiante ya elegido, la
-        // selección deja de ser válida y el formulario queda sin id.
         const current = this.selected();
         if (current && raw !== this.optionLabel(current)) {
           this.clearSelection();
@@ -213,8 +211,6 @@ export class StudentPickerComponent implements ControlValueAccessor {
       )
       .subscribe((raw) => this.search(raw.trim()));
   }
-
-  // ── ControlValueAccessor ──────────────────────────────────────────
 
   writeValue(value: string | null): void {
     const id = value ?? '';
@@ -241,13 +237,9 @@ export class StudentPickerComponent implements ControlValueAccessor {
     this.disabledControl.set(isDisabled);
   }
 
-  // ── Interacción ───────────────────────────────────────────────────
-
   protected onFocus(event: FocusEvent): void {
     if (this.disabledControl()) return;
     this.open.set(true);
-    // Con una selección previa, el texto visible es la etiqueta del alumno:
-    // seleccionarlo permite que el primer carácter tecleado la reemplace.
     (event.target as HTMLInputElement).select();
   }
 

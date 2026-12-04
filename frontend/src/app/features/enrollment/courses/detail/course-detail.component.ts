@@ -139,13 +139,10 @@ export class CourseDetailComponent {
     ];
   });
 
-  // ── Estado del modal editar curso ─────────────────────────
-
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-course-form';
-  /** El botón «Asignar docente guía» abre el modal con contexto propio. */
   protected readonly editFocusHomeroom = signal(false);
   protected readonly editDialogTitle = computed(() =>
     this.editFocusHomeroom() ? 'Asignar docente guía' : 'Editar curso',
@@ -172,8 +169,6 @@ export class CourseDetailComponent {
   protected hasDuplicateTeacher(): boolean {
     return this.editForm.hasError(DUPLICATE_TEAM_ERROR);
   }
-
-  // ── Estado del confirm delete ────────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -244,8 +239,6 @@ export class CourseDetailComponent {
     return cs.teachers.filter((assignment) => assignment.status === 'active');
   }
 
-  // ── Editar curso ──────────────────────────────────────
-
   protected sectionLabel(section: string | null | undefined): string {
     return sectionLabel(section);
   }
@@ -264,8 +257,6 @@ export class CourseDetailComponent {
     this.loadTeamOptionsForEdit();
     this.editOpen.set(true);
     if (focusHomeroom && this.canReadEmployees()) {
-      // El foco se aplica tras renderizar el diálogo. En entornos sin DOM
-      // (SSR/tests) el título contextual ya deja claro el propósito del modal.
       afterNextRender(
         () => {
           try {
@@ -279,7 +270,6 @@ export class CourseDetailComponent {
     }
   }
 
-  /** Abre el alta de curso prefijada con este año y nivel (siguiente sección). */
   protected openNewSection(): void {
     const c = this.course();
     if (!c) return;
@@ -327,8 +317,6 @@ export class CourseDetailComponent {
       });
   }
 
-  // ── Eliminar curso ──────────────────────────────────────
-
   protected openDeleteCourseDialog(): void {
     this.deleteError.set(null);
     this.deleteOpen.set(true);
@@ -374,7 +362,6 @@ export class CourseDetailComponent {
           exclude_course_id: course.id,
         })
         .pipe(catchError(() => of<EmployeeSummary[]>([])));
-    // El titular actual de cada slot sigue apareciendo al editar el curso.
     forkJoin({
       homeroom: request('homeroom'),
       assistant: request('assistant'),
@@ -395,7 +382,6 @@ export class CourseDetailComponent {
       });
   }
 
-  /// Cuenta las matrículas activas del curso para el checklist de configuración.
   private loadEnrollmentCount(courseId: string): void {
     this.enrollment
       .listEnrollments({ course_id: courseId, status: 'active', page: 1, page_size: 1 })
@@ -465,7 +451,6 @@ export class CourseDetailComponent {
       });
   }
 
-  /// Carga las asignaciones de cada materia para mostrar su docente vigente.
   private loadAssignmentsFor(courseSubjects: CourseSubjectSummary[]): void {
     if (courseSubjects.length === 0) {
       return;

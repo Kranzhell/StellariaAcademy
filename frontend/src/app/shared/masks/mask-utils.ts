@@ -34,7 +34,6 @@ export function caretAfterFormat(
   return formatted.length;
 }
 
-/** Escribe el texto formateado y restaura el caret sin perder la edición a mitad. */
 export function applyFormatted(
   input: HTMLInputElement,
   raw: string,
@@ -43,7 +42,6 @@ export function applyFormatted(
   significant: RegExp,
 ): void {
   input.value = formatted;
-  // Los inputs `type="number"` no admiten selectionRange en el DOM.
   if (input.type === 'number') return;
   const pos = caretAfterFormat(raw, formatted, caret, significant);
   input.setSelectionRange(pos, pos);

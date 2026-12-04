@@ -236,8 +236,6 @@ export class UsersComponent {
     return `${d}/${m}/${y}`;
   }
 
-  // ── Alta de usuario ─────────────────────────────────────
-
   protected openCreateDialog(): void {
     this.createError.set(null);
     this.createForm.reset({
@@ -257,10 +255,6 @@ export class UsersComponent {
     this.createOpen.set(false);
   }
 
-  /**
-   * Recorre TODAS las páginas del directorio. `page_size` es solo el tamaño
-   * de chunk: un catálogo grande no se trunca en 100 empleados.
-   */
   protected loadEmployees(): void {
     this.employeesLoading.set(true);
     this.employeesError.set(null);
@@ -345,8 +339,6 @@ export class UsersComponent {
       .slice(0, 32);
   }
 
-  // ── Restablecer contraseña ──────────────────────────────
-
   protected openResetDialog(user: UserResponse): void {
     this.resetTarget.set(user);
     this.resetError.set(null);
@@ -386,14 +378,12 @@ export class UsersComponent {
       });
   }
 
-  /** Cierre del diálogo de clave temporal: refresca el listado y notifica. */
   protected onTemporaryPasswordDone(): void {
     this.temporaryPassword.set(null);
     this.toast.success('Clave temporal entregada. El usuario deberá cambiarla al entrar.');
     this.reload();
   }
 
-  /** status 0 = sin respuesta HTTP: mensaje accionable de red, nunca el texto inglés. */
   private errorMessage(
     err: unknown,
     fallback: string,

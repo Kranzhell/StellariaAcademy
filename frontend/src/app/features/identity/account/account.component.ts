@@ -61,7 +61,6 @@ export class AccountComponent {
     return this.role() === Role.Teacher ? `Prof. ${name}` : name;
   });
 
-  /** Iniciales del nombre real para el avatar (sin imágenes remotas). */
   protected readonly initials = computed(() => {
     const profile = this.profile();
     const first = profile?.first_names?.trim().charAt(0) ?? '';
@@ -84,7 +83,6 @@ export class AccountComponent {
     return number ?? type ?? '—';
   });
 
-  /** Un solo campo para «Cargo o Especialidad», con degradación legible. */
   protected readonly positionLabel = computed(() => {
     const profile = this.profile();
     return profile?.position?.trim() || profile?.specialty?.trim() || '—';
@@ -112,12 +110,9 @@ export class AccountComponent {
 
   readonly submitting = signal(false);
   readonly successMessage = signal<string | null>(null);
-  /** Error de campo: contraseña actual incorrecta (400 `invalid_current_password`). */
   readonly inlineCurrentError = signal<string | null>(null);
-  /** Error general del envío (LAN / nueva igual / validación). */
   readonly serverError = signal<string | null>(null);
 
-  /** Visibilidad independiente por campo: ojo togglea solo su input. */
   private readonly revealed = signal<Record<PasswordField, boolean>>({
     current: false,
     next: false,
@@ -125,7 +120,6 @@ export class AccountComponent {
   });
 
   constructor() {
-    // Si cambia la nueva contraseña, la confirmación debe revalidarse.
     this.form.controls.nextPassword.valueChanges.subscribe(() => {
       this.form.controls.confirmPassword.updateValueAndValidity({ emitEvent: false });
     });
@@ -161,12 +155,10 @@ export class AccountComponent {
     }).subscribe({
       next: () => {
         this.submitting.set(false);
-        // Estado limpio: sin valores, sin touched y sin errores residuales.
         this.form.reset({ currentPassword: '', nextPassword: '', confirmPassword: '' });
         this.form.markAsPristine();
         this.form.markAsUntouched();
         this.revealed.set({ current: false, next: false, confirm: false });
-        // No se cierra la sesión: el JWT sigue siendo válido.
         this.successMessage.set('Contraseña actualizada correctamente');
       },
       error: (err: unknown) => this.translateError(err),

@@ -44,8 +44,6 @@ export class TextInputComponent implements ControlValueAccessor {
 
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
 
-  /** Método (no computed): `invalid`/`touched` son inputs planos y cambian
-   *  durante la vida del componente; un computed quedaría cacheado. */
   protected showError(): boolean {
     return this.invalid && this.touched;
   }
@@ -54,7 +52,6 @@ export class TextInputComponent implements ControlValueAccessor {
     this.value.set(value ?? '');
   }
 
-  /** Permite a una directiva de máscara mantener el texto formateado en pantalla. */
   setDisplayValue(value: string): void {
     this.value.set(value);
   }

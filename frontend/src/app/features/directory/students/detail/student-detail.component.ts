@@ -195,7 +195,6 @@ export class StudentDetailComponent {
   protected readonly admissionLabel = computed(() => this.formatDate(this.student()?.admission_date ?? null));
   protected readonly exitLabel = computed(() => this.formatDate(this.student()?.exit_date ?? null));
 
-  /** Documento informativo de la ficha (sin enlace a la vista de personas). */
   protected readonly personDocumentLabel = computed(() => {
     const person = this.student()?.person;
     if (!person?.document_type || !person.document_number) return null;
@@ -210,8 +209,6 @@ export class StudentDetailComponent {
       }
     });
   }
-
-  // ── Edición ──────────────────────────────────────
 
   protected openEditDialog(): void {
     const s = this.student();
@@ -258,13 +255,10 @@ export class StudentDetailComponent {
       });
   }
 
-  /** Tras guardar los datos personales se recarga la ficha completa. */
   protected onPersonSaved(_updated: PersonResponse): void {
     this.personEditOpen.set(false);
     this.load(this.id());
   }
-
-  // ── Borrado lógico ──────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);
@@ -296,8 +290,6 @@ export class StudentDetailComponent {
         },
       });
   }
-
-  // ── Link representante ─────────────────────────────
 
   protected openLinkDialog(): void {
     this.linkError.set(null);
@@ -336,11 +328,6 @@ export class StudentDetailComponent {
     this.linkOpen.set(false);
   }
 
-  /**
-   * Se dispara al reutilizar una persona desde <stl-person-lookup>. Solo se
-   * puede vincular si ya tiene perfil de representante; el alta del perfil se
-   * hace desde el listado de Representantes.
-   */
   protected onGuardianFound(person: PersonSearchHit): void {
     this.selectedPerson.set(person);
     const guardianId = person.profiles.guardian?.id ?? '';
@@ -400,7 +387,6 @@ export class StudentDetailComponent {
       });
   }
 
-  /** Crea el representante y lo vincula al estudiante en un solo paso. */
   protected submitCreateAndLink(): void {
     const s = this.student();
     if (!s) return;
@@ -462,8 +448,6 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Unlink representante ───────────────────────────
-
   protected openUnlinkDialog(link: StudentGuardianResponse): void {
     this.unlinkError.set(null);
     this.unlinkTarget.set(link);
@@ -496,8 +480,6 @@ export class StudentDetailComponent {
       });
   }
 
-  // ── Carga ──────────────────────────────────────────
-
   private load(id: string): void {
     this.loading.set(true);
     this.loadError.set(null);
@@ -528,8 +510,6 @@ export class StudentDetailComponent {
 
 
   private loadLinks(id: string): void {
-    // `page_size: 100` es el tamaño de chunk de `fetchAllPages`, no un
-    // truncamiento: se recorren todas las páginas hasta agotar el catálogo.
     fetchAllPages((page: number) =>
       this.directory.listStudentGuardians(id, { page, page_size: 100 }),
     )

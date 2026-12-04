@@ -157,14 +157,11 @@ export class TeacherAssignmentsListComponent {
     this.loadSpecialists(this.selectedYear());
   }
 
-  /** Reinicia el listado del año con el término vigente, descartando la petición en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);
     this.loadSpecialists(this.selectedYear());
   }
-
-  // ── Carga ──────────────────────────────────────────────────
 
   private loadYears(): void {
     this.academicCalendar
@@ -220,12 +217,8 @@ export class TeacherAssignmentsListComponent {
       });
   }
 
-  // ── Crear ──────────────────────────────────────────────────
-
   protected openCreateDialog(): void {
     this.createError.set(null);
-    // Deep-link desde el alta de docente: preselecciona una sola vez y limpia
-    // la URL para que reabrir el modal no repita el mismo empleado.
     const preselectedEmployeeId = this.deepLinkEmployeeId ?? '';
     this.deepLinkEmployeeId = null;
     if (preselectedEmployeeId) {
@@ -264,8 +257,6 @@ export class TeacherAssignmentsListComponent {
       teachers: this.enrollment
         .availableTeachers({ school_year_id: yearId, for: 'specialist' })
         .pipe(catchError(() => of<EmployeeSummary[]>([]))),
-      // El año del modal puede diferir del año listado: consultar sus propias
-      // asignaciones evita filtrar con `this.items()` del año equivocado.
       assigned: fetchAllPages((page: number) =>
         this.enrollment.listSpecialistAssignments({
           school_year_id: yearId,
@@ -332,8 +323,6 @@ export class TeacherAssignmentsListComponent {
         },
       });
   }
-
-  // ── Quitar ─────────────────────────────────────────────────
 
   protected openDeleteDialog(item: SpecialistAssignmentResponse): void {
     this.deleteError.set(null);

@@ -174,8 +174,6 @@ export class SchoolYearDetailComponent {
     }
   }
 
-  // ── Edición del año escolar ──────────────────────────────────────────────
-
   protected initSchoolYearDraft(): void {
     const y = this.schoolYear();
     if (!y) return;
@@ -234,7 +232,6 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Abre la confirmación; cerrar exige antes el impacto real del año. */
   protected openTransition(status: 'active' | 'closed'): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
@@ -248,7 +245,6 @@ export class SchoolYearDetailComponent {
     }
   }
 
-  /** Pide el impacto al backend; sin datos válidos no se habilita el cierre. */
   private requestYearCloseImpact(): void {
     const year = this.schoolYear();
     if (!year) return;
@@ -273,7 +269,6 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Reintenta la consulta tras un fallo de red/backend. */
   protected retryYearCloseImpact(): void {
     this.requestYearCloseImpact();
   }
@@ -312,7 +307,6 @@ export class SchoolYearDetailComponent {
     );
   }
 
-  /** El cierre solo se habilita cuando el impacto real ya fue calculado. */
   protected transitionConfirmDisabled(): boolean {
     return (
       this.transitionTarget() === 'closed' &&
@@ -334,7 +328,6 @@ export class SchoolYearDetailComponent {
         : 'Sin literal integral';
   }
 
-  /** Ejecuta la transición confirmada y cierra el diálogo solo al éxito. */
   protected confirmTransition(): void {
     const status = this.transitionTarget();
     const current = this.schoolYear();
@@ -369,8 +362,6 @@ export class SchoolYearDetailComponent {
         },
       });
   }
-
-  // ── Consolidación anual ──────────────────────────────────────────────────
 
   protected openAnnualConsolidation(): void {
     this.annualError.set(null);
@@ -417,8 +408,6 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  // ── Clonación de estructura (ADR-0026) ─────────────────────────────────────
-
   protected openCloneDialog(): void {
     if (!this.canClone()) return;
     this.cloneResult.set(null);
@@ -464,8 +453,6 @@ export class SchoolYearDetailComponent {
     }
   }
 
-  // ── Promoción de año completo (ADR-0027) ─────────────────────────────────
-
   protected openPromoteYearDialog(): void {
     if (!this.canPromoteYear()) return;
     this.promoteYearOpen.set(true);
@@ -481,8 +468,6 @@ export class SchoolYearDetailComponent {
         `${result.expanded_courses.length} cupos ampliados.`,
     );
   }
-
-  // ── Edición de lapsos ────────────────────────────────────────────────────
 
   protected initTermDraft(term: AcademicTermResponse): void {
     this.termDrafts.update((m) => {
@@ -546,12 +531,6 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  // ── Apertura/cierre de lapsos ───────────────────────────────────────────
-
-  /**
-   * Punto de entrada del botón «Cerrar/Abrir lapso».
-   * Cerrar exige conocer el impacto real primero; reabrir solo confirma.
-   */
   protected toggleTermOpen(term: AcademicTermResponse): void {
     if (!this.canEditTerms() || this.impactLoading() || this.termSubmitting()) return;
     this.errorMessage.set(null);
@@ -568,7 +547,6 @@ export class SchoolYearDetailComponent {
     }
   }
 
-  /** Pide el impacto real al backend. Nunca se abre el confirm con datos falsos. */
   private requestCloseImpact(term: AcademicTermResponse): void {
     this.impactError.set(null);
     this.termImpact.set(null);
@@ -594,7 +572,6 @@ export class SchoolYearDetailComponent {
       });
   }
 
-  /** Reintenta la consulta de impacto tras un fallo de red/backend. */
   protected retryCloseImpact(): void {
     const term = this.termCloseTarget();
     if (!term || !term.is_open) return;
@@ -626,7 +603,6 @@ export class SchoolYearDetailComponent {
     return this.termAction() === 'close' ? 'Cerrar lapso' : 'Reabrir lapso';
   }
 
-  /** Ejecuta el PATCH solo después de una confirmación válida. */
   protected confirmTermOpen(): void {
     const term = this.termCloseTarget();
     if (!term || this.termSubmitting()) return;
@@ -675,7 +651,6 @@ export class SchoolYearDetailComponent {
     }
   }
 
-  /** Un `status === 0` significa LAN caída: el mensaje debe decir qué hacer. */
   private operationErrorMessage(err: unknown, fallback: string): string {
     if (getApiErrorStatus(err) === 0) {
       return 'No se pudo conectar con el servidor. Compruebe la conexión a la red de la escuela e intente de nuevo.';
@@ -683,7 +658,6 @@ export class SchoolYearDetailComponent {
     return getApiErrorMessage(err, fallback);
   }
 
-  /** Habilita o retira la carga extraordinaria de un lapso. */
   protected toggleTermForceOpen(term: AcademicTermResponse): void {
     if (!this.canEditTerms()) return;
     this.saving.set(true);
@@ -735,8 +709,6 @@ export class SchoolYearDetailComponent {
     if (term.name) return term.name;
     return `${term.term_number}° Lapso`;
   }
-
-  // ── Carga ────────────────────────────────────────────────────────────────
 
   private replaceTerm(updated: AcademicTermResponse): void {
     this.terms.update((current) =>

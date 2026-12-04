@@ -13,8 +13,6 @@ export function personInitials(firstNames: string, lastNames: string): string {
   return `${first}${last}` || '?';
 }
 
-/** Clase de Tailwind para el avatar. Hash determinista del nombre
- *  completo para que el mismo usuario siempre vea el mismo tono. */
 export function personAvatarTone(firstNames: string, lastNames: string): string {
   const key = `${firstNames ?? ''} ${lastNames ?? ''}`;
   let h = 0;

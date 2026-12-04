@@ -109,7 +109,6 @@ export class MiCursoComponent implements OnInit {
     this.loadCourses();
   }
 
-  /** Año activo con fallback: sin año resuelto se consultan todos los cursos. */
   private loadCourses(): void {
     this.coursesLoading.set(true);
     this.loadError.set(null);
@@ -155,7 +154,6 @@ export class MiCursoComponent implements OnInit {
       });
   }
 
-  /** Búsqueda `?q=` íntegramente en servidor, sin filtrado en cliente. */
   private loadEnrollments(): void {
     const courseId = this.selectedCourseId();
     if (!courseId) {
@@ -195,7 +193,6 @@ export class MiCursoComponent implements OnInit {
     this.loadError.set(getApiErrorStatus(err) === 0 ? LAN_ERROR : getApiErrorMessage(err, 'No se pudo cargar tu curso.'));
   }
 
-  /** Reintento accionable ante un error de red o del servidor. */
   protected retry(): void {
     this.loadCourses();
   }

@@ -88,13 +88,11 @@ export class SchoolYearsListComponent {
     () => `Año Escolar ${this.generatedCode()}`,
   );
 
-  /** Defaults oficiales VE: 1 sep → 31 jul del año siguiente. */
   protected readonly defaultDates = computed(() => ({
     start: `${this.selectedYear()}-09-01`,
     end: `${this.selectedYear() + 1}-07-31`,
   }));
 
-  /** Preview de los 3 lapsos que creará el backend. */
   protected readonly lapsosPreview = computed<readonly LapsoPreview[]>(() => {
     const startYear = this.selectedYear();
     return [
@@ -147,7 +145,6 @@ export class SchoolYearsListComponent {
     this.applyDefaultDates();
     const dialog = this.createDialogRef.nativeElement;
     dialog.showModal();
-    // El popover del calendario debe vivir en el mismo top-layer que el dialog.
     this.overlayHost.attachTo(dialog);
   }
 
@@ -155,7 +152,6 @@ export class SchoolYearsListComponent {
     this.createDialogRef.nativeElement.close();
   }
 
-  /** El evento `close` cubre también ESC y clicks en el backdrop. */
   protected onDialogClose(): void {
     this.overlayHost.restore();
   }
@@ -193,7 +189,6 @@ export class SchoolYearsListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (created) => {
-          // El backend devuelve el año creado ya con sus conteos de lapsos.
           this.items.update((current) => [created, ...current]);
           this.submitting.set(false);
           this.closeCreateDialog();
@@ -257,7 +252,6 @@ export class SchoolYearsListComponent {
     return new Intl.DateTimeFormat('es-VE', opts).format(parseLocalDate(value));
   }
 
-  /** «2 de 3 abiertos»; un año sin lapsos muestra «0 de 0». */
   protected termsLabel(row: SchoolYearResponse): string {
     return row.term_count === 0
       ? '0 de 0'
@@ -265,10 +259,6 @@ export class SchoolYearsListComponent {
   }
 }
 
-/**
- * Año de inicio sugerido para el selector. Si ya pasó julio (mes 7), se
- * sugiere el año siguiente — el año escolar VE arranca en septiembre.
- */
 function defaultYearStart(): number {
   const now = new Date();
   return now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear();

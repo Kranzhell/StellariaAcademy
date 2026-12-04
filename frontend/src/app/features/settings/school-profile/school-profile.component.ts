@@ -208,7 +208,6 @@ export class SchoolProfileComponent {
     return 'Revisa este campo.';
   }
 
-  /** Lleva el foco al primer control inválido tras `markAllAsTouched()`. */
   private focusFirstInvalid(): void {
     setTimeout(() => {
       this.document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -231,7 +230,6 @@ export class SchoolProfileComponent {
   private loadLogo(profile: SchoolProfile): void {
     this.revokeServerLogo();
     if (!profile.has_logo) return;
-    // `v` via HttpParams (ver SchoolProfileService.getLogo) fuerza el cache-busting.
     this.service
       .getLogo(profile.updated_at)
       .pipe(takeUntilDestroyed(this.destroyRef))

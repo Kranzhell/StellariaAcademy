@@ -174,7 +174,6 @@ export class MiHorarioComponent implements OnInit {
       });
   }
 
-  /** Cruza el alcance de calificaciones para detectar clases de especialidad. */
   private loadScope(): void {
     const courseIds = [...new Set(this.slots().map((slot) => slot.course_id))];
     if (courseIds.length === 0) {
@@ -250,7 +249,6 @@ export class MiHorarioComponent implements OnInit {
     );
   }
 
-  /** Badge discreto: la guía ve de especialista una materia que no puede escribir. */
   protected isSpecialistBlock(slot: ScheduleSlotResponse): boolean {
     return (
       this.scopeLoaded() &&
@@ -259,7 +257,6 @@ export class MiHorarioComponent implements OnInit {
     );
   }
 
-  /** Deep-link sin `term_id` cuando no hay lapso resuelto. */
   protected openGradebook(slot: ScheduleSlotResponse): void {
     const courseSubjectId = slot.course_subject_id;
     if (!courseSubjectId) {

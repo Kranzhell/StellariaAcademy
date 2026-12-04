@@ -85,7 +85,6 @@ export class DateInputComponent implements ControlValueAccessor {
   protected readonly monthLabelsShort = MONTH_LABELS_SHORT;
   protected readonly helperId = computed(() => `${this.inputId || 'stl'}-helper`);
 
-  /** Método (no computed): `invalid`/`touched` son inputs planos. */
   protected showError(): boolean {
     return this.invalid && this.touched;
   }
@@ -94,35 +93,28 @@ export class DateInputComponent implements ControlValueAccessor {
     return this.clearable && !!this.displayValue() && !this.disabled();
   }
 
-  /** ISO YYYY-MM-DD. Vacio cuando no hay valor. */
   private readonly _isoValue = signal<string>('');
   protected readonly isoValue = this._isoValue.asReadonly();
 
-  /** Display DD/MM/AAAA. Se renderiza en el input visible. */
   protected readonly displayValue = signal<string>('');
 
-  /** Estado del popover. */
   protected readonly open = signal(false);
   protected readonly viewYear = signal<number>(new Date().getFullYear());
   protected readonly viewMonth = signal<number>(new Date().getMonth() + 1);
   protected readonly focusedDate = signal<Date>(new Date());
   protected readonly typedError = signal<string | null>(null);
 
-  /** Drill-down. */
   protected readonly view = signal<ViewMode>('days');
   protected readonly focusedMonthInView = signal<number>(new Date().getMonth() + 1);
   protected readonly focusedYearInView = signal<number>(new Date().getFullYear());
 
   protected readonly disabled = signal(false);
 
-  /** Overlay CDK. Lazy: se crea en la primera apertura y se reusa. */
   private overlayRef: OverlayRef | null = null;
   private outsidePointerSub: { unsubscribe(): void } | null = null;
 
   @ViewChild('trigger', { static: true })
   private triggerRef!: ElementRef<HTMLInputElement>;
-
-  // ── Helpers ──────────────────────────────────────────────────────
 
   protected readonly monthLabel = computed(() => {
     const m = this.viewMonth();
@@ -142,7 +134,6 @@ export class DateInputComponent implements ControlValueAccessor {
 
   protected readonly headerTitleClickable = computed(() => this.view() !== 'years');
 
-  /** 42 cells = 6 weeks × 7 days. */
   protected readonly calendarDays = computed(() => {
     const year = this.viewYear();
     const month = this.viewMonth();
@@ -181,7 +172,6 @@ export class DateInputComponent implements ControlValueAccessor {
     return cells;
   });
 
-  /** 12 meses del año en viewYear. */
   protected readonly monthGrid = computed(() => {
     const year = this.viewYear();
     const todayYear = new Date().getFullYear();
@@ -202,7 +192,6 @@ export class DateInputComponent implements ControlValueAccessor {
     });
   });
 
-  /** 12 años centrados en la década (estilo Material: padding ±1). */
   protected readonly yearGrid = computed(() => {
     const decadeStart = Math.floor(this.viewYear() / 10) * 10;
     const todayYear = new Date().getFullYear();
@@ -237,8 +226,6 @@ export class DateInputComponent implements ControlValueAccessor {
     return 'text-(--stl-ink-muted)';
   }
 
-  // ── CVA ───────────────────────────────────────────────────────────
-
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
 
@@ -260,8 +247,6 @@ export class DateInputComponent implements ControlValueAccessor {
   setDisabledState(isDisabled: boolean): void {
     this.disabled.set(isDisabled);
   }
-
-  // ── Input manual ──────────────────────────────────────────────────
 
   protected onInputChange(value: string): void {
     const caret = this.triggerRef.nativeElement.selectionStart ?? value.length;
@@ -314,7 +299,6 @@ export class DateInputComponent implements ControlValueAccessor {
     this.onChange(iso);
   }
 
-  /** Texto inválido nunca deja el valor válido anterior en el control. */
   private rejectTyped(message: string, display: string): void {
     this.typedError.set(message);
     this.displayValue.set(display);
@@ -326,7 +310,6 @@ export class DateInputComponent implements ControlValueAccessor {
     this.onTouched();
   }
 
-  /** Salto directo a un año dentro del rango `min`/`max`. */
   protected jumpToYear(raw: string): void {
     const year = Number(raw);
     if (!Number.isInteger(year) || !yearIsInRange(year, this.min, this.max)) return;
@@ -334,15 +317,12 @@ export class DateInputComponent implements ControlValueAccessor {
     this.focusedYearInView.set(year);
   }
 
-  /** Salto directo a un mes del año visible. */
   protected jumpToMonth(raw: string): void {
     const month = Number(raw);
     if (!Number.isInteger(month) || month < 1 || month > 12) return;
     if (!monthIsInRange(this.viewYear(), month, this.min, this.max)) return;
     this.selectMonth(month);
   }
-
-  // ── Popover (CDK Overlay) ─────────────────────────────────────────
 
   protected togglePopover(): void {
     if (this.disabled()) return;
@@ -409,8 +389,6 @@ export class DateInputComponent implements ControlValueAccessor {
       .outsidePointerEvents()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => {
-        // El toggle button vive dentro del host pero fuera del pane; si el
-        // click viene del propio botón o del input, lo maneja togglePopover().
         const target = event.target as Node | null;
         if (target && this.host.nativeElement.contains(target)) return;
         if (this.open()) this.closePopover();
@@ -421,9 +399,6 @@ export class DateInputComponent implements ControlValueAccessor {
     this.overlayRef?.detach();
   }
 
-  // ── Header navigation ────────────────────────────────────────────
-
-  /** Interpretacion del chevron izquierdo segun vista. */
   protected goToPrev(): void {
     switch (this.view()) {
       case 'days':
@@ -441,7 +416,6 @@ export class DateInputComponent implements ControlValueAccessor {
     }
   }
 
-  /** Interpretacion del chevron derecho segun vista. */
   protected goToNext(): void {
     switch (this.view()) {
       case 'days':
@@ -459,7 +433,6 @@ export class DateInputComponent implements ControlValueAccessor {
     }
   }
 
-  /** Salto de +/-1 año explicito (botones en dias). */
   protected goToPrevYear(): void {
     this.viewYear.update((y) => y - 1);
   }
@@ -468,9 +441,6 @@ export class DateInputComponent implements ControlValueAccessor {
     this.viewYear.update((y) => y + 1);
   }
 
-  // ── Drill-down / drill-up ────────────────────────────────────────
-
-  /** Click en el titulo del header. Sube un nivel en la jerarquia. */
   protected onHeaderTitleClick(): void {
     if (!this.headerTitleClickable()) return;
     if (this.view() === 'days') {
@@ -537,8 +507,6 @@ export class DateInputComponent implements ControlValueAccessor {
     this.onChange('');
   }
 
-  // ── Keyboard navigation ──────────────────────────────────────────
-
   protected onDaysKeydown(event: KeyboardEvent, day: { readonly date: Date }): void {
     let next: Date | null = null;
     switch (event.key) {
@@ -592,7 +560,6 @@ export class DateInputComponent implements ControlValueAccessor {
     if (next !== null) {
       event.preventDefault();
       this.focusedMonthInView.set(next);
-      // Ajustar año si cruzamos el borde (Diciembre → Enero del año siguiente).
       if (month === 12 && next === 1) {
         this.viewYear.update((y) => y + 1);
         this.focusedYearInView.update((y) => y + 1);
@@ -625,7 +592,6 @@ export class DateInputComponent implements ControlValueAccessor {
     if (next !== null) {
       event.preventDefault();
       this.focusedYearInView.set(next);
-      // Saltar a la década visible si el cursor sale del rango mostrado.
       const decadeStart = Math.floor(this.viewYear() / 10) * 10;
       if (next < decadeStart - 1 || next > decadeStart + 10) {
         this.viewYear.set(next);
@@ -641,8 +607,6 @@ export class DateInputComponent implements ControlValueAccessor {
     }
   }
 
-  // ── Cierre externo (Esc) ─────────────────────────────────────────
-
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
     if (this.open()) {
@@ -651,8 +615,6 @@ export class DateInputComponent implements ControlValueAccessor {
   }
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────
-
 function toIso(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -660,7 +622,6 @@ function toIso(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Inserta las barras de `DD/MM/AAAA` mientras el usuario teclea dígitos. */
 function maskLocalDate(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 2) return digits;
@@ -668,7 +629,6 @@ function maskLocalDate(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
-/** Posición del caret tras `count` dígitos en una cadena ya enmascarada. */
 function caretIndexAfterDigits(masked: string, count: number): number {
   if (count <= 0) return 0;
   let seen = 0;

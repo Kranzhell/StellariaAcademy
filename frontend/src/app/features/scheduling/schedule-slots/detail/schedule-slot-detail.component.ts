@@ -170,8 +170,6 @@ export class ScheduleSlotDetailComponent {
     return s ? formatDateTime(s.updated_at) : '—';
   }
 
-  // ── Editar ─────────────────────────────────────────────
-
   protected openEditDialog(): void {
     const s = this.slot();
     if (!s) return;
@@ -231,8 +229,6 @@ export class ScheduleSlotDetailComponent {
         },
       });
   }
-
-  // ── Eliminar ───────────────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteOpen.set(true);

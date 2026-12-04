@@ -216,7 +216,6 @@ export class GradebookComponent implements OnInit {
     return term ? `Lapso ${term.term_number}` : '';
   });
 
-  /** «Ver materias de especialidad…» es exclusivo del Docente Guía. */
   protected readonly showReadOnlyToggle = computed(
     () => !this.auditMode() && this.scope.isHomeroom(),
   );
@@ -225,7 +224,6 @@ export class GradebookComponent implements OnInit {
     () => this.payload()?.course_subject.subject_name ?? '',
   );
 
-  // ── Diálogo: nuevo indicador ─────────────────────────────────────────────
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
@@ -237,7 +235,6 @@ export class GradebookComponent implements OnInit {
     description: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Diálogo: editar indicador ────────────────────────────────────────────
   protected readonly editOpen = signal(false);
   protected readonly editingEvaluation = signal<EvaluationResponse | null>(null);
   protected readonly editError = signal<string | null>(null);
@@ -249,7 +246,6 @@ export class GradebookComponent implements OnInit {
     description: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Confirmación genérica y cierre descriptivo ───────────────────────────
   protected readonly confirmDialog = signal<ConfirmDialog | null>(null);
   protected readonly confirmSubmitting = signal(false);
   protected readonly confirmError = signal<string | null>(null);
@@ -263,13 +259,11 @@ export class GradebookComponent implements OnInit {
     return rows.length > 0 && rows.every((row) => row.control.value.trim().length > 0);
   });
 
-  /** Observación descriptiva de una sola matrícula (mismo contrato, 1 entrada). */
   protected readonly observationEnrollmentId = signal<string | null>(null);
   protected readonly observationText = new FormControl('', { nonNullable: true });
   protected readonly observationSubmitting = signal(false);
   protected readonly observationError = signal<string | null>(null);
 
-  // ── Diálogo: anular nota (absorbe el antiguo detalle de Notas) ────────────
   protected readonly voidFormId = 'void-grade-form';
   protected readonly voidOpen = signal(false);
   protected readonly voidSubmitting = signal(false);
@@ -282,7 +276,6 @@ export class GradebookComponent implements OnInit {
       validators: [Validators.required],
     }),
   });
-  /** Aviso efímero: la celda queda vacía y ya puede recibir una nota nueva. */
   protected readonly voidNotice = signal<string | null>(null);
 
   protected readonly stageLabel = computed(() => {
@@ -299,7 +292,6 @@ export class GradebookComponent implements OnInit {
     () => this.payload()?.course_subject.grading_regime ?? '',
   );
 
-  /** El boletín integral es solo de la guía y de los roles globales. */
   protected readonly canOpenReportCards = computed(
     () => !this.scope.isTeacher() || this.scope.isHomeroom(),
   );
@@ -337,8 +329,6 @@ export class GradebookComponent implements OnInit {
     }
 
     if (csId) {
-      // Deep-link incompleto: conservar la materia y resolver el lapso
-      // abierto desde el alcance en vez de descartar el `course_subject_id`.
       const openTermId = this.scope.openTermId(csId);
       if (openTermId) {
         this.deepLinkCourseSubjectId.set(csId);
@@ -376,14 +366,11 @@ export class GradebookComponent implements OnInit {
       });
   }
 
-  /** Abre la planilla con materia y lapso ya resueltos (deep-link o selector). */
   private openWith(csId: string, termId: string, courseId?: string | null): void {
     this.noTermsMessage.set(null);
     this.selectedCourseSubjectId.set(csId);
     this.selectedTermId.set(termId);
 
-    // Con `course_id` en la URL no hace falta una primera planilla singular:
-    // se cargan directamente todas las materias del curso.
     if (this.auditMode() && courseId) {
       this.loadCourseOptions(courseId, termId, csId, () =>
         this.loadAuditView(courseId, this.selectedTermId(), csId),
@@ -394,8 +381,6 @@ export class GradebookComponent implements OnInit {
     this.loadGradebook(() => {
       const resolved = courseId ?? this.payload()?.course_subject.course_id;
       if (!resolved) return;
-      // Sin `course_id` el gradebook singular solo se usa para resolver el
-      // curso; su respuesta se reutiliza como semilla y no se pide dos veces.
       if (this.auditMode()) {
         this.loadCourseOptions(resolved, termId, csId, () =>
           this.loadAuditView(resolved, this.selectedTermId(), csId, this.payload() ?? undefined),
@@ -406,13 +391,11 @@ export class GradebookComponent implements OnInit {
     });
   }
 
-  /** Quita el anclaje del deep-link cuando el usuario elige otro curso o lapso. */
   private clearDeepLink(): void {
     this.deepLinkCourseSubjectId.set(null);
     this.auditSections.set([]);
   }
 
-  /** Desplaza la vista hacia la materia solicitada por la URL. */
   private revealSubject(courseSubjectId: string): void {
     setTimeout(() => {
       this.document
@@ -421,11 +404,6 @@ export class GradebookComponent implements OnInit {
     });
   }
 
-  /**
-   * Carga todas las planillas del curso en paralelo con el endpoint actual y,
-   * en una sola petición adicional, el resumen de auditoría para docente,
-   * especialidad y contadores. Un fallo por materia no tumba el resto.
-   */
   private loadAuditView(
     courseId: string,
     termId: string,
@@ -484,8 +462,6 @@ export class GradebookComponent implements OnInit {
         this.auditSections.set(sections);
         this.auditLoading.set(false);
 
-        // La planilla singular sigue alimentando la cabecera y los diálogos,
-        // pero en auditoría se elige la materia del deep-link si existe.
         const focus = sections.find((section) => section.courseSubjectId === focusCsId)?.data;
         const primary = focus ?? sections.find((section) => section.data)?.data ?? null;
         if (primary) {
@@ -501,11 +477,6 @@ export class GradebookComponent implements OnInit {
       });
   }
 
-  /**
-   * Resuelve el lapso contra la misma lista que renderiza el `<select>`:
-   * conserva el preferido si sigue existiendo y solo cae al abierto/primero
-   * cuando el curso no lo ofrece. Nunca devuelve `''` si hay opciones.
-   */
   private pickTerm(
     preferred: string | null | undefined,
     terms: readonly { value: string; is_open?: boolean }[],
@@ -516,11 +487,6 @@ export class GradebookComponent implements OnInit {
     return terms.find((term) => term.is_open)?.value ?? terms[0]?.value ?? '';
   }
 
-  /**
-   * Carga materias y lapsos del curso en una sola pasada. Las opciones quedan
-   * listas antes de resolver la selección, de modo que el lapso nunca se pierde
-   * al cambiar de materia o de curso.
-   */
   private loadCourseOptions(
     courseId: string,
     preferredTermId: string | null,
@@ -571,8 +537,6 @@ export class GradebookComponent implements OnInit {
 
   protected onSubjectChange(courseSubjectId: string): void {
     this.selectedCourseSubjectId.set(courseSubjectId);
-    // Los lapsos son del curso, no de la materia: se validan contra las opciones
-    // visibles (los roles de oficina no reciben `terms` por materia).
     this.selectedTermId.set(this.pickTerm(this.selectedTermId(), this.termOptions()));
     this.syncQueryParams();
     this.loadGradebook();
@@ -603,8 +567,6 @@ export class GradebookComponent implements OnInit {
   }
 
   private syncQueryParams(): void {
-    // En auditoría solo el deep-link original conserva `course_subject_id`:
-    // al cambiar de curso o lapso se elimina para no enfocar una materia vieja.
     const csId = this.auditMode()
       ? this.deepLinkCourseSubjectId()
       : this.selectedCourseSubjectId();
@@ -648,8 +610,6 @@ export class GradebookComponent implements OnInit {
       });
   }
 
-  // ── Celdas ───────────────────────────────────────────────────────────────
-
   protected studentName(enrollmentId: string): string {
     const enrollment = this.payload()?.enrollments.find((row) => row.id === enrollmentId);
     if (!enrollment) return '—';
@@ -688,10 +648,6 @@ export class GradebookComponent implements OnInit {
     return this.effectiveCanWrite() && evaluation.status === 'published';
   }
 
-  /**
-   * «Anular nota» exige permiso de escritura, alcance real (no vista de guía),
-   * año y lapso abiertos, indicador publicado y una nota vigente en la celda.
-   */
   protected canVoid(enrollmentId: string, evaluation: EvaluationResponse): boolean {
     const payload = this.payload();
     const grade = this.gradeFor(enrollmentId, evaluation.id);
@@ -739,8 +695,6 @@ export class GradebookComponent implements OnInit {
       .subscribe({
         next: () => {
           const key = this.cellKey(enrollmentId, evaluation.id);
-          // El gradebook recarga con `list_valid_for_term`: la anulada no vuelve.
-          // La celda queda vacía para que la recarga sea idéntica a este estado.
           this.grades.update((current) =>
             current.filter(
               (row) =>
@@ -787,7 +741,6 @@ export class GradebookComponent implements OnInit {
     return this.cellErrors().get(`${enrollmentId}:${evaluationId}`) ?? null;
   }
 
-  /** Opciones del selector inline según el régimen de la materia. */
   protected get menuOptions(): readonly GradeMenuOption[] {
     return this.regime() === 'descriptive' ? DESCRIPTIVE_OPTIONS : EBRA_OPTIONS;
   }
@@ -800,10 +753,8 @@ export class GradebookComponent implements OnInit {
     this.saveCell(enrollmentId, evaluation, value);
   }
 
-  /** Último valor intentado por celda, incluso si la nota se revirtió al fallar. */
   private readonly cellAttempts = new Map<string, string>();
 
-  /** Reintento de una celda: conserva el valor escrito y vuelve a enviarlo. */
   protected retryCell(enrollmentId: string, evaluationId: string): void {
     const evaluation = this.payload()?.evaluations.find((item) => item.id === evaluationId);
     const key = this.cellKey(enrollmentId, evaluationId);
@@ -829,7 +780,6 @@ export class GradebookComponent implements OnInit {
       this.revertCell(enrollmentId, evaluation.id);
       return;
     }
-    // Valor optimista: permite reintentar exactamente lo que el docente eligió.
     this.cellAttempts.set(key, value);
     this.cellControl(enrollmentId, evaluation.id).setValue(value, { emitEvent: false });
     this.savingKeys.update((current) => new Set(current).add(key));
@@ -922,8 +872,6 @@ export class GradebookComponent implements OnInit {
         return null;
     }
   }
-
-  // ── Indicadores: crear / editar / cerrar / borrar ────────────────────────
 
   protected openCreate(): void {
     this.createError.set(null);
@@ -1059,12 +1007,6 @@ export class GradebookComponent implements OnInit {
     this.confirmDialog.set(null);
   }
 
-  // ── Observaciones del lapso (solo Preescolar) ────────────────────────────
-
-  /**
-   * Primaria consolida en el backend al escribir notas y al cerrar el lapso.
-   * Solo Preescolar requiere que la docente redacte un resumen por estudiante.
-   */
   protected consolidate(): void {
     const csId = this.selectedCourseSubjectId();
     const termId = this.selectedTermId();
@@ -1145,9 +1087,6 @@ export class GradebookComponent implements OnInit {
     this.descriptiveOpen.set(false);
   }
 
-  // ── Observación por celda (Preescolar) ───────────────────────────────────
-
-  /** Contrato existente: el resumen por estudiante vive en `term_results`. */
   protected observationFor(enrollmentId: string): string {
     return (
       this.payload()
@@ -1166,11 +1105,6 @@ export class GradebookComponent implements OnInit {
     this.observationEnrollmentId.set(null);
   }
 
-  /**
-   * Envía una sola entrada al endpoint de cálculo de lapso de Preescolar:
-   * `calculate_descriptive` hace upsert solo de las entradas recibidas, así
-   * que no altera las observaciones de los demás estudiantes ni el backend.
-   */
   protected submitObservation(): void {
     const enrollmentId = this.observationEnrollmentId();
     const csId = this.selectedCourseSubjectId();
