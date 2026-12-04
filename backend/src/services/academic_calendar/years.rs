@@ -20,7 +20,7 @@ use crate::{
     },
     services::{
         audit::{self, AuditActor, action},
-        enrollments::year_close,
+        enrollments::{apply_year_close, project_year_close},
         grading::{ensure_annual_results_for_year, ensure_primary_results_for_term},
     },
     core::dto::{
@@ -179,7 +179,7 @@ pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SchoolYearResponse> {
 
 pub async fn close_impact(ctx: &AppContext, id: Uuid) -> Result<YearCloseImpactResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
-    let projection = year_close::project(&ctx.db, year.id).await?;
+    let projection = project_year_close(&ctx.db, year.id).await?;
     Ok(YearCloseImpactResponse {
         open_terms: projection.open_terms,
         draft_evaluations: projection.draft_evaluations,
@@ -317,8 +317,8 @@ pub async fn update(
         ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
         course_subjects::freeze_subject_names_for_year(&txn, id).await?;
-        let projection = year_close::project(&txn, id).await?;
-        year_close::apply(&txn, id, &projection, actor, now).await?;
+        let projection = project_year_close(&txn, id).await?;
+        apply_year_close(&txn, id, &projection, actor, now).await?;
     }
 
     if let Some(target) = status_transition {

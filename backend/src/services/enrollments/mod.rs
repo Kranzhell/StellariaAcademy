@@ -18,6 +18,7 @@ pub mod year_close;
 pub mod year_promotion;
 
 pub use enrollments::{create_in_txn as create_enrollment_in_txn, get as get_enrollment};
+pub(crate) use year_close::{apply as apply_year_close, project as project_year_close};
 pub use visibility::teacher_visible_courses;
 
 use std::collections::{HashMap, HashSet};
