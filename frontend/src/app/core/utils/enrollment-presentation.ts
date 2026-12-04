@@ -23,8 +23,6 @@ export function courseSectionBadge(
   return `${levelName || 'Curso'} «${section}»`;
 }
 
-/// «4.º Grado · Sección B» / «1.er Nivel · Sección Única» para flujos de
-/// promoción, donde la letra cruda («U») no es lenguaje de colegio.
 export function courseSectionText(
   levelName: string | null | undefined,
   section: string,
@@ -40,12 +38,10 @@ export function enrollmentStatusTone(s: string): string {
   );
 }
 
-/// Régimen de calificación derivado de la etapa (solo lectura).
 export function gradingRegimeLabel(s: string): string {
   return (GRADING_REGIME_LABEL as Record<string, string>)[s] ?? s;
 }
 
-/// DD/MM/AAAA seguro para fechas nulas.
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Intl.DateTimeFormat('es-VE', {

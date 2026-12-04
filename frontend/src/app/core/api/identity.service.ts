@@ -82,7 +82,6 @@ export class IdentityService {
     return this.http.post<TemporaryPasswordResponse>(`/users/${userId}/reset-password`, null);
   }
 
-  /** Params tipados: omite vacíos para no enviar `?status=` al backend. */
   private buildParams(params?: ListUsersParams): HttpParams {
     let httpParams = new HttpParams();
     if (!params) {

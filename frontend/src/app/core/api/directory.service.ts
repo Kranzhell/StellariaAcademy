@@ -62,14 +62,12 @@ export class DirectoryService {
     return this.http.get<PersonProfilesResponse>(`/people/${id}/profiles`);
   }
 
-  /** Buscador por documento exacto o texto libre (máx. 10 resultados). */
   searchPeople(params: PeopleSearchParams): Observable<{ items: PersonSearchHit[] }> {
     return this.http.get<{ items: PersonSearchHit[] }>('/people/search', {
       params: this.buildParams(params),
     });
   }
 
-  // ── Empleados ────────────────────────────────────────────────────────
 
   listEmployees(params?: ListEmployeesParams): Observable<Page<EmployeeResponse>> {
     return this.http.get<Page<EmployeeResponse>>('/employees', {
@@ -85,7 +83,6 @@ export class DirectoryService {
     return this.http.post<EmployeeResponse>('/employees', input);
   }
 
-  /** Alta atómica de empleado + cuenta de acceso opcional (1 transacción). */
   createEmployeeFull(input: CreateEmployeeFullRequest): Observable<CreateEmployeeFullResponse> {
     return this.http.post<CreateEmployeeFullResponse>('/employees/full', input);
   }
@@ -98,7 +95,6 @@ export class DirectoryService {
     return this.http.patch<EmployeeResponse>(`/employees/${id}`, input);
   }
 
-  // ── Estudiantes ──────────────────────────────────────────────────────
 
   listStudents(params?: ListStudentsParams): Observable<Page<StudentResponse>> {
     return this.http.get<Page<StudentResponse>>('/students', {
@@ -114,7 +110,6 @@ export class DirectoryService {
     return this.http.post<StudentResponse>('/students', input);
   }
 
-  /** Alta atómica de estudiante + representantes + matrícula (1 transacción). */
   createStudentFull(input: CreateStudentFullRequest): Observable<CreateStudentFullResponse> {
     return this.http.post<CreateStudentFullResponse>('/students/full', input);
   }
@@ -145,7 +140,6 @@ export class DirectoryService {
     return this.http.delete<void>(`/students/${studentId}/guardians/${guardianId}`);
   }
 
-  // ── Representantes ───────────────────────────────────────────────────
 
   listGuardians(params?: ListGuardiansParams): Observable<Page<GuardianResponse>> {
     return this.http.get<Page<GuardianResponse>>('/guardians', {
@@ -169,7 +163,6 @@ export class DirectoryService {
     return this.http.patch<GuardianResponse>(`/guardians/${id}`, input);
   }
 
-  // ── Helpers ──────────────────────────────────────────────────────────
 
   private buildParams(params?: object): HttpParams {
     let httpParams = new HttpParams();

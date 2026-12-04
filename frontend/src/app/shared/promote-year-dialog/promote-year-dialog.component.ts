@@ -216,8 +216,6 @@ export class PromoteYearDialogComponent implements OnChanges {
       const targetYearId = this.targetSchoolYear()?.id;
       forkJoin({
         years: fetchAllPages((page) => this.calendar.listSchoolYears({ page })),
-        // Solo los cursos del año destino: el selector de mappings no necesita
-        // el histórico completo de los diez años escolares.
         courses: targetYearId
           ? fetchAllPages((page) =>
               this.enrollment.listCourses({

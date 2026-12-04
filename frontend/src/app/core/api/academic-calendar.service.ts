@@ -68,14 +68,12 @@ export class AcademicCalendarService {
     return this.http.patch<SchoolYearResponse>(`/school-years/${id}`, body);
   }
 
-  /** Impacto real de cerrar el año; se consulta ANTES del PATCH de cierre. */
   getYearCloseImpact(id: string): Observable<YearCloseImpactResponse> {
     return this.http.get<YearCloseImpactResponse>(
       `/school-years/${id}/close-impact`,
     );
   }
 
-  /** Consolida las definitivas anuales del año. Idempotente, sin cambiar su estado. */
   consolidateAnnualResults(id: string): Observable<AnnualConsolidationResponse> {
     return this.http.post<AnnualConsolidationResponse>(
       `/school-years/${id}/annual-results/calculate`,
@@ -83,7 +81,6 @@ export class AcademicCalendarService {
     );
   }
 
-  /** Proyección de la clonación: no escribe y usa la misma función del POST. */
   getCloneStructurePreview(
     id: string,
     params: CloneStructureOptions,
@@ -103,7 +100,6 @@ export class AcademicCalendarService {
     );
   }
 
-  /** Vista previa de la promoción masiva; no muta la seed ni el año destino. */
   getPromoteYearPreview(
     id: string,
     params: { source_school_year_id: string },
@@ -118,7 +114,6 @@ export class AcademicCalendarService {
     );
   }
 
-  /** Promueve todo el año origen en una sola transacción. */
   promoteYear(
     id: string,
     body: PromoteYearOptions,
@@ -129,7 +124,6 @@ export class AcademicCalendarService {
     );
   }
 
-  /** Clona la estructura del año origen en el destino, en una sola transacción. */
   cloneStructure(
     id: string,
     body: CloneStructureOptions,
@@ -140,7 +134,6 @@ export class AcademicCalendarService {
     );
   }
 
-  // ── Academic terms (nested under school-year) ───────────────────────────
 
   listTerms(schoolYearId: string): Observable<AcademicTermResponse[]> {
     return this.http.get<AcademicTermResponse[]>(
@@ -168,7 +161,6 @@ export class AcademicCalendarService {
     );
   }
 
-  /** Impacto real de cerrar un lapso; se consulta ANTES de cualquier PATCH. */
   getTermCloseImpact(
     schoolYearId: string,
     termId: string,
@@ -178,7 +170,6 @@ export class AcademicCalendarService {
     );
   }
 
-  // ── Academic levels ─────────────────────────────────────────────────────
 
   listAcademicLevels(): Observable<AcademicLevelResponse[]> {
     return this.http.get<AcademicLevelResponse[]>('/academic-levels');

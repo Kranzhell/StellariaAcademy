@@ -60,22 +60,15 @@ export function courseGroupLabel(course: CourseSelectInput, includeYear: boolean
   return stageLabel;
 }
 
-/** Etiqueta de opción: la sección `U` se lee `Única` en toda la app. */
 export function courseOptionLabel(course: CourseSelectInput): string {
   const level = course.level_name?.trim() || 'Curso';
   return `${level} · Sección ${sectionLabel(course.section)}`;
 }
 
 export interface CourseSelectOptionsConfig {
-  /** Fuerza el año en el grupo; por defecto solo si hay varios años escolares. */
   readonly includeSchoolYear?: boolean;
 }
 
-/**
- * Opciones de `stl-select` ordenadas y agrupadas. El año se convierte en primer
- * criterio de orden cuando se muestra en el grupo, para que las opciones de un
- * mismo `<optgroup>` sean consecutivas (el componente agrupa por adjetividad).
- */
 export function courseSelectOptions(
   courses: readonly CourseSelectInput[],
   config: CourseSelectOptionsConfig = {},

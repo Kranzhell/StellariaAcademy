@@ -56,7 +56,6 @@ export class GradingService {
     return this.http.delete<void>(`/evaluations/${id}`);
   }
 
-  // ── Grades ─────────────────────────────────────────────────────────────────
 
   listCourseSubjectGrades(
     courseSubjectId: string,
@@ -90,7 +89,6 @@ export class GradingService {
     );
   }
 
-  // ── Term subject results ───────────────────────────────────────────────────
 
   listTermResults(
     courseSubjectId: string,
@@ -113,7 +111,6 @@ export class GradingService {
     );
   }
 
-  // ── Report card, gradebook y alcance ───────────────────────────────────────
 
   getReportCard(enrollmentId: string): Observable<ReportCardResponse> {
     return this.http.get<ReportCardResponse>(
@@ -150,7 +147,6 @@ export class GradingService {
     return this.http.get<MyScopeResponse>('/my-scope');
   }
 
-  /** Resumen agregado para auditoría (solo roles de oficina; el docente recibe 403). */
   getAuditSummary(schoolYearId: string, termId: string): Observable<AuditSummaryResponse> {
     return this.http.get<AuditSummaryResponse>('/grading/audit-summary', {
       params: this.buildParams({
@@ -160,7 +156,6 @@ export class GradingService {
     });
   }
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
 
   private buildParams(params?: object): HttpParams {
     let httpParams = new HttpParams();

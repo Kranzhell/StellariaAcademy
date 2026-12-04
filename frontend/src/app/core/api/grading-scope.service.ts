@@ -211,7 +211,6 @@ export class GradingScopeService {
     );
   }
 
-  /** Lapsos de un curso, desde `my-scope` o desde el calendario académico. */
   terms(courseId: string): Observable<Array<SelectOption & { is_open?: boolean }>> {
     if (this.isTeacher()) {
       return this.myScope$.pipe(
@@ -239,11 +238,6 @@ export class GradingScopeService {
     );
   }
 
-  /**
-   * Lapso abierto de una materia (o el primero disponible) para deep-links.
-   * Sin lapso conocido devuelve `null`: el llamador debe navegar solo con el
-   * `course_subject_id` en vez de enviar un `term_id` vacío.
-   */
   openTermId(courseSubjectId: string): string | null {
     const subject = this.scopeSnapshot()?.course_subjects.find(
       (cs) => cs.id === courseSubjectId,
@@ -258,7 +252,6 @@ export class GradingScopeService {
     );
   }
 
-  /** Primera materia escribible con lapso del Docente Guía/Especialista. */
   firstWritable(): Observable<ScopeSelection | null> {
     if (!this.isTeacher()) {
       return of(null);

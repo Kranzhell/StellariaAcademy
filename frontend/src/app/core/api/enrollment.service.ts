@@ -61,7 +61,6 @@ export class EnrollmentService {
     return this.http.delete<void>(`/subjects/${id}`);
   }
 
-  // ── Courses ────────────────────────────────────────────────────────────────
 
   listCourses(params?: ListCoursesParams): Observable<Page<CourseResponse>> {
     return this.http.get<Page<CourseResponse>>('/courses', {
@@ -85,7 +84,6 @@ export class EnrollmentService {
     return this.http.delete<void>(`/courses/${id}`);
   }
 
-  // ── Course subjects (sub-recurso de /courses/{id}/subjects) ──────────────
 
   listCourseSubjects(
     courseId: string,
@@ -96,7 +94,6 @@ export class EnrollmentService {
     });
   }
 
-  // ── Teacher assignments ──────────────────────────────────────────────────
 
   listTeacherAssignments(
     params?: ListTeacherAssignmentsParams,
@@ -127,7 +124,6 @@ export class EnrollmentService {
     return this.http.delete<void>(`/teacher-assignments/${id}`);
   }
 
-  // ── Specialist assignments (especialista del año) ─────────────────────────
 
   listSpecialistAssignments(
     params?: ListSpecialistAssignmentsParams,
@@ -155,7 +151,6 @@ export class EnrollmentService {
     });
   }
 
-  // ── Enrollments ───────────────────────────────────────────────────────────
 
   listEnrollments(params?: ListEnrollmentsParams): Observable<Page<EnrollmentResponse>> {
     return this.http.get<Page<EnrollmentResponse>>('/enrollments', {
@@ -178,7 +173,6 @@ export class EnrollmentService {
     return this.http.patch<EnrollmentResponse>(`/enrollments/${id}`, input);
   }
 
-  /** Mueve la matrícula a otra sección del mismo nivel y año (ADR-0027). */
   changeSection(
     id: string,
     input: ChangeSectionInput,
@@ -186,7 +180,6 @@ export class EnrollmentService {
     return this.http.patch<EnrollmentResponse>(`/enrollments/${id}/section`, input);
   }
 
-  /** Promueve en lote una sección cerrada al curso destino elegido. */
   promoteBatch(input: PromoteBatchInput): Observable<PromoteBatchResponse> {
     return this.http.post<PromoteBatchResponse>('/enrollments/promote-batch', input);
   }
@@ -195,7 +188,6 @@ export class EnrollmentService {
     return this.http.delete<void>(`/enrollments/${id}`);
   }
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
 
   private buildParams(params?: object): HttpParams {
     let httpParams = new HttpParams();
