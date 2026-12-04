@@ -1,0 +1,178 @@
+<stl-form-dialog
+  [open]="open()"
+  title="Promover año completo"
+  [formId]="formId"
+  [submitting]="submitting()"
+  [errorMessage]="error()"
+  [customFooter]="promoteFooter"
+  submitLabel="Promover año completo"
+  (openChange)="onOpenChange($event)"
+  (cancel)="close()">
+  <form
+    [id]="formId"
+    (ngSubmit)="submit()"
+    class="flex flex-col gap-4"
+    novalidate>
+    @if (summary(); as result) {
+      <section
+        data-testid="promote-year-summary"
+        class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-sunken) px-3 py-3 text-sm text-(--stl-ink)">
+        <p class="font-medium">Promoción completada.</p>
+        <p data-testid="promote-year-created">{{ result.created }} matrículas creadas.</p>
+        <p>
+          {{ omittedCount() }} omitidas ·
+          {{ result.expanded_courses.length }} cupos ampliados.
+        </p>
+      </section>
+    } @else {
+      <p class="text-sm text-(--stl-ink-muted)">
+        Paso 2: revisa el destino de todos los estudiantes del año cerrado y
+        promueve el plantel completo en una sola acción.
+      </p>
+
+      <stl-select
+        inputId="promote-year-source"
+        label="Año origen (cerrado)"
+        data-testid="promote-year-source"
+        name="sourceYear"
+        [required]="true"
+        [options]="sourceOptions()"
+        [ngModel]="sourceId()"
+        (ngModelChange)="onSourceChange($event)" />
+
+      @if (loading()) {
+        <p role="status" aria-busy="true" class="text-sm text-(--stl-ink-muted)">
+          Preparando la promoción…
+        </p>
+      }
+
+      @if (capacityNotice(); as notice) {
+        <p
+          role="alert"
+          data-testid="promote-year-capacity-notice"
+          class="rounded-lg border border-(--stl-danger-border-token) bg-(--stl-danger-bg) px-3 py-2 text-sm text-(--stl-danger)">
+          {{ notice }}
+        </p>
+      }
+
+      @if (canManageCapacity() && capacityConflicts() > 0) {
+        <label
+          data-testid="promote-year-auto-expand"
+          class="flex items-start gap-2 rounded-lg border border-(--stl-border-subtle) px-3 py-2 text-sm text-(--stl-ink)">
+          <input
+            type="checkbox"
+            [checked]="autoExpand()"
+            (change)="autoExpand.set($any($event.target).checked)" />
+          <span>
+            Ampliar automáticamente la capacidad de los cursos con déficit
+            @if (autoExpand()) {
+              <span class="block text-xs text-(--stl-ink-muted)">
+                Capacidad propuesta:
+                @for (group of groups(); track group.courseId) {
+                  {{ group.label }}: {{ group.capacity }} → {{ group.proposed }};
+                }
+              </span>
+            }
+          </span>
+        </label>
+      }
+
+      @if (preview(); as plan) {
+        <p data-testid="promote-year-counts" class="text-sm text-(--stl-ink)">
+          <strong class="tabular-nums">{{ plan.planned_count }}</strong> estudiantes
+          por promover ·
+          <strong class="tabular-nums">{{ plan.skipped.length }}</strong> omitidos
+        </p>
+
+        <div data-testid="promote-year-groups" class="flex flex-col gap-2">
+          @for (group of groups(); track group.courseId) {
+            <details
+              data-testid="promote-year-group"
+              [attr.data-course-id]="group.courseId"
+              class="rounded-lg border border-(--stl-border-subtle) bg-(--stl-card) px-3 py-2">
+              <summary class="cursor-pointer text-sm text-(--stl-ink)">
+                {{ group.label }} · {{ group.incoming }} entrantes ·
+                <span class="tabular-nums">
+                  {{ group.active + group.incoming }}/{{ group.capacity }} cupos
+                </span>
+                @if (group.deficit > 0) {
+                  <span role="alert" class="font-medium text-(--stl-danger)">
+                    Faltan {{ group.deficit }} cupos
+                  </span>
+                }
+              </summary>
+              <p class="mt-2 text-xs text-(--stl-ink-muted)">
+                Origen: {{ group.origins.join(', ') }}
+              </p>
+              <div class="mt-2 flex flex-col gap-2">
+                @for (student of group.students; track student.enrollment_id) {
+                  <div
+                    data-testid="promote-year-student"
+                    class="flex flex-col gap-1 rounded-lg bg-(--stl-sunken) px-2 py-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-sm text-(--stl-ink)">
+                      {{ student.student_name }}
+                      <small class="block text-xs text-(--stl-ink-muted)">
+                        {{ statusLabel[student.source_status] ?? student.source_status }} ·
+                        {{ mappingLabel[student.mapping] ?? student.mapping }}
+                        @if (hasOverride(student.enrollment_id)) {
+                          · Ajuste manual
+                        }
+                      </small>
+                    </span>
+                    <stl-select
+                      [attr.aria-label]="'Curso destino de ' + student.student_name"
+                      [options]="targetOptions()"
+                      [ngModel]="student.target_course_id"
+                      (ngModelChange)="changeTarget(student.enrollment_id, $event)"
+                      [ngModelOptions]="{ standalone: true }" />
+                  </div>
+                }
+              </div>
+            </details>
+          } @empty {
+            <p class="text-sm text-(--stl-ink-muted)">
+              No hay estudiantes promocionables en el año origen.
+            </p>
+          }
+        </div>
+
+        @if (plan.skipped.length > 0) {
+          <details data-testid="promote-year-omissions" class="text-sm">
+            <summary class="cursor-pointer text-(--stl-ink-muted)">
+              {{ plan.skipped.length }} matrículas omitidas
+            </summary>
+            <ul class="mt-2 flex flex-col gap-1 text-xs text-(--stl-ink-muted)">
+              @for (omission of plan.skipped; track omission.enrollment_id) {
+                <li>
+                  {{ omission.student_name }} —
+                  {{ reasonLabel[omission.reason] ?? omission.reason }}
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      }
+    }
+  </form>
+
+  <ng-template #promoteFooter>
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-1">
+      <button
+        type="button"
+        data-testid="promote-year-cancel"
+        (click)="close()"
+        class="px-4 py-2 rounded-lg border border-(--stl-border-subtle) text-sm text-(--stl-ink-muted) hover:bg-(--stl-sunken) transition-colors"
+        [disabled]="submitting()">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        data-testid="promote-year-submit"
+        (click)="summary() ? close() : submit()"
+        [disabled]="summary() === null && !canSubmit()"
+        class="px-4 py-2 rounded-lg bg-(--stl-accent-solid) text-(--stl-accent-on) text-sm font-medium hover:bg-(--stl-accent-hover) transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        {{ summary() ? 'Cerrar' : 'Promover año completo' }}
+      </button>
+    </div>
+  </ng-template>
+</stl-form-dialog>

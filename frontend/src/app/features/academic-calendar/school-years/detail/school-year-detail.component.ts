@@ -11,7 +11,7 @@ import { isStrictDateOrder } from '@core/validators/date.validators';
 import { SessionService } from '@core/session/session.service';
 import { AcademicCalendarService } from '@core/api/academic-calendar.service';
 import { CloneStructureDialogComponent } from '@features/academic-calendar/school-years/clone/clone-structure-dialog.component';
-import { PromoteYearDialogComponent } from '@features/enrollment/promotion/promote-year-dialog.component';
+import { PromoteYearDialogComponent } from '@shared/promote-year-dialog/promote-year-dialog.component';
 import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.component';
 import {
   AnnualConsolidationResponse,

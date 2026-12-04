@@ -39,7 +39,7 @@ import { EnrollmentService } from '@core/api/enrollment.service';
 import { StudentPickerComponent } from '../student-picker/student-picker.component';
 import { MiCursoComponent } from '../teacher/mi-curso.component';
 import { PromoteBatchDialogComponent } from '../../promotion/promote-batch-dialog.component';
-import { PromoteYearDialogComponent } from '../../promotion/promote-year-dialog.component';
+import { PromoteYearDialogComponent } from '@shared/promote-year-dialog/promote-year-dialog.component';
 import { PromoteYearResponse } from '@core/models/academic-calendar.types';
 import {
   CourseResponse,
