@@ -4,7 +4,6 @@
   margin-inline: auto;
 }
 
-/* Los dos diálogos del alta de cuentas miden 560 px en escritorio. */
 @media (min-width: 640px) {
   :host ::ng-deep dialog.stl-dialog {
     max-width: 35rem;

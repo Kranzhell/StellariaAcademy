@@ -1,7 +1,3 @@
-//! Queries del directorio: representantes.
-//!
-//! Solo consultas y scopes tipados; la creación/edición transaccional vive en
-//! `services/directory/guardians.rs`.
 
 pub use super::_entities::guardians::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -29,11 +25,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un representante activo (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrado.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -42,12 +33,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Indica si la persona ya tiene un representante (activo o borrado): el
-    /// `UNIQUE(person_id)` de la tabla no es parcial.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn exists_for_person(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -59,11 +44,6 @@ impl Model {
             .is_some())
     }
 
-    /// Busca un representante activo junto con su persona.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe, está borrado o su persona no está disponible.
     pub async fn find_active_with_person(
         db: &impl ConnectionTrait,
         id: Uuid,
@@ -77,12 +57,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca el representante activo de una persona (a lo sumo uno por el
-    /// `UNIQUE(person_id)`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_by_person_id(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -94,11 +68,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista representantes activos con su persona, paginados.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_with_person(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -106,15 +75,6 @@ impl Model {
         Self::paginate_directory(db, query, None, None).await
     }
 
-    /// Lista representantes activos con búsqueda libre por nombre, apellido o
-    /// documento (normalizado cuando el término parece una cédula).
-    ///
-    /// `allowed_ids` restringe el listado al alcance del docente (representantes
-    /// vinculados a estudiantes de sus cursos).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_directory(
         db: &DatabaseConnection,
         query: &PaginationQuery,

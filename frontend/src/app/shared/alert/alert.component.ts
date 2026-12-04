@@ -1,11 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
-// =============================================================================
-// AlertComponent
-// =============================================================================
-// Aviso tinted con borde 1 px y acción opcional (p. ej. «Reintentar»).
-// Tipos: danger (estado LAN / 5xx), info (sin registro), success (guardado).
-// =============================================================================
 
 @Component({
   selector: 'stl-alert',

@@ -38,14 +38,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 
 const PAGE_SIZE = 25;
 
-// =============================================================================
-// GuardiansListComponent
-// =============================================================================
-// Listado paginado de representantes con búsqueda en servidor. El alta es un
-// `stl-form-dialog` con TODOS los campos visibles desde el primer momento: al
-// escribir la cédula se comprueba en segundo plano si ya existe como persona
-// (aviso pasivo con enlace a su ficha o botón «Usar sus datos»).
-// =============================================================================
 
 const DOCUMENT_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'V', label: 'V' },
@@ -99,14 +91,11 @@ export class GuardiansListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Estado del alta ─────────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
   protected readonly createError = signal<string | null>(null);
-  /** Persona ya existente elegida con «Usar sus datos». */
   protected readonly selectedPerson = signal<PersonSearchHit | null>(null);
-  /** Coincidencia pasiva de la cédula escrita en el formulario. */
   protected readonly documentMatch = signal<PersonSearchHit | null>(null);
 
   protected readonly fieldError = fieldError;
@@ -138,8 +127,6 @@ export class GuardiansListComponent {
         this.reload();
       });
 
-    // Chequeo pasivo: al escribir la cédula se consulta `/people/search` en
-    // segundo plano para avisar de duplicados sin añadir ningún paso al alta.
     this.createForm.valueChanges
       .pipe(
         startWith(null),
@@ -168,7 +155,6 @@ export class GuardiansListComponent {
     this.loadPage(1);
   }
 
-  /** Reinicia la paginación al cambiar la búsqueda en servidor. */
   private reload(): void {
     this.items.set([]);
     this.page.set(1);
@@ -224,7 +210,6 @@ export class GuardiansListComponent {
     return personAvatarTone(g.person.first_names, g.person.last_names);
   }
 
-  // ── Alta de representante ────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);
@@ -249,7 +234,6 @@ export class GuardiansListComponent {
     this.selectedPerson.set(null);
   }
 
-  /** Reutiliza la persona detectada: oculta su identidad y deja solo Ocupación. */
   protected useExistingPerson(): void {
     const match = this.documentMatch();
     if (!match) return;

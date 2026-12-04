@@ -1,21 +1,3 @@
-//! Modelo SAGAC: especialista del año y exclusividad docente.
-//!
-//! El "especialista del año" no tiene tabla propia: es la vista de las
-//! asignaciones `primary` activas de un empleado sobre las materias de
-//! especialidad de todos los cursos del año escolar. Sobre esa vista se aplican
-//! las reglas de exclusividad:
-//!
-//! - **Regla A** — un docente no puede ser Docente Guía de más de un curso
-//!   activo del año, ni serlo si ya imparte una especialidad en ese año.
-//! - **Regla B** — un especialista imparte una sola materia de especialidad en
-//!   el año y no puede ser Docente Guía de ningún curso del año.
-//! - **Regla C** — una materia de especialidad tiene un único especialista
-//!   titular (`primary` activo) por año.
-//!
-//! La validación es transaccional: el llamador bloquea el año con
-//! `lock_school_year` antes de leer o escribir, de modo que dos escrituras
-//! concurrentes no puedan saltarse las reglas (no hay índice único posible sin
-//! migración).
 
 use std::collections::{HashMap, HashSet};
 
@@ -55,7 +37,6 @@ use crate::{
     },
 };
 
-/// Materia de curso de un año con su materia, su curso y la etapa del nivel.
 pub(crate) struct YearCourseSubject {
     pub course_subject: course_subjects::Model,
     pub subject: subjects::Model,
@@ -63,11 +44,6 @@ pub(crate) struct YearCourseSubject {
     pub stage: AcademicStage,
 }
 
-/// Carga los cursos activos de un año con la etapa de su nivel.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub(crate) async fn year_courses_with_stage(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -83,11 +59,6 @@ pub(crate) async fn year_courses_with_stage(
         .collect())
 }
 
-/// Carga las materias activas de todos los cursos activos de un año.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub(crate) async fn year_course_subjects(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -130,11 +101,6 @@ pub(crate) async fn year_course_subjects(
         .collect())
 }
 
-/// Devuelve el especialista activo del año para una materia, si existe.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub(crate) async fn year_specialist_for_subject(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -152,15 +118,6 @@ pub(crate) async fn year_specialist_for_subject(
     Ok(assignments.first().map(|assignment| assignment.employee_id))
 }
 
-/// Todos los docentes con asignación `primary` activa de una materia en el año.
-///
-/// A diferencia de [`year_specialist_for_subject`], no colapsa a un solo
-/// titular: tras una clonación parcial pueden convivir varias asignaciones y la
-/// decisión de idempotencia debe comprobar si el candidato ya está entre ellas.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub(crate) async fn year_specialist_ids_for_subject(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -181,7 +138,6 @@ pub(crate) async fn year_specialist_ids_for_subject(
         .collect())
 }
 
-/// Rol del equipo de aula que ocupa un docente en un curso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CourseRole {
     Homeroom,
@@ -189,15 +145,6 @@ pub(crate) enum CourseRole {
     Substitute,
 }
 
-/// Exclusividad del equipo de aula: un docente activo no puede ocupar dos
-/// cargos (guía, auxiliar, suplente o especialista) en el mismo año escolar.
-///
-/// `ignore` permite reenviar el mismo slot de un curso sin conflicto consigo
-/// mismo (p. ej. guardar de nuevo el auxiliar actual).
-///
-/// # Errors
-///
-/// `409 teacher_already_assigned_in_year` si ya tiene una dedicación exclusiva.
 pub(crate) async fn ensure_course_role_available(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -213,12 +160,6 @@ pub(crate) async fn ensure_course_role_available(
     Ok(())
 }
 
-/// Regla B: el especialista no puede ocupar un cargo del equipo de aula ni ser
-/// especialista de otra materia de especialidad en el año.
-///
-/// # Errors
-///
-/// `409 teacher_already_assigned_in_year` si ya tiene una dedicación exclusiva.
 pub(crate) async fn ensure_specialist_available(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -234,8 +175,6 @@ pub(crate) async fn ensure_specialist_available(
     Ok(())
 }
 
-/// Indica si el docente ocupa alguno de los tres cargos del equipo de aula en
-/// un curso activo del año, ignorando opcionalmente el slot que se reenvía.
 async fn course_role_conflict(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -256,14 +195,6 @@ async fn course_role_conflict(
     Ok(false)
 }
 
-/// Regla C: una materia de especialidad admite un único especialista por año.
-///
-/// `employee_id` permite reasignar la misma materia al mismo docente de forma
-/// idempotente.
-///
-/// # Errors
-///
-/// `409 specialty_already_assigned_in_year` si otro docente ya la imparte.
 pub(crate) async fn ensure_specialty_subject_free(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -278,13 +209,6 @@ pub(crate) async fn ensure_specialty_subject_free(
     Ok(())
 }
 
-/// Auto-asigna el especialista vigente del año a una materia de curso.
-///
-/// No hace nada para materias regulares ni cuando la materia ya tiene titular.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o la inserción.
 pub(crate) async fn ensure_year_specialist_assignment(
     db: &impl ConnectionTrait,
     course_subject_id: Uuid,
@@ -305,12 +229,6 @@ pub(crate) async fn ensure_year_specialist_assignment(
     Ok(())
 }
 
-/// Auto-asigna los especialistas vigentes del año a las materias de
-/// especialidad de un curso (usado al crear un curso nuevo).
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o la inserción.
 pub(crate) async fn ensure_year_specialists_for_course(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -334,9 +252,6 @@ pub(crate) async fn ensure_year_specialists_for_course(
     Ok(())
 }
 
-/// Indica si el empleado imparte alguna materia de especialidad en el año.
-///
-/// `excluded_subject_id` permite ignorar la materia que se está reasignando.
 async fn employee_has_active_specialty(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -359,7 +274,6 @@ async fn employee_has_active_specialty(
     Ok(!assignments.is_empty())
 }
 
-/// Precarga la etapa de un conjunto de niveles académicos.
 async fn level_stages(
     db: &impl ConnectionTrait,
     level_ids: impl Iterator<Item = Uuid>,
@@ -381,23 +295,7 @@ async fn level_stages(
         .collect())
 }
 
-// =============================================================================
-// Asignación de especialistas por año escolar
-// =============================================================================
 
-/// Asigna un especialista a una materia de especialidad en todo el año.
-///
-/// Valida las reglas B y C, garantiza la materia en el pensum de todos los
-/// cursos del año que matcheen su etapa y crea las asignaciones `primary`
-/// activas en una sola transacción. Si el docente ya era el especialista, la
-/// operación es idempotente (solo completa secciones faltantes).
-///
-/// # Errors
-///
-/// `404` si el año, la materia o el empleado no existen; `409 school_year_closed`;
-/// `409 subject_not_specialty`; `409 employee_not_active` /
-/// `409 employee_not_eligible_for_teaching`;
-/// `409 teacher_already_assigned_in_year` / `409 specialty_already_assigned_in_year`.
 pub async fn create_specialist_assignment(
     ctx: &AppContext,
     req: &CreateSpecialistAssignmentRequest,
@@ -439,25 +337,12 @@ pub async fn create_specialist_assignment(
     })
 }
 
-/// Resultado de propagar un especialista a los cursos de un año.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct SpecialistApplySummary {
-    /// Materias de curso vinculadas al especialista (pueden ya existir).
     pub course_subjects: usize,
-    /// Asignaciones `primary` creadas en esta operación.
     pub assignments: usize,
 }
 
-/// Propaga un especialista a todos los cursos del año cuya etapa acepte la
-/// materia, dentro de la transacción del llamador.
-///
-/// No valida las reglas B/C: el llamador ya las resolvió (bloqueando el año) y
-/// decide si omite conflictos o los reporta. Es la primitiva compartida por
-/// `create_specialist_assignment` y por la clonación de estructura (ADR-0026).
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o inserción.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn apply_year_specialist(
     db: &impl ConnectionTrait,
@@ -513,11 +398,6 @@ pub(crate) async fn apply_year_specialist(
     Ok(summary)
 }
 
-/// Lista los especialistas del año agrupados por `(materia, docente)`.
-///
-/// # Errors
-///
-/// `400 validation_error` si falta `school_year_id`.
 pub async fn list_specialist_assignments(
     ctx: &AppContext,
     query: &ListSpecialistAssignmentsQuery,
@@ -546,7 +426,6 @@ pub async fn list_specialist_assignments(
         .map(|row| (row.subject.id, row.subject.clone()))
         .collect();
 
-    // Agrupa por (materia, docente) contando cursos distintos.
     let mut groups: HashMap<(Uuid, Uuid), HashSet<Uuid>> = HashMap::new();
     for assignment in &assignments {
         let Some(row) = course_subject_map.get(&assignment.course_subject_id) else {
@@ -594,14 +473,6 @@ pub async fn list_specialist_assignments(
     Ok(paginate_items(items, &query.pagination))
 }
 
-/// Quita la asignación de un especialista en todo el año.
-///
-/// Inactiva (`valid_until = hoy`) sus asignaciones `primary` activas sobre la
-/// materia; las materias de curso permanecen en el pensum.
-///
-/// # Errors
-///
-/// `404` si el año no existe; `409 school_year_closed`.
 pub async fn delete_specialist_assignment(
     ctx: &AppContext,
     query: &DeleteSpecialistAssignmentQuery,
@@ -649,16 +520,6 @@ pub async fn delete_specialist_assignment(
     Ok(())
 }
 
-/// Docentes activos que pueden recibir una dedicación exclusiva en el año.
-///
-/// Excluye a quienes ya ocupan cualquier cargo del equipo de aula (guía,
-/// auxiliar o suplente) o imparten una especialidad. `exclude_course_id` solo
-/// exime el **mismo slot** del curso en edición: al editar el guía sigue
-/// apareciendo su guía actual, al editar el auxiliar su auxiliar actual, etc.
-///
-/// # Errors
-///
-/// `400 validation_error` si `for` no es un valor oficial.
 pub async fn available_teachers(
     ctx: &AppContext,
     query: &AvailableTeachersQuery,
@@ -735,7 +596,6 @@ pub async fn available_teachers(
         .collect())
 }
 
-/// Destino de disponibilidad solicitado por la UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AvailabilityTarget {
     Homeroom,
@@ -744,7 +604,6 @@ enum AvailabilityTarget {
     Specialist,
 }
 
-/// Snapshot estable de una asignación para los `before_data`/`after_data`.
 fn assignment_snapshot(model: &teacher_assignments::Model) -> serde_json::Value {
     serde_json::json!({
         "course_subject_id": model.course_subject_id,
@@ -757,7 +616,6 @@ fn assignment_snapshot(model: &teacher_assignments::Model) -> serde_json::Value 
     })
 }
 
-/// Pagina en memoria respetando la metadata de Loco.
 fn paginate_items<T>(items: Vec<T>, query: &PaginationQuery) -> Page<T> {
     let page = query.page.max(1);
     let page_size = query.page_size.max(1);

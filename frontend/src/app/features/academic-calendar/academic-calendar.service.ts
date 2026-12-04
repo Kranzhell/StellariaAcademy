@@ -23,16 +23,6 @@ import {
   YearCloseImpactResponse,
 } from './academic-calendar.types';
 
-// =============================================================================
-// AcademicCalendarService
-// =============================================================================
-// Cliente HTTP del feature academic-calendar contra el backend Loco:
-//   * Años escolares: list paginado (page/page_size), get, create, update.
-//   * Lapsos: list (array de 3), get y update (nested bajo el año).
-//     No se crean ni se borran: vienen con el año.
-//   * Niveles académicos: list (array sembrado), get y update de `is_active`.
-//     No se crean ni se borran.
-// =============================================================================
 
 @Service()
 export class AcademicCalendarService {
@@ -52,7 +42,6 @@ export class AcademicCalendarService {
     return httpParams;
   }
 
-  // ── School years ────────────────────────────────────────────────────────
 
   listSchoolYears(
     params?: ListSchoolYearsParams,

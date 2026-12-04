@@ -1,9 +1,3 @@
-//! Caché en memoria de la identidad del plantel.
-//!
-//! Se guarda en `AppContext::shared_store` (no en un `static`) para que cada
-//! `TestApp` tenga la suya y no se contaminen tests paralelos. El logo se
-//! comparte como `Arc<[u8]>`: clonarlo para Typst o para una respuesta HTTP no
-//! duplica el buffer de la imagen.
 
 use std::sync::Arc;
 
@@ -13,15 +7,12 @@ use tokio::sync::RwLock;
 
 use crate::models::school_profile;
 
-/// Imagen servida al `World` de Typst desde memoria, sin copiar los bytes.
 #[derive(Debug, Clone)]
 pub struct LogoAsset {
-    /// Ruta virtual que la plantilla usa en `image(...)`.
     pub path: &'static str,
     pub bytes: Arc<[u8]>,
 }
 
-/// Perfil desengrasado de la entidad, listo para JSON, HTTP y Typst.
 #[derive(Debug, Clone)]
 pub struct CachedSchoolProfile {
     pub country_header: String,
@@ -69,8 +60,6 @@ impl CachedSchoolProfile {
         self.logo.is_some()
     }
 
-    /// ETag determinista del logo: cambia con cualquier escritura del perfil y
-    /// con el tamaño de la imagen. No necesita un crate de hash adicional.
     #[must_use]
     pub fn etag(&self) -> String {
         let nanos = self.updated_at.timestamp_nanos_opt().unwrap_or_default();
@@ -79,7 +68,6 @@ impl CachedSchoolProfile {
     }
 }
 
-/// Manejador clonable de la caché por instancia de aplicación.
 #[derive(Clone, Default)]
 pub struct SchoolProfileCache(Arc<RwLock<Option<Arc<CachedSchoolProfile>>>>);
 
@@ -98,8 +86,6 @@ impl SchoolProfileCache {
     }
 }
 
-/// Obtiene el manejador del `shared_store`, creándolo si el contexto no pasó
-/// por `Hooks::after_context` (tests unitarios con contextos construidos a mano).
 #[must_use]
 pub fn handle(ctx: &AppContext) -> SchoolProfileCache {
     if let Some(cache) = ctx.shared_store.get::<SchoolProfileCache>() {
@@ -110,18 +96,11 @@ pub fn handle(ctx: &AppContext) -> SchoolProfileCache {
     cache
 }
 
-/// Lee el perfil desde la caché; en miss hace una sola consulta y la puebla.
-///
-/// # Errors
-///
-/// Cuando la fila singleton no existe o falla la consulta.
 pub async fn cached(ctx: &AppContext) -> Result<Arc<CachedSchoolProfile>> {
     let cache = handle(ctx);
     if let Some(profile) = cache.get().await {
         return Ok(profile);
     }
-    // Doble comprobación bajo el lock de escritura: una sola consulta aunque
-    // lleguen varias peticiones en el primer acceso.
     let mut guard = cache.0.write().await;
     if let Some(profile) = guard.clone() {
         return Ok(profile);
@@ -131,8 +110,6 @@ pub async fn cached(ctx: &AppContext) -> Result<Arc<CachedSchoolProfile>> {
     Ok(profile)
 }
 
-/// Puebla la caché directamente desde el `Model` recién persistido (sin un
-/// `SELECT` adicional tras el commit).
 pub async fn replace(ctx: &AppContext, model: &school_profile::Model) -> Arc<CachedSchoolProfile> {
     let profile = Arc::new(CachedSchoolProfile::from(model));
     handle(ctx).set(profile.clone()).await;

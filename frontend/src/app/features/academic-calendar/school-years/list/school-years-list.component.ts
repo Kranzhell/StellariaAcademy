@@ -18,14 +18,6 @@ import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// SchoolYearsListComponent
-// =============================================================================
-// Listado paginado (page/page_size) de años escolares con creación guiada por
-// selector de año. El backend deriva `code`/`name` del año elegido y crea los
-// 3 lapsos en la misma transacción; el modal solo previsualiza fechas.
-// La tabla densa de escritorio muestra `open_terms/term_count` sin N+1.
-// =============================================================================
 
 interface LapsoPreview {
   readonly term_number: 1 | 2 | 3;
@@ -67,7 +59,6 @@ export class SchoolYearsListComponent {
   protected readonly canGoNext = computed(() => this.page() < this.totalPages() && !this.loading());
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
-  /** Ventana de hasta 5 números de página alrededor de la actual. */
   protected readonly visiblePages = computed<readonly number[]>(() => {
     const total = this.totalPages();
     const current = this.page();
@@ -80,21 +71,16 @@ export class SchoolYearsListComponent {
     return pages;
   });
 
-  // ── Estado del formulario de creación ───────────────────────────────────
 
-  /** Año natural de inicio seleccionado por el usuario (chips). */
   protected readonly selectedYear = signal<number>(defaultYearStart());
-  /** Fechas editables (pre-cargadas con defaults VE). */
   protected readonly formStart = signal<string>('');
   protected readonly formEnd = signal<string>('');
 
-  /** Tres opciones de año: actual, +1, +2. */
   protected readonly yearOptions = computed<readonly number[]>(() => {
     const base = new Date().getFullYear();
     return [base, base + 1, base + 2];
   });
 
-  /** Código y nombre que generará el backend. */
   protected readonly generatedCode = computed(
     () => `${this.selectedYear()}-${this.selectedYear() + 1}`,
   );

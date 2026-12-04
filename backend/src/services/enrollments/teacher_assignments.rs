@@ -1,8 +1,3 @@
-//! Casos de uso de matrículas: asignaciones docentes.
-//!
-//! Toda asignación es explícita. La auto-asignación del Docente de Aula vive en
-//! los servicios de `courses` y `course_subjects`; aquí solo se validan las
-//! invariantes de empleado activo y apto, fechas, carga y unicidad.
 
 use std::collections::HashMap;
 
@@ -38,20 +33,6 @@ use crate::{
     },
 };
 
-/// Crea una asignación docente explícita.
-///
-/// Sobre una materia de especialidad con `role = primary` y `status = active`
-/// aplica las reglas del modelo SAGAC: el docente no puede ser Docente Guía ni
-/// especialista de otra materia del año (Regla B) y la materia admite un único
-/// especialista por año (Regla C).
-///
-/// # Errors
-///
-/// `404` si la materia de curso, la materia o el empleado no existen;
-/// `409 school_year_closed`; `409 employee_not_active` /
-/// `employee_not_eligible_for_teaching`; `409 teacher_assignment_multiple_primary`
-/// / `409 teacher_assignment_duplicate` / `409 teacher_already_assigned_in_year`
-/// / `409 specialty_already_assigned_in_year`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateTeacherAssignmentRequest,
@@ -125,8 +106,6 @@ pub async fn create(
     assignment_response(&ctx.db, &assignment, &course_subject, &course, &employee).await
 }
 
-/// Lista asignaciones vivas paginadas, con filtros por materia de curso y
-/// empleado.
 pub async fn list(
     ctx: &AppContext,
     query: &ListTeacherAssignmentsQuery,
@@ -199,12 +178,6 @@ pub async fn list(
     }))
 }
 
-/// Devuelve una asignación viva por id. Con `visible` (docente) fuera del
-/// alcance del curso de la materia responde `404`.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrada o queda fuera del alcance docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -233,12 +206,6 @@ pub async fn get(
     }
 }
 
-/// Edita una asignación viva. Pasar a `inactive` fija `valid_until = hoy`
-/// cuando no se envía una fecha.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`; `409 teacher_assignment_*`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -312,11 +279,6 @@ pub async fn update(
     }
 }
 
-/// Aplica soft-delete a una asignación viva.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`.
 pub async fn delete(ctx: &AppContext, id: Uuid, actor: &AuditActor) -> Result<()> {
     let assignment = Model::find_live_by_id(&ctx.db, id).await?;
     let course_subject = course_subjects::Entity::find_by_id(assignment.course_subject_id)
@@ -351,7 +313,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid, actor: &AuditActor) -> Result<()
     Ok(())
 }
 
-/// Snapshot estable de una asignación para `before_data`/`after_data`.
 fn assignment_snapshot(model: &Model) -> serde_json::Value {
     serde_json::json!({
         "course_subject_id": model.course_subject_id,
@@ -365,7 +326,6 @@ fn assignment_snapshot(model: &Model) -> serde_json::Value {
     })
 }
 
-/// Carga el nombre visible de la materia de curso, si sigue existiendo.
 async fn subject_name(
     db: &impl ConnectionTrait,
     course_subject: &course_subjects::Model,
@@ -378,11 +338,6 @@ async fn subject_name(
         .map(|subject| course_subject.display_name(&subject))
 }
 
-/// Arma la respuesta de una asignación con materia, curso y docente legibles.
-///
-/// # Errors
-///
-/// Cuando falla la consulta del curso o de la persona del docente.
 async fn assignment_response(
     db: &impl ConnectionTrait,
     assignment: &Model,

@@ -1,8 +1,3 @@
-//! Generación de boletines PDF con Typst (Etapa 11).
-//!
-//! `context` construye los datos del boletín desde el dominio y `engine`
-//! compila la plantilla en memoria. La autorización es la misma del boletín
-//! integral: roles globales y, entre docentes, solo el Docente Guía del curso.
 
 pub mod context;
 pub mod engine;
@@ -21,25 +16,17 @@ use crate::{
     views::grading::report_card::MAX_BATCH_REPORT_CARDS,
 };
 
-/// PDF listo para responder, con el nombre de archivo sugerido.
 pub struct PdfFile {
     pub bytes: Vec<u8>,
     pub filename: String,
 }
 
-/// Rango opcional de matrículas incluidas en un lote de boletines.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BatchRange {
     pub offset: Option<u64>,
     pub limit: Option<u64>,
 }
 
-/// Boletín individual de una matrícula.
-///
-/// # Errors
-///
-/// `403` si el docente no es guía del curso; `404` si no existen la matrícula,
-/// el curso o el lapso.
 pub async fn enrollment_pdf(
     ctx: &AppContext,
     enrollment_id: Uuid,
@@ -66,12 +53,6 @@ pub async fn enrollment_pdf(
     render(data, filename, today, profile.logo.clone()).await
 }
 
-/// Boletines de todos los estudiantes activos de una sección en un solo PDF.
-///
-/// # Errors
-///
-/// `403` si el docente no es guía del curso; `409 course_no_active_enrollments`
-/// si no hay matrículas activas; el resto igual que [`enrollment_pdf`].
 pub async fn course_pdf(
     ctx: &AppContext,
     course_id: Uuid,
@@ -82,8 +63,6 @@ pub async fn course_pdf(
     let (course, _) = courses::Model::find_active_with_level(&ctx.db, course_id).await?;
     ensure_course_access(&course, access)?;
 
-    // Rechazo temprano: sin `limit` se descargaría el curso completo y el
-    // contexto crecería sin cota. El COUNT es indexado y no carga filas.
     if range.limit.is_none() {
         let total = enrollments::Model::count_reportable_in_course(&ctx.db, course_id).await?;
         if total > MAX_BATCH_REPORT_CARDS {
@@ -138,8 +117,6 @@ async fn render(
     Ok(PdfFile { bytes, filename })
 }
 
-/// Un nombre de archivo ASCII y sin separadores de ruta, apto para
-/// `Content-Disposition`.
 fn safe_name(raw: &str) -> String {
     let cleaned: String = raw
         .chars()

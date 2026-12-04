@@ -1,13 +1,3 @@
-//! Cierre anual por materia y lectura de resultados anuales.
-//!
-//! Reglas por régimen:
-//! - **Primaria:** literal `A`–`E` consolidando las notas válidas de las
-//!   evaluaciones `published`/`closed` de los 3 lapsos (`E=4, B=3, R=2, A=1`);
-//!   `A..=D` aprueba y `E` aplaza. Nunca pasa por reparación.
-//! - **Preescolar:** promoción descriptiva (`promoted`).
-//!
-//! El cierre exige que los 3 lapsos tengan resultado calculado para el
-//! estudiante; quien no los tenga se omite y se reporta en `skipped`.
 
 use std::collections::HashMap;
 
@@ -50,13 +40,6 @@ use crate::{
     },
 };
 
-/// Calcula y cierra el resultado anual de todas las matrículas activas.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso no existe; `409
-/// school_year_closed` o `409 annual_result_terms_incomplete` si el año no
-/// tiene exactamente tres lapsos.
 pub async fn calculate(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -85,11 +68,6 @@ pub async fn calculate(
     Ok(response)
 }
 
-/// Consolidación anual de una materia dentro de una transacción ya abierta.
-///
-/// La lógica es pura de dominio: no valida permisos ni año abierto, para poder
-/// reutilizarla tanto desde el endpoint de oficina como desde el cierre del año
-/// escolar. El upsert es idempotente.
 async fn calculate_for_course_subject(
     db: &impl ConnectionTrait,
     context: &CourseSubjectContext,
@@ -160,8 +138,6 @@ async fn calculate_for_course_subject(
                     final_letter: Some(letter),
                 }
             }
-            // La variante cuantitativa es legacy del ENUM: no se produce desde
-            // ADR-0021, pero el match debe ser exhaustivo.
             GradingRegimeType::Quantitative120 | GradingRegimeType::Descriptive => AnnualValues {
                 status: AnnualResultStatus::Promoted,
                 regular_grade: None,
@@ -192,15 +168,6 @@ async fn calculate_for_course_subject(
     })
 }
 
-/// Consolida las definitivas de todas las materias vigentes de un año escolar.
-///
-/// Solo participan los niveles de Preescolar y Primaria; las filas legacy de
-/// Bachillerato quedan fuera del alcance. Devuelve el total de filas escritas y
-/// omitidas para que el llamador pueda informarlas.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o el cálculo de una materia.
 pub(crate) async fn ensure_annual_results_for_year(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -208,8 +175,6 @@ pub(crate) async fn ensure_annual_results_for_year(
     audit_actor: &AuditActor,
     now: DateTimeWithTimeZone,
 ) -> Result<AnnualCalculationResponse> {
-    // El cierre automático no bloquea años atípicos: sin los 3 lapsos oficiales
-    // no hay definitiva que consolidar (el endpoint explícito sí lo rechaza).
     let terms = academic_terms::Entity::find()
         .filter(academic_terms::Column::SchoolYearId.eq(school_year_id))
         .all(db)
@@ -255,11 +220,6 @@ pub(crate) async fn ensure_annual_results_for_year(
     })
 }
 
-/// Lista los resultados anuales de una materia de curso.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso no existe.
 pub async fn list(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -293,11 +253,6 @@ pub async fn list(
     })
 }
 
-/// Devuelve un resultado anual por id.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si no existe.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -319,7 +274,6 @@ pub async fn get(
     Ok(response)
 }
 
-// ── Persistencia ───────────────────────────────────────────────────────────
 
 struct AnnualValues {
     status: AnnualResultStatus,
@@ -359,7 +313,6 @@ async fn upsert_result(
             regular_grade: ActiveValue::Set(None),
             final_grade: ActiveValue::Set(None),
             final_letter: ActiveValue::Set(None),
-            // Columnas legacy del esquema: nunca se vuelven a poblar (ADR-0021).
             remediation_grade: ActiveValue::Set(None),
             remediation_date: ActiveValue::Set(None),
             remediation_notes: ActiveValue::Set(None),
@@ -368,7 +321,6 @@ async fn upsert_result(
             closed_by_employee_id: ActiveValue::Set(None),
         },
     };
-    // Un recálculo reemplaza por completo la consolidación anterior.
     active.status = ActiveValue::Set(values.status);
     active.regular_grade = ActiveValue::Set(values.regular_grade);
     active.final_grade = ActiveValue::Set(values.final_grade);

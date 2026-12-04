@@ -1,9 +1,3 @@
-//! Controladores de calificaciones: HTTP fino.
-//!
-//! Extracción, validación de forma, resolución del alcance (`GradingAccess`),
-//! invocación al servicio de dominio y mapeo de respuesta. Los permisos de
-//! lectura/escritura de grading los aporta RBAC; el recorte por materia lo
-//! aplica el servicio con `TeacherScope`.
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -34,7 +28,6 @@ use crate::{
     },
 };
 
-/// Resuelve el alcance de grading del solicitante una sola vez por petición.
 async fn access_for(ctx: &AppContext, user: &CurrentUser) -> Result<GradingAccess> {
     let user_id = Some(user.0.sub);
     let employee_id = user.0.employee_id;
@@ -52,8 +45,6 @@ async fn access_for(ctx: &AppContext, user: &CurrentUser) -> Result<GradingAcces
     }
 }
 
-/// Resuelve el alcance de docente (asignaciones y secciones guiadas) para los
-/// endpoints que exponen `can_write` por materia (`my-scope`, `gradebook`).
 async fn actor_scope(ctx: &AppContext, user: &CurrentUser) -> Result<TeacherScope> {
     match user.0.employee_id {
         Some(employee_id) => teacher_scope::resolve(ctx, employee_id).await,
@@ -61,7 +52,6 @@ async fn actor_scope(ctx: &AppContext, user: &CurrentUser) -> Result<TeacherScop
     }
 }
 
-// ── Evaluaciones ───────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_evaluation(
@@ -126,7 +116,6 @@ async fn delete_evaluation(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Notas ──────────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn list_evaluation_grades(
@@ -189,7 +178,6 @@ async fn get_grade(
     format::json(grades::get(&ctx, id, &access).await?)
 }
 
-// ── Resultados de lapso ────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn calculate_term_results(
@@ -198,10 +186,6 @@ async fn calculate_term_results(
     user: CurrentUser,
     Json(req): Json<CalculateTermResultsRequest>,
 ) -> Result<Response> {
-    // Puerta manual: Dirección/Coordinación firman la consolidación
-    // (`AnnualResultManage`), Administración solo audita (403) y el docente
-    // conserva **únicamente** el cierre descriptivo de Preescolar de su alcance
-    // (`submitDescriptive`). En Primaria el docente recibe 403.
     let role = Role::from_claim(&user.0.role).ok_or_else(errors::forbidden)?;
     match role {
         Role::Director | Role::Coordinator => {}
@@ -241,7 +225,6 @@ async fn get_term_result(
     format::json(term_results::get(&ctx, id, &access).await?)
 }
 
-// ── Resultados anuales y reparación ────────────────────────────────────────
 
 #[debug_handler]
 async fn calculate_annual_results(
@@ -277,7 +260,6 @@ async fn get_annual_result(
     format::json(annual::get(&ctx, id, &access).await?)
 }
 
-// ── Boletín, gradebook y alcance ───────────────────────────────────────────
 
 #[debug_handler]
 async fn get_report_card(
@@ -362,7 +344,6 @@ async fn get_my_scope(
     format::json(scope::my_scope(&ctx, &access, &scope, user.0.employee_id).await?)
 }
 
-/// Resumen agregado para auditoría de notas: solo roles de oficina.
 #[debug_handler]
 async fn get_audit_summary(
     State(ctx): State<AppContext>,

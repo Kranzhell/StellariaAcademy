@@ -1,22 +1,3 @@
-// =============================================================================
-// RBAC espejo del backend
-// =============================================================================
-// Espejo de `backend/src/core/authz.rs`. La autoridad sigue siendo el
-// backend: este modulo solo permite filtrar la navegacion y pre-redirigir
-// en el frontend. Cualquier endpoint protegido que el frontend invoque
-// seguira siendo validado por el servidor; el frontend nunca infiere
-// autorizacion a partir de un texto enviado por el cliente.
-//
-// Para anadir un permiso:
-//   1. Declarar el variant en `Permission` y registrarlo en el mapa
-//      `ROLE_PERMISSIONS` de su rol correspondiente.
-//   2. Anadir el mismo variant en `Permission` de Rust y mapearlo en
-//      `Role::has_permission` de `backend/src/core/authz.rs`.
-//   3. Aplicar `RequirePermission<...>` en el handler del backend.
-//
-// Mantener este archivo sincronizado con el backend es responsabilidad
-// del cambio que anade o quita permisos.
-// =============================================================================
 
 export const Role = {
   Director: 'director',
@@ -62,9 +43,6 @@ export type Permission = (typeof Permission)[keyof typeof Permission];
 
 const ALL_PERMISSIONS: readonly Permission[] = Object.values(Permission);
 
-// Dirección delega la escritura de evaluaciones/notas en el docente asignado y
-// conserva la consolidación oficial. Coordinación es «Director 2»: además sin
-// la identidad del plantel, exclusiva de Dirección (Etapa 12).
 const SUPERUSER_PERMISSIONS: ReadonlySet<Permission> = new Set(
   ALL_PERMISSIONS.filter(
     (permission) =>
@@ -77,7 +55,6 @@ const COORDINATOR_PERMISSIONS: ReadonlySet<Permission> = new Set(
   ),
 );
 
-// Administrative: read-all, manage sobre Students/Guardians/Enrollments.
 const ADMINISTRATIVE_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
   Permission.AcademicCalendarRead,
   Permission.PersonRead,
@@ -97,8 +74,6 @@ const ADMINISTRATIVE_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>(
   Permission.GradeRead,
 ]);
 
-// Teacher: lectura general + gestión de evaluaciones y calificaciones.
-// Nota: no incluye EmployeeRead ni UserRead.
 const TEACHER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
   Permission.AcademicCalendarRead,
   Permission.PersonRead,
@@ -127,7 +102,6 @@ export function roleHasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].has(permission);
 }
 
-// ── Etiquetas humanas de rol (UI en español) ────────────────────────────
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   [Role.Director]: 'Director/a',
@@ -136,7 +110,6 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   [Role.Teacher]: 'Docente',
 };
 
-/** Etiqueta legible del rol; cadena vacía si no hay sesión. */
 export function roleLabel(role: Role | null | undefined): string {
   return role ? (ROLE_LABELS[role] ?? role) : '';
 }

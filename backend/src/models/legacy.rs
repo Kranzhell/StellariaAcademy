@@ -1,10 +1,3 @@
-//! Contrato SeaORM obligatorio para entidades de esquema legado.
-//!
-//! `m0001` crea `classrooms` y el entity generado (`models/_entities/`) deriva
-//! `EntityTrait`, que exige `ActiveModelBehavior`. No hay consultas de dominio
-//! ni endpoints: ADR-0022 retiró el módulo de Aulas. Este impl es solo el
-//! mínimo para que el derive compile; el anti-FOUC de `updated_at` se mantiene
-//! igual que en el resto de entidades.
 
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::*;

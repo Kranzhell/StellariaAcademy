@@ -1,8 +1,3 @@
-//! Queries de matrículas: materias.
-//!
-//! Solo consultas y scopes tipados. La orquestación transaccional vive en
-//! `services/enrollments/subjects.rs`. La escala de calificación **no** es un
-//! campo de la materia: se deriva de la etapa del nivel del curso.
 
 pub use super::_entities::subjects::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, paginate as paginate_query};
@@ -13,14 +8,12 @@ use super::_entities::sea_orm_active_enums::AcademicStage;
 
 pub type Subjects = Entity;
 
-/// Etapas activas por las que se puede filtrar el catálogo de materias.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubjectStage {
     Preschool,
     Primary,
 }
 
-/// Etapas a las que aplica una materia.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StageFlags {
     pub preschool: bool,
@@ -28,10 +21,6 @@ pub struct StageFlags {
 }
 
 impl StageFlags {
-    /// Indica si la materia se dicta en la etapa dada.
-    ///
-    /// La variante `high_school` sigue en el ENUM generado pero está fuera de
-    /// alcance (ADR-0021), así que ninguna materia aplica a esa etapa.
     #[must_use]
     pub fn applies_to(self, stage: AcademicStage) -> bool {
         match stage {
@@ -59,11 +48,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca una materia activa (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -72,7 +56,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Etapas a las que aplica la materia.
     #[must_use]
     pub fn stage_flags(&self) -> StageFlags {
         StageFlags {
@@ -81,11 +64,6 @@ impl Model {
         }
     }
 
-    /// Lista todas las materias activas, ordenadas por nombre.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active(
         db: &impl ConnectionTrait,
         is_specialty: Option<bool>,
@@ -101,15 +79,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista materias activas paginadas, con filtros por especialidad, etapa y
-    /// búsqueda parcial por nombre o código (`q`).
-    ///
-    /// El filtro de etapa se resuelve en SQL sobre `applies_to_preschool` /
-    /// `applies_to_primary`: el catálogo ya no codifica el alcance en `code`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active(
         db: &DatabaseConnection,
         query: &PaginationQuery,

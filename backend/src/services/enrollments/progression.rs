@@ -1,12 +1,6 @@
-//! Progresión oficial y resolución de matrículas al cerrar el año (ADR-0025).
-//!
-//! La cadena es `1.er/2.do/3.er Nivel → 1.er…6.to Grado → egreso`, por
-//! `(stage, level_number)` y no por nombre. El último grado de Primaria no
-//! tiene siguiente nivel: su destino es `graduated` cuando aprueba.
 
 use crate::models::_entities::sea_orm_active_enums::{AcademicStage, EnrollmentStatus};
 
-/// Siguiente nivel oficial, o `None` cuando el nivel es terminal (6.º Grado).
 #[must_use]
 pub fn next_level(stage: AcademicStage, level_number: i16) -> Option<(AcademicStage, i16)> {
     match (stage, level_number) {
@@ -14,20 +8,11 @@ pub fn next_level(stage: AcademicStage, level_number: i16) -> Option<(AcademicSt
         (AcademicStage::Preschool, 2) => Some((AcademicStage::Preschool, 3)),
         (AcademicStage::Preschool, 3) => Some((AcademicStage::Primary, 1)),
         (AcademicStage::Primary, level @ 1..=5) => Some((AcademicStage::Primary, level + 1)),
-        // ADR-0021: no hay Bachillerato en el contrato.
         (AcademicStage::Primary, 6) | (AcademicStage::HighSchool, _) => None,
         _ => None,
     }
 }
 
-/// Resuelve el estado de una matrícula `active` al cerrar el año.
-///
-/// Preescolar promueve siempre. Primaria usa el literal integral (`A`…`E`):
-/// `A`–`D` promueve, `E` repite y 6.º con `A`–`D` egresa. Sin literal
-/// (`None`) se repite de forma determinista, sin bloquear el cierre.
-///
-/// Los niveles fuera del alcance contratado (Bachillerato legacy) devuelven
-/// `None` para que el llamador los deje intactos.
 #[must_use]
 pub fn resolve_on_year_close(
     stage: AcademicStage,

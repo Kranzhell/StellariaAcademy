@@ -2,12 +2,6 @@ import { Component, inject } from '@angular/core';
 
 import { ThemePreference, ThemeService } from '@core/theme/theme.service';
 
-// =============================================================================
-// ThemeToggleComponent
-// =============================================================================
-// Segmentado «Claro / Oscuro / Sistema» en escritorio y botón compacto de
-// 40×40 en móvil. Refleja 02 · Identity & Auth de Penpot.
-// =============================================================================
 
 interface ThemeOption {
   readonly value: ThemePreference;

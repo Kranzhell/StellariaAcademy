@@ -1,17 +1,8 @@
-// Utilidades compartidas por las directivas de formato: agrupan miles y
-// reubican el cursor teniendo en cuenta los separadores insertados.
 
-/** `14820310` → `14.820.310`. */
 export function formatThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/**
- * Calcula la nueva posición del cursor tras insertar separadores.
- * `raw` es el texto antes de formatear y `formatted` el resultado.
- * `significant` identifica los caracteres que cuentan para el usuario
- * (normalmente los dígitos).
- */
 export function caretAfterFormat(
   raw: string,
   formatted: string,

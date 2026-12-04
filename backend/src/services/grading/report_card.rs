@@ -1,15 +1,3 @@
-//! Boletín final integral por matrícula.
-//!
-//! - **Primaria:** además de las filas, el literal integral del grado (`A`–`E`)
-//!   consolidando las notas válidas de todas las materias activas del curso a lo
-//!   largo de los 3 lapsos. Exige que todas las materias tengan sus 3 lapsos
-//!   cerrados (`409 report_card_incomplete`).
-//! - **Preescolar:** las filas con los resúmenes descriptivos de cada lapso y la
-//!   promoción anual.
-//!
-//! El boletín solo lo lee `director`/`coordinator`/`administrative` o el
-//! Docente Guía / Profesor Guía del curso. Un docente con asignación en una
-//! materia ajena no ve el boletín completo (`403`).
 
 use std::collections::HashMap;
 
@@ -35,13 +23,6 @@ use crate::{
     },
 };
 
-/// Consolida las notas EBRA válidas de un alumno en un curso a lo largo de los
-/// 3 lapsos. Es la base del literal integral, compartida por el boletín JSON y
-/// el PDF del 3.er Momento: ninguno exige resultados anuales precalculados.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta de notas.
 pub async fn collect_primary_ebra_scores(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -63,8 +44,6 @@ pub async fn collect_primary_ebra_scores(
     Ok(scores)
 }
 
-/// Traduce las notas EBRA al literal integral `A`–`E` con la escala de
-/// `calc.rs` (E=4, B=3, R=2, A=1; umbrales 3.50/2.75/2.00/1.25).
 #[must_use]
 pub fn integral_letter_from_ebra_scores(scores: &[Decimal]) -> Option<String> {
     simple_average(scores)
@@ -72,13 +51,6 @@ pub fn integral_letter_from_ebra_scores(scores: &[Decimal]) -> Option<String> {
         .map(|letter| final_letter_to_str(letter).to_string())
 }
 
-/// Devuelve el boletín final integral de una matrícula.
-///
-/// # Errors
-///
-/// `403` si el docente no es guía del curso; `404` si la matrícula, el curso, el
-/// estudiante o la persona no existen; `409 report_card_incomplete` si Primaria
-/// no tiene los 3 lapsos de todas las materias o no hay indicadores válidos.
 pub async fn get(
     ctx: &AppContext,
     enrollment_id: Uuid,
@@ -171,7 +143,6 @@ pub async fn get(
             }
             integral_letter = integral_letter_from_ebra_scores(&primary_scores);
         }
-        // Variante legacy del ENUM: no se produce desde ADR-0021.
         GradingRegimeType::Quantitative120 | GradingRegimeType::Descriptive => {}
     }
 

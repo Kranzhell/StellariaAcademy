@@ -1,4 +1,3 @@
-//! Casos de uso del directorio: representantes.
 
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -26,13 +25,6 @@ use crate::{
     },
 };
 
-/// Crea un representante reutilizando una persona o creando una nueva en la
-/// misma transacción.
-///
-/// # Errors
-///
-/// `400` si los datos no son válidos; `404` si `person_id` no existe;
-/// `409 person_already_guardian`.
 pub async fn create(ctx: &AppContext, req: &CreateGuardianRequest) -> Result<GuardianResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
 
@@ -62,13 +54,6 @@ pub async fn create(ctx: &AppContext, req: &CreateGuardianRequest) -> Result<Gua
     Ok(GuardianResponse::from_parts(&model, &person))
 }
 
-/// Ids de representantes vinculados a estudiantes con matrícula activa en los
-/// cursos indicados. Es el recorte del docente, equivalente al que `/students`
-/// aplica por matrícula directa.
-///
-/// # Errors
-///
-/// Cuando falla alguna de las dos consultas.
 async fn visible_guardian_ids(db: &DatabaseConnection, course_ids: &[Uuid]) -> Result<Vec<Uuid>> {
     if course_ids.is_empty() {
         return Ok(Vec::new());
@@ -95,10 +80,6 @@ async fn visible_guardian_ids(db: &DatabaseConnection, course_ids: &[Uuid]) -> R
     Ok(guardian_ids)
 }
 
-/// Lista representantes activos paginados.
-///
-/// `visible_course_ids`, cuando se aporta, recorta a los representantes de los
-/// estudiantes matriculados en esos cursos (`Some(&[])` → página vacía).
 pub async fn list(
     ctx: &AppContext,
     query: &ListGuardiansQuery,
@@ -121,14 +102,6 @@ pub async fn list(
     }))
 }
 
-/// Devuelve un representante activo por id.
-///
-/// Con `visible_course_ids` (docente) el representante fuera del alcance se
-/// devuelve como `404 not_found`.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrado o queda fuera del alcance del docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -145,11 +118,6 @@ pub async fn get(
     Ok(GuardianResponse::from_parts(&guardian, &person))
 }
 
-/// Edita la ocupación de un representante activo. Cadena vacía la limpia.
-///
-/// # Errors
-///
-/// `404` si no existe.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -164,11 +132,6 @@ pub async fn update(
     Ok(GuardianResponse::from_parts(&updated, &person))
 }
 
-/// Aplica soft-delete a un representante activo.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrado.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let (model, _person) = guardians::Model::find_active_with_person(&ctx.db, id).await?;
     let mut active: ActiveModel = model.into();

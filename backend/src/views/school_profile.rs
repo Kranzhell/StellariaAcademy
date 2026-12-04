@@ -1,14 +1,9 @@
-//! Contratos de la identidad del plantel (membrete y logo).
-//!
-//! `logo_bytes` nunca viaja en JSON: el cliente consulta el logo por su
-//! endpoint con ETag y el boletín lo lee directamente desde la caché.
 
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::services::school_profile::CachedSchoolProfile;
 
-/// Respuesta pública del perfil: textos, presencia de logo y versión.
 #[derive(Debug, Serialize)]
 pub struct SchoolProfileResponse {
     pub country_header: String,
@@ -36,8 +31,6 @@ impl From<&CachedSchoolProfile> for SchoolProfileResponse {
     }
 }
 
-/// `PATCH /api/v1/school-profile`. Campo ausente = sin cambio; cadena vacía en
-/// los opcionales = `NULL`.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateSchoolProfileRequest {
     #[serde(default)]
@@ -55,11 +48,6 @@ pub struct UpdateSchoolProfileRequest {
 }
 
 impl UpdateSchoolProfileRequest {
-    /// Valida longitudes y obligatoriedad de los campos enviados.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_field(&self.country_header, "country_header", 160, true)?;
         validate_field(&self.school_name, "school_name", 200, false)?;
@@ -70,7 +58,6 @@ impl UpdateSchoolProfileRequest {
         Ok(())
     }
 
-    /// Devuelve una copia con todos los valores recortados.
     #[must_use]
     pub fn trimmed(&self) -> Self {
         let trim = |value: &Option<String>| value.as_deref().map(str::trim).map(ToOwned::to_owned);
@@ -104,7 +91,6 @@ fn validate_field(
     Ok(())
 }
 
-/// Normaliza un opcional: recortado y `None` si quedó vacío.
 #[must_use]
 pub fn optional_text(value: Option<String>) -> Option<String> {
     value
@@ -112,7 +98,6 @@ pub fn optional_text(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Normaliza el RIF: acepta que el usuario pegue el prefijo `RIF.`.
 #[must_use]
 pub fn normalized_tax_id(value: Option<String>) -> Option<String> {
     optional_text(value).map(|value| {

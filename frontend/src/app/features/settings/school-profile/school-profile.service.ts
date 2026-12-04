@@ -26,7 +26,6 @@ export class SchoolProfileService {
     return this.http.delete<SchoolProfile>('/school-profile/logo');
   }
 
-  /** Descarga autenticada del logo: un `<img src>` no llevaría el JWT. */
   getLogo(version: string): Observable<Blob> {
     const params = new HttpParams().set('v', version);
     return this.http.get('/school-profile/logo', {

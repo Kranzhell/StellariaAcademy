@@ -10,12 +10,10 @@ struct HealthStatus {
     ok: bool,
 }
 
-/// `GET /healthz` — liveness: el proceso responde.
 async fn healthz() -> Result<Response> {
     format::json(HealthStatus { ok: true })
 }
 
-/// `GET /readyz` — readiness: la base de datos responde al ping.
 async fn readyz(State(ctx): State<AppContext>) -> (StatusCode, Response) {
     match ctx.db.ping().await {
         Ok(()) => (

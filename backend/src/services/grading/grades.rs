@@ -1,8 +1,3 @@
-//! Casos de uso de notas: carga por régimen, anulación y reemplazo histórico.
-//!
-//! `student_evaluation_grades` es append-only: corregir una nota anula la
-//! vigente y crea otra fila con `supersedes_grade_id`. Nunca se usa `0` como
-//! nota; una calificación anulada se excluye del cálculo del lapso.
 
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -41,23 +36,11 @@ use crate::{
     },
 };
 
-/// Valores tipados de una nota, ya validados contra el régimen.
 struct GradeValues {
     ebra: Option<QualitativeEbra>,
     progress: Option<DescriptiveProgressType>,
 }
 
-/// Carga o reemplaza la nota vigente de un estudiante en una evaluación.
-///
-/// Si ya existe una nota vigente se anula (con motivo de reemplazo) y se
-/// inserta la nueva apuntando a la anterior con `supersedes_grade_id`.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la evaluación o la matrícula no existen;
-/// `409 school_year_closed`, `409 academic_term_closed`,
-/// `409 evaluation_not_published`, `409 grade_regime_mismatch` o
-/// `409 enrollment_not_active`.
 pub async fn upsert(
     ctx: &AppContext,
     evaluation_id: Uuid,
@@ -103,7 +86,6 @@ pub async fn upsert(
         course_subject_id: ActiveValue::Set(evaluation.course_subject_id),
         evaluation_id: ActiveValue::Set(evaluation_id),
         graded_by_employee_id: ActiveValue::Set(access.actor_employee_id()),
-        // Columna legacy del esquema: nunca se vuelve a poblar (ADR-0021).
         quantitative_grade: ActiveValue::Set(None),
         qualitative_ebra: ActiveValue::Set(values.ebra),
         descriptive_progress: ActiveValue::Set(values.progress),
@@ -166,14 +148,6 @@ pub async fn upsert(
     Ok(response)
 }
 
-/// Anula la nota vigente con un motivo obligatorio.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la evaluación, la matrícula o la nota no
-/// existen; `409 school_year_closed`, `409 academic_term_closed`,
-/// `409 evaluation_not_published`, `409 enrollment_not_active` o
-/// `409 grade_already_voided`.
 pub async fn void(
     ctx: &AppContext,
     evaluation_id: Uuid,
@@ -257,11 +231,6 @@ pub async fn void(
     Ok(response)
 }
 
-/// Lista las notas de una evaluación.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la evaluación no existe.
 pub async fn list_for_evaluation(
     ctx: &AppContext,
     evaluation_id: Uuid,
@@ -302,11 +271,6 @@ pub async fn list_for_evaluation(
     })
 }
 
-/// Lista las notas de una materia de curso (vista de libro de calificaciones).
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso no existe.
 pub async fn list_for_course_subject(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -355,11 +319,6 @@ pub async fn list_for_course_subject(
     })
 }
 
-/// Devuelve una nota por id, con la identidad legible del estudiante.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la nota o su evaluación no existen.
 pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<GradeResponse> {
     let model = Model::find_any_by_id(&ctx.db, id).await?;
     let evaluation = evaluations::Model::find_active_by_id(&ctx.db, model.evaluation_id).await?;
@@ -385,9 +344,7 @@ pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<G
     Ok(response)
 }
 
-// ── Validaciones ───────────────────────────────────────────────────────────
 
-/// Exige que la evaluación admita carga de notas.
 fn ensure_evaluation_published(evaluation: &evaluations::Model) -> Result<()> {
     if evaluation.status != EvaluationStatus::Published {
         return Err(errors::business_conflict(
@@ -398,7 +355,6 @@ fn ensure_evaluation_published(evaluation: &evaluations::Model) -> Result<()> {
     Ok(())
 }
 
-/// Exige matrícula viva y activa en el curso de la materia.
 async fn ensure_active_enrollment(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -418,7 +374,6 @@ async fn ensure_active_enrollment(
     Ok(())
 }
 
-/// Convierte el payload al tipo de calificación que exige el régimen.
 fn grade_values(regime: GradingRegimeType, req: &GradeRequest) -> Result<GradeValues> {
     let mismatch = || {
         errors::business_conflict(
@@ -427,7 +382,6 @@ fn grade_values(regime: GradingRegimeType, req: &GradeRequest) -> Result<GradeVa
         )
     };
     match regime {
-        // Variante legacy del ENUM: ningún tipo de nota es válido en ella.
         GradingRegimeType::Quantitative120 => Err(mismatch()),
         GradingRegimeType::QualitativePrimary => {
             if req.descriptive_progress.is_some() {
@@ -454,7 +408,6 @@ fn grade_values(regime: GradingRegimeType, req: &GradeRequest) -> Result<GradeVa
     }
 }
 
-/// Marca una nota como anulada y devuelve el modelo actualizado.
 async fn void_current(
     db: &impl ConnectionTrait,
     model: Model,

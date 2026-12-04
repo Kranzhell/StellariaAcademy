@@ -1,6 +1,3 @@
-//! Alta completa de empleado: persona, empleado y cuenta de acceso opcional
-//! en una sola transacción. Si la cuenta falla (alias/email tomados), se
-//! revierten también persona y empleado.
 
 use loco_rs::prelude::*;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
@@ -13,14 +10,6 @@ use crate::{
     views::directory::{CreateEmployeeFullRequest, CreateEmployeeFullResponse},
 };
 
-/// Crea el empleado y, si se pide, su cuenta de acceso de forma atómica.
-///
-/// # Errors
-///
-/// `400 validation_error` (validado en el controlador); `404 not_found` si el
-/// `person_id` no existe; `409 person_document_taken`,
-/// `person_already_employee`, `employee_code_taken`, `username_taken`,
-/// `email_taken`, `employee_already_has_user`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateEmployeeFullRequest,

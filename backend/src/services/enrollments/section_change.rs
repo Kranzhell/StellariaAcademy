@@ -1,9 +1,3 @@
-//! Cambio de sección de una matrícula viva (ADR-0027).
-//!
-//! Solo dentro del mismo año y nivel, con año abierto y cupo disponible. Se
-//! bloquea si la matrícula ya tiene notas, resultados de lapso o definitivas:
-//! esos registros apuntan a las materias del curso origen y mover la matrícula
-//! sin re-mapearlos dejaría el gradebook y el boletín inconsistentes.
 
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -25,14 +19,6 @@ use crate::{
     views::enrollments::{ChangeSectionRequest, EnrollmentResponse},
 };
 
-/// Mueve una matrícula a otra sección del mismo nivel y año escolar.
-///
-/// # Errors
-///
-/// `404` si la matrícula o el curso destino no existen; `400` si el destino es
-/// el mismo curso, de otro año o de otro nivel; `409 school_year_closed`,
-/// `409 enrollment_has_grades`, `409 course_capacity_exceeded` y
-/// `409 student_already_enrolled_in_course`.
 pub async fn change_section(
     ctx: &AppContext,
     id: Uuid,
@@ -73,7 +59,6 @@ pub async fn change_section(
         ));
     }
 
-    // Serializa el cupo del curso destino frente a otras escrituras concurrentes.
     courses::Entity::find_by_id(target.id)
         .lock_exclusive()
         .one(&txn)

@@ -32,20 +32,11 @@ import {
   UpdateStudentRequest,
 } from './directory.types';
 
-// =============================================================================
-// DirectoryService
-// =============================================================================
-// Cliente HTTP del feature directory. Cubre los 17 endpoints del backend:
-// 5 listados paginados, 4 creates, 4 soft-deletes, 4 gets, 1 link, 1 unlink,
-// 1 nested list. NO guarda estado: la paginacion la gestiona cada componente
-// que invoca los listados.
-// =============================================================================
 
 @Service()
 export class DirectoryService {
   private readonly http = inject(HttpClient);
 
-  // ── Personas ────────────────────────────────────────────────────────
 
   listPeople(params?: ListPeopleParams): Observable<Page<PersonResponse>> {
     return this.http.get<Page<PersonResponse>>('/people', { params: this.buildParams(params) });

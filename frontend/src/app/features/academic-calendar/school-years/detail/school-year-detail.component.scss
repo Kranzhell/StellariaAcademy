@@ -5,15 +5,12 @@
   margin-inline: auto;
 }
 
-/* Penpot 06/01: el diálogo de cierre de lapso mide 560 px en escritorio. */
 @media (min-width: 640px) {
   :host ::ng-deep .term-close-dialog-host dialog.stl-dialog {
     max-width: 35rem;
   }
 }
 
-/* Cada tarjeta de lapso es estrecha: apilar las fechas evita recortar
- * `DD/MM/AAAA` y deja espacio para el icono del calendario. */
 .stl-term-dates {
   grid-template-columns: minmax(0, 1fr);
 }

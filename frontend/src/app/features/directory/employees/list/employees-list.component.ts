@@ -19,13 +19,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
 
-// =============================================================================
-// EmployeesListComponent
-// =============================================================================
-// Listado paginado de empleados con filtro por tipo y búsqueda en servidor.
-// La creación vive en su propia ruta (/directory/employees/new). El badge de
-// acceso distingue quién tiene una cuenta de usuario activa.
-// =============================================================================
 
 const EMPLOYEE_TYPES: ReadonlyArray<{ value: EmployeeType; label: string }> = [
   { value: 'teacher', label: 'Docente' },
@@ -60,7 +53,6 @@ export class EmployeesListComponent {
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
-  /** Cancela la petición en vuelo cuando cambia el filtro o la búsqueda. */
   private readonly filterChanged = new Subject<void>();
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -94,7 +86,6 @@ export class EmployeesListComponent {
     this.reload();
   }
 
-  /** Reinicia la paginación y descarta la primera página en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);

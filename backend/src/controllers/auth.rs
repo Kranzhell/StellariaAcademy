@@ -1,8 +1,3 @@
-//! Controladores de identidad: HTTP fino.
-//!
-//! Cada handler extrae la request, valida la forma, invoca al servicio de
-//! dominio y mapea la respuesta. La lógica de negocio vive en
-//! `services/identity/`.
 
 use std::net::SocketAddr;
 
@@ -25,10 +20,6 @@ use crate::{
     },
 };
 
-/// Crea el primer usuario del sistema (Director de facto).
-///
-/// Idempotente: si ya existe al menos un usuario responde `409 bootstrap_done`.
-/// No devuelve token: el cliente inicia sesión después.
 #[debug_handler]
 async fn bootstrap(
     State(ctx): State<AppContext>,
@@ -43,10 +34,6 @@ async fn bootstrap(
         .json(BootstrapResponse::new(&user, role))
 }
 
-/// Inicia sesión y devuelve un JWT con claims tipados (`sub`, `username`,
-/// `email`, `role`, `employee_id`).
-///
-/// `identifier` acepta el email o el alias de acceso (`username`).
 #[debug_handler]
 async fn login(
     State(ctx): State<AppContext>,
@@ -73,8 +60,6 @@ async fn login(
     }
 }
 
-/// Solo se contabilizan los fallos de credenciales: un error de BD o de firma
-/// del JWT no debe consumir el presupuesto de intentos del usuario.
 fn is_failed_credential(error: &Error) -> bool {
     match error {
         Error::Unauthorized(_) => true,
@@ -89,8 +74,6 @@ fn is_failed_credential(error: &Error) -> bool {
     }
 }
 
-/// Genera un token de recuperación y envía el email (mailer stub en dev/test).
-/// Nunca revela si el email existe.
 #[debug_handler]
 async fn forgot(
     State(ctx): State<AppContext>,
@@ -100,7 +83,6 @@ async fn forgot(
     format::json(())
 }
 
-/// Restablece la contraseña con el token de recuperación.
 #[debug_handler]
 async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
     params.validate().map_err(errors::validation_error)?;
@@ -108,14 +90,11 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
     format::json(())
 }
 
-/// Devuelve el usuario autenticado a partir de los claims tipados.
 #[debug_handler]
 async fn current(user: CurrentUser, State(ctx): State<AppContext>) -> Result<Response> {
     format::json(auth_service::current(&ctx, user.0.sub, &user.0.role).await?)
 }
 
-/// Cambia la contraseña del usuario autenticado. No invalidar el JWT en curso:
-/// el interceptor de sesión solo cierra sesión con `401`.
 #[debug_handler]
 async fn change_password(
     State(ctx): State<AppContext>,
@@ -127,15 +106,11 @@ async fn change_password(
     format::json(())
 }
 
-/// Estado público para el asistente de configuración del frontend.
-///
-/// No exige JWT: solo expone booleanos y metadatos del encabezado del plantel.
 #[debug_handler]
 async fn public_context(State(ctx): State<AppContext>) -> Result<Response> {
     format::json(auth_service::public_context(&ctx).await?)
 }
 
-/// Logo del plantel servido públicamente para el encabezado del asistente.
 #[debug_handler]
 async fn public_logo(State(ctx): State<AppContext>, headers: HeaderMap) -> Result<Response> {
     let profile = cache::cached(&ctx).await?;

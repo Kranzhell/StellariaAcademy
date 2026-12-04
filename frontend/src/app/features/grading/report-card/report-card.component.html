@@ -69,7 +69,6 @@
     </p>
   }
 
-  <!-- Celda reutilizable por la tabla de escritorio y las tarjetas móviles. -->
   <ng-template #gradeCell let-cell>
     @switch (cell.kind) {
       @case ('ebra') {
@@ -160,7 +159,6 @@
         </div>
       </div>
 
-      <!-- Vista documento (≥768px): tabla accesible con primera columna fija. -->
       <div class="stl-desktop-doc">
         <table class="stl-report-table" data-testid="report-card-table">
           <caption class="sr-only">
@@ -198,7 +196,6 @@
         </table>
       </div>
 
-      <!-- Móvil (<768px): una tarjeta por materia, acciones apiladas. -->
       <div class="stl-mobile-doc">
         @for (row of rows(card); track row.subject.course_subject_id) {
           <article class="stl-mobile-subject">

@@ -40,14 +40,6 @@ import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// EmployeeDetailComponent
-// =============================================================================
-// Vista de lectura de un empleado con edición (PATCH) y borrado
-// lógico. Renderiza la persona anidada como sub-card. `employee_type`
-// es inmutable desde la UI (cambiar el tipo de un empleado activo es
-// un workflow administrativo, no un edit de campos libres).
-// =============================================================================
 
 const EMPLOYEE_TYPE_LABEL: Record<string, string> = {
   teacher: 'Docente',
@@ -113,16 +105,13 @@ export class EmployeeDetailComponent {
   protected readonly notFound = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
-  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
 
-  /** Modal reutilizable de datos personales (persona vinculada). */
   protected readonly personEditOpen = signal(false);
 
-  // ── Confirmación de cambio de tipo (altera el rol de acceso) ─────────────
 
   protected readonly typeChangeOpen = signal(false);
   protected readonly typeChangeSubmitting = signal(false);
@@ -137,7 +126,6 @@ export class EmployeeDetailComponent {
     ended_on: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Acceso al sistema (cuenta vinculada al empleado) ──
 
   protected readonly account = signal<UserResponse | null>(null);
   protected readonly accountLoading = signal(false);
@@ -160,10 +148,8 @@ export class EmployeeDetailComponent {
   protected readonly resetPasswordError = signal<string | null>(null);
   protected readonly resetPasswordFormId = 'reset-employee-password-form';
 
-  /** Clave de un solo uso: mientras tiene valor se muestra el diálogo de éxito. */
   protected readonly temporaryPassword = signal<string | null>(null);
 
-  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);

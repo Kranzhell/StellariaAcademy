@@ -23,7 +23,6 @@
   <main class="stl-create-card">
     <stl-wizard-steps [steps]="steps" [currentIndex]="currentStep()" />
 
-    <!-- Paso 1: estudiante (documento opcional) -->
     @if (currentStep() === 0) {
       <section class="flex flex-col gap-5">
         <div>
@@ -107,7 +106,6 @@
       </section>
     }
 
-    <!-- Paso 2: representantes (RBAC condicional) -->
     @else if (currentStep() === 1) {
       <section class="flex flex-col gap-5">
         <div>
@@ -375,7 +373,6 @@
       </section>
     }
 
-    <!-- Paso 3: matrícula y resumen de inscripción -->
     @else {
       <section class="flex flex-col gap-5">
         <div>

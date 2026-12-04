@@ -1,24 +1,6 @@
-/* Hallmark · macrostructure: Ecosystem Index · tone: warm-neutral · anchor hue: 270 (brand-purple) */
 import { Component, ElementRef, Input, ViewChild, computed, forwardRef, signal } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 
-// =============================================================================
-// TextInputComponent
-// =============================================================================
-// Input de texto base reutilizable. Implementa ControlValueAccessor para
-// enchufarlo en formularios reactivos via formControlName o [formControl].
-// Cubre los estados visuales default / focus / error / disabled / required
-// sin escribir CSS por componente consumidor. Etiqueta, helper text y a11y
-// (aria-describedby, aria-invalid, label enlazado por for/id) automaticos.
-//
-// Con `type="number"` el CVA emite `number | null` (vacío o inválido → null)
-// para que los FormControl numéricos del backend no reciban strings.
-//
-// Los estados `invalid` y `touched` se aceptan como inputs desde el padre
-// (que tiene acceso al FormControl). Esto evita el ciclo de inyeccion
-// ControlValueAccessor <-> NgControl y mantiene el componente trivialmente
-// testeable.
-// =============================================================================
 
 @Component({
   selector: 'stl-text-input',
@@ -50,7 +32,6 @@ export class TextInputComponent implements ControlValueAccessor {
   @ViewChild('input', { static: true })
   private inputRef!: ElementRef<HTMLInputElement>;
 
-  /** Hook limpio para directivas de formato que operan sobre el `<input>` real. */
   get nativeInput(): HTMLInputElement {
     return this.inputRef.nativeElement;
   }

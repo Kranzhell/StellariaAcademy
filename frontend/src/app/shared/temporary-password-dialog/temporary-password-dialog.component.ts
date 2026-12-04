@@ -12,14 +12,6 @@ import {
 import { copyToClipboard } from '@core/utils/clipboard.util';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// TemporaryPasswordDialogComponent
-// =============================================================================
-// Estado de éxito compartido por las tres altas/resets: muestra la clave
-// temporal una sola vez en `tabular-nums`, botón Copiar (con fallback HTTP LAN)
-// y el aviso de que el sistema exigirá cambiarla al entrar. El cierre limpio
-// notifica al padre para que refresque la vista.
-// =============================================================================
 
 @Component({
   selector: 'stl-temporary-password-dialog',

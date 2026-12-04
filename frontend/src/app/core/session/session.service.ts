@@ -4,27 +4,13 @@ import { computed, signal } from '@angular/core';
 import { Permission, Role, roleHasPermission } from '@core/auth/permissions';
 import { LoginResponse } from '@features/identity/identity.types';
 
-// =============================================================================
-// SessionService
-// =============================================================================
-// Token y datos de sesion viven en signals y se persisten en `sessionStorage`
-// (clave `stellaria.session.v1`) para que recargar la pagina (F5) no expulse
-// al usuario. sessionStorage muere al cerrar la pestana, a diferencia de
-// localStorage, que sobreviviria entre sesiones de navegacion.
-//
-// Al hidratar se descarta cualquier sesion ya expirada. El token sigue siendo
-// legible por scripts (XSS), pero la frontera de seguridad real es el backend:
-// cada request se revalida con el JWT y el RBAC del servidor.
-// =============================================================================
 
 const STORAGE_KEY = 'stellaria.session.v1';
 
 interface PersistedSession {
   readonly token: string;
   readonly user: SessionUser;
-  /** ISO 8601. */
   readonly expiresAt: string;
-  /** El backend exige cambiar la contraseña antes de usar la API. */
   readonly mustChangePassword?: boolean;
 }
 
@@ -68,14 +54,12 @@ export class SessionService {
     this.persist();
   }
 
-  /** El interceptor lo activa si otra pestaña recibe un reset administrativo. */
   markMustChangePassword(): void {
     if (!this.isLoggedIn()) return;
     this._mustChangePassword.set(true);
     this.persist();
   }
 
-  /** Tras cambiar la clave la sesión queda habilitada sin nuevo login. */
   clearMustChangePassword(): void {
     this._mustChangePassword.set(false);
     this.persist();
@@ -94,7 +78,6 @@ export class SessionService {
     return r !== undefined && roleHasPermission(r, permission);
   }
 
-  /** Alias legible para templates/componentes: `session.can(Permission.X)`. */
   can(permission: Permission): boolean {
     return this.hasPermission(permission);
   }

@@ -1,9 +1,3 @@
-//! Casos de uso de matrículas: inscripciones de estudiantes en cursos.
-//!
-//! Reglas: el año debe estar `planned` o `active` (nunca `closed`), la
-//! pre-inscripción en `planned` nace `active`, se respetan cupos y la unicidad
-//! de matrícula vigente por estudiante/año. La máquina de estados exige
-//! `withdrawal_date` al pasar a `withdrawn` (se fija a hoy si no se envía).
 
 use std::collections::HashMap;
 
@@ -40,15 +34,6 @@ use crate::{
     },
 };
 
-/// Crea una matrícula. En un año `planned` equivale a una pre-inscripción y
-/// nace directo con `status = active`.
-///
-/// # Errors
-///
-/// `404` si el estudiante o el curso no existen; `400` si `school_year_id` no
-/// coincide con el curso; `409 school_year_closed`; `409
-/// student_already_enrolled_in_year` / `409 student_already_enrolled_in_course`;
-/// `409 course_capacity_exceeded`.
 pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<EnrollmentResponse> {
     let student = students::Model::find_active_by_id(&ctx.db, req.student_id).await?;
     let (course, _level) = load_course_with_level(&ctx.db, req.course_id).await?;
@@ -75,20 +60,11 @@ pub async fn create(ctx: &AppContext, req: &CreateEnrollmentRequest) -> Result<E
     ))
 }
 
-/// Matrícula creada dentro de la transacción, con el curso resuelto.
 pub(crate) struct CreatedEnrollment {
     pub model: Model,
     pub course: courses::Model,
 }
 
-/// Inserta una matrícula en una transacción ya abierta. La usan el alta suelta
-/// y `POST /students/full` sin abrir una transacción anidada.
-///
-/// # Errors
-///
-/// `404` si el estudiante o el curso no existen; `409 school_year_closed`;
-/// `409 student_already_enrolled_in_year` /
-/// `409 student_already_enrolled_in_course` / `409 course_capacity_exceeded`.
 pub(crate) async fn create_in_txn(
     txn: &DatabaseTransaction,
     student_id: Uuid,
@@ -101,7 +77,6 @@ pub(crate) async fn create_in_txn(
     let (course, _level) = load_course_with_level(txn, course_id).await?;
     ensure_year_open(txn, course.school_year_id).await?;
 
-    // Serializa los controles de cupo del curso entre peticiones concurrentes.
     courses::Entity::find_by_id(course.id)
         .lock_exclusive()
         .one(txn)
@@ -149,12 +124,6 @@ pub(crate) async fn create_in_txn(
     Ok(CreatedEnrollment { model, course })
 }
 
-/// Lista matrículas vivas paginadas con filtros por estudiante, año, curso y
-/// estado.
-///
-/// # Errors
-///
-/// `400` si el estado no es oficial.
 pub async fn list(
     ctx: &AppContext,
     query: &ListEnrollmentsQuery,
@@ -198,12 +167,6 @@ pub async fn list(
     }))
 }
 
-/// Devuelve una matrícula viva por id. Con `visible` (docente) fuera de su
-/// alcance responde `404`.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrada o queda fuera del alcance docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -232,13 +195,6 @@ pub async fn get(
     ))
 }
 
-/// Actualiza el estado y/o la fecha de retiro de una matrícula.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`; `400` si las fechas o el
-/// estado no son válidos; `409 enrollment_invalid_status_transition` desde un
-/// estado terminal; `409 student_already_enrolled_in_year` al reactivar.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -329,11 +285,6 @@ pub async fn update(
     ))
 }
 
-/// Aplica soft-delete a una matrícula viva (libera el cupo del curso).
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let enrollment = Model::find_live_by_id(&ctx.db, id).await?;
     let course = load_course_any(&ctx.db, enrollment.course_id).await?;
@@ -345,8 +296,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Estados desde los que no se permite transicionar. `promoted` no es terminal:
-/// un estudiante promovido puede repetir el año (`repeating`).
 fn is_terminal_status(status: EnrollmentStatus) -> bool {
     matches!(
         status,
@@ -364,7 +313,6 @@ fn student_already_enrolled_in_year() -> Error {
     )
 }
 
-/// Traduce las violaciones de los índices únicos de matrículas.
 fn map_enrollment_unique(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_enrollments_one_current_per_student_year") => student_already_enrolled_in_year(),

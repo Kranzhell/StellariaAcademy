@@ -4,7 +4,6 @@ import { NgControl } from '@angular/forms';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { applyFormatted } from './mask-utils';
 
-/** Normaliza RIF y códigos DEA: mayúsculas, letras, dígitos y guiones. */
 @Directive({
   selector: '[stlCodeMask]',
   standalone: true,

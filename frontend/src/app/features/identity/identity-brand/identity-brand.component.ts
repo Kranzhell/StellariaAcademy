@@ -2,20 +2,7 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
 
 import { environment } from '@env/environment';
 
-// =============================================================================
-// IdentityBrandComponent
-// =============================================================================
-// Identidad del plantel en las pantallas públicas: escudo real (cuando el
-// `public-context` trae logo), escudo SVG de respaldo y nombre real del
-// colegio con fallback limpio a «Stellaria Academy».
-// =============================================================================
 
-/**
- * `logo_url` llega del backend como ruta absoluta `/api/v1/auth/public-logo`.
- * Con el servidor único (apiBaseUrl relativo) se usa tal cual; en desarrollo,
- * donde la SPA y la API están en puertos distintos, se añade SOLO el origin
- * de la API. Nunca se duplica el prefijo `/api/v1`.
- */
 export function resolvePublicAssetUrl(url: string): string {
   if (/^https?:\/\//i.test(url)) {
     return url;

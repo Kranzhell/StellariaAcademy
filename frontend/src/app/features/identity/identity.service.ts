@@ -18,23 +18,11 @@ import {
   UserPage,
 } from './identity.types';
 
-// =============================================================================
-// IdentityService
-// =============================================================================
-// Cliente HTTP del feature identity. Mantiene una sola responsabilidad:
-// serializar requests contra /auth/* y devolver Observables tipados. NO
-// guarda estado de sesion; eso es trabajo de SessionService. Tras un
-// login exitoso, el componente llama session.start(response) por su
-// cuenta para mantener el acoplamiento explicito.
-// =============================================================================
 
 @Service()
 export class IdentityService {
   private readonly http = inject(HttpClient);
 
-  /** Contexto público (sin JWT): estado del alta inicial, SMTP e identidad.
-   * Acepta tanto `snake_case` (contrato Rust) como `camelCase` por si un
-   * proxy intermedia transforma las claves. */
   publicContext(): Observable<PublicContext> {
     type Raw = Partial<PublicContext> & {
       smtpConfigured?: boolean;
@@ -71,23 +59,15 @@ export class IdentityService {
     return this.http.post<void>('/auth/reset', request);
   }
 
-  /** `GET /auth/current` — perfil completo del usuario autenticado. */
   current(): Observable<CurrentUserProfile> {
     return this.http.get<CurrentUserProfile>('/auth/current');
   }
 
-  /**
-   * `POST /auth/change-password` — el JWT permanece vigente (sin logout).
-   * Errores esperados: `invalid_current_password`, `password_not_changed` y
-   * `validation_error` (todos 400; ver componente para los textos de usuario).
-   */
   changePassword(request: ChangePasswordRequest): Observable<void> {
     return this.http.post<void>('/auth/change-password', request);
   }
 
-  // ── Administración de cuentas (Director / Coordinador) ────────────────
 
-  /** `GET /users`: búsqueda, filtro de estado y paginación resueltos en servidor. */
   listUsers(params?: ListUsersParams): Observable<UserPage> {
     return this.http.get<UserPage>('/users', {
       params: this.buildParams(params),
@@ -98,7 +78,6 @@ export class IdentityService {
     return this.http.post<TemporaryPasswordResponse>('/users', request);
   }
 
-  /** El backend genera la clave: no se envía ningún body. */
   resetUserPassword(userId: string): Observable<TemporaryPasswordResponse> {
     return this.http.post<TemporaryPasswordResponse>(`/users/${userId}/reset-password`, null);
   }

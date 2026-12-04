@@ -1,9 +1,3 @@
-//! Planificación pura de la promoción de un año escolar completo (ADR-0027).
-//!
-//! `plan` es una función determinista: recibe todo precargado en `PromotionInput`
-//! y no toca la base de datos ni HTTP. La vista previa la ejecuta sobre la
-//! conexión normal y el `POST` la recalcula dentro de la transacción, de modo
-//! que lo anunciado es lo aplicado. Cero consultas por estudiante.
 
 use std::collections::{HashMap, HashSet};
 
@@ -33,7 +27,6 @@ use crate::{
     views::enrollments::enrollment_status_to_str,
 };
 
-/// Identidad de un nivel académico, por `(etapa, número)` y no por nombre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LevelRef {
     pub id: Uuid,
@@ -41,7 +34,6 @@ pub(crate) struct LevelRef {
     pub level_number: i16,
 }
 
-/// Curso destino con la información mínima para asignar y controlar cupo.
 #[derive(Debug, Clone)]
 pub(crate) struct CourseSlot {
     pub id: Uuid,
@@ -51,18 +43,15 @@ pub(crate) struct CourseSlot {
     pub active_enrollments: u64,
 }
 
-/// Matrícula candidata del año origen (ya filtrada por año y no borrada).
 #[derive(Debug, Clone)]
 pub(crate) struct Candidate {
     pub enrollment_id: Uuid,
     pub student_id: Uuid,
-    /// `Apellidos, Nombres`: clave de orden estable para el reparto equilibrado.
     pub student_name: String,
     pub status: EnrollmentStatus,
     pub course_id: Uuid,
 }
 
-/// Todo lo que el planificador necesita, precargado en consultas agregadas.
 #[derive(Debug, Default)]
 pub(crate) struct PromotionInput {
     pub source_school_year_id: Uuid,
@@ -71,14 +60,11 @@ pub(crate) struct PromotionInput {
     pub source_courses: HashMap<Uuid, CourseSlot>,
     pub target_courses: Vec<CourseSlot>,
     pub candidates: Vec<Candidate>,
-    /// Estudiantes que ya tienen matrícula viva en el año destino.
     pub live_student_ids: HashSet<Uuid>,
-    /// Re-mapeados revisados en la tabla de la preview: matrícula → curso.
     pub overrides: HashMap<Uuid, Uuid>,
     pub auto_expand_capacity: bool,
 }
 
-/// Por qué una matrícula no entra en el lote (texto estable para el DTO).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SkipReason {
     IneligibleStatus,
@@ -93,14 +79,12 @@ impl SkipReason {
         match self {
             Self::IneligibleStatus => "ineligible_status",
             Self::AlreadyEnrolled => "already_enrolled",
-            // Incluye el `promoted` de 6.º Grado: dato cerrado que no se auto-muta.
             Self::NotPromotableLevel => "not_promotable_level",
             Self::NoTargetCourse => "no_target_course",
         }
     }
 }
 
-/// Cómo se eligió el curso destino (texto estable para la auditoría y la UI).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MappingReason {
     SameSection,
@@ -140,7 +124,6 @@ pub(crate) struct SkippedEnrollment {
     pub reason: SkipReason,
 }
 
-/// Cupo de un curso destino que recibe estudiantes del lote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CourseCapacity {
     pub course_id: Uuid,
@@ -163,7 +146,6 @@ pub(crate) struct YearPromotionPlan {
 }
 
 impl YearPromotionPlan {
-    /// Cursos cuyo cupo debe ampliarse cuando `auto_expand_capacity` está activo.
     #[must_use]
     pub(crate) fn expanded_capacities(&self) -> Vec<&CourseCapacity> {
         self.capacities
@@ -177,7 +159,6 @@ fn normalized_section(section: &str) -> String {
     section.trim().to_ascii_uppercase()
 }
 
-/// `U` primero, después `A`..`Z`, por último secciones legadas.
 fn section_order(section: &str) -> (u8, String) {
     let normalized = normalized_section(section);
     if normalized == "U" {
@@ -198,7 +179,6 @@ fn push_skip(plan: &mut YearPromotionPlan, candidate: &Candidate, reason: SkipRe
     });
 }
 
-/// Calcula el plan sin escribir nada. Orden y reparto son deterministas.
 #[must_use]
 pub(crate) fn plan(input: &PromotionInput) -> YearPromotionPlan {
     let mut target_courses = input.target_courses.clone();
@@ -339,13 +319,6 @@ pub(crate) fn plan(input: &PromotionInput) -> YearPromotionPlan {
     result
 }
 
-/// Carga todo lo que el planificador necesita en consultas agregadas.
-///
-/// # Errors
-///
-/// `404` si algún año no existe; `409 source_year_not_closed` si el origen
-/// sigue abierto; `409 school_year_closed` si el destino está cerrado; cualquier
-/// fallo de base de datos.
 pub(crate) async fn load_input(
     db: &impl ConnectionTrait,
     target_id: Uuid,
@@ -543,11 +516,6 @@ fn capacity_summary(capacity: &CourseCapacity) -> PromoteYearCourseSummary {
     }
 }
 
-/// Vista previa de solo lectura. No muta ninguna fila.
-///
-/// # Errors
-///
-/// Los mismos que [`load_input`].
 pub async fn preview(
     ctx: &AppContext,
     target_id: Uuid,
@@ -598,13 +566,6 @@ pub async fn preview(
     })
 }
 
-/// Aplica la promoción de año en una sola transacción con el año destino
-/// bloqueado. La matrícula origen no se modifica.
-///
-/// # Errors
-///
-/// Los mismos que [`load_input`], más `409 course_capacity_exceeded` si no hay
-/// cupo y `auto_expand_capacity` es `false`, o cualquier fallo de inserción.
 pub async fn promote_year(
     ctx: &AppContext,
     target_id: Uuid,
@@ -628,8 +589,6 @@ pub async fn promote_year(
         ));
     }
 
-    // La ampliación ocurre dentro de la misma transacción que las matrículas:
-    // si falla cualquiera, se revierte el cupo y todo el lote.
     let mut expanded_courses = Vec::new();
     if req.auto_expand_capacity {
         for capacity in plan.expanded_capacities() {

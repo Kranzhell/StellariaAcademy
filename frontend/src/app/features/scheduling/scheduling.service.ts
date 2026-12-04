@@ -10,19 +10,6 @@ import {
   UpdateScheduleSlotInput,
 } from './scheduling.types';
 
-// =============================================================================
-// SchedulingService
-// =============================================================================
-// Cliente HTTP de horarios: 2 listados/gets y 3 escrituras de bloques. El
-// módulo de Aulas se retiró en ADR-0022; sus rutas ya no existen en el backend.
-//
-// El docente (Teacher) ve los slots donde tiene teacher_assignments activas o
-// es guía de la sección: el backend filtra por TeacherScope y la UI solo
-// renderiza lo que devuelve.
-//
-// Los códigos estables de conflicto (curso, docente) se mapean en el frontend
-// via scheduleOverlapCopy() (exportado en scheduling.types.ts).
-// =============================================================================
 
 @Service()
 export class SchedulingService {

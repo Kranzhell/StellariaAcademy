@@ -4,13 +4,6 @@ import { ToastService, ToastTone } from './toast.service';
 import { IconComponent } from '@shared/icon/icon.component';
 import type { IconName } from '@shared/icon/icon.registry';
 
-// =============================================================================
-// ToastContainerComponent
-// =============================================================================
-// Region viva de notificaciones. Se monta una sola vez en el shell.
-// `role="status"` + `aria-live="polite"` para lectores de pantalla; los
-// errores llevan ademas `role="alert"` por su urgencia.
-// =============================================================================
 
 @Component({
   selector: 'stl-toast-container',

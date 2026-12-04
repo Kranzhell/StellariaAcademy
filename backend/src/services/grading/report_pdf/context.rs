@@ -1,8 +1,3 @@
-//! Contratos de datos del boletín PDF.
-//!
-//! Un único contexto alimenta la plantilla Typst tanto para el boletín
-//! individual como para el lote de una sección. Los textos institucionales y
-//! la escala viven en la plantilla; aquí solo se resuelven datos del dominio.
 
 use std::collections::{HashMap, HashSet};
 
@@ -30,7 +25,6 @@ use crate::{
     },
 };
 
-/// Membrete configurable que la plantilla pinta en cada boletín.
 #[derive(Debug, Clone, Serialize)]
 pub struct InstitutionContext {
     pub country_header: String,
@@ -40,7 +34,6 @@ pub struct InstitutionContext {
     pub dea_code: Option<String>,
     pub location: Option<String>,
     pub has_logo: bool,
-    /// Ruta virtual del logo en el `World` Typst, vacía si no hay logo.
     pub logo_path: String,
 }
 
@@ -62,20 +55,15 @@ impl From<&CachedSchoolProfile> for InstitutionContext {
     }
 }
 
-/// Documento completo que consume `boletin.typ`.
 #[derive(Debug, Serialize)]
 pub struct PdfData {
-    /// Fecha del reporte en `dd/mm/yyyy`.
     pub date: String,
     pub institution: InstitutionContext,
-    /// Un elemento por estudiante; la plantilla los separa con `pagebreak`.
     pub reports: Vec<ReportContext>,
 }
 
-/// Boletín de un estudiante.
 #[derive(Debug, Serialize)]
 pub struct ReportContext {
-    /// `"parcial"` (Momento 1/2) o `"final"` (Momento 3).
     pub kind: &'static str,
     pub student_name: String,
     pub student_document: String,
@@ -89,34 +77,26 @@ pub struct ReportContext {
     pub teacher_document: String,
     pub director_name: String,
     pub director_document: String,
-    /// Literal final en Primaria, "Promovido(a)" en Preescolar; `"—"` si falta.
     pub final_value: String,
-    /// Código escolar, usado para el nombre de archivo del boletín individual.
     pub student_code: String,
-    /// Número de lapso (1, 2 o 3), usado para el nombre de archivo.
     pub term_number: i16,
-    /// `""`, `"compact"` o `"strong"` según el número de materias.
     pub compact: &'static str,
     pub subjects: Vec<SubjectContext>,
 }
 
-/// Bloque de una materia, ordenado por `report_card_order` y nombre.
 #[derive(Debug, Serialize)]
 pub struct SubjectContext {
     pub name: String,
     pub indicators: Vec<IndicatorContext>,
-    /// Solo Preescolar: observación del lapso.
     pub observation: Option<String>,
 }
 
-/// Fila de la tabla "Competencias / Proceso".
 #[derive(Debug, Clone, Serialize)]
 pub struct IndicatorContext {
     pub label: String,
     pub value: String,
 }
 
-/// Datos compartidos por todos los boletines de un mismo curso y lapso.
 struct ReportBase {
     course: courses::Model,
     level: crate::models::_entities::academic_levels::Model,
@@ -130,31 +110,20 @@ struct ReportBase {
     subjects: Vec<crate::models::_entities::subjects::Model>,
 }
 
-/// Matrícula con el estudiante y la persona ya resueltos por el join.
 type Member<'a> = (
     &'a enrollments::Model,
     &'a students::Model,
     &'a people::Model,
 );
 
-/// Datos del bloque precargados en un número fijo de consultas. El armado de
-/// cada boletín es solo búsqueda en memoria: no hay consultas dentro del bucle.
-/// El boletín individual usa exactamente el mismo camino con un solo miembro.
 struct BatchData {
     indicators: HashMap<(Uuid, Uuid), Vec<(i32, IndicatorContext)>>,
     observations: HashMap<(Uuid, Uuid), String>,
-    /// Notas EBRA válidas de los 3 lapsos, solo para el literal integral.
     scores: HashMap<(Uuid, Uuid), Vec<Decimal>>,
     final_values: HashMap<Uuid, String>,
 }
 
 impl BatchData {
-    /// Precarga notas, observaciones y definitivas **solo** de las matrículas
-    /// del bloque (≤ `MAX_BATCH_REPORT_CARDS`), nunca del curso completo.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla alguna de las consultas de precarga.
     async fn load(
         db: &impl ConnectionTrait,
         base: &ReportBase,
@@ -301,12 +270,6 @@ impl BatchData {
     }
 }
 
-/// Construye el boletín de una matrícula.
-///
-/// # Errors
-///
-/// `404` si no existen la matrícula, el curso o el lapso; error de BD en
-/// cualquier consulta.
 pub async fn for_enrollment(
     ctx: &AppContext,
     enrollment_id: Uuid,
@@ -337,13 +300,6 @@ pub async fn for_enrollment(
     })
 }
 
-/// Construye el lote de una sección, ordenado por apellidos, nombres y `id`.
-///
-/// # Errors
-///
-/// `409 course_no_active_enrollments` si la sección no tiene matrículas activas;
-/// el resto de errores igual que [`for_enrollment`]. Falla en cuanto un registro
-/// no se puede construir: nunca se entregan boletines incompletos.
 pub async fn for_course(
     ctx: &AppContext,
     course_id: Uuid,
@@ -462,9 +418,6 @@ async fn build_base(
     })
 }
 
-/// Ensambla un `ReportContext` a partir de los datos precargados. Sin acceso a
-/// BD: el boletín individual y el lote comparten esta función, por lo que el
-/// resultado es idéntico por construcción.
 fn assemble_report(
     base: &ReportBase,
     enrollment: &enrollments::Model,
@@ -486,7 +439,6 @@ fn assemble_report(
             .map(|(_, indicator)| indicator.clone())
             .collect();
         subject_contexts.push(SubjectContext {
-            // Solo se cambia el texto inyectado; `boletin.typ` no se toca.
             name: course_subject.display_name(subject),
             indicators,
             observation: if primary {

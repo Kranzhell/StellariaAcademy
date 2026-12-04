@@ -28,16 +28,6 @@ import { SelectOption } from '@shared/select/select.component';
 import { GradingService } from './grading.service';
 import { MyScopeResponse, TermEvalSummary } from './grading.types';
 
-// =============================================================================
-// GradingScopeService
-// =============================================================================
-// Fuentes de los selectores de calificaciones:
-// - Docente (`teacher`): `GET /my-scope` (asignaciones activas + secciones
-//   guiadas). `can_write` distingue escritura de `via_homeroom_view` (solo
-//   lectura).
-// - Roles globales: catálogos completos (`/courses`, `/courses/{id}/subjects`,
-//   `/academic-years/{id}/terms`), sin recorte.
-// =============================================================================
 
 export interface ScopeSubject {
   readonly id: string;
@@ -47,7 +37,6 @@ export interface ScopeSubject {
   readonly can_write: boolean;
   readonly via_homeroom_view: boolean;
   readonly terms: readonly TermEvalSummary[];
-  /** Opcionales: la vista de auditoría los completa con el resumen de notas. */
   readonly is_specialty?: boolean;
   readonly teacher_name?: string | null;
 }
@@ -56,9 +45,7 @@ export interface ScopeCourse {
   readonly id: string;
   readonly label: string;
   readonly school_year_id: string | null;
-  /** Estado del año del curso, cuando el contrato lo expone. */
   readonly school_year_status?: string | null;
-  /** Metadatos del mismo helper que agrupa boletines, planilla y horarios. */
   readonly level_name?: string | null;
   readonly level_number?: number | null;
   readonly stage?: string | null;
@@ -78,8 +65,6 @@ const REPLAY = { bufferSize: 1, refCount: false } as const;
 @Service()
 export class GradingScopeService {
   constructor() {
-    // Un servicio root sobrevive a logout/login: detectar el cambio de usuario
-    // evita devolver el alcance cacheado del usuario anterior.
     effect(() => {
       const id = this.session.user()?.id ?? null;
       if (id !== this.lastUserId) {
@@ -100,24 +85,14 @@ export class GradingScopeService {
 
   readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
 
-  /** Snapshot local para el Shell: se renueva al cambiar de usuario. */
   private readonly scopeSnapshot = signal<MyScopeResponse | null>(null);
 
-  /**
-   * `getMyScope` se re-suscribe cada vez que cambia la sesión. El servicio es
-   * root y sobrevive a logout/login: un `shareReplay` construido una sola vez
-   * devolvería el alcance del usuario anterior (race condition). Errores →
-   * alcance vacío para no bloquear la navegación con un 403 fantasma.
-   */
   private readonly sessionChanges = new Subject<void>();
   private lastUserId: string | null = this.session.user()?.id ?? null;
 
-  /** `startWith` mantiene la primera petición síncrona (contrato de los specs). */
   private readonly myScope$ = this.sessionChanges.pipe(
     startWith(undefined),
     switchMap(() => {
-      // Los roles globales usan catálogos: no deben generar una petición
-      // /my-scope innecesaria (y el Shell no necesita isHomeroom para ellos).
       if (this.session.role() !== Role.Teacher) {
         return of<MyScopeResponse>({ stages: [], course_subjects: [], is_homeroom: false });
       }
@@ -130,21 +105,14 @@ export class GradingScopeService {
     shareReplay(REPLAY),
   );
 
-  /** true solo para el Docente Guía del año activo (derivado en backend). */
   readonly isHomeroom = computed(() => this.scopeSnapshot()?.is_homeroom === true);
 
-  // page_size explícito: el tope por defecto de 20 páginas pasa a 2.000 cursos
-  // y no se truncan los catálogos de veinte años de historia.
   private readonly catalogCourses$ = fetchAllPages((page) =>
     this.enrollment.listCourses({ page, page_size: 100 }),
   ).pipe(shareReplay(REPLAY));
 
-  /** Cursos disponibles para el rol actual. */
   courseOptions(): Observable<ScopeCourse[]> {
     if (this.isTeacher()) {
-      // `myScope$` se mantiene vivo para la sesión (shareReplay sobre un
-      // Subject): estos consumidores puntuales deben completar con el primer
-      // valor, o un forkJoin se queda esperando para siempre.
       return this.myScope$.pipe(
         take(1),
         map((scope) => {
@@ -174,11 +142,6 @@ export class GradingScopeService {
     );
   }
 
-  /**
-   * Cursos con boletín disponible. `my-scope` no expone el cargo de guía, así
-   * que para el docente se usa `/courses` (ya recortado en servidor) y se
-   * filtra por `homeroom_teacher_id`: el boletín integral es solo de su sección.
-   */
   reportCardCourseOptions(): Observable<ScopeCourse[]> {
     const employeeId = this.session.user()?.employee_id;
     return this.catalogCourses$.pipe(
@@ -192,7 +155,6 @@ export class GradingScopeService {
     );
   }
 
-  /** Etiquetas y grupos calculados una sola vez con el helper compartido. */
   private toScopeCourses(courses: CourseSelectInput[]): ScopeCourse[] {
     const byId = new Map(courses.map((course) => [course.id, course]));
     return courseSelectOptions(courses).flatMap((option) => {
@@ -210,7 +172,6 @@ export class GradingScopeService {
     });
   }
 
-  /** Materias de un curso. Para docente, solo las de su alcance. */
   courseSubjects(courseId: string): Observable<ScopeSubject[]> {
     if (this.isTeacher()) {
       return this.myScope$.pipe(

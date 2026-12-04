@@ -4,7 +4,6 @@ import { NgControl } from '@angular/forms';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { applyFormatted } from './mask-utils';
 
-/** Fuerza un entero (opcionalmente acotado) en el FormControl y en la vista. */
 @Directive({
   selector: '[stlIntegerMask]',
   standalone: true,

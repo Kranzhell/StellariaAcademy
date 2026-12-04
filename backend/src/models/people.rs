@@ -1,8 +1,3 @@
-//! Queries del directorio: personas.
-//!
-//! Solo consultas, scopes y normalización de persistencia. La orquestación
-//! (crear persona + rol, validar duplicados de negocio) vive en
-//! `services/directory/`.
 
 pub use super::_entities::people::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, paginate as paginate_query};
@@ -29,10 +24,6 @@ impl ActiveModelBehavior for ActiveModel {
     }
 }
 
-/// Normaliza un número de documento según su tipo antes de validar/persistir:
-///
-/// * `V`/`E` (cédula): solo dígitos (sin puntos, guiones ni espacios).
-/// * `P` (pasaporte): `trim` + mayúsculas.
 #[must_use]
 pub fn normalize_document(document_type: DocumentType, raw: &str) -> String {
     match document_type {
@@ -42,11 +33,6 @@ pub fn normalize_document(document_type: DocumentType, raw: &str) -> String {
 }
 
 impl Model {
-    /// Busca una persona activa (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -55,15 +41,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca personas activas por documento exacto o por texto libre.
-    ///
-    /// Con documento se compara el valor normalizado (el mismo que se
-    /// persiste). Con `q` se busca por nombre, apellido o documento con
-    /// `ILIKE`. El orden final y el límite de 10 los aplica el servicio.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn search(
         db: &impl ConnectionTrait,
         document_type: Option<DocumentType>,
@@ -101,11 +78,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista personas activas paginadas por apellido y nombre.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active(
         db: &DatabaseConnection,
         query: &PaginationQuery,

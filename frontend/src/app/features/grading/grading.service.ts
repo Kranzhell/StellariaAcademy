@@ -22,21 +22,11 @@ import {
   VoidGradeBody,
 } from './grading.types';
 
-// =============================================================================
-// GradingService — contrato Fase 6b
-// =============================================================================
-// Evaluaciones y notas se direccionan por `course_subject` (lectura/escritura
-// de evaluaciones), por `evaluation` (notas) y por `course_subject` (resultados
-// de lapso y anuales). El backend aplica `TeacherScope`: la guía solo lee y las
-// respuestas de listado traen `via_homeroom_view`. El boletín se consulta por
-// matrícula; el gradebook y el alcance exponen `can_write` por materia.
-// =============================================================================
 
 @Service()
 export class GradingService {
   private readonly http = inject(HttpClient);
 
-  // ── Evaluations ────────────────────────────────────────────────────────────
 
   listEvaluations(
     courseSubjectId: string,

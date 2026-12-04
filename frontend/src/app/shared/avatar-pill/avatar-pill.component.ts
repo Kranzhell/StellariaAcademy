@@ -1,20 +1,5 @@
 import { Component, Input, computed, signal } from '@angular/core';
 
-// =============================================================================
-// AvatarPillComponent
-// =============================================================================
-// Pill de identidad en el shell del header. Muestra un circulo con las
-// iniciales del email y un tooltip al hover con la fecha de expiracion
-// de la sesion.
-//
-// Inputs:
-//   - email: string
-//   - expiresAt: Date | null (si null, oculta la fecha)
-//
-// Determinismo de color: el color de fondo del avatar se deriva de un
-// hash simple del email, para que el mismo usuario vea siempre el mismo
-// color. Paleta cerrada de 4 tonos semánticos `--stl-*` para mantener identidad.
-// =============================================================================
 
 @Component({
   selector: 'stl-avatar-pill',
@@ -46,14 +31,11 @@ export class AvatarPillComponent {
 
   protected readonly tone = computed(() => {
     const hash = this.hashString(this._email());
-    // Paleta cerrada de 4 tonos, todos con contraste >= 4.5:1
-    // (WCAG AA para texto pequeno). Determinismo: el mismo email
-    // siempre mapea al mismo tono.
     const tones = [
-      'bg-(--stl-info-bg) text-(--stl-info)', // info claro + info oscuro (≈7:1)
-      'bg-(--stl-accent-solid) text-(--stl-accent-on)', // azul + blanco (≈6.8:1)
-      'bg-(--stl-accent-hover) text-(--stl-accent-on)', // azul oscuro + blanco (≈8.6:1)
-      'bg-(--stl-info) text-(--stl-accent-on)', // info + blanco (≈6.5:1)
+      'bg-(--stl-info-bg) text-(--stl-info)',
+      'bg-(--stl-accent-solid) text-(--stl-accent-on)',
+      'bg-(--stl-accent-hover) text-(--stl-accent-on)',
+      'bg-(--stl-info) text-(--stl-accent-on)',
     ] as const;
     return tones[hash % tones.length];
   });
@@ -95,13 +77,6 @@ export class AvatarPillComponent {
   }
 }
 
-// =============================================================================
-// formatRelative
-// =============================================================================
-// Devuelve el tiempo restante hasta la expiracion como texto corto y
-// legible. Si la fecha ya paso, devuelve 'Expirada'. Si quedan mas
-// de 48h, cae a la fecha completa.
-// =============================================================================
 
 export function formatRelative(target: Date | null): string | null {
   if (target === null) {

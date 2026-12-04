@@ -12,7 +12,6 @@
   min-block-size: 100dvh;
 }
 
-/* ── Sidebar (≥ 1024 px): 240 px ↔ 64 px rail ─────────────────────────── */
 
 .stl-sidebar {
   display: none;
@@ -178,8 +177,6 @@
   }
 }
 
-/* Los acordeones con ícono (Calendario, Matrícula, Directorio) son ítems
- * normales: heredan tipografía y altura de .stl-nav-link, sin mayúsculas. */
 .stl-nav-ancestor-active {
   color: var(--stl-accent-text);
   font-weight: 500;
@@ -189,7 +186,6 @@
   }
 }
 
-/* Un solo icono rotado: transición suave compartida por ítems y grupos. */
 .stl-nav-chevron {
   margin-inline-start: auto;
   font-size: 14px;
@@ -312,7 +308,6 @@
     padding: 0;
   }
 
-  /* Tooltip accesible solo en modo rail: hover y focus-visible. */
   .stl-nav-link::after,
   .stl-collapse::after {
     position: absolute;

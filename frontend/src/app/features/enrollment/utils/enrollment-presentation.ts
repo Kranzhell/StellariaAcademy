@@ -1,11 +1,3 @@
-// =============================================================================
-// Enrollment presentation helpers
-// =============================================================================
-// Helpers compartidos por las listas y los details del feature enrollment.
-// Mantiene consistente el render de status, régimen derivado y fechas; si
-// cambia un enum o un formato, se actualiza aquí y se propaga a las 5 listas y
-// los 5 details.
-// =============================================================================
 
 import {
   ENROLLMENT_STATUS_LABEL,
@@ -19,13 +11,11 @@ export function enrollmentStatusLabel(s: string): string {
   return (ENROLLMENT_STATUS_LABEL as Record<string, string>)[s] ?? s;
 }
 
-/// "Nivel · Sección X" con el nivel legible; nunca IDs crudos.
 export function courseLabel(course: EnrollmentCourseSummary | null | undefined): string {
   if (!course) return '—';
   return courseSectionText(course.academic_level_name, course.section);
 }
 
-/// "4.º Grado «A»" para tarjetas y selectores de alcance docente.
 export function courseSectionBadge(
   levelName: string | null | undefined,
   section: string,

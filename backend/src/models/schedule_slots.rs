@@ -1,9 +1,3 @@
-//! Queries de horarios: bloques semanales.
-//!
-//! Solo consultas y scopes tipados. La validación transaccional anti-solape
-//! (con `FOR UPDATE` sobre las filas padre) vive en
-//! `services/scheduling/slots.rs`; aquí solo se leen candidatos y se filtra
-//! por visibilidad del docente.
 
 pub use super::_entities::schedule_slots::{ActiveModel, Column, Entity, Model, Relation};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -13,7 +7,6 @@ use sea_orm::{JoinType, QuerySelect};
 
 pub type ScheduleSlots = Entity;
 
-/// Filtros de listado de bloques horarios.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SlotFilters {
     pub school_year_id: Option<Uuid>,
@@ -23,11 +16,6 @@ pub struct SlotFilters {
     pub day_of_week: Option<i16>,
 }
 
-/// Restricción de visibilidad de un docente autenticado.
-///
-/// Un bloque es visible si su materia está entre las asignaciones directas
-/// activas (`course_subject_ids`) o si su curso está entre las secciones donde
-/// el docente es guía (`course_ids`). La segunda vía es de solo lectura.
 #[derive(Debug, Default, Clone)]
 pub struct SlotVisibility {
     pub course_subject_ids: Vec<Uuid>,
@@ -51,11 +39,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un bloque activo (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrado.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -64,14 +47,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista bloques activos paginados, con filtros y visibilidad opcional.
-    ///
-    /// `q` busca por materia, nivel/sección del curso o docente. Todos los
-    /// joins son `LEFT JOIN` para no descartar bloques con relaciones ausentes.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -83,19 +58,16 @@ impl Model {
         if let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) {
             let pattern = format!("%{}%", term.to_lowercase());
             select = select
-                // Materia: schedule_slots → course_subjects → subjects.
                 .join(JoinType::LeftJoin, Relation::CourseSubjects.def())
                 .join(
                     JoinType::LeftJoin,
                     super::_entities::course_subjects::Relation::Subjects.def(),
                 )
-                // Nivel/sección: schedule_slots → courses → academic_levels.
                 .join(JoinType::LeftJoin, Relation::Courses.def())
                 .join(
                     JoinType::LeftJoin,
                     super::_entities::courses::Relation::AcademicLevels.def(),
                 )
-                // Docente: schedule_slots → teacher_assignments → employees → people.
                 .join(JoinType::LeftJoin, Relation::TeacherAssignments.def())
                 .join(
                     JoinType::LeftJoin,
@@ -132,7 +104,6 @@ impl Model {
         }
         if let Some(visibility) = visibility {
             if visibility.course_subject_ids.is_empty() && visibility.course_ids.is_empty() {
-                // Sin asignaciones ni secciones guiadas: nada visible.
                 select = select.filter(Column::Id.is_null());
             } else {
                 let mut condition = Condition::any();
@@ -154,16 +125,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista los bloques activos de un año y día que podrían solaparse con un
-    /// bloque nuevo o editado (mismo curso o docente).
-    ///
-    /// La semántica de `term_id` (un bloque anual solapa con cualquier lapso)
-    /// se resuelve en el servicio, que además aplica la intersección de
-    /// franjas.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_overlap_candidates(
         db: &impl ConnectionTrait,
         school_year_id: Uuid,
@@ -186,14 +147,6 @@ impl Model {
         Ok(select.all(db).await?)
     }
 
-    /// Aplica soft-delete a todos los bloques activos de un curso.
-    ///
-    /// Se usa al borrar lógicamente un curso para no dejar horarios huérfanos
-    /// que sigan bloqueando aulas o docentes en los chequeos de solape.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la actualización masiva.
     pub async fn soft_delete_for_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -209,14 +162,6 @@ impl Model {
         Ok(result.rows_affected)
     }
 
-    /// Aplica soft-delete a los bloques activos de una materia de curso.
-    ///
-    /// Evita que los horarios de una materia retirada del pensum sigan
-    /// bloqueando docentes en los chequeos de solape.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la actualización masiva.
     pub async fn soft_delete_for_course_subject(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,

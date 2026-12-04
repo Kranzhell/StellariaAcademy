@@ -1,9 +1,3 @@
-//! Matriz del libro de calificaciones (`GET /gradebook`).
-//!
-//! Devuelve en una sola respuesta la materia, el lapso, las evaluaciones
-//! `published`/`closed`, las matrículas activas del curso, las notas vigentes y
-//! los resultados de lapso, más las banderas de acceso (`via_homeroom_view`,
-//! `can_write`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -34,12 +28,6 @@ use crate::{
     },
 };
 
-/// Devuelve la matriz del libro de calificaciones de una materia y lapso.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso, el lapso o la materia
-/// no existen; `400` si el lapso no pertenece al año del curso.
 pub async fn get(
     ctx: &AppContext,
     query: &GradebookQuery,
@@ -57,8 +45,6 @@ pub async fn get(
             "term_id does not belong to the course's school year",
         ));
     }
-    // El course_subject puede pertenecer a un año cerrado cuyo catálogo ya se
-    // retiró: se carga por ID sin filtrar deleted_at y se usa el snapshot.
     let subject = subjects::Entity::find_by_id(context.course_subject.subject_id)
         .one(&ctx.db)
         .await?
@@ -82,8 +68,6 @@ pub async fn get(
             EvaluationResponse::from_parts(evaluation, Some(&context.course_subject), Some(&term))
         })
         .collect();
-    // Los borradores no son calificables, pero la auditoría debe verlos como
-    // columnas etiquetadas: una consulta adicional, nunca una por evaluación.
     let draft_models = evaluations::Entity::find()
         .filter(evaluations::Column::CourseSubjectId.eq(context.course_subject.id))
         .filter(evaluations::Column::TermId.eq(term.id))
@@ -143,7 +127,6 @@ pub async fn get(
             }
         })
         .collect();
-    // Orden alfabético (apellidos, nombres) para el N.º de lista de la planilla.
     enrollments_response.sort_by(|left, right| {
         left.last_names
             .as_deref()

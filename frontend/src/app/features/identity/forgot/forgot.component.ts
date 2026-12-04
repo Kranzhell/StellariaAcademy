@@ -11,14 +11,6 @@ import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { IdentityService } from '../identity.service';
 
-// =============================================================================
-// ForgotComponent
-// =============================================================================
-// Recuperación de acceso según 02 · Identity & Auth (frame 05): sin SMTP se
-// muestra el aviso presencial en Dirección/Secretaría; con SMTP se muestra el
-// formulario de correo. El backend siempre responde 200 para no revelar si el
-// correo existe.
-// =============================================================================
 
 @Component({
   selector: 'stl-identity-forgot',
@@ -61,7 +53,6 @@ export class ForgotComponent {
     this.identity.publicContext().subscribe({
       next: (context) => this.context.set(context),
       error: () => {
-        // Sin contexto asumimos modo presencial (el más seguro en LAN).
         this.context.set({
           school_name: null,
           logo_url: null,

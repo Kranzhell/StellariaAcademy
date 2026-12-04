@@ -1,17 +1,5 @@
 import { Injectable, signal } from '@angular/core';
 
-// =============================================================================
-// ToastService
-// =============================================================================
-// Notificaciones efimeras globales para feedback de acciones sin modal
-// (crear, editar, borrar, cerrar un lapso, errores de red). El componente
-// <stl-toast-container> se monta una vez en el shell y consume este servicio.
-//
-// Reglas:
-//   - Maximo 4 toasts visibles; los mas viejos se descartan.
-//   - Auto-dismiss a los 5 s; el usuario puede cerrarlos antes.
-//   - Texto vacio se ignora.
-// =============================================================================
 
 export type ToastTone = 'success' | 'error' | 'info';
 

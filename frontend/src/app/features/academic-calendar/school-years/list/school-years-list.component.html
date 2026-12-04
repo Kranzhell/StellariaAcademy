@@ -35,7 +35,6 @@
     No hay años escolares registrados todavía.
   </div>
   } @else {
-    <!-- Tabla densa (escritorio ≥ 768px, ancho completo) -->
     <div data-testid="school-years-table" class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
       <table class="stl-table w-full">
         <thead>
@@ -84,7 +83,6 @@
       </table>
     </div>
 
-    <!-- Tarjetas (móvil < 768px) -->
     <ul class="grid gap-3 sm:grid-cols-2 md:hidden">
       @for (year of items(); track year.id) {
         <li>
@@ -114,7 +112,6 @@
       }
     </ul>
 
-    <!-- Paginación (sustituye al antiguo «Cargar más») -->
     <nav
       aria-label="Paginación de años escolares"
       class="flex flex-wrap items-center justify-center gap-2 mt-2">
@@ -181,7 +178,6 @@
       class="flex flex-col gap-5"
       (submit)="onFormSubmit($event)">
 
-      <!-- Selector de año (chips) -->
       <div class="flex flex-col gap-2">
         <label class="text-sm font-medium text-(--stl-ink)">Año de inicio</label>
         <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Año de inicio">
@@ -203,7 +199,6 @@
         </div>
       </div>
 
-      <!-- Resumen generado (code + name) -->
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="flex flex-col gap-1">
           <label for="sy-name" class="text-sm font-medium text-(--stl-ink)">Nombre</label>
@@ -225,7 +220,6 @@
         </div>
       </div>
 
-      <!-- Fechas editables -->
       <div class="grid gap-3 sm:grid-cols-2">
         <stl-date-input
           inputId="sy-start"
@@ -245,7 +239,6 @@
           (ngModelChange)="onEndChange($event)" />
       </div>
 
-      <!-- Preview de los 3 lapsos -->
       <div class="flex flex-col gap-2">
         <span class="text-sm font-medium text-(--stl-ink)">Lapsos que se crearán</span>
         <ul class="grid gap-2 sm:grid-cols-3">

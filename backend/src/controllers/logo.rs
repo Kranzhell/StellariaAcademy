@@ -1,6 +1,3 @@
-//! Render compartido del logo del plantel: ETag, 304 condicional y bytes en
-//! memoria. Lo usan el endpoint autenticado de `/school-profile/logo` y el
-//! endpoint público de `/auth/public-logo`; solo cambia la directiva de caché.
 
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -8,10 +5,6 @@ use loco_rs::prelude::*;
 
 use crate::{errors, services::school_profile::cache::CachedSchoolProfile};
 
-/// Renderiza el logo cacheado, responde `404` si no hay logo y `304` cuando
-/// `If-None-Match` coincide con el ETag (etag exacta, `W/{etag}` o `*`).
-///
-/// El cuerpo comparte el mismo `Arc<[u8]>` de la caché: no copia la imagen.
 pub fn render_logo(
     profile: &CachedSchoolProfile,
     headers: &HeaderMap,

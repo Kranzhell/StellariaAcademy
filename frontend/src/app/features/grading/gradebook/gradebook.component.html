@@ -37,7 +37,6 @@
     </div>
   </header>
 
-  <!-- Barra de contexto persistente: ?course_subject_id=&term_id= -->
   <div class="stl-context-bar" [class.stl-context-bar--audit]="auditMode()">
     @if (hideCourseSelect()) {
       <div class="stl-context-field">
@@ -273,7 +272,6 @@
         <p class="font-medium text-(--stl-ink)">No hay matrículas activas en el curso</p>
       </div>
     } @else {
-      <!-- Tabla densa de escritorio: columnas sticky con variables de ancho -->
       <div class="stl-grade-table hidden md:block">
         <table class="w-full text-sm" data-testid="gradebook-matrix">
           <thead class="bg-(--stl-sunken)">
@@ -396,7 +394,6 @@
         <span class="stl-summary-bar__total tabular-nums">{{ grades().length }} notas registradas</span>
       </div>
 
-      <!-- Vista móvil regime-aware: tarjetas, sin scroll horizontal -->
       <div class="md:hidden flex flex-col gap-3" data-testid="gradebook-cards">
         @for (enrollment of p.enrollments; track enrollment.id; let i = $index) {
           <article class="stl-grade-card">
@@ -442,7 +439,6 @@
     }
   }
 
-  <!-- Diálogos compartidos (sin modales a mano) -->
   <stl-form-dialog
     [open]="createOpen()"
     [title]="'Nuevo indicador'"
@@ -560,7 +556,6 @@
     </form>
   </stl-form-dialog>
 
-  <!-- Anulación de una nota vigente: el motivo es obligatorio y auditable. -->
   <div class="void-dialog-host">
     <stl-form-dialog
       [open]="voidOpen()"

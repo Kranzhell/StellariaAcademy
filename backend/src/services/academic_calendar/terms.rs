@@ -1,4 +1,3 @@
-//! Casos de uso del calendario académico: lapsos.
 
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -23,48 +22,22 @@ use crate::{
     views::academic_calendar::{AcademicTermResponse, CloseImpactResponse, UpdateTermRequest},
 };
 
-/// Lista los lapsos de un año escolar.
-///
-/// # Errors
-///
-/// Cuando el año no existe o falla la consulta.
 pub async fn list(ctx: &AppContext, year_id: Uuid) -> Result<Vec<AcademicTermResponse>> {
     SchoolYear::find_by_uuid(&ctx.db, year_id).await?;
     let terms = AcademicTerm::list_by_year(&ctx.db, year_id).await?;
     Ok(terms.iter().map(AcademicTermResponse::from).collect())
 }
 
-/// Devuelve un lapso concreto de un año escolar.
-///
-/// # Errors
-///
-/// Cuando el año o el lapso no existen, o el lapso no pertenece al año.
 pub async fn get(ctx: &AppContext, year_id: Uuid, term_id: Uuid) -> Result<AcademicTermResponse> {
     let term = AcademicTerm::find_in_year(&ctx.db, year_id, term_id).await?;
     Ok(AcademicTermResponse::from(&term))
 }
 
-/// Impacto estimado de cerrar un lapso, sin mutar nada.
-///
-/// Tres `COUNT` agregados (cero N+1): evaluaciones en borrador del lapso,
-/// materias activas de Primaria que el cierre consolidaría y matrículas activas
-/// de esas materias aún sin fila en `term_subject_results` para el lapso.
-///
-/// El recorte de Primaria replica el de
-/// `course_subjects::Model::list_active_for_school_year` más el filtro de
-/// régimen de `grading::term_results::ensure_primary_results_for_term`: materias
-/// vivas de cursos vivos del año cuyo nivel es `QualitativePrimary`.
-///
-/// # Errors
-///
-/// Cuando el año o el lapso no existen (o el lapso no pertenece al año), con el
-/// mismo `404` que [`get`], o falla alguna consulta.
 pub async fn close_impact(
     ctx: &AppContext,
     year_id: Uuid,
     term_id: Uuid,
 ) -> Result<CloseImpactResponse> {
-    // Misma validación que `get`: el lapso debe existir dentro del año.
     AcademicTerm::find_in_year(&ctx.db, year_id, term_id).await?;
 
     let draft_evaluations = evaluations::Entity::find()
@@ -97,8 +70,6 @@ pub async fn close_impact(
         .filter(academic_levels::Column::GradingRegime.eq(GradingRegimeType::QualitativePrimary))
         .join(JoinType::InnerJoin, courses::Relation::CourseSubjects.def())
         .filter(course_subjects::Column::DeletedAt.is_null())
-        // Un LEFT JOIN por par (materia, matrícula) con el lapso en la condición
-        // del join: `NULL` a la derecha significa que falta consolidar.
         .join(
             JoinType::LeftJoin,
             course_subjects::Relation::TermSubjectResults
@@ -126,15 +97,6 @@ pub async fn close_impact(
     })
 }
 
-/// Edita fechas y apertura de un lapso.
-///
-/// Invariantes: el lapso debe quedar contenido en su año y no puede solaparse
-/// con otro lapso del mismo año. Un año `closed` no admite ediciones.
-///
-/// # Errors
-///
-/// Cuando el año está cerrado, las fechas salen del año, se solapan con otro
-/// lapso, o faltan el año o el lapso.
 pub async fn update(
     ctx: &AppContext,
     year_id: Uuid,
@@ -168,7 +130,6 @@ pub async fn update(
         ));
     }
 
-    // Contención en el año escolar.
     if new_start < year.start_date || new_end > year.end_date {
         return Err(errors::business_rule(
             "term_out_of_school_year",
@@ -176,7 +137,6 @@ pub async fn update(
         ));
     }
 
-    // Anti-solape con los otros dos lapsos del año.
     if AcademicTerm::find_overlapping_in_year(&ctx.db, year_id, new_start, new_end, Some(term_id))
         .await?
         .is_some()
@@ -191,7 +151,6 @@ pub async fn update(
     let force_open_changed = req
         .force_open
         .is_some_and(|value| value != previous_force_open);
-    // Solo la transición abierto → cerrado dispara la consolidación de Primaria.
     let closing = req.is_open == Some(false) && term.is_open;
 
     let mut active: TermActive = term.into();
@@ -205,7 +164,6 @@ pub async fn update(
     }
 
     let txn = ctx.db.begin().await?;
-    // Serializa cierres concurrentes del mismo lapso.
     academic_terms::Entity::find_by_id(term_id)
         .lock_exclusive()
         .one(&txn)

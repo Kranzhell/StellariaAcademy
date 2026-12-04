@@ -45,10 +45,6 @@ dialog.stl-dialog::backdrop {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* El anillo de foco (outline 2px + offset 2px) se dibuja fuera de la caja y
-   * el scrollport lo recortaría al ras. El padding interno da espacio al anillo
-   * en los cuatro lados; el margin negativo mantiene el contenido alineado con
-   * el header y el footer. */
   padding: 6px;
   margin: -6px;
 }

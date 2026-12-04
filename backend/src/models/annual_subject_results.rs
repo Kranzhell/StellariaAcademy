@@ -1,7 +1,3 @@
-//! Queries de resultados anuales: consolidado por estudiante y materia.
-//!
-//! El cálculo por régimen (literal `A`–`E` o promoción descriptiva) vive en
-//! `services/grading/annual.rs`; aquí solo se leen y filtran filas.
 
 pub use super::_entities::annual_subject_results::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -21,11 +17,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un resultado anual por id.
-    ///
-    /// # Errors
-    ///
-    /// `404` si no existe.
     pub async fn find_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .one(db)
@@ -33,11 +24,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca el resultado anual de un estudiante en una materia.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_for(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,
@@ -50,12 +36,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista los resultados anuales de una materia de curso, paginados y
-    /// filtrables por matrícula.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_for_course_subject(
         db: &DatabaseConnection,
         course_subject_id: Uuid,
@@ -72,11 +52,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista todos los resultados anuales de una matrícula.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_for_enrollment(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,
@@ -88,11 +63,6 @@ impl Model {
             .await?)
     }
 
-    /// Indica si la matrícula tiene definitiva anual (ADR-0027).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn exists_for_enrollment(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,

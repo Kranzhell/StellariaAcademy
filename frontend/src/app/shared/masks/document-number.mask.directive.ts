@@ -4,13 +4,6 @@ import { NgControl } from '@angular/forms';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { applyFormatted, caretAfterFormat, formatThousands } from './mask-utils';
 
-/**
- * Formatea `document_number` sin alterar su valor canónico (ADR-0024):
- *   - V/E: el FormControl guarda solo dígitos; la vista agrupa de 3 en 3.
- *   - P: el FormControl guarda mayúsculas alfanuméricas; la vista es idéntica.
- *
- * Se aplica sobre `<stl-text-input>` y actúa sobre su `<input>` interno.
- */
 @Directive({
   selector: '[stlDocumentMask]',
   standalone: true,

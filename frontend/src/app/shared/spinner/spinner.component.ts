@@ -1,6 +1,5 @@
 import { Component, Input } from '@angular/core';
 
-/** Spinner SVG unificado: replace los `<svg>` inline repetidos en los forms. */
 @Component({
   selector: 'stl-spinner',
   template: `

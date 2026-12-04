@@ -26,17 +26,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 
-// =============================================================================
-// PersonLookupComponent
-// =============================================================================
-// Buscador de personas por cédula (V/E/P) reutilizable en las altas del
-// directorio. Cuatro estados reales: Buscando en LAN, Persona encontrada
-// reutilizable, No registrada aún y Error de conexión LAN (07 · sección 04 de
-// `01 · Layout & Components`). El documento es OPCIONAL por defecto: sin él el
-// componente queda en `idle` y el alta nueva continúa sin bloqueos (niños sin
-// cédula). `documentRequired` solo cambia la presentación; quien exige el par
-// tipo+número es el formulario padre (alta de empleado).
-// =============================================================================
 
 export type PersonLookupContext = 'student' | 'guardian' | 'employee';
 
@@ -48,7 +37,6 @@ const DOCUMENT_OPTIONS: readonly SelectOption[] = [
   { value: 'P', label: 'P' },
 ];
 
-/** Los fragmentos del documento no cuentan para la búsqueda. */
 function stripDocument(raw: string): string {
   return raw.replace(/[\s.\-_]/g, '').trim();
 }
@@ -191,13 +179,11 @@ export class PersonLookupComponent {
   readonly documentType = input<DocumentType>('V');
   readonly documentNumber = input('');
   readonly disabled = input(false);
-  /** Muestra el documento como obligatorio (la validación la hace el padre). */
   readonly documentRequired = input(false);
   readonly excludePersonIds = input<readonly string[]>([]);
 
   readonly reuse = output<PersonSearchHit>();
   readonly createNew = output<void>();
-  /** Sincroniza el documento elegido con el formulario del padre. */
   readonly documentChange = output<{ document_type: DocumentType; document_number: string }>();
 
   protected readonly documentOptions = DOCUMENT_OPTIONS;

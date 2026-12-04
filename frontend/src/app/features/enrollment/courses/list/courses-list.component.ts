@@ -74,24 +74,19 @@ export class CoursesListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  /** Año escolar del listado: el backend filtra en SQL por `school_year_id`. */
   protected readonly yearControl = new FormControl('', { nonNullable: true });
   protected readonly yearOptions = signal<SelectOption[]>([]);
   private readonly filterYears = signal<SchoolYearResponse[]>([]);
   private readonly selectedYearId = signal('');
-  /** Cancela la petición en vuelo cuando cambia el año o la búsqueda. */
   private readonly filterChanged = new Subject<void>();
   protected readonly sectionLabel = sectionLabel;
 
-  /** Aviso informativo: el servidor ya recorta el listado al alcance docente. */
   protected readonly showHomeroomBanner = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.CourseManage));
-  /** Los selectores del equipo de aula solo existen si puede leer empleados. */
   protected readonly canPickTeam = computed(() => this.session.can(Permission.EmployeeRead));
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
 
-  /** `Única` (U) va primero; el resto de secciones se ordena A → Z. */
   protected readonly sectionComparator = (a: string, b: string): number => {
     if (a === b) return 0;
     if (a === 'U') return -1;
@@ -99,7 +94,6 @@ export class CoursesListComponent {
     return a.localeCompare(b);
   };
 
-  /** Agrupa la página actual por etapa en orden pedagógico (ADR-0024). */
   protected readonly courseGroups = computed(() => {
     const byStage = new Map<string, CourseResponse[]>();
     for (const course of this.items()) {
@@ -133,7 +127,6 @@ export class CoursesListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Estado del modal de creación ────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -145,8 +138,6 @@ export class CoursesListComponent {
   protected readonly teacherOptions = signal<SelectOption[]>([]);
   protected readonly assistantOptions = signal<SelectOption[]>([]);
   protected readonly substituteOptions = signal<SelectOption[]>([]);
-  /// Vista previa de la letra que tomará el curso nuevo (calculada por el
-  /// espejo del algoritmo del backend).
   protected readonly sectionPreview = signal<SectionPreview | null>(null);
   private previewRequestId = 0;
 
@@ -209,7 +200,6 @@ export class CoursesListComponent {
     this.openCreateFromQueryParams();
   }
 
-  /** Catálogo completo: activo por defecto, o el planificado más reciente. */
   private loadFilterYears(): void {
     fetchAllPages((page: number) => this.academicCalendar.listSchoolYears({ page }))
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -228,7 +218,6 @@ export class CoursesListComponent {
       });
   }
 
-  /** Vigente o, en su defecto, el planificado más reciente del catálogo. */
   private defaultYearId(): string {
     const years = this.filterYears();
     const preferred =
@@ -244,12 +233,10 @@ export class CoursesListComponent {
   private applyDefaultYear(): void {
     const yearId = this.defaultYearId();
     if (yearId) {
-      // La suscripción del control ya dispara la recarga con el año elegido.
       this.yearControl.setValue(yearId);
     }
   }
 
-  /** Reinicia la paginación y descarta la primera página en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);

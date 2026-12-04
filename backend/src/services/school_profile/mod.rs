@@ -1,8 +1,3 @@
-//! Identidad del plantel: membrete y logo configurables por la Dirección.
-//!
-//! `cache` mantiene la fila singleton en memoria, dentro de `shared_store`, de
-//! modo que ni los boletines Typst ni los endpoints HTTP repiten la consulta a
-//! PostgreSQL. Las mutaciones transaccionales viven en este módulo.
 
 pub mod cache;
 
@@ -22,19 +17,12 @@ use crate::{
     views::school_profile::{UpdateSchoolProfileRequest, normalized_tax_id, optional_text},
 };
 
-/// Id lógico usado en la auditoría de la fila singleton (`id` es `smallint`).
 const AUDIT_ENTITY_ID: Uuid = Uuid::from_u128(1);
 
 const MAX_LOGO_BYTES: usize = 1_000_000;
 const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 const JPEG_MAGIC: [u8; 3] = [0xFF, 0xD8, 0xFF];
 
-/// Actualiza los textos del membrete en una transacción y refresca la caché
-/// directamente desde el `Model` persistido, sin un `SELECT` extra.
-///
-/// # Errors
-///
-/// `400 validation_error` si el payload no pasó validación; error de BD.
 pub async fn update_texts(
     ctx: &AppContext,
     req: &UpdateSchoolProfileRequest,
@@ -90,12 +78,6 @@ pub async fn update_texts(
     Ok(cache::replace(ctx, &saved).await)
 }
 
-/// Guarda el logo tras validar magic bytes **y decodificación real** con las
-/// utilidades raster de Typst: un archivo truncado no puede romper el PDF.
-///
-/// # Errors
-///
-/// `400 validation_error` si el tipo, tamaño o contenido no son válidos.
 pub async fn set_logo(
     ctx: &AppContext,
     bytes: Vec<u8>,
@@ -135,11 +117,6 @@ pub async fn set_logo(
     Ok(cache::replace(ctx, &saved).await)
 }
 
-/// Quita el logo y actualiza la caché con el `Model` persistido.
-///
-/// # Errors
-///
-/// Error de BD o auditoría.
 pub async fn clear_logo(ctx: &AppContext, actor: &AuditActor) -> Result<Arc<CachedSchoolProfile>> {
     let txn = ctx.db.begin().await?;
     let current = crate::models::school_profile::Entity::find_by_id(
@@ -174,11 +151,6 @@ pub async fn clear_logo(ctx: &AppContext, actor: &AuditActor) -> Result<Arc<Cach
     Ok(cache::replace(ctx, &saved).await)
 }
 
-/// Valida tamaño, magic bytes y decodificación; devuelve el MIME real.
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn validate_logo(bytes: &[u8]) -> Result<&'static str, String> {
     if bytes.is_empty() {
         return Err("logo file is empty".to_owned());

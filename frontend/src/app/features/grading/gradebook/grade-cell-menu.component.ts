@@ -4,20 +4,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, 
 
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// GradeCellMenuComponent — selector inline de notas EBRA / progreso
-// =============================================================================
-// El popover se renderiza con CDK Overlay (contenedor cdK global) para no
-// quedar recortado por el `overflow-x-auto` de la tabla de la Planilla.
-// Teclado: flechas recorren las opciones, Enter/Espacio seleccionan, Escape
-// cierra y devuelve el foco a la celda. Reintentos por celda sin perder el
-// valor anterior.
-// =============================================================================
 
 export interface GradeMenuOption {
   readonly value: string;
   readonly label: string;
-  /** Clase `.stl-badge--*` canónica del Design System. */
   readonly badgeClass: string;
 }
 
@@ -39,12 +29,10 @@ export class GradeCellMenuComponent {
   readonly error = input<string | null>(null);
   readonly ariaLabel = input('Nota');
   readonly dataTestId = input('');
-  /** Solo se ofrece «Anular nota» cuando hay una nota vigente y permiso. */
   readonly canVoid = input(false);
 
   readonly selected = output<string>();
   readonly retry = output<void>();
-  /** Anulación confirmada en el diálogo de la Planilla. */
   readonly voidGrade = output<void>();
 
   protected readonly open = signal(false);

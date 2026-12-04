@@ -1,32 +1,21 @@
 import { Permission, Role } from '@core/auth/permissions';
 import { IconName } from '@shared/icon/icon.registry';
 
-// =============================================================================
-// Navegación del Shell — 01 · Layout & Components (Bloque 2)
-// =============================================================================
-// Configuración declarativa de los grupos del sidebar/drawer. El Shell solo
-// filtra por permisos reales y por `isHomeroom`; no hay ítems fantasma ni
-// enlaces que luego fallan con 403 en el backend.
-// =============================================================================
 
 export interface NavLeaf {
   readonly path: string;
   readonly label: string;
   readonly icon: IconName;
   readonly required?: readonly Permission[];
-  /** Coincidencia exacta (Panel y Resumen no deben quedar activos en subrutas). */
   readonly exact?: boolean;
-  /** Acordeón: despliega `children` con un botón junto al enlace padre. */
   readonly expandable?: boolean;
   readonly children?: readonly NavLeaf[];
 }
 
 export interface NavGroup {
   readonly id: string;
-  /** `null` = ítems sin cabecera de grupo (Panel). */
   readonly label: string | null;
   readonly items: readonly NavLeaf[];
-  /** Grupo desplegable (Calificaciones en perfil global). */
   readonly expandable?: boolean;
 }
 
@@ -37,10 +26,6 @@ const PANEL: NavLeaf = {
   exact: true,
 };
 
-/**
- * Acordeón de Matrícula: cada destino exige su propio permiso de lectura para
- * que ningún rol (p. ej. Administración) siga un enlace que devuelve 403.
- */
 const ENROLLMENT_NAV_ITEM: NavLeaf = {
   path: '/enrollment',
   label: 'Matrícula',
@@ -184,7 +169,6 @@ const GLOBAL_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** Docente Guía: ve su curso y los boletines de su sección. */
 const TEACHER_HOMEROOM_GROUPS: readonly NavGroup[] = [
   { id: 'main', label: null, items: [PANEL] },
   {
@@ -225,7 +209,6 @@ const TEACHER_HOMEROOM_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** Docente Especialista: sin Mi Curso, sin Boletines, sin Resumen. */
 const TEACHER_SPECIALIST_GROUPS: readonly NavGroup[] = [
   { id: 'main', label: null, items: [PANEL] },
   {
@@ -261,7 +244,6 @@ export function navGroupsFor(role: Role | null, isHomeroom: boolean): readonly N
   return GLOBAL_GROUPS;
 }
 
-/** Etiquetas legibles para el breadcrumb de la ruta activa. */
 const ROUTE_LABELS: Readonly<Record<string, string>> = {
   dashboard: 'Panel',
   'academic-calendar': 'Calendario',
@@ -295,7 +277,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function breadcrumbFor(url: string, role?: Role | null): readonly string[] {
   const path = url.split('?')[0] ?? '';
 
-  // El docente no navega por catálogos: sus rutas tienen nombre propio.
   if (role === Role.Teacher) {
     if (/^\/enrollment\/enrollments(?:[/?]|$)/.test(path)) {
       return ['Mi Curso'];
@@ -314,8 +295,6 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
     }
   }
 
-  // Oficina: la Planilla es detalle de la auditoría, no un destino del menú.
-  // El docente ya tiene su propia rama arriba («Planilla de Notas»).
   if (role !== Role.Teacher && /^\/grading(?:[/?]|$)/.test(path)) {
     if (/^\/grading\/gradebook(?:[/?]|$)/.test(path)) {
       return ['Auditoría de notas', 'Planilla'];
@@ -326,8 +305,6 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
     return ['Auditoría de notas'];
   }
 
-  // La administración de cuentas comparte prefijo con «Mi cuenta», pero su
-  // breadcrumb es propio y no debe quedar como «Mi cuenta / Users».
   if (/^\/identity\/users(?:[/?]|$)/.test(path)) {
     return ['Sistema', 'Usuarios'];
   }
@@ -338,7 +315,6 @@ export function breadcrumbFor(url: string, role?: Role | null): readonly string[
     .map((segment) => ROUTE_LABELS[segment] ?? segment.charAt(0).toUpperCase() + segment.slice(1));
 }
 
-/** Las tablas densas pueden usar el ancho completo del viewport. */
 export function isFullBleedRoute(url: string): boolean {
   return /^\/(?:grading\/gradebook|enrollment\/enrollments|academic-calendar\/school-years|identity\/users)(?:[/?]|$)/.test(url);
 }

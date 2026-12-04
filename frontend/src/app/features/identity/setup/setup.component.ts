@@ -21,14 +21,6 @@ import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.component';
 import { IdentityService } from '../identity.service';
 
-// =============================================================================
-// SetupComponent
-// =============================================================================
-// Alta única del primer Director (02 · Identity & Auth, frame 04). Dos
-// secciones — Datos del Director y Credenciales de acceso — con confirmación
-// de contraseña. El endpoint queda cerrado por `setup_available` cuando el
-// sistema ya está inicializado o cuando BOOTSTRAP_ENABLED=false.
-// =============================================================================
 
 const matchPassword = matchPasswordValidator('password');
 
@@ -91,8 +83,6 @@ export class SetupComponent {
         this.logoEtag.set(context.logo_etag);
       },
       error: () => {
-        // Sin contexto no sabemos si el alta sigue abierta: mostramos el form
-        // y el backend aplicará la regla autoritativa al enviar.
         this.setupAvailable.set(true);
       },
     });

@@ -5,7 +5,6 @@
   margin-inline: auto;
 }
 
-/* Penpot 04/07: el alta de representante mide 560 px en escritorio. */
 @media (min-width: 640px) {
   :host ::ng-deep dialog.stl-dialog {
     max-width: 35rem;

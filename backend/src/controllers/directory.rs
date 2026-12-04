@@ -1,7 +1,3 @@
-//! Controladores del directorio: HTTP fino.
-//!
-//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
-//! de respuesta. Permisos: `*Read` para lectura y `*Manage` para escritura.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -28,7 +24,6 @@ use crate::{
     },
 };
 
-// ── Personas ───────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_person(
@@ -47,8 +42,6 @@ async fn list_people(
     State(ctx): State<AppContext>,
     Query(pagination): Query<PaginationQuery>,
     _: RequirePermission<PersonRead>,
-    // El buscador y el directorio global son de oficina: el docente solo
-    // consulta personas desde «Mi Curso» y desde la ficha de su estudiante.
     _: RequirePermission<EmployeeRead>,
 ) -> Result<Response> {
     format::json(people::list(&ctx, &pagination).await?)
@@ -65,8 +58,6 @@ async fn get_person(
     format::json(people::get(&ctx, id, visible.as_deref()).await?)
 }
 
-/// Perfiles activos que cuelgan de la persona (empleado/estudiante/
-/// representante). Mismo permiso que `GET /people/{id}`.
 #[debug_handler]
 async fn get_person_profiles(
     State(ctx): State<AppContext>,
@@ -78,10 +69,6 @@ async fn get_person_profiles(
     format::json(people::profiles(&ctx, id, visible.as_deref()).await?)
 }
 
-/// Búsqueda en servidor: documento exacto o texto libre, con perfiles y chips.
-///
-/// El docente no puede usar este buscador global: aunque tiene `PersonRead`,
-/// su acceso al directorio está recortado a los cursos de su alcance.
 #[debug_handler]
 async fn search_people(
     State(ctx): State<AppContext>,
@@ -98,13 +85,6 @@ async fn search_people(
     })
 }
 
-/// Autoriza la edición de una persona por perfil, no solo por permiso global.
-///
-/// `PersonManage` (Dirección/Coordinación) basta. Otros roles solo editan
-/// personas con el perfil que gestionan: estudiante, representante o
-/// empleado. Así Administración puede editar a un estudiante o a un
-/// representante, pero no a un empleado puro; el docente no edita el
-/// directorio.
 async fn ensure_can_edit_person(
     ctx: &AppContext,
     user: &CurrentUser,
@@ -147,7 +127,6 @@ async fn delete_person(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Empleados ──────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_employee(
@@ -161,8 +140,6 @@ async fn create_employee(
         .json(employees::create(&ctx, &req).await?)
 }
 
-/// Alta atómica de empleado + cuenta opcional. `EmployeeManage` siempre;
-/// `UserManage` solo cuando se pide una cuenta.
 #[debug_handler]
 async fn create_employee_full(
     State(ctx): State<AppContext>,
@@ -216,7 +193,6 @@ async fn delete_employee(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Estudiantes ────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_student(
@@ -230,8 +206,6 @@ async fn create_student(
         .json(students::create(&ctx, &req).await?)
 }
 
-/// Alta atómica de estudiante + representantes + matrícula. `StudentManage`
-/// siempre; `GuardianManage` y `EnrollmentManage` según el payload.
 #[debug_handler]
 async fn create_student_full(
     State(ctx): State<AppContext>,
@@ -258,7 +232,6 @@ async fn list_students(
     user: CurrentUser,
     _: RequirePermission<StudentRead>,
 ) -> Result<Response> {
-    // Mismo alcance que `/enrollments`: lo listado en Mi Curso se puede abrir.
     let visible = teacher_visible_courses(&ctx, &user).await?;
     format::json(students::list(&ctx, &query, visible.as_deref()).await?)
 }
@@ -295,7 +268,6 @@ async fn delete_student(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Representantes ─────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_guardian(
@@ -352,7 +324,6 @@ async fn delete_guardian(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Vínculos estudiante-representante ──────────────────────────────────────
 
 #[debug_handler]
 async fn link_guardian(
@@ -389,7 +360,6 @@ async fn unlink_guardian(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-/// Comprueba un permiso adicional solo cuando el payload lo requiere.
 fn ensure_extra_permission(user: &CurrentUser, permission: Permission, needed: bool) -> Result<()> {
     if !needed {
         return Ok(());

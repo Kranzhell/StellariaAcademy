@@ -28,11 +28,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 const LAN_ERROR =
   'No se pudo conectar con el servidor. Comprueba la conexión a la red y vuelve a intentarlo.';
 
-/**
- * Vista del Docente Guía dentro de `/enrollment/enrollments`. No administra
- * matrículas: muestra los estudiantes de su(s) curso(s) guía del año activo,
- * con búsqueda en servidor y acceso a la ficha y al boletín.
- */
 @Component({
   selector: 'stl-mi-curso',
   imports: [RouterLink, ReactiveFormsModule, TextInputComponent, SelectComponent, IconComponent],
@@ -57,7 +52,6 @@ export class MiCursoComponent implements OnInit {
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly courseControl = new FormControl('', { nonNullable: true });
-  /** Cancela la búsqueda en vuelo cuando Cambia el curso o el término. */
   private readonly filterChanged = new Subject<void>();
 
   protected readonly singleCourse = computed(() => this.courses().length === 1);

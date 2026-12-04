@@ -1,7 +1,3 @@
-//! Ajustes propios de la aplicación, leídos del bloque `settings:` de Loco.
-//!
-//! No se lee `std::env::var` directamente: el valor se interpola en
-//! `config/<env>.yaml` y Loco lo expone en `ctx.config.settings()`.
 
 use std::time::Duration;
 
@@ -20,7 +16,6 @@ struct AppSettings {
     login_window_secs: Option<u64>,
 }
 
-/// Ventanas y topes del limitador de login. `0` desactiva ese contador.
 #[derive(Debug, Clone, Copy)]
 pub struct LoginLimitConfig {
     pub account_attempts: usize,
@@ -38,11 +33,6 @@ impl Default for LoginLimitConfig {
     }
 }
 
-/// Indica si el alta inicial (`POST /api/v1/auth/bootstrap`) está habilitada
-/// en este despliegue.
-///
-/// El default es `false`: solo un YAML que lo diga explícitamente (o un test
-/// que sobreescriba `settings`) puede abrir el registro fundador.
 #[must_use]
 pub fn bootstrap_enabled(ctx: &AppContext) -> bool {
     ctx.config
@@ -52,7 +42,6 @@ pub fn bootstrap_enabled(ctx: &AppContext) -> bool {
         .unwrap_or(false)
 }
 
-/// Topes del limitador de intentos fallidos de login.
 #[must_use]
 pub fn login_limit(ctx: &AppContext) -> LoginLimitConfig {
     let defaults = LoginLimitConfig::default();

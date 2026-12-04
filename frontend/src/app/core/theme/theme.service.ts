@@ -1,15 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-// =============================================================================
-// ThemeService
-// =============================================================================
-// Tema Claro / Oscuro / Sistema con Signals. Persiste la preferencia en
-// localStorage (`stl-theme`), observa `prefers-color-scheme` cuando la
-// preferencia es «Sistema» y aplica `data-theme` + `<meta name="theme-color">`
-// en el documento. El script inline de index.html hace lo mismo antes del
-// primer paint (anti-FOUC); este servicio toma el relevo al arrancar Angular.
-// =============================================================================
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -31,10 +22,8 @@ export class ThemeService {
 
   private readonly systemDark = signal(this.mediaQuery?.matches ?? false);
 
-  /** Preferencia del usuario (lo que eligió en el selector). */
   readonly preference = signal<ThemePreference>(this.readPreference());
 
-  /** Tema efectivo: resuelve «Sistema» según el SO. */
   readonly resolved = computed<ResolvedTheme>(() => {
     const preference = this.preference();
     if (preference === 'system') {
@@ -49,18 +38,15 @@ export class ThemeService {
     this.apply(this.resolved());
   }
 
-  /** Cambia la preferencia y la persiste. Invocado por el selector de tema. */
   setPreference(preference: ThemePreference): void {
     this.preference.set(preference);
     try {
       this.document.defaultView?.localStorage.setItem(THEME_STORAGE_KEY, preference);
     } catch {
-      // localStorage bloqueado: el tema sigue funcionando en esta sesión.
     }
     this.apply(this.resolved());
   }
 
-  /** Alterna claro → oscuro → sistema para el botón compacto móvil. */
   cycle(): void {
     const order: readonly ThemePreference[] = ['light', 'dark', 'system'];
     const next = order[(order.indexOf(this.preference()) + 1) % order.length] ?? 'light';
@@ -79,7 +65,6 @@ export class ThemeService {
         return stored;
       }
     } catch {
-      // Sin almacenamiento: se respeta el tema del sistema.
     }
     return 'system';
   }

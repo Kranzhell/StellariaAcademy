@@ -8,17 +8,6 @@ import { GradingScopeService } from '@features/grading/grading-scope.service';
 import { MyScopeResponse } from '@features/grading/grading.types';
 import { ToastService } from '@shared/toast/toast.service';
 
-// =============================================================================
-// homeroomGuard
-// =============================================================================
-// Bloquea vistas exclusivas del Docente Guía (Mi Curso, boletines integrales).
-// No es frontera de seguridad: el backend revalida el cargo de guía del año
-// activo en cada endpoint. Evita que un especialista o auxiliar entre por URL.
-//
-// Un fallo de red (status === 0 / timeout en LAN) NO debe abortar el router:
-// el `catchError` distingue «sin alcance» de «scope no disponible» y manda a
-// /dashboard con un toast de conexión en el segundo caso.
-// =============================================================================
 
 interface ScopeCheck {
   readonly reachable: boolean;
@@ -35,9 +24,6 @@ export function homeroomGuard(): CanActivateFn {
     const router = inject(Router);
     const toast = inject(ToastService);
 
-    // `myScope$` es el observable interno del GradingScopeService (ya incluye
-    // el tick de sesión y el shareReplay). Se lee sin publicarlo ni volver a
-    // suscribir la petición: el servicio sigue siendo el dueño de la caché.
     const scope = inject(GradingScopeService) as unknown as {
       readonly myScope$: Observable<MyScopeResponse>;
     };

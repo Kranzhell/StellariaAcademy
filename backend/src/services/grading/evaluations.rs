@@ -1,7 +1,3 @@
-//! Casos de uso de evaluaciones: definición y ciclo de vida.
-//!
-//! Estados: `draft → published → closed | cancelled`. Los estados `closed` y
-//! `cancelled` son terminales.
 
 use std::collections::{HashMap, HashSet};
 
@@ -36,14 +32,6 @@ use crate::{
     },
 };
 
-/// Crea una evaluación con número autoasignado, en `draft` o ya `published`
-/// cuando `auto_publish` lo pide (flujo unificado de la Planilla).
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso o el lapso no existen;
-/// `409 school_year_closed`, `409 academic_term_closed` o
-/// `409 teacher_assignment_not_active`.
 pub async fn create(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -78,7 +66,6 @@ pub async fn create(
         title: ActiveValue::Set(req.title.trim().to_string()),
         description: ActiveValue::Set(trimmed_opt(&req.description)),
         status: ActiveValue::Set(status),
-        // Columna legacy del esquema: nunca se vuelve a poblar (ADR-0021).
         weight_percentage: ActiveValue::Set(None),
         due_on: ActiveValue::Set(req.due_on),
         created_by_employee_id: ActiveValue::Set(access.actor_employee_id()),
@@ -94,11 +81,6 @@ pub async fn create(
     response(&ctx.db, &model).await
 }
 
-/// Lista evaluaciones activas de una materia de curso.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `400` si el filtro de estado es inválido.
 pub async fn list(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -127,11 +109,6 @@ pub async fn list(
     })
 }
 
-/// Devuelve una evaluación activa por id.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si no existe o está borrada.
 pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<EvaluationResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
@@ -139,13 +116,6 @@ pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<E
     response(&ctx.db, &model).await
 }
 
-/// Edita una evaluación o cambia su estado.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si no existe; `409 school_year_closed`,
-/// `409 academic_term_closed`, `409 evaluation_status_invalid`,
-/// `409 teacher_assignment_not_active` o `409 evaluation_weight_exceeded`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -164,9 +134,6 @@ pub async fn update(
         return transition(ctx, model, target, now).await;
     }
 
-    // Las evaluaciones auto-publicadas deben poder corregirse sin volver a
-    // borradores. Los estados terminales (`closed` / `cancelled`) siguen
-    // intactos.
     if !matches!(
         model.status,
         EvaluationStatus::Draft | EvaluationStatus::Published
@@ -203,13 +170,6 @@ pub async fn update(
     response(&ctx.db, &updated).await
 }
 
-/// Aplica soft-delete a una evaluación en `draft` o `published` sin notas.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si no existe; `409 school_year_closed`,
-/// `409 academic_term_closed`, `409 evaluation_status_invalid` o
-/// `409 evaluation_has_grades` (integridad append-only).
 pub async fn delete(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<()> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
@@ -241,7 +201,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Resul
     Ok(())
 }
 
-// ── Ciclo de vida ──────────────────────────────────────────────────────────
 
 async fn transition(
     ctx: &AppContext,
@@ -286,9 +245,7 @@ async fn transition(
     response(&ctx.db, &updated).await
 }
 
-// ── Referencias ────────────────────────────────────────────────────────────
 
-/// Bloquea la materia de curso para serializar la numeración de evaluaciones.
 async fn lock_course_subject(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<()> {
     course_subjects::Entity::find_by_id(course_subject_id)
         .lock_exclusive()
@@ -297,7 +254,6 @@ async fn lock_course_subject(db: &impl ConnectionTrait, course_subject_id: Uuid)
     Ok(())
 }
 
-/// Exige que la asignación pertenezca a la materia y esté activa.
 async fn ensure_assignment_active(
     db: &impl ConnectionTrait,
     assignment_id: Uuid,
@@ -318,7 +274,6 @@ async fn ensure_assignment_active(
     Ok(())
 }
 
-// ── Carga de relaciones para la respuesta ──────────────────────────────────
 
 async fn response(db: &impl ConnectionTrait, model: &Model) -> Result<EvaluationResponse> {
     let course_subject = course_subjects::Entity::find_by_id(model.course_subject_id)

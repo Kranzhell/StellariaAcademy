@@ -1,10 +1,3 @@
-// =============================================================================
-// Person presentation helpers
-// =============================================================================
-// Helpers compartidos por los 4 list del feature directory (people,
-// employees, students, guardians). Mantienen consistente el render de
-// iniciales y color de avatar en cada card.
-// =============================================================================
 
 const TONES = [
   'bg-(--stl-info-bg) text-(--stl-info)',
@@ -14,8 +7,6 @@ const TONES = [
   'bg-(--stl-sunken) text-(--stl-warning)',
 ] as const;
 
-/** Iniciales de un nombre completo (1ra letra de nombres + 1ra letra de
- *  apellidos). Fallback `?` si no hay letras disponibles. */
 export function personInitials(firstNames: string, lastNames: string): string {
   const first = (firstNames ?? '').trim().charAt(0).toUpperCase();
   const last = (lastNames ?? '').trim().charAt(0).toUpperCase();

@@ -36,13 +36,6 @@ import { SpinnerComponent } from '@shared/spinner/spinner.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
 
-// =============================================================================
-// EmployeesCreateComponent — Alta atómica de empleado (Bloque 3)
-// =============================================================================
-// Vista fluida (/directory/employees/new) con 3 secciones. La cuenta de acceso
-// es OPCIONAL y solo se ofrece a quien tiene `UserManage`. Todo se envía en un
-// único POST /employees/full: si falla la cuenta, no queda empleado huérfano.
-// =============================================================================
 
 const EMPLOYEE_TYPES: ReadonlyArray<SelectOption> = [
   { value: 'teacher', label: 'Docente' },

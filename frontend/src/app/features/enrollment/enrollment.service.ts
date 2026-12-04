@@ -33,25 +33,11 @@ import {
   UpdateTeacherAssignmentInput,
 } from './enrollment.types';
 
-// =============================================================================
-// EnrollmentService
-// =============================================================================
-// Cliente HTTP del feature enrollment. Cubre los endpoints de materias, cursos,
-// materias de curso, asignaciones docentes, especialistas del año y matrículas:
-// listados paginados, gets por id, POST, PATCH y DELETE. Los especialistas se
-// asignan por año (`/specialist-assignments`) y no por materia de curso.
-//
-// El alcance del docente lo recorta el servidor en `GET /courses` y
-// `GET /enrollments` (TeacherScope); el banner de la UI solo lo anuncia.
-// Los listados resuelven la búsqueda en servidor mediante `?q=`, que
-// `buildParams` serializa de forma genérica para todos los endpoints.
-// =============================================================================
 
 @Service()
 export class EnrollmentService {
   private readonly http = inject(HttpClient);
 
-  // ── Subjects ───────────────────────────────────────────────────────────────
 
   listSubjects(params?: ListSubjectsParams): Observable<Page<SubjectResponse>> {
     return this.http.get<Page<SubjectResponse>>('/subjects', {

@@ -1,14 +1,3 @@
-// =============================================================================
-// Grading presentation helpers
-// =============================================================================
-// Helpers compartidos por las listas y detalles del feature grading.
-//
-// Convenciones:
-// - Letras EBRA de Primaria: E / B / R / A.
-// - Progreso descriptivo de Preescolar.
-// - Fechas: la API devuelve ISO `YYYY-MM-DD` y RFC3339; aquí se rendea
-//   DD/MM/YYYY y DD/MM/YYYY HH:MM para display local.
-// =============================================================================
 
 import {
   AnnualResultStatus,
@@ -20,7 +9,6 @@ import {
 import { GRADING_REGIME_LABEL, GradingRegime } from '@features/enrollment/enrollment.types';
 import { parseLocalDate } from '@core/utils/local-date';
 
-/** Badge del DS cerrado: tinted + borde 1 px, tokens Academic/Academic Dark. */
 const badge = (key: string): string => `stl-badge stl-badge--${key}`;
 
 const EVALUATION_STATUS_TONES: Record<EvaluationStatus, string> = {

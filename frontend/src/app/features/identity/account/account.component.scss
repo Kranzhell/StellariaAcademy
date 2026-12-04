@@ -4,11 +4,9 @@
 }
 
 .stl-account {
-  // El ancho de 760 px del frame se aplica al contenedor, no al host.
   max-width: 760px;
 }
 
 .stl-account__card {
-  // Superficie sobre superficie: borde de 1 px (sin sombras).
   box-shadow: none;
 }

@@ -1,8 +1,3 @@
-//! Controladores de administración de cuentas de usuario: HTTP fino.
-//!
-//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
-//! de respuesta. Permisos: `UserRead` para lectura y `UserManage` para alta y
-//! reseteo de contraseña.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -54,8 +49,6 @@ async fn reset_user_password(
     user: CurrentUser,
     _: RequirePermission<UserManage>,
 ) -> Result<Response> {
-    // Evita que quien administra se deje sin acceso antes de copiar la clave
-    // temporal: su propia contraseña se cambia desde «Mi cuenta».
     if user.0.sub == id {
         return Err(errors::business_rule(
             "cannot_reset_own_password",

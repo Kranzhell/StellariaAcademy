@@ -1,4 +1,3 @@
-//! Casos de uso del directorio: empleados.
 
 use std::collections::HashMap;
 
@@ -27,13 +26,6 @@ use crate::{
     },
 };
 
-/// Crea un empleado reutilizando una persona o creando una nueva en la misma
-/// transacción.
-///
-/// # Errors
-///
-/// `400` si el tipo o la persona no son válidos; `404` si `person_id` no existe;
-/// `409 person_already_employee` / `409 employee_code_taken`.
 pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<EmployeeResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
@@ -45,13 +37,6 @@ pub async fn create(ctx: &AppContext, req: &CreateEmployeeRequest) -> Result<Emp
     Ok(EmployeeResponse::from_parts(&model, &person))
 }
 
-/// Inserta un empleado dentro de una transacción abierta, reutilizada por el
-/// alta suelta y por `POST /employees/full`.
-///
-/// # Errors
-///
-/// `400` si el tipo no es oficial; `409 person_already_employee` /
-/// `409 employee_code_taken`.
 pub(crate) async fn create_in_txn(
     txn: &DatabaseTransaction,
     person_id: Uuid,
@@ -100,11 +85,6 @@ pub(crate) async fn create_in_txn(
     })
 }
 
-/// Lista empleados activos paginados, con filtro opcional por tipo.
-///
-/// # Errors
-///
-/// `400` si `employee_type` no es oficial.
 pub async fn list(ctx: &AppContext, query: &ListEmployeesQuery) -> Result<Page<EmployeeResponse>> {
     let employee_type = query
         .employee_type
@@ -139,24 +119,11 @@ pub async fn list(ctx: &AppContext, query: &ListEmployeesQuery) -> Result<Page<E
     }))
 }
 
-/// Devuelve un empleado activo por id.
-///
-/// # Errors
-///
-/// `404` si no existe o está borrado.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<EmployeeResponse> {
     let (employee, person) = employees::Model::find_active_with_person(&ctx.db, id).await?;
     Ok(EmployeeResponse::from_parts(&employee, &person))
 }
 
-/// Edita un empleado activo. `employee_code`, `position` y `specialty` aceptan
-/// cadena vacía para limpiarse; `ended_on: null` limpia la fecha de egreso;
-/// cuando ambas fechas quedan presentes, `ended_on` debe ser ≥ `hired_on`.
-///
-/// # Errors
-///
-/// `404` si no existe; `400` si los datos no son válidos;
-/// `409 employee_code_taken`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -216,11 +183,6 @@ pub async fn update(
     Ok(EmployeeResponse::from_parts(&updated, &person))
 }
 
-/// Aplica soft-delete a un empleado activo.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrado.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let (model, _person) = employees::Model::find_active_with_person(&ctx.db, id).await?;
     let mut active: ActiveModel = model.into();

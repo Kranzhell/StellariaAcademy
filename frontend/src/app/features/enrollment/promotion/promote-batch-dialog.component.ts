@@ -28,14 +28,6 @@ import {
 import { courseSectionText } from '../utils/enrollment-presentation';
 import { isNextLevel, isSameLevel, LevelRef, nextLevel } from '../utils/expected-level';
 
-// =============================================================================
-// PromoteBatchDialogComponent (ADR-0025)
-// =============================================================================
-// Al abrir se busca el curso destino natural del nivel siguiente (misma letra
-// de sección, o «Única») y se marcan quienes pueden avanzar. El cupo se calcula
-// en vivo: si no caben todos se puede repartir entre secciones del mismo
-// nivel o, con permiso de Dirección/Coordinación, ampliar el cupo aquí mismo.
-// =============================================================================
 
 @Component({
   selector: 'stl-promote-batch-dialog',
@@ -52,9 +44,7 @@ export class PromoteBatchDialogComponent implements OnChanges {
   readonly sourceCourse = input<CourseResponse | null>(null);
   readonly targetCourses = input<readonly CourseResponse[]>([]);
   readonly sourceEnrollments = input<readonly EnrollmentResponse[]>([]);
-  /** Todas las matrículas vivas conocidas, para detectar duplicados en el año destino. */
   readonly allEnrollments = input<readonly EnrollmentResponse[]>([]);
-  /** El curso origen pertenece a un año cerrado (ADR-0025). */
   readonly sourceYearClosed = input(false);
 
   readonly openChange = output<boolean>();
@@ -68,7 +58,6 @@ export class PromoteBatchDialogComponent implements OnChanges {
   protected readonly summary = signal<PromoteBatchResponse | null>(null);
   protected readonly statusLabel = ENROLLMENT_STATUS_LABEL;
   protected readonly statusTone = ENROLLMENT_STATUS_TONE;
-  /** Cupos ya ampliados en esta sesión del modal, sin cerrarlo. */
   private readonly capacityOverrides = signal<Readonly<Record<string, number>>>({});
   protected readonly expandingCapacity = signal(false);
 

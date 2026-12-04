@@ -51,7 +51,6 @@ export class SubjectsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
   private readonly filterChanged = new Subject<void>();
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -67,7 +66,6 @@ export class SubjectsListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Estado del modal de creación ────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -99,7 +97,6 @@ export class SubjectsListComponent {
     this.loadPage(1);
   }
 
-  /** Reinicia la paginación y descarta la primera página en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);
@@ -160,7 +157,6 @@ export class SubjectsListComponent {
     return s.code ?? '—';
   }
 
-  // ── Wizard de creación ──────────────────────────────────────
 
   protected openCreateDialog(): void {
     this.createError.set(null);

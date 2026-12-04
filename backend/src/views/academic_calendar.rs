@@ -1,9 +1,3 @@
-//! Contratos del calendario académico: DTOs de entrada y salida.
-//!
-//! Los enums de SeaORM se serializan como variantes Rust (`Planned`, `Primary`,
-//! …), pero el contrato HTTP del frontend usa los valores estables de la base
-//! (`planned`, `primary`, …). Los helpers `*_to_str`/`parse_status` fijan esa
-//! traducción en un solo lugar.
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -14,9 +8,6 @@ use crate::models::_entities::{
     sea_orm_active_enums::{AcademicStage, GradingRegimeType, SchoolYearStatus},
 };
 
-// =============================================================================
-// Helpers enum <-> string
-// =============================================================================
 
 #[must_use]
 pub fn status_to_str(status: SchoolYearStatus) -> &'static str {
@@ -27,11 +18,6 @@ pub fn status_to_str(status: SchoolYearStatus) -> &'static str {
     }
 }
 
-/// Traduce el `status` recibido por la API al enum de base de datos.
-///
-/// # Errors
-///
-/// Cuando el valor no es uno de los estados oficiales.
 pub fn parse_status(raw: &str) -> Result<SchoolYearStatus, String> {
     match raw {
         "planned" => Ok(SchoolYearStatus::Planned),
@@ -61,12 +47,7 @@ pub fn regime_to_str(regime: GradingRegimeType) -> &'static str {
     }
 }
 
-// =============================================================================
-// DTOs de entrada
-// =============================================================================
 
-/// Query string de `GET /api/v1/school-years`: filtro opcional por estado +
-/// paginación Loco (`page`/`page_size`).
 #[derive(Debug, Deserialize)]
 pub struct ListSchoolYearsQuery {
     pub status: Option<String>,
@@ -74,11 +55,6 @@ pub struct ListSchoolYearsQuery {
     pub pagination: loco_rs::model::query::PaginationQuery,
 }
 
-/// Payload de `POST /api/v1/school-years`.
-///
-/// `code` (`2026-2027`) y `name` (`Año Escolar 2026-2027`) se derivan de
-/// `year_start`; las fechas son opcionales y por defecto van del 1 de
-/// septiembre al 31 de julio del año siguiente.
 #[derive(Debug, Deserialize)]
 pub struct CreateSchoolYearRequest {
     pub year_start: i32,
@@ -87,11 +63,6 @@ pub struct CreateSchoolYearRequest {
 }
 
 impl CreateSchoolYearRequest {
-    /// Valida la forma del payload (rango del año y orden de fechas).
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if !(2010..=2100).contains(&self.year_start) {
             return Err("year_start must be between 2010 and 2100".to_string());
@@ -100,10 +71,6 @@ impl CreateSchoolYearRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/school-years/{id}`.
-///
-/// Las fechas solo pueden cambiar mientras el año está `planned`. El `status`
-/// solo admite transiciones unidireccionales (`planned → active → closed`).
 #[derive(Debug, Deserialize)]
 pub struct UpdateSchoolYearRequest {
     pub start_date: Option<NaiveDate>,
@@ -112,19 +79,11 @@ pub struct UpdateSchoolYearRequest {
 }
 
 impl UpdateSchoolYearRequest {
-    /// Valida el orden de las fechas cuando se envían ambas.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_date_range(self.start_date, self.end_date)
     }
 }
 
-/// Payload de `PATCH /api/v1/school-years/{year_id}/terms/{term_id}`.
-///
-/// Los lapsos se crean junto con el año: solo se editan fechas y apertura.
 #[derive(Debug, Deserialize)]
 pub struct UpdateTermRequest {
     pub start_date: Option<NaiveDate>,
@@ -134,20 +93,11 @@ pub struct UpdateTermRequest {
 }
 
 impl UpdateTermRequest {
-    /// Valida el orden de las fechas cuando se envían ambas.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_date_range(self.start_date, self.end_date)
     }
 }
 
-/// Payload de `PATCH /api/v1/academic-levels/{id}`.
-///
-/// Solo permite habilitar o deshabilitar un nivel; los niveles se siembran con
-/// la migración y no se crean ni se borran.
 #[derive(Debug, Deserialize)]
 pub struct UpdateLevelRequest {
     pub is_active: bool,
@@ -162,9 +112,6 @@ fn validate_date_range(start: Option<NaiveDate>, end: Option<NaiveDate>) -> Resu
     Ok(())
 }
 
-// =============================================================================
-// DTOs de salida
-// =============================================================================
 
 #[derive(Debug, Serialize)]
 pub struct SchoolYearResponse {
@@ -174,14 +121,11 @@ pub struct SchoolYearResponse {
     pub start_date: NaiveDate,
     pub end_date: NaiveDate,
     pub status: String,
-    /// Lapsos del año (0 si no tiene ninguno).
     pub term_count: u8,
-    /// Lapsos abiertos del año.
     pub open_terms: u8,
 }
 
 impl SchoolYearResponse {
-    /// Compone la respuesta con los conteos de lapsos calculados en servidor.
     #[must_use]
     pub fn with_term_counts(model: &school_years::Model, term_count: u8, open_terms: u8) -> Self {
         Self {
@@ -236,8 +180,6 @@ impl From<&academic_terms::Model> for AcademicTermResponse {
     }
 }
 
-/// Impacto estimado de cerrar un lapso (Bloque 5): qué se consolidaría y cuántas
-/// filas faltarían. Solo lectura; no dispara el cierre.
 #[derive(Debug, Serialize)]
 pub struct CloseImpactResponse {
     pub draft_evaluations: u64,
@@ -245,8 +187,6 @@ pub struct CloseImpactResponse {
     pub enrollments_without_result: u64,
 }
 
-/// Estudiante de Primaria sin literal integral completo al cerrar el año
-/// (ADR-0025). La lista del checklist se acota a 10 entradas.
 #[derive(Debug, Serialize)]
 pub struct YearCloseUnresolvedEnrollment {
     pub enrollment_id: Uuid,
@@ -254,7 +194,6 @@ pub struct YearCloseUnresolvedEnrollment {
     pub reason: String,
 }
 
-/// Resumen proyectado de resoluciones de matrícula.
 #[derive(Debug, Serialize)]
 pub struct YearCloseProjected {
     pub promoted: u64,
@@ -263,7 +202,6 @@ pub struct YearCloseProjected {
     pub unresolved: u64,
 }
 
-/// Impacto real de cerrar un año escolar. Solo lectura; no dispara el cierre.
 #[derive(Debug, Serialize)]
 pub struct YearCloseImpactResponse {
     pub open_terms: u64,
@@ -274,34 +212,23 @@ pub struct YearCloseImpactResponse {
     pub projected: YearCloseProjected,
 }
 
-// =============================================================================
-// Clonación de estructura (ADR-0026)
-// =============================================================================
 
 fn default_copy_capacity() -> bool {
     true
 }
 
-/// Opciones compartidas por la vista previa y la clonación.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CloneStructureOptions {
-    /// Año origen; puede estar `closed` porque solo se lee.
     pub source_school_year_id: Uuid,
     #[serde(default)]
     pub copy_homeroom_team: bool,
     #[serde(default)]
     pub copy_specialists: bool,
-    /// Por defecto se conserva la capacidad del curso origen.
     #[serde(default = "default_copy_capacity")]
     pub copy_capacity: bool,
 }
 
 impl CloneStructureOptions {
-    /// Valida la forma del payload.
-    ///
-    /// # Errors
-    ///
-    /// Cuando el origen y el destino son el mismo año.
     pub fn validate(&self, target_id: Uuid) -> Result<(), String> {
         if self.source_school_year_id == target_id {
             return Err(
@@ -312,10 +239,8 @@ impl CloneStructureOptions {
     }
 }
 
-/// Payload de `POST /api/v1/school-years/{id}/clone-structure`.
 pub type CloneStructureRequest = CloneStructureOptions;
 
-/// Query string de `GET /api/v1/school-years/{id}/clone-structure/preview`.
 pub type CloneStructurePreviewQuery = CloneStructureOptions;
 
 #[derive(Debug, Clone, Serialize)]
@@ -352,7 +277,6 @@ pub struct CloneSkippedTeacher {
     pub reason: String,
 }
 
-/// Proyección de la clonación. No escribe; la misma función alimenta el `POST`.
 #[derive(Debug, Serialize)]
 pub struct CloneStructurePreviewResponse {
     pub source_school_year_id: Uuid,
@@ -369,7 +293,6 @@ pub struct CloneStructurePreviewResponse {
     pub skipped_existing_specialists: usize,
 }
 
-/// Resultado de una clonación ya aplicada en una sola transacción.
 #[derive(Debug, Serialize)]
 pub struct CloneStructureResponse {
     pub created_courses: usize,
@@ -385,36 +308,23 @@ pub struct CloneStructureResponse {
     pub skipped_existing_specialists: usize,
 }
 
-// =============================================================================
-// Promoción de año completo (ADR-0027)
-// =============================================================================
 
-/// Re-mapeado decidido por el usuario en la tabla de la vista previa.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PromoteYearOverride {
     pub enrollment_id: Uuid,
     pub target_course_id: Uuid,
 }
 
-/// Opciones compartidas por la vista previa y la promoción de año completo.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PromoteYearOptions {
-    /// Año cerrado del que se toman las matrículas `promoted`/`repeating`.
     pub source_school_year_id: Uuid,
-    /// Permite ampliar el cupo de los cursos destino dentro de la transacción.
     #[serde(default)]
     pub auto_expand_capacity: bool,
-    /// Asignaciones revisadas en la tabla; las no válidas se ignoran.
     #[serde(default)]
     pub mapping_overrides: Vec<PromoteYearOverride>,
 }
 
 impl PromoteYearOptions {
-    /// Valida la forma del payload.
-    ///
-    /// # Errors
-    ///
-    /// Cuando el origen y el destino son el mismo año.
     pub fn validate(&self, target_id: Uuid) -> Result<(), String> {
         if self.source_school_year_id == target_id {
             return Err(
@@ -425,13 +335,10 @@ impl PromoteYearOptions {
     }
 }
 
-/// Alias del body de `POST /api/v1/school-years/{id}/promote-year`.
 pub type PromoteYearRequest = PromoteYearOptions;
 
-/// Alias de la query de `GET /api/v1/school-years/{id}/promote-year/preview`.
 pub type PromoteYearPreviewQuery = PromoteYearOptions;
 
-/// Asignación propuesta para una matrícula del año cerrado.
 #[derive(Debug, Serialize)]
 pub struct PromoteYearProposal {
     pub enrollment_id: Uuid,
@@ -440,11 +347,9 @@ pub struct PromoteYearProposal {
     pub source_course_id: Uuid,
     pub source_status: String,
     pub target_course_id: Uuid,
-    /// `same_section`, `unique_section`, `balanced` u `override`.
     pub mapping: String,
 }
 
-/// Matrícula omitida del lote, con motivo legible.
 #[derive(Debug, Serialize)]
 pub struct PromoteYearOmission {
     pub enrollment_id: Uuid,
@@ -453,7 +358,6 @@ pub struct PromoteYearOmission {
     pub reason: String,
 }
 
-/// Cupo de un curso destino que recibe estudiantes del lote.
 #[derive(Debug, Serialize)]
 pub struct PromoteYearCourseSummary {
     pub course_id: Uuid,
@@ -466,7 +370,6 @@ pub struct PromoteYearCourseSummary {
     pub can_auto_expand: bool,
 }
 
-/// Proyección de solo lectura; la misma función alimenta el `POST`.
 #[derive(Debug, Serialize)]
 pub struct PromoteYearPreviewResponse {
     pub source_school_year_id: Uuid,
@@ -481,7 +384,6 @@ pub struct PromoteYearPreviewResponse {
     pub capacity_conflicts: usize,
 }
 
-/// Resultado de la promoción aplicada en una sola transacción.
 #[derive(Debug, Serialize)]
 pub struct PromoteYearResponse {
     pub created: u64,

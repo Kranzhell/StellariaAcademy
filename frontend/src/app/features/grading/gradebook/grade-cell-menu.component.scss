@@ -64,7 +64,6 @@
   cursor: pointer;
 }
 
-/* El menú vive en el overlay global: escapa al overflow-x-auto de la tabla. */
 .stl-cell-menu {
   display: flex;
   min-width: 180px;
@@ -102,8 +101,6 @@
   }
 }
 
-/* Divisor sutil y acción destructiva: misma navegación por flechas que las
-   opciones, pero no altera el valor de la celda. */
 .stl-cell-menu-divider {
   height: 1px;
   margin: 4px 6px;

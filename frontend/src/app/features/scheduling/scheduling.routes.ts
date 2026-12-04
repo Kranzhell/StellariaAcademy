@@ -9,13 +9,10 @@ const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as con
 const ADMIN_MESSAGE =
   'Esa vista de horarios es administrativa. Te llevamos a tu Planilla de Notas.';
 const AUTH = [authGuard, permissionGuard([Permission.ScheduleRead])];
-/** El padre hermano de «Mi Horario» solo vive en subrutas; la raíz la decide el redirect admin. */
 const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
-    // El módulo de Aulas se retiró (ADR-0022): las URLs históricas redirigen
-    // a la vista única de horarios, sin guardedamientos intermedios.
     path: 'classrooms',
     pathMatch: 'full',
     redirectTo: '/scheduling/schedule-slots',
@@ -25,9 +22,6 @@ export default [
     redirectTo: '/scheduling/schedule-slots',
   },
   {
-    // «Mi Horario» es la vista de lectura del docente. Va en un padre propio
-    // ANTES del bloque administrativo: un canActivate de padre no puede ser
-    // relevado por un guard de hijo.
     path: '',
     canMatch: [HAS_SEGMENTS],
     canActivate: AUTH,

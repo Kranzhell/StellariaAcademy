@@ -1,7 +1,3 @@
-//! Contratos del cierre anual por materia.
-//!
-//! El cálculo por régimen vive en `services/grading/annual.rs`. Los decimales
-//! viajan como texto con 2 decimales.
 
 use loco_rs::model::query::PaginationQuery;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
@@ -14,7 +10,6 @@ use crate::views::grading::{
     GradingContextIdentity, annual_status_to_str, decimal_string, final_letter_to_str,
 };
 
-/// Resumen de una fila de `annual_subject_results`.
 #[derive(Debug, Serialize)]
 pub struct AnnualResultSummary {
     pub id: Uuid,
@@ -27,13 +22,9 @@ pub struct AnnualResultSummary {
     pub calculated_at: DateTimeWithTimeZone,
     pub closed_at: Option<DateTimeWithTimeZone>,
     pub closed_by_employee_id: Option<Uuid>,
-    /// Estudiante de la matrícula, legible.
     pub student: Option<EnrollmentStudentSummary>,
-    /// Nombre de la materia del curso.
     pub subject_name: Option<String>,
-    /// Régimen de calificación derivado de la etapa del nivel.
     pub grading_regime: Option<String>,
-    /// Curso de la materia, con nivel y año legibles.
     pub course: Option<EnrollmentCourseSummary>,
 }
 
@@ -62,7 +53,6 @@ impl From<&annual_subject_results::Model> for AnnualResultSummary {
 }
 
 impl AnnualResultSummary {
-    /// Embebe la identidad legible del estudiante y el contexto de la materia.
     pub fn attach_identity(
         &mut self,
         student: Option<EnrollmentStudentSummary>,
@@ -75,7 +65,6 @@ impl AnnualResultSummary {
     }
 }
 
-/// Resultado anual con la marca de acceso `via_homeroom_view`.
 #[derive(Debug, Serialize)]
 pub struct AnnualResultResponse {
     #[serde(flatten)]
@@ -92,7 +81,6 @@ impl AnnualResultResponse {
         }
     }
 
-    /// Embebe la identidad legible del estudiante y el contexto de la materia.
     pub fn attach_identity(
         &mut self,
         student: Option<EnrollmentStudentSummary>,
@@ -102,14 +90,12 @@ impl AnnualResultResponse {
     }
 }
 
-/// Resumen del cierre anual: filas escritas y estudiantes omitidos.
 #[derive(Debug, Serialize)]
 pub struct AnnualCalculationResponse {
     pub calculated: u64,
     pub skipped: u64,
 }
 
-/// Query string de `GET /api/v1/course-subjects/{id}/annual-results`.
 #[derive(Debug, Deserialize)]
 pub struct ListAnnualResultsQuery {
     pub enrollment_id: Option<Uuid>,

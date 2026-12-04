@@ -1,8 +1,3 @@
-//! Queries de matrículas: inscripciones de estudiantes en cursos.
-//!
-//! Solo consultas y scopes tipados. Las invariantes (año abierto, cupos,
-//! unicidad de matrícula vigente y máquina de estados) viven en
-//! `services/enrollments/enrollments.rs`.
 
 pub use super::_entities::enrollments::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -14,11 +9,6 @@ use super::_entities::sea_orm_active_enums::EnrollmentStatus;
 
 pub type Enrollments = Entity;
 
-/// Estados que participan en informes históricos (ADR-0025): todo salvo bajas.
-///
-/// El conjunto vive en el modelo para que los scopes tipados y los servicios
-/// compartan una única definición. La escritura y el control de cupo siguen
-/// usando exclusivamente `EnrollmentStatus::Active`.
 pub const REPORTABLE_STATUSES: [EnrollmentStatus; 4] = [
     EnrollmentStatus::Active,
     EnrollmentStatus::Promoted,
@@ -26,7 +16,6 @@ pub const REPORTABLE_STATUSES: [EnrollmentStatus; 4] = [
     EnrollmentStatus::Graduated,
 ];
 
-/// Condición reutilizable en los scopes históricos.
 #[must_use]
 pub fn reportable_status_condition() -> Condition {
     Condition::any()
@@ -53,11 +42,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca una matrícula viva (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_live_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -66,13 +50,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista matrículas vivas paginadas, con filtros por estudiante, año,
-    /// curso, estado y búsqueda parcial por nombre, apellido, documento o
-    /// código del estudiante (`q`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     #[allow(clippy::too_many_arguments)]
     pub async fn paginate_live(
         db: &DatabaseConnection,
@@ -127,11 +104,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Cuenta las matrículas activas de un curso (para el control de cupos).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn count_active_in_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -145,14 +117,6 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Cuenta las matrículas legibles de un curso (boletín por lote).
-    ///
-    /// A diferencia de [`Self::count_active_in_course`], incluye los estados
-    /// históricos de ADR-0025 para que una sección cerrada siga imprimiendo.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn count_reportable_in_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -166,12 +130,6 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Busca la matrícula vigente (`active` o `promoted`) de un estudiante en
-    /// un año escolar, excluyendo opcionalmente una matrícula.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_current_for_student_in_year(
         db: &impl ConnectionTrait,
         student_id: Uuid,
@@ -193,14 +151,6 @@ impl Model {
         Ok(query.one(db).await?)
     }
 
-    /// Busca cualquier matrícula viva (`active`/`promoted`/`repeating`/
-    /// `graduated`) de un estudiante en un año escolar.
-    ///
-    /// Se usa para la idempotencia de la promoción en lote (ADR-0025).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_any_live_for_student_in_year(
         db: &impl ConnectionTrait,
         student_id: Uuid,
@@ -216,26 +166,12 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Matrículas activas de un curso con su estudiante y persona, ordenadas
-    /// alfabéticamente por apellidos y nombres, con `id` como desempate.
-    /// Base del boletín por lote.
-    ///
-    /// `offset`/`limit` se aplican en SQL para que la paginación no cargue
-    /// matrículas fuera de la página. El join de tres tablas evita el
-    /// `is_in` con un parámetro por estudiante (límite de 65.535 de Postgres).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_course_with_student(
         db: &impl ConnectionTrait,
         course_id: Uuid,
         offset: Option<u64>,
         limit: Option<u64>,
     ) -> ModelResult<Vec<(Self, super::students::Model, super::people::Model)>> {
-        // `and_also_related` encadena desde el segundo entity (students →
-        // people); `find_also_related` intentaría relacionar people con
-        // enrollments directamente y no compila.
         let mut select = Entity::find()
             .filter(Column::CourseId.eq(course_id))
             .filter(Column::DeletedAt.is_null())
@@ -258,15 +194,6 @@ impl Model {
             .collect())
     }
 
-    /// Matrículas legibles de un curso con estudiante y persona, ordenadas por
-    /// apellidos y nombres. Base del boletín por lote de años cerrados.
-    ///
-    /// Igual que [`Self::list_active_for_course_with_student`] pero con los
-    /// estados históricos de ADR-0025 (`active`/`promoted`/`repeating`/`graduated`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_reportable_for_course_with_student(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -295,11 +222,6 @@ impl Model {
             .collect())
     }
 
-    /// Busca la matrícula activa de un estudiante en un curso concreto.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_for_student_in_course(
         db: &impl ConnectionTrait,
         student_id: Uuid,

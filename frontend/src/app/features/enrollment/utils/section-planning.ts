@@ -1,19 +1,9 @@
-// =============================================================================
-// Planificación de secciones
-// =============================================================================
-// Espejo en TypeScript del algoritmo del backend
-// (`backend/src/services/enrollments/sections.rs`). La vista previa del alta es
-// solo informativa: el backend calcula la letra definitiva dentro de su
-// transacción. La `U` está reservada para la sección única y no se reparte como
-// letra (las secciones numeradas son A–T y V–Z).
-// =============================================================================
 
 export type SectionPreview =
   | { readonly kind: 'unique' }
   | { readonly kind: 'promote'; readonly current: string; readonly promoted: string; readonly next: string }
   | { readonly kind: 'next'; readonly next: string | null; readonly normalized: string | null };
 
-/** Etiqueta visible de una sección: `U` se muestra como «Única». */
 export function sectionLabel(section: string | null | undefined): string {
   if (!section) {
     return '—';
@@ -21,7 +11,6 @@ export function sectionLabel(section: string | null | undefined): string {
   return section.trim().toUpperCase() === 'U' ? 'Única' : section;
 }
 
-/** Calcula la vista previa de la sección que tomará el curso nuevo. */
 export function planSectionPreview(sections: readonly string[]): SectionPreview {
   const normalized = sections
     .map((section) => section.trim().toUpperCase())

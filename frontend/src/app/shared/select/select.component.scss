@@ -2,9 +2,6 @@
   display: block;
 }
 
-// Empty-state styling: cuando el <select required> tiene value="" (placeholder)
-// el pseudo-class :invalid aplica. Esto hace que el placeholder se vea en
-// color muted + italic, distinguiendolo visualmente de una seleccion real.
 select:invalid {
   color: var(--stl-ink-muted);
   font-style: italic;

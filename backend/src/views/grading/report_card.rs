@@ -1,8 +1,3 @@
-//! Contrato del boletín final integral por matrícula.
-//!
-//! El boletín reúne los 3 lapsos, el resultado anual de cada materia y el
-//! literal integral del grado de Primaria. El literal integral se calcula al
-//! vuelo: no se persiste.
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -11,18 +6,13 @@ use crate::models::_entities::{academic_levels, courses, people, students};
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 use crate::views::grading::{AnnualResultSummary, TermEvaluationSummary, qualitative_ebra_to_str};
 
-/// Parámetros compartidos por los endpoints PDF del boletín.
 #[derive(Debug, Deserialize)]
 pub struct ReportCardPdfQuery {
     pub term_id: Uuid,
 }
 
-/// Máximo de boletines admitidos en una sola descarga por lote.
 pub const MAX_BATCH_REPORT_CARDS: u64 = 500;
 
-/// Parámetros del lote de boletines: `offset` exige `limit` y ambos acotan
-/// cuántas matrículas se precargan. Sin `limit` se intenta el curso completo,
-/// sujeto a [`MAX_BATCH_REPORT_CARDS`].
 #[derive(Debug, Deserialize)]
 pub struct ReportCardBatchPdfQuery {
     pub term_id: Uuid,
@@ -31,11 +21,6 @@ pub struct ReportCardBatchPdfQuery {
 }
 
 impl ReportCardBatchPdfQuery {
-    /// Valida los límites del lote antes de consultar las matrículas.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         match self.limit {
             Some(0) => return Err("limit must be greater than zero".to_string()),
@@ -97,7 +82,6 @@ impl ReportCardCourseSummary {
     }
 }
 
-/// Resultado de una materia en un lapso dentro del boletín.
 #[derive(Debug, Serialize)]
 pub struct ReportCardTermResult {
     pub term_id: Uuid,
@@ -106,7 +90,6 @@ pub struct ReportCardTermResult {
     pub descriptive_summary: Option<String>,
 }
 
-/// Fila del boletín: una materia con sus 3 lapsos y su resultado anual.
 #[derive(Debug, Serialize)]
 pub struct ReportCardSubject {
     pub course_subject_id: Uuid,
@@ -124,7 +107,6 @@ pub struct ReportCardResponse {
     pub course: ReportCardCourseSummary,
     pub terms: Vec<TermEvaluationSummary>,
     pub subjects: Vec<ReportCardSubject>,
-    /// Literal integral del grado (`A`–`E`), solo Primaria.
     pub integral_letter: Option<String>,
     pub via_homeroom_view: bool,
 }

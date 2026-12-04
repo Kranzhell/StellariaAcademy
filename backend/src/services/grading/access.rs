@@ -1,11 +1,3 @@
-//! Alcance de acceso de grading por rol y `TeacherScope`.
-//!
-//! - `Full`: `director`/`coordinator` leen y escriben todo.
-//! - `ReadOnly`: `administrative` lee todo, nunca escribe.
-//! - `Teacher`: lee sus asignaciones activas y, como Docente Guía, las materias
-//!   de su sección (`via_homeroom_view`); escribe **solo** sus asignaciones.
-//!
-//! El controlador construye el alcance; los servicios lo reciben y aplican.
 
 use loco_rs::prelude::*;
 use uuid::Uuid;
@@ -23,7 +15,6 @@ enum AccessKind {
     Teacher(TeacherScope),
 }
 
-/// Alcance resuelto para una petición de grading.
 #[derive(Debug, Clone)]
 pub struct GradingAccess {
     kind: AccessKind,
@@ -32,7 +23,6 @@ pub struct GradingAccess {
 }
 
 impl GradingAccess {
-    /// Acceso total (`director`/`coordinator`).
     #[must_use]
     pub fn full(user_id: Option<Uuid>, employee_id: Option<Uuid>) -> Self {
         Self {
@@ -42,7 +32,6 @@ impl GradingAccess {
         }
     }
 
-    /// Solo lectura global (`administrative`).
     #[must_use]
     pub fn read_only(user_id: Option<Uuid>, employee_id: Option<Uuid>) -> Self {
         Self {
@@ -52,7 +41,6 @@ impl GradingAccess {
         }
     }
 
-    /// Acceso docente acotado por `TeacherScope`.
     #[must_use]
     pub fn teacher(user_id: Option<Uuid>, employee_id: Option<Uuid>, scope: TeacherScope) -> Self {
         Self {
@@ -62,32 +50,26 @@ impl GradingAccess {
         }
     }
 
-    /// Empleado autenticado, para sellar `created_by`/`graded_by`/`closed_by`.
     #[must_use]
     pub fn actor_employee_id(&self) -> Option<Uuid> {
         self.employee_id
     }
 
-    /// Actor de auditoría: cuenta autenticada y empleado vinculado.
     #[must_use]
     pub fn audit_actor(&self) -> AuditActor {
         AuditActor::new(self.user_id, self.employee_id)
     }
 
-    /// `true` cuando el solicitante es docente (acceso acotado).
     #[must_use]
     pub fn is_teacher(&self) -> bool {
         matches!(self.kind, AccessKind::Teacher(_))
     }
 
-    /// `true` cuando el solicitante solo puede leer (rol `administrative`).
     #[must_use]
     pub fn is_read_only(&self) -> bool {
         matches!(self.kind, AccessKind::ReadOnly)
     }
 
-    /// `true` cuando el docente es Docente Guía / Profesor Guía del curso.
-    /// Habilita la lectura del boletín integral de la sección.
     #[must_use]
     pub fn is_homeroom_of(&self, course_id: Uuid) -> bool {
         match &self.kind {
@@ -96,8 +78,6 @@ impl GradingAccess {
         }
     }
 
-    /// Lectura permitida: total para roles globales; para docentes, asignación
-    /// directa o sección guiada.
     #[must_use]
     pub fn can_read(&self, course_subject: &course_subjects::Model) -> bool {
         match &self.kind {
@@ -111,8 +91,6 @@ impl GradingAccess {
         }
     }
 
-    /// Escritura permitida: total para `director`/`coordinator`; para docentes
-    /// **solo** asignación directa activa (`via_homeroom_view` jamás escribe).
     #[must_use]
     pub fn can_write(&self, course_subject: &course_subjects::Model) -> bool {
         match &self.kind {
@@ -122,7 +100,6 @@ impl GradingAccess {
         }
     }
 
-    /// `true` cuando el docente ve la materia únicamente por ser Docente Guía.
     #[must_use]
     pub fn via_homeroom_view(&self, course_subject: &course_subjects::Model) -> bool {
         match &self.kind {
@@ -136,11 +113,6 @@ impl GradingAccess {
         }
     }
 
-    /// Exige permiso de lectura sobre la materia de curso.
-    ///
-    /// # Errors
-    ///
-    /// `403 forbidden` fuera del alcance.
     pub fn ensure_read(&self, course_subject: &course_subjects::Model) -> Result<()> {
         if self.can_read(course_subject) {
             Ok(())
@@ -149,11 +121,6 @@ impl GradingAccess {
         }
     }
 
-    /// Exige permiso de escritura sobre la materia de curso.
-    ///
-    /// # Errors
-    ///
-    /// `403 forbidden` fuera del alcance o en solo lectura.
     pub fn ensure_write(&self, course_subject: &course_subjects::Model) -> Result<()> {
         if self.can_write(course_subject) {
             Ok(())

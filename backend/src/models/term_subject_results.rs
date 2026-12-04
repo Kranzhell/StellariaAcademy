@@ -1,8 +1,3 @@
-//! Queries de resultados de lapso: consolidado por estudiante y materia.
-//!
-//! El cálculo por régimen (ponderado exacto, síntesis EBRA o resumen
-//! descriptivo) vive en `services/grading/term_results.rs`; aquí solo se leen y
-//! filtran filas.
 
 pub use super::_entities::term_subject_results::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -22,11 +17,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un resultado de lapso por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe.
     pub async fn find_any_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .one(db)
@@ -34,11 +24,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca el resultado de un estudiante en una materia y lapso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_for(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,
@@ -53,12 +38,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista resultados de lapso de una materia de curso, paginados y
-    /// filtrables por lapso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_for_course_subject(
         db: &DatabaseConnection,
         course_subject_id: Uuid,
@@ -76,12 +55,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista todos los resultados de lapso de una matrícula, ordenados por
-    /// materia y lapso. Es la base del boletín integral.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_for_enrollment(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,
@@ -94,11 +67,6 @@ impl Model {
             .await?)
     }
 
-    /// Resultados de lapso de un conjunto de matrículas en una sola consulta.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_for_enrollments(
         db: &impl ConnectionTrait,
         enrollment_ids: &[Uuid],
@@ -115,12 +83,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista los resultados de lapso de una materia de curso en todas sus
-    /// matrículas, ordenados por matrícula y lapso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_for_course_subject(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,
@@ -133,11 +95,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista los resultados de lapso de una materia en un lapso concreto.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_for_term(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,
@@ -151,11 +108,6 @@ impl Model {
             .await?)
     }
 
-    /// Indica si la matrícula tiene consolidado de lapso (ADR-0027).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn exists_for_enrollment(
         db: &impl ConnectionTrait,
         enrollment_id: Uuid,

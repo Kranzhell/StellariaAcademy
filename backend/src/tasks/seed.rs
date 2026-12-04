@@ -1,21 +1,3 @@
-//! Tarea `seed`: escenario de demostración E2E de un colegio venezolano.
-//!
-//! Puebla una base **limpia** usando los servicios de dominio (nunca HTTP), de
-//! modo que la propia seed respete las invariantes pedagógicas y genere trazas
-//! reales de auditoría. El escenario cubre únicamente Preescolar y Primaria:
-//! año activo con tres lapsos abiertos,
-//! personal con credenciales de acceso, aulas, bloques horarios, estudiantes
-//! con representantes, matrículas, evaluaciones, notas, cierres de lapso,
-//! cierres anuales y una segunda sección de Primaria con pensum heredado.
-//!
-//! Uso:
-//!
-//! ```sh
-//! cargo loco db reset
-//! cargo loco task seed
-//! ```
-//!
-//! Falla de forma explícita si la base ya tiene usuarios.
 
 use async_trait::async_trait;
 use chrono::NaiveTime;
@@ -60,10 +42,8 @@ use crate::{
 const YEAR_START: i32 = 2026;
 const DIRECTOR_USERNAME: &str = "director";
 const DIRECTOR_EMAIL: &str = "director@stellaria.edu.ve";
-/// Contraseña compartida por todas las cuentas de demostración.
 const DEMO_PASSWORD: &str = "Stellaria2026!";
 
-/// Tarea de siembra del escenario de demostración.
 pub struct Seed;
 
 #[async_trait]
@@ -81,7 +61,6 @@ impl Task for Seed {
     }
 }
 
-/// Estructura del colegio de demostración, resuelta durante la siembra.
 struct Demo {
     year_id: Uuid,
     term_ids: Vec<Uuid>,
@@ -135,7 +114,6 @@ async fn seed(ctx: &AppContext) -> Result<()> {
     Ok(())
 }
 
-// ── Calendario ─────────────────────────────────────────────────────────────
 
 async fn create_calendar(ctx: &AppContext, actor: &AuditActor) -> Result<Demo> {
     let year = years::create(
@@ -183,9 +161,7 @@ async fn create_calendar(ctx: &AppContext, actor: &AuditActor) -> Result<Demo> {
     })
 }
 
-// ── Personal ───────────────────────────────────────────────────────────────
 
-/// Empleados con acceso al sistema, indexados por clave legible.
 struct Staff {
     preescolar_teacher: Uuid,
     primary_teacher: Uuid,
@@ -349,19 +325,12 @@ async fn create_staff_account(
     Ok((employee.id, user_id))
 }
 
-// ── Materias ───────────────────────────────────────────────────────────────
 
-/// Materias de especialidad que la seed necesita para asignar especialistas.
 struct Specialties {
     ingles: Uuid,
     educacion_fisica: Uuid,
 }
 
-/// El `code` de cada materia es un mnemónico limpio; las etapas viven en
-/// `applies_to_preschool` / `applies_to_primary`; no se siembran materias para
-/// etapas fuera de alcance. Las especialidades quedan
-/// acotadas a Primaria para que el curso de Preescolar nazca con su pensum demo
-/// (Lengua, Matemática y Ciencias) y el de Primaria con las seis materias.
 async fn create_subjects(ctx: &AppContext) -> Result<Specialties> {
     create_subject(ctx, "LEN", "Lengua y Literatura", false, 1, true, true).await?;
     create_subject(ctx, "MAT", "Matemática", false, 2, true, true).await?;
@@ -402,9 +371,7 @@ async fn create_subject(
     Ok(subject.id)
 }
 
-// ── Cursos, materias y matrículas ──────────────────────────────────────────
 
-/// Curso sembrado con sus materias de curso y matrículas.
 struct CourseSeed {
     course_id: Uuid,
     course_subjects: Vec<Uuid>,
@@ -423,7 +390,6 @@ async fn build_preescolar(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Resul
     )
     .await?
     .id;
-    // El curso nace con el pensum de su etapa (Lengua, Matemática y Ciencias).
     let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
         ctx,
@@ -458,7 +424,6 @@ async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<C
     )
     .await?
     .id;
-    // El curso nace con las seis materias de Primaria.
     let course_subjects = course_subject_ids(ctx, course_id).await?;
     let enrollments = create_students_and_enrollments(
         ctx,
@@ -471,8 +436,6 @@ async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<C
     )
     .await?;
 
-    // Segunda sección del grado: nace como `B` (la primera pasa de `U` a `A`) con
-    // su propio Docente Guía y hereda automáticamente el pensum de la hermana.
     let sibling = create_course(
         ctx,
         demo.year_id,
@@ -495,8 +458,6 @@ async fn build_primary(ctx: &AppContext, demo: &Demo, staff: &Staff) -> Result<C
     })
 }
 
-/// Asigna los especialistas del año (Inglés y Educación Física) con el modelo
-/// SAGAC: un docente por materia, replicado en todas las secciones del año.
 async fn assign_specialists(
     ctx: &AppContext,
     demo: &Demo,
@@ -562,7 +523,6 @@ async fn create_course(
     .await
 }
 
-/// Ids de las materias activas del curso, en el orden del boletín.
 async fn course_subject_ids(ctx: &AppContext, course_id: Uuid) -> Result<Vec<Uuid>> {
     let mut rows = course_subjects_model::Model::list_active_for_course(&ctx.db, course_id).await?;
     rows.sort_by_key(|(course_subject, _subject)| {
@@ -650,7 +610,6 @@ async fn create_students_and_enrollments(
     Ok(enrollments)
 }
 
-// ── Evaluaciones y notas por régimen ───────────────────────────────────────
 
 async fn seed_preescolar_grading(
     ctx: &AppContext,
@@ -791,7 +750,6 @@ async fn create_evaluation(
     Ok(evaluation.id)
 }
 
-// ── Cierres anuales ────────────────────────────────────────────────────────
 
 async fn close_annual_results(
     ctx: &AppContext,
@@ -857,8 +815,6 @@ async fn active_assignment(ctx: &AppContext, course_subject_id: Uuid) -> Result<
         })
 }
 
-/// Los bloques sembrados son anuales: en Preescolar y Primaria el horario se
-/// gestiona por curso y materia, sin vincularlo a un lapso (ADR-0022).
 async fn create_slot(
     ctx: &AppContext,
     course_id: Uuid,

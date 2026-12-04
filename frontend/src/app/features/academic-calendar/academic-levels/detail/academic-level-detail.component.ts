@@ -13,12 +13,6 @@ import {
 } from '@features/academic-calendar/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// AcademicLevelDetailComponent
-// =============================================================================
-// Detalle de un nivel académico. Solo permite habilitar/deshabilitar el nivel;
-// la estructura pedagógica se siembra con la migración.
-// =============================================================================
 
 @Component({
   selector: 'stl-academic-level-detail',

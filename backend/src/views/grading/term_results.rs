@@ -1,4 +1,3 @@
-//! Contratos de resultados de lapso: cierre y listado.
 
 use loco_rs::model::query::PaginationQuery;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
@@ -12,19 +11,12 @@ use crate::views::grading::{
     GradingContextIdentity, TermEvaluationSummary, qualitative_ebra_to_str,
 };
 
-/// Entrada del cierre de lapso de Preescolar: resumen descriptivo por
-/// estudiante.
 #[derive(Debug, Deserialize)]
 pub struct TermResultEntry {
     pub enrollment_id: Uuid,
     pub descriptive_summary: String,
 }
 
-/// Payload de `POST /api/v1/course-subjects/{id}/terms/{term_id}/results/calculate`.
-///
-/// En Preescolar es obligatorio enviar al menos un resumen descriptivo; en
-/// Primaria el cierre se calcula automáticamente y no admite `results` (la base
-/// solo guarda un tipo de valor por fila).
 #[derive(Debug, Default, Deserialize)]
 pub struct CalculateTermResultsRequest {
     #[serde(default)]
@@ -32,11 +24,6 @@ pub struct CalculateTermResultsRequest {
 }
 
 impl CalculateTermResultsRequest {
-    /// Valida los resúmenes descriptivos enviados.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let mut seen = std::collections::HashSet::new();
         for entry in &self.results {
@@ -64,13 +51,9 @@ pub struct TermResultResponse {
     pub closed_at: Option<DateTimeWithTimeZone>,
     pub closed_by_employee_id: Option<Uuid>,
     pub term: Option<TermEvaluationSummary>,
-    /// Estudiante de la matrícula, legible.
     pub student: Option<EnrollmentStudentSummary>,
-    /// Nombre de la materia del curso.
     pub subject_name: Option<String>,
-    /// Régimen de calificación derivado de la etapa del nivel.
     pub grading_regime: Option<String>,
-    /// Curso de la materia, con nivel y año legibles.
     pub course: Option<EnrollmentCourseSummary>,
     pub via_homeroom_view: bool,
 }
@@ -104,7 +87,6 @@ impl TermResultResponse {
         }
     }
 
-    /// Embebe la identidad legible del estudiante y el contexto de la materia.
     pub fn attach_identity(
         &mut self,
         student: Option<EnrollmentStudentSummary>,
@@ -117,7 +99,6 @@ impl TermResultResponse {
     }
 }
 
-/// Query string de `GET /api/v1/course-subjects/{id}/term-results`.
 #[derive(Debug, Deserialize)]
 pub struct ListTermResultsQuery {
     pub term_id: Option<Uuid>,
@@ -125,7 +106,6 @@ pub struct ListTermResultsQuery {
     pub pagination: PaginationQuery,
 }
 
-/// Resumen del cierre de lapso: filas escritas y estudiantes omitidos.
 #[derive(Debug, Serialize)]
 pub struct TermCalculationResponse {
     pub calculated: u64,

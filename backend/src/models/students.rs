@@ -1,7 +1,3 @@
-//! Queries del directorio: estudiantes.
-//!
-//! Solo consultas y scopes tipados; la creación/edición transaccional vive en
-//! `services/directory/students.rs`.
 
 pub use super::_entities::students::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -29,11 +25,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un estudiante activo (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrado.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -42,12 +33,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Indica si la persona ya tiene un estudiante (activo o borrado): el
-    /// `UNIQUE(person_id)` de la tabla no es parcial.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn exists_for_person(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -59,11 +44,6 @@ impl Model {
             .is_some())
     }
 
-    /// Busca un estudiante activo junto con su persona.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe, está borrado o su persona no está disponible.
     pub async fn find_active_with_person(
         db: &impl ConnectionTrait,
         id: Uuid,
@@ -77,12 +57,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca el estudiante activo de una persona (a lo sumo uno por el
-    /// `UNIQUE(person_id)`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_by_person_id(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -94,15 +68,6 @@ impl Model {
             .await?)
     }
 
-    /// Siguiente código libre `EST-####` para un estudiante nuevo.
-    ///
-    /// Solo considera filas activas: coincide con el alcance del índice
-    /// parcial `ux_students_code_active`. Los códigos ajenos al formato
-    /// secuencial se ignoran para no desplazar la numeración.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn next_available_student_code(db: &impl ConnectionTrait) -> ModelResult<String> {
         let codes: Vec<Option<String>> = Entity::find()
             .select_only()
@@ -128,11 +93,6 @@ impl Model {
         Ok(format!("EST-{next:04}"))
     }
 
-    /// Lista estudiantes activos con su persona, paginados.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_with_person(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -140,15 +100,6 @@ impl Model {
         Self::paginate_directory(db, query, None, None, None).await
     }
 
-    /// Lista estudiantes activos del directorio con filtros en servidor.
-    ///
-    /// `q` busca por nombre, apellido, código de estudiante y documento
-    /// normalizado. `allowed_ids` restringe al conjunto de estudiantes que
-    /// cumplen los filtros de matrícula resueltos por el servicio.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_directory(
         db: &DatabaseConnection,
         query: &PaginationQuery,

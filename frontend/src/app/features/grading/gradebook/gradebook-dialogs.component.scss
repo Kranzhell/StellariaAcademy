@@ -13,14 +13,12 @@
   padding-block: 10px;
 }
 
-/* Penpot: el diálogo de anulación mide 560 px en escritorio. */
 @media (min-width: 640px) {
   :host ::ng-deep .void-dialog-host dialog.stl-dialog {
     max-width: 35rem;
   }
 }
 
-/* Resumen de la nota que se va a anular. */
 .stl-void-summary {
   display: grid;
   gap: 8px;
@@ -56,7 +54,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Botón destructivo del pie: solo se deshabilita mientras se envía. */
 .stl-void-confirm {
   display: inline-flex;
   min-height: 40px;

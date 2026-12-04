@@ -12,13 +12,6 @@ import {
 } from '@features/academic-calendar/academic-calendar.types';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// AcademicLevelsListComponent
-// =============================================================================
-// Listado de los 15 niveles sembrados por la migración. No se crean ni se
-// borran: solo se habilita/deshabilita `is_active` (PATCH). La lista se agrupa
-// por etapa en orden pedagógico.
-// =============================================================================
 
 interface StageGroup {
   stage: AcademicStage;
@@ -46,7 +39,6 @@ export class AcademicLevelsListComponent {
     () => this.items().length === 0 && !this.loading() && !this.loadError(),
   );
 
-  /** Agrupa los niveles por etapa, en el orden pedagógico (Preescolar → Primaria). */
   protected readonly groups = computed<readonly StageGroup[]>(() => {
     const items = this.items();
     const order: readonly AcademicStage[] = ['preschool', 'primary'];

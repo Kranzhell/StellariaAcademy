@@ -20,23 +20,12 @@ import { TeacherPanelComponent } from '@features/dashboard/teacher-panel/teacher
 import { IconComponent } from '@shared/icon/icon.component';
 import type { IconName } from '@shared/icon/icon.registry';
 
-// =============================================================================
-// DashboardHomeComponent
-// =============================================================================
-// Landing post-login. Sustituye al antiguo '/identity' (que era un
-// placeholder). El perfil global muestra el contexto del año escolar activo,
-// KPIs reales (page_size: 1, cero N+1) y accesos a los destinos operativos.
-// El saludo usa el `first_names` real del perfil (`/auth/current`, vía
-// ProfileService) y degrada al alias del JWT si el perfil aún no llegó.
-// La rama `isTeacher()` queda intacta: la resuelve `TeacherPanelComponent`.
-// =============================================================================
 
 interface Shortcut {
   readonly path: string;
   readonly title: string;
   readonly description: string;
   readonly icon: IconName;
-  /** Vacío = solo exige autenticación (p. ej. «Mi cuenta»). */
   readonly required: readonly Permission[];
 }
 
@@ -117,7 +106,6 @@ export class HomeComponent {
   protected readonly user = this.session.user;
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
 
-  /** Los KPIs de personas solo se consultan si el rol tiene el permiso de lectura. */
   protected readonly canReadEmployees = computed(() =>
     this.session.can(Permission.EmployeeRead),
   );
@@ -134,7 +122,6 @@ export class HomeComponent {
     this.reload();
   }
 
-  /** Saludo con el nombre real de la persona; degrada al alias del JWT. */
   protected readonly greeting = computed(() => {
     const profileFirst = this.profileService.profile()?.first_names?.trim().split(/\s+/)[0] ?? '';
     const alias =

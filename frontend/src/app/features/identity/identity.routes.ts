@@ -5,9 +5,6 @@ import { authGuard } from '@core/auth/auth.guard';
 import { permissionGuard } from '@core/auth/permission.guard';
 import { roleGuard } from '@core/auth/role.guard';
 
-// Rutas autenticadas del feature identity (`account` y administración de
-// cuentas). `login` y `setup` se montan a nivel de app en `app.routes.ts`
-// para evitar que el shell autenticado las envuelva — Iteración 20b.
 export default [
   {
     path: 'account',

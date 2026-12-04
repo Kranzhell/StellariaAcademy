@@ -8,7 +8,6 @@
           <p class="text-xs uppercase tracking-wide text-(--stl-ink-muted)">Matrícula</p>
           <h1 class="font-display text-3xl font-semibold tracking-tight text-(--stl-ink) md:text-4xl">Matrículas</h1>
         </div>
-        <!-- Una sola acción primaria; el resto son contextuales y jerárquicas. -->
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           @if (canPromote()) {
             <button
@@ -131,7 +130,6 @@
         </button>
       </div>
     } @else {
-      <!-- Escritorio: tabla densa a ancho fluido. -->
       <div data-testid="desktop-table" class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
         <table class="stl-table w-full">
           <caption class="sr-only">Matrículas registradas</caption>
@@ -194,7 +192,6 @@
         </table>
       </div>
 
-      <!-- Móvil (< 768 px): tarjetas compactas. -->
       <div data-testid="mobile-view" class="md:hidden flex flex-col gap-3">
         @for (e of items(); track e.id) {
           <article

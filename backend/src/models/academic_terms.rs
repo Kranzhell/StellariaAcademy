@@ -1,4 +1,3 @@
-//! Queries del calendario: lapsos académicos.
 
 pub use super::_entities::academic_terms::{ActiveModel, Column, Entity, Model};
 use loco_rs::prelude::*;
@@ -23,11 +22,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Lista los lapsos de un año por `term_number`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_by_year(db: &DatabaseConnection, year_id: Uuid) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
             .filter(Column::SchoolYearId.eq(year_id))
@@ -36,11 +30,6 @@ impl Model {
             .await?)
     }
 
-    /// Busca un lapso dentro de un año escolar concreto.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe, no pertenece al año o falla la consulta.
     pub async fn find_in_year(
         db: &DatabaseConnection,
         year_id: Uuid,
@@ -53,11 +42,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Devuelve otro lapso del año que se solape con `[start, end]`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_overlapping_in_year(
         db: &DatabaseConnection,
         year_id: Uuid,
@@ -75,11 +59,6 @@ impl Model {
         Ok(query.one(db).await?)
     }
 
-    /// Cierra todos los lapsos abiertos del año (`is_open`/`force_open` false).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la actualización.
     pub async fn close_open_in_year(db: &impl ConnectionTrait, year_id: Uuid) -> ModelResult<u64> {
         let result = Entity::update_many()
             .col_expr(Column::IsOpen, Expr::value(false))
@@ -92,8 +71,6 @@ impl Model {
     }
 }
 
-// implement your write-oriented logic here
 impl ActiveModel {}
 
-// implement your custom finders, selectors oriented logic here
 impl Entity {}

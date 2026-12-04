@@ -1,14 +1,3 @@
-//! Resumen agregado de auditoría de notas (`GET /grading/audit-summary`).
-//!
-//! Una sola pasada acumula cursos, materias, matrículas activas, evaluaciones,
-//! notas vigentes y resultados de lapso en estructuras en memoria. El número
-//! de consultas es constante (no hay N+1 por curso ni por materia) y la regla
-//! de `expected_grades` respeta el régimen real de cada nivel:
-//!
-//! - Primaria: evaluaciones publicadas/closed × matrículas activas;
-//!   se descuentan las notas vigentes de esas evaluaciones.
-//! - Preescolar: una observación de lapso por estudiante y materia, persistida
-//!   en `term_subject_results.descriptive_summary` (ver `preschool.rs`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -44,12 +33,6 @@ fn display_name(person: Option<&people::Model>) -> Option<String> {
     if full.is_empty() { None } else { Some(full) }
 }
 
-/// Compone el resumen de auditoría del año/lapso solicitados.
-///
-/// # Errors
-///
-/// `404` si el año o el lapso no existen; `400` si el lapso no pertenece al
-/// año; cualquier fallo de consulta de la base de datos.
 pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSummaryResponse> {
     let year = school_years::Entity::find_by_id(query.school_year_id)
         .one(&ctx.db)
@@ -84,8 +67,6 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
     let subjects: HashMap<Uuid, subjects::Model> = if subject_ids.is_empty() {
         HashMap::new()
     } else {
-        // Incluir materias retiradas: los course_subjects históricos siguen
-        // vigentes y su nombre congelado debe seguir siendo legible.
         subjects::Entity::find()
             .filter(subjects::Column::Id.is_in(subject_ids))
             .all(&ctx.db)
@@ -150,8 +131,6 @@ pub async fn get(ctx: &AppContext, query: &AuditSummaryQuery) -> Result<AuditSum
         .map(|evaluation| evaluation.id)
         .collect();
 
-    // Un único lote de notas: las vigentes son las que no están anuladas ni
-    // han sido sustituidas por otra nota posterior.
     let all_grades: Vec<student_evaluation_grades::Model> = if gradable_ids.is_empty() {
         Vec::new()
     } else {

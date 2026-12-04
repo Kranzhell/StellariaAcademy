@@ -1,8 +1,3 @@
-//! Casos de uso de autenticación del dominio de identidad.
-//!
-//! Reciben `AppContext` (DB, config, mailer) y DTOs de `views/`; devuelven
-//! modelos o DTOs. No conocen extractores HTTP ni `StatusCode`: el controlador
-//! extrae los claims, valida la forma y renderiza.
 
 use loco_rs::{auth::jwt, config::Mailer, model::ModelError, prelude::*};
 use sea_orm::{ActiveModelTrait, ActiveValue, entity::prelude::DateTimeWithTimeZone};
@@ -30,26 +25,10 @@ use crate::{
     },
 };
 
-/// Crea el primer usuario del sistema (Director de facto) de forma idempotente
-/// y segura ante concurrencia.
-///
-/// En una sola transacción crea la persona, el empleado
-/// (`employee_type = 'director'`) y el usuario ya vinculado por `employee_id`:
-/// el Director nace completo y no hay estado intermedio pre-wizard. El
-/// `people.email` hereda el email de acceso.
-///
-/// El advisory lock transaccional serializa dos bootstraps simultáneos: el
-/// segundo espera, ve que ya existe un usuario y responde `409 bootstrap_done`.
-///
-/// # Errors
-///
-/// Cuando ya existe al menos un usuario, el documento no es válido o la
-/// persistencia falla.
 pub async fn bootstrap(
     ctx: &AppContext,
     params: &BootstrapParams,
 ) -> Result<(Model, &'static str)> {
-    // Cerrado tras el setup inicial: se comprueba antes de abrir la transacción.
     if !crate::app_settings::bootstrap_enabled(ctx) {
         return Err(errors::bootstrap_disabled());
     }
@@ -121,10 +100,6 @@ pub async fn bootstrap(
     Ok((user, role))
 }
 
-/// Indica si hay SMTP realmente utilizable, sin exponer host ni credenciales.
-///
-/// Función pura y unit-testeable: un mailer en modo stub, sin bloque `smtp`,
-/// con `enable: false` o con un host vacío nunca cuenta como configurado.
 #[must_use]
 pub fn smtp_configured(mailer: Option<&Mailer>) -> bool {
     mailer.is_some_and(|mailer| {
@@ -136,12 +111,6 @@ pub fn smtp_configured(mailer: Option<&Mailer>) -> bool {
     })
 }
 
-/// Contexto público del asistente de configuración: estado de la instalación,
-/// disponibilidad de SMTP y encabezado del plantel (sin secretos ni bytes).
-///
-/// # Errors
-///
-/// Cuando falla la consulta de usuarios o la carga de la caché del perfil.
 pub async fn public_context(ctx: &AppContext) -> Result<PublicContextResponse> {
     let initialized = Model::any_exists(&ctx.db).await?;
     let smtp_configured = smtp_configured(ctx.config.mailer.as_ref());
@@ -164,15 +133,6 @@ pub async fn public_context(ctx: &AppContext) -> Result<PublicContextResponse> {
     ))
 }
 
-/// Inicia sesión y firma el JWT con claims tipados.
-///
-/// `identifier` acepta email o alias de acceso. La verificación de relleno
-/// iguala el tiempo de un email inexistente con el de una contraseña
-/// incorrecta (anti-enumeración por timing).
-///
-/// # Errors
-///
-/// Credenciales inválidas, usuario inactivo o fallo al firmar el token.
 pub async fn login(ctx: &AppContext, params: &LoginParams) -> Result<LoginResponse> {
     let user = match Model::find_by_identifier(&ctx.db, &params.identifier).await {
         Ok(user) => user,
@@ -206,14 +166,6 @@ pub async fn login(ctx: &AppContext, params: &LoginParams) -> Result<LoginRespon
     ))
 }
 
-/// Genera un token de recuperación y lo envía por correo (stub en dev/test).
-///
-/// Nunca revela si el email existe: un email desconocido responde igual que
-/// uno conocido.
-///
-/// # Errors
-///
-/// Cuando falla la persistencia del token o el envío del correo.
 pub async fn forgot(ctx: &AppContext, params: &ForgotParams) -> Result<()> {
     let Ok(user) = Model::find_by_email(&ctx.db, &params.email).await else {
         return Ok(());
@@ -229,13 +181,6 @@ pub async fn forgot(ctx: &AppContext, params: &ForgotParams) -> Result<()> {
     Ok(())
 }
 
-/// Restablece la contraseña con el token de recuperación.
-///
-/// Un token inexistente o expirado no revela nada: responde como éxito.
-///
-/// # Errors
-///
-/// Cuando falla la persistencia de la nueva contraseña.
 pub async fn reset(ctx: &AppContext, params: &ResetParams) -> Result<()> {
     let Ok(user) = Model::find_by_reset_token(&ctx.db, &params.token).await else {
         tracing::info!("reset token not found");
@@ -249,19 +194,6 @@ pub async fn reset(ctx: &AppContext, params: &ResetParams) -> Result<()> {
     Ok(())
 }
 
-/// Cambia la contraseña del usuario autenticado.
-///
-/// Verifica la contraseña actual antes de re-hashear la nueva. Un fallo de
-/// credencial responde `400 invalid_current_password`: el interceptor de
-/// sesión del frontend solo cierra la sesión con `401` (salvo login/bootstrap),
-/// así que un `401` aquí desloguearía al usuario por un simple error de tecleo.
-/// Reutilizar la contraseña vigente se rechaza con `400 password_not_changed`.
-/// El JWT en curso no se invalida: el cambio surte efecto en el próximo login.
-///
-/// # Errors
-///
-/// Cuando la contraseña actual no coincide, la nueva es igual, el usuario no
-/// existe o falla la persistencia.
 pub async fn change_password(
     ctx: &AppContext,
     user_id: Uuid,
@@ -269,8 +201,6 @@ pub async fn change_password(
 ) -> Result<()> {
     let model = Model::find_by_id(&ctx.db, &user_id.to_string()).await?;
 
-    // La contraseña actual incorrecta es un error de validación (400), no de
-    // autenticación (401): el token presentado es perfectamente válido.
     if !model.verify_password(&req.current_password) {
         return Err(errors::business_rule(
             "invalid_current_password",
@@ -291,12 +221,6 @@ pub async fn change_password(
     Ok(())
 }
 
-/// Devuelve el usuario autenticado a partir de los claims del JWT, con el
-/// perfil legal (persona) y laboral (empleado) resueltos desde la base.
-///
-/// # Errors
-///
-/// Cuando el usuario ya no existe o falla la consulta.
 pub async fn current(ctx: &AppContext, user_id: Uuid, role: &str) -> Result<CurrentResponse> {
     let model = Model::find_by_id(&ctx.db, &user_id.to_string()).await?;
 
@@ -320,15 +244,6 @@ pub async fn current(ctx: &AppContext, user_id: Uuid, role: &str) -> Result<Curr
     Ok(CurrentResponse::new(&model, role).with_profile(person.as_ref(), employee.as_ref()))
 }
 
-/// Deriva el rol RBAC del usuario a partir de `employees.employee_type`.
-///
-/// Sin empleado vinculado (`employee_id = null`) **falla cerrado**: ningún
-/// flujo de producción crea cuentas huérfanas, y conceder Dirección por
-/// defecto sería una escalada de privilegios.
-///
-/// # Errors
-///
-/// `401 invalid_token` cuando no hay empleado vinculado o no existe.
 pub async fn resolve_role(
     db: &DatabaseConnection,
     employee_id: Option<Uuid>,
@@ -354,7 +269,6 @@ fn role_from_employee(employee: &employees::Model) -> &'static str {
     }
 }
 
-/// Identidad viva resuelta en base de datos en cada petición autenticada.
 #[derive(Debug, Clone, Copy)]
 pub struct LiveIdentity {
     pub must_change_password: bool,
@@ -362,14 +276,6 @@ pub struct LiveIdentity {
     pub employee_id: Option<Uuid>,
 }
 
-/// Resuelve el estado y el rol **actuales** del usuario, sin fiarse del claim
-/// `role` del JWT: una degradación, baja o bloqueo debe surtir efecto de
-/// inmediato aunque el token siga vigente.
-///
-/// # Errors
-///
-/// `401 invalid_token` si el usuario/empleado ya no existe; `403 inactive_user`
-/// si la cuenta está bloqueada o el empleado fue dado de baja.
 pub async fn live_identity(db: &DatabaseConnection, user_id: Uuid) -> Result<LiveIdentity> {
     let user = match Model::find_by_id(db, &user_id.to_string()).await {
         Ok(user) => user,
@@ -401,8 +307,6 @@ pub async fn live_identity(db: &DatabaseConnection, user_id: Uuid) -> Result<Liv
     })
 }
 
-/// Firma un JWT con los claims tipados del sistema:
-/// `sub` (UUID del usuario), `username`, `email`, `role` y `employee_id`.
 fn generate_jwt(user: &Model, secret: &str, expiration: u64, role: &str) -> Result<String> {
     let mut claims = Map::new();
     claims.insert("username".to_string(), serde_json::json!(user.username));

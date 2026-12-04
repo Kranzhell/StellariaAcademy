@@ -30,13 +30,6 @@ import {
   navGroupsFor,
 } from './shell-nav.config';
 
-// =============================================================================
-// ShellComponent — 01 · Layout & Components (Bloque 2)
-// =============================================================================
-// Sidebar izquierdo colapsable (240 px ↔ 64 px rail), topbar de 56 px con
-// breadcrumb/theme-toggle/perfil y drawer accesible en móvil. La navegación
-// se deriva del rol, los permisos reales y `isHomeroom` (Docente Guía).
-// =============================================================================
 
 const COLLAPSED_KEY = 'stl-sidebar-collapsed';
 
@@ -70,7 +63,6 @@ export class ShellComponent {
   private readonly brandService = inject(SchoolBrandService);
   private readonly document = inject(DOCUMENT);
 
-  /** Preferencia persistida; la Sesión no se toca. */
   protected readonly collapsed = signal(this.readCollapsed());
   protected readonly drawerOpen = signal(false);
   protected readonly expandedGroups = signal<ReadonlySet<string>>(new Set(['calificaciones']));
@@ -82,8 +74,6 @@ export class ShellComponent {
   });
 
   constructor() {
-    // Al entrar (y solo cuando cambia la ruta) se abre el acordeón que contiene
-    // la ruta activa; el plegado manual posterior nunca se fuerza.
     this.expandActiveItems(this.router.url);
     this.router.events
       .pipe(
@@ -93,7 +83,6 @@ export class ShellComponent {
       .subscribe((event) => {
         this.currentUrl.set(event.urlAfterRedirects);
         this.expandActiveItems(event.urlAfterRedirects);
-        // Cierre automático del drawer al navegar (higiene móvil).
         this.drawerOpen.set(false);
       });
   }
@@ -105,7 +94,6 @@ export class ShellComponent {
   protected readonly breadcrumb = computed(() => breadcrumbFor(this.currentUrl(), this.session.role()));
   protected readonly fullBleed = computed(() => isFullBleedRoute(this.currentUrl()));
 
-  /** El profesor sin `is_homeroom` ve el menú de especialista. */
   protected readonly navGroups = computed((): readonly NavGroup[] => {
     const role = this.session.role();
     const groups = navGroupsFor(role, this.scope.isHomeroom());
@@ -131,10 +119,6 @@ export class ShellComponent {
     return this.collapsed() || !group.expandable || this.expandedGroups().has(group.id);
   }
 
-  /**
-   * El drawer es independiente del rail: aunque el sidebar esté colapsado en
-   * `localStorage`, sus acordeones conservan su propio estado de expansión.
-   */
   protected isGroupExpanded(scope: string, group: NavGroup): boolean {
     return scope === 'drawer'
       ? !group.expandable || this.expandedGroups().has(group.id)
@@ -145,7 +129,6 @@ export class ShellComponent {
     return scope === 'drawer' || !this.collapsed();
   }
 
-  /** El estado del acordeón comparte el conjunto de grupos, con prefijo de ítem. */
   protected itemExpanded(item: NavLeaf): boolean {
     return this.expandedGroups().has(`item:${item.path}`);
   }

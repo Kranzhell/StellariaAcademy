@@ -25,7 +25,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
 
 const PAGE_SIZE = 25;
-/** Tamaño de cada chunk del `fetchAllPages`: no es un tope del catálogo. */
 const EMPLOYEE_CHUNK_SIZE = 100;
 
 const STATUS_OPTIONS: readonly SelectOption[] = [
@@ -47,7 +46,6 @@ const STATUS_BADGE: Readonly<Record<UserStatus, string>> = {
   blocked: 'stl-badge--status-cancelled',
 };
 
-/** 409 del alta: textos accionables en español para el usuario del plantel. */
 const CREATE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   employee_already_has_user:
     'Ese empleado ya tiene una cuenta. Restablece su contraseña desde el listado.',
@@ -58,14 +56,6 @@ const CREATE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 const LAN_ERROR_MESSAGE =
   'No se pudo conectar con el servidor del plantel. Verifica tu conexión a la red local e inténtalo de nuevo.';
 
-// =============================================================================
-// UsersComponent
-// =============================================================================
-// Administración de cuentas de acceso (Bloque 8). Listado paginado con búsqueda
-// y filtro de estado 100 % server-side, tabla densa en escritorio y tarjetas en
-// móvil. Las dos altas (usuario y restablecimiento) usan los diálogos
-// compartidos y son inmediatas: en la LAN no hay correo de por medio.
-// =============================================================================
 
 @Component({
   selector: 'stl-users',
@@ -93,7 +83,6 @@ export class UsersComponent {
 
   protected readonly canManage = computed(() => this.session.can(Permission.UserManage));
 
-  // ── Listado ─────────────────────────────────────────────
 
   protected readonly items = signal<readonly UserResponse[]>([]);
   protected readonly page = signal(1);
@@ -118,7 +107,6 @@ export class UsersComponent {
       !this.hasFilters(),
   );
 
-  // ── Alta de usuario ─────────────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -139,14 +127,12 @@ export class UsersComponent {
   protected readonly employeesError = signal<string | null>(null);
   protected readonly selectedEmployee = signal<EmployeeResponse | null>(null);
 
-  // ── Restablecimiento ────────────────────────────────────
 
   protected readonly resetOpen = signal(false);
   protected readonly resetSubmitting = signal(false);
   protected readonly resetError = signal<string | null>(null);
   protected readonly resetTarget = signal<UserResponse | null>(null);
 
-  /** Clave de un solo uso: mientras tiene valor se muestra el diálogo de éxito. */
   protected readonly temporaryPassword = signal<string | null>(null);
 
   constructor() {
@@ -171,7 +157,6 @@ export class UsersComponent {
     this.loadPage(1);
   }
 
-  // ── Carga y filtros ─────────────────────────────────────
 
   protected loadPage(page: number): void {
     this.loading.set(true);
@@ -226,7 +211,6 @@ export class UsersComponent {
     this.reload();
   }
 
-  // ── Presentación ────────────────────────────────────────
 
   protected statusLabel(status: UserStatus): string {
     return STATUS_LABEL[status] ?? status;
@@ -245,7 +229,6 @@ export class UsersComponent {
     return user.employee_name?.trim() || 'Sin empleado';
   }
 
-  /** DD/MM/YYYY desde la porción de fecha del RFC3339 (determinista en LAN). */
   protected formatCreatedAt(iso: string | null | undefined): string {
     if (!iso) return '—';
     const [y, m, d] = iso.slice(0, 10).split('-');

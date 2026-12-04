@@ -8,11 +8,6 @@ import {
 import { wildcardRedirectGuard } from './core/auth/wildcard-redirect.guard';
 
 export const routes: Routes = [
-  // Rutas públicas de identidad: viven FUERA del shell autenticado
-  // para que login y setup tengan el viewport completo disponible
-  // (el shell come ~112px entre header sticky + padding del main,
-  // y eso estaba clipeando el form del setup y el marker inferior
-  // del brand panel en login). Iteración 20b.
   {
     path: 'identity/login',
     loadComponent: () =>
@@ -33,8 +28,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/identity/reset/reset.component').then((m) => m.ResetComponent),
   },
-  // Cambio obligatorio: autenticada pero FUERA del shell (sin sidebar ni
-  // navegación a otros módulos) hasta que se establezca la clave definitiva.
   {
     path: 'identity/change-password',
     canActivate: [passwordChangeScreenGuard],
@@ -43,17 +36,12 @@ export const routes: Routes = [
         (m) => m.ChangePasswordComponent,
       ),
   },
-  // Rutas autenticadas envueltas por el shell (header sticky con
-  // wordmark + nav + avatar pill + menú de usuario).
   {
     path: '',
     canActivate: [authGuard, passwordChangeRequiredGuard],
     loadComponent: () =>
       import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [
-      // La raíz no tiene componente propio: redirige al panel. Sin esto el
-      // shell se activa con el outlet vacío y el usuario queda "pegado" en
-      // "/" (la ruta "**" nunca se evalúa porque el shell sí matchea).
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',

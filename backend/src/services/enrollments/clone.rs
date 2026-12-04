@@ -1,13 +1,3 @@
-//! Clonación de estructura de un año escolar a otro (ADR-0026).
-//!
-//! `plan_clone` es la única proyección: lee el origen y el destino, decide qué
-//! se crea y qué se omite, y no escribe. La vista previa la ejecuta sobre la
-//! conexión normal y el `POST` la ejecuta dentro de la misma transacción que
-//! después aplica, con el año destino bloqueado. Así lo anunciado es lo aplicado.
-//!
-//! Se copian cursos, pensum literal y, opcionalmente, equipo de aula y
-//! especialistas. No se tocan `schedule_slots` (ADR-0022) ni `enrollments`
-//! (ADR-0025).
 
 use std::collections::{HashMap, HashSet};
 
@@ -39,7 +29,6 @@ use crate::{
     },
 };
 
-/// Curso origen que se creará en el destino.
 #[derive(Debug, Clone)]
 pub(crate) struct PlannedCourse {
     pub source: courses::Model,
@@ -53,20 +42,17 @@ pub(crate) struct PlannedCourse {
     pub substitute: Option<employees::Model>,
 }
 
-/// Especialista del año que se propagará al destino.
 #[derive(Debug, Clone)]
 pub(crate) struct PlannedSpecialist {
     pub subject: subjects::Model,
     pub employee: employees::Model,
 }
 
-/// Proyección completa de una clonación. Solo lectura.
 #[derive(Debug)]
 pub(crate) struct ClonePlan {
     pub source_year: school_years::Model,
     pub target_year: school_years::Model,
     pub courses: Vec<PlannedCourse>,
-    /// Curso destino existente que debe normalizarse antes de insertar.
     pub section_renames: Vec<(courses::Model, String)>,
     pub specialists: Vec<PlannedSpecialist>,
     pub skipped_existing_courses: Vec<CloneSkippedCourse>,
@@ -80,7 +66,6 @@ fn normalized_section(section: &str) -> String {
     section.trim().to_ascii_uppercase()
 }
 
-/// `U` primero, después letras `A`..`Z` y por último secciones legadas.
 fn section_sort_key(section: &str) -> (u8, String) {
     let normalized = normalized_section(section);
     if normalized == sections::UNIQUE_SECTION {
@@ -92,8 +77,6 @@ fn section_sort_key(section: &str) -> (u8, String) {
     }
 }
 
-/// Un empleado dado de baja (`ended_on` vencido) es inactivo tanto si la baja
-/// ya ocurrió hoy como si es anterior al inicio del año destino.
 fn is_eligible_employee(
     employee: &employees::Model,
     today: NaiveDate,
@@ -155,14 +138,6 @@ fn push_teacher_skip(
     });
 }
 
-/// Calcula la clonación sin escribir. Es la proyección compartida por la
-/// vista previa y por la transacción de clonación.
-///
-/// # Errors
-///
-/// `400` si origen y destino coinciden; `404` si algún año no existe;
-/// `409 school_year_closed` / `school_year_not_planned` si el destino no está
-/// `planned`; cuando falla alguna consulta.
 pub(crate) async fn plan_clone(
     db: &impl ConnectionTrait,
     target_id: Uuid,
@@ -212,7 +187,6 @@ pub(crate) async fn plan_clone(
     let level_map: HashMap<Uuid, academic_levels::Model> =
         levels.into_iter().map(|level| (level.id, level)).collect();
 
-    // Un solo viaje para todo el pensum de los cursos origen.
     let source_course_ids: Vec<Uuid> = source_courses.iter().map(|course| course.id).collect();
     let mut subjects_by_course: HashMap<Uuid, Vec<course_subjects::Model>> = HashMap::new();
     if !source_course_ids.is_empty() {
@@ -226,7 +200,6 @@ pub(crate) async fn plan_clone(
         }
     }
 
-    // Especialistas del año origen, agrupados por (materia, docente).
     let mut specialist_pairs: Vec<(subjects::Model, Uuid, Uuid)> = Vec::new();
     let mut employee_ids: Vec<Uuid> = Vec::new();
     if options.copy_homeroom_team {
@@ -283,7 +256,6 @@ pub(crate) async fn plan_clone(
     let person_lookup =
         PersonLookup::load(db, employee_map.values().map(|employee| employee.person_id)).await?;
 
-    // Cargos ya ocupados en el año destino: nadie se duplica por clonación.
     let mut occupied_roles: HashSet<Uuid> = HashSet::new();
     for course in &target_courses {
         occupied_roles.extend(
@@ -389,7 +361,6 @@ pub(crate) async fn plan_clone(
                 });
                 continue;
             }
-            // `U` es exclusiva: solo puede convivir con un año vacío.
             if section == sections::UNIQUE_SECTION && !occupied_sections.is_empty() {
                 plan.skipped_existing_courses.push(CloneSkippedCourse {
                     source_course_id: course.id,
@@ -500,12 +471,6 @@ pub(crate) async fn plan_clone(
                 );
                 continue;
             }
-            // El candidato puede ya impartir la materia en alguna sección del
-            // año destino aunque otro docente tenga el cargo en otra: eso es
-            // idempotencia, no un conflicto. Se comprueba ANTES de los cargos
-            // de aula para que el motivo informado no dependa del orden en que
-            // se crearon las asignaciones (ADR-0011, regla C intacta: si solo
-            // imparte la materia otro docente, se reporta como conflicto).
             let holders =
                 specialists::year_specialist_ids_for_subject(db, plan.target_year.id, subject.id)
                     .await?;
@@ -581,11 +546,6 @@ fn build_preview(plan: &ClonePlan) -> CloneStructurePreviewResponse {
     }
 }
 
-/// Vista previa de solo lectura. No muta ninguna fila.
-///
-/// # Errors
-///
-/// Los mismos que [`plan_clone`].
 pub async fn preview(
     ctx: &AppContext,
     target_id: Uuid,
@@ -595,11 +555,6 @@ pub async fn preview(
     Ok(build_preview(&plan))
 }
 
-/// Aplica la proyección en una sola transacción con el año destino bloqueado.
-///
-/// # Errors
-///
-/// Los mismos que [`plan_clone`], más cualquier fallo de inserción.
 pub async fn clone_structure(
     ctx: &AppContext,
     target_id: Uuid,
@@ -643,7 +598,6 @@ async fn apply_clone(
         skipped_existing_specialists: plan.skipped_existing_specialists,
     };
 
-    // Normaliza una `U` legada que conviva con letras en el destino.
     for (course, target_section) in &plan.section_renames {
         let mut active: courses::ActiveModel = course.clone().into();
         active.section = ActiveValue::Set(target_section.clone());

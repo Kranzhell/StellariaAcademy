@@ -1,9 +1,3 @@
-//! Casos de uso del directorio: vínculos estudiante-representante.
-//!
-//! La unicidad del representante primario se valida dentro de la transacción y
-//! el índice parcial `ux_student_primary_guardian` actúa como backstop ante
-//! carreras concurrentes. La tabla es append-only: desvincular es un hard
-//! delete del vínculo.
 
 use loco_rs::model::query::PaginationQuery;
 use loco_rs::prelude::*;
@@ -24,13 +18,6 @@ use crate::{
     },
 };
 
-/// Vincula un representante a un estudiante.
-///
-/// # Errors
-///
-/// `400` si el parentesco no es oficial; `404` si el estudiante o el
-/// representante no existen; `409 student_guardian_exists` /
-/// `409 duplicate_primary_guardian`.
 pub async fn link(
     ctx: &AppContext,
     student_id: Uuid,
@@ -70,13 +57,6 @@ pub async fn link(
     Ok(StudentGuardianResponse::from(&model))
 }
 
-/// Lista los representantes vinculados a un estudiante, paginados. Con
-/// `visible_course_ids` (docente) el estudiante fuera de su alcance responde
-/// `404`.
-///
-/// # Errors
-///
-/// `404` si el estudiante no existe, está borrado o queda fuera del alcance.
 pub async fn list_for_student(
     ctx: &AppContext,
     student_id: Uuid,
@@ -89,11 +69,6 @@ pub async fn list_for_student(
     Ok(Page::from_query(page))
 }
 
-/// Desvincula un representante de un estudiante.
-///
-/// # Errors
-///
-/// `404` si el vínculo no existe.
 pub async fn unlink(ctx: &AppContext, student_id: Uuid, guardian_id: Uuid) -> Result<()> {
     let deleted = student_guardians::Model::delete_link(&ctx.db, student_id, guardian_id).await?;
     if deleted == 0 {
@@ -104,8 +79,6 @@ pub async fn unlink(ctx: &AppContext, student_id: Uuid, guardian_id: Uuid) -> Re
     Ok(())
 }
 
-/// Traduce las violaciones de los índices únicos del vínculo a errores de
-/// negocio estables.
 pub(crate) fn map_link_error(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_student_guardian") => errors::business_conflict(

@@ -4,7 +4,6 @@ import { NgControl } from '@angular/forms';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { applyFormatted, caretAfterFormat } from './mask-utils';
 
-/** `04141231234` → `0414-123.1234`; `+584141231234` → `+58 414-123.1234`. */
 export function formatPhone(raw: string): string {
   const hasPlus = raw.trimStart().startsWith('+');
   const digits = raw.replace(/\D/g, '').slice(0, hasPlus ? 12 : 11);

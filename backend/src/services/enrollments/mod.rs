@@ -1,10 +1,3 @@
-//! Servicios de matrículas.
-//!
-//! Cada submódulo cubre un caso de uso (`subjects`, `courses`,
-//! `course_subjects`, `teacher_assignments`, `enrollments`) y recibe
-//! `AppContext`; no conocen extractores HTTP ni `StatusCode`. Aquí viven los
-//! helpers compartidos: año abierto, empleado docente válido, auto-asignación
-//! del Docente de Aula y traducción de violaciones de índices únicos.
 
 pub mod clone;
 pub mod course_subjects;
@@ -51,9 +44,6 @@ use crate::{
     },
 };
 
-/// Exige que el curso esté dentro del alcance del docente autenticado.
-/// `None` significa rol global (sin recorte). Fuera de alcance se responde
-/// `404` para no revelar existencia.
 pub(crate) fn ensure_course_visible(course_id: Uuid, visible: Option<&[Uuid]>) -> Result<()> {
     if visible.is_some_and(|ids| !ids.contains(&course_id)) {
         return Err(errors::not_found_error("Course was not found"));
@@ -61,27 +51,14 @@ pub(crate) fn ensure_course_visible(course_id: Uuid, visible: Option<&[Uuid]>) -
     Ok(())
 }
 
-/// Rol y carga con los que se crea una asignación automática de Docente de Aula.
 const DEFAULT_HOMEROOM_WORKLOAD_CENTS: i64 = 10_000;
 
-/// Horas semanales con las que una materia se enlaza automáticamente al pensum
-/// de un curso (auto-población y propagación). La UI puede editarlas después.
 pub(crate) const AUTO_WEEKLY_HOURS: i16 = 4;
 
-/// Abre una transacción de escritura del dominio.
-///
-/// # Errors
-///
-/// Cuando el pool no puede entregar una conexión.
 pub(crate) async fn begin_txn(ctx: &AppContext) -> Result<sea_orm::DatabaseTransaction> {
     Ok(ctx.db.begin().await?)
 }
 
-/// Carga un año escolar y exige que no esté cerrado.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed` si está cerrado.
 pub(crate) async fn ensure_year_open(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -99,15 +76,6 @@ pub(crate) async fn ensure_year_open(
     Ok(year)
 }
 
-/// Bloquea la fila del año escolar para serializar la numeración de secciones.
-///
-/// El `FOR UPDATE` sobre el año es la guarda de la carrera entre dos altas
-/// simultáneas de la primera sección de un grado (`A`..`Z` se reparten bajo un
-/// único escritor); después se bloquean las filas de los cursos hermanos.
-///
-/// # Errors
-///
-/// `404` si el año no existe.
 pub(crate) async fn lock_school_year(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -119,15 +87,6 @@ pub(crate) async fn lock_school_year(
         .ok_or_else(|| errors::not_found_error("School year was not found"))
 }
 
-/// Carga un empleado y exige que esté activo y sea apto para docencia.
-///
-/// Son aptos `teacher`, `coordinator` y `director`; `administrative` no puede
-/// figurar como Docente de Aula ni en `teacher_assignments`.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 employee_not_active` si está borrado;
-/// `409 employee_not_eligible_for_teaching` si su tipo no es docente.
 pub(crate) async fn ensure_teaching_employee(
     db: &impl ConnectionTrait,
     employee_id: Uuid,
@@ -158,11 +117,6 @@ pub(crate) async fn ensure_teaching_employee(
     Ok(employee)
 }
 
-/// Carga un curso activo junto con su nivel académico.
-///
-/// # Errors
-///
-/// `404` si el curso no existe, está borrado o su nivel no está disponible.
 pub(crate) async fn load_course_with_level(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -172,12 +126,6 @@ pub(crate) async fn load_course_with_level(
         .map_err(Into::into)
 }
 
-/// Carga un curso aunque esté borrado lógicamente (para validar el año de una
-/// matrícula histórica sin reabrir el curso).
-///
-/// # Errors
-///
-/// `404` si no existe.
 pub(crate) async fn load_course_any(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -188,11 +136,6 @@ pub(crate) async fn load_course_any(
         .ok_or_else(|| errors::not_found_error("Course was not found"))
 }
 
-/// Summary legible de un curso: nivel y año por nombre, nunca UUIDs.
-///
-/// # Errors
-///
-/// Cuando falla alguna de las consultas de nivel o año.
 pub(crate) async fn load_course_summary(
     db: &impl ConnectionTrait,
     course: &courses_model::Model,
@@ -210,11 +153,6 @@ pub(crate) async fn load_course_summary(
     ))
 }
 
-/// Summary legible de un estudiante con el nombre de su persona vinculada.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de la persona.
 pub(crate) async fn load_student_summary(
     db: &impl ConnectionTrait,
     student: &students::Model,
@@ -228,7 +166,6 @@ pub(crate) async fn load_student_summary(
     ))
 }
 
-/// Cursos, niveles y años precargados en lote para armar summaries legibles.
 #[derive(Default)]
 pub(crate) struct CourseLookup {
     courses: HashMap<Uuid, courses_model::Model>,
@@ -237,11 +174,6 @@ pub(crate) struct CourseLookup {
 }
 
 impl CourseLookup {
-    /// Precarga los cursos, niveles y años de los ids dados.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla alguna consulta.
     pub(crate) async fn load(
         db: &impl ConnectionTrait,
         course_ids: impl IntoIterator<Item = Uuid>,
@@ -288,7 +220,6 @@ impl CourseLookup {
         })
     }
 
-    /// Summary legible del curso, si fue precargado.
     #[must_use]
     pub(crate) fn summary(&self, course_id: Uuid) -> Option<EnrollmentCourseSummary> {
         let course = self.courses.get(&course_id)?;
@@ -304,18 +235,12 @@ impl CourseLookup {
     }
 }
 
-/// Personas precargadas en lote para armar nombres legibles.
 #[derive(Default)]
 pub(crate) struct PersonLookup {
     people: HashMap<Uuid, people::Model>,
 }
 
 impl PersonLookup {
-    /// Precarga las personas de los ids dados.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub(crate) async fn load(
         db: &impl ConnectionTrait,
         person_ids: impl IntoIterator<Item = Uuid>,
@@ -337,31 +262,22 @@ impl PersonLookup {
         })
     }
 
-    /// Persona vinculada, si fue precargada.
     #[must_use]
     pub(crate) fn get(&self, person_id: Uuid) -> Option<&people::Model> {
         self.people.get(&person_id)
     }
 }
 
-/// Indica si la etapa usa el modelo de Docente de Aula + Especialistas
-/// (Preescolar y Primaria).
 #[must_use]
 pub(crate) fn stage_uses_homeroom(stage: AcademicStage) -> bool {
     matches!(stage, AcademicStage::Preschool | AcademicStage::Primary)
 }
 
-/// Régimen de calificación derivado del nivel del curso.
 #[must_use]
 pub(crate) fn level_regime(level: &academic_levels::Model) -> &'static str {
     regime_to_str(level.grading_regime)
 }
 
-/// Inserta una asignación `primary` activa con vigencia desde hoy.
-///
-/// # Errors
-///
-/// `409 teacher_assignment_multiple_primary` si la materia ya tiene titular.
 pub(crate) async fn insert_primary_assignment(
     db: &impl ConnectionTrait,
     course_subject_id: Uuid,
@@ -386,7 +302,6 @@ pub(crate) async fn insert_primary_assignment(
     Ok(())
 }
 
-/// Datos de una asignación docente nueva.
 pub(crate) struct NewAssignment {
     pub course_subject_id: Uuid,
     pub employee_id: Uuid,
@@ -398,12 +313,6 @@ pub(crate) struct NewAssignment {
     pub now: DateTimeWithTimeZone,
 }
 
-/// Inserta una asignación docente con los valores dados.
-///
-/// # Errors
-///
-/// `409 teacher_assignment_multiple_primary` /
-/// `409 teacher_assignment_duplicate` ante violación de los índices únicos.
 pub(crate) async fn insert_assignment(
     db: &impl ConnectionTrait,
     new: NewAssignment,
@@ -426,15 +335,6 @@ pub(crate) async fn insert_assignment(
     .map_err(map_teacher_assignment_unique)
 }
 
-/// Asigna al Docente de Aula como `primary` activo en cada materia regular
-/// activa del curso que aún no tenga un titular primario activo.
-///
-/// Las materias de especialidad (`subjects.is_specialty = true`) nunca se
-/// auto-asignan.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o inserción.
 pub(crate) async fn ensure_homeroom_assignments(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -458,15 +358,6 @@ pub(crate) async fn ensure_homeroom_assignments(
     Ok(())
 }
 
-/// Enlaza una materia del catálogo a un curso si aún no tiene una fila activa.
-///
-/// La usan la auto-población del pensum (alta de curso), la propagación de
-/// materias (alta/edición de materia) y el servicio de especialistas. Si la
-/// materia ya estaba activa en el curso, conserva horas y orden existentes.
-///
-/// # Errors
-///
-/// `409 course_subject_already_in_course` si una carrera intenta duplicarla.
 pub(crate) async fn ensure_course_subject(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -496,7 +387,6 @@ pub(crate) async fn ensure_course_subject(
     .map_err(map_course_subject_unique)
 }
 
-/// Traduce las violaciones del índice único de materias de curso.
 #[must_use]
 pub(crate) fn map_course_subject_unique(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
@@ -508,7 +398,6 @@ pub(crate) fn map_course_subject_unique(err: DbErr) -> Error {
     }
 }
 
-/// Traduce las violaciones de los índices únicos de `teacher_assignments`.
 #[must_use]
 pub(crate) fn map_teacher_assignment_unique(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {

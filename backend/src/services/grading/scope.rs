@@ -1,10 +1,3 @@
-//! Alcance del home de calificaciones (`GET /my-scope`).
-//!
-//! - **Docente:** materias de sus asignaciones activas y de las secciones donde
-//!   es guía, con `can_write` solo para las asignaciones directas.
-//! - **Director / coordinador / administrativo:** todas las materias activas del
-//!   año escolar activo, en solo lectura salvo que tengan una asignación activa
-//!   en la materia consultada (`can_write`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,22 +14,12 @@ use crate::{
     },
 };
 
-/// Devuelve el alcance de calificaciones del solicitante.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub async fn my_scope(
     ctx: &AppContext,
     access: &GradingAccess,
     actor_scope: &TeacherScope,
     employee_id: Option<Uuid>,
 ) -> Result<MyScopeResponse> {
-    // El guía se deriva de `courses`, no de `pairs`: un curso recién creado
-    // puede no tener materias todavía. Se acota al año activo para no confundir
-    // a un guía de años pasados con el guía del año en curso; si no hay año
-    // activo se conserva cualquier año (así no se pierden los boletines al
-    // cerrar el año). Solo aplica a docentes: los roles globales son `false`.
     let is_homeroom = if access.is_teacher() {
         if let Some(employee_id) = employee_id {
             let mut query = courses::Entity::find()
@@ -108,8 +91,6 @@ pub async fn my_scope(
     let subject_models = if subject_ids.is_empty() {
         Vec::new()
     } else {
-        // El alcance docente sigue mostrando materias de años cerrados aunque
-        // ya no estén en el catálogo activo.
         subjects::Entity::find()
             .filter(subjects::Column::Id.is_in(subject_ids))
             .all(&ctx.db)

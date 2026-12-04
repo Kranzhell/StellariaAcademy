@@ -1,4 +1,3 @@
-//! Casos de uso del calendario académico: años escolares.
 
 use std::collections::HashMap;
 
@@ -34,10 +33,6 @@ use crate::{
     },
 };
 
-/// Conteo de lapsos por año en una sola consulta agregada (`GROUP BY`).
-///
-/// Un año sin lapsos no aparece en el resultado y se interpreta como `(0, 0)`
-/// en el llamador. Cero N+1: una única consulta para toda la página.
 async fn term_counts_by_year(
     db: &impl ConnectionTrait,
     year_ids: &[Uuid],
@@ -45,8 +40,6 @@ async fn term_counts_by_year(
     if year_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    // Los literales son `int4`: `SUM(int4)` devuelve `int8` (i64) en
-    // PostgreSQL, mientras que `SUM(int8)` devolvería `numeric`.
     let open_terms: Expr = Expr::case(
         sea_orm::ColumnTrait::eq(&academic_terms::Column::IsOpen, true),
         Expr::value(1_i32),
@@ -80,7 +73,6 @@ async fn term_counts_by_year(
         .collect())
 }
 
-/// Respuesta de un año con sus conteos de lapsos (1 consulta agregada).
 async fn response_with_counts(
     db: &DatabaseConnection,
     year: &SchoolYear,
@@ -92,7 +84,6 @@ async fn response_with_counts(
     ))
 }
 
-/// Payload completo para persistir un año escolar y sus tres lapsos.
 pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<SchoolYearResponse> {
     let code = format!("{}-{}", req.year_start, req.year_start + 1);
     let name = format!("Año Escolar {code}");
@@ -140,8 +131,6 @@ pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<S
     .insert(&txn)
     .await?;
 
-    // Los tres lapsos oficiales se crean siempre junto con el año, en la misma
-    // transacción; no hay endpoints para crearlos ni eliminarlos.
     for (idx, (term_start, term_end)) in terms.iter().enumerate() {
         let term_number = i16::try_from(idx + 1).expect("tres lapsos caben en i16");
         TermActive {
@@ -164,7 +153,6 @@ pub async fn create(ctx: &AppContext, req: &CreateSchoolYearRequest) -> Result<S
     response_with_counts(&ctx.db, &year).await
 }
 
-/// Lista años escolares paginados (`page`/`page_size`), recientes primero.
 pub async fn list(
     ctx: &AppContext,
     query: &ListSchoolYearsQuery,
@@ -184,23 +172,11 @@ pub async fn list(
     }))
 }
 
-/// Devuelve un año escolar por id, con sus conteos de lapsos.
-///
-/// # Errors
-///
-/// Cuando no existe.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SchoolYearResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
     response_with_counts(&ctx.db, &year).await
 }
 
-/// Impacto real de cerrar un año (ADR-0025): checklist antes de la confirmación.
-///
-/// Solo lectura y con la misma proyección que usa la transacción de cierre.
-///
-/// # Errors
-///
-/// `404` si el año no existe; cuando falla alguna consulta.
 pub async fn close_impact(ctx: &AppContext, id: Uuid) -> Result<YearCloseImpactResponse> {
     let year = SchoolYear::find_by_uuid(&ctx.db, id).await?;
     let projection = year_close::project(&ctx.db, year.id).await?;
@@ -227,16 +203,6 @@ pub async fn close_impact(ctx: &AppContext, id: Uuid) -> Result<YearCloseImpactR
     })
 }
 
-/// Edita fechas y aplica transiciones de estado unidireccionales.
-///
-/// Reglas:
-/// * `planned → active → closed`; nunca al revés (409 `school_year_state_immutable`).
-/// * Pasar a `active` exige que no haya otro año activo
-///   (409 `school_year_active_exists`).
-/// * Cerrar un año cierra sus lapsos abiertos, consolida las definitivas y
-///   resuelve las matrículas `active` (ADR-0025) en la misma transacción.
-/// * Las fechas solo cambian mientras el año está `planned`
-///   (409 `school_year_dates_immutable`).
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -332,8 +298,6 @@ pub async fn update(
     let updated = active.update(&txn).await?;
 
     if closing {
-        // Orden transaccional: primero se consolidan los lapsos que se cierran
-        // (Primaria) y después el cierre anual lee esas definitivas.
         let now: DateTimeWithTimeZone = chrono::Utc::now().into();
         let open_terms = academic_terms::Entity::find()
             .filter(academic_terms::Column::SchoolYearId.eq(id))
@@ -352,11 +316,7 @@ pub async fn update(
         academic_terms::Model::close_open_in_year(&txn, id).await?;
         grading::annual::ensure_annual_results_for_year(&txn, id, actor.employee_id, actor, now)
             .await?;
-        // Opción B: se congelan los nombres de materia con el catálogo vigente
-        // antes de cerrar, en esta misma transacción. Las lecturas históricas
-        // pasarán a usar el snapshot desde ahora.
         course_subjects::freeze_subject_names_for_year(&txn, id).await?;
-        // Misma proyección que el `close-impact`: lo anunciado es lo aplicado.
         let projection = year_close::project(&txn, id).await?;
         year_close::apply(&txn, id, &projection, actor, now).await?;
     }
@@ -376,14 +336,6 @@ pub async fn update(
     response_with_counts(&ctx.db, &updated).await
 }
 
-/// Consolida las definitivas anuales de un año escolar sin cambiar su estado.
-///
-/// Es idempotente: cada materia hace upsert por `(enrollment, course_subject)`.
-/// Lo invoca oficina desde el detalle del año, incluso con el año cerrado.
-///
-/// # Errors
-///
-/// `404` si el año no existe; error de BD en la consolidación.
 pub async fn consolidate_annual_results(
     ctx: &AppContext,
     id: Uuid,
@@ -410,7 +362,6 @@ pub async fn consolidate_annual_results(
     Ok(summary)
 }
 
-/// Fechas oficiales de los tres lapsos, recortadas al rango del año.
 fn default_terms(
     year_start: i32,
     year_start_date: NaiveDate,

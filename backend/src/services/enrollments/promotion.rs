@@ -1,9 +1,3 @@
-//! Promoción en lote por sección (ADR-0025).
-//!
-//! Traslada las matrículas `promoted`/`repeating` de un curso de un año cerrado
-//! a un curso de un año `planned`/`active`. Omite egresados, bajas y a quien ya
-//! tiene matrícula viva en el año destino. El `FOR UPDATE` sobre el curso
-//! destino serializa el control de cupo; todo ocurre en una sola transacción.
 
 use std::collections::HashSet;
 
@@ -27,14 +21,6 @@ use crate::{
     views::enrollments::{PromoteBatchRequest, PromoteBatchResponse},
 };
 
-/// Promueve en lote la selección de estudiantes a la sección destino.
-///
-/// # Errors
-///
-/// `404` si algún curso o año no existe; `409 source_year_not_closed` si el año
-/// de origen sigue abierto; `409 school_year_closed` si el destino está
-/// cerrado; `409 course_capacity_exceeded` si no hay cupo; cualquier fallo de
-/// base de datos (se revierte toda la operación).
 pub async fn promote_batch(
     ctx: &AppContext,
     req: &PromoteBatchRequest,
@@ -86,7 +72,6 @@ pub async fn promote_batch(
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let today = chrono::Local::now().date_naive();
     let txn = begin_txn(ctx).await?;
-    // Serializa el cupo del curso destino entre peticiones concurrentes.
     courses::Entity::find_by_id(target.id)
         .lock_exclusive()
         .one(&txn)

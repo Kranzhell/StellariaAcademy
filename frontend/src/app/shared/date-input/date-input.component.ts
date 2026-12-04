@@ -1,14 +1,3 @@
-/* Hallmark · component: date-input · genre: editorial · theme: Stellaria
- * states: default · hover · focus · active · disabled · loading · error · success
- * contrast: pass (46–50)
- * Field Sheet · drill-down days → months → years con selector de mes y año
- * Popover anclado al input via Angular CDK Overlay (FlexibleConnectedPositionStrategy):
- * - Flip abajo → arriba cuando no hay espacio debajo
- * - withPush(true): ajuste al viewport si cabe en una sola dirección
- * - scrollStrategies.reposition(): sigue al input cuando el contenedor hace scroll
- * El pane se monta en .cdk-overlay-container, reparentado por OverlayHostService
- * dentro del <stl-form-dialog> / <stl-confirm-dialog> activo.
- */
 import {
   Component,
   DestroyRef,
@@ -35,40 +24,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { parseLocalDate } from '@core/utils/local-date';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// DateInputComponent
-// =============================================================================
-// Input de fecha con calendario popover custom (sin depender del date picker
-// nativo del navegador, que tiene UX inconsistente entre SO y es feo en
-// desktop). El valor expuesto al FormControl es ISO 8601 (YYYY-MM-DD),
-// identico al contrato del backend; el usuario ve y edita DD/MM/AAAA.
-//
-// El popover se monta via Angular CDK Overlay anclado al input:
-//   - Preferred position: abajo, alineado al inicio del input
-//   - Flip: arriba cuando no hay espacio debajo (FlexibleConnectedPositionStrategy)
-//   - Push: conPush(true) → empuja al viewport si cabe en una sola dirección
-//   - scrollStrategies.reposition() → sigue al input al scrollear el body del dialog
-//
-// Drill-down de 3 niveles:
-//   days → (click title) → months → (click title) → years
-// En cada nivel el header expone chevrons para navegar:
-//   days:   [<<prev-year] [<prev-month] [title] [>next-month] [>>next-year]
-//   months: [<prev-year] [title=year] [>next-year]
-//   years:  [<prev-decade] [title=decade-range] [>next-decade]
-//
-// API consistente con <stl-text-input>: label, helperText, required,
-// invalid, touched. Estados default/hover/focus/active/disabled/error
-// cubiertos. Sin inyeccion de NgControl (mismo patron que los otros
-// shared dumb).
-//
-// Keyboard:
-//   - En days grid: ←→↑↓ navegan dias; PageUp/PageDown cambia mes;
-//     Shift+PageUp/PageDown cambia ano; Enter selecciona; Esc cierra.
-//   - En months grid: ←→ navegan meses; ↑↓ saltan 3 meses (fila);
-//     Enter selecciona (vuelve a days); Esc cierra.
-//   - En years grid: ←→ navegan anos; ↑↓ saltan 3 anos; Enter
-//     selecciona (vuelve a months); Esc cierra.
-// =============================================================================
 
 const WEEK_DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 const MONTH_LABELS = [
@@ -115,7 +70,6 @@ export class DateInputComponent implements ControlValueAccessor {
   @Input() touched = false;
   @Input() min: string | null = null;
   @Input() max: string | null = null;
-  /** Oculta el botón «Borrar fecha» en fechas obligatorias. */
   @Input() clearable = true;
 
   private readonly host = inject(ElementRef<HTMLElement>);

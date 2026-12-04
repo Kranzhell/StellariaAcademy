@@ -1,13 +1,3 @@
-// =============================================================================
-// Enrollment DTOs
-// =============================================================================
-// Espejo de `backend/src/views/enrollments.rs`. Contrato HTTP nuevo:
-//   * Paginación Loco: `page` / `page_size` con metadata aplanada.
-//   * Sin escala manual: el `grading_regime` es derivado de la etapa del nivel
-//     del curso y viaja como campo de solo lectura en las respuestas.
-//   * `course_subjects` se direccionan por su propio id
-//     (`/courses/{course_id}/subjects/{course_subject_id}`).
-// =============================================================================
 
 export interface Page<T> {
   items: T[];
@@ -17,7 +7,6 @@ export interface Page<T> {
   total_items: number;
 }
 
-// ── Etapas y régimen derivado ─────────────────────────────────────────────
 
 export type AcademicStage = 'preschool' | 'primary';
 export type GradingRegime = 'descriptive' | 'qualitative_primary';
@@ -37,7 +26,6 @@ export const GRADING_REGIME_LABEL: Readonly<Record<GradingRegime, string>> = {
   qualitative_primary: 'Cualitativa E/B/R/A (Primaria)',
 };
 
-// ── Subjects ──────────────────────────────────────────────────────────────
 
 export interface SubjectResponse {
   id: string;
@@ -54,7 +42,6 @@ export interface CreateSubjectInput {
   name: string;
   is_specialty?: boolean;
   report_card_order?: number;
-  /// Etapas en las que se dicta la materia (la UI ya no escribe códigos).
   applies_to_preschool?: boolean;
   applies_to_primary?: boolean;
 }
@@ -71,19 +58,16 @@ export interface UpdateSubjectInput {
 export interface ListSubjectsParams {
   page?: number;
   page_size?: number;
-  /// Búsqueda server-side (mnemónico o nombre); `buildParams` la serializa como `?q=`.
   q?: string;
   is_specialty?: boolean;
   stage?: AcademicStage | string;
 }
 
-// ── Courses ───────────────────────────────────────────────────────────────
 
 export interface SchoolYearSummary {
   id: string;
   code: string;
   name: string;
-  /** Estado del año, cuando el contrato lo expone (ausente en catálogos antiguos). */
   status?: string;
 }
 
@@ -102,25 +86,17 @@ export interface CourseResponse {
   section: string;
   homeroom_teacher_id: string | null;
   max_capacity: number;
-  /** Aditivo del listado (Bloque 3): matrículas vivas del curso. */
   enrolled_count?: number;
-  /// Derivado de la etapa; nunca se elige en el formulario.
   grading_regime: GradingRegime | string;
   school_year: SchoolYearSummary | null;
   academic_level: AcademicLevelSummary;
-  /// Docente de Aula / Profesor Guía con nombre legible (nunca el UUID solo).
   homeroom_teacher: EmployeeSummary | null;
-  /// Docente auxiliar / asistente del aula (sin acceso a notas).
   assistant_teacher_id?: string | null;
   assistant_teacher?: EmployeeSummary | null;
-  /// Docente suplente / secundario del aula (sin acceso a notas).
   substitute_teacher_id?: string | null;
   substitute_teacher?: EmployeeSummary | null;
-  /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
   copied_from_course_id?: string | null;
-  /// Cantidad de materias copiadas desde `copied_from_course_id`.
   copied_course_subjects?: number;
-  /// Cantidad de materias del catálogo enlazadas automáticamente al crear el curso.
   populated_course_subjects?: number;
 }
 
@@ -143,14 +119,12 @@ export interface UpdateCourseInput {
 export interface ListCoursesParams {
   page?: number;
   page_size?: number;
-  /// Búsqueda server-side (sección, nivel o año); `buildParams` la serializa como `?q=`.
   q?: string;
   school_year_id?: string;
   academic_level_id?: string;
   homeroom_teacher_id?: string;
 }
 
-// ── Course subjects (sub-recurso de /courses/{id}/subjects) ──────────────
 
 export interface SubjectSummary {
   id: string;
@@ -165,7 +139,6 @@ export interface CourseSubjectResponse {
   subject_id: string;
   weekly_hours: number;
   report_card_order: number | null;
-  /// Derivado del curso → nivel → etapa.
   grading_regime: GradingRegime | string;
   subject: SubjectSummary;
 }
@@ -175,7 +148,6 @@ export interface ListCourseSubjectsParams {
   page_size?: number;
 }
 
-// ── Teacher assignments ──────────────────────────────────────────────────
 
 export type TeacherAssignmentRole = 'primary' | 'co_teacher' | 'assistant' | 'substitute';
 export type TeacherAssignmentStatus = 'active' | 'inactive';
@@ -186,7 +158,6 @@ export interface CourseSubjectSummary {
   course_id: string;
   subject_id: string;
   subject_name: string | null;
-  /// Curso de la materia con sección, nivel y año legibles.
   course: EnrollmentCourseSummary | null;
 }
 
@@ -232,18 +203,15 @@ export interface UpdateTeacherAssignmentInput {
 export interface ListTeacherAssignmentsParams {
   page?: number;
   page_size?: number;
-  /// Búsqueda server-side; `buildParams` la serializa como `?q=`.
   q?: string;
   course_subject_id?: string;
   employee_id?: string;
 }
 
-// ── Specialist assignments (especialista del año) ────────────────────────
 
 export interface SpecialistAssignmentResponse {
   subject: SubjectSummary;
   employee: EmployeeSummary;
-  /// Cantidad de cursos/secciones del año que atiende.
   course_subjects: number;
 }
 
@@ -256,7 +224,6 @@ export interface CreateSpecialistAssignmentInput {
 export interface ListSpecialistAssignmentsParams {
   page?: number;
   page_size?: number;
-  /// Búsqueda server-side (materia, docente o código); `buildParams` la serializa como `?q=`.
   q?: string;
   school_year_id?: string;
 }
@@ -269,13 +236,10 @@ export interface DeleteSpecialistAssignmentParams {
 
 export interface AvailableTeachersParams {
   school_year_id: string;
-  /// Cargo que se va a cubrir; define qué slot del curso en edición se exime.
   for?: 'homeroom' | 'assistant' | 'substitute' | 'specialist';
-  /// Curso en edición: su Docente Guía actual sigue siendo elegible.
   exclude_course_id?: string;
 }
 
-// ── Enrollments ───────────────────────────────────────────────────────────
 
 export type EnrollmentStatus =
   | 'active'
@@ -318,9 +282,7 @@ export interface EnrollmentCourseSummary {
   section: string;
   school_year_id: string;
   academic_level_id: string;
-  /// Nivel académico legible (p. ej. `4.to Grado`).
   academic_level_name: string | null;
-  /// Año escolar legible (p. ej. `Año Escolar 2026-2027`).
   school_year_name: string | null;
 }
 
@@ -336,8 +298,6 @@ export interface EnrollmentResponse {
   course: EnrollmentCourseSummary | null;
 }
 
-/// `school_year_id` es opcional: el backend lo deriva del curso y, si se
-/// envía, exige que coincida.
 export interface CreateEnrollmentInput {
   student_id: string;
   course_id: string;
@@ -352,15 +312,12 @@ export interface ChangeSectionInput {
 export interface UpdateEnrollmentStatusInput {
   status: EnrollmentStatus;
   withdrawal_date?: string;
-  /** Motivo opcional de retiro/traslado/cancelación (se audita, ≤ 500 chars). */
   reason?: string;
 }
 
-/** Payload de `POST /enrollments/promote-batch` (ADR-0025). */
 export interface PromoteBatchInput {
   source_course_id: string;
   target_course_id: string;
-  /** Selección revisada en la UI; el backend omite los no seleccionables. */
   enrollment_ids: string[];
 }
 
@@ -376,7 +333,6 @@ export interface PromoteBatchResponse {
 export interface ListEnrollmentsParams {
   page?: number;
   page_size?: number;
-  /// Búsqueda server-side (estudiante, código, curso, año o estado); `buildParams` la serializa como `?q=`.
   q?: string;
   student_id?: string;
   school_year_id?: string;

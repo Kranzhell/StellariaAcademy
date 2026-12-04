@@ -1,8 +1,3 @@
-//! Casos de uso de matrículas: cursos.
-//!
-//! Incluye el modelo pedagógico por etapa: en Preescolar y Primaria fijar (o
-//! reemplazar) el Docente de Aula mantiene sus asignaciones `primary` activas
-//! en las materias regulares del curso.
 
 use std::collections::{HashMap, HashSet};
 
@@ -41,29 +36,8 @@ use crate::{
     },
 };
 
-/// Crea un curso. La letra de la sección se calcula dentro de la transacción a
-/// partir de los cursos hermanos del mismo `(school_year_id,
-/// academic_level_id)`: la primera nace `U`, la segunda promueve la `U` a `A` y
-/// toma `B`, y las siguientes toman la primera letra libre de `A`..`Z`.
-///
-/// Ningún curso nace vacío: si no hereda el pensum de una sección hermana ni
-/// del mismo nivel del año anterior, se puebla con el catálogo activo de su
-/// etapa. Después se auto-asignan el Docente de Aula (materias regulares) y los
-/// especialistas ya vigentes del año (materias de especialidad).
-///
-/// # Errors
-///
-/// `404` si el año o el nivel no existen; `409 academic_level_inactive` cuando
-/// el nivel no está habilitado;
-/// `409 school_year_closed`; `409 employee_not_active` /
-/// `employee_not_eligible_for_teaching`; `409 teacher_already_assigned_in_year`
-/// si algún miembro del equipo de aula ya tiene una dedicación exclusiva en el
-/// año (guía, auxiliar, suplente o especialista);
-/// `409 course_max_sections_reached` cuando `A`..`Z` están ocupadas.
 pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<CourseResponse> {
     let level = academic_levels::Model::find_by_uuid(&ctx.db, req.academic_level_id).await?;
-    // Los niveles fuera de alcance siguen inactivos en la BD, así que la misma
-    // validación de `is_active` los rechaza antes de abrir la transacción.
     if !level.is_active {
         return Err(errors::academic_level_inactive());
     }
@@ -84,10 +58,7 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, req.school_year_id).await?;
 
-    // Serializa la numeración: primero el año (cubre la carrera "sin
-    // hermanos"), después las filas de los cursos hermanos en orden fijo.
     lock_school_year(&txn, req.school_year_id).await?;
-    // Exclusividad del equipo de aula: un docente, un cargo por año.
     for employee_id in team.into_iter().flatten() {
         ensure_course_role_available(&txn, req.school_year_id, employee_id, None).await?;
     }
@@ -121,9 +92,6 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     .await
     .map_err(map_course_unique)?;
 
-    // La sección nueva hereda el pensum del grado antes de resolver la
-    // auto-asignación del Docente de Aula, que cubre las materias regulares
-    // recién copiadas.
     let inherited = pensum::inherit(
         &txn,
         model.id,
@@ -134,8 +102,6 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     )
     .await?;
 
-    // Ningún curso nace vacío: sin fuente de herencia se puebla con el
-    // catálogo activo de su etapa.
     let populated = if inherited.copied == 0 {
         populate_from_catalog(&txn, model.id, level.stage, now).await?
     } else {
@@ -147,7 +113,6 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     {
         ensure_homeroom_assignments(&txn, model.id, homeroom_teacher_id, today, now).await?;
     }
-    // Un curso nuevo hereda también a los especialistas ya vigentes del año.
     ensure_year_specialists_for_course(&txn, model.id, req.school_year_id, today, now).await?;
 
     txn.commit().await?;
@@ -163,12 +128,6 @@ pub async fn create(ctx: &AppContext, req: &CreateCourseRequest) -> Result<Cours
     Ok(response)
 }
 
-/// Puebla el pensum de un curso recién creado con todas las materias activas
-/// del catálogo que correspondan a la etapa de su nivel.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o inserción.
 pub(crate) async fn populate_from_catalog(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -192,8 +151,6 @@ pub(crate) async fn populate_from_catalog(
     Ok(populated)
 }
 
-/// Aplica un renombrado de sección a un curso hermano, conservando su id y
-/// todas sus matrículas, asignaciones y horarios.
 async fn rename_section(
     txn: &sea_orm::DatabaseTransaction,
     siblings: &[Model],
@@ -211,7 +168,6 @@ async fn rename_section(
     Ok(())
 }
 
-/// Traduce el agotamiento de letras a un conflicto estable de negocio.
 fn section_limit_error(_: sections::SectionLimitReached) -> Error {
     errors::business_conflict(
         "course_max_sections_reached",
@@ -219,11 +175,6 @@ fn section_limit_error(_: sections::SectionLimitReached) -> Error {
     )
 }
 
-/// Equipos de aula de un conjunto de cursos, con nombres legibles y sin N+1.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de empleados o de sus personas.
 async fn course_teams(
     db: &impl ConnectionTrait,
     courses: &[&Model],
@@ -278,17 +229,11 @@ async fn course_teams(
         .collect())
 }
 
-/// Equipo de aula de un curso, con nombres legibles.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de empleados o de sus personas.
 async fn course_team(db: &impl ConnectionTrait, course: &Model) -> Result<CourseTeam> {
     let mut teams = course_teams(db, &[course]).await?;
     Ok(teams.remove(&course.id).unwrap_or_default())
 }
 
-/// Los tres cargos del equipo de aula deben ser docentes distintos.
 fn ensure_distinct_course_team(team: [Option<Uuid>; 3]) -> Result<()> {
     let mut seen = HashSet::new();
     for employee_id in team.into_iter().flatten() {
@@ -299,11 +244,6 @@ fn ensure_distinct_course_team(team: [Option<Uuid>; 3]) -> Result<()> {
     Ok(())
 }
 
-/// Lista cursos activos paginados con filtros por año, nivel y docente de aula.
-///
-/// `visible_course_ids`, cuando se aporta, restringe el listado al alcance del
-/// docente autenticado (equipo de aula + asignaciones directas) en la propia
-/// consulta paginada.
 pub async fn list(
     ctx: &AppContext,
     query: &ListCoursesQuery,
@@ -348,11 +288,6 @@ pub async fn list(
     }))
 }
 
-/// Cuenta matrículas vivas por curso en una sola consulta (`GROUP BY`).
-///
-/// # Errors
-///
-/// Cuando falla la consulta.
 pub(crate) async fn count_active_enrollments(
     db: &impl sea_orm::ConnectionTrait,
     course_ids: &[Uuid],
@@ -377,12 +312,6 @@ pub(crate) async fn count_active_enrollments(
         .collect())
 }
 
-/// Devuelve un curso activo por id. Con `visible` (docente) fuera de su
-/// alcance responde `404`.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrado o queda fuera del alcance docente.
 pub async fn get(ctx: &AppContext, id: Uuid, visible: Option<&[Uuid]>) -> Result<CourseResponse> {
     ensure_course_visible(id, visible)?;
     let (course, level) = load_course_with_level(&ctx.db, id).await?;
@@ -397,25 +326,6 @@ pub async fn get(ctx: &AppContext, id: Uuid, visible: Option<&[Uuid]>) -> Result
     ))
 }
 
-/// Edita un curso activo.
-///
-/// La sección no se edita: la gobierna la numeración automática. El equipo de
-/// aula es tri-estado por columna (ausente conserva, `null` desvincula, UUID
-/// fija) y sus cargos son mutuamente excluyentes en el año. Auxiliar y
-/// suplente no generan asignaciones de materia ni acceso a notas.
-///
-/// En Preescolar/Primaria, cambiar el Docente de Aula de `A` a `B` inactiva en
-/// una sola transacción las asignaciones `primary` de `A` en materias regulares
-/// (`valid_until = hoy`) y crea las de `B` (`valid_from = hoy`), preservando a
-/// los especialistas. Desvincular el docente de aula inactiva las de `A`.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`; `409 employee_not_active` /
-/// `employee_not_eligible_for_teaching`;
-/// `409 teacher_already_assigned_in_year` si algún miembro del equipo de aula
-/// ya tiene una dedicación exclusiva en el año;
-/// `409 course_capacity_below_current` si el cupo baja de las matrículas activas.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -460,9 +370,6 @@ pub async fn update(
 
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
-    // Serializa la validación de exclusividad con el resto de escrituras del
-    // año (el índice único de guías cubre la carrera, pero los tres cargos del
-    // equipo de aula se validan en el servicio).
     lock_school_year(&txn, course.school_year_id).await?;
     for (changed, employee_id, role) in [
         (homeroom_changed, new_homeroom, CourseRole::Homeroom),
@@ -562,13 +469,6 @@ pub async fn update(
     ))
 }
 
-/// Aplica soft-delete a un curso y a sus materias activas, inactivando sus
-/// asignaciones docentes en la misma transacción. Si tras el borrado queda una
-/// sola sección viva del `(año, nivel)`, la renumera a `U` (Única).
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrado; `409 school_year_closed`.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let course = Model::find_active_by_id(&ctx.db, id).await?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
@@ -605,15 +505,12 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
         .exec(&txn)
         .await?;
 
-    // Los horarios del curso se borran lógicamente con él: de lo contrario
-    // seguirían bloqueando aulas y docentes en los chequeos de solape.
     schedule_slots::Model::soft_delete_for_course(&txn, course.id, now).await?;
 
     let mut active: ActiveModel = course.into();
     active.deleted_at = ActiveValue::Set(Some(now));
     active.update(&txn).await?;
 
-    // La última sección viva de un grado recupera la letra única.
     if let [last] = siblings.as_slice()
         && !last
             .section
@@ -629,7 +526,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Traduce las violaciones del índice único de cursos.
 pub(crate) fn map_course_unique(err: DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_courses_year_level_section_active") => errors::business_conflict(

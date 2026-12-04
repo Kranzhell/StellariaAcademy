@@ -47,14 +47,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { DocumentNumberMaskDirective } from '@shared/masks/document-number.mask.directive';
 import { PhoneMaskDirective } from '@shared/masks/phone.mask.directive';
 
-// =============================================================================
-// StudentDetailComponent
-// =============================================================================
-// Vista de lectura de un estudiante con edición (PATCH), borrado lógico,
-// gestión de representantes vinculados (link/unlink). El modal busca personas
-// en el servidor y permite reutilizar un representante existente o registrar
-// uno nuevo y vincularlo en el mismo paso.
-// =============================================================================
 
 const RELATIONSHIP_OPTIONS: readonly SelectOption[] = [
   { value: 'mother', label: 'Madre' },
@@ -108,7 +100,6 @@ export class StudentDetailComponent {
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.StudentManage));
-  /** El docente llega desde «Mi Curso»: ficha de solo lectura con otra salida. */
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -119,13 +110,11 @@ export class StudentDetailComponent {
   protected readonly notFound = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
-  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
 
-  /** Modal reutilizable de datos personales (persona vinculada). */
   protected readonly personEditOpen = signal(false);
 
   protected readonly editForm = new FormGroup({
@@ -133,21 +122,17 @@ export class StudentDetailComponent {
     exit_date: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 
-  // ── Estado del modal de link ─────────────────────────
 
   protected readonly linkOpen = signal(false);
   protected readonly linkSubmitting = signal(false);
   protected readonly linkError = signal<string | null>(null);
   protected readonly linkMode = signal<'existing' | 'new'>('existing');
-  /** Persona elegida en el buscador (solo lectura en el modal). */
   protected readonly selectedPerson = signal<PersonSearchHit | null>(null);
-  /** La persona existe, pero aún no tiene perfil de representante. */
   protected readonly guardianNotRegistered = signal(false);
 
   protected readonly linkForm = new FormGroup({
@@ -158,7 +143,6 @@ export class StudentDetailComponent {
     receives_notifications: new FormControl(true, { nonNullable: true }),
   });
 
-  /** Alta de un representante nuevo y su vínculo en un solo paso. */
   protected readonly createGuardianForm = new FormGroup({
     first_names: new FormControl('', {
       nonNullable: true,
@@ -182,7 +166,6 @@ export class StudentDetailComponent {
     receives_notifications: new FormControl(true, { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de unlink ────────
 
   protected readonly unlinkTarget = signal<StudentGuardianResponse | null>(null);
   protected readonly unlinkSubmitting = signal(false);

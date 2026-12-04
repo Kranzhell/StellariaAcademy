@@ -1,21 +1,14 @@
-//! Contrato de `GET /api/v1/grading/audit-summary`.
-//!
-//! Resumen agregado de una sección por materia para los roles de oficina. No
-//! expone notas individuales: solo cifras de carga, borradores y resultados
-//! consolidados, con el nombre del docente responsable para poder avisarle.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Filtros de la auditoría: año escolar y lapso.
 #[derive(Debug, Deserialize)]
 pub struct AuditSummaryQuery {
     pub school_year_id: Uuid,
     pub term_id: Uuid,
 }
 
-/// Identidad legible del lapso auditado.
 #[derive(Debug, Serialize)]
 pub struct AuditTermSummary {
     pub id: Uuid,
@@ -25,7 +18,6 @@ pub struct AuditTermSummary {
     pub force_open: bool,
 }
 
-/// Indicadores globales del lapso, calculados en servidor.
 #[derive(Debug, Serialize)]
 pub struct AuditKpis {
     pub courses_total: usize,
@@ -34,7 +26,6 @@ pub struct AuditKpis {
     pub draft_evaluations: usize,
 }
 
-/// Estado agregado de una materia de curso.
 #[derive(Debug, Serialize)]
 pub struct AuditSubjectRow {
     pub course_subject_id: Uuid,
@@ -50,7 +41,6 @@ pub struct AuditSubjectRow {
     pub status: String,
 }
 
-/// Estado agregado de una sección (curso).
 #[derive(Debug, Serialize)]
 pub struct AuditCourseRow {
     pub course_id: Uuid,
@@ -69,7 +59,6 @@ pub struct AuditCourseRow {
     pub subjects: Vec<AuditSubjectRow>,
 }
 
-/// Respuesta completa del resumen de auditoría.
 #[derive(Debug, Serialize)]
 pub struct AuditSummaryResponse {
     pub school_year_id: Uuid,

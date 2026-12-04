@@ -1,9 +1,3 @@
-// =============================================================================
-// Traducción de los motivos devueltos por `plan_clone` (ADR-0026).
-// =============================================================================
-// El backend reporta códigos estables en `reason`; la UI nunca debe mostrar
-// `snake_case`. Un código desconocido se degrada a una frase legible.
-// =============================================================================
 
 const REASON_LABEL: Readonly<Record<string, string>> = {
   inactive: 'ya no está activo en el plantel',

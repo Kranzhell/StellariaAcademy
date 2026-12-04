@@ -52,7 +52,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
 const PAGE_SIZE = 25;
-/** 40 páginas × 25 bloques = 1000 bloques; tope defensivo de la grilla. */
 const GRID_MAX_PAGES = 40;
 const NO_TEACHER_WARNING =
   'Asigne el docente en Matrícula › Asignaciones antes de crear el bloque.';
@@ -85,7 +84,6 @@ export class ScheduleSlotsListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionService);
 
-  /** El docente no usa la UI admin: renderiza su propio alcance. */
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canManage = computed(() => this.session.can(Permission.ScheduleManage));
 
@@ -97,7 +95,6 @@ export class ScheduleSlotsListComponent {
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
-  /** Grilla semanal por curso; la lista es una vista secundaria. */
   protected readonly viewMode = signal<'list' | 'grid'>('grid');
   protected readonly gridDays = [1, 2, 3, 4, 5].map((day) => ({
     value: day,
@@ -117,7 +114,6 @@ export class ScheduleSlotsListComponent {
     () => this.items().length === 0 && !this.loading() && !this.loadError(),
   );
 
-  /** Filas de la grilla: franja horaria × Lunes–Viernes del curso elegido. */
   protected readonly gridRows = computed(() => {
     const slots = this.items().filter((slot) => slot.day_of_week <= 5);
     const times = [...new Set(slots.map((slot) => formatTime(slot.starts_at)))].sort();
@@ -131,7 +127,6 @@ export class ScheduleSlotsListComponent {
     }));
   });
 
-  // ── Modal crear: solo materia, día y franja (+ curso si no hay filtro) ───
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -145,11 +140,8 @@ export class ScheduleSlotsListComponent {
 
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly courseSubjectOptions = signal<SelectOption[]>([]);
-  /** Fallo de carga de las materias del curso elegido en el modal. */
   protected readonly courseSubjectLoadError = signal<string | null>(null);
-  /** Curso vigente en el modal, espejo reactivo del FormControl. */
   protected readonly createCourseId = signal('');
-  /** Texto de ayuda coherente con el estado real del selector de materias. */
   protected readonly courseSubjectHelper = computed(() => {
     const error = this.courseSubjectLoadError();
     if (error) return error;
@@ -161,7 +153,6 @@ export class ScheduleSlotsListComponent {
     }
     return 'Selecciona la materia del bloque horario.';
   });
-  /** Identificador de petición: descarta respuestas tardías de un curso anterior. */
   private subjectRequestId = 0;
 
   protected readonly createForm = new FormGroup({
@@ -202,7 +193,6 @@ export class ScheduleSlotsListComponent {
       this.searchTerm.set(q);
     }
 
-    // El docente delega en <stl-mi-horario />: ni subscriptions ni cargas admin.
     if (this.isTeacher()) {
       return;
     }
@@ -236,8 +226,6 @@ export class ScheduleSlotsListComponent {
         this.reload();
       });
 
-    // El curso puede venir precargado del filtro o cambiar dentro del modal:
-    // ambas rutas pasan por aquí, así que las materias nunca quedan desactualizadas.
     this.createForm.controls.course_id.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((courseId) => this.selectCreateCourse(courseId));
@@ -255,7 +243,6 @@ export class ScheduleSlotsListComponent {
     this.loadFilterDependencies();
   }
 
-  /** Reinicia la paginación y recarga desde la primera página. */
   private reload(): void {
     this.items.set([]);
     this.page.set(1);
@@ -382,7 +369,6 @@ export class ScheduleSlotsListComponent {
       this.reload();
       return;
     }
-    // No se emite el cambio para no borrar un ?course_id restaurado de la URL.
     this.filterForm.controls.school_year_id.setValue(yearId, { emitEvent: false });
     this.loadCoursesForFilter(yearId);
     this.reload();

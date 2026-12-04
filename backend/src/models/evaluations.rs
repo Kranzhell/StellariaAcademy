@@ -1,7 +1,3 @@
-//! Queries de evaluaciones: definiciones de evaluación por materia y lapso.
-//!
-//! Solo consultas y scopes tipados. El ciclo de vida, el tope de pesos y las
-//! validaciones de ventana temporal viven en `services/grading/evaluations.rs`.
 
 pub use super::_entities::evaluations::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -12,7 +8,6 @@ use super::_entities::sea_orm_active_enums::EvaluationStatus;
 
 pub type Evaluations = Entity;
 
-/// Filtros de listado de evaluaciones de una materia de curso.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct EvaluationFilters {
     pub term_id: Option<Uuid>,
@@ -36,11 +31,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca una evaluación activa (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -49,12 +39,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista evaluaciones activas de una materia de curso, paginadas y
-    /// filtrables por lapso y estado.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_for_course_subject(
         db: &DatabaseConnection,
         course_subject_id: Uuid,
@@ -77,12 +61,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Evaluaciones que entran al cierre de lapso: activas y en estado
-    /// `published` o `closed` (excluye borradores y canceladas).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_gradable_for_term(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,
@@ -98,11 +76,6 @@ impl Model {
             .await?)
     }
 
-    /// Siguiente número de evaluación dentro de `(course_subject, term)`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn next_number(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,

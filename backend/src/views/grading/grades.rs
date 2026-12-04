@@ -1,4 +1,3 @@
-//! Contratos de notas: carga, anulación y listados.
 
 use loco_rs::model::query::PaginationQuery;
 use sea_orm::entity::prelude::DateTimeWithTimeZone;
@@ -13,27 +12,15 @@ use crate::views::grading::{
     qualitative_ebra_to_str,
 };
 
-/// Payload de `PUT /api/v1/evaluations/{id}/grades/{enrollment_id}`.
-///
-/// Exactamente uno de los dos tipos de calificación vigentes debe venir, según
-/// el régimen de la etapa.
 #[derive(Debug, Deserialize)]
 pub struct GradeRequest {
     pub qualitative_ebra: Option<String>,
     pub descriptive_progress: Option<String>,
     pub observation: Option<String>,
-    /// Motivo de la corrección cuando el `PUT` sustituye una nota vigente.
-    /// Se persiste en `void_reason` de la fila reemplazada y en
-    /// `academic_audit_logs.reason`.
     pub reason: Option<String>,
 }
 
 impl GradeRequest {
-    /// Valida la forma del payload (tipo único, rango y enums).
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let count = usize::from(self.qualitative_ebra.is_some())
             + usize::from(self.descriptive_progress.is_some());
@@ -63,18 +50,12 @@ impl GradeRequest {
     }
 }
 
-/// Payload de `POST /api/v1/evaluations/{id}/grades/{enrollment_id}/void`.
 #[derive(Debug, Deserialize)]
 pub struct VoidGradeRequest {
     pub void_reason: String,
 }
 
 impl VoidGradeRequest {
-    /// Valida el motivo de anulación.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let reason = self.void_reason.trim();
         if reason.is_empty() || reason.chars().count() > 500 {
@@ -121,15 +102,10 @@ pub struct GradeResponse {
     pub void_reason: Option<String>,
     pub supersedes_grade_id: Option<Uuid>,
     pub evaluation: Option<EvaluationGradeSummary>,
-    /// Lapso de la evaluación, legible.
     pub term: Option<TermEvaluationSummary>,
-    /// Estudiante de la matrícula, legible.
     pub student: Option<EnrollmentStudentSummary>,
-    /// Nombre de la materia del curso.
     pub subject_name: Option<String>,
-    /// Régimen de calificación derivado de la etapa del nivel.
     pub grading_regime: Option<String>,
-    /// Curso de la materia, con nivel y año legibles.
     pub course: Option<EnrollmentCourseSummary>,
     pub via_homeroom_view: bool,
 }
@@ -171,7 +147,6 @@ impl GradeResponse {
         }
     }
 
-    /// Embebe la identidad legible del estudiante y el contexto de la materia.
     pub fn attach_identity(
         &mut self,
         student: Option<EnrollmentStudentSummary>,
@@ -184,7 +159,6 @@ impl GradeResponse {
     }
 }
 
-/// Query string de listados de notas.
 #[derive(Debug, Deserialize)]
 pub struct ListGradesQuery {
     pub evaluation_id: Option<Uuid>,

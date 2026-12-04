@@ -13,8 +13,6 @@
   }
 }
 
-/* Panel editorial: la superficie clara u oscura la definen los tokens de
- * identidad, así que el mismo bloque responde a data-theme sin hex propios. */
 .stl-login__brand {
   --stl-ink: var(--stl-brand-ink);
   --stl-ink-muted: var(--stl-brand-muted);
@@ -72,7 +70,6 @@
   }
 }
 
-/* En móvil la identidad compacta vive en el panel del formulario. */
 .stl-login__brand stl-identity-brand,
 .stl-login__intro,
 .stl-login__footer {

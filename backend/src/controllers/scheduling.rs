@@ -1,9 +1,3 @@
-//! Controladores de horarios: HTTP fino.
-//!
-//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
-//! de respuesta. Permisos: `*Read` para lectura y `*Manage` para escritura.
-//! Los docentes solo leen; su alcance se resuelve con `TeacherScope`.
-//! El módulo de aulas se retiró en ADR-0022.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -23,14 +17,12 @@ use crate::{
     },
 };
 
-/// Resuelve el alcance solo para docentes; el resto de roles ve todo.
 async fn scope_for(ctx: &AppContext, user: &CurrentUser) -> Result<Option<TeacherScope>> {
     if Role::from_claim(&user.0.role) != Some(Role::Teacher) {
         return Ok(None);
     }
     match user.0.employee_id {
         Some(employee_id) => Ok(Some(teacher_scope::resolve(ctx, employee_id).await?)),
-        // Un docente sin empleado vinculado no tiene alcance: lista vacía.
         None => Ok(Some(TeacherScope::empty())),
     }
 }

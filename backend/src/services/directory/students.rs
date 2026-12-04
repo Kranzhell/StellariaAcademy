@@ -1,4 +1,3 @@
-//! Casos de uso del directorio: estudiantes.
 
 use std::collections::{HashMap, HashSet};
 
@@ -30,16 +29,8 @@ use crate::{
     },
 };
 
-/// Número de intentos ante una colisión concurrente del código autogenerado.
 const AUTO_CODE_ATTEMPTS: usize = 3;
 
-/// Crea un estudiante reutilizando una persona o creando una nueva en la misma
-/// transacción. Si no se envía `student_code`, se autogenera `EST-####`.
-///
-/// # Errors
-///
-/// `400` si los datos no son válidos; `404` si `person_id` no existe;
-/// `409 person_already_student` / `409 student_code_taken`.
 pub async fn create(ctx: &AppContext, req: &CreateStudentRequest) -> Result<StudentResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
 
@@ -51,13 +42,6 @@ pub async fn create(ctx: &AppContext, req: &CreateStudentRequest) -> Result<Stud
     Ok(StudentResponse::from_parts(&model, &person))
 }
 
-/// Resuelve la persona, valida la unicidad e inserta el estudiante dentro de
-/// una transacción abierta. Compartido por el alta suelta y `POST /students/full`.
-///
-/// # Errors
-///
-/// `400` si los datos no son válidos; `404` si `person_id` no existe;
-/// `409 person_already_student` / `409 student_code_taken`.
 pub(crate) async fn create_in_txn(
     txn: &DatabaseTransaction,
     req: &CreateStudentRequest,
@@ -83,7 +67,6 @@ pub(crate) async fn create_in_txn(
     Ok((model, person_id))
 }
 
-/// Inserta la fila de estudiante con el código indicado.
 async fn insert_student(
     db: &impl ConnectionTrait,
     person_id: Uuid,
@@ -114,9 +97,6 @@ fn map_code_collision(err: DbErr, code: &str) -> Error {
     )
 }
 
-/// Inserta con un código secuencial libre. Cada intento usa un SAVEPOINT: en
-/// PostgreSQL una violación de índice único deja la transacción abortada
-/// (`25P02`) y solo `ROLLBACK TO SAVEPOINT` permite seguir dentro de ella.
 pub(crate) async fn insert_with_generated_code(
     txn: &DatabaseTransaction,
     person_id: Uuid,
@@ -156,16 +136,6 @@ pub(crate) async fn insert_with_generated_code(
     ))
 }
 
-/// Lista estudiantes activos con búsqueda en servidor, filtros de matrícula y
-/// lookups batch del curso vigente y del representante primario (sin N+1).
-///
-/// `visible_course_ids`, cuando se aporta, recorta el listado a los estudiantes
-/// con matrícula activa en esos cursos (alcance del docente). `Some(&[])`
-/// produce una página vacía.
-///
-/// # Errors
-///
-/// `400` si `enrollment_status` no es `enrolled` ni `unenrolled`.
 pub async fn list(
     ctx: &AppContext,
     query: &ListStudentsQuery,
@@ -251,7 +221,6 @@ pub async fn list(
         });
     }
 
-    // Recorte del docente: mismos cursos que usa `/enrollments` para "Mi Curso".
     if let Some(visible_course_ids) = visible_course_ids {
         let scoped: HashSet<Uuid> = if visible_course_ids.is_empty() {
             HashSet::new()
@@ -301,7 +270,6 @@ pub async fn list(
     }))
 }
 
-/// Cursos vigentes de los estudiantes en el año resuelto, en lote.
 async fn current_courses(
     db: &sea_orm::DatabaseConnection,
     student_ids: &[Uuid],
@@ -364,7 +332,6 @@ async fn current_courses(
         .collect())
 }
 
-/// Representantes primarios de los estudiantes, en lote.
 async fn primary_guardians(
     db: &sea_orm::DatabaseConnection,
     student_ids: &[Uuid],
@@ -413,14 +380,6 @@ async fn primary_guardians(
         .collect())
 }
 
-/// Devuelve un estudiante activo por id.
-///
-/// Con `visible_course_ids` (docente) el estudiante fuera del alcance se
-/// devuelve como `404 not_found` para no revelar su existencia.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrado o queda fuera del alcance del docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -431,12 +390,6 @@ pub async fn get(
     Ok(StudentResponse::from_parts(&student, &person))
 }
 
-/// Comprueba que el estudiante tenga matrícula activa en uno de los cursos
-/// visibles. `None` significa rol global (sin recorte).
-///
-/// # Errors
-///
-/// `404` cuando no hay coincidencia, para no revelar existencia.
 pub(crate) async fn ensure_visible(
     ctx: &AppContext,
     student_id: Uuid,
@@ -464,14 +417,6 @@ pub(crate) async fn ensure_visible(
     }
 }
 
-/// Edita un estudiante activo. `student_code` acepta cadena vacía para
-/// limpiarse; `null` en `admission_date`/`exit_date` limpia la fecha; cuando
-/// ambas quedan presentes, `exit_date` debe ser ≥ `admission_date`.
-///
-/// # Errors
-///
-/// `404` si no existe; `400` si los datos no son válidos;
-/// `409 student_code_taken`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -524,11 +469,6 @@ pub async fn update(
     Ok(StudentResponse::from_parts(&updated, &person))
 }
 
-/// Aplica soft-delete a un estudiante activo.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrado.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let (model, _person) = students::Model::find_active_with_person(&ctx.db, id).await?;
     let mut active: ActiveModel = model.into();

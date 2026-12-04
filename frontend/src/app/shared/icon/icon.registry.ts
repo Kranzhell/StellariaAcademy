@@ -1,13 +1,3 @@
-/**
- * Registro de iconos SVG en línea (trazos estilo Lucide, 24×24).
- *
- * Cada entrada es la LISTA DE TRAZOS `d` de los `<path>` que componen el
- * icono. Se conservan los mismos nombres ligature de Material Symbols para
- * que los arrays `icon: '...'` existentes sigan siendo válidos sin cambios.
- *
- * No se usa `innerHTML` ni `DomSanitizer`: el componente renderiza los paths
- * de forma nativa con `@for`.
- */
 export const ICON_PATHS = {
   add: ['M12 5v14', 'M5 12h14'],
   arrow_back: ['M19 12H5', 'M12 19l-7-7 7-7'],
@@ -180,5 +170,4 @@ export const ICON_PATHS = {
   ],
 } as const satisfies Record<string, readonly string[]>;
 
-/** Nombre de icono disponible en el registro. */
 export type IconName = keyof typeof ICON_PATHS;

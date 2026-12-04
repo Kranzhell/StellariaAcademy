@@ -1,11 +1,3 @@
-//! Cierre de lapso por régimen.
-//!
-//! - **Primaria:** síntesis EBRA por moda de los indicadores válidos.
-//! - **Preescolar:** resumen descriptivo aportado por el docente (ver
-//!   `preschool.rs`).
-//!
-//! El cálculo es un upsert por `(enrollment, course_subject, term)` dentro de
-//! una transacción que bloquea la materia de curso.
 
 use std::collections::HashMap;
 
@@ -43,14 +35,6 @@ use crate::{
     },
 };
 
-/// Calcula y cierra el resultado del lapso para todas las matrículas activas.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso o el lapso no existen;
-/// `400` si se envían resúmenes fuera de Preescolar; `409 school_year_closed`,
-/// `409 academic_term_closed`, `409 evaluation_weights_incomplete` o
-/// `409 enrollment_not_active`.
 pub async fn calculate(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -78,7 +62,6 @@ pub async fn calculate(
         .await?;
 
     let summary = match context.level.grading_regime {
-        // Variante legacy del ENUM: no se produce desde ADR-0021.
         GradingRegimeType::Quantitative120 | GradingRegimeType::QualitativePrimary => {
             calculate_primary(
                 &txn,
@@ -107,11 +90,6 @@ pub async fn calculate(
     Ok(summary)
 }
 
-/// Lista los resultados de lapso de una materia de curso.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si la materia de curso no existe.
 pub async fn list(
     ctx: &AppContext,
     course_subject_id: Uuid,
@@ -150,11 +128,6 @@ pub async fn list(
     })
 }
 
-/// Devuelve un resultado de lapso por id, con la identidad legible.
-///
-/// # Errors
-///
-/// `403` fuera de alcance; `404` si no existe.
 pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<TermResultResponse> {
     let model = Model::find_any_by_id(&ctx.db, id).await?;
     let context = load_course_subject_context(&ctx.db, model.course_subject_id).await?;
@@ -176,7 +149,6 @@ pub async fn get(ctx: &AppContext, id: Uuid, access: &GradingAccess) -> Result<T
     Ok(response)
 }
 
-// ── Cálculo por régimen ────────────────────────────────────────────────────
 
 async fn calculate_primary(
     db: &impl ConnectionTrait,
@@ -228,15 +200,6 @@ async fn calculate_primary(
     })
 }
 
-/// Completa las definitivas de Primaria pendientes al cerrar un lapso.
-///
-/// El cierre administrativo (`is_open = false`) recorre todas las materias de
-/// régimen `qualitative_primary` del año y consolida cada matrícula activa,
-/// aunque la docente nunca haya pulsado la planilla.
-///
-/// # Errors
-///
-/// Cuando el lapso no existe o falla la consulta o el cálculo.
 pub(crate) async fn ensure_primary_results_for_term(
     db: &impl ConnectionTrait,
     term_id: Uuid,
@@ -270,23 +233,12 @@ pub(crate) async fn ensure_primary_results_for_term(
     Ok(calculated)
 }
 
-// ── Persistencia ───────────────────────────────────────────────────────────
 
-/// Valores consolidados de una fila de resultado de lapso.
 pub(crate) enum TermValues {
     Ebra(QualitativeEbra),
     Descriptive(String),
 }
 
-/// Recalcula la definitiva de Primaria de una matrícula tras escribir,
-/// reemplazar o anular una nota, sin sellar el cierre del lapso.
-///
-/// Sin notas válidas se retira la fila consolidada: una definitiva huérfana
-/// seguiría apareciendo en boletines y pantallas administrativas.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de notas o la persistencia del resultado.
 pub(crate) async fn recalculate_primary_enrollment(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -334,7 +286,6 @@ struct ResultKey {
     term_id: Uuid,
 }
 
-/// Hace upsert del resultado de un estudiante en el lapso y sella el cierre.
 pub(crate) async fn upsert_result(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -352,7 +303,6 @@ pub(crate) async fn upsert_result(
     persist_result(db, &key, values, actor, now, true).await
 }
 
-/// Actualiza el valor calculado sin tocar el sello de cierre del lapso.
 async fn recalculate_result(
     db: &impl ConnectionTrait,
     enrollment_id: Uuid,
@@ -396,8 +346,6 @@ async fn persist_result(
             closed_by_employee_id: ActiveValue::Set(None),
         },
     };
-    // El CHECK de la tabla exige exactamente un tipo de valor por fila.
-    // `quantitative_final` es columna legacy (ADR-0021): siempre se deja vacía.
     active.qualitative_ebra = ActiveValue::Set(None);
     active.descriptive_summary = ActiveValue::Set(None);
     match values {
@@ -421,7 +369,6 @@ async fn persist_result(
     Ok(())
 }
 
-/// Matrículas activas de un curso (escritura de calificaciones).
 pub(crate) async fn list_active_enrollments(
     db: &impl ConnectionTrait,
     course_id: Uuid,
@@ -434,14 +381,6 @@ pub(crate) async fn list_active_enrollments(
         .await?)
 }
 
-/// Matrículas legibles de un curso (planilla histórica, ADR-0025).
-///
-/// Solo para lectura: las escrituras siguen usando [`list_active_enrollments`]
-/// y el bloqueo `school_year_closed`.
-///
-/// # Errors
-///
-/// Cuando falla la consulta.
 pub(crate) async fn list_reportable_enrollments(
     db: &impl ConnectionTrait,
     course_id: Uuid,

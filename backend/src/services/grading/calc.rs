@@ -1,19 +1,13 @@
-//! Cálculos puros de calificación.
-//!
-//! Todo el cálculo se hace con [`Decimal`] (nunca `f64`) y se redondea half-up
-//! a 2 decimales, la precisión de `NUMERIC(4,2)` en la base.
 
 use rust_decimal::{Decimal, RoundingStrategy};
 
 use crate::models::_entities::sea_orm_active_enums::{QualitativeEbra, QualitativeFinalLetter};
 
-/// Redondea half-up a 2 decimales.
 #[must_use]
 pub fn round_2dp(value: Decimal) -> Decimal {
     value.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
 }
 
-/// Valor numérico de la escala EBRA para consolidar y desempatar.
 #[must_use]
 pub fn ebra_rank(letter: QualitativeEbra) -> u8 {
     match letter {
@@ -24,8 +18,6 @@ pub fn ebra_rank(letter: QualitativeEbra) -> u8 {
     }
 }
 
-/// Síntesis EBRA por moda. En empate gana la letra con mayor valor
-/// (`E > B > R > A`). Devuelve `None` sin indicadores.
 #[must_use]
 pub fn ebra_mode(letters: &[QualitativeEbra]) -> Option<QualitativeEbra> {
     let mut counts = [0_usize; 4];
@@ -55,9 +47,6 @@ pub fn ebra_mode(letters: &[QualitativeEbra]) -> Option<QualitativeEbra> {
     })
 }
 
-/// Promedio simple exacto sobre los valores disponibles. Se usa para la
-/// definitiva anual (`regular_grade`) y el promedio general del boletín.
-/// Devuelve `None` sin valores.
 #[must_use]
 pub fn simple_average(values: &[Decimal]) -> Option<Decimal> {
     if values.is_empty() {
@@ -68,10 +57,6 @@ pub fn simple_average(values: &[Decimal]) -> Option<Decimal> {
     Some(round_2dp(sum / count))
 }
 
-/// Literal integral `A`–`E` a partir del consolidado numérico (`E=4, B=3,
-/// R=2, A=1`) de Primaria.
-///
-/// Umbrales: `>= 3.50 A`, `>= 2.75 B`, `>= 2.00 C`, `>= 1.25 D`, resto `E`.
 #[must_use]
 pub fn final_letter_from_score(score: Decimal) -> QualitativeFinalLetter {
     if score >= Decimal::new(350, 2) {
@@ -87,8 +72,6 @@ pub fn final_letter_from_score(score: Decimal) -> QualitativeFinalLetter {
     }
 }
 
-/// Consolida indicadores EBRA válidos (`E=4, B=3, R=2, A=1`) en el literal
-/// anual `A`–`E`. Devuelve `None` sin indicadores.
 #[must_use]
 pub fn final_letter_from_ebra(letters: &[QualitativeEbra]) -> Option<QualitativeFinalLetter> {
     if letters.is_empty() {

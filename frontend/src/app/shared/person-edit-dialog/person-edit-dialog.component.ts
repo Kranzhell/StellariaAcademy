@@ -32,16 +32,6 @@ import { phoneValidator, trimmedRequired } from '@core/validators/form.validator
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { TextInputComponent } from '@shared/text-input/text-input.component';
 
-// =============================================================================
-// PersonEditDialogComponent
-// =============================================================================
-// Edición de los datos personales (persona vinculada) reutilizable desde las
-// fichas de estudiante, empleado y representante. El documento es opcional
-// salvo que el padre active `documentRequired` (ficha de empleado): las personas
-// sin cédula pueden guardar el resto de campos. Un conflicto
-// `409 person_document_taken` se muestra como alerta inline bajo el documento
-// SIN cerrar el diálogo, para que el usuario pueda corregirlo.
-// =============================================================================
 
 const GENDER_OPTIONS: readonly SelectOption[] = [
   { value: 'female', label: 'Femenino' },
@@ -75,7 +65,6 @@ const DOCUMENT_TYPE_OPTIONS: readonly SelectOption[] = [
 export class PersonEditDialogComponent {
   readonly person = input.required<PersonResponse>();
   readonly open = input(false);
-  /** Exige el par tipo+número (empleados); los estudiantes lo dejan opcional. */
   readonly documentRequired = input(false);
 
   readonly saved = output<PersonResponse>();
@@ -90,7 +79,6 @@ export class PersonEditDialogComponent {
 
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  /** Alfa específica del documento; mantiene el diálogo abierto. */
   protected readonly documentError = signal<string | null>(null);
 
   protected readonly form = new FormGroup({
@@ -115,8 +103,6 @@ export class PersonEditDialogComponent {
   });
 
   constructor() {
-    // Cada apertura recarga los valores de la persona vigente (p. ej. tras un
-    // guardado anterior o un cambio de ruta con el mismo componente).
     effect(() => {
       const person = this.person();
       const required = this.documentRequired();
@@ -180,7 +166,6 @@ export class PersonEditDialogComponent {
       email: raw.email.trim(),
       phone: raw.phone.trim(),
       address: raw.address.trim(),
-      // Sin cédula: se omiten ambos campos para no bloquear el resto de cambios.
       ...(document.document_number
         ? {
             document_type: document.document_type,

@@ -1,10 +1,3 @@
-//! Contratos de horarios: bloques semanales.
-//!
-//! `school_year_id` y `teacher_employee_id` **no** se reciben en el payload:
-//! se derivan del curso y de la asignación docente, igual que las matrículas
-//! derivan su año desde el curso. La validación de forma vive aquí; la
-//! anti-solape transaccional vive en `services/scheduling/slots.rs`.
-//! Aulas retiradas en ADR-0022: `classroom_id` no existe en el contrato.
 
 use chrono::NaiveTime;
 use loco_rs::model::query::PaginationQuery;
@@ -20,16 +13,7 @@ use crate::views::enrollments::{
     EnrollmentCourseSummary, SchoolYearSummary, teacher_role_to_str, teacher_status_to_str,
 };
 
-// =============================================================================
-// Bloques horarios
-// =============================================================================
 
-/// Payload de `POST /api/v1/schedule-slots`.
-///
-/// `school_year_id` y `teacher_employee_id` se derivan del curso y de la
-/// asignación docente. `teacher_assignment_id` es opcional por compatibilidad:
-/// si no viene, el servicio resuelve la asignación `primary` activa de la
-/// materia. En Preescolar y Primaria el bloque es anual (`term_id = null`).
 #[derive(Debug, Deserialize)]
 pub struct CreateScheduleSlotRequest {
     pub term_id: Option<Uuid>,
@@ -42,21 +26,12 @@ pub struct CreateScheduleSlotRequest {
 }
 
 impl CreateScheduleSlotRequest {
-    /// Valida la forma del payload de bloque horario.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_day_of_week(self.day_of_week)?;
         validate_time_range(self.starts_at, self.ends_at)
     }
 }
 
-/// Payload de `PATCH /api/v1/schedule-slots/{id}`.
-///
-/// Solo se editan la franja, el día y el lapso. Cambiar de curso, materia o
-/// asignación docente exige borrar y crear otro bloque.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateScheduleSlotRequest {
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
@@ -67,15 +42,6 @@ pub struct UpdateScheduleSlotRequest {
 }
 
 impl UpdateScheduleSlotRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// La relación entre `starts_at` y `ends_at` se valida en el servicio,
-    /// porque cualquiera de los dos puede venir solo y se combina con el
-    /// valor vigente.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.term_id.is_none()
             && self.day_of_week.is_none()
@@ -154,12 +120,10 @@ impl TeacherAssignmentSlotSummary {
     }
 }
 
-/// Relaciones cargadas para armar la respuesta de un bloque.
 #[derive(Debug, Default)]
 pub struct SlotRelations<'a> {
     pub school_year: Option<&'a school_years::Model>,
     pub term: Option<&'a academic_terms::Model>,
-    /// Curso ya resumido con su nivel y año legibles.
     pub course: Option<EnrollmentCourseSummary>,
     pub course_subject: Option<&'a course_subjects::Model>,
     pub subject: Option<&'a subjects::Model>,
@@ -175,7 +139,6 @@ pub struct ScheduleSlotResponse {
     pub course_id: Uuid,
     pub course_subject_id: Uuid,
     pub teacher_assignment_id: Uuid,
-    /// Derivado de la asignación docente; nunca se recibe en el payload.
     pub teacher_employee_id: Uuid,
     pub day_of_week: i16,
     pub starts_at: NaiveTime,
@@ -218,7 +181,6 @@ impl ScheduleSlotResponse {
     }
 }
 
-/// Query string de `GET /api/v1/schedule-slots`.
 #[derive(Debug, Deserialize)]
 pub struct ListScheduleSlotsQuery {
     pub school_year_id: Option<Uuid>,
@@ -226,15 +188,11 @@ pub struct ListScheduleSlotsQuery {
     pub course_id: Option<Uuid>,
     pub teacher_employee_id: Option<Uuid>,
     pub day_of_week: Option<i16>,
-    /// Búsqueda parcial por materia, nivel/sección o docente.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Validación de forma y helpers de deserialización
-// =============================================================================
 
 fn validate_day_of_week(day_of_week: i16) -> Result<(), String> {
     if !(1..=7).contains(&day_of_week) {
@@ -250,7 +208,6 @@ fn validate_time_range(starts_at: NaiveTime, ends_at: NaiveTime) -> Result<(), S
     Ok(())
 }
 
-/// Distingue `null` (borrar) de ausente (conservar) en un campo UUID opcional.
 fn deserialize_optional_uuid<'de, D>(deserializer: D) -> Result<Option<Option<Uuid>>, D::Error>
 where
     D: serde::Deserializer<'de>,

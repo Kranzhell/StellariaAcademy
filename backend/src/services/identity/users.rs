@@ -1,4 +1,3 @@
-//! Casos de uso de gestión de usuarios del dominio de identidad.
 
 use std::collections::HashMap;
 
@@ -22,16 +21,6 @@ use crate::{
     },
 };
 
-/// Actualiza el alias de acceso de un usuario y registra el cambio en
-/// `academic_audit_logs` dentro de la misma transacción.
-///
-/// Valida la regla canónica del alias y la unicidad case-insensitive. No hay
-/// cooldown en esta fase (ver ADR-0001).
-///
-/// # Errors
-///
-/// Cuando el alias es inválido, ya existe, el usuario no existe o falla la
-/// persistencia.
 pub async fn update_username(
     ctx: &AppContext,
     user_id: Uuid,
@@ -77,18 +66,6 @@ pub async fn update_username(
     Ok(updated)
 }
 
-/// Habilita el acceso al sistema de un empleado existente.
-///
-/// El alias y el email se normalizan y validan con las mismas reglas que
-/// `/auth/bootstrap`; la cuenta queda vinculada por `employee_id` y el rol
-/// efectivo se deriva de `employee_type` al iniciar sesión. La contraseña
-/// temporal se genera aquí y se devuelve una sola vez al solicitante.
-///
-/// # Errors
-///
-/// `404` si el empleado no existe o está borrado; `409
-/// employee_already_has_user`, `username_taken` o `email_taken`; error de
-/// persistencia en otro caso.
 pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<CreateUserResponse> {
     let txn = ctx.db.begin().await?;
 
@@ -136,9 +113,6 @@ pub async fn create(ctx: &AppContext, req: &CreateUserRequest) -> Result<CreateU
     })
 }
 
-/// Resuelve las personas de los empleados de una página en una sola consulta.
-///
-/// Cero N+1: las filas se agrupan por `person_id` y se consultan todas juntas.
 async fn load_people(
     db: &DatabaseConnection,
     employees: &[Option<employees::Model>],
@@ -160,13 +134,6 @@ async fn load_people(
         .collect())
 }
 
-/// Lista cuentas paginadas, con filtros opcionales por empleado, búsqueda
-/// libre y estado.
-///
-/// # Errors
-///
-/// `400 validation_error` si el estado no es `active`/`inactive`/`blocked`;
-/// error de persistencia en otro caso.
 pub async fn list(ctx: &AppContext, query: &ListUsersQuery) -> Result<Page<UserResponse>> {
     let status = query
         .status
@@ -196,12 +163,6 @@ pub async fn list(ctx: &AppContext, query: &ListUsersQuery) -> Result<Page<UserR
     }))
 }
 
-/// Devuelve una cuenta por id, con el nombre y rol de su empleado cuando lo
-/// tiene (LEFT JOIN).
-///
-/// # Errors
-///
-/// `404` si no existe.
 pub async fn get(ctx: &AppContext, user_id: Uuid) -> Result<UserResponse> {
     let (user, employee) = users::Entity::find_by_id(user_id)
         .find_also_related(employees::Entity)
@@ -223,13 +184,6 @@ pub async fn get(ctx: &AppContext, user_id: Uuid) -> Result<UserResponse> {
     ))
 }
 
-/// Restablece la contraseña de una cuenta (reset administrativo directo).
-///
-/// Invalida cualquier token de recuperación pendiente.
-///
-/// # Errors
-///
-/// `404` si la cuenta no existe; error de persistencia en otro caso.
 pub async fn reset_password(ctx: &AppContext, user_id: Uuid) -> Result<ResetUserPasswordResponse> {
     let user = Model::find_by_id(&ctx.db, &user_id.to_string())
         .await
@@ -249,7 +203,6 @@ pub async fn reset_password(ctx: &AppContext, user_id: Uuid) -> Result<ResetUser
     })
 }
 
-/// Traduce las violaciones de unicidad de `users` a `409` estables.
 pub(crate) fn map_user_insert_violation(err: ModelError) -> Error {
     match err {
         ModelError::DbErr(db_err) => {

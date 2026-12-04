@@ -3,16 +3,7 @@ import { sectionLabel } from './section-planning';
 
 import { SelectOption } from '@shared/select/select.component';
 
-// =============================================================================
-// Selector de cursos agrupado por etapa
-// =============================================================================
-// Un único formateador para todos los selectores de curso (boletín final,
-// planilla/auditoría de calificaciones y horarios). Orden pedagógico:
-// etapa → nivel → sección (`Única` → A–Z). Las opciones consecutivas con el
-// mismo `group` se renderizan juntas en un `<optgroup>` de `stl-select`.
-// =============================================================================
 
-/** Datos mínimos para rotular y agrupar un curso en un selector. */
 export interface CourseSelectInput {
   readonly id: string;
   readonly level_name?: string | null;
@@ -26,13 +17,11 @@ export interface CourseSelectInput {
 
 const STAGE_ORDER: Readonly<Record<string, number>> = { preschool: 0, primary: 1 };
 
-/** El año vigente no necesita apellido: solo se explicitan años no vigentes. */
 const YEAR_STATUS_LABEL: Readonly<Record<string, string>> = {
   planned: 'Planificado',
   closed: 'Cerrado',
 };
 
-/** Adaptador desde el DTO de `/courses`, que ya trae etapa y año legibles. */
 export function courseSelectInput(course: CourseResponse): CourseSelectInput {
   return {
     id: course.id,
@@ -46,7 +35,6 @@ export function courseSelectInput(course: CourseResponse): CourseSelectInput {
   };
 }
 
-/** `Única` (U) primero; el resto de secciones en orden alfabético A–Z. */
 export function sectionComparator(a: string, b: string): number {
   const aUnique = a.trim().toUpperCase() === 'U';
   const bUnique = b.trim().toUpperCase() === 'U';
@@ -54,12 +42,10 @@ export function sectionComparator(a: string, b: string): number {
   return a.localeCompare(b, 'es');
 }
 
-/** El año solo entra en la etiqueta del grupo si conviven varios años. */
 export function hasMultipleSchoolYears(courses: readonly CourseSelectInput[]): boolean {
   return new Set(courses.map((course) => course.school_year_id ?? '')).size > 1;
 }
 
-/** Etiqueta canónica de la etapa (`Preescolar`/`Primaria`), con año opcional. */
 export function courseGroupLabel(course: CourseSelectInput, includeYear: boolean): string {
   const stage = String(course.stage ?? 'primary');
   const stageLabel = STAGE_LABEL[stage as AcademicStage] ?? stage;

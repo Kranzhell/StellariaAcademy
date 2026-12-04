@@ -5,7 +5,6 @@
   margin-inline: auto;
 }
 
-/* La tabla densa usa el ancho completo del viewport en escritorio. */
 @media (min-width: 768px) {
   :host {
     max-width: none;

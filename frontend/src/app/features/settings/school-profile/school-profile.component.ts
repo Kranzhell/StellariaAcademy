@@ -61,7 +61,6 @@ export class SchoolProfileComponent {
   protected readonly serverLogoUrl = signal<string | null>(null);
   protected readonly localLogoUrl = signal<string | null>(null);
   protected readonly pendingFile = signal<File | null>(null);
-  /** Vista previa viva: los valores actuales del formulario. */
   protected readonly preview = signal<SchoolProfileUpdate>({});
 
   constructor() {
@@ -118,7 +117,6 @@ export class SchoolProfileComponent {
           this.saving.set(false);
           this.profile.set(profile);
           this.toast.success('El membrete del plantel se actualizó.');
-          // La versión cambió: se vuelve a pedir el logo con cache-busting.
           if (profile.has_logo) this.loadLogo(profile);
         },
         error: (err: unknown) => {
@@ -199,11 +197,6 @@ export class SchoolProfileComponent {
     return value?.trim() ? value.trim() : '';
   }
 
-  /**
-   * Mensaje inline de los campos obligatorios. Se pasa como `helperText` del
-   * `stl-text-input`, que ya lo enlaza con `aria-describedby` y lo pinta en
-   * color de error cuando `invalid && touched`.
-   */
   protected fieldError(field: 'country_header' | 'ministry_header'): string {
     const control = this.form.controls[field];
     if (!control.touched || control.valid) return '';

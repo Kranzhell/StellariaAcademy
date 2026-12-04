@@ -20,13 +20,6 @@ const PAGE_SIZE = 25;
 
 type EnrollmentFilter = '' | 'enrolled' | 'unenrolled';
 
-// =============================================================================
-// StudentsListComponent
-// =============================================================================
-// Listado paginado de estudiantes. La búsqueda y el filtro de matrícula se
-// resuelven en el servidor: cada cambio reinicia la paginación y recarga.
-// La creación vive en su propia ruta (/directory/students/new).
-// =============================================================================
 
 @Component({
   selector: 'stl-students-list',
@@ -50,7 +43,6 @@ export class StudentsListComponent {
   protected readonly enrollmentStatus = signal<EnrollmentFilter>('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
 
-  /** Cancela la petición en vuelo cuando cambia la búsqueda o el filtro. */
   private readonly filterChanged = new Subject<void>();
 
   protected readonly hasMore = computed(() => this.page() < this.totalPages());
@@ -84,7 +76,6 @@ export class StudentsListComponent {
     this.reload();
   }
 
-  /** Reinicia la paginación y descarta la primera página en vuelo. */
   private reload(): void {
     this.filterChanged.next();
     this.items.set([]);

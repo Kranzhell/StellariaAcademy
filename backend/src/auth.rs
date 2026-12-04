@@ -1,15 +1,3 @@
-//! Claims tipados del JWT.
-//!
-//! Extractor de Fase 0: lee `sub`, `email`, `role` y `employee_id` desde el
-//! token firmado por el servidor. El `sub` es el UUID del usuario (columna
-//! `users.id`), y los claims adicionales viajan en el mapa de Loco.
-//!
-//! Además verifica en base de datos si el cambio de contraseña está pendiente.
-//! El flag NO viaja en el JWT: si Dirección resetea la clave mientras el
-//! usuario tiene otra pestaña abierta, el token antiguo debe dejar de servir
-//! de inmediato. Loco registra las rutas con su prefijo completo
-//! (`/api/v1/...`) directamente en axum, así que `parts.uri.path()` es la ruta
-//! real solicitada y basta con compararla junto al método HTTP.
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
@@ -19,15 +7,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::services::identity::auth as auth_service;
 use uuid::Uuid;
-/// Verifica en arranque que el secreto JWT sea utilizable: base64 estándar
-/// (el mismo motor que usa Loco) y al menos 32 bytes ya decodificados.
-///
-/// Sin esta comprobación un secreto mal copiado solo falla en el primer
-/// `login`, con un `500` que no explica la causa.
-///
-/// # Errors
-///
-/// `loco_rs::Error::Message` cuando el valor no es base64 o es demasiado corto.
 pub fn validate_jwt_secret(secret: &str) -> Result<()> {
     let decoded = STANDARD
         .decode(secret)
@@ -41,30 +20,16 @@ pub fn validate_jwt_secret(secret: &str) -> Result<()> {
     Ok(())
 }
 
-/// Claims tipados de una request autenticada.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthClaims {
-    /// UUID del usuario (`users.id`).
     pub sub: Uuid,
-    /// Alias de acceso del usuario (`users.username`). Opcional para no
-    /// invalidar tokens emitidos antes de la migración a `username`.
     pub username: Option<String>,
-    /// Email del usuario.
     pub email: String,
-    /// Rol RBAC derivado de `employees.employee_type`
-    /// (`director`, `coordinator`, `teacher`, `administrative`).
     pub role: String,
-    /// Empleado vinculado. El bootstrap siempre lo crea; se conserva nullable
-    /// por compatibilidad del contrato del JWT.
     pub employee_id: Option<Uuid>,
 }
 
 impl AuthClaims {
-    /// Convierte los claims crudos de Loco en `AuthClaims`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando `sub` no es un UUID o faltan `email`/`role`.
     pub fn from_user_claims(claims: &loco_rs::auth::jwt::UserClaims) -> Result<Self> {
         let sub = Uuid::parse_str(&claims.pid).map_err(|_| crate::errors::invalid_token())?;
 
@@ -104,9 +69,6 @@ impl AuthClaims {
     }
 }
 
-/// Extractor autenticado con claims tipados.
-///
-/// Uso: `async fn handler(user: CurrentUser, State(ctx): State<AppContext>)`.
 pub struct CurrentUser(pub AuthClaims);
 
 impl<S> FromRequestParts<S> for CurrentUser
@@ -120,9 +82,6 @@ where
         let jwt = auth::JWT::from_request_parts(parts, state).await?;
         let mut claims = AuthClaims::from_user_claims(&jwt.claims)?;
 
-        // Blindaje real: se consulta la BD en cada request autenticado. El rol
-        // y el empleado se re-resuelven desde la fila viva, no se creen al claim
-        // del JWT: un cambio de rol o una baja surten efecto de inmediato.
         let ctx = AppContext::from_ref(state);
         let identity = auth_service::live_identity(&ctx.db, claims.sub).await?;
         if identity.must_change_password && !is_password_change_exempt(parts) {
@@ -135,7 +94,6 @@ where
     }
 }
 
-/// Whitelist exacta (método + ruta) mientras el cambio está pendiente.
 fn is_password_change_exempt(parts: &Parts) -> bool {
     let path = parts.uri.path();
     (parts.method.as_str() == "POST" && path == "/api/v1/auth/change-password")

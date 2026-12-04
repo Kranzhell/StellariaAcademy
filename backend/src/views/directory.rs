@@ -1,9 +1,3 @@
-//! Contratos del directorio: DTOs de entrada y salida.
-//!
-//! Espejo HTTP del dominio `people`/`employees`/`students`/`guardians`/
-//! `student_guardians`. Igual que en el calendario, los enums de SeaORM se
-//! traducen a los valores estables de la base (`V`, `E`, `P`, `director`,
-//! `mother`, …) con helpers `*_to_str`/`parse_*`.
 
 use chrono::{Datelike, NaiveDate, Utc};
 use loco_rs::model::query::PaginationQuery;
@@ -20,9 +14,6 @@ use crate::models::users as user_rules;
 use crate::views::enrollments::EnrollmentResponse;
 use crate::views::users::UserResponse;
 
-// =============================================================================
-// Helpers enum <-> string
-// =============================================================================
 
 #[must_use]
 pub fn document_type_to_str(document_type: DocumentType) -> &'static str {
@@ -33,11 +24,6 @@ pub fn document_type_to_str(document_type: DocumentType) -> &'static str {
     }
 }
 
-/// Traduce el `document_type` recibido por la API al enum de base de datos.
-///
-/// # Errors
-///
-/// Cuando el valor no es uno de los tipos oficiales (`V`, `E`, `P`).
 pub fn parse_document_type(raw: &str) -> Result<DocumentType, String> {
     match raw.trim().to_uppercase().as_str() {
         "V" => Ok(DocumentType::V),
@@ -59,11 +45,6 @@ pub fn gender_to_str(gender: GenderType) -> &'static str {
     }
 }
 
-/// Traduce el `gender` recibido por la API al enum de base de datos.
-///
-/// # Errors
-///
-/// Cuando el valor no es un género oficial.
 pub fn parse_gender(raw: &str) -> Result<GenderType, String> {
     match raw.trim().to_lowercase().as_str() {
         "male" => Ok(GenderType::Male),
@@ -86,11 +67,6 @@ pub fn employee_type_to_str(employee_type: EmployeeType) -> &'static str {
     }
 }
 
-/// Traduce el `employee_type` recibido por la API al enum de base de datos.
-///
-/// # Errors
-///
-/// Cuando el valor no es un tipo de empleado oficial.
 pub fn parse_employee_type(raw: &str) -> Result<EmployeeType, String> {
     match raw.trim().to_lowercase().as_str() {
         "director" => Ok(EmployeeType::Director),
@@ -115,11 +91,6 @@ pub fn relationship_to_str(relationship: GuardianRelationshipType) -> &'static s
     }
 }
 
-/// Traduce el `relationship` recibido por la API al enum de base de datos.
-///
-/// # Errors
-///
-/// Cuando el valor no es un parentesco oficial.
 pub fn parse_relationship(raw: &str) -> Result<GuardianRelationshipType, String> {
     match raw.trim().to_lowercase().as_str() {
         "mother" => Ok(GuardianRelationshipType::Mother),
@@ -134,16 +105,7 @@ pub fn parse_relationship(raw: &str) -> Result<GuardianRelationshipType, String>
     }
 }
 
-// =============================================================================
-// Validación de forma compartida
-// =============================================================================
 
-/// Valida nombres y apellidos: obligatorios, no vacíos y de máximo 100
-/// caracteres (largo de columna).
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn validate_names(first_names: &str, last_names: &str) -> Result<(), String> {
     if first_names.trim().is_empty() || last_names.trim().is_empty() {
         return Err("first_names and last_names are required".to_string());
@@ -154,7 +116,6 @@ pub fn validate_names(first_names: &str, last_names: &str) -> Result<(), String>
     Ok(())
 }
 
-/// Edad cumplida en `reference` (meses y día incluidos).
 fn age_years(birth: NaiveDate, reference: NaiveDate) -> i32 {
     let mut age = reference.year() - birth.year();
     if (reference.month(), reference.day()) < (birth.month(), birth.day()) {
@@ -163,7 +124,6 @@ fn age_years(birth: NaiveDate, reference: NaiveDate) -> i32 {
     age
 }
 
-/// `birth_date` nunca futura (ADR-0024).
 pub fn validate_birth_date_not_future(birth: Option<NaiveDate>) -> Result<(), String> {
     if birth.is_some_and(|date| date > Utc::now().date_naive()) {
         return Err("birth_date must not be in the future".to_string());
@@ -171,7 +131,6 @@ pub fn validate_birth_date_not_future(birth: Option<NaiveDate>) -> Result<(), St
     Ok(())
 }
 
-/// `admission_date` y `hired_on` como máximo un año en el futuro (ADR-0024).
 pub fn validate_date_not_too_far(date: Option<NaiveDate>, field: &str) -> Result<(), String> {
     if let Some(date) = date {
         let today = Utc::now().date_naive();
@@ -187,7 +146,6 @@ pub fn validate_date_not_too_far(date: Option<NaiveDate>, field: &str) -> Result
     Ok(())
 }
 
-/// Estudiantes: entre 2 y 18 años cumplidos (1.er Nivel desde los 2 años).
 pub fn validate_student_birth_date(birth: Option<NaiveDate>) -> Result<(), String> {
     validate_birth_date_not_future(birth)?;
     if let Some(birth) = birth {
@@ -199,7 +157,6 @@ pub fn validate_student_birth_date(birth: Option<NaiveDate>) -> Result<(), Strin
     Ok(())
 }
 
-/// Empleados: al menos 18 años en `hired_on`, o hoy si no hay fecha.
 pub fn validate_employee_birth_date(
     birth: Option<NaiveDate>,
     hired_on: Option<NaiveDate>,
@@ -214,9 +171,6 @@ pub fn validate_employee_birth_date(
     Ok(())
 }
 
-/// Teléfono: 7–15 dígitos, separadores `-`, `.` o espacio y `+` solo al inicio.
-/// Se conserva el texto escrito (`trim`) por compatibilidad con datos y tests
-/// existentes (`0424-1234567`, `0414-123.1234`, `+58 414-123.1234`) — ADR-0024.
 pub fn validate_phone(phone: Option<&str>) -> Result<(), String> {
     if let Some(phone) = phone {
         let trimmed = phone.trim();
@@ -241,12 +195,6 @@ pub fn validate_phone(phone: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// Valida el par documento: ambos o ninguno, tipo oficial y número no vacío
-/// tras normalizar (V/E solo dígitos; P mayúsculas), con máximo 30 caracteres.
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn validate_document_pair(
     document_type: Option<&str>,
     document_number: Option<&str>,
@@ -268,13 +216,6 @@ pub fn validate_document_pair(
     }
 }
 
-/// Valida el documento obligatorio del alta completa de empleado: ambos campos
-/// presentes, no vacíos y con el formato ya normalizado por
-/// `validate_document_pair`. Los estudiantes siguen usando el par opcional.
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn validate_required_document_pair(
     document_type: Option<&str>,
     document_number: Option<&str>,
@@ -288,18 +229,10 @@ pub fn validate_required_document_pair(
     validate_document_pair(Some(document_type), Some(document_number))
 }
 
-/// Deserializa una fecha opcional con semántica tri-state en los `PATCH`:
-///
-/// * campo ausente → `None` (no tocar),
-/// * `null` explícito → `Some(None)` (limpiar la fecha),
-/// * `"YYYY-MM-DD"` → `Some(Some(fecha))` (fijar la fecha).
 pub mod serde_optional_date {
     use chrono::NaiveDate;
     use serde::{Deserialize, Deserializer};
 
-    /// # Errors
-    ///
-    /// Cuando el valor no es `null` ni una fecha `YYYY-MM-DD` válida.
     pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Option<NaiveDate>>, D::Error>
     where
         D: Deserializer<'de>,
@@ -308,11 +241,6 @@ pub mod serde_optional_date {
     }
 }
 
-/// Valida un email de contacto (no es la credencial de acceso).
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn validate_contact_email(email: &str) -> Result<(), String> {
     let trimmed = email.trim();
     let valid = trimmed.len() <= 254
@@ -327,12 +255,7 @@ pub fn validate_contact_email(email: &str) -> Result<(), String> {
     }
 }
 
-// =============================================================================
-// Personas
-// =============================================================================
 
-/// Datos de persona para crear (suelta o anidada en empleado/estudiante/
-/// representante). El documento se normaliza antes de persistir.
 #[derive(Debug, Deserialize)]
 pub struct PersonInput {
     pub first_names: String,
@@ -347,11 +270,6 @@ pub struct PersonInput {
 }
 
 impl PersonInput {
-    /// Valida la forma del payload de persona.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_names(&self.first_names, &self.last_names)?;
         validate_document_pair(
@@ -412,14 +330,6 @@ impl From<people::Model> for PersonResponse {
     }
 }
 
-/// Payload de `PATCH /api/v1/people/{id}`.
-///
-/// Todos los campos son opcionales; el servicio exige al menos uno. El
-/// documento es opcional: las personas sin cédula pueden editar nombre o
-/// teléfono sin enviarlo. Si se envía, `document_type` y `document_number`
-/// deben venir juntos (XOR) y se normalizan en el servicio.
-/// `email: Some("")` borra el email de contacto. `birth_date: null` limpia la
-/// fecha; omitirla la deja intacta.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdatePersonRequest {
     pub first_names: Option<String>,
@@ -435,11 +345,6 @@ pub struct UpdatePersonRequest {
 }
 
 impl UpdatePersonRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.first_names.is_none()
             && self.last_names.is_none()
@@ -480,12 +385,7 @@ impl UpdatePersonRequest {
     }
 }
 
-// =============================================================================
-// Empleados
-// =============================================================================
 
-/// Crear empleado. Debe enviarse exactamente uno de `person_id` (persona
-/// existente) o `person` (persona nueva en la misma transacción).
 #[derive(Debug, Deserialize)]
 pub struct CreateEmployeeRequest {
     pub person_id: Option<Uuid>,
@@ -498,11 +398,6 @@ pub struct CreateEmployeeRequest {
 }
 
 impl CreateEmployeeRequest {
-    /// Valida la forma del payload de empleado.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_person_source(self.person_id, self.person.as_ref())?;
         parse_employee_type(&self.employee_type)?;
@@ -525,9 +420,6 @@ impl CreateEmployeeRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/employees/{id}`. Todos opcionales; el servicio
-/// exige al menos uno. `None` deja el campo intacto; `ended_on: null` lo
-/// limpia (permite reactivar al empleado).
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateEmployeeRequest {
     pub employee_code: Option<String>,
@@ -540,11 +432,6 @@ pub struct UpdateEmployeeRequest {
 }
 
 impl UpdateEmployeeRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.employee_code.is_none()
             && self.employee_type.is_none()
@@ -592,10 +479,7 @@ pub struct EmployeeResponse {
     pub hired_on: Option<NaiveDate>,
     pub ended_on: Option<NaiveDate>,
     pub person: PersonResponse,
-    /// Indica si el empleado tiene cuenta de acceso (solo se calcula en el
-    /// listado; `false` en el alta y en el detalle).
     pub has_user: bool,
-    /// `true` cuando la cuenta vinculada está activa.
     pub user_active: bool,
 }
 
@@ -618,8 +502,6 @@ impl EmployeeResponse {
     }
 }
 
-/// Query string de `GET /api/v1/employees`: filtro opcional por tipo,
-/// búsqueda libre y paginación Loco (`page`/`page_size`).
 #[derive(Debug, Deserialize)]
 pub struct ListEmployeesQuery {
     pub employee_type: Option<String>,
@@ -628,27 +510,17 @@ pub struct ListEmployeesQuery {
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Estudiantes
-// =============================================================================
 
-/// Crear estudiante. Debe enviarse exactamente uno de `person_id` o `person`.
 #[derive(Debug, Deserialize)]
 pub struct CreateStudentRequest {
     pub person_id: Option<Uuid>,
     pub person: Option<PersonInput>,
-    /// Opcional: si no viene o viene vacío, el servicio lo autogenera.
     #[serde(default)]
     pub student_code: Option<String>,
     pub admission_date: Option<NaiveDate>,
 }
 
 impl CreateStudentRequest {
-    /// Valida la forma del payload de estudiante.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_person_source(self.person_id, self.person.as_ref())?;
         if let Some(code) = self.student_code.as_deref()
@@ -660,9 +532,6 @@ impl CreateStudentRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/students/{id}`. Todos opcionales; el servicio
-/// exige al menos uno. `None` deja el campo intacto; `null` en una fecha la
-/// limpia.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateStudentRequest {
     pub student_code: Option<String>,
@@ -673,11 +542,6 @@ pub struct UpdateStudentRequest {
 }
 
 impl UpdateStudentRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.student_code.is_none() && self.admission_date.is_none() && self.exit_date.is_none()
         {
@@ -703,12 +567,8 @@ pub struct StudentResponse {
     pub admission_date: Option<NaiveDate>,
     pub exit_date: Option<NaiveDate>,
     pub person: PersonResponse,
-    /// Curso de la matrícula vigente en el año resuelto. Solo se rellena en
-    /// `GET /students`; se omite en el detalle y en las altas para no romper el
-    /// contrato existente.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_course: Option<CourseRef>,
-    /// Representante primario del estudiante. Mismo criterio aditivo.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub primary_guardian: Option<GuardianRef>,
 }
@@ -729,7 +589,6 @@ impl StudentResponse {
     }
 }
 
-/// Curso resumido que acompaña a cada item del listado de estudiantes.
 #[derive(Debug, Clone, Serialize)]
 pub struct CourseRef {
     pub id: Uuid,
@@ -737,7 +596,6 @@ pub struct CourseRef {
     pub section: String,
 }
 
-/// Representante primario resumido del listado de estudiantes.
 #[derive(Debug, Clone, Serialize)]
 pub struct GuardianRef {
     pub id: Uuid,
@@ -747,7 +605,6 @@ pub struct GuardianRef {
     pub document_number: Option<String>,
 }
 
-/// Query string de `GET /api/v1/students`.
 #[derive(Debug, Deserialize)]
 pub struct ListStudentsQuery {
     pub q: Option<String>,
@@ -758,7 +615,6 @@ pub struct ListStudentsQuery {
     pub pagination: PaginationQuery,
 }
 
-/// Query string de `GET /api/v1/guardians`.
 #[derive(Debug, Deserialize)]
 pub struct ListGuardiansQuery {
     pub q: Option<String>,
@@ -766,12 +622,7 @@ pub struct ListGuardiansQuery {
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Representantes
-// =============================================================================
 
-/// Crear representante. Debe enviarse exactamente uno de `person_id` o
-/// `person`.
 #[derive(Debug, Deserialize)]
 pub struct CreateGuardianRequest {
     pub person_id: Option<Uuid>,
@@ -780,15 +631,8 @@ pub struct CreateGuardianRequest {
 }
 
 impl CreateGuardianRequest {
-    /// Valida la forma del payload de representante.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_person_source(self.person_id, self.person.as_ref())?;
-        // Igual que en el alta de empleado: quien se da de alta nueva debe
-        // traer cédula. Reutilizar una persona existente no la reenvía.
         if self.person_id.is_none()
             && let Some(person) = self.person.as_ref()
         {
@@ -806,19 +650,12 @@ impl CreateGuardianRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/guardians/{id}`. Todos opcionales; el servicio
-/// exige al menos uno.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateGuardianRequest {
     pub occupation: Option<String>,
 }
 
 impl UpdateGuardianRequest {
-    /// Valida que haya al menos un campo y la forma del presente.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let Some(occupation) = self.occupation.as_deref() else {
             return Err("at least one field must be provided".to_string());
@@ -850,11 +687,7 @@ impl GuardianResponse {
     }
 }
 
-// =============================================================================
-// Perfiles vinculados de una persona
-// =============================================================================
 
-/// Resumen del perfil de empleado para `GET /api/v1/people/{id}/profiles`.
 #[derive(Debug, Serialize)]
 pub struct EmployeeProfileRef {
     pub id: Uuid,
@@ -863,22 +696,18 @@ pub struct EmployeeProfileRef {
     pub position: Option<String>,
 }
 
-/// Resumen del perfil de estudiante.
 #[derive(Debug, Serialize)]
 pub struct StudentProfileRef {
     pub id: Uuid,
     pub student_code: Option<String>,
 }
 
-/// Resumen del perfil de representante.
 #[derive(Debug, Serialize)]
 pub struct GuardianProfileRef {
     pub id: Uuid,
     pub occupation: Option<String>,
 }
 
-/// Respuesta de `GET /api/v1/people/{id}/profiles`: los perfiles activos que
-/// cuelgan de la persona (cada uno es opcional).
 #[derive(Debug, Serialize)]
 pub struct PersonProfilesResponse {
     pub employee: Option<EmployeeProfileRef>,
@@ -886,12 +715,7 @@ pub struct PersonProfilesResponse {
     pub guardian: Option<GuardianProfileRef>,
 }
 
-// =============================================================================
-// Búsqueda de personas
-// =============================================================================
 
-/// Query string de `GET /api/v1/people/search`: documento exacto (tipo +
-/// número) o búsqueda libre `q` (mínimo 3 caracteres), de forma excluyente.
 #[derive(Debug, Deserialize)]
 pub struct PeopleSearchQuery {
     pub document_type: Option<String>,
@@ -900,11 +724,6 @@ pub struct PeopleSearchQuery {
 }
 
 impl PeopleSearchQuery {
-    /// Valida la forma excluyente de los parámetros.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let has_document = self.document_type.is_some() || self.document_number.is_some();
         let has_q = self.q.as_ref().is_some_and(|q| !q.trim().is_empty());
@@ -927,8 +746,6 @@ impl PeopleSearchQuery {
     }
 }
 
-/// Resultado de `GET /api/v1/people/search`: datos de la persona aplanados,
-/// perfiles vinculados y cantidad de vínculos como representante.
 #[derive(Debug, Serialize)]
 pub struct PersonSearchHit {
     #[serde(flatten)]
@@ -937,17 +754,12 @@ pub struct PersonSearchHit {
     pub linked_students_count: u64,
 }
 
-/// Respuesta de `GET /api/v1/people/search`.
 #[derive(Debug, Serialize)]
 pub struct PeopleSearchResponse {
     pub items: Vec<PersonSearchHit>,
 }
 
-// =============================================================================
-// Relación estudiante-representante
-// =============================================================================
 
-/// Payload de `POST /api/v1/students/{id}/guardians`.
 #[derive(Debug, Deserialize)]
 pub struct LinkGuardianRequest {
     pub guardian_id: Uuid,
@@ -965,11 +777,6 @@ fn default_true() -> bool {
 }
 
 impl LinkGuardianRequest {
-    /// Valida el parentesco contra el enum oficial.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         parse_relationship(&self.relationship)?;
         Ok(())
@@ -1019,12 +826,7 @@ fn validate_person_source(
     }
 }
 
-// =============================================================================
-// Altas atómicas (Bloque 3)
-// =============================================================================
 
-/// Representante dentro del alta completa de estudiante. Debe enviarse
-/// exactamente una de `guardian_id`, `person_id` o `person`.
 #[derive(Debug, Deserialize)]
 pub struct FullGuardianInput {
     pub guardian_id: Option<Uuid>,
@@ -1041,18 +843,11 @@ pub struct FullGuardianInput {
 }
 
 impl FullGuardianInput {
-    /// Valida la forma excluyente de la persona y el parentesco.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         match (self.guardian_id, self.person_id, self.person.as_ref()) {
             (Some(_), None, None) | (None, Some(_), None) => {}
             (None, None, Some(person)) => {
                 person.validate()?;
-                // El representante nuevo exige el par tipo + número, como el
-                // empleado nuevo. Los vinculados por id ya lo tienen en BD.
                 validate_required_document_pair(
                     person.document_type.as_deref(),
                     person.document_number.as_deref(),
@@ -1072,14 +867,12 @@ impl FullGuardianInput {
     }
 }
 
-/// Matrícula opcional dentro del alta completa de estudiante.
 #[derive(Debug, Deserialize)]
 pub struct FullEnrollmentInput {
     pub course_id: Uuid,
     pub enrollment_date: Option<NaiveDate>,
 }
 
-/// Payload de `POST /api/v1/students/full`.
 #[derive(Debug, Deserialize)]
 pub struct CreateStudentFullRequest {
     pub student: CreateStudentRequest,
@@ -1089,13 +882,6 @@ pub struct CreateStudentFullRequest {
 }
 
 impl CreateStudentFullRequest {
-    /// Valida el estudiante y cada representante. La unicidad de primario se
-    /// comprueba dentro de la transacción del servicio: dos `is_primary: true`
-    /// responden `409 duplicate_primary_guardian` y revierten todo el payload.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         self.student.validate()?;
         for guardian in &self.guardians {
@@ -1105,7 +891,6 @@ impl CreateStudentFullRequest {
     }
 }
 
-/// Respuesta de `POST /api/v1/students/full`.
 #[derive(Debug, Serialize)]
 pub struct CreateStudentFullResponse {
     pub student: StudentResponse,
@@ -1113,8 +898,6 @@ pub struct CreateStudentFullResponse {
     pub enrollment: Option<EnrollmentResponse>,
 }
 
-/// Cuenta de acceso opcional dentro del alta completa de empleado.
-/// La contraseña la genera el sistema y se entrega una sola vez.
 #[derive(Debug, Deserialize)]
 pub struct FullAccountInput {
     pub username: String,
@@ -1122,17 +905,11 @@ pub struct FullAccountInput {
 }
 
 impl FullAccountInput {
-    /// Aplica las mismas reglas de alias y email que `/users`.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         user_rules::validate_username_email(&self.username, &self.email)
     }
 }
 
-/// Payload de `POST /api/v1/employees/full`.
 #[derive(Debug, Deserialize)]
 pub struct CreateEmployeeFullRequest {
     pub employee: CreateEmployeeRequest,
@@ -1140,15 +917,8 @@ pub struct CreateEmployeeFullRequest {
 }
 
 impl CreateEmployeeFullRequest {
-    /// Valida el empleado y, si viene, la cuenta.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         self.employee.validate()?;
-        // El alta de empleado exige cédula; reutilizar persona existente no
-        // vuelve a enviarla (ya quedó validada al crear esa persona).
         if self.employee.person_id.is_none()
             && let Some(person) = self.employee.person.as_ref()
         {
@@ -1164,13 +934,10 @@ impl CreateEmployeeFullRequest {
     }
 }
 
-/// Respuesta de `POST /api/v1/employees/full`.
 #[derive(Debug, Serialize)]
 pub struct CreateEmployeeFullResponse {
     pub employee: EmployeeResponse,
     pub user: Option<UserResponse>,
-    /// Clave temporal, presente solo cuando se creó cuenta. Se muestra una
-    /// única vez en el cliente y el usuario deberá cambiarla al entrar.
     pub temporary_password: Option<String>,
 }
 

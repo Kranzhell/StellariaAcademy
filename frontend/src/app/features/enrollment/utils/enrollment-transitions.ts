@@ -1,6 +1,5 @@
 import { EnrollmentStatus } from '../enrollment.types';
 
-// Espejo de `services/enrollments/enrollments.rs` (ADR-0025/0027).
 export const ALLOWED_TRANSITIONS: Readonly<
   Record<string, readonly EnrollmentStatus[]>
 > = {
@@ -13,7 +12,6 @@ export const ALLOWED_TRANSITIONS: Readonly<
     'cancelled',
   ],
   promoted: ['repeating'],
-  // `repeating` no es terminal: puede reincorporarse o cerrar la matrícula.
   repeating: ['active', 'withdrawn', 'transferred', 'graduated', 'cancelled'],
 };
 
@@ -24,7 +22,6 @@ export const TERMINAL_STATUSES: readonly EnrollmentStatus[] = [
   'cancelled',
 ];
 
-/** Acciones de oficina que se resuelven desde la tabla sin navegar. */
 export const QUICK_ACTIONS: readonly {
   readonly status: EnrollmentStatus;
   readonly label: string;

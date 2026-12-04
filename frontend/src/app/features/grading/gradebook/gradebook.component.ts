@@ -30,7 +30,6 @@ import { GradeCellMenuComponent, GradeMenuOption } from './grade-cell-menu.compo
 import { AuditSection, GradebookAuditSectionComponent } from './gradebook-audit-section.component';
 import { trimmedRequired } from '@core/validators/form.validators';
 
-/** Orden canónico EBRA: E → B → R → A (docs/design-system.md). */
 const EBRA_OPTIONS: readonly GradeMenuOption[] = [
   { value: 'E', label: 'E · Excelente', badgeClass: 'stl-badge--grade-excelente' },
   { value: 'B', label: 'B · Bien', badgeClass: 'stl-badge--grade-bien' },
@@ -57,11 +56,6 @@ interface ConfirmDialog {
   action: () => void;
 }
 
-/**
- * Planilla todo-en-uno: selección de curso/materia/lapso desde `my-scope`
- * (docente) o catálogos (roles globales), edición por celda, gestión de
- * indicadores en la propia grilla y cierre del lapso sin salir de la pantalla.
- */
 @Component({
   selector: 'stl-gradebook',
   imports: [
@@ -84,31 +78,24 @@ export class GradebookComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  /** Descarta respuestas de contexto de un curso ya abandonado. */
   private loadGeneration = 0;
 
-  /** Inputs alternativos cuando la ruta no se carga con query params. */
   readonly courseSubjectId = input<string | null>(null);
   readonly termId = input<string | null>(null);
   readonly courseId = input<string | null>(null);
 
   protected readonly payload = signal<GradebookResponse | null>(null);
   protected readonly grades = signal<GradeResponse[]>([]);
-  /** Densidad local de la matriz: solo cambia padding, nunca datos ni selects. */
   protected readonly compact = signal(false);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  /** Deep-link con materia pero sin lapsos configurados: aviso informativo. */
   protected readonly noTermsMessage = signal<string | null>(null);
   protected readonly saveError = signal<string | null>(null);
-  /** Una entrada por celda en vuelo: permite guardar varias sin perder spinners. */
   protected readonly savingKeys = signal<ReadonlySet<string>>(new Set());
   protected readonly cellErrors = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly cellControls = signal<Map<string, FormControl<string>>>(new Map());
-  /** Todas las materias del curso cargadas para el lapso elegido (auditoría). */
   protected readonly auditSections = signal<AuditSection[]>([]);
   protected readonly auditLoading = signal(false);
-  /** Deep-link original: conservado hasta que el usuario cambia curso o lapso. */
   private readonly deepLinkCourseSubjectId = signal<string | null>(null);
   private readonly courseYearById = signal<ReadonlyMap<string, string>>(new Map());
   private auditGeneration = 0;
@@ -116,7 +103,6 @@ export class GradebookComponent implements OnInit {
   protected readonly ebraOptions = EBRA_OPTIONS;
   protected readonly descriptiveOptions = DESCRIPTIVE_OPTIONS;
 
-  // ── Selectores de la cabecera ────────────────────────────────────────────
   protected readonly courseOptions = signal<SelectOption[]>([]);
   protected readonly allSubjectOptions = signal<ScopeSubject[]>([]);
   protected readonly subjectOptions = signal<SelectOption[]>([]);
@@ -125,7 +111,6 @@ export class GradebookComponent implements OnInit {
   protected readonly selectedCourseSubjectId = signal('');
   protected readonly selectedTermId = signal('');
   protected readonly showReadOnlySubjects = signal(false);
-  /** Dirección, Coordinación y Administración solo auditan la Planilla. */
   protected readonly auditMode = computed(() => {
     const role = this.session.role();
     return role !== null && role !== undefined && role !== Role.Teacher;
@@ -133,15 +118,12 @@ export class GradebookComponent implements OnInit {
   protected readonly canWrite = computed(
     () => !this.auditMode() && this.payload()?.can_write === true,
   );
-  /** Con el año cerrado, el backend rechazaría cualquier escritura (409). */
   protected readonly yearClosed = computed(
     () => this.payload()?.school_year_status === 'closed',
   );
-  /** Única compuerta de escritura: permiso, lapso abierto y año abierto. */
   protected readonly effectiveCanWrite = computed(
     () => this.canWrite() && this.termOpen() && !this.yearClosed(),
   );
-  /** Cargas completas y borradores agregados de todas las materias del curso. */
   protected readonly auditLoad = computed(() => {
     const sections = this.auditSections();
     if (sections.length) {
@@ -163,7 +145,6 @@ export class GradebookComponent implements OnInit {
     };
   });
 
-  /** Distribución EBRA en memoria sobre las notas vigentes ya cargadas. */
   protected readonly ebraCounts = computed(() => {
     const counts: Record<QualitativeEbra, number> = { E: 0, B: 0, R: 0, A: 0 };
     for (const grade of this.grades()) {
@@ -174,7 +155,6 @@ export class GradebookComponent implements OnInit {
     return counts;
   });
 
-  /** Conteo equivalente para el régimen descriptivo de Preescolar. */
   protected readonly progressCounts = computed(() => {
     const counts: Record<DescriptiveProgress, number> = {
       initiated: 0,
@@ -189,12 +169,6 @@ export class GradebookComponent implements OnInit {
     return counts;
   });
 
-  /**
-   * Estado del lapso seleccionado. Se resuelve contra las opciones del select
-   * para que el badge nunca contradiga al selector mientras carga la planilla;
-   * el payload solo manda cuando corresponde al lapso ya seleccionado (tiene
-   * `force_open`, que el calendario no expone).
-   */
   protected readonly termOpen = computed(() => {
     const termId = this.selectedTermId();
     if (!termId) return false;
@@ -212,7 +186,6 @@ export class GradebookComponent implements OnInit {
       : this.allSubjectOptions().filter((subject) => subject.can_write),
   );
 
-  /** Docente guía con un único curso: el curso queda como contexto fijo. */
   protected readonly hideCourseSelect = computed(
     () =>
       this.scope.isTeacher() &&
@@ -220,7 +193,6 @@ export class GradebookComponent implements OnInit {
       this.courseOptions().length === 1,
   );
 
-  /** Especialista con una única materia: la materia queda como contexto fijo. */
   protected readonly hideSubjectSelect = computed(() => {
     if (!this.scope.isTeacher()) return false;
     const subjectIds = new Set(
@@ -237,7 +209,6 @@ export class GradebookComponent implements OnInit {
       '',
   );
 
-  /** Lapso legible del selector, sin depender de la planilla ya cargada. */
   protected readonly selectedTermLabel = computed(() => {
     const fromOptions = this.termOptions().find((term) => term.value === this.selectedTermId());
     if (fromOptions) return fromOptions.label;

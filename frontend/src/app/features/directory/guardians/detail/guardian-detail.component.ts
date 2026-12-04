@@ -35,14 +35,6 @@ const DOCUMENT_TYPE_LABELS = new Map([
   ['P', 'Pasaporte'],
 ]);
 
-// =============================================================================
-// GuardianDetailComponent
-// =============================================================================
-// Vista de lectura de un representante con edición (PATCH) y borrado
-// lógico. La edición de `person` (datos de la persona vinculada) se
-// difiere a una iteración corta aparte; aquí solo se permite editar la
-// `occupation` del registro guardian.
-// =============================================================================
 
 @Component({
   selector: 'stl-guardian-detail',
@@ -76,20 +68,17 @@ export class GuardianDetailComponent {
   protected readonly notFound = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
-  // ── Estado del modal de edición ──────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
 
-  /** Modal reutilizable de datos personales (persona vinculada). */
   protected readonly personEditOpen = signal(false);
 
   protected readonly editForm = new FormGroup({
     occupation: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del modal de confirmación de borrado ──────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);

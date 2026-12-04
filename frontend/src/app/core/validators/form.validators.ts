@@ -1,6 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-/** Regla canónica de `users.username`, espejo de `validate_username` en Rust. */
 export function usernameValidator(control: AbstractControl): ValidationErrors | null {
   const value = String(control.value ?? '').trim().toLowerCase();
   if (value.length < 3 || value.length > 32) return { usernameLength: true };
@@ -9,7 +8,6 @@ export function usernameValidator(control: AbstractControl): ValidationErrors | 
   return null;
 }
 
-/** Confirmación de contraseña contra el campo indicado. */
 export function matchPasswordValidator(passwordField: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const password = control.parent?.get(passwordField)?.value;
@@ -18,7 +16,6 @@ export function matchPasswordValidator(passwordField: string): ValidatorFn {
   };
 }
 
-/** `Validators.required` que también rechaza cadenas solo con espacios. */
 export function trimmedRequired(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null =>
     typeof control.value === 'string' && control.value.trim().length === 0
@@ -26,7 +23,6 @@ export function trimmedRequired(): ValidatorFn {
       : null;
 }
 
-/** Entero dentro de un rango, para capacidades y cantidades. */
 export function integerValidator(min: number, max: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (control.value === null || control.value === '' || control.value === undefined) return null;
@@ -38,7 +34,6 @@ export function integerValidator(min: number, max: number): ValidatorFn {
   };
 }
 
-/** Teléfono venezolano: 7–15 dígitos, separadores `-`/`.`/espacio y `+` inicial. */
 export function phoneValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const value = String(control.value ?? '').trim();
@@ -48,7 +43,6 @@ export function phoneValidator(): ValidatorFn {
   };
 }
 
-/** `ends_at` debe ser estrictamente posterior a `starts_at` (`HH:MM`). */
 export function timeOrderValidator(startField: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
@@ -58,7 +52,6 @@ export function timeOrderValidator(startField: string): ValidatorFn {
   };
 }
 
-/** Primer mensaje en español para los errores más habituales de los campos. */
 export function fieldError(
   control: AbstractControl | null | undefined,
   labels: { required?: string; email?: string } = {},

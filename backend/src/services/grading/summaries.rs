@@ -1,10 +1,3 @@
-//! Lookups legibles compartidos por las respuestas de grading.
-//!
-//! Las respuestas de notas y de resultados embeben al estudiante (con
-//! `first_names`/`last_names`/`student_code`) y el contexto de la materia
-//! (nombre, régimen y curso). Este módulo precarga esas relaciones **en lote**
-//! por página, reutilizando los helpers de `services/enrollments`, para no
-//! introducir consultas por fila ni depender de permisos de directorio.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,8 +14,6 @@ use crate::{
     },
 };
 
-/// Identidad legible de una nota o resultado: estudiante por matrícula más el
-/// contexto constante de la materia de curso.
 pub(crate) struct GradingIdentityLoader {
     enrollments: HashMap<Uuid, enrollments::Model>,
     students: HashMap<Uuid, students::Model>,
@@ -31,11 +22,6 @@ pub(crate) struct GradingIdentityLoader {
 }
 
 impl GradingIdentityLoader {
-    /// Precarga matrículas, estudiantes, personas, materia y curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla alguna de las consultas de precarga.
     pub(crate) async fn load(
         db: &impl ConnectionTrait,
         course_subject: &course_subjects::Model,
@@ -83,8 +69,6 @@ impl GradingIdentityLoader {
         let people =
             PersonLookup::load(db, students.values().map(|student| student.person_id)).await?;
 
-        // La identidad histórica se conserva aunque la materia se haya retirado
-        // del catálogo; `display_name` prefiere el snapshot congelado.
         let subject = subjects::Entity::find_by_id(course_subject.subject_id)
             .one(db)
             .await?;
@@ -102,7 +86,6 @@ impl GradingIdentityLoader {
         })
     }
 
-    /// Summary legible del estudiante dueño de la matrícula.
     #[must_use]
     pub(crate) fn student(&self, enrollment_id: Uuid) -> Option<EnrollmentStudentSummary> {
         let enrollment = self.enrollments.get(&enrollment_id)?;
@@ -113,18 +96,12 @@ impl GradingIdentityLoader {
         ))
     }
 
-    /// Contexto constante de la materia de curso.
     #[must_use]
     pub(crate) fn context(&self) -> &GradingContextIdentity {
         &self.context
     }
 }
 
-/// Precarga los lapsos por id para las respuestas que los embeben.
-///
-/// # Errors
-///
-/// Cuando falla la consulta de lapsos.
 pub(crate) async fn load_terms(
     db: &impl ConnectionTrait,
     term_ids: impl IntoIterator<Item = Uuid>,

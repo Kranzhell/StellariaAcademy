@@ -1,33 +1,10 @@
-/* =============================================================================
- * Tailwind CSS v4 — global stylesheet entry point
- * =============================================================================
- * Design System de Stellaria Academy. Tokens espejo de los 6 Token Sets
- * cerrados en Penpot: Primitives, Semantic, Semantic Dark, Academic,
- * Academic Dark y Type. 100 % offline: sin fuentes ni iconos remotos.
- * ========================================================================== */
 
 @import "tailwindcss";
 
-/* ---------------------------------------------------------------------------
- * Source paths
- * ---------------------------------------------------------------------------
- * Tailwind v4 con Angular CLI 22 no autodescubre los templates HTML ni
- * los archivos .ts de los componentes. Si no se listan aquí, las
- * utilities que escribimos en los templates de features no se incluyen en
- * el CSS compilado. Mantener sincronizado si se añade un subdirectorio nuevo.
- * ------------------------------------------------------------------------ */
 @source "./src/**/*.html";
 @source "./src/**/*.ts";
 
-/* ---------------------------------------------------------------------------
- * Tema utilitario — tipografía, radios y sombras
- * ---------------------------------------------------------------------------
- * La paleta Brand/Neutral, los primitivos de estado y los alias legacy se
- * retiraron: la única fuente de verdad son los tokens semánticos `--stl-*`
- * de `@layer base`. Los tonos de estado se expresan con esos mismos tokens.
- * ------------------------------------------------------------------------ */
 @theme {
-  /* --- Typografia (Type) ------------------------------------------------ */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
   --font-display: "Plus Jakarta Sans", var(--font-sans);
@@ -35,7 +12,6 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
 
-  /* --- Radios y sombras ------------------------------------------------- */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -45,13 +21,6 @@
   --shadow-lg: 0 10px 15px rgb(10 13 18 / 0.08), 0 4px 6px rgb(10 13 18 / 0.05);
 }
 
-/* ---------------------------------------------------------------------------
- * Fuentes autohospedadas (sin CDN, sin terceras fuentes de iconos)
- * ---------------------------------------------------------------------------
- * Inter variable cubre 300–700 en un unico woff2 (48 KB). Es la UNICA
- * fuente del bundle: no se usan fuentes display ni de iconos remotas.
- * Incluye los glifos del espanol (áéíóúüñÑ¿¡ºª«»·—…).
- * ------------------------------------------------------------------------ */
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -60,8 +29,6 @@
   src: url("/fonts/inter-latin-variable.woff2") format("woff2");
 }
 
-/* Plus Jakarta Sans variable (500–800), subconjunto latin autohospedado.
- * Solo para jerarquía display; Inter sigue gobernando cuerpo y datos. */
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
@@ -70,20 +37,12 @@
   src: url("/fonts/plus-jakarta-sans-latin-variable.woff2") format("woff2");
 }
 
-/* ---------------------------------------------------------------------------
- * Tokens semanticos — espejo 1:1 de Penpot
- * ---------------------------------------------------------------------------
- * Nombres canonicos `--stl-*` (sin colision con las utilidades generadas por
- * @theme). Es la unica fuente de verdad de color del proyecto.
- * El tema se aplica con `data-theme` en <html> (ThemeService + inline anti-FOUC).
- * ------------------------------------------------------------------------ */
 @layer base {
   :root {
     color-scheme: light dark;
     accent-color: var(--stl-accent-solid);
     scrollbar-color: var(--stl-border-strong) var(--stl-border-subtle);
 
-    /* Semantic — claro: «Estelar y sobrio» */
     --stl-canvas: #F6F7FB;
     --stl-card: #FFFFFF;
     --stl-raised: #FFFFFF;
@@ -109,17 +68,14 @@
     --stl-danger-bg: #FDEDED;
     --stl-danger-border-token: #F2C6C8;
 
-    /* Identidad — claro: superficie estelar clara y tintada */
     --stl-star: #B6862C;
     --stl-brand-bg: #EEF2FA;
     --stl-brand-bg-deep: #E2E9F7;
     --stl-brand-ink: #121726;
     --stl-brand-muted: #4C5770;
     --stl-brand-border: #D5DDF0;
-    /* Emblema de respaldo: el acento tiene AA sobre el fondo claro. */
     --stl-brand-emblem: var(--stl-accent-solid);
 
-    /* Academic — claro (19 badges × bg/fg/border, contraste AA verificado) */
     --badge-grade-excelente-bg: #E9F6EE;
     --badge-grade-excelente-fg: #145A32;
     --badge-grade-excelente-border: #BFE3CC;
@@ -178,7 +134,6 @@
     --badge-quant-fail-fg: #8E1E24;
     --badge-quant-fail-border: #F2C6C8;
 
-    /* Motion */
     --duration-fast: 120ms;
     --duration-base: 180ms;
     --duration-slow: 260ms;
@@ -186,7 +141,6 @@
     --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   }
 
-  /* Semantic Dark + Academic Dark — Grafito */
   :root[data-theme="dark"] {
     color-scheme: dark;
     scrollbar-color: var(--stl-border-strong) var(--stl-sunken);
@@ -216,7 +170,6 @@
     --stl-danger-bg: #341A20;
     --stl-danger-border-token: #6B3038;
 
-    /* Identidad — oscuro: cielo nocturno profundo */
     --stl-star: #E2B75B;
     --stl-brand-bg: #11182B;
     --stl-brand-bg-deep: #0B101D;
@@ -289,7 +242,6 @@
     color: var(--stl-accent-on);
   }
 
-  /* Foco visible: siempre el token focus.ring del tema activo. */
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--stl-focus-ring);
     outline-offset: 2px;
@@ -314,8 +266,6 @@
     flex-wrap: wrap;
   }
 
-  /* Switch accesible: botón con role="switch", sin iconos de fuente.
-   * Usa solo tokens Semantic existentes; el knob se desplaza con aria-checked. */
   .stl-switch {
     box-sizing: border-box;
     width: 44px;
@@ -354,8 +304,6 @@
     cursor: not-allowed;
   }
 
-  /* Campos de formulario: borde fuerte (>= 3:1), foco con focus.ring y
-   * altura/fuente de 48/16 px para evitar el auto-zoom en iOS. */
   .stl-field-input {
     box-sizing: border-box;
     width: 100%;
@@ -378,8 +326,6 @@
   .stl-field-input[aria-invalid="true"] { border-color: var(--stl-danger-solid); }
   .stl-field-input:disabled { opacity: 0.55; cursor: not-allowed; }
 
-  /* Chrome/Edge tiñen el autofill de azul pálido; se neutraliza con tokens
-   * para que el campo conserve el fondo de la tarjeta en ambos temas. */
   .stl-login__card input:-webkit-autofill,
   .stl-login__card input:-webkit-autofill:hover,
   .stl-login__card input:-webkit-autofill:focus {
@@ -388,7 +334,6 @@
     caret-color: var(--stl-ink);
   }
 
-  /* Selector de tema: estado activo/inactivo sin bindings de clases dinámicas. */
   .stl-theme-option[aria-pressed="true"] {
     background-color: var(--stl-card);
     color: var(--stl-ink);
@@ -397,7 +342,6 @@
     color: var(--stl-ink-muted);
   }
 
-  /* Badge base del contrato: tinted + borde 1 px. */
   .stl-badge {
     display: inline-flex;
     align-items: center;
@@ -412,8 +356,6 @@
     white-space: nowrap;
   }
 
-  /* Registro de los 19 badges del contrato (Academic / Academic Dark).
-   * Orden académico canónico: E → B → R → A. */
   .stl-badge--grade-excelente { background: var(--badge-grade-excelente-bg); color: var(--badge-grade-excelente-fg); border-color: var(--badge-grade-excelente-border); }
   .stl-badge--grade-bien { background: var(--badge-grade-bien-bg); color: var(--badge-grade-bien-fg); border-color: var(--badge-grade-bien-border); }
   .stl-badge--grade-regular { background: var(--badge-grade-regular-bg); color: var(--badge-grade-regular-fg); border-color: var(--badge-grade-regular-border); }
@@ -434,9 +376,6 @@
   .stl-badge--quant-attention { background: var(--badge-quant-attention-bg); color: var(--badge-quant-attention-fg); border-color: var(--badge-quant-attention-border); }
   .stl-badge--quant-fail { background: var(--badge-quant-fail-bg); color: var(--badge-quant-fail-fg); border-color: var(--badge-quant-fail-border); }
 
-  /* Base reutilizable de tablas: se adopta de forma progresiva (Fase 3).
-   * Está en @layer base para que las utilities de cada feature puedan
-   * sobrescribirla sin cambiar el markup existente. */
   .stl-table {
     width: 100%;
     border-collapse: collapse;
@@ -465,9 +404,6 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
- * Angular CDK overlay base styles
- * ------------------------------------------------------------------------ */
 .cdk-overlay-container {
   position: fixed;
   z-index: 1000;
@@ -486,9 +422,6 @@
   z-index: 1000;
 }
 
-/* ---------------------------------------------------------------------------
- * Dialog entry/exit animation (native <dialog>)
- * ------------------------------------------------------------------------ */
 @keyframes stl-dialog-in {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -519,9 +452,6 @@ dialog.stl-dialog::backdrop {
 }
 .stl-view-fade { animation: stl-view-fade-in var(--duration-fast) var(--ease-out); }
 
-/* ---------------------------------------------------------------------------
- * Movimiento reducido — aplica a cualquier transicion/animacion restante
- * ------------------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

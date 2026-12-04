@@ -1,13 +1,3 @@
-//! Casos de uso de horarios: bloques semanales.
-//!
-//! La anti-solape se valida dentro de una transacción. Antes de leer los
-//! candidatos se bloquean con `FOR UPDATE` las filas padre (curso y empleado)
-//! en un orden fijo; así dos peticiones concurrentes con el mismo curso o
-//! docente se serializan sin necesidad de `EXCLUDE USING gist`.
-//!
-//! Semántica de lapso: un bloque anual (`term_id IS NULL`) ocupa la franja
-//! durante todo el año y por eso solapa con cualquier lapso; dos bloques de
-//! lapsos distintos no se consideran solapados.
 
 use std::collections::{HashMap, HashSet};
 
@@ -39,16 +29,6 @@ use crate::{
     },
 };
 
-/// Crea un bloque horario derivando el año del curso y el docente de la
-/// asignación. Si el payload no trae `teacher_assignment_id`, se resuelve la
-/// asignación `primary` activa de la materia.
-///
-/// # Errors
-///
-/// `404` si el curso, la materia o el lapso no existen; `400` si alguna
-/// referencia es inconsistente; `409 school_year_closed`, `409
-/// teacher_assignment_not_active`, `409 course_schedule_conflict` o `409
-/// teacher_schedule_conflict`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateScheduleSlotRequest,
@@ -129,8 +109,6 @@ pub async fn create(
     Ok(relations.response(&model))
 }
 
-/// Lista bloques activos paginados. Con `scope` (Docente autenticado) solo se
-/// devuelven sus asignaciones directas y las secciones donde es guía.
 pub async fn list(
     ctx: &AppContext,
     query: &ListScheduleSlotsQuery,
@@ -144,7 +122,6 @@ pub async fn list(
         school_year_id: query.school_year_id,
         term_id: query.term_id,
         course_id: query.course_id,
-        // El alcance manda: un docente no puede filtrar la agenda de otro.
         teacher_employee_id: if scope.is_some() {
             None
         } else {
@@ -164,12 +141,6 @@ pub async fn list(
     Ok(Page::map(page, |slot| relations.response(&slot)))
 }
 
-/// Devuelve un bloque activo por id. Un Docente solo ve bloques dentro de su
-/// alcance; fuera de él la respuesta es `404` para no filtrar existencia.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrado o queda fuera del alcance docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -185,12 +156,6 @@ pub async fn get(
     Ok(relations.response(&slot))
 }
 
-/// Edita la franja, el día y el lapso de un bloque activo.
-///
-/// # Errors
-///
-/// `404` si no existe o está borrado; `400` si el resultado es inconsistente;
-/// `409 school_year_closed` o un conflicto de solape.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -246,11 +211,6 @@ pub async fn update(
     Ok(relations.response(&updated))
 }
 
-/// Aplica soft-delete a un bloque activo.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrado; `409 school_year_closed`.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let slot = Model::find_active_by_id(&ctx.db, id).await?;
     ensure_year_open(&ctx.db, slot.school_year_id).await?;
@@ -265,9 +225,7 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-// ── Validaciones de referencias ────────────────────────────────────────────
 
-/// Carga la asignación y exige que sea la del `course_subject` y esté activa.
 async fn load_active_assignment(
     db: &impl ConnectionTrait,
     assignment_id: Uuid,
@@ -288,7 +246,6 @@ async fn load_active_assignment(
     Ok(assignment)
 }
 
-/// Exige que el lapso (si viene) pertenezca al año del curso.
 async fn ensure_term_in_year(
     db: &impl ConnectionTrait,
     term_id: Option<Uuid>,
@@ -308,8 +265,6 @@ async fn ensure_term_in_year(
     Ok(())
 }
 
-/// Bloquea las filas padre en orden fijo (curso → empleado) para serializar
-/// escrituras concurrentes que compartan curso o docente.
 async fn lock_parents(db: &impl ConnectionTrait, course_id: Uuid, employee_id: Uuid) -> Result<()> {
     courses::Entity::find_by_id(course_id)
         .lock_exclusive()
@@ -322,7 +277,6 @@ async fn lock_parents(db: &impl ConnectionTrait, course_id: Uuid, employee_id: U
     Ok(())
 }
 
-/// Comprueba la intersección de franjas y lapso contra los candidatos.
 fn ensure_no_overlap(
     candidates: &[Model],
     new_term_id: Option<Uuid>,
@@ -356,7 +310,6 @@ fn ensure_no_overlap(
     Ok(())
 }
 
-// ── Carga de relaciones para la respuesta ──────────────────────────────────
 
 #[derive(Default)]
 struct Relations {

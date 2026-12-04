@@ -43,12 +43,7 @@ impl Hooks for App {
         create_app::<Self, Migrator>(mode, environment, config).await
     }
 
-    /// Cada instancia de la app (incluido cada `TestApp`) recibe su propia
-    /// caché de identidad del plantel: nunca se comparte entre tests paralelos.
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
-        // Fallo rápido: un JWT_SECRET ausente ya revienta al renderizar la YAML,
-        // pero un secreto presente e inválido solo se descubriría al firmar el
-        // primer token. En producción preferimos no arrancar.
         if ctx.environment == Environment::Production {
             let jwt = ctx.config.get_jwt_config()?;
             crate::auth::validate_jwt_secret(&jwt.secret)?;
@@ -75,7 +70,6 @@ impl Hooks for App {
             .add_route(controllers::users::routes())
             .add_route(controllers::health::routes());
 
-        // Sondas de RBAC disponibles únicamente en tests.
         if ctx.environment == Environment::Test {
             routes
                 .add_route(controllers::probe::routes())
@@ -90,7 +84,6 @@ impl Hooks for App {
     }
 
     fn register_tasks(tasks: &mut Tasks) {
-        // Escenario de demostración E2E: `cargo loco task seed`.
         tasks.register(tasks::seed::Seed);
     }
 
@@ -100,8 +93,6 @@ impl Hooks for App {
     }
 
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
-        // Sin fixtures: el alta inicial del director se hace por
-        // `POST /api/v1/auth/bootstrap` (Fase 1).
         Ok(())
     }
 }

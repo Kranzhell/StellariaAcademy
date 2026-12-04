@@ -1,9 +1,3 @@
-//! Contratos de calificaciones.
-//!
-//! La validación de forma vive aquí; el ciclo de vida, el tope de pesos, la
-//! ventana temporal y el régimen de calificación viven en `services/grading/`.
-//! Los decimales viajan como texto con 2 decimales (`"14.25"`), que es la
-//! precisión de `NUMERIC(4,2)` y lo que consume el frontend.
 
 pub mod annual;
 pub mod audit_summary;
@@ -36,11 +30,7 @@ use crate::models::_entities::{
 use crate::views::common::Page;
 use crate::views::enrollments::EnrollmentCourseSummary;
 
-// =============================================================================
-// Traducciones enum ↔ contrato
-// =============================================================================
 
-/// Traduce el estado de evaluación al vocabulario de la API.
 #[must_use]
 pub fn evaluation_status_to_str(status: EvaluationStatus) -> &'static str {
     match status {
@@ -51,7 +41,6 @@ pub fn evaluation_status_to_str(status: EvaluationStatus) -> &'static str {
     }
 }
 
-/// Traduce una letra EBRA al vocabulario de la API.
 #[must_use]
 pub fn qualitative_ebra_to_str(letter: QualitativeEbra) -> &'static str {
     match letter {
@@ -62,7 +51,6 @@ pub fn qualitative_ebra_to_str(letter: QualitativeEbra) -> &'static str {
     }
 }
 
-/// Traduce el progreso descriptivo al vocabulario de la API.
 #[must_use]
 pub fn descriptive_progress_to_str(progress: DescriptiveProgressType) -> &'static str {
     match progress {
@@ -72,11 +60,6 @@ pub fn descriptive_progress_to_str(progress: DescriptiveProgressType) -> &'stati
     }
 }
 
-/// Parsea el estado de evaluación recibido por la API.
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn parse_evaluation_status(raw: &str) -> Result<EvaluationStatus, String> {
     match raw {
         "draft" => Ok(EvaluationStatus::Draft),
@@ -89,11 +72,6 @@ pub fn parse_evaluation_status(raw: &str) -> Result<EvaluationStatus, String> {
     }
 }
 
-/// Parsea una letra EBRA (`E`, `B`, `R`, `A`).
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn parse_qualitative_ebra(raw: &str) -> Result<QualitativeEbra, String> {
     match raw {
         "E" => Ok(QualitativeEbra::E),
@@ -106,11 +84,6 @@ pub fn parse_qualitative_ebra(raw: &str) -> Result<QualitativeEbra, String> {
     }
 }
 
-/// Parsea el progreso descriptivo de Preescolar.
-///
-/// # Errors
-///
-/// Mensaje listo para `400 validation_error`.
 pub fn parse_descriptive_progress(raw: &str) -> Result<DescriptiveProgressType, String> {
     match raw {
         "initiated" => Ok(DescriptiveProgressType::Initiated),
@@ -122,7 +95,6 @@ pub fn parse_descriptive_progress(raw: &str) -> Result<DescriptiveProgressType, 
     }
 }
 
-/// Traduce el estado del resultado anual al vocabulario de la API.
 #[must_use]
 pub fn annual_status_to_str(status: AnnualResultStatus) -> &'static str {
     match status {
@@ -130,13 +102,11 @@ pub fn annual_status_to_str(status: AnnualResultStatus) -> &'static str {
         AnnualResultStatus::Promoted => "promoted",
         AnnualResultStatus::Passed => "passed",
         AnnualResultStatus::Failed => "failed",
-        // Variantes legacy del ENUM de BD: no se producen desde ADR-0021.
         AnnualResultStatus::InRemediation => "in_remediation",
         AnnualResultStatus::PassedRemediation => "passed_remediation",
     }
 }
 
-/// Traduce el literal final `A`–`E` de Primaria al vocabulario de la API.
 #[must_use]
 pub fn final_letter_to_str(letter: QualitativeFinalLetter) -> &'static str {
     match letter {
@@ -148,23 +118,17 @@ pub fn final_letter_to_str(letter: QualitativeFinalLetter) -> &'static str {
     }
 }
 
-/// Formatea un decimal con la precisión de la base (`NUMERIC` 2 decimales).
 #[must_use]
 pub fn decimal_string(value: Decimal) -> String {
     format!("{value:.2}")
 }
 
-// =============================================================================
-// Tipos compartidos
-// =============================================================================
 
-/// Resumen de lapso compartido por evaluaciones y resultados.
 #[derive(Debug, Clone, Serialize)]
 pub struct TermEvaluationSummary {
     pub id: uuid::Uuid,
     pub term_number: i16,
     pub name: Option<String>,
-    /// Estado del lapso para que la planilla distinga edición de solo lectura.
     pub is_open: bool,
     pub force_open: bool,
 }
@@ -181,7 +145,6 @@ impl From<&academic_terms::Model> for TermEvaluationSummary {
     }
 }
 
-/// Página de grading con la marca de acceso `via_homeroom_view`.
 #[derive(Serialize)]
 pub struct GradingPage<T> {
     #[serde(flatten)]
@@ -189,11 +152,6 @@ pub struct GradingPage<T> {
     pub via_homeroom_view: bool,
 }
 
-/// Contexto legible constante de una materia de curso: nombre de la materia,
-/// régimen de calificación de la etapa y curso (nivel + sección + año).
-///
-/// Las respuestas de notas y de resultados lo embeben de forma aditiva para que
-/// la UI nunca tenga que resolver UUIDs por su cuenta.
 #[derive(Debug, Clone, Default)]
 pub struct GradingContextIdentity {
     pub subject_name: Option<String>,

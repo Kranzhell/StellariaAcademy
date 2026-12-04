@@ -1,9 +1,3 @@
-//! Contratos de matrículas: DTOs de entrada y salida.
-//!
-//! Los enums de SeaORM se traducen a los valores estables de la base
-//! (`active`, `primary`, `withdrawn`, …) con helpers `*_to_str`/`parse_*`. La
-//! escala de calificación **no** se recibe ni se persiste: es derivada de la
-//! etapa del nivel del curso (`academic_level.grading_regime`).
 
 use chrono::NaiveDate;
 use loco_rs::model::query::PaginationQuery;
@@ -18,9 +12,6 @@ use crate::models::_entities::{
 
 use crate::views::academic_calendar::{regime_to_str, stage_to_str};
 
-// =============================================================================
-// Helpers enum <-> string
-// =============================================================================
 
 #[must_use]
 pub fn enrollment_status_to_str(status: EnrollmentStatus) -> &'static str {
@@ -35,11 +26,6 @@ pub fn enrollment_status_to_str(status: EnrollmentStatus) -> &'static str {
     }
 }
 
-/// Traduce el `status` de matrícula recibido por la API al enum de base.
-///
-/// # Errors
-///
-/// Cuando el valor no es un estado oficial.
 pub fn parse_enrollment_status(raw: &str) -> Result<EnrollmentStatus, String> {
     match raw.trim().to_lowercase().as_str() {
         "active" => Ok(EnrollmentStatus::Active),
@@ -63,11 +49,6 @@ pub fn teacher_role_to_str(role: TeacherAssignmentRole) -> &'static str {
     }
 }
 
-/// Traduce el `role` de asignación recibido por la API al enum de base.
-///
-/// # Errors
-///
-/// Cuando el valor no es un rol docente oficial.
 pub fn parse_teacher_role(raw: &str) -> Result<TeacherAssignmentRole, String> {
     match raw.trim().to_lowercase().as_str() {
         "primary" => Ok(TeacherAssignmentRole::Primary),
@@ -86,11 +67,6 @@ pub fn teacher_status_to_str(status: TeacherAssignmentStatus) -> &'static str {
     }
 }
 
-/// Traduce el `status` de asignación recibido por la API al enum de base.
-///
-/// # Errors
-///
-/// Cuando el valor no es un estado oficial.
 pub fn parse_teacher_status(raw: &str) -> Result<TeacherAssignmentStatus, String> {
     match raw.trim().to_lowercase().as_str() {
         "active" => Ok(TeacherAssignmentStatus::Active),
@@ -99,9 +75,6 @@ pub fn parse_teacher_status(raw: &str) -> Result<TeacherAssignmentStatus, String
     }
 }
 
-// =============================================================================
-// Validación de forma compartida
-// =============================================================================
 
 fn validate_report_order(order: Option<i32>) -> Result<(), String> {
     if let Some(order) = order
@@ -112,8 +85,6 @@ fn validate_report_order(order: Option<i32>) -> Result<(), String> {
     Ok(())
 }
 
-// `weekly_hours >= 0` se conserva: el default del esquema es 0 y hay materias
-// de Preescolar sin carga horaria numérica (ADR-0024). No se eleva a > 0.
 
 fn validate_code(code: Option<&str>) -> Result<(), String> {
     if let Some(code) = code {
@@ -160,26 +131,13 @@ fn validate_assignment_dates(
     Ok(())
 }
 
-/// Convierte el porcentaje recibido a `NUMERIC(5,2)` con dos decimales.
-///
-/// # Errors
-///
-/// Cuando el valor no es finito o está fuera de `0..=100`.
 pub fn workload_to_decimal(workload: f64) -> Result<sea_orm::prelude::Decimal, String> {
     validate_workload(Some(workload))?;
     let cents = (workload * 100.0).round();
     Ok(sea_orm::prelude::Decimal::new(cents as i64, 2))
 }
 
-// =============================================================================
-// Subjects
-// =============================================================================
 
-/// Payload de `POST /api/v1/subjects`.
-///
-/// La UI no envía `code`: el backend compone un mnemónico limpio desde el
-/// nombre y lo desambigua con sufijo numérico. Las etapas viajan en columnas
-/// explícitas; `applies_to_primary` es `true` por defecto.
 #[derive(Debug, Deserialize)]
 pub struct CreateSubjectRequest {
     pub code: Option<String>,
@@ -198,11 +156,6 @@ fn default_applies_to_primary() -> bool {
 }
 
 impl CreateSubjectRequest {
-    /// Valida la forma del payload de materia.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_code(self.code.as_deref())?;
         if !self.applies_to_preschool && !self.applies_to_primary {
@@ -213,8 +166,6 @@ impl CreateSubjectRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/subjects/{id}`. Todos los campos son opcionales;
-/// el servicio exige al menos uno. `code: ""` limpia el código.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateSubjectRequest {
     pub code: Option<String>,
@@ -226,11 +177,6 @@ pub struct UpdateSubjectRequest {
 }
 
 impl UpdateSubjectRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.code.is_none()
             && self.name.is_none()
@@ -283,36 +229,22 @@ impl From<subjects::Model> for SubjectResponse {
     }
 }
 
-/// Query string de `GET /api/v1/subjects`.
-///
-/// `stage` filtra en SQL por `applies_to_preschool` / `applies_to_primary`.
 #[derive(Debug, Deserialize)]
 pub struct ListSubjectsQuery {
     pub is_specialty: Option<bool>,
     pub stage: Option<String>,
-    /// Búsqueda parcial por nombre o código de la materia.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Courses
-// =============================================================================
 
-/// Payload de `POST /api/v1/courses`.
-///
-/// La letra de la sección **no** se recibe: el servicio la calcula dentro de la
-/// transacción a partir de las secciones hermanas del mismo año y nivel
-/// (`U` para la primera, luego `A`..`Z`).
 #[derive(Debug, Deserialize)]
 pub struct CreateCourseRequest {
     pub school_year_id: Uuid,
     pub academic_level_id: Uuid,
     pub homeroom_teacher_id: Option<Uuid>,
-    /// Docente auxiliar / asistente del aula (sin acceso a notas).
     pub assistant_teacher_id: Option<Uuid>,
-    /// Docente suplente / secundario del aula (sin acceso a notas).
     pub substitute_teacher_id: Option<Uuid>,
     #[serde(default = "default_capacity")]
     pub max_capacity: i32,
@@ -323,11 +255,6 @@ fn default_capacity() -> i32 {
 }
 
 impl CreateCourseRequest {
-    /// Valida la forma del payload de curso.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.max_capacity <= 0 {
             return Err("max_capacity must be greater than zero".to_string());
@@ -336,11 +263,6 @@ impl CreateCourseRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/courses/{id}`.
-///
-/// Los tres docentes del equipo de aula son tri-estado: ausente conserva,
-/// `null` desvincula y un UUID fija el docente. La sección no se edita a mano:
-/// la gobierna la numeración automática del servicio.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateCourseRequest {
     #[serde(default, deserialize_with = "deserialize_optional_uuid")]
@@ -360,11 +282,6 @@ where
 }
 
 impl UpdateCourseRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.homeroom_teacher_id.is_none()
             && self.assistant_teacher_id.is_none()
@@ -430,32 +347,19 @@ pub struct CourseResponse {
     pub assistant_teacher_id: Option<Uuid>,
     pub substitute_teacher_id: Option<Uuid>,
     pub max_capacity: i32,
-    /// Régimen de calificación derivado de la etapa del nivel; nunca se elige
-    /// en el formulario.
     pub grading_regime: String,
     pub school_year: Option<SchoolYearSummary>,
     pub academic_level: AcademicLevelSummary,
-    /// Docente de Aula / Profesor Guía con su nombre legible: la UI nunca
-    /// muestra el UUID crudo.
     pub homeroom_teacher: Option<EmployeeSummary>,
-    /// Docente auxiliar / asistente del aula (sin acceso a notas).
     pub assistant_teacher: Option<EmployeeSummary>,
-    /// Docente suplente / secundario del aula (sin acceso a notas).
     pub substitute_teacher: Option<EmployeeSummary>,
-    /// Matrículas vivas del curso. Solo se rellena en `GET /courses`; se omite
-    /// en el detalle y en el alta para conservar esos contratos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enrolled_count: Option<u64>,
-    /// Curso del que se heredó el pensum al abrir esta sección, si hubo.
     pub copied_from_course_id: Option<Uuid>,
-    /// Cantidad de materias copiadas desde `copied_from_course_id`.
     pub copied_course_subjects: usize,
-    /// Cantidad de materias del catálogo enlazadas automáticamente al crear el
-    /// curso (cuando no había pensum que heredar).
     pub populated_course_subjects: usize,
 }
 
-/// Equipo de aula de un curso, enriquecido con nombres legibles.
 #[derive(Debug, Default, Serialize)]
 pub struct CourseTeam {
     pub homeroom: Option<EmployeeSummary>,
@@ -494,28 +398,17 @@ impl CourseResponse {
     }
 }
 
-/// Query string de `GET /api/v1/courses`.
 #[derive(Debug, Deserialize)]
 pub struct ListCoursesQuery {
     pub school_year_id: Option<Uuid>,
     pub academic_level_id: Option<Uuid>,
     pub homeroom_teacher_id: Option<Uuid>,
-    /// Búsqueda parcial por nivel académico o sección.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Course subjects
-// =============================================================================
 
-/// Payload de `POST /api/v1/courses/{course_id}/subjects`.
-///
-/// `teacher_employee_id` es opcional: si viene, se crea la asignación explícita
-/// con `teacher_role` (default `primary`). Si no viene y el curso es de
-/// Preescolar/Primaria con materia regular y Docente de Aula, el servicio
-/// auto-asigna al docente de aula.
 #[derive(Debug, Deserialize)]
 pub struct CreateCourseSubjectRequest {
     pub subject_id: Uuid,
@@ -527,11 +420,6 @@ pub struct CreateCourseSubjectRequest {
 }
 
 impl CreateCourseSubjectRequest {
-    /// Valida la forma del payload de materia de curso.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.weekly_hours < 0 {
             return Err("weekly_hours must be zero or greater".to_string());
@@ -547,7 +435,6 @@ impl CreateCourseSubjectRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/courses/{course_id}/subjects/{course_subject_id}`.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateCourseSubjectRequest {
     pub weekly_hours: Option<i16>,
@@ -555,11 +442,6 @@ pub struct UpdateCourseSubjectRequest {
 }
 
 impl UpdateCourseSubjectRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.weekly_hours.is_none() && self.report_card_order.is_none() {
             return Err("at least one field must be provided".to_string());
@@ -599,7 +481,6 @@ pub struct CourseSubjectResponse {
     pub subject_id: Uuid,
     pub weekly_hours: i16,
     pub report_card_order: Option<i32>,
-    /// Régimen derivado del curso → nivel → etapa.
     pub grading_regime: String,
     pub subject: SubjectSummary,
 }
@@ -626,14 +507,12 @@ impl CourseSubjectResponse {
     }
 }
 
-/// Resumen de materia de curso embebido en una asignación docente.
 #[derive(Debug, Serialize)]
 pub struct CourseSubjectSummary {
     pub id: Uuid,
     pub course_id: Uuid,
     pub subject_id: Uuid,
     pub subject_name: Option<String>,
-    /// Curso al que pertenece la materia, con nivel y año legibles.
     pub course: Option<EnrollmentCourseSummary>,
 }
 
@@ -654,11 +533,7 @@ impl CourseSubjectSummary {
     }
 }
 
-// =============================================================================
-// Teacher assignments
-// =============================================================================
 
-/// Payload de `POST /api/v1/teacher-assignments`.
 #[derive(Debug, Deserialize)]
 pub struct CreateTeacherAssignmentRequest {
     pub course_subject_id: Uuid,
@@ -671,11 +546,6 @@ pub struct CreateTeacherAssignmentRequest {
 }
 
 impl CreateTeacherAssignmentRequest {
-    /// Valida la forma del payload de asignación docente.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if let Some(role) = self.role.as_deref() {
             parse_teacher_role(role)?;
@@ -688,7 +558,6 @@ impl CreateTeacherAssignmentRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/teacher-assignments/{id}`.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateTeacherAssignmentRequest {
     pub role: Option<String>,
@@ -699,11 +568,6 @@ pub struct UpdateTeacherAssignmentRequest {
 }
 
 impl UpdateTeacherAssignmentRequest {
-    /// Valida que haya al menos un campo y la forma de los presentes.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.role.is_none()
             && self.status.is_none()
@@ -789,22 +653,16 @@ impl TeacherAssignmentResponse {
     }
 }
 
-/// Query string de `GET /api/v1/teacher-assignments`.
 #[derive(Debug, Deserialize)]
 pub struct ListTeacherAssignmentsQuery {
     pub course_subject_id: Option<Uuid>,
     pub employee_id: Option<Uuid>,
-    /// Búsqueda parcial por docente (nombre, apellido o código) o materia.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-// =============================================================================
-// Specialist assignments (especialista del año)
-// =============================================================================
 
-/// Payload de `POST /api/v1/specialist-assignments`.
 #[derive(Debug, Deserialize)]
 pub struct CreateSpecialistAssignmentRequest {
     pub school_year_id: Uuid,
@@ -812,17 +670,14 @@ pub struct CreateSpecialistAssignmentRequest {
     pub employee_id: Uuid,
 }
 
-/// Query string de `GET /api/v1/specialist-assignments`.
 #[derive(Debug, Deserialize)]
 pub struct ListSpecialistAssignmentsQuery {
     pub school_year_id: Option<Uuid>,
-    /// Búsqueda parcial por docente (nombre, apellido o código) o materia.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-/// Query string de `DELETE /api/v1/specialist-assignments`.
 #[derive(Debug, Deserialize)]
 pub struct DeleteSpecialistAssignmentQuery {
     pub school_year_id: Uuid,
@@ -830,34 +685,22 @@ pub struct DeleteSpecialistAssignmentQuery {
     pub employee_id: Uuid,
 }
 
-/// Query string de `GET /api/v1/specialist-assignments/available-teachers`.
 #[derive(Debug, Deserialize)]
 pub struct AvailableTeachersQuery {
     pub school_year_id: Uuid,
-    /// `homeroom` o `specialist`; ambos usan la misma unión de exclusiones.
     #[serde(rename = "for")]
     pub for_role: Option<String>,
-    /// Curso en edición: su Docente Guía actual sigue siendo elegible.
     pub exclude_course_id: Option<Uuid>,
 }
 
-/// Especialista del año agrupado por `(materia, docente)`.
 #[derive(Debug, Serialize)]
 pub struct SpecialistAssignmentResponse {
     pub subject: SubjectSummary,
     pub employee: EmployeeSummary,
-    /// Cantidad de cursos/secciones del año que atiende.
     pub course_subjects: usize,
 }
 
-// =============================================================================
-// Enrollments
-// =============================================================================
 
-/// Payload de `POST /api/v1/enrollments`.
-///
-/// `school_year_id` es opcional: se deriva del curso. Si se envía, debe
-/// coincidir con el año del curso.
 #[derive(Debug, Deserialize)]
 pub struct CreateEnrollmentRequest {
     pub student_id: Uuid,
@@ -870,17 +713,10 @@ pub struct CreateEnrollmentRequest {
 pub struct UpdateEnrollmentRequest {
     pub status: Option<String>,
     pub withdrawal_date: Option<NaiveDate>,
-    /// Motivo opcional de retiro/traslado/cancelación; se audita, no se persiste
-    /// en `enrollments` (ADR-0027).
     pub reason: Option<String>,
 }
 
 impl UpdateEnrollmentRequest {
-    /// Valida que haya al menos un campo y el estado sea oficial.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.status.is_none() && self.withdrawal_date.is_none() {
             return Err("at least one field must be provided".to_string());
@@ -899,16 +735,11 @@ impl UpdateEnrollmentRequest {
     }
 }
 
-/// Payload de `PATCH /api/v1/enrollments/{id}/section` (ADR-0027).
 #[derive(Debug, Deserialize)]
 pub struct ChangeSectionRequest {
     pub course_id: Uuid,
 }
 
-/// Payload de `POST /api/v1/enrollments/promote-batch` (ADR-0025).
-///
-/// `enrollment_ids` es la selección revisada en la UI. Si se omite, se toman
-/// todas las matrículas promocionables del curso de origen.
 #[derive(Debug, Deserialize)]
 pub struct PromoteBatchRequest {
     pub source_course_id: Uuid,
@@ -917,11 +748,6 @@ pub struct PromoteBatchRequest {
 }
 
 impl PromoteBatchRequest {
-    /// Valida que los cursos origen y destino sean distintos.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         if self.source_course_id == self.target_course_id {
             return Err("source_course_id and target_course_id must differ".to_string());
@@ -930,8 +756,6 @@ impl PromoteBatchRequest {
     }
 }
 
-/// Resumen de la promoción en lote. Idempotente: un reintento devuelve
-/// `created = 0` y cuenta los ya matriculados en `skipped_already_enrolled`.
 #[derive(Debug, Serialize)]
 pub struct PromoteBatchResponse {
     pub created: u64,
@@ -974,9 +798,7 @@ pub struct EnrollmentCourseSummary {
     pub section: String,
     pub school_year_id: Uuid,
     pub academic_level_id: Uuid,
-    /// Nivel académico legible (p. ej. `4.to Grado`).
     pub academic_level_name: Option<String>,
-    /// Año escolar legible (p. ej. `Año Escolar 2026-2027`).
     pub school_year_name: Option<String>,
 }
 
@@ -1038,14 +860,12 @@ impl EnrollmentResponse {
     }
 }
 
-/// Query string de `GET /api/v1/enrollments`.
 #[derive(Debug, Deserialize)]
 pub struct ListEnrollmentsQuery {
     pub student_id: Option<Uuid>,
     pub school_year_id: Option<Uuid>,
     pub course_id: Option<Uuid>,
     pub status: Option<String>,
-    /// Búsqueda parcial por nombre, apellido, documento o código del estudiante.
     pub q: Option<String>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,

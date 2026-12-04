@@ -74,13 +74,6 @@ const MAPPING_LABEL: Readonly<Record<string, string>> = {
   override: 'Ajuste manual',
 };
 
-// =============================================================================
-// PromoteYearDialogComponent (ADR-0027)
-// =============================================================================
-// Paso 2 del flujo de fin de año: una vez clonada la estructura, mueve a todo
-// el plantel al año nuevo. La tabla se agrupa por curso destino y permite
-// revisar el reparto de los niveles partidos en A/B antes de confirmar.
-// =============================================================================
 
 @Component({
   selector: 'stl-promote-year-dialog',

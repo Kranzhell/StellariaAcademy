@@ -1,7 +1,3 @@
-//! Queries de matrículas: cursos.
-//!
-//! Solo consultas y scopes tipados. La auto-asignación del Docente de Aula y
-//! la validación de año cerrado viven en `services/enrollments/courses.rs`.
 
 pub use super::_entities::courses::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -29,11 +25,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca un curso activo (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrado.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -42,11 +33,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca un curso activo junto con su nivel académico.
-    ///
-    /// # Errors
-    ///
-    /// Cuando el curso no existe, está borrado o su nivel no está disponible.
     pub async fn find_active_with_level(
         db: &impl ConnectionTrait,
         id: Uuid,
@@ -60,12 +46,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista cursos activos con su nivel, paginados y filtrables por año,
-    /// nivel y docente de aula. `q` filtra por nombre del nivel o sección.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_with_level(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -98,8 +78,6 @@ impl Model {
         if let Some(visible_course_ids) = visible_course_ids {
             select = select.filter(Column::Id.is_in(visible_course_ids.to_vec()));
         }
-        // Orden pedagógico estable entre páginas: etapa → nivel → sección.
-        // `stage_order` es la columna canónica del catálogo (ADR-0024).
         select = select
             .order_by_asc(academic_levels::Column::StageOrder)
             .order_by_asc(academic_levels::Column::LevelNumber)
@@ -108,14 +86,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista los cursos activos de un `(año, nivel)`, ordenados por id.
-    ///
-    /// Es la vista estable que usan la numeración de secciones y la herencia
-    /// de pensum entre secciones hermanas.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_year_and_level(
         db: &impl ConnectionTrait,
         school_year_id: Uuid,
@@ -130,14 +100,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista los cursos activos de un año escolar, ordenados por id.
-    ///
-    /// La usan la auto-población del pensum, la propagación de materias y las
-    /// reglas de exclusividad docente del año.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_year(
         db: &impl ConnectionTrait,
         school_year_id: Uuid,
@@ -150,15 +112,6 @@ impl Model {
             .await?)
     }
 
-    /// Igual que [`Self::list_active_for_year_and_level`], pero bloquea las
-    /// filas con `FOR UPDATE` para serializar la numeración de secciones.
-    ///
-    /// El orden fijo por `id` evita interbloqueos entre transacciones
-    /// concurrentes que tocan las mismas secciones.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn lock_active_for_year_and_level(
         db: &impl ConnectionTrait,
         school_year_id: Uuid,

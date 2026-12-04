@@ -66,14 +66,12 @@ export class EnrollmentDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  // ── Estado del modal editar status (state machine) ─────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFormId = 'edit-enrollment-form';
 
-  /// Solo las transiciones que el backend acepta desde el estado actual.
   protected readonly statusOptions = computed<SelectOption[]>(() => {
     const current = this.enrollmentData()?.status ?? '';
     return (ALLOWED_TRANSITIONS[current] ?? []).map((status) => ({
@@ -82,7 +80,6 @@ export class EnrollmentDetailComponent {
     }));
   });
 
-  /// Un estado final no admite cambios: se oculta la acción.
   protected readonly isTerminal = computed(() => {
     const current = this.enrollmentData()?.status as EnrollmentStatus | undefined;
     return current !== undefined && TERMINAL_STATUSES.includes(current);
@@ -93,7 +90,6 @@ export class EnrollmentDetailComponent {
     withdrawal_date: new FormControl('', { nonNullable: true }),
   });
 
-  // ── Estado del confirm delete ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -152,7 +148,6 @@ export class EnrollmentDetailComponent {
     return this.enrollmentData()?.course?.section ?? '—';
   }
 
-  // ── Editar (PATCH status, máquina de estados) ───────────
 
   protected openEditDialog(): void {
     const e = this.enrollmentData();
@@ -198,7 +193,6 @@ export class EnrollmentDetailComponent {
       });
   }
 
-  // ── Eliminar ──────────────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteOpen.set(true);

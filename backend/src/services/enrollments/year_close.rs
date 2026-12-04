@@ -1,15 +1,3 @@
-//! Proyección set-based del cierre de año (ADR-0025).
-//!
-//! Calcula una sola vez qué matrículas `active` se resolverán como
-//! `promoted`/`repeating`/`graduated`, qué estudiantes de Primaria no tienen
-//! literal integral completo y qué advertencias debe mostrar el checklist.
-//! El mismo resultado alimenta `GET /school-years/{id}/close-impact` y la
-//! transacción que cierra el año, para que lo anunciado y lo aplicado no
-//! puedan divergir.
-//!
-//! Todas las consultas son agregadas: cursos, niveles, matrículas, resultados
-//! de lapso, notas y personas se precargan en `HashMap`s. Cero consultas por
-//! estudiante.
 
 use std::collections::{HashMap, HashSet};
 
@@ -34,12 +22,9 @@ use crate::{
     },
 };
 
-/// Motivo por el que un estudiante no tiene literal integral completo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UnresolvedReason {
-    /// Falta el resultado de algún lapso de alguna materia.
     MissingTermResults,
-    /// Los tres lapsos están completos pero no hay notas EBRA válidas.
     NoValidGrades,
 }
 
@@ -53,7 +38,6 @@ impl UnresolvedReason {
     }
 }
 
-/// Entrada acotada del checklist para un estudiante sin evaluar.
 #[derive(Debug)]
 pub(crate) struct UnresolvedEnrollment {
     pub enrollment_id: Uuid,
@@ -61,8 +45,6 @@ pub(crate) struct UnresolvedEnrollment {
     pub reason: UnresolvedReason,
 }
 
-/// Resultado de la proyección de cierre. `resolutions` se aplica dentro de la
-/// transacción que cierra el año (bloque 6).
 #[derive(Debug, Default)]
 pub(crate) struct YearCloseProjection {
     pub open_terms: u64,
@@ -76,12 +58,6 @@ pub(crate) struct YearCloseProjection {
     pub resolutions: Vec<(Uuid, EnrollmentStatus)>,
 }
 
-/// Proyecta el cierre de un año sin mutar nada.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta. Un año sin matrículas `active` produce una
-/// proyección vacía, no un error.
 pub(crate) async fn project(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -245,8 +221,6 @@ pub(crate) async fn project(
         } else {
             None
         };
-        // El literal de Primaria debe ser `A`–`E`; si la escala produce otra
-        // cosa, se trata como ausente y se reporta en el checklist.
         let letter = letter.filter(|raw| matches!(raw.as_str(), "A" | "B" | "C" | "D" | "E"));
         let reason = if !complete {
             Some(UnresolvedReason::MissingTermResults)
@@ -301,15 +275,6 @@ pub(crate) async fn project(
     Ok(projection)
 }
 
-/// Aplica la proyección dentro de la transacción que cierra el año.
-///
-/// Es un `UPDATE` por matrícula resuelta, sin `SELECT` previo: la fila ya fue
-/// leída por [`project`] y toda la operación comparte transacción con el
-/// cambio de estado del año.
-///
-/// # Errors
-///
-/// Cuando falla alguna escritura o la traza de auditoría.
 pub(crate) async fn apply(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,

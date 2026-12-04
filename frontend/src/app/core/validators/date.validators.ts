@@ -1,14 +1,6 @@
-// =============================================================================
-// Validadores de fecha compartidos (ADR-0024)
-// =============================================================================
-// Todas las fechas del contrato HTTP son ISO `YYYY-MM-DD`. Los validadores
-// trabajan sobre cadenas y calculan edades con fecha de referencia opcional
-// (por ejemplo, `hired_on` para empleados).
-// =============================================================================
 
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-/** Parsea un ISO estricto sin pasar por el constructor local de `Date`. */
 export function parseIsoDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [year, month, day] = value.split('-').map(Number);
@@ -23,7 +15,6 @@ export function parseIsoDate(value: unknown): Date | null {
   return date;
 }
 
-/** Edad cumplida en `reference`; nunca negativa. */
 export function ageOn(birth: Date, reference: Date): number {
   let age = reference.getFullYear() - birth.getFullYear();
   const monthDelta = reference.getMonth() - birth.getMonth();
@@ -33,14 +24,12 @@ export function ageOn(birth: Date, reference: Date): number {
   return age;
 }
 
-/** `end` debe ser estrictamente posterior a `start`. */
 export function isStrictDateOrder(start: string, end: string): boolean {
   const a = parseIsoDate(start);
   const b = parseIsoDate(end);
   return a !== null && b !== null && b > a;
 }
 
-/** La fecha debe estar dentro del rango `[start, end]` del año escolar. */
 export function isDateWithinRange(date: string, start: string, end: string): boolean {
   const value = parseIsoDate(date);
   const from = parseIsoDate(start);
@@ -48,7 +37,6 @@ export function isDateWithinRange(date: string, start: string, end: string): boo
   return value !== null && from !== null && until !== null && value >= from && value <= until;
 }
 
-/** Fecha nunca futura. */
 export function notFutureValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
@@ -60,10 +48,6 @@ export function notFutureValidator(): ValidatorFn {
   };
 }
 
-/**
- * Rango de edad en años cumplidos. `referenceControlName` permite usar la
- * fecha de contratación/ingreso; si no existe o está vacía, se usa hoy.
- */
 export function ageRangeValidator(
   minYears: number,
   maxYears: number,
@@ -84,7 +68,6 @@ export function ageRangeValidator(
   };
 }
 
-/** La fecha no puede superar `hoy + monthsAhead` (por defecto, un año). */
 export function maxFutureDateValidator(monthsAhead = 12): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
@@ -97,7 +80,6 @@ export function maxFutureDateValidator(monthsAhead = 12): ValidatorFn {
   };
 }
 
-/** Orden estricto entre el control `startName` y el control que se valida. */
 export function dateOrderValidator(startName: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;

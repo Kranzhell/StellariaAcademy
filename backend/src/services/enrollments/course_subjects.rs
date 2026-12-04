@@ -1,13 +1,3 @@
-//! Casos de uso de matrículas: materias de un curso.
-//!
-//! Auto-asignación del Docente de Aula: al agregar una materia regular
-//! (`is_specialty = false`) a un curso de Preescolar/Primaria con
-//! `homeroom_teacher_id`, se crea su asignación `primary` activa salvo que el
-//! payload traiga un docente explícito. Las materias de especialidad se
-//! auto-asignan al especialista vigente del año, si ya existe.
-//!
-//! El pensum se administra por materia y etapa (no por excepción de curso): la
-//! UI ya no crea, edita ni quita materias desde el detalle del curso.
 
 use loco_rs::prelude::*;
 use sea_orm::{
@@ -43,20 +33,6 @@ use crate::{
     },
 };
 
-/// Agrega una materia al curso.
-///
-/// Las materias regulares se auto-asignan al Docente de Aula del curso
-/// (Preescolar/Primaria). Las de especialidad se auto-asignan al especialista
-/// vigente del año, si ya existe; un docente explícito sobre una especialidad
-/// valida las reglas B y C del año.
-///
-/// # Errors
-///
-/// `404` si el curso o la materia no existen; `409 school_year_closed`;
-/// `409 course_subject_already_in_course`; `409 employee_not_active` /
-/// `409 employee_not_eligible_for_teaching` si el docente explícito no es válido;
-/// `409 teacher_already_assigned_in_year` / `409 specialty_already_assigned_in_year`
-/// si el docente explícito rompe la exclusividad del año.
 pub async fn create(
     ctx: &AppContext,
     course_id: Uuid,
@@ -82,9 +58,6 @@ pub async fn create(
     let txn = begin_txn(ctx).await?;
     ensure_year_open(&txn, course.school_year_id).await?;
     if subject.is_specialty {
-        // El especialista del año se resuelve con el año bloqueado: la
-        // asignación automática y las reglas B/C se serializan con el resto de
-        // escrituras del año.
         lock_school_year(&txn, course.school_year_id).await?;
         if let Some(employee) = explicit_employee.as_ref()
             && explicit_role == TeacherAssignmentRole::Primary
@@ -142,12 +115,6 @@ pub async fn create(
     ))
 }
 
-/// Lista las materias activas del curso, paginadas. Con `visible` (docente)
-/// fuera de su alcance responde `404`.
-///
-/// # Errors
-///
-/// `404` si el curso no existe, está borrado o queda fuera del alcance docente.
 pub async fn list(
     ctx: &AppContext,
     course_id: Uuid,
@@ -164,11 +131,6 @@ pub async fn list(
     }))
 }
 
-/// Devuelve una materia activa del curso.
-///
-/// # Errors
-///
-/// `404` si el curso o la materia de curso no existen.
 pub async fn get(
     ctx: &AppContext,
     course_id: Uuid,
@@ -184,11 +146,6 @@ pub async fn get(
     ))
 }
 
-/// Edita las horas semanales y el orden de boletín de una materia del curso.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`.
 pub async fn update(
     ctx: &AppContext,
     course_id: Uuid,
@@ -220,12 +177,6 @@ pub async fn update(
     ))
 }
 
-/// Aplica soft-delete a una materia del curso e inactiva sus asignaciones
-/// docentes activas.
-///
-/// # Errors
-///
-/// `404` si no existe; `409 school_year_closed`.
 pub async fn delete(ctx: &AppContext, course_id: Uuid, course_subject_id: Uuid) -> Result<()> {
     let (course, _level) = load_course_with_level(&ctx.db, course_id).await?;
     ensure_year_open(&ctx.db, course.school_year_id).await?;
@@ -242,7 +193,6 @@ pub async fn delete(ctx: &AppContext, course_id: Uuid, course_subject_id: Uuid) 
     Ok(())
 }
 
-/// Inserta la fila de `course_subjects` y traduce el índice único.
 async fn insert_row(
     txn: &DatabaseTransaction,
     course_id: Uuid,
@@ -267,8 +217,6 @@ async fn insert_row(
     .map_err(map_course_subject_unique)
 }
 
-/// Auto-asigna el Docente de Aula del curso a una materia regular recién
-/// agregada (solo Preescolar/Primaria).
 async fn auto_assign_homeroom(
     txn: &DatabaseTransaction,
     course: &courses::Model,
@@ -287,8 +235,6 @@ async fn auto_assign_homeroom(
     Ok(())
 }
 
-/// Auto-asigna la materia a su Docente de Aula (regular) o al especialista
-/// vigente del año (especialidad), sin duplicar titulares.
 #[allow(clippy::too_many_arguments)]
 async fn auto_assign_subject(
     txn: &DatabaseTransaction,
@@ -305,7 +251,6 @@ async fn auto_assign_subject(
         .await
 }
 
-/// Inactiva asignaciones activas y aplica soft-delete a una materia de curso.
 pub(crate) async fn soft_delete(
     txn: &DatabaseTransaction,
     model: Model,

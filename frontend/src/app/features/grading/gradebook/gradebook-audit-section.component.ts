@@ -2,7 +2,6 @@ import { Component, input } from '@angular/core';
 
 import { GradebookResponse } from '@features/grading/grading.types';
 
-/** Planilla de una materia en modo auditoría (solo lectura). */
 export interface AuditSection {
   readonly courseSubjectId: string;
   readonly label: string;

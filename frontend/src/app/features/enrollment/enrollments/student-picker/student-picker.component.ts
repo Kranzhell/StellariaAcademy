@@ -18,18 +18,6 @@ import { Page } from '@features/enrollment/enrollment.types';
 import { IconComponent } from '@shared/icon/icon.component';
 import { SpinnerComponent } from '@shared/spinner/spinner.component';
 
-// =============================================================================
-// StudentPickerComponent
-// =============================================================================
-// Buscador ligero de estudiantes para el alta de matrículas. A diferencia de
-// <stl-person-lookup> NO consulta /people/search (que exige cédula y bloquea a
-// quien ya es estudiante): llama a GET /students?q= y encuentra por nombre,
-// apellido, código EST-#### o documento. Los niños sin cédula aparecen igual.
-//
-// Expone ControlValueAccessor para enchufarse directamente al control
-// `student_id` del formulario de matrícula. Accesible: combobox con listbox,
-// navegación por flechas/Enter/Escape y estados de carga/vacío/error LAN.
-// =============================================================================
 
 type PickerState = 'idle' | 'searching' | 'results' | 'empty' | 'error';
 

@@ -1,6 +1,3 @@
-//! Alta completa de estudiante: persona, representantes y matrícula en una
-//! sola transacción. Cualquier fallo (cupo, cédula duplicada, dos primarios, …)
-//! hace que el `drop` de la transacción revierta **todo** lo insertado antes.
 
 use std::collections::HashSet;
 
@@ -23,17 +20,6 @@ use crate::{
     },
 };
 
-/// Crea estudiante + representantes + matrícula de forma atómica.
-///
-/// # Errors
-///
-/// `400 validation_error` (validado en el controlador); `404 not_found` si un
-/// `person_id`/`guardian_id`/curso no existe; `409` con los códigos de cada
-/// paso: `person_document_taken`, `guardian_document_taken`,
-/// `person_already_student`, `student_code_taken`, `student_guardian_exists`,
-/// `duplicate_primary_guardian`, `course_capacity_exceeded`,
-/// `student_already_enrolled_in_year`, `student_already_enrolled_in_course`,
-/// `school_year_closed`.
 pub async fn create(
     ctx: &AppContext,
     req: &CreateStudentFullRequest,
@@ -42,11 +28,9 @@ pub async fn create(
     let today = chrono::Local::now().date_naive();
     let txn = ctx.db.begin().await?;
 
-    // Paso 1: el estudiante (incluye su persona y el código EST-####).
     let (student, _student_person_id) =
         students_service::create_in_txn(&txn, &req.student, now).await?;
 
-    // Paso 2: cada representante del payload.
     let mut seen: HashSet<Uuid> = HashSet::new();
     let mut has_primary = false;
     let mut link_responses = Vec::with_capacity(req.guardians.len());
@@ -86,8 +70,6 @@ pub async fn create(
         link_responses.push(StudentGuardianResponse::from(&link));
     }
 
-    // Paso 3: la matrícula, reutilizando la lógica del alta suelta dentro de
-    // la MISMA transacción (año abierto, FOR UPDATE del curso y cupos).
     let enrollment_id = match req.enrollment.as_ref() {
         Some(input) => {
             let created = enrollments::create_in_txn(
@@ -106,7 +88,6 @@ pub async fn create(
 
     txn.commit().await?;
 
-    // El alta compuesta la ejecuta un rol global: sin recorte por docente.
     let student_response = students_service::get(ctx, student.id, None).await?;
     let enrollment_response = match enrollment_id {
         Some(id) => Some(enrollments::get(ctx, id, None).await?),
@@ -119,8 +100,6 @@ pub async fn create(
     })
 }
 
-/// Resuelve el representante de una entrada del payload según la variante:
-/// `guardian_id` existente, `person_id` reutilizable o `person` nueva.
 async fn resolve_guardian(
     txn: &DatabaseTransaction,
     input: &FullGuardianInput,
@@ -137,8 +116,6 @@ async fn resolve_guardian(
             let person = input.person.as_ref().ok_or_else(|| {
                 errors::validation_error("a guardian needs guardian_id, person_id or person")
             })?;
-            // Un documento duplicado aquí debe decir `guardian_document_taken`,
-            // no el código genérico de persona.
             people_service::create_in_txn_with_code(txn, person, now, "guardian_document_taken")
                 .await?
                 .id

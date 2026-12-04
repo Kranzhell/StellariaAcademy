@@ -1,9 +1,3 @@
-//! Motor Typst embebido: compila la plantilla del boletín en memoria.
-//!
-//! No hay procesos hijos, Chromium, `lopdf` ni acceso a disco en caliente:
-//! fuentes (Carlito) se incrustan en el binario y se sirven desde un
-//! `World` determinista. Los datos viajan como JSON por una ruta virtual
-//! (`/data.json`), de modo que no hay que escapar literales de Typst.
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -18,9 +12,6 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
-// Rutas ancladas en `CARGO_MANIFEST_DIR` (= `backend/`): siguen siendo
-// relativas al crate en tiempo de compilación, pero no se rompen si este
-// módulo se reubica dentro de `src/`. Los bytes quedan embebidos en el binario.
 const TEMPLATE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/assets/templates/boletin.typ"
@@ -53,9 +44,6 @@ fn virtual_file(path: &str) -> FileId {
 static MAIN_FILE: LazyLock<FileId> = LazyLock::new(|| virtual_file("/boletin.typ"));
 static DATA_FILE: LazyLock<FileId> = LazyLock::new(|| virtual_file("/data.json"));
 
-/// Recursos inmutables compartidos por todas las compilaciones. Se construyen
-/// una sola vez: la plantilla no se reparsea ni las fuentes se reindexan en
-/// cada boletín. Los datos del lote siguen siendo específicos de cada request.
 static LIBRARY: LazyLock<LazyHash<Library>> = LazyLock::new(|| LazyHash::new(Library::default()));
 static FONTS: LazyLock<Vec<Font>> = LazyLock::new(|| {
     FONT_BYTES
@@ -67,14 +55,12 @@ static FONT_BOOK: LazyLock<LazyHash<FontBook>> =
     LazyLock::new(|| LazyHash::new(FontBook::from_fonts(FONTS.iter())));
 static MAIN_SOURCE: LazyLock<Source> = LazyLock::new(|| Source::detached(TEMPLATE));
 
-/// Mundo determinista con los únicos tres archivos que la plantilla consume.
 struct EmbeddedWorld {
     library: LazyHash<Library>,
     book: LazyHash<FontBook>,
     fonts: Vec<Font>,
     main: Source,
     data: Bytes,
-    /// Logo del plantel, servido desde el mismo `Arc` que la caché HTTP.
     logo: Option<(FileId, Bytes)>,
     today: Datetime,
 }
@@ -154,11 +140,6 @@ impl World for EmbeddedWorld {
     }
 }
 
-/// Compila el boletín y devuelve los bytes del PDF.
-///
-/// # Errors
-///
-/// Mensaje diagnóstico cuando la compilación Typst o la exportación PDF falla.
 pub fn render_pdf(
     data_json: String,
     today: chrono::NaiveDate,

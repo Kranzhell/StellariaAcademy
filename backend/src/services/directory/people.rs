@@ -1,4 +1,3 @@
-//! Casos de uso del directorio: personas.
 
 use loco_rs::model::query::PaginationQuery;
 use loco_rs::prelude::*;
@@ -26,12 +25,6 @@ use crate::{
     },
 };
 
-/// Crea una persona suelta. El documento se normaliza según su tipo.
-///
-/// # Errors
-///
-/// `400` si el documento no es válido; `409 person_document_taken` si el
-/// documento activo ya existe.
 pub async fn create(ctx: &AppContext, req: &PersonInput) -> Result<PersonResponse> {
     let now: DateTimeWithTimeZone = chrono::Utc::now().into();
     let txn = ctx.db.begin().await?;
@@ -40,15 +33,6 @@ pub async fn create(ctx: &AppContext, req: &PersonInput) -> Result<PersonRespons
     Ok(PersonResponse::from(&model))
 }
 
-/// Crea una persona dentro de una transacción abierta.
-///
-/// Compartida por el alta suelta y por las altas de empleado/estudiante/
-/// representante que aceptan `person` anidada.
-///
-/// # Errors
-///
-/// `400` si el documento no es válido; `409 person_document_taken` si el
-/// documento activo ya existe.
 pub(crate) async fn create_in_txn(
     txn: &sea_orm::DatabaseTransaction,
     req: &PersonInput,
@@ -57,14 +41,6 @@ pub(crate) async fn create_in_txn(
     create_in_txn_with_code(txn, req, now, "person_document_taken").await
 }
 
-/// Igual que [`create_in_txn`] pero con el código de conflicto parametrizable.
-/// Las altas compuestas lo usan para devolver `guardian_document_taken` cuando
-/// la cédula duplicada pertenece a un representante nuevo.
-///
-/// # Errors
-///
-/// `400` si el documento no es válido; `409 <conflict_code>` si el documento
-/// activo ya existe.
 pub(crate) async fn create_in_txn_with_code(
     txn: &sea_orm::DatabaseTransaction,
     req: &PersonInput,
@@ -116,19 +92,11 @@ pub(crate) async fn create_in_txn_with_code(
     })
 }
 
-/// Lista personas activas paginadas (`page`/`page_size`).
 pub async fn list(ctx: &AppContext, query: &PaginationQuery) -> Result<Page<PersonResponse>> {
     let page = Model::paginate_active(&ctx.db, query).await?;
     Ok(Page::from_query(page))
 }
 
-/// Devuelve una persona activa por id. Con `visible_course_ids` (docente) solo
-/// se permite si la persona es estudiante matriculado —o representante vinculado
-/// a ese estudiante— en alguno de sus cursos.
-///
-/// # Errors
-///
-/// `404` si no existe, está borrada o queda fuera del alcance docente.
 pub async fn get(
     ctx: &AppContext,
     id: Uuid,
@@ -139,12 +107,6 @@ pub async fn get(
     Ok(PersonResponse::from(&model))
 }
 
-/// Devuelve los perfiles activos (empleado, estudiante, representante) que
-/// cuelgan de una persona activa. Mismo recorte que [`get`].
-///
-/// # Errors
-///
-/// `404` si la persona no existe, está borrada o queda fuera del alcance.
 pub async fn profiles(
     ctx: &AppContext,
     id: Uuid,
@@ -155,11 +117,6 @@ pub async fn profiles(
     profiles_on(&ctx.db, id).await
 }
 
-/// Comprueba el alcance docente sobre una persona. `None` significa rol global.
-///
-/// # Errors
-///
-/// `404` si la persona no está relacionada con los cursos visibles.
 pub async fn ensure_visible_to_teacher(
     ctx: &AppContext,
     person_id: Uuid,
@@ -219,11 +176,6 @@ pub async fn ensure_visible_to_teacher(
     Err(errors::not_found_error("Person not found"))
 }
 
-/// Perfiles activos de una persona sobre cualquier conexión (pool o txn).
-///
-/// # Errors
-///
-/// Cuando falla alguna de las tres consultas de perfiles.
 pub(crate) async fn profiles_on(
     db: &sea_orm::DatabaseConnection,
     id: Uuid,
@@ -256,18 +208,6 @@ pub(crate) async fn profiles_on(
     })
 }
 
-/// Edita los datos de una persona activa.
-///
-/// El documento es opcional: las personas sin cédula pueden editar nombre o
-/// teléfono sin enviarlo. Cuando se envía el par se normaliza y el índice
-/// único parcial traduce la colisión a `409 person_document_taken`.
-/// `email: Some("")` borra el email de contacto.
-///
-/// # Errors
-///
-/// `404` si no existe; `400` si el documento, el género u otro campo no son
-/// válidos; `409 person_document_taken` si la cédula ya pertenece a otra
-/// persona activa.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -322,11 +262,6 @@ pub async fn update(
     Ok(PersonResponse::from(&updated))
 }
 
-/// Aplica soft-delete a una persona activa.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrada.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let mut active: ActiveModel = model.into();
@@ -335,14 +270,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Busca personas con perfiles y cantidad de vínculos, máximo 10 resultados.
-///
-/// El ordenprioriza coincidencia exacta de documento, después prefijo de
-/// apellido y finalmente apellido/nombre ascendente.
-///
-/// # Errors
-///
-/// `400` si el tipo de documento no es oficial; error de base en otro caso.
 pub async fn search(ctx: &AppContext, query: &PeopleSearchQuery) -> Result<Vec<PersonSearchHit>> {
     let (document_type, normalized_document) = match (
         query.document_type.as_deref(),

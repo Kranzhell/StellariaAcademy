@@ -28,14 +28,6 @@ import {
 import { DateInputComponent } from '@shared/date-input/date-input.component';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// SchoolYearDetailComponent
-// =============================================================================
-// Detalle de un año escolar. Las fechas solo se editan mientras el año está
-// `planned`; el estado avanza unidireccionalmente con acciones explícitas
-// (activar / cerrar). Cerrar el año cierra sus lapsos abiertos en el backend.
-// Los lapsos vienen auto-creados y solo se editan fechas y apertura.
-// =============================================================================
 
 interface LapsoDraft {
   start_date: string;
@@ -65,7 +57,6 @@ export class SchoolYearDetailComponent {
   private readonly session = inject(SessionService);
 
   protected readonly canManage = computed(() => this.session.can(Permission.AcademicCalendarManage));
-  /** Solo Dirección y Coordinación firman las definitivas anuales. */
   protected readonly canConsolidate = computed(() =>
     this.session.can(Permission.AnnualResultManage),
   );
@@ -80,21 +71,16 @@ export class SchoolYearDetailComponent {
   protected readonly successMessage = signal<string | null>(null);
   protected readonly termsError = signal<string | null>(null);
 
-  // ── Confirmación de transiciones irreversibles ───────────────────────────
 
   protected readonly transitionTarget = signal<'active' | 'closed' | null>(null);
   protected readonly transitionSubmitting = signal(false);
   protected readonly transitionError = signal<string | null>(null);
-  /** Impacto real del cierre de año (ADR-0025), consultado antes del PATCH. */
   protected readonly yearImpactLoading = signal(false);
   protected readonly yearImpact = signal<YearCloseImpactResponse | null>(null);
   protected readonly yearImpactError = signal<string | null>(null);
 
-  // ── Apertura/cierre de lapsos con impacto real (Bloque 5 / D2) ──────────
 
-  /** Lapso sobre el que se está confirmando una acción. */
   protected readonly termCloseTarget = signal<AcademicTermResponse | null>(null);
-  /** `close` exige consultar el impacto; `reopen` es confirmación directa. */
   protected readonly termAction = signal<'close' | 'reopen' | null>(null);
   protected readonly impactLoading = signal(false);
   protected readonly termImpact = signal<TermCloseImpactResponse | null>(null);
@@ -102,14 +88,12 @@ export class SchoolYearDetailComponent {
   protected readonly termSubmitting = signal(false);
   protected readonly termDialogError = signal<string | null>(null);
 
-  // ── Consolidación anual de oficina (ADR-0021) ────────────────────────────
 
   protected readonly annualDialogOpen = signal(false);
   protected readonly annualSubmitting = signal(false);
   protected readonly annualError = signal<string | null>(null);
   protected readonly annualResult = signal<AnnualConsolidationResponse | null>(null);
 
-  // ── Clonación de estructura (ADR-0026) ─────────────────────────────────────
 
   protected readonly cloneOpen = signal(false);
   protected readonly cloneYears = signal<readonly SchoolYearResponse[]>([]);
@@ -121,7 +105,6 @@ export class SchoolYearDetailComponent {
     () => this.canManage() && this.schoolYear()?.status === 'planned',
   );
 
-  // ── Promoción de año completo (ADR-0027) ─────────────────────────────────
 
   protected readonly promoteYearOpen = signal(false);
   protected readonly canPromoteYear = computed(
@@ -132,17 +115,14 @@ export class SchoolYearDetailComponent {
 
   protected readonly statusLabel = SCHOOL_YEAR_STATUS_LABEL;
 
-  /** Las fechas del año solo se editan en estado `planned`. */
   protected readonly canEditDates = computed(
     () => this.schoolYear()?.status === 'planned',
   );
 
-  /** Un año `closed` ya no admite edición de lapsos. */
   protected readonly canEditTerms = computed(
     () => this.schoolYear()?.status !== 'closed',
   );
 
-  // ── Borradores de edición inline ─────────────────────────────────────────
 
   protected readonly schoolYearDraft = signal<{
     start_date: string;

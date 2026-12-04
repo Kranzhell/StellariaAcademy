@@ -15,14 +15,6 @@ import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.componen
 import { PasswordInputComponent } from '@shared/password-input/password-input.component';
 import { IdentityService } from '../identity.service';
 
-// =============================================================================
-// LoginComponent
-// =============================================================================
-// Pantalla pública de acceso rediseñada según 02 · Identity & Auth:
-// split 44/56 en escritorio, borde a borde en móvil, selector de tema en la
-// esquina superior derecha del panel del formulario y escudo/nombre reales
-// del plantel desde /auth/public-context (sin jerga interna ni atmósfera).
-// =============================================================================
 
 type ApiFailure = AppError & { status?: number };
 
@@ -64,7 +56,6 @@ export class LoginComponent {
   readonly contextError = signal(false);
   readonly successMessage = signal<string | null>(this.querySuccess());
 
-  /** Solo se muestra el alta inicial si el backend dice explícitamente que está disponible. */
   readonly setupAvailable = computed(() => this.context()?.setup_available === true);
   readonly schoolName = computed(() => this.context()?.school_name ?? null);
   readonly logoUrl = computed(() => this.context()?.logo_url ?? null);
@@ -117,7 +108,6 @@ export class LoginComponent {
     });
   }
 
-  /** Reintenta la última acción (error LAN / 5xx). */
   retry(): void {
     this.loadContext();
     this.onSubmit();

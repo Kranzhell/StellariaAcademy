@@ -2,14 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { ICON_PATHS, type IconName } from './icon.registry';
 
-/**
- * Icono SVG en línea. Reemplaza a las ligaduras de fuente de iconos:
- * el tamaño lo gobierna el `font-size` heredado del `class` del consumidor
- * (`text-base`, `text-xl`, …) gracias a `width/height: 1em`.
- *
- * Los trazos se renderizan como `<path>` nativos: sin `innerHTML` y sin
- * `DomSanitizer`. Un nombre desconocido produce un SVG vacío sin lanzar.
- */
 @Component({
   selector: 'stl-icon',
   standalone: true,
@@ -46,9 +38,7 @@ import { ICON_PATHS, type IconName } from './icon.registry';
   `,
 })
 export class IconComponent {
-  /** Nombre ligature del icono (mismo valor que en los arrays `icon: '…'`). */
   readonly name = input.required<IconName>();
 
-  /** Trazos `d` a pintar; vacío si el nombre no está en el registro. */
   readonly paths = computed<readonly string[]>(() => ICON_PATHS[this.name()] ?? []);
 }

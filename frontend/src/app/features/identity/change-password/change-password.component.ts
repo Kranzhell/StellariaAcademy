@@ -10,14 +10,6 @@ import { ThemeToggleComponent } from '@shared/theme-toggle/theme-toggle.componen
 import { WordmarkComponent } from '@shared/wordmark/wordmark.component';
 import { IdentityService } from '../identity.service';
 
-// =============================================================================
-// ChangePasswordComponent — cambio obligatorio (Etapa 14)
-// =============================================================================
-// Pantalla autenticada FUERA del shell: solo marca, selector de tema, cierre de
-// sesión y el formulario. El JWT sigue vivo; al guardar se limpia el flag en la
-// sesión y se entra directo al panel, sin forzar re-login. Sigue el patrón
-// visual de 02 · Identity & Auth (Mi cuenta): Inter, --stl-*, ojo SVG nativo.
-// =============================================================================
 
 type Revealed = 'current' | 'new' | 'confirm';
 

@@ -12,20 +12,11 @@ import { IconComponent } from '@shared/icon/icon.component';
 
 import { IdentityService } from '../identity.service';
 
-// =============================================================================
-// AccountComponent
-// =============================================================================
-// «Mi cuenta»: tarjeta de perfil de solo lectura (datos reales de la persona,
-// no el alias del JWT) y formulario de cambio de contraseña. Tras el éxito se
-// limpia el formulario y se muestra una confirmación sin cerrar la sesión.
-// El JWT sigue vigente porque el backend NO invalida tokens en este endpoint.
-// =============================================================================
 
 type PasswordField = 'current' | 'next' | 'confirm';
 
 const matchPassword = matchPasswordValidator('nextPassword');
 
-/** `15432890` → `15.432.890`; respeta documentos ya formateados o alfanuméricos. */
 function formatDocument(value: string | null | undefined): string | null {
   const raw = value?.trim();
   if (!raw) {
@@ -59,7 +50,6 @@ export class AccountComponent {
     () => this.profile()?.role ?? this.session.role(),
   );
 
-  /** `Prof. María Elena López` para docentes; nombre real de la persona. */
   protected readonly displayName = computed(() => {
     const profile = this.profile();
     const firstNames = profile?.first_names?.trim() ?? '';

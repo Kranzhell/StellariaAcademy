@@ -1,11 +1,3 @@
-// =============================================================================
-// Descarga de archivos y errores binarios
-// =============================================================================
-// Los endpoints PDF responden `application/pdf`, pero cuando fallan devuelven
-// `{ error, description }` como JSON dentro de un Blob (responseType: 'blob').
-// `errorInterceptor` preserva ese Blob crudo en `raw` para que el componente
-// pueda mostrar el mensaje real del backend en lugar de un texto genérico.
-// =============================================================================
 
 import { getApiErrorMessage } from '@core/errors/api-error';
 
@@ -20,7 +12,6 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Extrae el nombre de archivo del header `Content-Disposition` del backend. */
 export function filenameFromDisposition(value: string | null): string | null {
   if (!value) {
     return null;
@@ -35,8 +26,6 @@ function isBlob(value: unknown): value is Blob {
 
 export async function blobErrorDescription(err: unknown, fallback: string): Promise<string> {
   const errObject = err as { raw?: unknown; error?: unknown } | null;
-  // Con `errorInterceptor` el Blob queda en `raw`; sin interceptor (tests o
-  // clientes directos) sigue en `error` del HttpErrorResponse.
   const raw = isBlob(errObject?.raw)
     ? errObject?.raw
     : isBlob(errObject?.error)
@@ -52,7 +41,6 @@ export async function blobErrorDescription(err: unknown, fallback: string): Prom
         }
       }
     } catch {
-      // El cuerpo no era JSON: se usa el mensaje normalizado.
     }
   }
   return getApiErrorMessage(err, fallback);

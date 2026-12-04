@@ -1,15 +1,8 @@
-// =============================================================================
-// Scheduling presentation helpers
-// =============================================================================
-// Helpers compartidos por las listas y los details del feature scheduling.
-// Mantiene consistente el render de labels y formatos de tiempo.
-// =============================================================================
 
 import { DAY_OF_WEEK_LABEL, ScheduleSlotResponse } from '../scheduling.types';
 import { personDisplayName } from '@core/utils/person-name';
 import { parseLocalDate } from '@core/utils/local-date';
 
-/** Etiqueta humana para el día de la semana (1 = lunes … 7 = domingo). */
 export function dayOfWeekLabel(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
   return (DAY_OF_WEEK_LABEL as Record<number, string>)[n] ?? `Día ${n}`;

@@ -1,8 +1,3 @@
-//! Controladores del calendario académico: HTTP fino.
-//!
-//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
-//! de respuesta. Permisos: `AcademicCalendarRead` para lectura y
-//! `AcademicCalendarManage` para escritura.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -28,7 +23,6 @@ use crate::{
     },
 };
 
-// ── School years ───────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn list_school_years(
@@ -72,8 +66,6 @@ async fn update_school_year(
     format::json(years::update(&ctx, id, &params, &actor).await?)
 }
 
-/// Vista previa del impacto de cerrar el año (ADR-0025). Mismo permiso que
-/// `update_school_year` porque anticipa una operación irreversible.
 #[debug_handler]
 async fn close_year_impact(
     State(ctx): State<AppContext>,
@@ -83,7 +75,6 @@ async fn close_year_impact(
     format::json(years::close_impact(&ctx, id).await?)
 }
 
-/// Consolidación anual de oficina: idempotente, sin mutar el estado del año.
 #[debug_handler]
 async fn consolidate_annual_results(
     State(ctx): State<AppContext>,
@@ -95,8 +86,6 @@ async fn consolidate_annual_results(
     format::json(years::consolidate_annual_results(&ctx, id, &actor).await?)
 }
 
-/// Vista previa de la clonación de estructura (ADR-0026). Solo lectura, con
-/// el mismo permiso que la escritura porque anticipa una operación estructural.
 #[debug_handler]
 async fn clone_structure_preview(
     State(ctx): State<AppContext>,
@@ -108,8 +97,6 @@ async fn clone_structure_preview(
     format::json(structure_clone::preview(&ctx, id, &query).await?)
 }
 
-/// Clona cursos, pensum y, opcionalmente, equipo y especialistas del año
-/// origen al año destino. Todo ocurre en una sola transacción.
 #[debug_handler]
 async fn clone_structure(
     State(ctx): State<AppContext>,
@@ -125,8 +112,6 @@ async fn clone_structure(
         .json(structure_clone::clone_structure(&ctx, id, &params, &actor).await?)
 }
 
-/// Vista previa de la promoción de todo un año escolar (ADR-0027). Solo
-/// lectura, con el mismo permiso que la escritura porque anticipa la operación.
 #[debug_handler]
 async fn promote_year_preview(
     State(ctx): State<AppContext>,
@@ -138,8 +123,6 @@ async fn promote_year_preview(
     format::json(year_promotion_service::preview(&ctx, id, &query).await?)
 }
 
-/// Promueve a todas las matrículas promocionables del año cerrado al año
-/// destino, en una sola transacción (ADR-0027).
 #[debug_handler]
 async fn promote_year(
     State(ctx): State<AppContext>,
@@ -149,8 +132,6 @@ async fn promote_year(
     Json(req): Json<PromoteYearRequest>,
 ) -> Result<Response> {
     req.validate(id).map_err(errors::validation_error)?;
-    // Ampliar cupo es una decisión de gestión de cursos: EnrollmentManage no
-    // basta (p. ej. Administración no tiene CourseManage).
     if req.auto_expand_capacity {
         let can_expand = Role::from_claim(&user.0.role)
             .is_some_and(|role| role.has_permission(Permission::CourseManage));
@@ -162,7 +143,6 @@ async fn promote_year(
     format::json(year_promotion_service::promote_year(&ctx, id, &req, &actor).await?)
 }
 
-// ── Academic terms (nested under school year) ──────────────────────────────
 
 #[debug_handler]
 async fn list_terms(
@@ -195,8 +175,6 @@ async fn update_term(
     format::json(terms::update(&ctx, year_id, term_id, &params, &actor).await?)
 }
 
-/// Vista previa del impacto de cerrar el lapso (Bloque 5). Mismo permiso que
-/// `update_term` porque anticipa una operación de gestión del calendario.
 #[debug_handler]
 async fn close_term_impact(
     State(ctx): State<AppContext>,
@@ -206,7 +184,6 @@ async fn close_term_impact(
     format::json(terms::close_impact(&ctx, year_id, term_id).await?)
 }
 
-// ── Academic levels ────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn list_levels(

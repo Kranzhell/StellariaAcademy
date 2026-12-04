@@ -51,7 +51,6 @@ export class TeacherPanelComponent {
 
   private readonly employeeId = this.session.user()?.employee_id ?? null;
 
-  /** Saludo con el nombre real del perfil; degrada al alias del JWT. */
   readonly greeting = computed(() => {
     const profileFirst = this.profileService.profile()?.first_names?.trim().split(/\s+/)[0] ?? '';
     const alias =

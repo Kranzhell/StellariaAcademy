@@ -53,7 +53,6 @@ export class SubjectDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  // ── Estado del modal de edición ─────────────────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -70,7 +69,6 @@ export class SubjectDetailComponent {
     }),
   });
 
-  // ── Estado del confirm de borrado ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
@@ -94,7 +92,6 @@ export class SubjectDetailComponent {
     return subjectStageLabel(s);
   }
 
-  // ── Editar ──────────────────────────────────────────────
 
   protected openEditDialog(): void {
     const s = this.subject();
@@ -127,8 +124,6 @@ export class SubjectDetailComponent {
       is_specialty: raw.is_specialty,
       report_card_order: raw.report_card_order ?? undefined,
     };
-    // Sin etapas marcadas se conserva el alcance actual (incluidas materias
-    // legacy sin etapa); con etapas, el backend actualiza las columnas.
     if (raw.scope.applies_to_preschool || raw.scope.applies_to_primary) {
       input.applies_to_preschool = raw.scope.applies_to_preschool;
       input.applies_to_primary = raw.scope.applies_to_primary;
@@ -149,7 +144,6 @@ export class SubjectDetailComponent {
       });
   }
 
-  // ── Borrar ──────────────────────────────────────────────
 
   protected openDeleteDialog(): void {
     this.deleteError.set(null);

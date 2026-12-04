@@ -10,7 +10,6 @@
   outline-offset: 2px;
 }
 
-/* Diálogo cerrado 05/04: 560 px, un único formulario (sin wizard). */
 :host ::ng-deep stl-form-dialog dialog.stl-dialog {
   max-width: min(35rem, calc(100vw - 2rem));
 }

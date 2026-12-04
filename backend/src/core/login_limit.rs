@@ -1,12 +1,3 @@
-//! Limitador de intentos de login, en memoria y por instancia de aplicación.
-//!
-//! Dos contadores independientes con ventana temporal:
-//!
-//! - `(ip, identifier)` — protege cada cuenta concreta.
-//! - `ip` — protege contra pulverización de varias cuentas desde un mismo host.
-//!
-//! Se guarda en `AppContext::shared_store`, así que cada `App`/`TestApp` tiene
-//! su propio estado y no hay variables globales compartidas entre tests.
 
 use std::{
     collections::HashMap,
@@ -17,8 +8,6 @@ use std::{
 
 use loco_rs::prelude::*;
 
-/// Máximo de claves rastreadas antes de podar/evictar las más antiguas. Evita
-/// que un atacante crezca el mapa sin límite usando identificadores aleatorios.
 const MAX_TRACKED_KEYS: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -43,15 +32,12 @@ struct Attempt {
     first: Instant,
 }
 
-/// Estado compartido del limitador.
 #[derive(Clone, Default)]
 pub struct LoginLimiter {
     state: Arc<Mutex<HashMap<Key, Attempt>>>,
 }
 
 impl LoginLimiter {
-    /// `true` cuando alguna de las dos ventanas ya alcanzó su tope. Solo se
-    /// llama antes de intentar la verificación de credenciales.
     #[must_use]
     pub fn is_blocked(
         &self,
@@ -70,7 +56,6 @@ impl LoginLimiter {
                 && Self::count(&state, &Key::ip(ip), now, cfg.window) >= cfg.ip_attempts)
     }
 
-    /// Contabiliza un intento fallido en ambos contadores activos.
     pub fn register_failure(
         &self,
         ip: IpAddr,
@@ -88,8 +73,6 @@ impl LoginLimiter {
         }
     }
 
-    /// Un login correcto limpia únicamente la cuenta implicada: el contador
-    /// global por IP conserva los fallos de las demás cuentas del mismo host.
     pub fn clear_account(&self, ip: IpAddr, identifier: &str) {
         self.lock().remove(&Key::account(ip, identifier));
     }
@@ -137,8 +120,6 @@ impl LoginLimiter {
     }
 }
 
-/// Obtiene el limitador del `shared_store`, creándolo si el contexto no pasó
-/// por `Hooks::after_context` (tests unitarios con contextos construidos a mano).
 #[must_use]
 pub fn handle(ctx: &AppContext) -> LoginLimiter {
     if let Some(limiter) = ctx.shared_store.get::<LoginLimiter>() {

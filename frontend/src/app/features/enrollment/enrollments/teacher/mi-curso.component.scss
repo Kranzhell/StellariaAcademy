@@ -4,7 +4,6 @@
   margin-inline: auto;
 }
 
-/* Foco visible en acciones y enlaces (navegación por teclado). */
 :host :is(a, button, input, select):focus-visible {
   outline: 2px solid var(--stl-focus-ring);
   outline-offset: 2px;

@@ -77,7 +77,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 
 const PAGE_SIZE = 25;
-/** Catálogo del año activo para el modal; se pagina hasta agotar las páginas. */
 const COURSE_PAGE_SIZE = 50;
 
 @Component({
@@ -107,8 +106,6 @@ export class EnrollmentsListComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  /// Curso pedido por query param (`?course_id=…`) al llegar desde la ficha
-  /// del curso; se preselecciona al abrir el modal de alta.
   private readonly preselectedCourseId = this.route.snapshot.queryParamMap.get('course_id');
 
   protected readonly items = signal<EnrollmentResponse[]>([]);
@@ -119,14 +116,11 @@ export class EnrollmentsListComponent {
   protected readonly successMessage = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  /** Cancela la petición en vuelo cuando cambia la búsqueda. */
   private readonly filterChanged = new Subject<void>();
 
-  /** El docente delega en <stl-mi-curso />: ni filtros admin ni carga admin. */
   protected readonly isTeacher = computed(() => this.session.role() === Role.Teacher);
   protected readonly canCreate = computed(() => this.session.can(Permission.EnrollmentManage));
 
-  // ── Promoción en lote (ADR-0025) ───────────────────────────────
 
   private readonly selectedYearId = signal('');
   private readonly selectedCourseId = signal('');
@@ -138,7 +132,6 @@ export class EnrollmentsListComponent {
   protected readonly promoteEnrollments = signal<readonly EnrollmentResponse[]>([]);
   protected readonly promoteAllEnrollments = signal<readonly EnrollmentResponse[]>([]);
 
-  /** Promoción de año completo (ADR-0027), entrada directa desde Matrículas. */
   protected readonly promoteYearOpen = signal(false);
   protected readonly promoteYearTarget = computed(
     () =>
@@ -162,14 +155,12 @@ export class EnrollmentsListComponent {
       !this.promoteLoading(),
   );
 
-  // ── Barra de filtros conectada al backend ─────────────────────
 
   protected readonly filterForm = new FormGroup({
     school_year_id: new FormControl('', { nonNullable: true }),
     course_id: new FormControl('', { nonNullable: true }),
     status: new FormControl('active', { nonNullable: true }),
   });
-  /** Catálogo completo: sirve para derivar el año por defecto y restaurarlo. */
   private readonly filterYears = signal<SchoolYearResponse[]>([]);
   protected readonly filterYearOptions = signal<SelectOption[]>([]);
   protected readonly filterCourseOptions = signal<SelectOption[]>([]);
@@ -198,7 +189,6 @@ export class EnrollmentsListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Estado del modal crear matrícula ──────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -206,9 +196,7 @@ export class EnrollmentsListComponent {
   protected readonly createFormId = 'create-enrollment-form';
   protected readonly courseOptions = signal<SelectOption[]>([]);
   private readonly createCourses = signal<CourseResponse[]>([]);
-  /** Nota informativa al preseleccionar el curso esperado (ADR-0027). */
   protected readonly expectedLevelInfo = signal<string | null>(null);
-  /** Aviso con confirmación cuando el curso elegido no es el esperado. */
   protected readonly expectedLevelWarning = signal<string | null>(null);
   protected readonly expectedLevelConfirmed = signal(false);
   private readonly expectedRef = signal<{
@@ -222,7 +210,6 @@ export class EnrollmentsListComponent {
   protected readonly optionsLoading = signal(false);
   protected readonly optionsError = signal<string | null>(null);
 
-  // ── Acciones rápidas por fila (ADR-0027) ─────────────────────────
 
   protected readonly quickActionOpen = signal(false);
   protected readonly quickTarget = signal<EnrollmentResponse | null>(null);
@@ -236,7 +223,6 @@ export class EnrollmentsListComponent {
   });
   protected readonly quickDate = new FormControl('', { nonNullable: true });
 
-  // ── Cambio de sección (ADR-0027) ───────────────────────────────
 
   protected readonly sectionOpen = signal(false);
   protected readonly sectionTarget = signal<EnrollmentResponse | null>(null);

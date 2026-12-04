@@ -48,7 +48,6 @@ export class TeacherAssignmentsListComponent {
   private readonly session = inject(SessionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
-  /** Empleado del deep-link; se consume en la primera apertura del modal. */
   private deepLinkEmployeeId: string | null = null;
 
   protected readonly canManage = computed(() =>
@@ -60,10 +59,8 @@ export class TeacherAssignmentsListComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searchControl = new FormControl('', { nonNullable: true });
-  /** Cancela la petición en vuelo cuando cambia la búsqueda o el año. */
   private readonly filterChanged = new Subject<void>();
 
-  /// Año escolar visible: especialistas del año seleccionado.
   protected readonly yearControl = new FormControl('', { nonNullable: true });
   protected readonly yearOptions = signal<SelectOption[]>([]);
   protected readonly selectedYear = signal('');
@@ -80,7 +77,6 @@ export class TeacherAssignmentsListComponent {
       this.searchTerm().trim().length > 0 && this.items().length === 0 && !this.loading(),
   );
 
-  // ── Modal de asignación ─────────────────────────────────────
 
   protected readonly createOpen = signal(false);
   protected readonly createSubmitting = signal(false);
@@ -96,7 +92,6 @@ export class TeacherAssignmentsListComponent {
     employee_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
 
-  // ── Confirmación de baja ────────────────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);

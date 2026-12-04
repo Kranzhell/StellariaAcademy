@@ -1,12 +1,3 @@
-//! Alcance de permisos docentes (`TeacherScope`).
-//!
-//! - **Alcance base (lectura y escritura):** filas de `teacher_assignments` con
-//!   `status = 'active'` y `deleted_at IS NULL` para el empleado autenticado.
-//! - **Alcance de guía (`via_homeroom_view`, solo lectura):** cursos activos
-//!   donde el empleado es `courses.homeroom_teacher_id`.
-//!
-//! El alcance de guía jamás habilita escritura: `can_write_course_subject`
-//! solo mira las asignaciones directas.
 
 use std::collections::HashSet;
 
@@ -19,27 +10,20 @@ use crate::models::{
     schedule_slots, teacher_assignments,
 };
 
-/// Materias y secciones que alcanza un docente autenticado.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct TeacherScope {
     direct_course_subject_ids: Vec<Uuid>,
     homeroom_course_ids: Vec<Uuid>,
-    /// Cursos donde el empleado integra el equipo de aula (guía, auxiliar o
-    /// suplente). habilita lectura de listados, nunca acceso a calificaciones.
     team_course_ids: Vec<Uuid>,
-    /// Cursos donde el docente tiene asignación directa activa (p. ej.
-    /// especialista que no pertenece al equipo de aula del curso).
     direct_course_ids: Vec<Uuid>,
 }
 
 impl TeacherScope {
-    /// Alcance vacío (docente sin asignaciones ni secciones guiadas).
     #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
-    /// Constructor de prueba: `resolve` es la única vía de producción.
     #[cfg(test)]
     #[must_use]
     pub fn new(direct_course_subject_ids: Vec<Uuid>, homeroom_course_ids: Vec<Uuid>) -> Self {
@@ -51,23 +35,16 @@ impl TeacherScope {
         }
     }
 
-    /// Materias con asignación directa activa (lectura y escritura).
     #[must_use]
     pub fn direct_course_subject_ids(&self) -> &[Uuid] {
         &self.direct_course_subject_ids
     }
 
-    /// Secciones donde el docente es guía (solo lectura).
     #[must_use]
     pub fn homeroom_course_ids(&self) -> &[Uuid] {
         &self.homeroom_course_ids
     }
 
-    /// Cursos que el docente puede ver en listados: equipo de aula (guía,
-    /// auxiliar o suplente) y cursos donde imparte una materia asignada.
-    ///
-    /// No habilita escritura ni acceso a calificaciones: eso sigue
-    /// dependiendo de `can_write_course_subject` / `homeroom_course_ids`.
     #[must_use]
     pub fn visible_course_ids(&self) -> Vec<Uuid> {
         dedup(
@@ -80,15 +57,12 @@ impl TeacherScope {
         )
     }
 
-    /// Indica si el alcance no contiene ninguna materia ni sección (solo tests).
     #[cfg(test)]
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.direct_course_subject_ids.is_empty() && self.homeroom_course_ids.is_empty()
     }
 
-    /// Un bloque es visible si su materia es una asignación directa o si su
-    /// curso es una sección guiada.
     #[must_use]
     pub fn can_view_slot(&self, slot: &schedule_slots::Model) -> bool {
         self.direct_course_subject_ids
@@ -96,19 +70,12 @@ impl TeacherScope {
             || self.homeroom_course_ids.contains(&slot.course_id)
     }
 
-    /// Solo las asignaciones directas habilitan escritura (evaluaciones,
-    /// notas, horarios). `via_homeroom_view` nunca escribe.
     #[must_use]
     pub fn can_write_course_subject(&self, course_subject_id: Uuid) -> bool {
         self.direct_course_subject_ids.contains(&course_subject_id)
     }
 }
 
-/// Resuelve el alcance del empleado autenticado en una sola pasada.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta.
 pub async fn resolve(ctx: &AppContext, employee_id: Uuid) -> Result<TeacherScope> {
     let direct: Vec<(Uuid, Uuid)> = teacher_assignments::Entity::find()
         .inner_join(course_subjects::Entity)

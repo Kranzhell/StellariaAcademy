@@ -2,7 +2,6 @@
   display: block;
 }
 
-/* Penpot 04/06: el diálogo de datos personales mide 560 px en escritorio. */
 @media (min-width: 640px) {
   :host ::ng-deep dialog.stl-dialog {
     max-width: 35rem;

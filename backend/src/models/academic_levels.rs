@@ -1,7 +1,3 @@
-//! Queries del calendario: niveles académicos.
-//!
-//! Los 15 niveles se siembran con la migración (`m0002_seed_academic_levels`).
-//! Solo se consultan y se habilita/deshabilita su `is_active`.
 
 pub use super::_entities::academic_levels::{ActiveModel, Column, Entity, Model};
 use loco_rs::prelude::*;
@@ -28,14 +24,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Lista los nueve niveles impartidos (Preescolar y Primaria) en orden.
-    ///
-    /// Los niveles de Bachillerato siguen en la BD por `m0002`, pero quedan
-    /// fuera del contrato desde ADR-0021.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_all(db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
             .filter(Column::Stage.ne(AcademicStage::HighSchool))
@@ -45,11 +33,6 @@ impl Model {
             .await?)
     }
 
-    /// Busca un nivel por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o falla la consulta.
     pub async fn find_by_uuid(db: &DatabaseConnection, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .one(db)
@@ -58,8 +41,6 @@ impl Model {
     }
 }
 
-// implement your write-oriented logic here
 impl ActiveModel {}
 
-// implement your custom finders, selectors oriented logic here
 impl Entity {}

@@ -1,11 +1,3 @@
-//! Casos de uso de matrículas: materias.
-//!
-//! El `code` no se escribe a mano en la UI: se deriva del nombre como mnemónico
-//! limpio y se mantiene único con sufijos numéricos. Las etapas viven en
-//! `applies_to_preschool` / `applies_to_primary`. Cada alta o cambio de alcance
-//! propaga la materia al pensum de los cursos activos de los años abiertos que
-//! correspondan a su etapa, con la auto-asignación del Docente de Aula
-//! (regular) o del especialista del año (especialidad).
 
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
@@ -41,23 +33,9 @@ use crate::{
     },
 };
 
-/// Número máximo de sufijos probados al generar un código de materia.
 const MAX_CODE_ATTEMPTS: u32 = 100;
-/// Mnemónico de reserva cuando el nombre no aporta caracteres alfanuméricos.
 const FALLBACK_MNEMONIC: &str = "SUB";
 
-/// Crea una materia.
-///
-/// Si el payload no trae `code`, el servicio compone un mnemónico limpio con
-/// las iniciales del nombre; si lo trae, se respeta (compatibilidad con la seed
-/// y clientes legacy). La escala de calificación no se persiste: se deriva de
-/// la etapa del nivel del curso.
-///
-/// # Errors
-///
-/// `400 validation_error` si no se elige etapa;
-/// `409 subject_code_taken` / `409 subject_name_taken` si hay duplicados
-/// activos.
 pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<SubjectResponse> {
     if !req.applies_to_preschool && !req.applies_to_primary {
         return Err(errors::validation_error(
@@ -102,15 +80,6 @@ pub async fn create(ctx: &AppContext, req: &CreateSubjectRequest) -> Result<Subj
     Ok(SubjectResponse::from(&model))
 }
 
-/// Lista materias activas paginadas (`page`/`page_size`).
-///
-/// Con `stage`, el filtro se resuelve en SQL sobre `applies_to_preschool` /
-/// `applies_to_primary`. Solo se aceptan `preschool` y `primary`.
-///
-/// # Errors
-///
-/// `400 validation_error` si la etapa no es oficial o si `level_number` llega
-/// sin `stage`.
 pub async fn list(ctx: &AppContext, query: &ListSubjectsQuery) -> Result<Page<SubjectResponse>> {
     let stage = query
         .stage
@@ -129,7 +98,6 @@ pub async fn list(ctx: &AppContext, query: &ListSubjectsQuery) -> Result<Page<Su
     Ok(Page::from_query(page))
 }
 
-/// Interpreta el `stage` recibido por la API.
 fn parse_subject_stage(raw: &str) -> Result<SubjectStage, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "preschool" => Ok(SubjectStage::Preschool),
@@ -138,27 +106,11 @@ fn parse_subject_stage(raw: &str) -> Result<SubjectStage, String> {
     }
 }
 
-/// Devuelve una materia activa por id.
-///
-/// # Errors
-///
-/// `404` si no existe o está borrada.
 pub async fn get(ctx: &AppContext, id: Uuid) -> Result<SubjectResponse> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     Ok(SubjectResponse::from(&model))
 }
 
-/// Edita una materia activa. `code: Some("")` limpia el código.
-///
-/// Las etapas se actualizan en sus columnas y, si el alcance se expande, la
-/// materia se enlaza a los cursos que pasan a matchear. Si `is_specialty`
-/// cambia, se inactivan las asignaciones del régimen anterior dentro de la
-/// misma transacción.
-///
-/// # Errors
-///
-/// `404` si no existe; `400 validation_error` si no queda ninguna etapa;
-/// `409 subject_code_taken` / `409 subject_name_taken`.
 pub async fn update(
     ctx: &AppContext,
     id: Uuid,
@@ -204,19 +156,6 @@ pub async fn update(
     Ok(SubjectResponse::from(&updated))
 }
 
-/// Aplica soft-delete a una materia activa saneando su pensum en años abiertos.
-///
-/// Los `course_subjects` de años `closed` son historia inmutable y no se
-/// tocan: sus nombres quedaron congelados en `subject_name_snapshot`. En años
-/// abiertos, una materia con evaluaciones, notas o resultados no se puede
-/// borrar (`409 subject_in_use_in_open_year`); sin uso académico, se retiran
-/// en la misma transacción sus `course_subjects` vacíos, asignaciones y
-/// horarios.
-///
-/// # Errors
-///
-/// `404` si no existe o ya estaba borrada; `409 subject_in_use_in_open_year`
-/// si hay uso académico en un año abierto; error de BD si falla la transacción.
 pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     let model = Model::find_active_by_id(&ctx.db, id).await?;
     let txn = begin_txn(ctx).await?;
@@ -251,8 +190,6 @@ pub async fn delete(ctx: &AppContext, id: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Comprueba si una materia de curso tiene uso académico (evaluaciones vivas,
-/// notas, resultados de lapso o definitivas anuales).
 async fn has_academic_usage(db: &impl ConnectionTrait, course_subject_id: Uuid) -> Result<bool> {
     let live_evaluations = evaluations::Entity::find()
         .filter(evaluations::Column::CourseSubjectId.eq(course_subject_id))
@@ -283,16 +220,6 @@ async fn has_academic_usage(db: &impl ConnectionTrait, course_subject_id: Uuid) 
     Ok(annual_results > 0)
 }
 
-/// Enlaza la materia al pensum de los cursos de los años abiertos cuyo nivel
-/// matchee sus etapas.
-///
-/// Con `previous_flags`, solo se enlazan los cursos que **no** matcheaban el
-/// alcance anterior (expansión de etapa); así una edición no re-agrega materias
-/// que el usuario quitó a mano de un curso.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o inserción.
 async fn propagate(
     txn: &sea_orm::DatabaseTransaction,
     subject: &Model,
@@ -330,8 +257,6 @@ async fn propagate(
     Ok(linked)
 }
 
-/// Auto-asigna la materia recién enlazada: Docente de Aula si es regular,
-/// especialista vigente del año si es especialidad.
 #[allow(clippy::too_many_arguments)]
 async fn auto_assign(
     txn: &sea_orm::DatabaseTransaction,
@@ -363,11 +288,6 @@ async fn auto_assign(
     Ok(())
 }
 
-/// Ajusta las asignaciones vigentes cuando una materia cambia de régimen.
-///
-/// Regular → especialidad: se retiran las asignaciones del Docente de Aula
-/// (la materia pasa a esperar especialista). Especialidad → regular: se retiran
-/// las del especialista y el Docente de Aula vuelve a cubrirla.
 async fn handle_specialty_flip(
     txn: &sea_orm::DatabaseTransaction,
     subject: &Model,
@@ -406,7 +326,6 @@ async fn handle_specialty_flip(
     Ok(())
 }
 
-/// Años escolares no cerrados, en orden ascendente de id (orden de lock).
 async fn open_years(db: &impl ConnectionTrait) -> Result<Vec<school_years::Model>> {
     Ok(school_years::Entity::find()
         .filter(school_years::Column::Status.ne(SchoolYearStatus::Closed))
@@ -415,11 +334,6 @@ async fn open_years(db: &impl ConnectionTrait) -> Result<Vec<school_years::Model
         .await?)
 }
 
-/// Busca el primer código libre partiendo del mnemónico base.
-///
-/// La comprobación previa evita abortar la transacción del alta si el código
-/// ya existe; una carrera residual se resuelve con el índice único
-/// (`409 subject_code_taken`).
 async fn available_code(db: &impl ConnectionTrait, base: &str) -> Result<String> {
     for attempt in 1..=MAX_CODE_ATTEMPTS {
         let candidate = if attempt == 1 {
@@ -443,8 +357,6 @@ async fn available_code(db: &impl ConnectionTrait, base: &str) -> Result<String>
     ))
 }
 
-/// Deriva un mnemónico legible del nombre: tres letras de una palabra única o
-/// la inicial de hasta tres palabras.
 fn subject_mnemonic(name: &str) -> String {
     let normalized = normalize_ascii(name);
     let words: Vec<&str> = normalized
@@ -463,7 +375,6 @@ fn subject_mnemonic(name: &str) -> String {
     mnemonic.to_ascii_uppercase()
 }
 
-/// Quita los diacríticos frecuentes del español para construir mnemónicos.
 fn normalize_ascii(text: &str) -> String {
     text.chars()
         .map(|character| match character {
@@ -478,7 +389,6 @@ fn normalize_ascii(text: &str) -> String {
         .collect()
 }
 
-/// Traduce las violaciones de los índices únicos de `subjects`.
 fn map_subject_unique(err: sea_orm::DbErr) -> Error {
     match unique_violation_constraint(&err) {
         Some("ux_subjects_code_active") => errors::business_conflict(

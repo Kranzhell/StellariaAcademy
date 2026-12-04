@@ -35,11 +35,6 @@ interface SlotFrame {
   readonly end: string;
 }
 
-/**
- * Vista docente de los horarios: solo los bloques de su alcance, sin los seis
- * filtros de administración. La renderiza `ScheduleSlotsListComponent` cuando
- * la sesión es `Role.Teacher`.
- */
 @Component({
   selector: 'stl-mi-horario',
   imports: [NgTemplateOutlet, IconComponent],
@@ -58,16 +53,13 @@ export class MiHorarioComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
-  /** Alcance por materia: permite marcar las clases de especialistas en la sección. */
   protected readonly writableSubjectIds = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly hasReadOnlySubjects = signal(false);
   protected readonly scopeLoaded = signal(false);
 
   protected readonly viewMode = signal<'week' | 'list'>('week');
-  /** `getDay()` devuelve 0 para domingo: se normaliza a lunes (1). */
   protected readonly selectedDay = signal<number>(new Date().getDay() || 1);
 
-  // Helpers compartidos de presentación, expuestos a la plantilla.
   protected readonly time = timeLabel;
   protected readonly courseName = slotCourseLabel;
   protected readonly subjectName = slotSubjectLabel;
@@ -77,7 +69,6 @@ export class MiHorarioComponent implements OnInit {
     () => this.scope.isHomeroom() || this.hasReadOnlySubjects(),
   );
 
-  /** Lunes a viernes siempre; sábado y domingo solo si hay bloques. */
   protected readonly days = computed(() => {
     const present = new Set(this.slots().map((slot) => slot.day_of_week));
     const days = [1, 2, 3, 4, 5];
@@ -91,7 +82,6 @@ export class MiHorarioComponent implements OnInit {
     return this.days().includes(preferred) ? preferred : (this.days()[0] ?? 1);
   });
 
-  /** Franjas únicas ordenadas por inicio y fin (tabular en la grilla). */
   protected readonly franjas = computed<SlotFrame[]>(() => {
     const frames = new Map<string, SlotFrame>();
     for (const slot of this.slots()) {

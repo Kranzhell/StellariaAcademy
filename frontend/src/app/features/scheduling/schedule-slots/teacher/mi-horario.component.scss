@@ -58,7 +58,6 @@
   color: var(--stl-ink-muted);
 }
 
-/* En escritorio la tarjeta es compacta y el raíl de franja vive en la grilla. */
 @media (min-width: 768px) {
   .stl-slot-card {
     display: block;

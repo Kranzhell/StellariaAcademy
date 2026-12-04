@@ -69,7 +69,6 @@
       </button>
     </div>
   } @else {
-    <!-- Escritorio: tabla densa a todo el ancho disponible. -->
     <div class="hidden md:block overflow-x-auto rounded-xl border border-(--stl-border-subtle) bg-(--stl-card)">
       <table class="stl-table w-full">
         <thead>
@@ -138,7 +137,6 @@
       </table>
     </div>
 
-    <!-- Móvil: las mismas seis columnas en formato de ficha. -->
     <ul class="flex flex-col gap-3 md:hidden">
       @for (user of items(); track user.user_id) {
         <li data-testid="user-card" class="border border-(--stl-border-subtle) bg-(--stl-card) p-4">
@@ -214,8 +212,6 @@
   }
 </section>
 
-<!-- Alta de usuario: el directorio se consulta en servidor y se recorren
-     todas sus páginas; quien ya tiene cuenta queda deshabilitado. -->
 <stl-form-dialog
   [open]="createOpen()"
   title="Nuevo usuario"

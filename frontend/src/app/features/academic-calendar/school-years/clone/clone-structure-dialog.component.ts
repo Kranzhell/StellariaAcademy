@@ -26,13 +26,6 @@ import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 import { cloneReasonLabel, cloneRoleLabel } from './clone-labels';
 
-// =============================================================================
-// CloneStructureDialogComponent (ADR-0026)
-// =============================================================================
-// Elige el año origen y las opciones de dotación, muestra la proyección real
-// del backend ANTES de escribir y, al terminar, sustituye el cuerpo por un
-// resumen con creados, omitidos y docentes no asignados.
-// =============================================================================
 
 @Component({
   selector: 'stl-clone-structure-dialog',
@@ -79,7 +72,6 @@ export class CloneStructureDialogComponent implements OnChanges {
       this.preview()?.planned_courses.reduce((total, course) => total + course.subjects, 0) ?? 0,
   );
 
-  /** Hay algo nuevo por crear en la proyección actual. */
   protected readonly hasPendingChanges = computed(() => {
     const plan = this.preview();
     return (

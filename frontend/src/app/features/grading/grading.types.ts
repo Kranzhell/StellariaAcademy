@@ -1,10 +1,3 @@
-// =============================================================================
-// Grading DTOs — contrato Fase 6b (`backend`)
-// =============================================================================
-// Evaluaciones, notas, resultados de lapso y anuales, boletín, gradebook y
-// alcance. Paginación plana `page/page_size` (`Page` de Loco) y decimales como
-// string con 2 decimales (`"14.25"`). Alcance: Preescolar y Primaria.
-// =============================================================================
 
 import type {
   AcademicStage,
@@ -21,26 +14,20 @@ export interface Page<T> {
   total_items: number;
 }
 
-/** Página que además indica si el acceso es de solo lectura por ser guía. */
 export interface GradingPage<T> extends Page<T> {
   via_homeroom_view: boolean;
 }
 
 export type EvaluationStatus = 'draft' | 'published' | 'closed' | 'cancelled';
 
-/** Escala EBRA de evaluaciones y lapsos de Primaria. */
 export type QualitativeEbra = 'E' | 'B' | 'R' | 'A';
 
-/** Progreso descriptivo de Preescolar. */
 export type DescriptiveProgress = 'initiated' | 'in_progress' | 'consolidated';
 
-/** Estados del resultado anual por materia. */
 export type AnnualResultStatus = 'in_progress' | 'promoted' | 'passed' | 'failed';
 
-/** Literal final anual de Primaria. */
 export type FinalLetter = 'A' | 'B' | 'C' | 'D' | 'E';
 
-// ── Evaluations ────────────────────────────────────────────────────────────
 
 export interface CourseSubjectEvalSummary {
   id: string;
@@ -52,7 +39,6 @@ export interface TermEvalSummary {
   id: string;
   term_number: number;
   name: string | null;
-  /** Opcionales para no romper clientes/fixtures anteriores; ausente = abierto. */
   is_open?: boolean;
   force_open?: boolean;
 }
@@ -80,7 +66,6 @@ export interface CreateEvaluationRequest {
   teacher_assignment_id?: string;
   title: string;
   description?: string;
-  /// Crea la evaluación ya publicada, lista para calificar en un solo paso.
   auto_publish?: boolean;
 }
 
@@ -98,7 +83,6 @@ export interface ListEvaluationsParams {
   page_size?: number;
 }
 
-// ── Grades ──────────────────────────────────────────────────────────────────
 
 export interface EvaluationSummaryForGrade {
   id: string;
@@ -123,25 +107,18 @@ export interface GradeResponse {
   void_reason: string | null;
   supersedes_grade_id: string | null;
   evaluation: EvaluationSummaryForGrade | null;
-  /** Lapso de la evaluación, legible. */
   term?: TermEvalSummary | null;
-  /** Estudiante de la matrícula, legible. */
   student?: EnrollmentStudentSummary | null;
-  /** Nombre de la materia del curso. */
   subject_name?: string | null;
-  /** Régimen de calificación derivado de la etapa del nivel. */
   grading_regime?: GradingRegime | string | null;
-  /** Curso de la materia, con nivel y año legibles. */
   course?: EnrollmentCourseSummary | null;
   via_homeroom_view: boolean;
 }
 
-/** Payload de `PUT /evaluations/{id}/grades/{enrollment_id}`. Exactamente uno. */
 export interface GradeRequest {
   qualitative_ebra?: QualitativeEbra;
   descriptive_progress?: DescriptiveProgress;
   observation?: string;
-  /** Motivo de la corrección; queda en la auditoría y en la nota sustituida. */
   reason?: string;
 }
 
@@ -158,7 +135,6 @@ export interface ListGradesParams {
   page_size?: number;
 }
 
-// ── Term subject results ────────────────────────────────────────────────────
 
 export interface TermResultResponse {
   id: string;
@@ -171,13 +147,9 @@ export interface TermResultResponse {
   closed_at: string | null;
   closed_by_employee_id: string | null;
   term: TermEvalSummary | null;
-  /** Estudiante de la matrícula, legible. */
   student?: EnrollmentStudentSummary | null;
-  /** Nombre de la materia del curso. */
   subject_name?: string | null;
-  /** Régimen de calificación derivado de la etapa del nivel. */
   grading_regime?: GradingRegime | string | null;
-  /** Curso de la materia, con nivel y año legibles. */
   course?: EnrollmentCourseSummary | null;
   via_homeroom_view: boolean;
 }
@@ -197,13 +169,11 @@ export interface ListTermResultsParams {
   page_size?: number;
 }
 
-/** Respuesta del cálculo de lapso: filas escritas y estudiantes omitidos. */
 export interface TermCalculationResponse {
   calculated: number;
   skipped: number;
 }
 
-// ── Resultados anuales ──────────────────────────────────────────────────────
 
 export interface AnnualResultSummary {
   id: string;
@@ -215,17 +185,12 @@ export interface AnnualResultSummary {
   calculated_at: string;
   closed_at: string | null;
   closed_by_employee_id: string | null;
-  /** Estudiante de la matrícula, legible. */
   student?: EnrollmentStudentSummary | null;
-  /** Nombre de la materia del curso. */
   subject_name?: string | null;
-  /** Régimen de calificación derivado de la etapa del nivel. */
   grading_regime?: GradingRegime | string | null;
-  /** Curso de la materia, con nivel y año legibles. */
   course?: EnrollmentCourseSummary | null;
 }
 
-// ── Report card ─────────────────────────────────────────────────────────────
 
 export interface ReportCardStudent {
   id: string;
@@ -270,7 +235,6 @@ export interface ReportCardResponse {
   via_homeroom_view: boolean;
 }
 
-// ── Gradebook + my-scope ────────────────────────────────────────────────────
 
 export interface GradebookCourseSubject {
   id: string;
@@ -295,21 +259,18 @@ export interface GradebookResponse {
   course_subject: GradebookCourseSubject;
   term: TermEvalSummary;
   evaluations: EvaluationResponse[];
-  /** Borradores del lapso: se muestran en auditoría, nunca son calificables. */
   draft_evaluations: EvaluationResponse[];
   enrollments: GradebookEnrollment[];
   grades: GradeResponse[];
   term_results: TermResultResponse[];
   via_homeroom_view: boolean;
   can_write: boolean;
-  /** `planned`/`active`/`closed`; ausente solo en fixtures anteriores. */
   school_year_status?: string;
 }
 
 export interface MyScopeResponse {
   stages: (AcademicStage | string)[];
   course_subjects: MyScopeCourseSubject[];
-  /** `true` solo para docentes guía del año activo (Bloque 2, navegación). */
   is_homeroom?: boolean;
 }
 
@@ -317,19 +278,16 @@ export interface MyScopeCourseSubject {
   id: string;
   course_id: string;
   course_section: string;
-  /** Nombre del nivel (`4.to Grado`) para rotular el curso en la planilla. */
   level_name?: string | null;
   subject_id: string;
   subject_name: string;
   course_stage: AcademicStage | string;
   grading_regime: string;
   can_write: boolean;
-  /** Estado del año del curso; ausente solo en fixtures anteriores. */
   school_year_status?: string;
   available_terms: TermEvalSummary[];
 }
 
-// ── Auditoría de notas (roles de oficina) ───────────────────────────────────
 
 export interface AuditTermSummary {
   id: string;

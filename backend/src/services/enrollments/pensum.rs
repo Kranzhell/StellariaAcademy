@@ -1,14 +1,3 @@
-//! Herencia automática del pensum entre secciones.
-//!
-//! Al abrir una sección nueva, el curso nace con las materias de su sección
-//! hermana del mismo año (`subject_id`, `weekly_hours` y `report_card_order`).
-//! Si el año actual aún no tiene materias para ese nivel, se hereda el pensum
-//! del curso del mismo nivel en el año escolar inmediatamente anterior.
-//!
-//! La copia ocurre dentro de la misma transacción del alta; no se copian
-//! asignaciones docentes (son por sección) y la auto-asignación del Docente de
-//! Aula en Preescolar/Primaria se resuelve después con
-//! `ensure_homeroom_assignments`.
 
 use loco_rs::prelude::*;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, QueryFilter, QueryOrder};
@@ -20,21 +9,12 @@ use crate::models::{
     school_years,
 };
 
-/// Resultado de la herencia de pensum.
 #[derive(Debug, Default)]
 pub(crate) struct InheritedPensum {
-    /// Curso del que se copiaron las materias, si hubo fuente.
     pub source_course_id: Option<Uuid>,
-    /// Cantidad de materias copiadas.
     pub copied: usize,
 }
 
-/// Copia el pensum de la sección hermana más completa o, en su defecto, del
-/// curso del mismo nivel en el año escolar anterior.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o inserción.
 pub(crate) async fn inherit(
     db: &impl ConnectionTrait,
     new_course_id: Uuid,
@@ -65,15 +45,6 @@ pub(crate) async fn inherit(
     })
 }
 
-/// Copia literalmente las materias de un curso de origen a uno nuevo.
-///
-/// Conserva `subject_id`, `weekly_hours` y `report_card_order` tal como estaban,
-/// de modo que los ajustes manuales del pensum sobreviven a la clonación. Es la
-/// misma primitiva que usa la herencia entre secciones.
-///
-/// # Errors
-///
-/// Cuando falla alguna inserción o se viola el índice único de materias.
 pub(crate) async fn copy_from(
     db: &impl ConnectionTrait,
     new_course_id: Uuid,
@@ -88,8 +59,6 @@ pub(crate) async fn copy_from(
             subject_id: ActiveValue::Set(subject.subject_id),
             weekly_hours: ActiveValue::Set(subject.weekly_hours),
             report_card_order: ActiveValue::Set(subject.report_card_order),
-            // El snapshot es histórico del año cerrado: el curso nuevo toma el
-            // catálogo vigente hasta que su año se cierre.
             subject_name_snapshot: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now),
             updated_at: ActiveValue::Set(now),
@@ -102,8 +71,6 @@ pub(crate) async fn copy_from(
     Ok(copied)
 }
 
-/// Cursos activos de un `(año, nivel)`, ordenados por id para que la elección
-/// de la fuente sea determinista.
 async fn active_courses_for_level(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,
@@ -118,8 +85,6 @@ async fn active_courses_for_level(
         .await?)
 }
 
-/// Elige el curso con más materias activas; los empates se resuelven por el
-/// orden de entrada (id ascendente).
 async fn best_source(
     db: &impl ConnectionTrait,
     courses: &[Model],

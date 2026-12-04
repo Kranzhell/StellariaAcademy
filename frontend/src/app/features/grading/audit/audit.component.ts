@@ -14,7 +14,6 @@ import { AuditCourseRow, AuditSummaryResponse } from '@features/grading/grading.
 
 type StatusFilter = 'all' | 'pending' | 'ready';
 
-/** Auditoría de notas para Dirección, Coordinación y Administración. */
 @Component({
   selector: 'stl-grading-audit',
   imports: [RouterLink],

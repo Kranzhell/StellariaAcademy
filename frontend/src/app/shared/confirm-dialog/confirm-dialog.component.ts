@@ -12,29 +12,6 @@ import {
 import { OverlayHostService } from '@shared/overlay-host/overlay-host.service';
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// ConfirmDialogComponent
-// =============================================================================
-// Dialog modal de confirmación genérico para acciones destructivas
-// (soft-delete, unlink). Misma base que <stl-form-dialog> pero con copy
-// fijo de "Confirmar / Cancelar" y slot de mensaje. El consumidor decide
-// la acción pasando un `confirmTone: 'danger' | 'neutral'`:
-//   - 'danger'  → botón rojo (eliminar, desvincular)
-//   - 'neutral' → botón accent primario (resto)
-//
-// Contrato asíncrono: `confirm` SOLO emite; el diálogo NO se cierra solo.
-// El padre ejecuta la petición, marca `submitting` mientras espera y cierra
-// con `[open]="false"` en el `next`. Si el backend falla, escribe el texto en
-// `errorMessage`, que se pinta dentro del modal sin cerrarlo.
-//
-// Mientras `submitting` es true se bloquean cancelar, ESC y el backdrop para
-// no perder el feedback de un borrado en vuelo.
-//
-// Mientras el dialog está abierto, OverlayHostService reubica
-// `.cdk-overlay-container` dentro del <dialog> nativo (mismo trato que
-// <stl-form-dialog>) para que cualquier popover CDK proyectado (no se
-// usa hoy, pero queda coherente) viva en el mismo top-layer del modal.
-// =============================================================================
 
 @Component({
   selector: 'stl-confirm-dialog',
@@ -50,7 +27,6 @@ export class ConfirmDialogComponent {
   readonly cancelLabel = input('Cancelar');
   readonly confirmTone = input<'danger' | 'neutral'>('neutral');
   readonly submitting = input(false);
-  /** Bloquea solo el botón de confirmar (p. ej. mientras carga un impacto). */
   readonly confirmDisabled = input(false);
   readonly errorMessage = input<string | null>(null);
 

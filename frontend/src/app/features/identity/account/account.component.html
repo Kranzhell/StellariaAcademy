@@ -11,7 +11,6 @@
     </p>
   </header>
 
-  <!-- Tarjeta de perfil: solo lectura. Los datos vienen de /auth/current. -->
   <article class="stl-account__card mb-5 rounded-xl border border-(--stl-border-subtle) bg-(--stl-card) p-5 md:p-6">
     <div class="flex items-center gap-4 border-b border-(--stl-border-subtle) pb-5">
       <div
@@ -80,7 +79,6 @@
     </p>
   </article>
 
-  <!-- Tarjeta de cambio de contraseña: un único botón primario. -->
   <article class="stl-account__card rounded-xl border border-(--stl-border-subtle) bg-(--stl-card) p-5 md:p-6">
     <h2 class="font-sans text-lg font-semibold text-(--stl-ink)">Cambiar contraseña</h2>
     <p class="mt-1 text-xs text-(--stl-ink-muted)">
@@ -88,7 +86,6 @@
     </p>
 
     <form class="mt-5 flex flex-col gap-4" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-      <!-- Contraseña actual -->
       <div class="flex flex-col gap-1.5">
         <label for="account-current-password" class="text-[13px] font-medium text-(--stl-ink)">
           Contraseña actual
@@ -130,7 +127,6 @@
         }
       </div>
 
-      <!-- Nueva contraseña -->
       <div class="flex flex-col gap-1.5">
         <label for="account-next-password" class="text-[13px] font-medium text-(--stl-ink)">
           Nueva contraseña
@@ -174,7 +170,6 @@
         </p>
       </div>
 
-      <!-- Confirmar contraseña -->
       <div class="flex flex-col gap-1.5">
         <label for="account-confirm-password" class="text-[13px] font-medium text-(--stl-ink)">
           Confirmar contraseña

@@ -79,7 +79,6 @@ export class ScheduleSlotDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  // ── Estado del modal editar ────────────────────────────
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
   protected readonly editError = signal<string | null>(null);
@@ -98,7 +97,6 @@ export class ScheduleSlotDetailComponent {
     }),
   });
 
-  // ── Estado del modal eliminar ──────────────────────────
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);
   protected readonly deleteError = signal<string | null>(null);

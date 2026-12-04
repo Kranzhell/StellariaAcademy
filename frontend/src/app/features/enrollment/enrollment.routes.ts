@@ -10,14 +10,10 @@ const ADMIN_ONLY = [Role.Director, Role.Coordinator, Role.Administrative] as con
 const ADMIN_MESSAGE =
   'Esa vista de matrículas es administrativa. Te llevamos a tu Planilla de Notas.';
 const AUTH = [authGuard, permissionGuard([Permission.SubjectRead])];
-/** El padre hermano de «Mi Curso» solo vive en subrutas; la raíz la decide el redirect admin. */
 const HAS_SEGMENTS: CanMatchFn = (_route, segments) => segments.length > 0;
 
 export default [
   {
-    // «Mi Curso» es el único submódulo admitido para docentes (y solo para el
-    // Docente Guía). Va en un padre propio ANTES del bloque administrativo:
-    // un canActivate de padre nunca puede ser relevado por un guard de hijo.
     path: '',
     canMatch: [HAS_SEGMENTS],
     canActivate: AUTH,

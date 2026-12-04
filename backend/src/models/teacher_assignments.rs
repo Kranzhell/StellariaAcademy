@@ -1,8 +1,3 @@
-//! Queries de matrículas: asignaciones docentes.
-//!
-//! Solo consultas y scopes tipados. Las invariantes (empleado activo y apto,
-//! unicidad de titular primario, reemplazo del Docente de Aula) viven en
-//! `services/enrollments/`.
 
 pub use super::_entities::teacher_assignments::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -15,11 +10,6 @@ use super::course_subjects;
 
 pub type TeacherAssignments = Entity;
 
-/// Aplica la búsqueda parcial por docente (nombre, apellido o código) o
-/// materia sobre una consulta de asignaciones. Todos los joins son `LEFT JOIN`:
-/// la búsqueda nunca debe descartar asignaciones por relaciones ausentes, y
-/// cada asignación tiene a lo sumo un empleado, una persona, una materia de
-/// curso y una materia, así que no se duplican filas.
 fn with_search_filter(select: Select<Entity>, q: Option<&str>) -> Select<Entity> {
     let Some(term) = q.map(str::trim).filter(|term| !term.is_empty()) else {
         return select;
@@ -68,11 +58,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Busca una asignación viva (sin soft-delete) por id, sea activa o inactiva.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_live_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -81,14 +66,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Resuelve la asignación `primary` activa de una materia de curso.
-    ///
-    /// `ux_teacher_assignments_one_primary_active` garantiza como máximo una
-    /// fila viva con ese rol, así que la resolución es determinista.
-    ///
-    /// # Errors
-    ///
-    /// Cuando la materia no tiene docente titular activo.
     pub async fn find_active_primary_for_course_subject(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,
@@ -103,13 +80,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Lista asignaciones vivas paginadas, con filtros por materia de curso,
-    /// empleado y búsqueda parcial por docente (nombre, apellido o código) o
-    /// materia (`q`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_live(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -130,16 +100,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista las asignaciones `primary` activas de un conjunto de materias de
-    /// curso, con búsqueda opcional por docente o materia (`q`).
-    ///
-    /// Es la base del modelo "especialista del año": las filas `primary`
-    /// activas sobre las materias de especialidad de los cursos de un año.
-    /// El filtro `q` usa los mismos joins que [`Self::paginate_live`].
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_primary_in_courses(
         db: &impl ConnectionTrait,
         course_subject_ids: &[Uuid],
@@ -158,12 +118,6 @@ impl Model {
         Ok(select.all(db).await?)
     }
 
-    /// Lista las asignaciones `primary` activas de un empleado en un conjunto
-    /// de materias de curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_primary_for_employee_in_course_subjects(
         db: &impl ConnectionTrait,
         employee_id: Uuid,
@@ -183,11 +137,6 @@ impl Model {
             .await?)
     }
 
-    /// Indica si la materia de curso ya tiene un titular `primary` activo.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn has_active_primary(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,
@@ -202,11 +151,6 @@ impl Model {
             .is_some())
     }
 
-    /// Lista los `course_subject_id` con titular `primary` activo en un curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_primary_ids_in_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -232,12 +176,6 @@ impl Model {
         Ok(rows.into_iter().map(|row| row.course_subject_id).collect())
     }
 
-    /// Lista las asignaciones `primary` activas de un empleado dentro de un
-    /// curso concreto.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_primary_for_employee_in_course(
         db: &impl ConnectionTrait,
         employee_id: Uuid,
@@ -264,12 +202,6 @@ impl Model {
             .await?)
     }
 
-    /// Inactiva (con `valid_until`) las asignaciones `primary` activas de un
-    /// empleado en un curso. Devuelve cuántas filas se desactivaron.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta o la actualización.
     pub async fn inactivate_primary_for_employee_in_course(
         db: &impl ConnectionTrait,
         employee_id: Uuid,
@@ -290,12 +222,6 @@ impl Model {
         Ok(count)
     }
 
-    /// Inactiva (con `valid_until`) todas las asignaciones activas de una
-    /// materia de curso. Devuelve cuántas filas se desactivaron.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta o la actualización.
     pub async fn inactivate_active_for_course_subject(
         db: &impl ConnectionTrait,
         course_subject_id: Uuid,

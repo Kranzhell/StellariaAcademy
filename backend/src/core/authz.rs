@@ -1,17 +1,3 @@
-//! RBAC: roles, permisos y extractor `RequirePermission`.
-//!
-//! La matriz replica la del backend legacy (`backend/src/core/authz.rs`) y es
-//! la autoridad del sistema. El frontend mantiene un espejo en
-//! `frontend/src/app/core/auth/permissions.ts`.
-//!
-//! Roles (derivados de `employees.employee_type` en el claim `role`):
-//! - `director` y `coordinator`: todo salvo la identidad del plantel y la
-//!   escritura de evaluaciones/notas (exclusiva de docentes); conservan la
-//!   consolidación oficial de resultados.
-//! - `administrative`: lectura general y gestión de estudiantes, representantes
-//!   e inscripciones; audita notas pero no consolida resultados.
-//! - `teacher`: lectura general, evaluaciones/calificaciones y el cierre
-//!   descriptivo de Preescolar de su alcance.
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
@@ -20,7 +6,6 @@ use loco_rs::prelude::*;
 use crate::auth::CurrentUser;
 use crate::errors;
 
-/// Rol RBAC incrustado en el claim `role` del JWT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Director,
@@ -30,7 +15,6 @@ pub enum Role {
 }
 
 impl Role {
-    /// Convierte el claim `role` del JWT en un `Role` conocido.
     #[must_use]
     pub fn from_claim(claim: &str) -> Option<Self> {
         match claim {
@@ -42,17 +26,12 @@ impl Role {
         }
     }
 
-    /// Indica si el rol dispone de un permiso dado.
     #[must_use]
     pub fn has_permission(&self, perm: Permission) -> bool {
         match self {
-            // Dirección delega la escritura de evaluaciones/notas en el docente
-            // asignado, pero conserva la consolidación oficial.
             Self::Director => {
                 !matches!(perm, Permission::EvaluationManage | Permission::GradeManage)
             }
-            // Coordinación es "Director 2": misma matriz salvo la identidad
-            // del plantel, exclusiva de Dirección (Etapa 12).
             Self::Coordinator => !matches!(
                 perm,
                 Permission::SchoolProfileManage
@@ -99,7 +78,6 @@ impl Role {
     }
 }
 
-/// Permisos aplicados por los extractores `RequirePermission`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Permission {
     AcademicCalendarManage,
@@ -134,7 +112,6 @@ pub enum Permission {
     SchoolProfileManage,
 }
 
-/// Trait marcador para un permiso concreto, usado por `RequirePermission`.
 pub trait PermissionMarker: Send + Sync + 'static {
     const PERMISSION: Permission;
 }
@@ -142,7 +119,6 @@ pub trait PermissionMarker: Send + Sync + 'static {
 macro_rules! permission_markers {
     ($($name:ident),+ $(,)?) => {
         $(
-            /// Tipo marcador del permiso homónimo.
             pub struct $name;
 
             impl PermissionMarker for $name {
@@ -185,18 +161,6 @@ permission_markers!(
     SchoolProfileManage,
 );
 
-/// Extractor que exige que el usuario autenticado disponga de un permiso.
-///
-/// Se usa como parámetro de handler con un tipo marcador:
-///
-/// ```ignore
-/// async fn handler(
-///     _: RequirePermission<AcademicCalendarManage>,
-/// ) -> Result<Response> { ... }
-/// ```
-///
-/// Sin token válido responde `401 invalid_token`; con un rol que no tiene el
-/// permiso (o un claim `role` desconocido) responde `403 forbidden`.
 pub struct RequirePermission<P: PermissionMarker>(pub std::marker::PhantomData<P>);
 
 impl<P, S> FromRequestParts<S> for RequirePermission<P>

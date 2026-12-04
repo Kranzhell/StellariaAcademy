@@ -42,28 +42,14 @@ import { ConfirmDialogComponent } from '@shared/confirm-dialog/confirm-dialog.co
 import { IconComponent } from '@shared/icon/icon.component';
 import { SelectComponent, SelectOption } from '@shared/select/select.component';
 
-// =============================================================================
-// ReportCardComponent — FASE C / Bloque 6
-// =============================================================================
-// Selector ergonómico (año escolar activo, docente guía con un solo curso),
-// documento con fidelidad estricta por régimen y lote con diálogo de
-// confirmación. Sin píldoras de navegación: el shell ya las aporta.
-// =============================================================================
 
 const REGIME_QUALITATIVE = 'qualitative_primary';
 const REGIME_DESCRIPTIVE = 'descriptive';
 
-/**
- * Celda presentacional ya resuelta. El template solo decide qué dibujar según
- * `kind`, sin volver a calcular tonos ni inventar valores.
- */
 interface ReportCell {
   readonly kind: 'empty' | 'ebra' | 'progress' | 'letter' | 'status';
-  /** Texto visible (letra, número, etiqueta o `—`). */
   readonly value: string;
-  /** Clases del badge del DS, o `null` cuando no aplica badge. */
   readonly tone: string | null;
-  /** Observación/ayuda: texto descriptivo o descripción larga del literal. */
   readonly observation: string | null;
 }
 
@@ -95,10 +81,8 @@ export class ReportCardComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** El deep-link de «Mi Curso» se aplica una sola vez por instancia. */
   private deepLinkApplied = false;
 
-  /** Identidad del plantel para el membrete del documento (AsyncPipe). */
   protected readonly brand$ = inject(SchoolBrandService).brand$;
 
   protected readonly courseOptions = signal<SelectOption[]>([]);
@@ -123,7 +107,6 @@ export class ReportCardComponent {
     term_id: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
 
-  /** Año escolar activo: una sola petición compartida por instancia. */
   private readonly activeYear$ = this.calendar
     .listSchoolYears({ status: 'active', page: 1, page_size: 10 })
     .pipe(
@@ -133,14 +116,10 @@ export class ReportCardComponent {
     );
 
   constructor() {
-    // Deep-link exacto desde «Mi Curso». Se lee del snapshot: la vista no
-    // navega dentro del componente, así que basta con el valor inicial.
     const params = this.route.snapshot.queryParamMap;
     const deepLinkCourseId = params.get('course_id');
     const deepLinkEnrollmentId = params.get('enrollment_id');
 
-    // El catálogo y el año activo llegan en cualquier orden: combineLatest
-    // garantiza filtrar los cursos una vez conocido el año.
     combineLatest([this.scope.reportCardCourseOptions(), this.activeYear$])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -151,9 +130,6 @@ export class ReportCardComponent {
             : courses;
           this.courseOptions.set(courseSelectOptions(visible));
 
-          // El `course_id` de la URL gana a la preselección siempre que
-          // pertenezca a los cursos visibles (ya recortados al año activo).
-          // Un id ajeno se ignora sin romper el flujo normal.
           const deepLinkCourse =
             deepLinkCourseId && visible.some((course) => course.id === deepLinkCourseId)
               ? deepLinkCourseId

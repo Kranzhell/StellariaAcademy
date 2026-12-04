@@ -1,4 +1,3 @@
-//! Contratos de evaluaciones: definición y ciclo de vida.
 
 use chrono::NaiveDate;
 use loco_rs::model::query::PaginationQuery;
@@ -14,9 +13,6 @@ use crate::views::grading::{
     TermEvaluationSummary, evaluation_status_to_str, parse_evaluation_status,
 };
 
-/// Payload de `POST /api/v1/course-subjects/{id}/evaluations`.
-///
-/// `evaluation_number` y `created_by_employee_id` los deriva el servicio.
 #[derive(Debug, Deserialize)]
 pub struct CreateEvaluationRequest {
     pub term_id: Uuid,
@@ -24,28 +20,17 @@ pub struct CreateEvaluationRequest {
     pub title: String,
     pub description: Option<String>,
     pub due_on: Option<NaiveDate>,
-    /// Crea la evaluación ya `published` (calificable de inmediato). Ausente =
-    /// `draft`, comportamiento heredado para clientes y tests antiguos.
     #[serde(default)]
     pub auto_publish: bool,
 }
 
 impl CreateEvaluationRequest {
-    /// Valida la forma del payload.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         validate_title(&self.title)?;
         validate_description(self.description.as_deref())
     }
 }
 
-/// Payload de `PATCH /api/v1/evaluations/{id}`.
-///
-/// Los campos solo se editan en `draft`. `status` se cambia solo, sin otros
-/// campos, y únicamente por transiciones válidas.
 #[derive(Debug, Default, Deserialize)]
 pub struct UpdateEvaluationRequest {
     pub title: Option<String>,
@@ -59,12 +44,6 @@ pub struct UpdateEvaluationRequest {
 }
 
 impl UpdateEvaluationRequest {
-    /// Valida que haya al menos un campo, la forma de los presentes y que
-    /// `status` no se mezcle con ediciones.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn validate(&self) -> Result<(), String> {
         let has_field = self.title.is_some()
             || self.description.is_some()
@@ -89,7 +68,6 @@ impl UpdateEvaluationRequest {
     }
 }
 
-/// Query string de `GET /api/v1/course-subjects/{id}/evaluations`.
 #[derive(Debug, Deserialize)]
 pub struct ListEvaluationsQuery {
     pub term_id: Option<Uuid>,
@@ -99,11 +77,6 @@ pub struct ListEvaluationsQuery {
 }
 
 impl ListEvaluationsQuery {
-    /// Parsea el filtro de estado.
-    ///
-    /// # Errors
-    ///
-    /// Mensaje listo para `400 validation_error`.
     pub fn status_enum(&self) -> Result<Option<EvaluationStatus>, String> {
         self.status
             .as_deref()
@@ -175,9 +148,6 @@ impl EvaluationResponse {
     }
 }
 
-// =============================================================================
-// Validación de forma y helpers de deserialización
-// =============================================================================
 
 fn validate_title(title: &str) -> Result<(), String> {
     let trimmed = title.trim();
@@ -196,7 +166,6 @@ fn validate_description(description: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// Distingue `null` (borrar) de ausente (conservar) en un campo UUID opcional.
 fn deserialize_optional_uuid<'de, D>(deserializer: D) -> Result<Option<Option<Uuid>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -204,8 +173,6 @@ where
     Option::<Uuid>::deserialize(deserializer).map(Some)
 }
 
-/// Distingue `null` (borrar) de ausente (conservar) en un campo de texto
-/// opcional.
 fn deserialize_optional_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -213,7 +180,6 @@ where
     Option::<String>::deserialize(deserializer).map(Some)
 }
 
-/// Distingue `null` (borrar) de ausente (conservar) en una fecha opcional.
 fn deserialize_optional_date<'de, D>(deserializer: D) -> Result<Option<Option<NaiveDate>>, D::Error>
 where
     D: serde::Deserializer<'de>,

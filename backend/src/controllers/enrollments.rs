@@ -1,7 +1,3 @@
-//! Controladores de matrículas: HTTP fino.
-//!
-//! Extracción, validación de forma, invocación al servicio de dominio y mapeo
-//! de respuesta. Permisos: `*Read` para lectura y `*Manage` para escritura.
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -35,7 +31,6 @@ use crate::{
     },
 };
 
-// ── Subjects ───────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_subject(
@@ -88,7 +83,6 @@ async fn delete_subject(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Courses ────────────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_course(
@@ -109,13 +103,10 @@ async fn list_courses(
     user: CurrentUser,
     _: RequirePermission<CourseRead>,
 ) -> Result<Response> {
-    // El docente nunca ve cursos ajenos: el recorte se hace en SQL con su
-    // alcance (equipo de aula + cursos donde imparte una materia asignada).
     let visible = teacher_visible_courses(&ctx, &user).await?;
     format::json(courses::list(&ctx, &query, visible.as_deref()).await?)
 }
 
-/// Cursos visibles para el llamante; `None` para roles globales (sin recorte).
 pub(crate) async fn teacher_visible_courses(
     ctx: &AppContext,
     user: &CurrentUser,
@@ -167,7 +158,6 @@ async fn delete_course(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Course subjects ────────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_course_subject(
@@ -224,7 +214,6 @@ async fn delete_course_subject(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Teacher assignments ────────────────────────────────────────────────────
 
 #[debug_handler]
 async fn create_teacher_assignment(
@@ -285,7 +274,6 @@ async fn delete_teacher_assignment(
     format::render().status(StatusCode::NO_CONTENT).empty()
 }
 
-// ── Specialist assignments (especialista del año) ──────────────────────────
 
 #[debug_handler]
 async fn create_specialist_assignment(
@@ -326,14 +314,11 @@ async fn available_teachers(
     State(ctx): State<AppContext>,
     Query(query): Query<AvailableTeachersQuery>,
     _: RequirePermission<TeacherAssignmentRead>,
-    // El selector de equipo de aula/especialistas es administrativo: el docente
-    // no elige compañeros desde su panel.
     _: RequirePermission<EmployeeRead>,
 ) -> Result<Response> {
     format::json(specialists::available_teachers(&ctx, &query).await?)
 }
 
-// ── Enrollments ────────────────────────────────────────────────────────────
 #[debug_handler]
 async fn create_enrollment(
     State(ctx): State<AppContext>,
@@ -345,7 +330,6 @@ async fn create_enrollment(
         .json(enrollments::create(&ctx, &req).await?)
 }
 
-/// Promoción en lote de una sección cerrada a un curso del año siguiente.
 #[debug_handler]
 async fn promote_batch(
     State(ctx): State<AppContext>,
@@ -393,7 +377,6 @@ async fn update_enrollment(
     format::json(enrollments::update(&ctx, id, &req, &actor).await?)
 }
 
-/// Mueve una matrícula a otra sección del mismo nivel y año (ADR-0027).
 #[debug_handler]
 async fn change_section(
     State(ctx): State<AppContext>,
@@ -465,8 +448,6 @@ pub fn routes() -> Routes {
             "/enrollments",
             get(list_enrollments).post(create_enrollment),
         )
-        // Ruta estática antes de `/enrollments/{id}` para que el segmento
-        // `promote-batch` no se interprete como un UUID.
         .add("/enrollments/promote-batch", post(promote_batch))
         .add("/enrollments/{id}/section", patch(change_section))
         .add(

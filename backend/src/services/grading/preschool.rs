@@ -1,8 +1,3 @@
-//! Cierre descriptivo de lapso para Preescolar.
-//!
-//! Preescolar no usa números ni letras de aplazamiento: el docente aporta un
-//! resumen descriptivo por estudiante y el servicio lo persiste como resultado
-//! de lapso, sin exigir pesos porcentuales.
 
 use std::collections::HashSet;
 
@@ -17,12 +12,6 @@ use crate::{
     views::grading::{TermCalculationResponse, TermResultEntry},
 };
 
-/// Persiste los resúmenes descriptivos del lapso de Preescolar.
-///
-/// # Errors
-///
-/// `400` si no se envía ningún resumen; `409 enrollment_not_active` si una
-/// entrada no corresponde a una matrícula activa del curso.
 pub(crate) async fn calculate_descriptive(
     db: &impl ConnectionTrait,
     course_id: Uuid,

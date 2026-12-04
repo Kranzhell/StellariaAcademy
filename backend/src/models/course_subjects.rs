@@ -1,7 +1,3 @@
-//! Queries de matrículas: materias de un curso.
-//!
-//! Solo consultas y scopes tipados. La auto-asignación del Docente de Aula al
-//! agregar una materia regular vive en `services/enrollments/course_subjects.rs`.
 
 pub use super::_entities::course_subjects::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -34,11 +30,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Nombre que debe verse en pantalla para esta materia de curso.
-    ///
-    /// Si el año ya se cerró, `subject_name_snapshot` conserva el nombre que
-    /// tenía el catálogo en ese momento y gana sobre un renombrado posterior.
-    /// Mientras el año sigue abierto se usa directamente el catálogo.
     #[must_use]
     pub fn display_name(&self, subject: &subjects::Model) -> String {
         self.subject_name_snapshot
@@ -46,11 +37,6 @@ impl Model {
             .unwrap_or_else(|| subject.name.clone())
     }
 
-    /// Busca una materia de curso activa (sin soft-delete) por id.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe o está borrada.
     pub async fn find_active_by_id(db: &impl ConnectionTrait, id: Uuid) -> ModelResult<Self> {
         Entity::find_by_id(id)
             .filter(Column::DeletedAt.is_null())
@@ -59,11 +45,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca una materia de curso activa dentro de un curso concreto.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe, está borrada o pertenece a otro curso.
     pub async fn find_active_in_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -77,15 +58,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca la materia activa de un curso por `subject_id`.
-    ///
-    /// La usan la propagación y la herencia de pensum entre secciones, donde
-    /// el identificador relevante es la materia del catálogo y no la fila de
-    /// `course_subjects` de una sección concreta.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_in_course_by_subject(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -99,11 +71,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista las materias activas de un curso con su materia, paginadas.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_for_course(
         db: &DatabaseConnection,
         course_id: Uuid,
@@ -119,14 +86,6 @@ impl Model {
         fetch_page(db, select, query).await
     }
 
-    /// Lista todas las materias activas de un curso junto con su materia.
-    ///
-    /// Se usa en la auto-asignación del Docente de Aula (pocas filas por curso)
-    /// y para el borrado lógico en cascada del curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -146,12 +105,6 @@ impl Model {
             .collect())
     }
 
-    /// Lista las materias activas de un curso que son regulares
-    /// (`subjects.is_specialty = false`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_regular_for_course(
         db: &impl ConnectionTrait,
         course_id: Uuid,
@@ -174,12 +127,6 @@ impl Model {
             .collect())
     }
 
-    /// Lista las materias activas de todos los cursos de un año escolar, junto
-    /// con su curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_school_year(
         db: &impl ConnectionTrait,
         school_year_id: Uuid,
@@ -195,12 +142,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista materias activas por id junto con su curso. Conserva el orden de
-    /// `report_card_order`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_by_ids(
         db: &impl ConnectionTrait,
         ids: &[Uuid],
@@ -219,11 +160,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista las materias activas de un conjunto de cursos, junto con su curso.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_active_for_courses(
         db: &impl ConnectionTrait,
         course_ids: &[Uuid],
@@ -243,17 +179,6 @@ impl Model {
     }
 }
 
-/// Congela en `subject_name_snapshot` el nombre vigente del catálogo para todas
-/// las materias activas del año. Se invoca dentro de la transacción de cierre:
-/// desde ese instante, lecturas históricas (planilla, boletín, auditoría) deben
-/// usar el snapshot en vez del catálogo, que puede renombrarse después.
-///
-/// Una sola sentencia `UPDATE` con `CASE` por id; sin SQL crudo y sin N+1 de
-/// escrituras.
-///
-/// # Errors
-///
-/// Cuando falla alguna consulta o la actualización.
 pub(crate) async fn freeze_subject_names_for_year(
     db: &impl ConnectionTrait,
     school_year_id: Uuid,

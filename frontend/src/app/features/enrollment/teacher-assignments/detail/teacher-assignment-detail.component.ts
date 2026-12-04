@@ -72,7 +72,6 @@ export class TeacherAssignmentDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  // ── Estado del modal editar ─────────────────────────────
 
   protected readonly editOpen = signal(false);
   protected readonly editSubmitting = signal(false);
@@ -87,7 +86,6 @@ export class TeacherAssignmentDetailComponent {
     workload_percentage: new FormControl<number | null>(100, { validators: [Validators.min(0), Validators.max(100)] }),
   });
 
-  // ── Estado del confirm delete ──────────────────────────
 
   protected readonly deleteOpen = signal(false);
   protected readonly deleteSubmitting = signal(false);

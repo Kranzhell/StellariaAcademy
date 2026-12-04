@@ -51,13 +51,6 @@ import { TextInputComponent } from '@shared/text-input/text-input.component';
 import { ToastService } from '@shared/toast/toast.service';
 import { WizardStep, WizardStepsComponent } from '@shared/wizard-steps/wizard-steps.component';
 
-// =============================================================================
-// StudentsCreateComponent — Alta atómica de estudiante (Bloque 3)
-// =============================================================================
-// Vista dedicada (/directory/students/new) con stepper de 3 pasos. Todo el
-// estado vive en signals hasta el único envío a POST /students/full; un 409
-// devuelve al paso afectado SIN perder lo ya escrito.
-// =============================================================================
 
 interface GuardianFormControls {
   first_names: FormControl<string>;
@@ -78,7 +71,6 @@ type GuardianForm = FormGroup<GuardianFormControls>;
 interface GuardianDraft {
   readonly key: string;
   readonly form: GuardianForm;
-  /** «existing» muestra solo parentesco/switches; «new» exige cédula. */
   kind: 'existing' | 'new';
   guardian_id?: string;
   person_id?: string;
@@ -185,7 +177,6 @@ export class StudentsCreateComponent {
   protected readonly relationshipOptions = RELATIONSHIP_OPTIONS;
   protected readonly documentOptions = DOCUMENT_OPTIONS;
 
-  /** Matriz del Shell: solo StudentManage se exige en la ruta. */
   protected readonly canManageGuardians = computed(() =>
     this.session.can(Permission.GuardianManage),
   );

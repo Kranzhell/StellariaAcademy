@@ -5,15 +5,6 @@ import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { ToastService } from '@shared/toast/toast.service';
 
-// =============================================================================
-// roleGuard
-// =============================================================================
-// Bloquea vistas avanzadas por rol (no es frontera de seguridad: el backend
-// revalida permisos). Si el docente intenta abrir un listado administrativo
-// de /grading por URL, avisa con un toast y lo lleva a su Planilla de Notas.
-//
-// Uso: `canActivate: [roleGuard([Role.Director, Role.Coordinator])]`.
-// =============================================================================
 
 export function roleGuard(
   allowed: readonly Role[],

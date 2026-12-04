@@ -1,8 +1,3 @@
-//! Queries del directorio: vínculos estudiante-representante.
-//!
-//! Tabla append-only: los vínculos se insertan y se eliminan (hard delete), sin
-//! soft-delete. La unicidad del primario se garantiza en
-//! `services/directory/links.rs` con el índice parcial `ux_student_primary_guardian`.
 
 pub use super::_entities::student_guardians::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -15,11 +10,6 @@ pub type StudentGuardians = Entity;
 impl ActiveModelBehavior for ActiveModel {}
 
 impl Model {
-    /// Cuenta los representantes primarios de un estudiante.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn count_primary_for_student(
         db: &impl ConnectionTrait,
         student_id: Uuid,
@@ -32,11 +22,6 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Elimina el vínculo (tabla append-only: hard delete del vínculo).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la eliminación.
     pub async fn delete_link(
         db: &impl ConnectionTrait,
         student_id: Uuid,
@@ -50,12 +35,6 @@ impl Model {
             .rows_affected)
     }
 
-    /// Cuenta los vínculos vivos de un representante (para el chip de
-    /// `people/search`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn count_links_for_guardian(
         db: &impl ConnectionTrait,
         guardian_id: Uuid,
@@ -67,12 +46,6 @@ impl Model {
             .map_err(ModelError::from)
     }
 
-    /// Vínculos primarios de varios estudiantes en una sola consulta (lookups
-    /// batch del listado de estudiantes, sin N+1).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn list_primary_for_students(
         db: &impl ConnectionTrait,
         student_ids: &[Uuid],
@@ -89,11 +62,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista los representantes de un estudiante, paginados.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_for_student(
         db: &DatabaseConnection,
         student_id: Uuid,

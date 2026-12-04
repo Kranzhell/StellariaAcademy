@@ -1,13 +1,6 @@
-// =============================================================================
-// Etapas de una materia en la UI
-// =============================================================================
-// El backend persiste `applies_to_preschool` / `applies_to_primary` en
-// columnas. La UI solo marca las etapas y muestra una etiqueta derivada; ya no
-// escribe códigos ni interpreta sufijos `.PRE`/`.PRI`.
 
 import { SubjectResponse } from '@features/enrollment/enrollment.types';
 
-/** Estado editable de las etapas de una materia. */
 export interface SubjectStageDraft {
   readonly applies_to_preschool: boolean;
   readonly applies_to_primary: boolean;
@@ -18,7 +11,6 @@ export const DEFAULT_SUBJECT_STAGES: SubjectStageDraft = {
   applies_to_primary: true,
 };
 
-/** Precarga el formulario de etapas desde una materia existente. */
 export function draftFromSubject(subject: SubjectResponse): SubjectStageDraft {
   return {
     applies_to_preschool: subject.applies_to_preschool,
@@ -26,7 +18,6 @@ export function draftFromSubject(subject: SubjectResponse): SubjectStageDraft {
   };
 }
 
-/** Etiqueta corta en español para chips y agrupaciones. */
 export function subjectStageLabel(subject: SubjectResponse): string {
   if (subject.applies_to_preschool && subject.applies_to_primary) {
     return 'Preescolar · Primaria';

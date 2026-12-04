@@ -3,19 +3,6 @@ import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/f
 
 import { IconComponent } from '@shared/icon/icon.component';
 
-// =============================================================================
-// PasswordInputComponent
-// =============================================================================
-// Input de contrasena con toggle de revelado (icono ojo). Implementa
-// ControlValueAccessor para enchufarlo directamente en formularios
-// reactivos via formControlName. Reutilizado por LoginComponent,
-// SetupComponent y ResetComponent.
-//
-// A11y: el consumidor pasa `invalid`/`touched` del FormControl y el `id` del
-// mensaje de error visible (`describedBy`) para que `aria-invalid` y
-// `aria-describedby` apunten al texto real. Los mensajes siguen viviendo en
-// el template del consumidor junto al resto de validaciones.
-// =============================================================================
 
 @Component({
   selector: 'stl-password-input',
@@ -39,11 +26,9 @@ export class PasswordInputComponent implements ControlValueAccessor {
   @Input() required = false;
   @Input() invalid = false;
   @Input() touched = false;
-  /** Id(s) del mensaje de error visible, separados por espacio. */
   @Input() describedBy = '';
 
   protected readonly revealed = signal(false);
-  /** Método (no computed): `invalid`/`touched` son inputs planos. */
   protected showError(): boolean {
     return this.invalid && this.touched;
   }

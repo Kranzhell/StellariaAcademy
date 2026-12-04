@@ -66,7 +66,6 @@ interface CourseSubjectSummary {
   weekly_hours: number;
   is_specialty: boolean;
   grading_regime: string;
-  /** Asignaciones docentes vigentes de esta materia (solo activas). */
   teachers: TeacherAssignmentResponse[];
 }
 
@@ -104,13 +103,11 @@ export class CourseDetailComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly notFound = signal(false);
 
-  /** Matrículas activas del curso para el checklist de configuración. */
   protected readonly activeEnrollmentCount = signal<number | null>(null);
 
   protected readonly courseSubjects = signal<CourseSubjectSummary[]>([]);
   protected readonly csLoading = signal(false);
 
-  /// Checklist de configuración del curso con acciones directas para lo que falte.
   protected readonly configStatus = computed(() => {
     const course = this.course();
     const subjects = this.courseSubjects().length;

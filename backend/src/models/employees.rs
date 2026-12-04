@@ -1,7 +1,3 @@
-//! Queries del directorio: empleados.
-//!
-//! Solo consultas y scopes tipados; la creación/edición transaccional vive en
-//! `services/directory/employees.rs`.
 
 pub use super::_entities::employees::{ActiveModel, Column, Entity, Model};
 use loco_rs::model::query::{PageResponse, PaginationQuery, fetch_page};
@@ -30,12 +26,6 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
-    /// Indica si la persona ya tiene un empleado (activo o borrado): el
-    /// `UNIQUE(person_id)` de la tabla no es parcial.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn exists_for_person(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -47,11 +37,6 @@ impl Model {
             .is_some())
     }
 
-    /// Busca un empleado activo junto con su persona.
-    ///
-    /// # Errors
-    ///
-    /// Cuando no existe, está borrado o su persona no está disponible.
     pub async fn find_active_with_person(
         db: &impl ConnectionTrait,
         id: Uuid,
@@ -65,12 +50,6 @@ impl Model {
             .ok_or(ModelError::EntityNotFound)
     }
 
-    /// Busca el empleado activo de una persona (a lo sumo uno por el
-    /// `UNIQUE(person_id)`).
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_by_person_id(
         db: &impl ConnectionTrait,
         person_id: Uuid,
@@ -82,12 +61,6 @@ impl Model {
             .await?)
     }
 
-    /// Director activo del plantel (el primero por antigüedad), para el
-    /// resumen final del boletín.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta.
     pub async fn find_active_director(db: &impl ConnectionTrait) -> ModelResult<Option<Self>> {
         Ok(Entity::find()
             .filter(Column::DeletedAt.is_null())
@@ -98,12 +71,6 @@ impl Model {
             .await?)
     }
 
-    /// Lista empleados activos con su persona, paginados y filtrables por
-    /// `employee_type`.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_active_with_person(
         db: &DatabaseConnection,
         query: &PaginationQuery,
@@ -112,12 +79,6 @@ impl Model {
         Self::paginate_directory(db, query, employee_type, None).await
     }
 
-    /// Igual que [`Self::paginate_active_with_person`] con búsqueda libre por
-    /// nombre, apellido, documento, código de empleado, cargo o especialidad.
-    ///
-    /// # Errors
-    ///
-    /// Cuando falla la consulta paginada.
     pub async fn paginate_directory(
         db: &DatabaseConnection,
         query: &PaginationQuery,
