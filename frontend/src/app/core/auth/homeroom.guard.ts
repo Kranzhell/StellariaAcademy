@@ -6,7 +6,7 @@ import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
 import { GradingScopeService } from '@core/api/grading-scope.service';
 import { MyScopeResponse } from '@core/models/grading.types';
-import { ToastService } from '@shared/toast/toast.service';
+import { ToastService } from '@core/toast/toast.service';
 
 
 interface ScopeCheck {

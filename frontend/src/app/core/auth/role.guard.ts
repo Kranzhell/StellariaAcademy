@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 
 import { Role } from '@core/auth/permissions';
 import { SessionService } from '@core/session/session.service';
-import { ToastService } from '@shared/toast/toast.service';
+import { ToastService } from '@core/toast/toast.service';
 
 
 export function roleGuard(

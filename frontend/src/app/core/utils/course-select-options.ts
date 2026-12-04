@@ -1,7 +1,7 @@
 import { AcademicStage, CourseResponse, STAGE_LABEL } from '@core/models/enrollment.types';
 import { sectionLabel } from '@core/utils/section-planning';
 
-import { SelectOption } from '@shared/select/select.component';
+import { SelectOption } from '@core/models/select-option';
 
 
 export interface CourseSelectInput {

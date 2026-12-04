@@ -2,12 +2,9 @@ import { Component, Input, computed, forwardRef, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 
-export interface SelectOption {
-  readonly value: string;
-  readonly label: string;
-  readonly group?: string;
-  readonly disabled?: boolean;
-}
+export type { SelectOption } from '@core/models/select-option';
+
+import type { SelectOption } from '@core/models/select-option';
 
 interface SelectGroup {
   readonly label: string | null;

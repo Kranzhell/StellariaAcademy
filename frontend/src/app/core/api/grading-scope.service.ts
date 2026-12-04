@@ -23,7 +23,7 @@ import {
   courseSelectInput,
   courseSelectOptions,
 } from '@core/utils/course-select-options';
-import { SelectOption } from '@shared/select/select.component';
+import { SelectOption } from '@core/models/select-option';
 
 import { GradingService } from '@core/api/grading.service';
 import { MyScopeResponse, TermEvalSummary } from '@core/models/grading.types';
